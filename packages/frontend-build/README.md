@@ -41,11 +41,14 @@ What one `buildFrontend()` call does for an app:
 'use strict';
 const path = require('path');
 const esbuild = require('esbuild'); // the HOST's esbuild — see below
-const { buildFrontend } = require('@citizens/frontend-build');
+const { buildFrontend, loadDotEnv } = require('@citizens/frontend-build');
+
+const rootDir = path.join(__dirname, '..');
+loadDotEnv(rootDir); // first: see "Local builds and .env.local" below
 
 buildFrontend({
   esbuild,
-  rootDir: path.join(__dirname, '..'),
+  rootDir,
   mobile: process.argv.includes('--mobile'),
   appFileOrder: ['icons.jsx', 'store.jsx' /* …exact load order… */, 'app.jsx'],
   envGlobalName: '__CW_ENV',
@@ -64,6 +67,22 @@ buildFrontend({
   sriPackages: ['react', 'react-dom', '@supabase/supabase-js'],
 });
 ```
+
+## Local builds and `.env.local`
+
+`node scripts/build-frontend.js` is a plain node process. `next dev` and `next build` load
+`.env.local` themselves, but that never reaches this script, so a local build used to write a
+`config.js` with every value blank even when `.env.local` was filled in. `loadDotEnv(rootDir)`
+closes that gap: it reads `.env.local`, then `.env`, from the app root and sets only the keys
+that are not in the environment yet. The real environment wins, then `.env.local`, then
+`.env`; within one file the first definition wins; one pair of surrounding quotes is stripped.
+It returns the names it set (never the values). On Vercel it is a no-op: the platform injects
+the project's variables, and `.env*.local` is gitignored.
+
+Call it at the very top of the wrapper, before anything reads the env (`basePathFromEnv`
+included). Vision and Wear call it; Connect still has its own inline copy with the same rules
+(to be swapped for this helper). Next's `.env.development.local` is not read: put values the
+frontend build needs in `.env.local`.
 
 ## CDN scripts: exact pins, SRI, production twins
 
