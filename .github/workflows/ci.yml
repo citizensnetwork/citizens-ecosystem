@@ -41,21 +41,26 @@ jobs:
           cache: pnpm
 
       - name: Install dependencies
+        id: install
         run: pnpm install --frozen-lockfile
 
       - name: Format check
         run: pnpm format:check
 
       - name: Lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm lint
 
       - name: Typecheck
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm typecheck
 
       - name: Unit tests (with coverage)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm test:coverage
 
       - name: Build
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm build
 
       # `pnpm audit` was retired: npm permanently removed the legacy audit
@@ -69,6 +74,7 @@ jobs:
       # debt to be cleared in a dedicated remediation session — see RESUME §3Z);
       # the gate still blocks any NEW advisory not in that baseline.
       - name: Audit dependencies for known vulnerabilities (OSV-Scanner)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
           OSV_VERSION="v2.3.8"
           OSV_SHA256="bc98e15319ed0d515e3f9235287ba53cdc5535d576d24fd573978ecfe9ab92dc"
@@ -100,6 +106,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Install Playwright browsers
+        id: browsers
         run: pnpm --filter citizens-connect exec playwright install --with-deps chromium
 
       # Only Connect's suite is wired in here: it's hermetic (mocks its own
@@ -109,7 +116,10 @@ jobs:
       # without real Supabase env vars configured — not wired into CI until
       # that's fixed (tracked in apps/connect/RESUME_HERE.md).
       - name: Run Connect e2e
-        run: pnpm --filter citizens-connect test:e2e
+        id: connect-root
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/connect-root.json
+        run: pnpm --filter citizens-connect test:e2e --reporter=html,json
 
       - name: Upload Playwright report
         if: always()
@@ -124,7 +134,11 @@ jobs:
       # beside it: both modes write the one generated public/ (apps/connect/playwright.base-path.config.ts).
       # About 2.5 minutes. The prefix is not set on any Vercel project yet (C39, PR D).
       - name: Run Connect e2e under /citizens/connect
-        run: pnpm --filter citizens-connect test:e2e:base-path
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/connect-prefix.json
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-base-path
+        run: pnpm --filter citizens-connect test:e2e:base-path --reporter=html,json
 
       - name: Upload Playwright report (prefix mode)
         if: always()
@@ -133,6 +147,39 @@ jobs:
           name: playwright-report-connect-base-path
           path: apps/connect/playwright-report-base-path/
           retention-days: 7
+
+      - name: Emit compact Connect QA evidence
+        if: always()
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          const suites = [];
+          for (const mode of ['root', 'prefix']) {
+            const file = path.join(process.env.RUNNER_TEMP, 'connect-' + mode + '.json');
+            try {
+              const report = JSON.parse(fs.readFileSync(file, 'utf8'));
+              const stats = report.stats;
+              if (!stats) throw new Error('missing stats');
+              suites.push({ mode, status: 'reported', expected: stats.expected, unexpected: stats.unexpected, flaky: stats.flaky, skipped: stats.skipped, durationMs: stats.duration });
+            } catch {
+              suites.push({ mode, status: 'not_reported' });
+            }
+          }
+          const evidence = { schemaVersion: 1, runId: process.env.GITHUB_RUN_ID, attempt: process.env.GITHUB_RUN_ATTEMPT, revision: process.env.GITHUB_SHA, event: process.env.GITHUB_EVENT_NAME, environment: 'local-mocked-chromium', generatedAt: new Date().toISOString(), suites };
+          const json = JSON.stringify(evidence, null, 2);
+          fs.writeFileSync(path.join(process.env.RUNNER_TEMP, 'connect-qa-summary.json'), json + '\n');
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, '## Connect QA evidence\n\n```json\n' + json + '\n```\n');
+          console.log('CONNECT_QA_EVIDENCE ' + JSON.stringify(evidence));
+          JS
+
+      - name: Upload compact Connect QA evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: connect-qa-summary
+          path: ${{ runner.temp }}/connect-qa-summary.json
+          retention-days: 30
 
   # Vision's suite is hermetic: a reserved .test Supabase host, mocked
   # config.js / API / map tiles (apps/vision/e2e/support/app-shell.ts),
