@@ -6,7 +6,8 @@ Prototype: the "Tenant Style Tuner" page the founder has (an Artifact; nothing i
 
 ## 1. What the founder decided (2026-11-28)
 
-1. **Tenants only.** Citizens keeps its own look in code; this tool is for engine tenants.
+1. **Tenants only.** Citizens keeps its own look in code; this tool is for engine tenants. Its
+   answers on fonts, scheduling and payment are in section 7.
 2. **Everything that can be chosen, levelled, added or taken away**, kept to a bounded set: colours, fonts, sizes and
    shapes, the logo, and more. A style guide with options, not a page builder.
 3. **Its form follows the founder's "Connect Panel Shapes" study:** a pinned phone and desktop preview on top that
@@ -24,8 +25,8 @@ else's, and keeps the accessible defaults.
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | Brand                 | App name; logo (PNG, JPG or WebP) or initials; logo shape (circle, rounded, square, no badge); name beside the logo                                                                                                    | Name ≤ 28 characters; logo ≤ 512 KB, re-encoded on upload; **no SVG** (it can carry scripts)                                                    |
 | Colour                | Brand colour; how much of it shows (quiet, balanced, bold); background tone (warm, neutral, cool); category colours (muted, vivid, one colour)                                                                         | Any brand colour, but publishing waits for the contrast check (section 3); light and dark are both derived                                      |
-| Type                  | Heading font, body font (curated, self-hosted list); text size (compact, regular, large); heading weight; heading spacing; a brand-coloured stop after page titles                                                     | Fonts from the list only; weight 500 to 800 in steps of 50; text size never below the 12 px floor                                               |
-| Shape                 | Card corners; buttons (pill, rounded, square); photos (circle, rounded, square); map pins (dot, badge, square)                                                                                                         | Corners 0 to 32 px in steps of 2                                                                                                                |
+| Type                  | Heading font, body font (a curated, self-hosted list of 30 families); text size (compact, regular, large); heading weight; heading spacing; a brand-coloured stop after page titles                                    | Fonts from the list of 30 only; weight 500 to 800 in steps of 50; text size never below the 12 px floor                                         |
+| Shape                 | Card shape (even, leaf, rounded top, capsule) and card corners; buttons (pill, rounded, square); photos (circle, rounded, square); map pins (dot, badge, square)                                                       | Card corners 0 to 32 px in steps of 2; a capsule card stays readable (its padding grows with its corners)                                       |
 | Surfaces              | Panel shape (even, leaf, rounded top, capsule) and panel corners, set apart from card corners; panel opacity; blur behind floating panels; category wash on cards; shadow (none, soft, lifted); edges (none, hairline) | Panel corners 0 to 40 px; Opacity 70 to 100 %; blur 0 to 24 px; wash 0 to 30 %                                                                  |
 | Layout and navigation | Spacing (compact, comfortable, roomy); nav labels (icons and words, icons only); nav items on or off, in order, one or more outside links; Explore views on or off                                                     | Nav holds 1 to 5 items; at least one Explore view stays on; an outside link must be `https://` on an allowed list (composition plan decision 4) |
 | Map                   | Map look (standard, muted, night)                                                                                                                                                                                      | One of three engine styles                                                                                                                      |
@@ -76,11 +77,28 @@ behaves (that is the composition plan's job, or not a tenant's to change).
 | S1   | Token schema and validator (shared by the tool and the server), with the contrast gate                      | Unit tests cover every bound and every contrast pair, in light and dark             |
 | S2   | The tuner page in the tenant console: the pinned phone and desktop preview, the groups above, presets, undo | It edits a draft; e2e at 320, 390, 768 and 1440 px; keyboard and screen reader pass |
 | S3   | Save, publish, roll back (control plane), with an audit line per change                                     | A failing look cannot be published; a rollback restores the exact earlier tokens    |
-| S4   | Logo upload and re-encoding; curated fonts self-hosted                                                      | No SVG accepted; files re-encoded; CSP unchanged                                    |
+| S4   | Logo upload and re-encoding; the 30 curated fonts self-hosted; scheduled looks                              | No SVG accepted; files re-encoded; CSP unchanged                                    |
 | S5   | The tenant app reads its published tokens                                                                   | Changing a token changes the live tenant app and nothing else; Citizens untouched   |
 
-## 7. Open questions for the founder
+## 7. The founder's answers (2026-11-28)
 
-- Should the curated font list be the nine in the prototype, or a shorter list of five or six?
-- Should a tenant be able to schedule a look (for a season or a campaign), or only publish now?
-- Should the Superuser be able to lock some choices per tenant plan (for example, outside nav links only on a paid plan)?
+- **Fonts:** a curated list of **30** self-hosted families (sans, serif, rounded, display and a
+  few hand-drawn), chosen for readability, language coverage and licences that allow apps. The
+  prototype shows nine; S4 fills the list.
+- **Scheduled looks: yes.** A tenant can schedule a published look to start (and optionally end) on
+  a date, for a season or a campaign; when it ends, the previous look returns. Scheduled looks pass
+  the same contrast gate as any other, and the Superuser sees what is scheduled.
+- **Paid:** the whole re-styling is a **paid add-on** (the founder's preference). Every plan keeps
+  its app name, its logo and the engine's default look; the add-on unlocks everything else in
+  section 2, scheduled looks included. The composition plan's bigger moves (changing the
+  navigation method, moving sections around) sit in the same add-on. The control plane's
+  entitlements (composition plan C5) enforce it, so a cheaper plan cannot reach a paid choice even
+  by editing its configuration.
+
+## 8. Two parts of one system
+
+This plan is **not** in place of the composition plan
+([`COMPOSITION_LAYOUT_PLAN.md`](./COMPOSITION_LAYOUT_PLAN.md), PR #390). Composition places and
+personalises the blocks (which sections, in which order, which navigation method); the style guide
+decides how they look. Both are needed, both read the same tenant configuration, and a later system
+design page may present them as one tool with two tabs (Layout, Look) over the same live preview.
