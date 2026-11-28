@@ -138,7 +138,7 @@ test.describe("on a phone", () => {
     await expect(card(page)).toBeVisible();
     await expect(card(page)).toHaveAttribute("data-kind", "soon");
     await expect(card(page).getByText("Starting at 10:20")).toBeVisible();
-    await expect(card(page).getByRole("link", { name: "Directions" })).toHaveAttribute("href", /google\.com\/maps\/dir/);
+    await expect(card(page).getByRole("link", { name: "Directions" })).toHaveAttribute("href", /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&destination=-?\d/);   // the trusted pin's coordinates, on Google Maps itself
     await expect(card(page)).not.toContainText(/hurry|now!|left/i);   // no urgency words
     const sc = (await card(page).boundingBox())!;
     expect((sc.width * sc.height) / (390 * 844)).toBeLessThan(0.08);
