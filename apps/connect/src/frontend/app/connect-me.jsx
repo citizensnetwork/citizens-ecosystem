@@ -446,7 +446,7 @@
         oneHand.on ? h('div', { className: 'ps-row cn-glass' },
           h('span', null, h('b', null, 'Hand'), h('small', null, 'Which side the pad sits on')),
           h('div', { className: 'ps-choice', role: 'radiogroup', 'aria-label': 'Hand' },
-            [['right', 'Right'], ['left', 'Left']].map(([k, word]) => h('button', {
+            [['left', 'Left'], ['right', 'Right']].map(([k, word]) => h('button', {
               key: k, type: 'button', role: 'radio', 'aria-checked': oneHand.hand === k, className: oneHand.hand === k ? 'on' : '',
               onClick: () => setOneHand({ hand: k }),
             }, word)))) : null) : null,

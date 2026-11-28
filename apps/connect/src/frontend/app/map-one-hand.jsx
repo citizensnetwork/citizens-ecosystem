@@ -17,18 +17,21 @@
   const KEY = 'cc_one_hand';
   const EVENT = 'cc-one-hand';
   const EASE_ID = 'cc-one-hand';
-  const RADIUS = 30;          // px the knob may travel from the centre (ring 104 px, knob 44 px)
-  const DEAD = 8;             // px around the centre that do nothing: a resting thumb never drifts the map
-  const PAN_MAX = 1.1;        // px per ms at full push (about a screen a second on a phone)
-  const ZOOM_MAX = 0.0025;    // zoom levels per ms at full push (2.5 a second)
+  const RADIUS = 24;          // px the knob may travel from the centre (ring 92 px, knob 44 px; the pill's circle the same)
+  const DEAD = 7;             // px around the centre that do nothing: a resting thumb never drifts the map
+  // Speed follows how far the thumb is from the centre (founder, 2026-11-28): inside the ring it runs from just below
+  // moderate up to moderate; once the knob reaches the edge it steps up to a bit faster.
+  const PACE_LOW = 0.7;       // just past the dead zone, as a share of moderate
+  const PACE_EDGE = 1.35;     // at the edge of the ring (or past it), as a share of moderate
+  const PAN_MOD = 0.6;        // px per ms at moderate (about half a phone screen a second)
+  const ZOOM_MOD = 0.0012;    // zoom levels per ms at moderate (just over one level a second)
   const LEAD = 140;           // ms each re-aimed ease runs ahead; the next frame re-aims it, the last one glides to a stop
   const KEY_STEP = 120;       // px an arrow key moves the map
   const TAP_MS = 350;         // a press shorter than this that never left the dead zone is a tap
   const STRINGS = {
     group: 'One-hand map control',
     knob: 'Bring the map back to where you are. Arrow keys move the map.',
-    zoomIn: 'Zoom in',
-    zoomOut: 'Zoom out',
+    zoom: 'Zoom. Pull up to zoom in, down to zoom out. Up and down arrow keys zoom one level.',
   };
 
   // ── the preference (this device only) ─────────────────────────────
@@ -63,27 +66,33 @@
 
   // ── pure helpers (unit-tested: src/__tests__/frontend/mapOneHand.test.ts) ─────────────────────────────
   /** Where the knob sits for a thumb at (dx, dy) from the centre, which way it points, and how hard (0 to 1). */
-  function stick(dx, dy, radius, dead) {
+  /**
+   * How fast, as a share of moderate, for a thumb `d` px from the centre: nothing in the dead zone, PACE_LOW rising
+   * evenly to moderate (1) across the ring, and PACE_EDGE once the knob is at the edge.
+   */
+  function pace(d, radius, dead) {
     const r = radius || RADIUS;
     const z = dead === undefined ? DEAD : dead;
+    if (!(d > z)) return 0;
+    if (d >= r) return PACE_EDGE;
+    return PACE_LOW + (1 - PACE_LOW) * ((d - z) / (r - z));
+  }
+  /** Where the knob sits for a thumb at (dx, dy) from the centre, which way it points, and how fast (a share of moderate). */
+  function stick(dx, dy, radius, dead) {
+    const r = radius || RADIUS;
     const d = Math.hypot(dx, dy);
     if (!(d > 0)) return { x: 0, y: 0, ux: 0, uy: 0, power: 0 };
     const k = Math.min(1, r / d);
-    const ux = dx / d;
-    const uy = dy / d;
-    const t = d <= z ? 0 : Math.min(1, (d - z) / (r - z));
-    // a curve, not a line: small pushes are fine control, a full push is quick
-    return { x: dx * k, y: dy * k, ux, uy, power: Math.pow(t, 1.6) };
+    return { x: dx * k, y: dy * k, ux: dx / d, uy: dy / d, power: pace(d, r, dead) };
   }
-  /** The pixels to aim the next ease at, for a push of `power` held for `ms`. */
+  /** The pixels to aim the next ease at, for a push held for `ms`. */
   function panAim(s, ms) {
-    const px = PAN_MAX * s.power * ms;
+    const px = PAN_MOD * s.power * ms;
     return [s.ux * px, s.uy * px];
   }
-  /** The zoom change to aim at for a vertical push on the pill (up zooms in). */
-  function zoomAim(dy, half, ms) {
-    const s = stick(0, dy, half, DEAD);
-    return -Math.sign(dy) * ZOOM_MAX * s.power * ms;
+  /** The zoom change to aim at for a pull of the pill's circle `dy` px from its centre (up zooms in). */
+  function zoomAim(dy, radius, ms) {
+    return -Math.sign(dy) * ZOOM_MOD * pace(Math.abs(dy), radius || RADIUS, DEAD) * ms;
   }
   /** The city nearest a point, within about 50 km; null when there is none. */
   function nearestCity(lat, lng, cities) {
@@ -130,6 +139,11 @@
     const cities = window.ConnectChrome && window.ConnectChrome.CITIES;
     const city = nearestCity(c.lat, c.lng, cities);
     if (city) m.easeTo({ center: [city.lng, city.lat], zoom: Math.max(m.getZoom(), 11), duration: dur }, byPerson);
+    // One-hand mode hides the map's own locate button (founder, 2026-11-28), so this tap does its job: it asks the
+    // map's locate control, which brings the map to the person once the phone answers (and asks permission the first
+    // time, exactly as that button did). Until it answers, or if it cannot, the map rests on the city.
+    const locate = m.getContainer && m.getContainer().querySelector('.maplibregl-ctrl-geolocate');
+    if (locate && !locate.disabled) locate.click();
   }
 
   /**
@@ -207,9 +221,12 @@
       onTap: (p) => { if (knob.current && knob.current.contains(p.target)) recenter(view ? view() : null); },
       onEnd: () => { place(0, 0); setHeld(''); },
     });
+    const zknob = useRef(null);
+    const slide = (y) => { if (zknob.current) zknob.current.style.transform = 'translateY(' + y + 'px)'; };
     const pill = useHold({
       onMove: (p, e) => {
         p.dy = e.clientY - p.cy;
+        slide(Math.max(-RADIUS, Math.min(RADIUS, p.dy)));
         if (held !== 'zoom') setHeld('zoom');
       },
       aim: (p, first) => {
@@ -218,12 +235,19 @@
         aimZoom(d, first);
         return true;
       },
+      // a tap above the circle zooms in one level, below it out (each half is a full-size target); a tap on the circle does nothing
       onTap: (p) => {
-        const b = p.target && p.target.closest ? p.target.closest('[data-zoom]') : null;
-        if (b) step(b.getAttribute('data-zoom'));
+        if (zknob.current && zknob.current.contains(p.target)) return;
+        const off = p.sy - p.cy;
+        if (Math.abs(off) > DEAD) step(off < 0 ? 'in' : 'out');
       },
-      onEnd: () => setHeld(''),
+      onEnd: () => { slide(0); setHeld(''); },
     });
+    const onZoomKey = (e) => {
+      const k = e.key;
+      if (k === 'ArrowUp' || k === '+' || k === '=') { e.preventDefault(); step('in'); }
+      else if (k === 'ArrowDown' || k === '-' || k === '_') { e.preventDefault(); step('out'); }
+    };
 
     const onKey = (e) => {
       const k = e.key;
@@ -241,13 +265,14 @@
           // a finger's tap is handled by the hold (the pad holds the pointer); a keyboard press arrives as a click with no detail
           onClick: (e) => { if (e.detail === 0) recenter(view ? view() : null); },
         }, Icon ? h(Icon, { name: 'LocateFixed', size: 18 }) : null)),
+      // the zoom pill: a circle pulled up (in) or down (out), faster the further it is pulled, springing back on release
       h('div', Object.assign({ 'data-mv2': 'oh-zoom' }, pill),
-        h('button', { type: 'button', 'data-mv2': 'oh-step', 'data-zoom': 'in', 'aria-label': STRINGS.zoomIn, onClick: (e) => { if (e.detail === 0) step('in'); } },
-          Icon ? h(Icon, { name: 'Plus', size: 18 }) : '+'),
-        h('span', { 'data-mv2': 'oh-track', 'aria-hidden': 'true' }),
-        h('button', { type: 'button', 'data-mv2': 'oh-step', 'data-zoom': 'out', 'aria-label': STRINGS.zoomOut, onClick: (e) => { if (e.detail === 0) step('out'); } },
-          Icon ? h(Icon, { name: 'Minus', size: 18 }) : '−')));
+        h('span', { 'data-mv2': 'oh-step', 'data-zoom': 'in', 'aria-hidden': 'true' }, Icon ? h(Icon, { name: 'Plus', size: 14 }) : '+'),
+        h('button', {
+          ref: zknob, type: 'button', 'data-mv2': 'oh-zknob', 'aria-label': STRINGS.zoom, onKeyDown: onZoomKey,
+        }),
+        h('span', { 'data-mv2': 'oh-step', 'data-zoom': 'out', 'aria-hidden': 'true' }, Icon ? h(Icon, { name: 'Minus', size: 14 }) : '−')));
   }
 
-  window.MapOneHand = { Pad, usePref, readPref, setPref, stick, panAim, zoomAim, nearestCity, KEY, RADIUS, DEAD };
+  window.MapOneHand = { Pad, usePref, readPref, setPref, pace, stick, panAim, zoomAim, nearestCity, KEY, RADIUS, DEAD, PACE_LOW, PACE_EDGE };
 })();

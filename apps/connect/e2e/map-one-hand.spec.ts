@@ -44,11 +44,12 @@ async function withPref(page: Page, pref: { on: boolean; hand: string }) {
 test.describe("One-hand mode on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test("is off by default: no pad, the map keeps its own +/-", async ({ page }) => {
+  test("is off by default: no pad, the map keeps its own +/- and locate", async ({ page }) => {
     await mockMapNetwork(page, smallSeed(FIXED_NOW));
     await openMap(page, "/", 1);
     await expect(pad(page)).toHaveCount(0);
     await expect(page.locator(".maplibregl-ctrl-zoom-in")).toBeVisible();
+    await expect(page.locator(".maplibregl-ctrl-geolocate")).toBeVisible();
   });
 
   test("Settings turns it on and picks the hand; the pad never covers the map's buttons or the credit", async ({ page }) => {
@@ -61,6 +62,8 @@ test.describe("One-hand mode on a phone", () => {
     await map.getByRole("switch", { name: "One-hand mode" }).click();
     await expect(map.getByRole("switch", { name: "One-hand mode" })).toHaveAttribute("aria-checked", "true");
     await expect(map.getByRole("radio", { name: "Right" })).toHaveAttribute("aria-checked", "true");
+    // Left sits on the left, Right on the right (founder, 2026-11-28)
+    await expect(map.getByRole("radio")).toHaveText(["Left", "Right"]);
     await map.scrollIntoViewIfNeeded();
     if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/one-hand-settings.png` });
 
@@ -68,6 +71,7 @@ test.describe("One-hand mode on a phone", () => {
     await expect(pad(page)).toBeVisible();
     await expect(pad(page)).toHaveAttribute("data-hand", "right");
     await expect(page.locator(".maplibregl-ctrl-zoom-in")).toBeHidden();
+    await expect(page.locator(".maplibregl-ctrl-geolocate")).toBeHidden();   // the pad's centre does its job
     if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/one-hand-right.png` });
     const box = (await pad(page).boundingBox())!;
     expect(box.x + box.width).toBeGreaterThan(390 - 40);   // the thumb's side
@@ -112,7 +116,7 @@ test.describe("One-hand mode on a phone", () => {
     await expect.poll(() => page.locator("[data-mv2='oh-knob']").evaluate((e) => getComputedStyle(e).transform)).toMatch(/none|matrix\(1, 0, 0, 1, 0, 0\)/);
   });
 
-  test("the pill zooms: a tap on + is one level, a push up keeps zooming in", async ({ page }) => {
+  test("the pill zooms: a tap above its circle is one level; pulling the circle up keeps zooming in, and it springs back", async ({ page }) => {
     await withPref(page, { on: true, hand: "right" });
     await mockMapNetwork(page, smallSeed(FIXED_NOW));
     await openMap(page, "/", 1);
@@ -134,6 +138,14 @@ test.describe("One-hand mode on a phone", () => {
     // it keeps zooming while held (the exact rate depends on the frame rate, which a busy test machine lowers)
     expect((await camera(page)).zoom).toBeGreaterThan(z1 + 0.1);
     expect((await moves(page)).end).toBe(1);
+    await expect.poll(() => page.locator("[data-mv2='oh-zknob']").evaluate((e) => getComputedStyle(e).transform)).toMatch(/none|matrix\(1, 0, 0, 1, 0, 0\)/);
+
+    // the circle answers the keyboard too
+    const z2 = (await camera(page)).zoom;
+    await page.locator("[data-mv2='oh-zknob']").focus();
+    await page.keyboard.press("ArrowDown");
+    await idle(page);
+    expect((await camera(page)).zoom).toBeCloseTo(z2 - 1, 1);
   });
 
   test("answers the keyboard: arrows move, + zooms, Enter recenters on the city", async ({ page }) => {

@@ -243,8 +243,8 @@
   --xs-row-img: 56px;                       /* a row's picture */
   --xs-feature-img: 180px;                  /* the week's feature picture */
   --xs-feature-img-wide: 240px;
-  --oh-ring: 104px;                         /* One-hand mode: the pad's ring (map-one-hand.jsx) */
-  --oh-track-w: 2px;                        /* One-hand mode: the zoom pill's line */
+  --oh-ring: 92px;                          /* One-hand mode: the pad's ring (map-one-hand.jsx) */
+  --oh-zknob: 36px;                         /* One-hand mode: the zoom pill's circle */
   --xs-edge-w: 44px;                        /* the Map's right-edge handle: its touch strip ... */
   --xs-edge-pill-w: 28px;                   /* ... and the pill you see */
   --xs-edge-pill-h: 80px;
@@ -2597,29 +2597,44 @@ a[data-mv2='card2'],
   cursor: grabbing;
 }
 [data-mv2='oh-zoom'] {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
+  position: relative;
+  display: grid;
+  place-items: center;
   width: var(--hit);
   height: var(--oh-ring);
   border-radius: var(--radius-full);
 }
+/* the + and − marks at the ends: a tap above the circle zooms in, below it out (the whole half is the target) */
 [data-mv2='oh-step'] {
+  position: absolute;
+  left: 50%;
   display: grid;
   place-items: center;
-  width: var(--hit);
-  height: var(--hit);
+  color: var(--text-2);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+[data-mv2='oh-step'][data-zoom='in'] {
+  top: var(--space-1);
+}
+[data-mv2='oh-step'][data-zoom='out'] {
+  bottom: var(--space-1);
+}
+/* the circle pulled up or down; it springs back to the middle on release */
+[data-mv2='oh-zknob'] {
+  width: var(--oh-zknob);
+  height: var(--oh-zknob);
+  padding: 0;
   border: 0;
   border-radius: var(--radius-full);
-  background: transparent;
-  color: var(--text-1);
+  background: var(--surface-1);
+  box-shadow: var(--elev-1);
+  transition: transform 220ms cubic-bezier(.3, 1.6, .5, 1);
+  cursor: grab;
 }
-[data-mv2='oh-track'] {
-  width: var(--oh-track-w);
-  flex: 1;
-  border-radius: var(--radius-full);
-  background: color-mix(in srgb, var(--text-1) 18%, transparent);
+[data-mv2='one-hand'][data-held='zoom'] [data-mv2='oh-zknob'] {
+  transition: none;
+  cursor: grabbing;
 }
 /* one gesture at a time: while one part is held the other does not take a stray touch */
 [data-mv2='one-hand'][data-held='pad'] [data-mv2='oh-zoom'],
@@ -2627,7 +2642,8 @@ a[data-mv2='card2'],
   pointer-events: none;
   opacity: 0.55;
 }
-[data-mv2='home'][data-one-hand] .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in) {
+/* while One-hand mode is on, the pad does the map's zoom and locate (founder, 2026-11-28): both buttons step aside */
+[data-mv2='home'][data-one-hand] .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in, .maplibregl-ctrl-geolocate) {
   display: none;
 }
 [data-mv2='home'][data-one-hand='right'] .maplibregl-ctrl-bottom-right {
@@ -2637,7 +2653,8 @@ a[data-mv2='card2'],
   bottom: calc(var(--explore-h, 0px) + var(--nav-clear) + var(--space-2) + var(--oh-h));
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-mv2='oh-knob'] {
+  [data-mv2='oh-knob'],
+  [data-mv2='oh-zknob'] {
     transition: none;
   }
 }
