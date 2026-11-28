@@ -345,8 +345,14 @@
     ['weekly_digest', 'Weekly guide', 'One summary each Monday'],
   ];
 
+  // One-hand mode (INNOV-02, founder 2026-11-28) lives in map-one-hand.jsx; a test that loads this file alone has no map.
+  const OFF_HAND = { on: false, hand: 'right' };
+  const useOneHand = (window.MapOneHand && window.MapOneHand.usePref) || (() => OFF_HAND);
+  const setOneHand = (p) => { if (window.MapOneHand) window.MapOneHand.setPref(p); };
+
   function Settings({ app, onBack }) {
     const [pref, setPref] = useState(themeNow());
+    const oneHand = useOneHand();
     const [local, setLocal] = useState({});
     const [detail, setDetail] = useState('');
     const [visibility, setVisibility] = useState('Friends and communities');
@@ -434,6 +440,16 @@
             h('span', null, h('b', { 'data-saved': 'name' }, p.name), p.address ? h('small', null, p.address) : null)),
           h('button', { type: 'button', 'data-saved': 'remove', 'aria-label': 'Remove ' + p.name + ' from your saved list', onClick: () => app.toggleSave && app.toggleSave(p.kind, p.id, p.name) }, '×'))))
           : h('p', { 'data-saved': 'empty' }, 'Nothing saved yet.')),
+      window.MapOneHand ? h('section', { className: 'ps-section', 'data-setting': 'map' }, h('h2', null, 'Map'),
+        row('One-hand mode', 'A pad and a zoom slider on your thumb’s side. Kept on this device.',
+          h(Switch, { on: oneHand.on, label: 'One-hand mode', onClick: () => setOneHand({ on: !oneHand.on }) })),
+        oneHand.on ? h('div', { className: 'ps-row cn-glass' },
+          h('span', null, h('b', null, 'Hand'), h('small', null, 'Which side the pad sits on')),
+          h('div', { className: 'ps-choice', role: 'radiogroup', 'aria-label': 'Hand' },
+            [['left', 'Left'], ['right', 'Right']].map(([k, word]) => h('button', {
+              key: k, type: 'button', role: 'radio', 'aria-checked': oneHand.hand === k, className: oneHand.hand === k ? 'on' : '',
+              onClick: () => setOneHand({ hand: k }),
+            }, word)))) : null) : null,
       h('section', { className: 'ps-section ps-appearance' }, h('h2', null, 'Appearance'),
         h('div', { className: 'ps-row cn-glass' },
           h('span', null, h('b', null, 'Theme'), h('small', null, help)),
@@ -442,10 +458,12 @@
       app.isAdmin ? h('section', { className: 'ps-section' }, h('h2', null, 'Administration'),
         h('button', { type: 'button', className: 'ps-row cn-glass', onClick: () => app.go('admin') },
           h('span', null, h('b', null, 'Admin dashboard'), h('small', null, 'Applications, membership, moderation, insights and audit log')))) : null,
-      app.authed
-        ? (app.signOut ? h('button', { type: 'button', className: 'cn-text', onClick: () => app.signOut() }, 'Sign Out') : null)
-        : (app.showSignIn ? h('button', { type: 'button', className: 'cn-text', onClick: () => app.showSignIn() }, 'Sign in') : null),
-      h('button', { type: 'button', className: 'cn-text', onClick: onBack }, 'Back to Me'));
+      // the two quiet links share a row with room between them (they ran together as "Sign OutBack to Me")
+      h('div', { className: 'ps-foot' },
+        app.authed
+          ? (app.signOut ? h('button', { type: 'button', className: 'cn-text', onClick: () => app.signOut() }, 'Sign Out') : null)
+          : (app.showSignIn ? h('button', { type: 'button', className: 'cn-text', onClick: () => app.showSignIn() }, 'Sign in') : null),
+        h('button', { type: 'button', className: 'cn-text', onClick: onBack }, 'Back to Me')));
   }
 
   function Messages({ app, onBack }) {
