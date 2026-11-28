@@ -137,6 +137,9 @@
     // panel or the clean map on a phone), never under a sheet, the pin carousel, Explore or Me.
     const oneHand = useOneHand();
     const padUp = oneHand.on && !under && !sheet && !peek && (clean || !narrow || !panelOpen);
+    // the listings the quiet card reads (the same rows Explore builds), rebuilt only when the data changes
+    const quietItems = useMemo(() => (window.ConnectPreviews ? window.ConnectPreviews.listingsFrom(app, 'all', '') : []),
+      [app.events, app.places, app.contributors]);   // eslint-disable-line react-hooks/exhaustive-deps
     const XS = window.MapV2Strings.explore;
     const tile = focus && focus.kind === 'tile' ? focus.id : null;
     const tileRec = tile && X.tileOf ? X.tileOf(tile) : null;
@@ -650,6 +653,11 @@
         window.MapTilerLogo && React.createElement(window.MapTilerLogo)),
 
       React.createElement(window.MapV2Online.Globe, { onOpenProfile: (id) => app.go('profile', { id }) }),
+      // the quiet card, top right under Search (INNOV-03/04; founder 2026-11-28): the weekly card or "starting soon"
+      !under && window.ConnectQuiet && React.createElement(window.ConnectQuiet.MapCard, {
+        items: quietItems, view: () => (mapApi.current ? mapApi.current.view() : null),
+        busy: !!sheet || !!peek || searchOpen, go: (page) => app.go(page),
+      }),
       padUp && window.MapOneHand && React.createElement(window.MapOneHand.Pad, { hand: oneHand.hand, view: () => (mapApi.current ? mapApi.current.view() : null) }),
 
       // ONE bottom area: the Explore panel, or the full listing of the card that was tapped twice, never both. The panel

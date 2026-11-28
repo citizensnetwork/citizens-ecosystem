@@ -306,6 +306,7 @@
       role: 'contributor',
       kind: r.contributor_kind || 'organization',
       slug: r.contributor_slug || null,
+      createdAt: r.created_at || '',   // "new this week" (INNOV-03, connect-quiet.jsx); /api/v1 returns it
       profilePhoto: r.logo_url || r.avatar_url || '',
       // cover_photo_urls is an ordered [{url, caption}] array (POST/PATCH/
       // DELETE /api/contributor/cover-photos) — the first entry is the
@@ -396,6 +397,7 @@
       gallery: [],
       openHours: r.open_hours || '',
       status: r.status || 'published',
+      createdAt: r.created_at || '',   // "new this week" (INNOV-03, connect-quiet.jsx); /api/v1 returns it
       website: r.website || '', phone: r.phone || '',
       // Places could not store a single social handle before migration 172 —
       // the create/edit form collected them and the insert silently dropped

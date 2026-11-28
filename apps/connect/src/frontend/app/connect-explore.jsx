@@ -629,6 +629,9 @@
                 onClick: () => { setPill(p.id === pill ? 'all' : p.id); if (p.id !== 'all') toResults(); },
               }, p.label))))),
         h('main', { 'data-mv2': 'xs-wrap', 'data-content': '' },
+          // one quiet card from this week (INNOV-03, connect-quiet.jsx), only on the This week view before any filter
+          !filtered && view === 'week' && window.ConnectQuiet
+            ? h(window.ConnectQuiet.ExploreSlot, { items: everything, onOpen: open, metaLine: (i) => metaLine(i, T) }) : null,
           filtered ? resultsView() : view === 'things' ? thingsView() : view === 'categories' ? categoriesView() : weekView(),
           onlineShelf,
           city ? h('p', { 'data-mv2': 'xs-scope', 'data-cc': 'explore-scope' },

@@ -64,6 +64,7 @@ test.describe("on a phone", () => {
     // the map behind it is one stretched snapshot, and the live canvas is hidden
     await expect(page.locator("[data-mv2='map-snap']")).toHaveCount(1, { timeout: 10_000 });
     await expect(page.locator(".maplibregl-canvas")).toBeHidden();
+    await slidIn(page, "[data-screen='explore']");
     await swipe(cdp, { x: 120, y: 520 }, 0, { dx: 160, ms: 260, steps: 10 });
     await expect(explore(page)).toHaveCount(0);
     await expect(page).not.toHaveURL(/\/explore$/);
