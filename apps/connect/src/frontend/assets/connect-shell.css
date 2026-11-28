@@ -736,6 +736,7 @@
 .ps-section{margin:0 0 18px}
 .ps-section h2{font-size:13px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;margin:0 0 8px 6px;display:flex;gap:8px;align-items:baseline}
 .ps-section h2 small{font-size:10px;opacity:.5;letter-spacing:0}
+.ps-foot{display:flex;flex-wrap:wrap;gap:4px 24px;align-items:center}
 .ps-person{flex-wrap:wrap}
 .ps-actions{margin:0;gap:6px}
 .connect-shell .ps-actions button{font-size:11px!important;font-weight:600;padding:8px 14px;border:1px solid #272a25;border-radius:999px;background:#fffdf8;color:#272a25}

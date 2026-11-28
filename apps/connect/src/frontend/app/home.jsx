@@ -5,6 +5,8 @@
   const { useState, useRef, useMemo, useCallback, useEffect } = React;
   const { CategoryBadge, Button } = window.UI;
   const Icon = window.Icon;
+  const OFF_HAND = { on: false, hand: 'right' };
+  const useOneHand = (window.MapOneHand && window.MapOneHand.usePref) || (() => OFF_HAND);
   const useBackGuard = window.useBackGuard || function () {};
 
   // ── Impact Idea preview (on pin click) ──
@@ -131,6 +133,10 @@
     const chosen = useRef({ id: null, type: null });
     const narrow = X.useNarrow();
     const clean = !!(app.nav && app.nav.params && app.nav.params.view === 'map');
+    // One-hand mode (INNOV-02, Settings): its pad shows wherever the map's own zoom and locate buttons would (a lowered
+    // panel or the clean map on a phone), never under a sheet, the pin carousel, Explore or Me.
+    const oneHand = useOneHand();
+    const padUp = oneHand.on && !under && !sheet && !peek && (clean || !narrow || !panelOpen);
     const XS = window.MapV2Strings.explore;
     const tile = focus && focus.kind === 'tile' ? focus.id : null;
     const tileRec = tile && X.tileOf ? X.tileOf(tile) : null;
@@ -533,7 +539,7 @@
       requestAnimationFrame(() => { if (searchRef.current) searchRef.current.focus(); });
     };
     const ideaMarkers = ideas.filter((i) => i.status === 'voting').filter(matches).map((i) => ({ id: i.id, type: 'idea', title: i.title, category: i.category, lat: i.lat, lng: i.lng, mapX: i.mapX, mapY: i.mapY, createdAt: i.createdAt }));
-    return React.createElement('div', { ref: rootRef, className: 'flex-1 relative overflow-hidden', style: { height: '100%' }, 'data-screen': under ? undefined : 'discover', 'data-mv2': 'home', 'data-clean': clean ? '' : undefined, 'data-narrow': narrow ? '' : undefined, 'data-crown': clean ? undefined : '', 'data-explore-min': (!clean && !panelOpen) ? '' : undefined },
+    return React.createElement('div', { ref: rootRef, className: 'flex-1 relative overflow-hidden', style: { height: '100%' }, 'data-screen': under ? undefined : 'discover', 'data-mv2': 'home', 'data-clean': clean ? '' : undefined, 'data-narrow': narrow ? '' : undefined, 'data-crown': clean ? undefined : '', 'data-explore-min': (!clean && !panelOpen) ? '' : undefined, 'data-one-hand': padUp ? oneHand.hand : undefined },
       // QA 2026-11-25 (CCQA-0004): the first Tab stop skips the map. It lands on the list in the Explore panel when there is
       // one, else on the nav, else opens Explore, the list of everything; the map is never the only way in.
       React.createElement('a', {
@@ -644,6 +650,7 @@
         window.MapTilerLogo && React.createElement(window.MapTilerLogo)),
 
       React.createElement(window.MapV2Online.Globe, { onOpenProfile: (id) => app.go('profile', { id }) }),
+      padUp && window.MapOneHand && React.createElement(window.MapOneHand.Pad, { hand: oneHand.hand, view: () => (mapApi.current ? mapApi.current.view() : null) }),
 
       // ONE bottom area: the Explore panel, or the full listing of the card that was tapped twice, never both. The panel
       // stays mounted (hidden) under the listing, so it keeps its place and the card that opened it gets focus back.

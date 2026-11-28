@@ -243,6 +243,8 @@
   --xs-row-img: 56px;                       /* a row's picture */
   --xs-feature-img: 180px;                  /* the week's feature picture */
   --xs-feature-img-wide: 240px;
+  --oh-ring: 104px;                         /* One-hand mode: the pad's ring (map-one-hand.jsx) */
+  --oh-track-w: 2px;                        /* One-hand mode: the zoom pill's line */
   --xs-edge-w: 44px;                        /* the Map's right-edge handle: its touch strip ... */
   --xs-edge-pill-w: 28px;                   /* ... and the pill you see */
   --xs-edge-pill-h: 80px;
@@ -2539,6 +2541,105 @@ a[data-mv2='card2'],
 }
 [data-mv2='home-corner'] a {
   pointer-events: auto;
+}
+/* One-hand mode (INNOV-02, founder 2026-11-28; map-one-hand.jsx): a pad and a zoom pill on the thumb's side, above the
+   panel and the nav like the map's own buttons. The pad's zoom replaces the map's +/- group (the locate and the Online
+   globe stay); the buttons on that side and the MapTiler credit move up by the pad's height, so nothing hides under it. */
+[data-mv2='home'] {
+  --oh-knob: var(--hit);
+  --oh-h: calc(var(--oh-ring) + var(--space-3));
+}
+[data-mv2='one-hand'] {
+  position: absolute;
+  bottom: calc(var(--explore-h, 0px) + var(--nav-clear) + var(--space-3));
+  right: var(--space-3);
+  z-index: var(--z-controls);
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+[data-mv2='one-hand'][data-hand='left'] {
+  right: auto;
+  left: var(--space-3);
+  flex-direction: row-reverse;
+}
+[data-mv2='oh-pad'],
+[data-mv2='oh-zoom'] {
+  touch-action: none;            /* the thumb belongs to the pad: the browser must not take it for a scroll */
+  user-select: none;
+  -webkit-user-select: none;
+  background: var(--float-bg);
+  box-shadow: inset 0 1px var(--float-glint), var(--float-shadow);
+}
+[data-mv2='oh-pad'] {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--oh-ring);
+  height: var(--oh-ring);
+  border-radius: var(--radius-full);
+}
+[data-mv2='oh-knob'] {
+  display: grid;
+  place-items: center;
+  width: var(--oh-knob);
+  height: var(--oh-knob);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--surface-1);
+  color: var(--accent-ink);
+  box-shadow: var(--elev-1);
+  transition: transform 220ms cubic-bezier(.3, 1.6, .5, 1);   /* springs home on release */
+  cursor: grab;
+}
+[data-mv2='one-hand'][data-held='pad'] [data-mv2='oh-knob'] {
+  transition: none;               /* while held it follows the thumb exactly */
+  cursor: grabbing;
+}
+[data-mv2='oh-zoom'] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  width: var(--hit);
+  height: var(--oh-ring);
+  border-radius: var(--radius-full);
+}
+[data-mv2='oh-step'] {
+  display: grid;
+  place-items: center;
+  width: var(--hit);
+  height: var(--hit);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--text-1);
+}
+[data-mv2='oh-track'] {
+  width: var(--oh-track-w);
+  flex: 1;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--text-1) 18%, transparent);
+}
+/* one gesture at a time: while one part is held the other does not take a stray touch */
+[data-mv2='one-hand'][data-held='pad'] [data-mv2='oh-zoom'],
+[data-mv2='one-hand'][data-held='zoom'] [data-mv2='oh-pad'] {
+  pointer-events: none;
+  opacity: 0.55;
+}
+[data-mv2='home'][data-one-hand] .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in) {
+  display: none;
+}
+[data-mv2='home'][data-one-hand='right'] .maplibregl-ctrl-bottom-right {
+  margin-bottom: calc(var(--explore-h, 0px) + var(--nav-clear) + var(--space-2) + var(--oh-h));
+}
+[data-mv2='home'][data-one-hand='left'] [data-mv2='home-corner'] {
+  bottom: calc(var(--explore-h, 0px) + var(--nav-clear) + var(--space-2) + var(--oh-h));
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-mv2='oh-knob'] {
+    transition: none;
+  }
 }
 [data-mv2='zoom-hint'] {
   display: flex;
