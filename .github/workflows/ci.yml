@@ -123,7 +123,16 @@ jobs:
         id: connect-root
         env:
           PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/connect-root.json
+          CONNECT_QA_EXPERIENCE_DIR: ${{ runner.temp }}/connect-qa-experience
         run: pnpm --filter citizens-connect test:e2e --reporter=html,json
+
+      - name: Upload synthetic Connect journey screenshots
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: connect-qa-experience-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/connect-qa-experience/
+          retention-days: 7
 
       - name: Upload Playwright report
         if: always()
