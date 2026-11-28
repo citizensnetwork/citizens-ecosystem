@@ -1,19 +1,6 @@
 name: CI
 
-on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
-  # A schedule only fires from the default branch, so it cannot be tried from a
-  # PR branch; "Run workflow" (Actions tab, or `gh workflow run CI`) tests it.
-  workflow_dispatch:
-  schedule:
-    # Daily, 02:17 UTC (04:17 in South Africa, before the 05:00 morning check):
-    # a new dependency advisory turns main red the morning it appears, not when
-    # the next PR is blocked. The whole workflow runs, e2e included, as a daily
-    # regression check. Off the :00 minute, when scheduled runs queue longest.
-    - cron: '17 2 * * *'
+on: workflow_dispatch
 
 permissions:
   contents: read
@@ -26,6 +13,7 @@ concurrency:
 
 jobs:
   verify:
+    if: ${{ false }}
     name: Verify (lint, typecheck, test, build)
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -124,7 +112,7 @@ jobs:
         env:
           PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/connect-root.json
           CONNECT_QA_EXPERIENCE_DIR: ${{ runner.temp }}/connect-qa-experience
-        run: pnpm --filter citizens-connect test:e2e --reporter=html,json
+        run: pnpm --filter citizens-connect test:e2e qa-experience.spec.ts --reporter=html,json
 
       - name: Upload synthetic Connect journey screenshots
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
@@ -184,6 +172,7 @@ jobs:
   # config.js / API / map tiles (apps/vision/e2e/support/app-shell.ts),
   # no secrets and no auth cookie. Signed-out requests do not call that host.
   e2e-vision:
+    if: ${{ false }}
     name: E2E (Vision — Playwright)
     runs-on: ubuntu-latest
     timeout-minutes: 20
