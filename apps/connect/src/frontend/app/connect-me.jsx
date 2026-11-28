@@ -349,10 +349,15 @@
   const OFF_HAND = { on: false, hand: 'right' };
   const useOneHand = (window.MapOneHand && window.MapOneHand.usePref) || (() => OFF_HAND);
   const setOneHand = (p) => { if (window.MapOneHand) window.MapOneHand.setPref(p); };
+  // The quiet cards (INNOV-03/04, connect-quiet.jsx): the weekly card ON and "starting soon" OFF by default.
+  const QUIET_DEFAULT = { weekly: true, soon: false };
+  const useQuiet = (window.ConnectQuiet && window.ConnectQuiet.usePref) || (() => QUIET_DEFAULT);
+  const setQuiet = (p) => { if (window.ConnectQuiet) window.ConnectQuiet.setPref(p); };
 
   function Settings({ app, onBack }) {
     const [pref, setPref] = useState(themeNow());
     const oneHand = useOneHand();
+    const quiet = useQuiet();
     const [local, setLocal] = useState({});
     const [detail, setDetail] = useState('');
     const [visibility, setVisibility] = useState('Friends and communities');
@@ -440,10 +445,14 @@
             h('span', null, h('b', { 'data-saved': 'name' }, p.name), p.address ? h('small', null, p.address) : null)),
           h('button', { type: 'button', 'data-saved': 'remove', 'aria-label': 'Remove ' + p.name + ' from your saved list', onClick: () => app.toggleSave && app.toggleSave(p.kind, p.id, p.name) }, '×'))))
           : h('p', { 'data-saved': 'empty' }, 'Nothing saved yet.')),
-      window.MapOneHand ? h('section', { className: 'ps-section', 'data-setting': 'map' }, h('h2', null, 'Map'),
-        row('One-hand mode', 'A pad and a zoom slider on your thumb’s side. Kept on this device.',
-          h(Switch, { on: oneHand.on, label: 'One-hand mode', onClick: () => setOneHand({ on: !oneHand.on }) })),
-        oneHand.on ? h('div', { className: 'ps-row cn-glass' },
+      window.MapOneHand || window.ConnectQuiet ? h('section', { className: 'ps-section', 'data-setting': 'map' }, h('h2', null, 'Map'),
+        window.ConnectQuiet ? row('Weekly card on the map', 'Once a week: what is on near you. It folds away by itself.',
+          h(Switch, { on: quiet.weekly, label: 'Weekly card on the map', onClick: () => setQuiet({ weekly: !quiet.weekly }) })) : null,
+        window.ConnectQuiet ? row('Events starting soon', 'An event near you starting in the next half hour. Uses only a location you already shared on the map, or the city you are looking at.',
+          h(Switch, { on: quiet.soon, label: 'Events starting soon', onClick: () => setQuiet({ soon: !quiet.soon }) })) : null,
+        window.MapOneHand ? row('One-hand mode', 'A pad and a zoom slider on your thumb’s side. Kept on this device.',
+          h(Switch, { on: oneHand.on, label: 'One-hand mode', onClick: () => setOneHand({ on: !oneHand.on }) })) : null,
+        window.MapOneHand && oneHand.on ? h('div', { className: 'ps-row cn-glass' },
           h('span', null, h('b', null, 'Hand'), h('small', null, 'Which side the pad sits on')),
           h('div', { className: 'ps-choice', role: 'radiogroup', 'aria-label': 'Hand' },
             [['left', 'Left'], ['right', 'Right']].map(([k, word]) => h('button', {

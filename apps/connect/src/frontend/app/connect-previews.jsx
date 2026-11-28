@@ -53,6 +53,7 @@
       location: e.location || '', when: [e.date, e.time].filter(Boolean).join(' · '),
       // the real instants (ISO), for "today / this weekend" (QA 2026-11-25, CCQA-0005); `when` stays the display text
       startsAt: e.startsAt || '', endsAt: e.endsAt || '',
+      createdAt: e.createdAt || '', status: e.status || 'published',   // the quiet cards (connect-quiet.jsx)
       image: e.coverPhoto || '', online: !e.lat && !e.location, host: e.organizerName || '',
       hostId: e.organizerId, lat: e.lat, lng: e.lng,       website: e.website || '', phone: e.phone || '', email: e.email || '',
       connected: !!(app.connected && app.connected.has && app.connected.has(e.id)),
@@ -64,7 +65,7 @@
       location: p.address || p.location || '', when: p.hours || '', image: p.coverPhoto || '',
       host: p.organizerName || '', lat: p.lat, lng: p.lng, website: p.website || '', phone: p.phone || '',
       email: p.email || '', openToCollaborate: !!p.openToCollaborate, gallery: p.gallery || p.photos || [],
-      hours: p.hours || '',
+      hours: p.hours || '', createdAt: p.createdAt || '',
     }));
     (app.contributors || []).forEach((c) => {
       if (c.lat == null && c.lng == null && !c.name) return;
@@ -74,7 +75,7 @@
         image: c.profilePhoto || c.coverPhoto || '', host: c.name, lat: c.lat, lng: c.lng,
         website: c.website || '', phone: c.phone || '', email: c.email || '',
         verified: !!c.verified, followers: c.followerCount || 0,
-        openToCollaborate: !!c.openToCollaborate, slug: c.slug,
+        openToCollaborate: !!c.openToCollaborate, slug: c.slug, createdAt: c.createdAt || '',
         gallery: c.gallery || c.photos || [],
       });
     });

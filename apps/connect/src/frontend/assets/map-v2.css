@@ -245,6 +245,8 @@
   --xs-feature-img-wide: 240px;
   --oh-ring: 92px;                          /* One-hand mode: the pad's ring (map-one-hand.jsx) */
   --oh-zknob: 36px;                         /* One-hand mode: the zoom pill's circle */
+  --qc-w: 260px;                            /* the quiet card on the map (connect-quiet.jsx): under 8 % of a phone */
+  --qc-bg: 85%;                             /* how much of the card is card: soft, not a solid block (founder) */
   --xs-edge-w: 44px;                        /* the Map's right-edge handle: its touch strip ... */
   --xs-edge-pill-w: 28px;                   /* ... and the pill you see */
   --xs-edge-pill-h: 80px;
@@ -2656,6 +2658,120 @@ a[data-mv2='card2'],
   [data-mv2='oh-knob'],
   [data-mv2='oh-zknob'] {
     transition: none;
+  }
+}
+/* Quiet discovery cards (INNOV-03/04, founder 2026-11-28; connect-quiet.jsx). Soft and see-through (about 85 %), no live
+   blur (2026-11-26: no live backdrop blur on cards), the shared float shadow, gold only for the little label icon. */
+[data-mv2='quiet'] {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-2) var(--space-2) var(--space-4);
+  border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--surface-1) var(--qc-bg), transparent);
+  box-shadow: inset 0 1px var(--float-glint), var(--float-shadow);
+  color: var(--text-1);
+}
+[data-mv2='quiet-main'] {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+}
+button[data-mv2='quiet-main'] {
+  cursor: pointer;
+}
+[data-mv2='quiet-label'] {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-2);
+  font-size: var(--fs-1);
+  font-weight: var(--fw-semibold);
+}
+[data-mv2='quiet-label'] svg {
+  color: var(--accent-ink);
+}
+[data-mv2='quiet-title'] {
+  font-size: var(--fs-3);
+  font-weight: var(--fw-semibold);
+  line-height: var(--lh-3);
+  overflow-wrap: anywhere;
+}
+[data-mv2='quiet-line'] {
+  color: var(--text-2);
+  font-size: var(--fs-2);
+}
+/* the line and its action share one row; the action keeps a full tap target without making the card taller */
+[data-mv2='quiet-foot'] {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+[data-mv2='quiet-act'] {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--hit);
+  margin: calc(var(--space-2) * -1) 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-1);
+  font-size: var(--fs-2);
+  font-weight: var(--fw-semibold);
+  text-decoration: none;
+  cursor: pointer;
+}
+[data-mv2='quiet-x'] {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--hit);
+  height: var(--hit);
+  margin: calc(var(--space-2) * -1) 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+}
+[data-mv2='quiet'][data-where='explore'] {
+  margin-bottom: var(--space-5);
+}
+/* on the map: top right, just under the Search button, never full width */
+[data-mv2='quiet-host'] {
+  position: absolute;
+  top: calc(max(var(--space-3), env(safe-area-inset-top, 0px)) + var(--hit) + var(--space-1) + var(--space-2));
+  right: var(--space-3);
+  z-index: var(--z-controls);
+  width: min(var(--qc-w), calc(100% - var(--space-3) * 2));
+  pointer-events: none;
+}
+[data-mv2='quiet-host'] [data-mv2='quiet'] {
+  pointer-events: auto;
+  animation: qc-in var(--dur-fast) ease-out both;
+}
+[data-mv2='quiet-host'] [data-mv2='quiet-title'] {
+  font-size: var(--fs-2);
+}
+@keyframes qc-in {
+  from { opacity: 0; transform: translateY(calc(var(--space-1) * -1)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-mv2='quiet-host'] [data-mv2='quiet'] {
+    animation: none;
   }
 }
 [data-mv2='zoom-hint'] {
