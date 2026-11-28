@@ -5387,6 +5387,7 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 [data-mv2='xs-scroll'] {
   position: absolute;
   inset: 0;
+  container: xs / inline-size;              /* the wide grids below ask how much room Explore has, not the window */
   touch-action: pan-y;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -5463,6 +5464,12 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 }
 [data-mv2='xs-view'][aria-pressed='true'] svg {
   color: var(--accent-ink);
+}
+/* A small phone (320 px) cannot fit all three views with their icons: the words matter more (INNOV-01, 2026-11-28) */
+@container xs (max-width: 22.4rem) {
+  [data-mv2='xs-view'] svg {
+    display: none;
+  }
 }
 [data-mv2='xs-sentinel'] {
   height: 1px;
@@ -6189,24 +6196,28 @@ main[data-mv2='xs-wrap'] {
 [data-mv2='xs'][data-wide] [data-mv2='xs-controls'][data-stuck] {
   padding-top: var(--space-3);
 }
-[data-mv2='xs'][data-wide] [data-mv2='xs-feature-grid'] {
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
-}
-[data-mv2='xs'][data-wide] [data-mv2='xs-card'][data-mode='feature'] {
-  flex-direction: row;
-}
-[data-mv2='xs'][data-wide] [data-mv2='xs-card'][data-mode='feature']:not([data-noimg]) [data-mv2='xs-art'] {
-  width: 55%;
-  height: var(--xs-feature-img-wide);
-}
-[data-mv2='xs'][data-wide] [data-mv2='xs-todo'] {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-[data-mv2='xs'][data-wide] [data-mv2='xs-lanes'] {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-[data-mv2='xs'][data-wide] [data-mv2='xs-directory'] {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+/* The side-by-side grids need room, not just the rail: beside the rail on a tablet (768 px) Explore is about 550 px wide,
+   and two columns there squeezed every label onto three lines (INNOV-01, 2026-11-28). Under 40rem they stay stacked. */
+@container xs (min-width: 40rem) {
+  [data-mv2='xs'][data-wide] [data-mv2='xs-feature-grid'] {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  }
+  [data-mv2='xs'][data-wide] [data-mv2='xs-card'][data-mode='feature'] {
+    flex-direction: row;
+  }
+  [data-mv2='xs'][data-wide] [data-mv2='xs-card'][data-mode='feature']:not([data-noimg]) [data-mv2='xs-art'] {
+    width: 55%;
+    height: var(--xs-feature-img-wide);
+  }
+  [data-mv2='xs'][data-wide] [data-mv2='xs-todo'] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  [data-mv2='xs'][data-wide] [data-mv2='xs-lanes'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  [data-mv2='xs'][data-wide] [data-mv2='xs-directory'] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  }
 }
 [data-mv2='xs'][data-wide] [data-mv2='xs-rows'] {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--explore-card-w)), 1fr));

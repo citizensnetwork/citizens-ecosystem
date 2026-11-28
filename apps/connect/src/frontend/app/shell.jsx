@@ -318,6 +318,25 @@
   function MapStage({ over, wide }) {
     const app = window.useApp();
     const X = window.ConnectExplore;
+    // Focus comes back where the screen came from (INNOV-01, 2026-11-28). The edge handle that opened Explore or Me is not
+    // on the page while that screen is, so when the screen goes and focus has fallen to the body, it lands on that side's
+    // handle, or on the nav button for that screen when there is no handle (a wide screen has no left one). Focus a person
+    // has already put somewhere else is left alone.
+    const was = useRef(over);
+    useEffect(() => {
+      const gone = was.current;
+      was.current = over;
+      if (!gone || over) return undefined;
+      const frame = window.requestAnimationFrame(() => {
+        const at = document.activeElement;
+        if (at && at !== document.body && at.isConnected) return;
+        const id = gone === 'me' ? 'me' : 'explore';
+        const el = document.querySelector("[data-mv2='xs-edge'][data-side='" + (gone === 'me' ? 'left' : 'right') + "']")
+          || document.querySelector("[data-rail-item='" + id + "'], [data-nav='" + id + "']");
+        if (el) el.focus({ preventScroll: true });
+      });
+      return () => window.cancelAnimationFrame(frame);
+    }, [over]);
     return React.createElement('div', { 'data-mv2': 'map-stage', 'data-over': over || undefined },
       React.createElement('div', { 'data-mv2': 'map-under', 'aria-hidden': over ? 'true' : undefined, inert: over ? '' : undefined },
         React.createElement(window.HomePage, { under: !!over }),

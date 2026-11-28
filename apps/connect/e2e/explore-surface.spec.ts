@@ -17,6 +17,12 @@ const mapId = (page: Page) =>
     return w.__ccMap.__e2eId;
   });
 const explore = (page: Page) => page.locator("[data-screen='explore']");
+/** Wait until a screen has finished sliding in (its CSS or Web Animations are done), however busy the machine is. */
+const slidIn = (page: Page, sel: string) =>
+  page.waitForFunction((s) => {
+    const el = document.querySelector(s);
+    return !!el && el.getAnimations({ subtree: true }).every((a) => a.playState !== "running");
+  }, sel);
 
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -75,7 +81,7 @@ test.describe("on a phone", () => {
     expect(await mapId(page)).toBe(before);
 
     // and a swipe to the left takes Me away again (once Me has finished sliding in: until then the touch lands beside it)
-    await page.waitForTimeout(500);
+    await slidIn(page, "[data-mv2='me-over']");
     await swipe(cdp, { x: 300, y: 600 }, 0, { dx: -160, ms: 260, steps: 10 });
     await expect(page.locator("[data-mv2='me-over']")).toHaveCount(0);
     await expect(page.locator('[data-screen="discover"]')).toBeVisible();
