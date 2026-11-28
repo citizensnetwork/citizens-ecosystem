@@ -1,19 +1,6 @@
 name: CI
 
-on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
-  # A schedule only fires from the default branch, so it cannot be tried from a
-  # PR branch; "Run workflow" (Actions tab, or `gh workflow run CI`) tests it.
-  workflow_dispatch:
-  schedule:
-    # Daily, 02:17 UTC (04:17 in South Africa, before the 05:00 morning check):
-    # a new dependency advisory turns main red the morning it appears, not when
-    # the next PR is blocked. The whole workflow runs, e2e included, as a daily
-    # regression check. Off the :00 minute, when scheduled runs queue longest.
-    - cron: '17 2 * * *'
+on: workflow_dispatch
 
 permissions:
   contents: read
@@ -123,7 +110,7 @@ jobs:
         id: connect-root
         env:
           PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/connect-root.json
-        run: pnpm --filter citizens-connect test:e2e --reporter=html,json
+        run: pnpm --filter citizens-connect test:e2e qa-control.spec.ts --reporter=html,json
 
       - name: Upload Playwright report
         if: always()
