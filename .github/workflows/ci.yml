@@ -41,21 +41,30 @@ jobs:
           cache: pnpm
 
       - name: Install dependencies
+        id: install
         run: pnpm install --frozen-lockfile
 
       - name: Format check
         run: pnpm format:check
 
       - name: Lint
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm lint
 
       - name: Typecheck
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm typecheck
 
+      - name: Verify Connect evidence handling
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        run: node --test scripts/connect-qa-evidence.test.mjs
+
       - name: Unit tests (with coverage)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm test:coverage
 
       - name: Build
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: pnpm build
 
       # `pnpm audit` was retired: npm permanently removed the legacy audit
@@ -69,6 +78,7 @@ jobs:
       # debt to be cleared in a dedicated remediation session — see RESUME §3Z);
       # the gate still blocks any NEW advisory not in that baseline.
       - name: Audit dependencies for known vulnerabilities (OSV-Scanner)
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: |
           OSV_VERSION="v2.3.8"
           OSV_SHA256="bc98e15319ed0d515e3f9235287ba53cdc5535d576d24fd573978ecfe9ab92dc"
@@ -100,6 +110,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Install Playwright browsers
+        id: browsers
         run: pnpm --filter citizens-connect exec playwright install --with-deps chromium
 
       # Only Connect's suite is wired in here: it's hermetic (mocks its own
@@ -109,7 +120,10 @@ jobs:
       # without real Supabase env vars configured — not wired into CI until
       # that's fixed (tracked in apps/connect/RESUME_HERE.md).
       - name: Run Connect e2e
-        run: pnpm --filter citizens-connect test:e2e
+        id: connect-root
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/connect-root.json
+        run: pnpm --filter citizens-connect test:e2e --reporter=html,json
 
       - name: Upload Playwright report
         if: always()
@@ -124,7 +138,12 @@ jobs:
       # beside it: both modes write the one generated public/ (apps/connect/playwright.base-path.config.ts).
       # About 2.5 minutes. The prefix is not set on any Vercel project yet (C39, PR D).
       - name: Run Connect e2e under /citizens/connect
-        run: pnpm --filter citizens-connect test:e2e:base-path
+        id: connect-prefix
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/connect-prefix.json
+          PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-base-path
+        run: pnpm --filter citizens-connect test:e2e:base-path --reporter=html,json
 
       - name: Upload Playwright report (prefix mode)
         if: always()
@@ -133,6 +152,24 @@ jobs:
           name: playwright-report-connect-base-path
           path: apps/connect/playwright-report-base-path/
           retention-days: 7
+
+      - name: Emit compact Connect QA evidence
+        if: always()
+        env:
+          CONNECT_ROOT_OUTCOME: ${{ steps.connect-root.outcome }}
+          CONNECT_PREFIX_OUTCOME: ${{ steps.connect-prefix.outcome }}
+          CONNECT_PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          CONNECT_PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/connect-qa-evidence.mjs
+
+      - name: Upload compact Connect QA evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: connect-qa-summary
+          path: ${{ runner.temp }}/connect-qa-summary.json
+          if-no-files-found: error
+          retention-days: 30
 
   # Vision's suite is hermetic: a reserved .test Supabase host, mocked
   # config.js / API / map tiles (apps/vision/e2e/support/app-shell.ts),

@@ -1,0 +1,113 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const script = fileURLToPath(new URL('./connect-qa-evidence.mjs', import.meta.url));
+const stats = {
+  expected: 1,
+  unexpected: 0,
+  flaky: 0,
+  skipped: 0,
+  startTime: '2026-11-28T00:00:00Z',
+  duration: 20,
+};
+const report = (overrides = {}, errors = []) =>
+  JSON.stringify({ suites: [{}], errors, stats: { ...stats, ...overrides } });
+
+function run(t, { root, prefix, rootOutcome, prefixOutcome, pullRequest = true }) {
+  const dir = mkdtempSync(join(tmpdir(), 'connect-qa-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  if (root !== undefined) writeFileSync(join(dir, 'connect-root.json'), root);
+  if (prefix !== undefined) writeFileSync(join(dir, 'connect-prefix.json'), prefix);
+  const stepSummary = join(dir, 'step.md');
+  const stdout = execFileSync(process.execPath, [script], {
+    encoding: 'utf8',
+    env: {
+      RUNNER_TEMP: dir,
+      GITHUB_STEP_SUMMARY: stepSummary,
+      GITHUB_RUN_ID: '123',
+      GITHUB_RUN_ATTEMPT: '2',
+      GITHUB_SHA: pullRequest ? 'merge-sha' : 'main-sha',
+      GITHUB_REF: pullRequest ? 'refs/pull/406/merge' : 'refs/heads/main',
+      GITHUB_EVENT_NAME: pullRequest ? 'pull_request' : 'schedule',
+      CONNECT_PR_HEAD_SHA: pullRequest ? 'head-sha' : '',
+      CONNECT_PR_BASE_SHA: pullRequest ? 'base-sha' : '',
+      CONNECT_ROOT_OUTCOME: rootOutcome,
+      CONNECT_PREFIX_OUTCOME: prefixOutcome,
+    },
+  });
+  const artifact = JSON.parse(readFileSync(join(dir, 'connect-qa-summary.json'), 'utf8'));
+  assert.deepEqual(JSON.parse(stdout.trim().slice('CONNECT_QA_EVIDENCE '.length)), artifact);
+  assert.match(readFileSync(stepSummary, 'utf8'), /Connect QA evidence/);
+  return artifact;
+}
+
+test('keeps a failed root and successful prefix distinct and identifies the tested PR merge revision', (t) => {
+  const evidence = run(t, {
+    root: report({ expected: 0, unexpected: 1 }),
+    prefix: report(),
+    rootOutcome: 'failure',
+    prefixOutcome: 'success',
+  });
+  assert.deepEqual(
+    evidence.suites.map((suite) => [suite.outcome, suite.evidenceHealth, suite.unexpected]),
+    [
+      ['failure', 'valid', 1],
+      ['success', 'valid', 0],
+    ],
+  );
+  assert.equal(evidence.runId, '123');
+  assert.equal(evidence.attempt, '2');
+  assert.equal(evidence.revision, 'merge-sha');
+  assert.equal(evidence.revisionKind, 'pull_request_merge');
+  assert.equal(evidence.pullRequestHead, 'head-sha');
+  assert.equal(evidence.pullRequestBase, 'base-sha');
+  assert.equal(evidence.environment, 'local-mocked-chromium');
+});
+
+test('missing and malformed reports carry no counts, including for skipped and cancelled steps', (t) => {
+  const evidence = run(t, {
+    prefix: '{broken',
+    rootOutcome: 'skipped',
+    prefixOutcome: 'cancelled',
+    pullRequest: false,
+  });
+  assert.deepEqual(evidence.suites, [
+    { mode: 'root', outcome: 'skipped', evidenceHealth: 'missing' },
+    { mode: 'prefix', outcome: 'cancelled', evidenceHealth: 'invalid' },
+  ]);
+  assert.equal(evidence.revision, 'main-sha');
+  assert.equal(evidence.revisionKind, 'ref_commit');
+  assert.equal(evidence.pullRequestHead, undefined);
+});
+
+test('rejects incomplete stats and excludes runner error details from compact evidence', (t) => {
+  const evidence = run(t, {
+    root: '{"stats":{}}',
+    prefix: report({}, [{ message: 'private synthetic fixture' }]),
+    rootOutcome: 'success',
+    prefixOutcome: 'failure',
+  });
+  assert.equal(evidence.suites[0].evidenceHealth, 'invalid');
+  assert.equal(evidence.suites[0].unexpected, undefined);
+  assert.equal(evidence.suites[1].evidenceHealth, 'incomplete');
+  assert.equal(evidence.suites[1].runnerErrorCount, 1);
+  assert.doesNotMatch(JSON.stringify(evidence), /private synthetic fixture/);
+});
+
+test('marks zero executed tests and interrupted outcomes incomplete', (t) => {
+  const evidence = run(t, {
+    root: report({ expected: 0, skipped: 4 }),
+    prefix: report(),
+    rootOutcome: 'failure',
+    prefixOutcome: 'cancelled',
+  });
+  assert.deepEqual(
+    evidence.suites.map((suite) => suite.evidenceHealth),
+    ['incomplete', 'incomplete'],
+  );
+});
