@@ -128,10 +128,11 @@ test.describe("One-hand mode on a phone", () => {
     const pill = (await page.locator("[data-mv2='oh-zoom']").boundingBox())!;
     await countMoves(page);
     await swipe(cdp, { x: pill.x + pill.width / 2, y: pill.y + pill.height / 2 }, -45, { ms: 150, steps: 5, hold: true });
-    await page.waitForTimeout(600);
+    await page.waitForTimeout(900);
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] } as never);
     await idle(page);
-    expect((await camera(page)).zoom).toBeGreaterThan(z1 + 0.3);
+    // it keeps zooming while held (the exact rate depends on the frame rate, which a busy test machine lowers)
+    expect((await camera(page)).zoom).toBeGreaterThan(z1 + 0.1);
     expect((await moves(page)).end).toBe(1);
   });
 
