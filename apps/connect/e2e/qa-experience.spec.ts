@@ -1,6 +1,8 @@
 import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
+import { a11yReport, scanA11y, type A11yScan } from "./support/a11y";
+import { expectMapDetail, expectSnapshotDetail, mockMapFixture } from "./support/map-fixture";
 import { FIXED_NOW, mockMapNetwork, openMap, smallSeed } from "./support/map-v2";
 
 const profiles = [
@@ -20,14 +22,33 @@ for (const { id, width, height, touch } of profiles) {
       page.on("requestfailed", () => { failedRequests += 1; });
 
       await mockMapNetwork(page, smallSeed(FIXED_NOW));
+      // a representative synthetic base map on the same MapTiler URLs (support/map-fixture.ts), so the screenshots can
+      // be judged over streets and labels rather than a flat colour
+      // fixtureMs: the fixture's own work (glyphs, routes, checks), not the map opening every run already waits for
+      let fixtureMs = 0;
+      const timed = async <T>(work: () => Promise<T>) => {
+        const t0 = performance.now();
+        try { return await work(); } finally { fixtureMs += performance.now() - t0; }
+      };
+      await timed(() => mockMapFixture(page));
       await openMap(page);
+      const mapFixture = await timed(() => expectMapDetail(page));
       const files: string[] = [];
       const screenshot = async (name: string) => {
         const filename = `${name}.png`;
         await page.screenshot({ path: info.outputPath(filename), animations: "disabled" });
         files.push(filename);
       };
+      // advisory accessibility sampling: three states a profile, recorded and never asserted (support/a11y.ts)
+      const scans: A11yScan[] = [];
+      let axeEngine: string | null = null;
+      const scan = async (state: string) => {
+        const { scan: s, engine } = await scanA11y(page, state);
+        scans.push(s);
+        axeEngine ??= engine;
+      };
       await screenshot("01-map");
+      await scan("map");
 
       const edge = page.locator("[data-mv2='xs-edge'][data-side='right']");
       const target = await edge.boundingBox();
@@ -37,7 +58,9 @@ for (const { id, width, height, touch } of profiles) {
       const explore = page.locator("[data-screen='explore']");
       await expect(explore.getByRole("heading", { level: 1 })).toHaveText("Explore.");
       const exploreVisibleMs = Math.round(performance.now() - started);
+      const exploreSnapshot = await timed(() => expectSnapshotDetail(page));
       await screenshot("02-explore");
+      await scan("explore");
 
       const card = explore.locator("[data-mv2='xs-card']").first();
       const previewStarted = performance.now();
@@ -49,6 +72,9 @@ for (const { id, width, height, touch } of profiles) {
       const close = preview.getByRole("button", { name: "Close" });
       await expect(close).toBeFocused();
       await screenshot("03-preview");
+      await scan("preview");
+      // the scan must not have moved focus: the Escape below relies on it
+      await expect(close).toBeFocused();
 
       await page.keyboard.press("Escape");
       await expect(preview).toHaveCount(0);
@@ -79,10 +105,13 @@ for (const { id, width, height, touch } of profiles) {
       await expect(page.locator(".me-page")).toBeVisible();
       await screenshot("10-me");
 
+      const a11y = a11yReport(id, axeEngine, scans);
       const summary = {
         scenarioId: id,
         outcome: "pass",
         environment: "local-mocked",
+        // the base map is a labelled substitute, never MapTiler's tiles: see support/map-fixture.ts
+        mapSource: "synthetic-fixture",
         browser: browserName,
         viewport: { width, height, touch },
         revision: process.env.GITHUB_SHA,
@@ -100,15 +129,20 @@ for (const { id, width, height, touch } of profiles) {
         pageErrors,
         failedRequests,
         screenshots: files,
+        mapFixture: { ...mapFixture, ...exploreSnapshot, ms: Math.round(fixtureMs) },
+        accessibility: { file: "accessibility.json", ...a11y.summary },
       };
       const json = JSON.stringify(summary, null, 2);
+      const a11yJson = JSON.stringify(a11y.report, null, 2);
       await info.attach("journey.json", { body: json, contentType: "application/json" });
+      await info.attach("accessibility.json", { body: a11yJson, contentType: "application/json" });
       const output = process.env.CONNECT_QA_EXPERIENCE_DIR;
       if (output) {
         const dir = join(output, id);
         await mkdir(dir, { recursive: true });
         for (const file of files) await copyFile(info.outputPath(file), join(dir, file));
         await writeFile(join(dir, "journey.json"), json + "\n");
+        await writeFile(join(dir, "accessibility.json"), a11yJson + "\n");
       }
       console.log("CONNECT_QA_JOURNEY " + JSON.stringify(summary));
     });
