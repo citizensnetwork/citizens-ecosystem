@@ -172,6 +172,24 @@ export declare function isHttpsOrigin(value: unknown): boolean;
 /** True for a non-empty final base path such as "/citizens/connect" (see ConfigVar.validate). */
 export declare function isBasePath(value: unknown): boolean;
 
+/** The files `loadDotEnv` reads by default, in priority order: [".env.local", ".env"]. */
+export declare const DEFAULT_DOTENV_FILES: readonly string[];
+
+/**
+ * Load the app's local env files into `env` (default `process.env`) for keys not set yet, so a
+ * plain `node scripts/build-frontend.js` sees `.env.local` the way `next dev` does. The real
+ * environment wins, then the files in order; within a file the first definition wins; one pair
+ * of surrounding quotes is stripped. A no-op on Vercel (no `.env*.local` in a deployment).
+ * Call it before anything reads the env. Returns the names of the keys it set, never values.
+ */
+export declare function loadDotEnv(
+  rootDir: string,
+  options?: {
+    env?: Record<string, string | undefined>;
+    files?: readonly string[];
+  },
+): string[];
+
 /** Render the generated config.js source (pure). */
 export declare function renderConfigJs(envGlobalName: string, cfg: Record<string, string>): string;
 

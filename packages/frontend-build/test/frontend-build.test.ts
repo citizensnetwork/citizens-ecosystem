@@ -5,11 +5,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
+  DEFAULT_DOTENV_FILES,
   DEFAULT_SPECIAL_FILES,
   buildFrontend,
   hashOf,
   isBasePath,
   isHttpsOrigin,
+  loadDotEnv,
   renderConfigJs,
   resolveConfigValues,
   rewriteIndexHtml,
@@ -1317,6 +1319,83 @@ describe('scripts (vendored by the host app, e.g. React served from our own orig
   ])('refuses %j', (scripts) => {
     expect(() => buildFrontend(makeOptions(rootDir, { scripts: scripts as never }))).toThrow(
       /options\.scripts/,
+    );
+  });
+});
+
+describe('loadDotEnv (local builds read .env.local the way next dev does)', () => {
+  const write = (name: string, text: string) => fs.writeFileSync(path.join(rootDir, name), text);
+
+  it('reads .env.local, then .env, into the env it is given', () => {
+    write('.env.local', 'A=from-local\nB=from-local\n');
+    write('.env', 'B=from-dotenv\nC=from-dotenv\n');
+    const env: Record<string, string | undefined> = {};
+    expect(loadDotEnv(rootDir, { env })).toEqual(['A', 'B', 'C']);
+    expect(env).toEqual({ A: 'from-local', B: 'from-local', C: 'from-dotenv' });
+    expect(DEFAULT_DOTENV_FILES).toEqual(['.env.local', '.env']);
+  });
+
+  it('never overwrites a key the real environment already has, even an empty one', () => {
+    write('.env.local', 'A=from-file\nB=from-file\n');
+    const env: Record<string, string | undefined> = { A: 'from-env', B: '' };
+    expect(loadDotEnv(rootDir, { env })).toEqual([]);
+    expect(env).toEqual({ A: 'from-env', B: '' });
+  });
+
+  it('parses the plain KEY=value format: quotes, spaces, CRLF, BOM, comments, first definition wins', () => {
+    write(
+      '.env.local',
+      '\uFEFF# a comment\r\nDOUBLE="https://sb.example"\r\n  SINGLE = \'x y\'  \r\n' +
+        'EQUALS=a=b==\r\nEMPTY=\r\nLONE="\r\nnot a pair\r\n1BAD=no\r\nDOUBLE=second\r\n',
+    );
+    const env: Record<string, string | undefined> = {};
+    expect(loadDotEnv(rootDir, { env })).toEqual(['DOUBLE', 'SINGLE', 'EQUALS', 'EMPTY', 'LONE']);
+    expect(env).toEqual({
+      DOUBLE: 'https://sb.example',
+      SINGLE: 'x y',
+      EQUALS: 'a=b==',
+      EMPTY: '',
+      LONE: '"',
+    });
+  });
+
+  it('is a no-op when there are no env files (a Vercel deployment)', () => {
+    const env: Record<string, string | undefined> = { KEEP: '1' };
+    expect(loadDotEnv(rootDir, { env })).toEqual([]);
+    expect(env).toEqual({ KEEP: '1' });
+  });
+
+  it('reads only the files it is given, in that order', () => {
+    write('.env.local', 'A=local\n');
+    write('.env.development.local', 'A=dev\nB=dev\n');
+    const env: Record<string, string | undefined> = {};
+    loadDotEnv(rootDir, { env, files: ['.env.development.local', '.env.local'] });
+    expect(env).toEqual({ A: 'dev', B: 'dev' });
+  });
+
+  it('defaults to process.env', () => {
+    const key = `FRONTEND_BUILD_TEST_${process.pid}`;
+    write('.env.local', `${key}=set\n`);
+    try {
+      expect(loadDotEnv(rootDir)).toEqual([key]);
+      expect(process.env[key]).toBe('set');
+    } finally {
+      delete process.env[key];
+    }
+  });
+
+  it('refuses a missing root', () => {
+    expect(() => loadDotEnv('')).toThrow(/rootDir/);
+  });
+
+  it('feeds config.js: a value only in .env.local reaches the generated file', () => {
+    write('.env.local', 'NEXT_PUBLIC_SUPABASE_URL="https://local.example"\n');
+    const env: Record<string, string | undefined> = {};
+    loadDotEnv(rootDir, { env });
+    const result = buildFrontend(makeOptions(rootDir, { env }));
+    expect(result.config.SUPABASE_URL).toBe('https://local.example');
+    expect(fs.readFileSync(path.join(rootDir, 'public', 'config.js'), 'utf8')).toContain(
+      '"SUPABASE_URL": "https://local.example"',
     );
   });
 });

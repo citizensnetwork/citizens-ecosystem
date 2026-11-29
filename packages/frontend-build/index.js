@@ -178,6 +178,51 @@ function readFileOrNull(file, encoding) {
   }
 }
 
+/** The files `loadDotEnv` reads by default, in priority order (Connect's own wrapper reads the same two). */
+const DEFAULT_DOTENV_FILES = Object.freeze(['.env.local', '.env']);
+/** `KEY=value` (spaces around `=` allowed). Comments, blank lines and anything else never match. */
+const DOTENV_LINE_RE = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/;
+
+/**
+ * Load the app's local env files into `env` (default `process.env`) before a build.
+ *
+ * A host's `node scripts/build-frontend.js` is a plain node process: `next dev` and `next build`
+ * load `.env.local` themselves, but their loading never reaches this script, so without this a
+ * local build writes a `config.js` with every value blank even when `.env.local` is filled in.
+ * On Vercel it is a no-op: the platform puts the project's variables straight into the process,
+ * and `.env*.local` is gitignored, so it never exists in a deployment.
+ *
+ * Rules (the same as Connect's inline loader): files are read in `files` order and a key already
+ * in `env` is never overwritten, so the real environment wins, then `.env.local`, then `.env`;
+ * within one file the first definition wins. One pair of matching surrounding quotes is
+ * stripped. No expansion, no multi-line values, no dependency.
+ *
+ * Call it at the top of the wrapper, BEFORE anything reads the env (e.g. `basePathFromEnv`).
+ * Returns the names of the keys it set, never their values.
+ */
+function loadDotEnv(rootDir, { env = process.env, files = DEFAULT_DOTENV_FILES } = {}) {
+  if (typeof rootDir !== 'string' || rootDir.length === 0) {
+    throw new TypeError('[frontend-build] loadDotEnv(rootDir): the absolute app root is required');
+  }
+  const loaded = [];
+  for (const name of files) {
+    const text = readFileOrNull(path.join(rootDir, name), 'utf8');
+    if (text === null) continue;
+    for (const line of text.replace(/^\uFEFF/, '').split(/\r?\n/)) {
+      const m = DOTENV_LINE_RE.exec(line);
+      if (!m || env[m[1]] !== undefined) continue;
+      let value = m[2];
+      const quote = value[0];
+      if (value.length >= 2 && (quote === '"' || quote === "'") && value.endsWith(quote)) {
+        value = value.slice(1, -1);
+      }
+      env[m[1]] = value;
+      loaded.push(m[1]);
+    }
+  }
+  return loaded;
+}
+
 /**
  * Nearest node_modules/<name> walking up from `fromDir` (Node's lookup, minus
  * `exports`) → { dir, version } of the installed package, or null.
@@ -894,11 +939,13 @@ function buildFrontend(options) {
 }
 
 module.exports = {
+  DEFAULT_DOTENV_FILES,
   DEFAULT_SPECIAL_FILES,
   buildFrontend,
   hashOf,
   isBasePath,
   isHttpsOrigin,
+  loadDotEnv,
   renderConfigJs,
   resolveConfigValues,
   rewriteIndexHtml,

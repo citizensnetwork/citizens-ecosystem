@@ -29,13 +29,18 @@ const path = require('path');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const esbuild = require('esbuild');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { buildFrontend } = require('@citizens/frontend-build');
+const { buildFrontend, loadDotEnv } = require('@citizens/frontend-build');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { basePathFromEnv } = require('@citizens/ecosystem');
 
+const rootDir = path.join(__dirname, '..');
+// A plain node process: Next's own .env.local loading never reaches it. First, before anything
+// reads the env (basePathFromEnv included). A no-op on Vercel.
+loadDotEnv(rootDir);
+
 buildFrontend({
   esbuild,
-  rootDir: path.join(__dirname, '..'),
+  rootDir,
 
   // '' until the Vercel project sets NEXT_PUBLIC_BASE_PATH=/citizens/vision
   // (see packages/ecosystem/README.md before setting it).
