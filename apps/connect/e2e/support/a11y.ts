@@ -9,6 +9,22 @@ import type { Page } from "@playwright/test";
  */
 export const A11Y_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] as const;
 
+/**
+ * Rules that FAIL the journey, after they were fixed (founder, 2026-11-29): the four the first scans found. Every other
+ * rule stays advisory. A scan that could not run cannot vouch for them, so it fails the guard too.
+ */
+export const GUARDED_RULES = ["aria-allowed-attr", "aria-required-children", "color-contrast", "label-content-name-mismatch"] as const;
+
+/** One line per guarded problem ("<state>: <rule> on <targets>"), or one per scan that could not run; empty when clean. */
+export function guardProblems(scans: A11yScan[]): string[] {
+  const guarded = new Set<string>(GUARDED_RULES);
+  return scans.flatMap((s) =>
+    s.status !== "ok"
+      ? [`${s.state}: the scan could not run (${s.error ?? "unknown error"})`]
+      : (s.violations ?? []).filter((v) => guarded.has(v.rule)).map((v) => `${s.state}: ${v.rule} on ${v.targets.join(", ")}`),
+  );
+}
+
 /** How many targets each rule keeps (the node count is always the full one). */
 const MAX_TARGETS = 5;
 
@@ -81,6 +97,9 @@ export function a11yReport(scenarioId: string, engine: string | null, scans: A11
       advisory: true,
       tool: { name: "axe-core", version: engine },
       tags: [...A11Y_TAGS],
+      // the exceptions to `advisory`: these fail the journey (support/a11y.ts GUARDED_RULES)
+      guardedRules: [...GUARDED_RULES],
+      guardProblems: guardProblems(scans),
       complete,
       totals,
       scans,

@@ -1061,7 +1061,7 @@
     const tilesBig = () => h('div', { 'data-mv2': 'where-block' },
       h('h3', { 'data-mv2': 'where-lead' }, P.whereLead || P.where),
       tilesShell(h('div', {
-        ref: tabsRef, 'data-mv2': 'explore-tiles', role: 'list', 'aria-label': P.where, onScroll: measureTiles,
+        ref: tabsRef, 'data-mv2': 'explore-tiles', role: 'group', 'aria-label': P.where, onScroll: measureTiles,
       }, TILES.map((t) => h('button', {
         key: t.id, type: 'button', 'data-mv2': 'explore-tile', 'data-tile': t.id, 'data-tab': t.id,
         onClick: () => chooseTile(t.id),
@@ -1725,7 +1725,7 @@
     return h('div', { 'data-mv2': 'peek-explore' },
       h('div', { 'data-mv2': 'where-block' },
         h('h3', { 'data-mv2': 'where-lead' }, P.whereLead || P.where),
-        h('div', { 'data-mv2': 'explore-tiles', role: 'list', 'aria-label': P.where },
+        h('div', { 'data-mv2': 'explore-tiles', role: 'group', 'aria-label': P.where },
           TILES.map((t) => h('button', {
             key: t.id, type: 'button', 'data-mv2': 'explore-tile', 'data-tile': t.id, 'data-tab': t.id,
             onClick: () => chooseTile(t.id),

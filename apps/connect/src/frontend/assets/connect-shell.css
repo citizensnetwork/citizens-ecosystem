@@ -1297,7 +1297,8 @@
 .cn-rail-word,.cn-rail-label{min-width:0;justify-self:start;padding-left:2px;overflow:hidden;white-space:nowrap;opacity:1;transition:opacity .12s ease}
 .cn-rail[data-open='false'] .cn-rail-word,.cn-rail[data-open='false'] .cn-rail-label{opacity:0}
 .cn-rail-brand b{display:block;font-size:15px;font-weight:600;letter-spacing:-.01em;color:#272a25;font-family:'Plus Jakarta Sans',ui-sans-serif,sans-serif}
-.cn-rail-brand small{font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:#f2bd22}
+/* gold TEXT is the ink (founder D3): vivid gold on the rail's cream is 1.7:1, the ink about 5.5:1; dark keeps the vivid gold */
+.cn-rail-brand small{font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:var(--accent-ink,#836100)}
 .cn-rail-stack{display:flex;flex-direction:column;align-items:stretch;gap:8px;width:100%}
 .cn-rail-do-wrap{position:relative;width:100%}
 .cn-rail-btn small,.cn-rail-do small,.cn-rail-label{font-size:14px;font-weight:600;line-height:20px;letter-spacing:-.01em;color:#272a25;font-family:'Plus Jakarta Sans',ui-sans-serif,sans-serif}
