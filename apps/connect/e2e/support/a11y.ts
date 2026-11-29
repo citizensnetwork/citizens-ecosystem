@@ -15,14 +15,33 @@ export const A11Y_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] as const;
  */
 export const GUARDED_RULES = ["aria-allowed-attr", "aria-required-children", "color-contrast", "label-content-name-mismatch"] as const;
 
+/**
+ * Findings the founder has accepted on purpose. They are still RECORDED in accessibility.json like any other violation
+ * (never suppressed); they only do not fail the guard. Each names one exact rule and target, and why.
+ */
+export const GUARD_EXCEPTIONS: readonly { rule: string; target: string; why: string }[] = [
+  {
+    rule: "color-contrast",
+    target: ".cn-rail-word > small",
+    why: "founder, 2026-11-29: the rail's CONNECT word keeps the crown's vivid gold, uniform with the logo (1.61:1)",
+  },
+];
+
 /** One line per guarded problem ("<state>: <rule> on <targets>"), or one per scan that could not run; empty when clean. */
 export function guardProblems(scans: A11yScan[]): string[] {
   const guarded = new Set<string>(GUARDED_RULES);
-  return scans.flatMap((s) =>
-    s.status !== "ok"
-      ? [`${s.state}: the scan could not run (${s.error ?? "unknown error"})`]
-      : (s.violations ?? []).filter((v) => guarded.has(v.rule)).map((v) => `${s.state}: ${v.rule} on ${v.targets.join(", ")}`),
-  );
+  const accepted = (rule: string, target: string) => GUARD_EXCEPTIONS.some((x) => x.rule === rule && x.target === target);
+  return scans.flatMap((s) => {
+    if (s.status !== "ok") return [`${s.state}: the scan could not run (${s.error ?? "unknown error"})`];
+    return (s.violations ?? []).flatMap((v) => {
+      if (!guarded.has(v.rule)) return [];
+      const left = v.targets.filter((t) => !accepted(v.rule, t));
+      // more nodes than recorded targets: the unrecorded ones cannot be shown to be the accepted one, so they count
+      const unseen = v.nodes - v.targets.length;
+      if (!left.length && unseen <= 0) return [];
+      return [`${s.state}: ${v.rule} on ${[...left, ...(unseen > 0 ? [`${unseen} more`] : [])].join(", ")}`];
+    });
+  });
 }
 
 /** How many targets each rule keeps (the node count is always the full one). */
@@ -99,6 +118,7 @@ export function a11yReport(scenarioId: string, engine: string | null, scans: A11
       tags: [...A11Y_TAGS],
       // the exceptions to `advisory`: these fail the journey (support/a11y.ts GUARDED_RULES)
       guardedRules: [...GUARDED_RULES],
+      acceptedExceptions: GUARD_EXCEPTIONS,
       guardProblems: guardProblems(scans),
       complete,
       totals,
