@@ -27,10 +27,10 @@
     "@citizens/config": "workspace:*",
     "@types/react": "^19.3.0",
     "@eslint/js": "10.0.1",
-    "@typescript-eslint/eslint-plugin": "8.72.1",
-    "@typescript-eslint/parser": "8.72.1",
-    "eslint": "10.13.0",
-    "eslint-config-prettier": "10.1.8",
+    "@typescript-eslint/eslint-plugin": "8.74.0",
+    "@typescript-eslint/parser": "8.74.0",
+    "eslint": "10.15.0",
+    "eslint-config-prettier": "10.1.9",
     "react": "19.3.1",
     "typescript": "5.5.4"
   }
