@@ -182,6 +182,9 @@ describe("the page", () => {
   });
 
   it("lists a Let's event, hides an ordinary one, and links to Kingdom Projects", async () => {
+    // a week ahead of the run: the page drops finished events against the real clock (a fixed date here went stale
+    // on 2026-12-02 and failed every run after it)
+    const nextWeek = new Date(Date.now() + 7 * 86400000).toISOString();
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({
@@ -190,7 +193,7 @@ describe("the page", () => {
           title: "A very long gathering name that should stay on two lines",
           lets_starter: "clean-up",
           category: "community-upliftment",
-          date: "2026-12-01T09:00:00.000Z",
+          date: nextWeek,
           location: "Church Square, Pretoria",
         }],
       }),
@@ -203,7 +206,7 @@ describe("the page", () => {
         letsStarter: "",
         status: "published",
         visibility: "public",
-        startsAt: "2026-12-01T09:00:00.000Z",
+        startsAt: nextWeek,
       }],
     });
     render(React.createElement((window as unknown as { LetsPage: React.ComponentType }).LetsPage));

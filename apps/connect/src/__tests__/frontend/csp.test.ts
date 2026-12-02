@@ -3,17 +3,13 @@
  * scripts broadly). The frontend is static HTML, so per-request nonces are impossible: the page carries no inline
  * script and no inline <style> element at all, and the policy allows scripts and stylesheets from this origin only.
  *
- * The strict policy ships as `Content-Security-Policy-Report-Only` for a week (founder, 2026-11-25), beside today's
- * enforced policy, and violations go to /api/csp-report. The enforcing PR then moves it into
- * `Content-Security-Policy`; `ENFORCED` below flips with it, and from then on this file also fails if the ENFORCED
- * policy's script-src ever allows 'unsafe-inline' again.
+ * It shipped as `Content-Security-Policy-Report-Only` for a week (founder, 2026-11-25) and is the enforced
+ * `Content-Security-Policy` since 2026-12-02; what it blocks goes to /api/csp-report. This file fails if
+ * 'unsafe-inline', eval or a host comes back into script-src, or if a second, looser policy reappears beside it.
  */
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-
-/** True once the strict policy is the enforced one (the enforcing PR sets it). */
-const ENFORCED = false;
 
 type Header = { key: string; value: string };
 type Config = { headers?: () => Promise<{ source: string; headers: Header[] }[]> };
@@ -51,7 +47,7 @@ describe("the strict policy", () => {
     const prefix = basePath ?? "";
     it(`allows scripts and stylesheets from this origin only, with no 'unsafe-inline' or eval (base path ${JSON.stringify(basePath)})`, async () => {
       const list = await headers(basePath);
-      const strict = directives(valueOf(list, ENFORCED ? "Content-Security-Policy" : "Content-Security-Policy-Report-Only"));
+      const strict = directives(valueOf(list, "Content-Security-Policy"));
       expect(strict["script-src"]).toEqual(["'self'"]);
       expect(strict["style-src-elem"]).toEqual(["'self'"]);
       // React and MapLibre set element styles: only the style ATTRIBUTE may be inline
@@ -71,19 +67,29 @@ describe("the strict policy", () => {
     });
   }
 
-  it("the enforced policy never lets 'unsafe-inline' back into script-src once the strict one is enforced", async () => {
-    const enforced = directives(valueOf(await headers(undefined), "Content-Security-Policy"));
-    if (ENFORCED) expect(enforced["script-src"]).toEqual(["'self'"]);
-    // until then it may still carry 'unsafe-inline', but never a CDN host again (PR F2)
-    for (const source of enforced["script-src"] ?? []) expect(source).not.toMatch(/https?:/);
+  it("is the one policy the page gets: enforced, with no Report-Only copy beside it", async () => {
+    for (const basePath of [undefined, "/citizens/connect"]) {
+      const list = await headers(basePath);
+      expect(list.filter((h) => h.key === "Content-Security-Policy")).toHaveLength(1);
+      expect(valueOf(list, "Content-Security-Policy-Report-Only")).toBe("");
+    }
   });
 
-  it("keeps the enforced policy's hosts for images, media and connections (the strict one only tightens scripts and styles)", async () => {
-    const list = await headers(undefined);
-    const enforced = directives(valueOf(list, "Content-Security-Policy"));
-    const strict = directives(valueOf(list, "Content-Security-Policy-Report-Only"));
-    for (const name of ["img-src", "media-src", "connect-src", "worker-src", "form-action"]) {
-      expect(strict[name], name).toEqual(enforced[name]);
+  it("keeps the hosts images, media and connections need", async () => {
+    const policy = directives(valueOf(await headers(undefined), "Content-Security-Policy"));
+    expect(policy["img-src"]).toEqual(expect.arrayContaining(["'self'", "https://xyiajtrvhlxaeplsiajj.supabase.co", "https://api.maptiler.com"]));
+    expect(policy["connect-src"]).toEqual(expect.arrayContaining(["'self'", "wss://xyiajtrvhlxaeplsiajj.supabase.co"]));
+    expect(policy["worker-src"]).toEqual(["'self'", "blob:"]);
+    expect(policy["form-action"]).toEqual(["'self'"]);
+  });
+
+  it("allows no eval in development either", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    try {
+      const policy = directives(valueOf(await headers(undefined), "Content-Security-Policy"));
+      expect(policy["script-src"]).toEqual(["'self'"]);
+    } finally {
+      vi.unstubAllEnvs();
     }
   });
 });
