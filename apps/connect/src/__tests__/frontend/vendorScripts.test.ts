@@ -74,9 +74,10 @@ describe("the libraries come from our own origin", () => {
 
   it("the CSP lets scripts and styles come from this origin only", () => {
     const config = readFileSync(join(APP, "next.config.ts"), "utf8");
-    const scriptSrc = /`script-src ([^`]*)`/.exec(config)?.[1] ?? "";
-    const styleSrc = /"style-src ([^"]*)"/.exec(config)?.[1] ?? "";
-    for (const src of [scriptSrc, styleSrc]) {
+    // every script-src and style-src the config writes (a "string" or a `template`)
+    const sources = [...config.matchAll(/["`](?:script|style)-src(?:-elem)? ([^"`]*)["`]/g)].map((m) => m[1]);
+    expect(sources.length).toBeGreaterThanOrEqual(3);
+    for (const src of sources) {
       expect(src).toContain("'self'");
       expect(src).not.toMatch(/https:/);
     }

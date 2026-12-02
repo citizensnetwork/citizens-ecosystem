@@ -44,3 +44,13 @@
 # micromatch@4) and `picomatch@>=3` at `packages/picomatch-4-patched` (tinyglobby,
 # fdir, vite, vitest), each the npm tarball plus one guard (see their PATCHED.md).
 # The extra `fdir>picomatch` override only keeps fdir's peer range as published.
+#
+# 2026-12-02: 26 new advisories (1 critical) in cross-spawn 7.0.6, glob 14.0.3,
+# minimatch 11.0.3/11.0.5 and tar 7.5.22 turned the gate red on main. Fixed by
+# raising the existing `minimatch@<11.0.8` and `glob@>=9.0.0 <14.0.6` floors
+# (to ^11.0.10 / ^14.0.7) and adding `cross-spawn@>=7.0.0 <7.1.0` -> ^7.1.2 and
+# `@capacitor/cli>tar` -> ^8.0.5. tar needs the 8 line (the last 7.5 still has
+# 17 advisories); the Capacitor CLI declares ^7.5.3 but only calls
+# `tar.extract({ file, cwd })`, which tar 8 keeps (checked against 8.0.5); tar 8
+# needs Node >= 22, which .nvmrc pins. Drop the tar override once
+# @capacitor/cli itself depends on tar 8.

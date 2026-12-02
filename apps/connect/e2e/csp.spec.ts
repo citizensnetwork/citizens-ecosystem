@@ -3,11 +3,10 @@ import { mockAppShell } from "./support/fake-project";
 import { mockMapNetwork, mockContributorDetail, openMap, openListing, smallSeed, FIXED_NOW, type MapSeed } from "./support/map-v2";
 
 // ════════════════════════════════════════════════════════════════════
-//  The strict CSP (QA fix plan PR F3, 2026-11-25). next.config.ts sends it as Content-Security-Policy-Report-Only for
-//  a week before it is enforced (founder): scripts and stylesheets from this origin only, no inline script, no eval.
-//  A browser fires `securitypolicyviolation` for a report-only violation too, so this walks the main screens as a
-//  citizen, a contributor and an admin and fails on any violation of either policy: what real visitors' browsers
-//  would otherwise report to /api/csp-report is caught here first.
+//  The strict CSP (QA fix plan PR F3, 2026-11-25): scripts and stylesheets from this origin only, no inline script, no
+//  eval. A week as Content-Security-Policy-Report-Only, enforced since 2026-12-02. This walks the main screens as a
+//  citizen, a contributor and an admin and fails on any violation: a screen the policy would break fails here, before
+//  real visitors' browsers block it and report it to /api/csp-report.
 //
 //  Demo mode (no Supabase configured), like icons.spec.ts: the specs that talk to a fake Supabase host bypass the
 //  CSP, because that host is not in connect-src.
@@ -41,14 +40,14 @@ async function visit(page: Page, path: string, screen: string) {
   await page.waitForTimeout(300);
 }
 
-test.describe("no screen breaks the strict CSP (report-only now, enforced after a week)", () => {
-  test("the page is served with the strict Report-Only policy beside the enforced one", async ({ request }) => {
+test.describe("no screen breaks the strict CSP (enforced since 2026-12-02)", () => {
+  test("the page is served with the strict policy, enforced, and nothing looser beside it", async ({ request }) => {
     const res = await request.get("/");
-    const strict = res.headers()["content-security-policy-report-only"] ?? "";
+    const strict = res.headers()["content-security-policy"] ?? "";
     const scriptSrc = /(?:^|;)\s*script-src ([^;]*)/.exec(strict)?.[1] ?? "";
     expect(scriptSrc.trim()).toBe("'self'");
     expect(strict).toMatch(/report-uri \S*\/api\/csp-report/);
-    expect(res.headers()["content-security-policy"]).toBeTruthy();
+    expect(res.headers()["content-security-policy-report-only"]).toBeUndefined();
   });
 
   test("a citizen: the map, a listing of each kind, Discover, Let's, Kingdom Projects, Me", async ({ page }) => {

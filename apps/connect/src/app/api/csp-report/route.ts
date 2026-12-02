@@ -1,8 +1,9 @@
 /**
  * POST /api/csp-report — where browsers send Content-Security-Policy violations (QA fix plan PR F3, 2026-11-25).
  *
- * The page carries a strict `Content-Security-Policy-Report-Only` header (next.config.ts) for a week before it is
- * enforced (founder, 2026-11-25): what it WOULD block arrives here, so the policy can be fixed before anything breaks.
+ * The page's strict Content-Security-Policy (next.config.ts; a week as Report-Only from 2026-11-25, enforced since
+ * 2026-12-02) reports here what it blocks, so a screen it breaks shows up in the logs. Vercel's Hobby plan keeps
+ * runtime logs for one hour only: read them soon after a change, or they are gone.
  *
  * Public by nature (any visitor's browser posts here, with no session), so it is defensive: rate-limited per IP,
  * the body capped at 16 KB and read no further, the report reduced by @citizens/utils to directive, blocked URL and

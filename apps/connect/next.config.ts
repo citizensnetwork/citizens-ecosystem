@@ -45,9 +45,8 @@ if (rawBasePath !== "" && rawBasePath !== "/" && rawBasePath.replace(/\/$/, "") 
 const basePath = rawBasePath === "" || rawBasePath === "/" ? "" : BASE_PATH;
 
 // ── Content-Security-Policy ──
-// The directives both policies share: where images, media, connections and workers may come from, and what may frame
-// or post the page. Only scripts and styles differ between the enforced policy and the strict one.
-const CSP_SHARED = [
+// Where images, media, connections and workers may come from, and what may frame or post the page.
+const CSP_SOURCES = [
   `img-src 'self' data: blob: ${FRONTEND_IMG_CDN} https://xyiajtrvhlxaeplsiajj.supabase.co https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com https://basemaps.cartocdn.com`,
   "font-src 'self'",
   "media-src 'self' blob: https://xyiajtrvhlxaeplsiajj.supabase.co",
@@ -57,19 +56,14 @@ const CSP_SHARED = [
   "base-uri 'self'",
   "form-action 'self'",
 ];
-// Enforced today. 'unsafe-eval' is for Next.js React Refresh in development only.
-const ENFORCED_CSP = [
-  "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
-  "style-src 'self' 'unsafe-inline'",
-  ...CSP_SHARED,
-].join("; ");
-// Where browsers report violations of the strict policy (src/app/api/csp-report): under the base path, like every API.
+// Where browsers report what the policy blocked (src/app/api/csp-report): under the base path, like every API.
 const CSP_REPORT_PATH = `${basePath}/api/csp-report`;
-// The strict policy (QA plan PR F3; QA finding CCQA-0007). The page carries no inline script and no <style> element,
-// so scripts and stylesheets come from this origin only; React and MapLibre still set element styles, so only the
-// style ATTRIBUTE may be inline. src/__tests__/frontend/csp.test.ts fails if 'unsafe-inline' or a host comes back.
-const STRICT_CSP = [
+// The strict policy (QA plan PR F3; QA finding CCQA-0007), enforced since 2026-12-02 after a week as Report-Only. The
+// page carries no inline script and no <style> element, so scripts and stylesheets come from this origin only; React
+// and MapLibre still set element styles, so only the style ATTRIBUTE may be inline. No 'unsafe-eval', in development
+// either: the frontend is static and never needed it. src/__tests__/frontend/csp.test.ts fails if 'unsafe-inline',
+// eval or a host comes back.
+const CSP = [
   "default-src 'self'",
   "script-src 'self'",
   // older browsers without the -elem/-attr split fall back to this one
@@ -77,7 +71,7 @@ const STRICT_CSP = [
   "style-src-elem 'self'",
   "style-src-attr 'unsafe-inline'",
   "object-src 'none'",
-  ...CSP_SHARED,
+  ...CSP_SOURCES,
   `report-uri ${CSP_REPORT_PATH}`,
   "report-to csp",
 ].join("; ");
@@ -227,10 +221,8 @@ const nextConfig: NextConfig = {
             key: "Strict-Transport-Security",
             value: "max-age=63072000; includeSubDomains; preload",
           },
-          { key: "Content-Security-Policy", value: ENFORCED_CSP },
-          // The strict policy, reported but not enforced for a week (QA plan PR F3, founder 2026-11-25): what it would
-          // block goes to /api/csp-report. The enforcing PR moves it into Content-Security-Policy.
-          { key: "Content-Security-Policy-Report-Only", value: STRICT_CSP },
+          // What it blocks is reported to /api/csp-report (Vercel runtime logs, "[csp-report]").
+          { key: "Content-Security-Policy", value: CSP },
           { key: "Reporting-Endpoints", value: `csp="${CSP_REPORT_PATH}"` },
         ],
       },
