@@ -1297,6 +1297,9 @@
 .cn-rail-word,.cn-rail-label{min-width:0;justify-self:start;padding-left:2px;overflow:hidden;white-space:nowrap;opacity:1;transition:opacity .12s ease}
 .cn-rail[data-open='false'] .cn-rail-word,.cn-rail[data-open='false'] .cn-rail-label{opacity:0}
 .cn-rail-brand b{display:block;font-size:15px;font-weight:600;letter-spacing:-.01em;color:#272a25;font-family:'Plus Jakarta Sans',ui-sans-serif,sans-serif}
+/* The rail's gold (the CONNECT word and the icons) is the crown's own vivid gold, on purpose (founder, 2026-11-29: keep
+   it uniform with the crown logo, not the darker ink). It is 1.61:1 on the cream rail: the QA journey's contrast guard
+   lists the CONNECT word as an accepted exception (e2e/support/a11y.ts GUARD_EXCEPTIONS). */
 .cn-rail-brand small{font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:#f2bd22}
 .cn-rail-stack{display:flex;flex-direction:column;align-items:stretch;gap:8px;width:100%}
 .cn-rail-do-wrap{position:relative;width:100%}

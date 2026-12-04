@@ -428,10 +428,12 @@
       className: 'cn-rail', 'data-open': showLabels ? 'true' : 'false', 'aria-label': 'Connect',
     },
       React.createElement('button', {
-        type: 'button', className: 'cn-rail-brand', 'aria-label': 'Citizens Connect', onClick: goMap,
+        // named by its own words (the crown is aria-hidden), so the name always matches what is seen (axe
+        // label-content-name-mismatch); the space keeps "Citizens Connect" two words, and the block <b> hides it
+        type: 'button', className: 'cn-rail-brand', onClick: goMap,
       },
         window.CrownMark ? React.createElement(window.CrownMark, { size: 36 }) : null,
-        React.createElement('span', { className: 'cn-rail-word' }, React.createElement('b', null, 'Citizens'), React.createElement('small', null, 'Connect'))),
+        React.createElement('span', { className: 'cn-rail-word' }, React.createElement('b', null, 'Citizens'), ' ', React.createElement('small', null, 'Connect'))),
       React.createElement('div', { className: 'cn-rail-stack' },
         item('me', 'Me'), item('map', 'Map'), item('explore', 'Explore'),
         React.createElement('div', { className: 'cn-rail-do-wrap' },

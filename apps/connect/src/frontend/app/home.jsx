@@ -605,7 +605,9 @@
             React.createElement(Icon, { name: 'Search', size: 18 }),
             React.createElement('input', {
               ref: searchRef, value: query, onChange: (e) => setQuery(e.target.value), onFocus: () => setSearchOpen(true),
-              placeholder: XS.search, 'aria-label': XS.search, 'aria-expanded': searchOpen ? 'true' : 'false',
+              // no aria-expanded here: a text box may not carry it (axe aria-allowed-attr); the Find button beside it
+              // says whether search is open
+              placeholder: XS.search, 'aria-label': XS.search,
             }),
             query && React.createElement('button', { type: 'button', 'data-mv2': 'home-clear', 'aria-label': XS.clearSearch, onClick: (e) => { e.stopPropagation(); setQuery(''); } }, React.createElement(Icon, { name: 'X', size: 16 }))),
           chip && !(narrow && searchOpen) && React.createElement('div', { 'data-mv2': 'filter-chip', role: 'status', style: { '--chip': chip.colour } },

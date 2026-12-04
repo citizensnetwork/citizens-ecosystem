@@ -1,7 +1,7 @@
 import { copyFile, mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
-import { a11yReport, scanA11y, type A11yScan } from "./support/a11y";
+import { a11yReport, guardProblems, scanA11y, type A11yScan } from "./support/a11y";
 import { expectMapDetail, expectSnapshotDetail, mockMapFixture } from "./support/map-fixture";
 import { FIXED_NOW, mockMapNetwork, openMap, smallSeed } from "./support/map-v2";
 
@@ -39,7 +39,8 @@ for (const { id, width, height, touch } of profiles) {
         await page.screenshot({ path: info.outputPath(filename), animations: "disabled" });
         files.push(filename);
       };
-      // advisory accessibility sampling: three states a profile, recorded and never asserted (support/a11y.ts)
+      // accessibility sampling: three states a profile, recorded (support/a11y.ts); advisory except the guarded rules,
+      // which are asserted at the very end, after the evidence is written
       const scans: A11yScan[] = [];
       let axeEngine: string | null = null;
       const scan = async (state: string) => {
@@ -106,9 +107,11 @@ for (const { id, width, height, touch } of profiles) {
       await screenshot("10-me");
 
       const a11y = a11yReport(id, axeEngine, scans);
+      const guard = guardProblems(scans);
       const summary = {
         scenarioId: id,
-        outcome: "pass",
+        // everything above passed; only the accessibility guard, asserted last, can still fail the run
+        outcome: guard.length ? "fail" : "pass",
         environment: "local-mocked",
         // the base map is a labelled substitute, never MapTiler's tiles: see support/map-fixture.ts
         mapSource: "synthetic-fixture",
@@ -145,6 +148,7 @@ for (const { id, width, height, touch } of profiles) {
         await writeFile(join(dir, "accessibility.json"), a11yJson + "\n");
       }
       console.log("CONNECT_QA_JOURNEY " + JSON.stringify(summary));
+      expect(guard, "a guarded accessibility rule came back (see accessibility.json)").toEqual([]);
     });
   });
 }
