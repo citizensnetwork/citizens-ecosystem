@@ -1,6 +1,6 @@
 # RESUME_HERE — Citizens Ecosystem (Connect · Vision · Wear)
 
-> **Journal folded through: 2026-11-25T13:57:35Z.** Read the journal entries newer than this.
+> **Journal folded through: 2026-12-02T08:40:19Z.** Read the journal entries newer than this.
 >
 > **Read this first. It is the single source of truth for "where are we?" between sessions.**
 > Read [`VISION.md`](VISION.md) before it, and follow the root [`CLAUDE.md`](../../CLAUDE.md).
@@ -55,20 +55,20 @@ If `gh` is unavailable, say so in your first message and carry on with this file
 
 ---
 
-## 2. Current state snapshot (2026-11-25; the daily fold refreshes it from live reads)
+## 2. Current state snapshot (2026-12-04; the daily fold refreshes it from live reads)
 
-Older snapshots are verbatim in [`docs/archive/RESUME_HISTORY_2026-11.md`](docs/archive/RESUME_HISTORY_2026-11.md) ("Old section 2"). The fold of 2026-11-25 ran in a cloud session that the database tool refuses: the migration and advisor lines below come from the journal, not a live read.
+Older snapshots are verbatim in [`docs/archive/RESUME_HISTORY_2026-11.md`](docs/archive/RESUME_HISTORY_2026-11.md) ("Old section 2"). The fold of 2026-12-04 read migrations and the security advisor live. Performance counts and the cron list were not re-queried.
 
-- **`main` head: `7bd49e56`, PR #391** (2026-11-25, the phone layout). Merged since 2026-11-01, by area: the cutover (#327, #342) and the front door (#339 to #341); the engine (#352 to #354, #359, #360, #364, #376, #384; topic [`engine.md`][en]); the map home rebuild (#365, #378 to #380, #383, #388), the pack screens (#389) and the phone layout (#391); home-screen icons (#355), the service worker retired (#358), the intake join page (#385); dependencies (#331, #344, #356, #357, #377 picomatch fork); the pre-apply tag ceremony dropped (#328); C41 Open to collaborate (#324, migration 201). Live: `git log origin/main`.
+- **`main` head: `c84fbdff`, PR #416** (2026-12-04). Since 2026-11-25: the QA fix plan's code (C58, #393 to #402; the strict CSP enforced in #419), Explore over the map (#403), fonts (#404), and the 28 Nov QA (#406, #407, #411, #415, #416) with its follow-ups (#408 to #414). Before that, merged since 2026-11-01, by area: the cutover (#327, #342) and the front door (#339 to #341); the engine (#352 to #354, #359, #360, #364, #376, #384; topic [`engine.md`][en]); the map home rebuild (#365, #378 to #380, #383, #388), the pack screens (#389) and the phone layout (#391); home-screen icons (#355), the service worker retired (#358), the intake join page (#385); dependencies (#331, #344, #356, #357, #377 picomatch fork); the pre-apply tag ceremony dropped (#328); C41 Open to collaborate (#324, migration 201). Live: `git log origin/main`.
 - **Production is `219.co.za/citizens/<app>`** since the cutover of 2026-11-03 (closed 2026-11-05, A19). `www.citizenscentral.co.za` forwards (308) and must be renewed before 2027-06-08 (A23).
-- **Migrations (journal 2026-11-12 and 2026-11-13, not re-read): live through 202**; 201 and 202 were applied on 2026-11-01, 202 first, so the highest recorded version is 201's. 203 to 205 are drafted on PR #351 (Central, C59), not applied. Take the next number from a fresh `list_migrations` at apply time. A new `supabase/migrations` file needs a line in `supabase-engine/citizens-line-ledger.json` or the `@engine/db` drift test fails.
-- **Security advisor: 0 ERROR / 139 WARN / 3 INFO as of 2026-11-01** (not re-queried since). Every WARN is known and accepted: SECURITY DEFINER EXECUTE grants (by design), HIBP (needs Supabase Pro), `pg_net` in `public`. The 3 INFO: `search_term_stats` (service_role-only by design) and the two orphan `kv_store_*` tables (H6).
+- **Migrations (live read 2026-12-04): live through 202**; 201 and 202 were applied on 2026-11-01, 202 first, so the highest recorded version is 201's (`20261101211229`). 203 to 205 are drafted on PR #351 (Central, C59), not applied. Take the next number from a fresh `list_migrations` at apply time. A new `supabase/migrations` file needs a line in `supabase-engine/citizens-line-ledger.json` or the `@engine/db` drift test fails.
+- **Security advisor: 0 ERROR / 139 WARN / 3 INFO as of 2026-12-04** (live read; unchanged since 2026-11-01). Every WARN is known and accepted: SECURITY DEFINER EXECUTE grants (by design), HIBP (needs Supabase Pro), `pg_net` in `public`. The 3 INFO: `search_term_stats` (service_role-only by design) and the two orphan `kv_store_*` tables (H6).
 - **Performance advisor debt (counts from 2026-09-27):** 214 `auth_rls_initplan`, 319 `multiple_permissive_policies`, 65 unindexed foreign keys (19 in `wear`), 6 duplicate indexes. Item **S6**.
 - **15 cron jobs, all active** (as of 2026-11-01; list in the archive's old section 2).
 - **Engine:** its own Supabase organisation with one free build project (eu-central-1, test data only) and its own migration line `supabase-engine/` (0001 to 0011 applied there). Nothing from Citizens' data goes in.
 - **Env:** Connect's Vercel env has Supabase, MapTiler, Upstash, `INTAKE_WEBHOOK_SECRET`, `RESEND_API_KEY`, `ADMIN_NOTIFY_EMAIL`; `NEXT_PUBLIC_BASE_PATH` and `NEXT_PUBLIC_SITE_URL` since Step 3 of the cutover; Vision and Wear read `CONNECT_API_BASE_URL` (Wear runs its mock client: no `CONNECT_MODE`). Auth email goes through Resend SMTP.
-- **Local-dev gap:** Wear's and Vision's `.env.local` have no Supabase vars, so local builds get a blank `config.js` and Vision's `next start` returns 500. Workaround: inject the two public `NEXT_PUBLIC_SUPABASE_*` values from Connect's `.env.local` into the local process env (never commit or print them).
-- **Next up:** C58, the QA fix plan of 2026-11-25: PR A (event location truth) first; one published event's pin is 522 km off (A27). Engine: E7 part 3 after Codex PRs #381 and #382; the E6 console needs the engine's name (A22).
+- **Local-dev gap:** #408 loads `.env.local` for Vision and Wear. A fresh machine still has no Development-target secrets in Vercel (they are Sensitive), so the two public `NEXT_PUBLIC_SUPABASE_*` values still have to be copied from Connect's `.env.local` (never commit or print them).
+- **Next up:** the planned full QA round of Connect (the 2026-11-25 scenarios). One published event's pin is still 522 km off (A27): #393 made Directions use the address, and the venue correction is still the founder's. Engine: E7 part 3 after #381 and #382, which stay open with #348, #349, #350 and #351 (founder, 2026-12-04). Dependabot's ten open PRs are stuck behind main (issue #417). The E6 console needs the engine's name (A22).
 
 ---
 
@@ -194,8 +194,8 @@ The two orderings of the open Connect work (quickest win first, then mission pri
 | [A23][fa] | Renew citizenscentral.co.za before 2027-06-08 | P2 |
 | [A24][fa] | After 2027-02-12: yes to deleting sw.js | P3 |
 | [A25][fa] | Phone checks of the November redesign (#365 to #391, #355) | P2 |
-| [A26][fa] | QA fix plan: section 4 decisions, MapTiler referrer, Android SHA-256 | P1 |
-| [A27][fa] | Before 2026-11-28: one event pin 522 km from its venue | P1 |
+| [A26][fa] | MapTiler referrer check; Android release SHA-256 for assetlinks | P2 |
+| [A27][fa] | One event pin is still 522 km off; #393 made Directions use the address | P1 |
 | [A28][fa] | Optional: link an organisation for Vision; Wear CONNECT_MODE | P3 |
 
 ### C. Connect: the v1 discovery loop (current product focus)
@@ -242,7 +242,7 @@ The two orderings of the open Connect work (quickest win first, then mission pri
 | [C55][cp] | DONE #259: online and non-location Contributors on the map | P3 | S (check only) |
 | [C56][cp] | Members Only events: Become a Member (#260) | P3 | L |
 | [C57][cp] | Founder design decisions 2026-10-21 | P3 | S |
-| [C58][cp] | QA 2026-11-25 fix plan: PRs A to I (A = event pins first) | P1 | L |
+| [C58][cp] | QA 2026-11-25: A–G done (#393–#402, #419 enforces CSP); H parked; I is a later QA | P2 | S left |
 | [C59][cp] | Central feed (#351 draft; migrations 203 to 205 not applied) | P2 | L |
 | [C60][cp] | Ecosystem alignment proposals (KP-2, CON, VIS, WEAR) | P3 *(proposed)* | — |
 
@@ -276,7 +276,7 @@ The two orderings of the open Connect work (quickest win first, then mission pri
 
 | ID | Item | Pri | Size |
 |---|---|---|---|
-| [S3][sh] | Compile Tailwind statically; drop the Play CDN | P2 | M |
+| [S3][sh] | DONE #399/#400: Tailwind compiled; React, supabase-js, trimmed lucide self-hosted | — | — |
 | [S4][sh] | tsconfig incremental false in Vision and Wear | P2 | S |
 | [S5][sh] | Wear account deletion can fail for brand owners | P2 | S |
 | [S6][sh] | DB performance sweep (initplan, policies, indexes) | P2 | M–L |
@@ -284,7 +284,7 @@ The two orderings of the open Connect work (quickest win first, then mission pri
 | [S8][sh] | packages/db branch coverage floor 64 to 70 | P3 | M |
 | [S9][sh] | DONE #214: secret-free Vision tests, e2e-vision job | P3 | S |
 | [S10][sh] | Build guard: script list vs appFileOrder | P3 | S |
-| [S11][sh] | Vision and Wear build script should load .env.local | P3 | S |
+| [S11][sh] | DONE #408: Vision and Wear load .env.local; Connect's loader stays until #381/#350 | — | — |
 | [S12][sh] | DONE #154: migration 192 (private events, stats) | P1 | S |
 | [S13][sh] | follows and place_follows readable with the public key | P2 | M |
 | [S14][sh] | DONE #244: ESLint flat config and ESLint 10 | P3 | M |
@@ -373,7 +373,7 @@ One line per project; where each one stopped is in [`docs/topics/connect-pipelin
 ## 6. Recent sessions (moved: the session journal replaces this section)
 
 History up to 2026-11-01 (about 50 entries, newest first) is verbatim in [`docs/archive/RESUME_HISTORY_2026-11.md`](docs/archive/RESUME_HISTORY_2026-11.md) ("Old section 6").
-Sessions now post to the session journal, pinned issue [#323](https://github.com/citizensnetwork/citizens-ecosystem/issues/323); the daily fold copies the entries into [`docs/journal/YYYY-MM.md`](docs/journal/) (2026-11: 64 entries, through 2026-11-25T13:57:35Z).
+Sessions now post to the session journal, pinned issue [#323](https://github.com/citizensnetwork/citizens-ecosystem/issues/323); the daily fold copies the entries into [`docs/journal/YYYY-MM.md`](docs/journal/) (2026-11 and 2026-12, through 2026-12-02T08:40:19Z).
 
 ---
 
