@@ -262,10 +262,14 @@
 
     if (state.status === 'loading') return h(Loading);
     if (state.status === 'missing' || !state.person) {
-      return h(Empty, { icon: 'UserX', title: 'Citizen not found', sub: 'This @handle is private or does not exist.' });
+      return h(Empty, {
+        icon: 'UserX',
+        title: window.WORLD.term('user', 'One') + ' not found',
+        sub: 'This @handle is private or does not exist.',
+      });
     }
     const p = state.person;
-    const name = p.full_name || 'Citizen';
+    const name = p.full_name || window.WORLD.term('user', 'One');
     const photo = p.avatar_url || '';
     const isSelf = !!(p.is_self || (realUser && realUser.id === p.id));
     return h('div', { className: 'flex-1 flex flex-col min-h-0', 'data-screen': 'profile', 'data-citizen': handle },
@@ -277,6 +281,7 @@
           h(Avatar, { src: photo, name, size: 84, rounded: 'xl', ring: '#F7F4EE' }),
           h('div', null,
             h('h1', { className: 'text-xl text-foreground font-display' }, name),
+            h('span', { className: 'text-xs font-semibold text-muted-foreground' }, window.WORLD.t('screen.role.user')),
             h('p', { className: 'text-xs font-semibold text-muted-foreground' }, '@' + (p.handle || handle))),
           p.bio ? h('p', { className: 'text-sm text-muted-foreground leading-relaxed' }, p.bio) : null,
           h('div', { className: 'flex gap-2' },

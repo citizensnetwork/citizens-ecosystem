@@ -26,7 +26,9 @@
         .slice(0, MAX)
         .map((r) => ({
           id: r.id,
-          name: typeof r.display_name === 'string' && r.display_name.trim() ? r.display_name.trim() : 'Citizen',
+          name: typeof r.display_name === 'string' && r.display_name.trim()
+            ? r.display_name.trim()
+            : ((window.WORLD && window.WORLD.term) ? window.WORLD.term('user', 'One') : 'Someone'),
           photo: typeof r.avatar_url === 'string' && /^https?:\/\//i.test(r.avatar_url) ? r.avatar_url : '',
           handle: typeof r.handle === 'string' && window.CC_ROUTES && window.CC_ROUTES.isHandle && window.CC_ROUTES.isHandle(r.handle)
             ? r.handle

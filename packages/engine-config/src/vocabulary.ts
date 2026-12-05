@@ -780,6 +780,7 @@ export const RESERVED_ADDRESS_WORDS: ReadonlySet<string> = new Set([
   'e',
   'p',
   'c',
+  'u',
   'upgrade',
   // staff tabs
   'applications',
