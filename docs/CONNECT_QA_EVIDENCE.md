@@ -44,6 +44,13 @@ required.
    need, legitimate access and a confirmed participant require separate evidence.
    CC-08 has an empty mapping because these reports contain no native test.
    Use the existing matrix for manual, technical and innovation evidence.
+   When present, `coldEntry` carries each attempt's validated measurements
+   from the existing cold-entry report attachment. Preserve outcome, retry and
+   evidence health. An over-budget measurement can come from a failed attempt.
+   Compare cold and warm separately under the same profile, runner image,
+   browser version and build mode. Use run ID, attempt and revision for each
+   historical point. Compare live production measurements only with comparable
+   live runs. Keep the existing enforced budgets in the test.
 8. Review UX and purpose independently; distinguish source observations,
    actual visual evidence and hypotheses. Preserve the existing innovation
    priorities and deduplicate implementation cards against open PRs.
