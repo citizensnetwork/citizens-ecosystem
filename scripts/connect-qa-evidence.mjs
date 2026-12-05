@@ -11,7 +11,12 @@ const scenarioSpecs = {
   'CC-03': ['explore-surface', 'explore-when', 'explore-scope', 'map-v2-nearby'],
   'CC-04': ['map-v2-nav-explore', 'discovery-cards-and-back', 'kingdom-discovery'],
   'CC-05': ['map-v2-listing-sheet', 'event-location', 'routing', 'base-path'],
-  'CC-06': ['keyboard-focus', 'map-v2-sheet-devices', 'map-v2-sheet-touch'],
+  'CC-06': [
+    'keyboard-focus',
+    'map-v2-sheet-devices',
+    'map-v2-sheet-touch',
+    'qa-explore-occlusion',
+  ],
   'CC-07': [
     'guest-actions',
     'contributor-approval',
@@ -24,14 +29,60 @@ const scenarioSpecs = {
   'CC-X02': ['routing', 'map-v2-nav-explore', 'explore-surface', 'qa-experience'],
   'CC-T02': ['cold-entry', 'base-path'],
   'CC-P01': ['qa-experience'],
-  'CC-P02': ['guest-actions', 'contributor-intake-landing', 'qa-experience'],
+  'CC-P02': ['guest-actions', 'contributor-intake-landing', 'qa-experience', 'qa-needs'],
 };
 const mappedFiles = new Set(
   Object.values(scenarioSpecs).flatMap((specs) => specs.map((spec) => spec + '.spec.ts')),
 );
 
+const coldEntryProfile = 'Slow 4G, CPU 4x, 412x915';
+
+function timingPair(value) {
+  if (
+    !['firstPaintMs', 'guestMs'].every((key) => Number.isSafeInteger(value?.[key]) && value[key] > 0)
+  ) {
+    throw new Error('Invalid timing pair');
+  }
+  return { firstPaintMs: value.firstPaintMs, guestMs: value.guestMs };
+}
+
+function collectColdEntry(test) {
+  return (test.results ?? []).map((result) => {
+    const allowedOutcomes = ['passed', 'failed', 'timedOut', 'skipped', 'interrupted'];
+    const attempt = {
+      retry: Number.isSafeInteger(result.retry) && result.retry >= 0 ? result.retry : null,
+      outcome: allowedOutcomes.includes(result.status) ? result.status : 'unknown',
+    };
+    const attachment = result.attachments?.find((item) => item.name === 'cc-guest-visible.json');
+    if (!attachment) return { ...attempt, evidenceHealth: 'missing' };
+    try {
+      const data = JSON.parse(Buffer.from(attachment.body, 'base64').toString('utf8'));
+      const { enforced } = data;
+      if (
+        data.profile !== coldEntryProfile ||
+        typeof enforced?.firstPaintMs !== 'boolean' ||
+        typeof enforced?.guestMs !== 'boolean'
+      ) {
+        throw new Error('Unexpected timing profile');
+      }
+      return {
+        ...attempt,
+        evidenceHealth: 'valid',
+        profile: coldEntryProfile,
+        cold: timingPair(data.cold),
+        warm: timingPair(data.warm),
+        budget: timingPair(data.budget),
+        enforced: { firstPaintMs: enforced.firstPaintMs, guestMs: enforced.guestMs },
+      };
+    } catch {
+      return { ...attempt, evidenceHealth: 'invalid' };
+    }
+  });
+}
+
 function collectMappedSpecs(suites) {
   const files = {};
+  const coldEntry = [];
   function collect(suite, inheritedFile) {
     const file = suite.file ?? inheritedFile;
     for (const spec of suite.specs ?? []) {
@@ -42,12 +93,13 @@ function collectMappedSpecs(suites) {
       for (const test of spec.tests) {
         if (!countFields.includes(test.status)) throw new Error('Invalid Playwright test outcome');
         counts[test.status] += 1;
+        if (name === 'cold-entry.spec.ts') coldEntry.push(...collectColdEntry(test));
       }
     }
     for (const child of suite.suites ?? []) collect(child, file);
   }
   for (const suite of suites) collect(suite);
-  return files;
+  return { mappedSpecs: files, ...(coldEntry.length ? { coldEntry } : {}) };
 }
 
 function readSuite(mode, runnerTemp, stepOutcome) {
@@ -86,7 +138,7 @@ function readSuite(mode, runnerTemp, stepOutcome) {
       durationMs: stats.duration,
       startedAt: stats.startTime,
       runnerErrorCount: errors.length,
-      mappedSpecs: collectMappedSpecs(suites),
+      ...collectMappedSpecs(suites),
     };
   } catch (error) {
     return { mode, outcome, evidenceHealth: error.code === 'ENOENT' ? 'missing' : 'invalid' };
