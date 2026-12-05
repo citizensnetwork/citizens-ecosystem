@@ -127,6 +127,29 @@ jobs:
           adb exec-out screencap -p >"$RUNNER_TEMP/connect-emulator/launch.png"
           test -s "$RUNNER_TEMP/connect-emulator/launch.png"
 
+      - name: Verify the offline web shell
+        if: ${{ !cancelled() && steps.emulator.outcome == 'success' }}
+        shell: bash
+        env:
+          ANDROID_SERIAL: emulator-5554
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          found=false
+          for attempt in {1..6}; do
+            if timeout 8 adb shell uiautomator dump /sdcard/connect-window.xml >/dev/null 2>&1 &&
+              adb shell cat /sdcard/connect-window.xml | grep -F 'Browse as Guest' >/dev/null; then
+              found=true
+              break
+            fi
+            sleep 2
+          done
+          adb exec-out screencap -p >"$RUNNER_TEMP/connect-emulator/settled.png"
+          test -s "$RUNNER_TEMP/connect-emulator/settled.png"
+          if [[ "$found" != true ]]; then
+            echo "::error::The offline guest entry was not exposed in the emulator accessibility tree."
+            exit 1
+          fi
+
       - name: Upload emulator evidence
         if: ${{ !cancelled() && steps.emulator.outcome == 'success' }}
         uses: actions/upload-artifact@v4
