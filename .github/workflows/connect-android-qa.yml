@@ -66,8 +66,9 @@ jobs:
         run: |
           export JAVA_HOME="${JAVA_HOME_21_X64:?Java 21 is required}"
           export PATH="$JAVA_HOME/bin:$PATH"
-          sdkmanager 'system-images;android-36;google_apis;x86_64'
-          printf 'no\n' | avdmanager create avd --name connect_qa \
+          tools="${ANDROID_HOME:?Android SDK is required}/cmdline-tools/latest/bin"
+          "$tools/sdkmanager" 'system-images;android-36;google_apis;x86_64'
+          printf 'no\n' | "$tools/avdmanager" create avd --name connect_qa \
             --package 'system-images;android-36;google_apis;x86_64'
 
       - name: Install and launch Connect offline
@@ -76,9 +77,10 @@ jobs:
         env:
           ANDROID_SERIAL: emulator-5554
         run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
           sudo setfacl -m "u:$(id -un):rw" /dev/kvm
           "$ANDROID_HOME/emulator/emulator" -avd connect_qa -port 5554 -no-window \
-            -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect \
+            -no-audio -no-boot-anim -no-snapshot -gpu swiftshader \
             >"$RUNNER_TEMP/connect-emulator.log" 2>&1 &
           timeout 150 adb wait-for-device
           for attempt in {1..90}; do
@@ -115,4 +117,4 @@ jobs:
 
       - name: Stop the emulator
         if: always()
-        run: adb -s emulator-5554 emu kill || true
+        run: '"$ANDROID_HOME/platform-tools/adb" -s emulator-5554 emu kill || true'
