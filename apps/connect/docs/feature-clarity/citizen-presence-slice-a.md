@@ -8,8 +8,9 @@
 
 **Founder lock (chat):** recommended package; friend model = Follow (orgs, one-way) + Friend
 (mutual people). Visibility = People attending + `@handle` (no map pins). Catalogs deferred
-to Wear/Learn. Profile video later. Steps 1–2–5 + step 3 (`/u/<handle>`) shipping in PR #427;
-step 4 next (People attending RPC still needs a separate migration yes before apply).
+to Wear/Learn. Profile video later. Steps 1–6 shipping in PR #427. Migration 203
+`people_attending_event` applied 2026-12-05 after founder yes in chat; probe 13/13 PASS;
+security advisor 0 ERROR (+1 expected anon SECURITY DEFINER WARN).
 
 ---
 
@@ -70,8 +71,9 @@ Wire Me hub editor to existing `MediaPicker` `scope:'avatar'` → `POST /api/ava
 ### 4. Opt-in People attending
 - Event surface lists discoverable attending RSVPers (first name + avatar + link to profile).
 - Respect `events.attendees_visible` (`public` | `authenticated` | `count_only`).
-- **Likely needs a migration** (SECURITY DEFINER RPC). Apply only after founder says yes
-  in chat; then probe + security advisor (0 ERROR / 0 new findings).
+- **Shipped:** migration `203_people_attending.sql` → `people_attending_event(uuid)`;
+  UI `PeopleAttending` on event profile + map sheet; probe
+  `docs/audit/probes/203_people_attending.probe.sql`.
 
 ### 5. Friends list truth (no migration)
 - Me → Friends: mutual citizen friends in one section; Followed Contributors in another —
@@ -113,6 +115,6 @@ new product island.
 ## Approval
 
 - [x] Founder locked in chat (2026-12-05): recommended package + two-concepts friend model
-- [ ] Merge product PR #427 (steps 1–2–5 + step 3 `/u/<handle>`)
+- [ ] Merge product PR #427 (Slice A steps 1–6)
 - [x] Step 3 `@handle` profile (`/u/<handle>` + claim + API) — in #427
-- [ ] Step 4 People attending — migration yes from founder before apply
+- [x] Step 4 People attending — migration 203 applied 2026-12-05; UI in #427

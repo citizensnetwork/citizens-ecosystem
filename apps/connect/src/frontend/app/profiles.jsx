@@ -151,6 +151,9 @@
             h('span', { className: 'flex items-center gap-1' }, h(Icon, { name: 'Users', size: 12, className: 'text-gold' }), h('b', { className: 'text-foreground' }, ev.connectCount), 'connected'),
             h('span', { className: 'flex items-center gap-1' }, h(Icon, { name: 'Star', size: 12, className: 'text-gold' }), h('b', { className: 'text-foreground' }, ev.considerCount), 'considering')),
           nudgeable && h(window.FriendsConsidering, { sb: window.CC_SUPABASE, eventId: id, eventTitle: ev.title, me: realUser.id, myName: realUser.nameIsFallback ? '' : (user && user.name) || '', authedFetch: window.authedFetch, toast }),
+          window.PeopleAttending && h(window.PeopleAttending, {
+            sb: window.CC_SUPABASE, eventId: id, go, startConversationWith,
+          }),
           h('div', { className: 'bg-card rounded-2xl border border-border p-4 divide-y divide-border/60' },
             h(InfoRow, { icon: 'Calendar', label: 'Date & time', value: fmt(ev.date) + ' · ' + ev.time + ' – ' + ev.endTime }),
             h(InfoRow, { icon: ev.isMobile ? 'Route' : 'MapPin', label: ev.isMobile ? 'Route' : 'Location', value: ev.location }),
