@@ -20,6 +20,7 @@ type Routes = {
   titleFor: (nav: Nav, name?: string) => string;
   isUuid: (v: unknown) => boolean;
   isSlug: (v: unknown) => boolean;
+  isHandle: (v: unknown) => boolean;
   stripBase: (pathname: unknown, base: string) => string | null;
   withBase: (path: unknown, base: string) => unknown;
   appUrl: (path: string) => string;
@@ -65,6 +66,7 @@ describe("pathFor ↔ navFromPath: every row of the route table", () => {
     [nav("place", { id: ID }), `/p/${ID}`],
     [nav("profile", { slug: "impact-radio" }), "/c/impact-radio"],
     [nav("profile", { id: ID }), `/c/${ID}`],
+    [nav("profile", { handle: "grace_walker" }), "/u/grace_walker"],
     [nav("profile"), "/me"],
   ];
 
@@ -120,6 +122,16 @@ describe("navFromPath: tidy-ups that keep one canonical URL per screen", () => {
   it("ignores a trailing slash and the case of an id", () => {
     expect(R.navFromPath("/explore/")).toMatchObject({ ok: true, legacy: true, canonical: "/explore" });
     expect(R.navFromPath(`/e/${ID.toUpperCase()}`)).toMatchObject({ ok: true, canonical: `/e/${ID}`, nav: nav("event", { id: ID }) });
+  });
+
+  it("/u/<handle> lowercases and rejects invalid handles", () => {
+    expect(R.navFromPath("/u/Grace_Walker")).toMatchObject({
+      ok: true, legacy: true, canonical: "/u/grace_walker", nav: nav("profile", { handle: "grace_walker" }),
+    });
+    expect(R.navFromPath("/u/ab")).toMatchObject({ ok: false });
+    expect(R.navFromPath("/u/bad-handle")).toMatchObject({ ok: false });
+    expect(R.isHandle("grace_walker")).toBe(true);
+    expect(R.isHandle("ab")).toBe(false);
   });
 
   it("/dashboard/overview and /admin/applications collapse to the short URL", () => {
@@ -216,7 +228,7 @@ describe("malformed or unknown paths fall back to the map (ok=false, so the app 
 
 describe("accessFor: the URL never grants access, it only says what the screen needs", () => {
   it("public screens", () => {
-    for (const n of [nav("home"), nav("explore"), nav("lets"), nav("community"), nav("event", { id: ID }), nav("place", { id: ID }), nav("profile", { id: ID }), nav("profile", { slug: "x" })]) {
+    for (const n of [nav("home"), nav("explore"), nav("lets"), nav("community"), nav("event", { id: ID }), nav("place", { id: ID }), nav("profile", { id: ID }), nav("profile", { slug: "x" }), nav("profile", { handle: "grace_walker" })]) {
       expect(R.accessFor(n), n.page).toBe("public");
     }
   });
@@ -238,6 +250,7 @@ describe("accessFor: the URL never grants access, it only says what the screen n
     expect(R.isEntityRoute(nav("place", { id: ID }))).toBe(true);
     expect(R.isEntityRoute(nav("profile", { slug: "x" }))).toBe(true);
     expect(R.isEntityRoute(nav("profile", { id: ID }))).toBe(true);
+    expect(R.isEntityRoute(nav("profile", { handle: "grace_walker" }))).toBe(true);
     expect(R.isEntityRoute(nav("profile"))).toBe(false);
     expect(R.isEntityRoute(nav("dashboard"))).toBe(false);
     expect(R.isEntityRoute(nav("home"))).toBe(false);
@@ -367,7 +380,7 @@ describe("intake upgrade confirm link", () => {
 describe("PREFIXES: the server rewrites exactly these top-level paths, no more", () => {
   it("lists every first path segment the table owns", () => {
     expect([...R.PREFIXES].sort()).toEqual(
-      ["admin", "apply", "c", "community", "dashboard", "discover", "e", "explore", "lets", "map", "me", "messages", "notifications", "onboarding", "p", "settings", "upgrade"].sort(),
+      ["admin", "apply", "c", "community", "dashboard", "discover", "e", "explore", "lets", "map", "me", "messages", "notifications", "onboarding", "p", "settings", "u", "upgrade"].sort(),
     );
   });
   it("never claims a path the server owns", () => {
@@ -386,7 +399,7 @@ describe("stripBase / withBase: the prefix crossing", () => {
   const APP_PATHS = [
     "/", "/discover", "/explore", "/lets", "/community", "/messages", `/messages/${ID}`, "/notifications", "/settings", "/apply",
     "/onboarding", "/dashboard", "/dashboard/events", "/admin", "/admin/contributors", `/e/${ID}`, `/p/${ID}`,
-    "/c/harvest-hall", `/c/${ID}`, "/me", `/upgrade/${TOKEN}`, `/upgrade/${TOKEN}/decline`,
+    "/c/harvest-hall", `/c/${ID}`, "/u/grace_walker", "/me", `/upgrade/${TOKEN}`, `/upgrade/${TOKEN}/decline`,
   ];
 
   describe("with an empty base (the site root) nothing changes", () => {

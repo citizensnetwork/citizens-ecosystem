@@ -174,6 +174,7 @@
     // A phone shows Me or the calendar, switched under the name; a wide screen shows both side by side (CSS).
     const [view, setView] = useState('me');
     const name = shown.name || 'Citizen';
+    const handle = (app.myProfileMeta && app.myProfileMeta.handle) || shown.handle || '';
     const seen = shown.seenBy === 'Everyone' ? 'seen by everyone on Connect' : 'seen by friends';
     const unread = app.unreadMsgs || 0;
     const notices = (app.notifications || []).filter((n) => !n.read).slice(0, 4);
@@ -201,7 +202,14 @@
           h('span', { className: 'me-avatar-edit', 'aria-hidden': 'true' }, h(Glyph, { name: 'pencil' }))),
         h('div', null,
           h('small', null, (areaName ? areaName + ' · ' : '') + seen),
-          h('h1', null, name)),
+          h('h1', null, name),
+          handle
+            ? h('button', {
+              type: 'button',
+              className: 'me-handle',
+              onClick: () => app.go && app.go('profile', { handle }),
+            }, '@' + handle)
+            : null),
         h('button', { type: 'button', className: 'cn-round', 'aria-label': 'Edit your personal profile', onClick: onEdit }, h(Glyph, { name: 'pencil' }))),
       shown.bio ? h('p', { className: 'me-bio' }, shown.bio) : null,
       links.length ? h('div', { className: 'me-links' }, h('div', { className: 'mc-link-chips' }, links.map((row) => h('span', { key: row[0] }, row[1])))) : null,
@@ -281,28 +289,58 @@
   }
 
   function Editor({ app, shown, onClose, onSave }) {
+    const MediaPicker = window.UI && window.UI.MediaPicker;
     const [name, setName] = useState(shown.name || '');
     const [about, setAbout] = useState(shown.bio || '');
     const [home, setHome] = useState(shown.homeArea || '');
     const [site, setSite] = useState(shown.website || '');
     const [ig, setIg] = useState(shown.instagram || '');
     const [wa, setWa] = useState(shown.whatsapp || '');
-    const [seen, setSeen] = useState(shown.seenBy || 'Friends');
+    const [photo, setPhoto] = useState(shown.profilePhoto || '');
+    const metaHandle = (app.myProfileMeta && app.myProfileMeta.handle) || shown.handle || '';
+    const [handle, setHandle] = useState(metaHandle);
+    // discoverable defaults false in the DB; do not treat "missing" as public.
+    const [seen, setSeen] = useState(shown.seenBy || ((app.myProfileMeta && app.myProfileMeta.discoverable) ? 'Everyone' : 'Friends'));
     const citizenOnly = !app.isAdmin && !app.isContributor;
+    const onPhoto = (url) => {
+      setPhoto(url || '');
+      // /api/avatar already persisted avatar_url; mirror it in-session.
+      if (url && app.updateAvatar) app.updateAvatar(url);
+    };
+    const handleHint = handle
+      ? ('Your public link: /u/' + handle.trim().toLowerCase().replace(/^@/, ''))
+      : '3–30 lowercase letters, numbers, or underscores. Optional until you want a public link.';
     return h('div', { className: 'cn-overlay personal-edit', role: 'dialog', 'aria-label': 'Personal profile editing' },
       h('div', { className: 'cn-modal cn-glass' },
         h('div', { className: 'pe' },
           h('div', { className: 'cn-row' }, h('h2', null, 'Your profile'), h('button', { type: 'button', className: 'cn-round', 'aria-label': 'Close', onClick: onClose }, '×')),
           h('div', { className: 'pe-hero' },
             shown.coverPhoto ? h('img', { className: 'edit-cover', src: shown.coverPhoto, alt: 'Your cover photo' }) : h('span', { className: 'photo-fallback edit-cover', style: { '--fallback-color': '#7040b5', '--fallback-paper': '#1c241c', '--fallback-ink': '#f7f6f1' } }),
-            h('span', { className: 'pe-avatar' }, shown.profilePhoto ? h('img', { src: shown.profilePhoto, alt: 'Your profile photo' }) : h('span', { className: 'ps-initials' }, initials(name || 'Citizen')))),
+            h('span', { className: 'pe-avatar' }, photo ? h('img', { src: photo, alt: 'Your profile photo' }) : h('span', { className: 'ps-initials' }, initials(name || 'Citizen')))),
+          MediaPicker
+            ? h('div', { className: 'pe-photo-picker' },
+              h('p', { className: 'pe-h' }, 'Profile photo'),
+              h(MediaPicker, { value: photo, onChange: onPhoto, aspect: '1/1', label: 'photo', scope: 'avatar' }))
+            : null,
           h('p', { className: 'pe-lede' }, 'The personal you: what friends see when they open your profile.' + (citizenOnly ? '' : ' Your listing and admin sides are edited from the switch at the top of Me.')),
-          h('p', { className: 'pe-h' }, 'Who sees your profile'),
-          h('div', { className: 'pe-seg', role: 'radiogroup', 'aria-label': 'Who sees your profile' },
-            [['Friends', 'Only people you walk with'], ['Everyone', 'Anyone on Connect']].map((s) =>
+          h('p', { className: 'pe-h' }, 'Who can discover you'),
+          h('div', { className: 'pe-seg', role: 'radiogroup', 'aria-label': 'Who can discover you' },
+            [['Friends', 'Only people you walk with'], ['Everyone', 'Opt in to People attending']].map((s) =>
               h('button', { key: s[0], type: 'button', className: seen === s[0] ? 'on' : '', onClick: () => setSeen(s[0]) }, s[0]))),
-          h('p', { className: 'pe-lede' }, seen === 'Friends' ? 'Only people you walk with' : 'Anyone on Connect'),
+          h('p', { className: 'pe-lede' }, seen === 'Friends'
+            ? 'You stay private until someone you walk with already knows you.'
+            : 'You may appear in opt-in People attending on events you join. Not a map pin.'),
           h('label', null, 'Display name', h('input', { value: name, onChange: (e) => setName(e.target.value) })),
+          h('label', null, '@handle',
+            h('input', {
+              value: handle,
+              autoCapitalize: 'none',
+              autoCorrect: 'off',
+              spellCheck: false,
+              placeholder: 'your_name',
+              onChange: (e) => setHandle(e.target.value.replace(/\s+/g, '').toLowerCase()),
+            }),
+            h('small', null, handleHint)),
           h('label', null, 'About you', h('textarea', { maxLength: 160, value: about, onChange: (e) => setAbout(e.target.value) }), h('small', null, about.length + '/160')),
           h('label', null, 'Home area', h('input', { value: home, onChange: (e) => setHome(e.target.value) })),
           h('label', null, 'Instagram', h('input', { value: ig, onChange: (e) => setIg(e.target.value) })),
@@ -310,7 +348,10 @@
           h('label', null, 'WhatsApp', h('input', { value: wa, onChange: (e) => setWa(e.target.value) })),
           h('button', {
             type: 'button', className: 'cn-primary cs-plate', style: { '--acc': '#f2bd22' },
-            onClick: () => onSave({ name: name.trim(), bio: about, homeArea: home, website: site, instagram: ig, whatsapp: wa, seenBy: seen }),
+            onClick: () => onSave({
+              name: name.trim(), bio: about, handle: handle.trim().replace(/^@/, ''),
+              homeArea: home, website: site, instagram: ig, whatsapp: wa, seenBy: seen, profilePhoto: photo,
+            }),
           }, 'Save'))));
   }
 
@@ -339,7 +380,7 @@
 
   const NOTIF_ROWS = [
     ['announcements', 'When a conversation is waiting', ''],
-    ['friends_activity', 'Friend requests', 'When someone would like to walk with you'],
+    ['friends_activity', 'Friend activity', 'When people you walk with consider an event'],
     ['event_reminders', 'Events near you', 'A gentle note, never a flood'],
     ['contributor_updates', 'Broadcasts & updates', 'New events and news from Contributors you follow, and updates from places & events you follow'],
     ['weekly_digest', 'Weekly guide', 'One summary each Monday'],
@@ -360,7 +401,9 @@
     const quiet = useQuiet();
     const [local, setLocal] = useState({});
     const [detail, setDetail] = useState('');
-    const [visibility, setVisibility] = useState('Friends and communities');
+    const [visibility, setVisibility] = useState(
+      (app.myProfileMeta && app.myProfileMeta.discoverable) ? 'Opt in to People attending' : 'Private for now',
+    );
     const [who, setWho] = useState('Friends only');
     const meta = app.myProfileMeta;
     useEffect(() => {
@@ -368,6 +411,9 @@
       window.addEventListener('cc-map-theme', sync);
       return () => window.removeEventListener('cc-map-theme', sync);
     }, []);
+    useEffect(() => {
+      setVisibility((meta && meta.discoverable) ? 'Opt in to People attending' : 'Private for now');
+    }, [meta]);
     const choose = (p) => {
       if (window.MapV2 && window.MapV2.setThemePref) window.MapV2.setThemePref(p);
       setPref(p);
@@ -383,26 +429,42 @@
       if (app.saveNotificationPref) app.saveNotificationPref(key, next);
     };
     const help = pref === 'Dark' ? 'Always dark on this device' : pref === 'Light' ? 'Always light on this device' : 'Follows your device · ' + (resolved() === 'dark' ? 'Dark' : 'Light');
-    const discoverable = meta ? meta.discoverable !== false : true;
+    // Match profiles.discoverable DEFAULT false — missing meta is private, not public.
+    const discoverable = !!(meta && meta.discoverable);
     if (detail === 'Cover and profile photo') {
+      const MediaPicker = window.UI && window.UI.MediaPicker;
+      const photo = (app.user && app.user.profilePhoto) || '';
       return h('div', { className: 'ps-detail' },
         h('button', { type: 'button', className: 'cn-text', onClick: () => setDetail('') }, '← Settings'),
         h('h2', null, 'Cover and profile photo'),
-        h('p', null, 'Change it from the profile editor on Me.'));
+        MediaPicker
+          ? h('div', { className: 'pe-photo-picker' },
+            h(MediaPicker, {
+              value: photo,
+              onChange: (url) => { if (url && app.updateAvatar) app.updateAvatar(url); },
+              aspect: '1/1', label: 'photo', scope: 'avatar',
+            }),
+            h('p', { className: 'ps-note' }, 'Uploads save to your profile immediately.'))
+          : h('p', null, 'Open Me → edit profile to change your photo.'));
     }
     if (detail) {
-      const options = detail === 'Who can message me' ? ['Friends only', 'No one for now', 'Everyone in Connect'] : ['Everyone in Connect', 'Friends and communities', 'Only me'];
+      const options = detail === 'Who can message me'
+        ? ['Friends only', 'No one for now', 'Everyone in Connect']
+        : ['Opt in to People attending', 'Private for now'];
       const cur = detail === 'Who can message me' ? who : visibility;
       return h('div', { className: 'ps-detail' },
         h('button', { type: 'button', className: 'cn-text', onClick: () => setDetail('') }, '← Settings'),
         h('h2', null, detail),
+        detail === 'Who sees your profile'
+          ? h('p', { className: 'ps-note' }, 'This controls whether you can appear in opt-in People attending on events — not a pin on the map.')
+          : null,
         options.map((o) => h('button', {
           key: o, type: 'button', className: 'ps-option ps-row' + (cur === o ? ' on' : ''),
           onClick: () => {
             if (detail === 'Who can message me') setWho(o);
             else {
               setVisibility(o);
-              if (app.setDiscoverable) app.setDiscoverable(o !== 'Only me');
+              if (app.setDiscoverable) app.setDiscoverable(o === 'Opt in to People attending');
             }
           },
         }, h('b', null, o), h('span', { className: 'ps-radio' }))));
@@ -429,13 +491,24 @@
       h('section', { className: 'ps-section' }, h('h2', null, 'Notifications'),
         NOTIF_ROWS.map((r) => row(r[1], r[2], h(Switch, { on: on(r[0]), label: r[1], onClick: () => flip(r[0]) })))),
       h('section', { className: 'ps-section' }, h('h2', null, 'Privacy'),
-        row('Show me on the map', 'Off keeps your location to yourself', h(Switch, { on: discoverable, label: 'Show me on the map', onClick: () => app.setDiscoverable && app.setDiscoverable(!discoverable) })),
+        row(
+          'People attending',
+          discoverable
+            ? 'On: you may appear on events you join (first name + photo). Not a map pin.'
+            : 'Off: you stay private on event attendee lists.',
+          h(Switch, {
+            on: discoverable,
+            label: 'People attending',
+            onClick: () => app.setDiscoverable && app.setDiscoverable(!discoverable),
+          }),
+        ),
         h('div', { 'data-setting': 'share-considering', className: 'ps-row cn-glass' },
           h('span', null,
             h('b', null, (window.CCConvince && window.CCConvince.COPY && window.CCConvince.COPY.shareLabel) || 'Friends see what I’m attending'),
             h('small', null, (window.CCConvince && window.CCConvince.COPY && window.CCConvince.COPY.shareDesc) || 'Only people you walk with')),
           h(Switch, { on: on('share_considering'), label: 'Friends can see what I’m considering', onClick: () => flip('share_considering') })),
-        h('button', { type: 'button', className: 'ps-row cn-glass', onClick: () => setDetail('Who sees your profile') }, h('span', null, h('b', null, 'Who sees your profile'), h('small', null, visibility))),
+        h('button', { type: 'button', className: 'ps-row cn-glass', onClick: () => setDetail('Who sees your profile') },
+          h('span', null, h('b', null, 'Who sees your profile'), h('small', null, discoverable ? 'Opt in to People attending' : 'Private for now'))),
         h('button', { type: 'button', className: 'ps-row cn-glass', onClick: () => setDetail('Who can message me') }, h('span', null, h('b', null, 'Who can message me'), h('small', null, who)))),
       h('section', { className: 'ps-section' }, h('h2', null, 'Saved places'),
         h('p', null, 'Only you can see this list. A listing is never told you saved it.'),
@@ -515,16 +588,23 @@
 
   function Friends({ app, onBack }) {
     const followed = app.followedOrgs || new Set();
-    const people = (app.contributors || []).filter((c) => c && c.name && c.id);
-    const walking = people.filter((c) => followed.has && followed.has(c.id));
-    const nearby = people.filter((c) => !(followed.has && followed.has(c.id))).slice(0, 8);
+    const contributors = (app.contributors || []).filter((c) => c && c.name && c.id);
+    const following = contributors.filter((c) => followed.has && followed.has(c.id));
+    const nearby = contributors.filter((c) => !(followed.has && followed.has(c.id))).slice(0, 8);
     const saved = (app.places || []).filter((p) => app.savedPlaces && app.savedPlaces.has && app.savedPlaces.has(p.id));
+    // Mutual citizen friends land once public profiles / People attending ship;
+    // do not label followed Contributors as "friends".
     const block = (title, rows, empty) => h('section', { className: 'ps-section' },
       h('h2', null, title),
       rows.length ? h('div', { className: 'ps-list cn-glass' }, rows) : h('p', { className: 'ps-note' }, empty));
     return h('div', { className: 'ps-friends' },
-      block('Nearby to follow', nearby.map((p) => personRow(p, false, app)), 'No one new nearby yet.'),
-      block('Now walking with you', walking.map((p) => personRow(p, true, app)), 'No one here yet.'),
+      block(
+        'People you walk with',
+        [],
+        'Mutual friends appear here when you and another citizen both follow each other. Discover people through events you both join.',
+      ),
+      block('Contributors you follow', following.map((p) => personRow(p, true, app)), 'You are not following a Contributor yet.'),
+      block('Contributors nearby', nearby.map((p) => personRow(p, false, app)), 'No one new nearby yet.'),
       block('Saved for later', saved.map((p) => h('div', { key: p.id, className: 'ps-row ps-saved' },
         h('i', { style: { background: '#687d20' } }),
         h('span', null, h('b', null, p.name)))), 'Nothing saved yet.'),
@@ -660,8 +740,8 @@
           app, shown, onClose: () => setEdit(false),
           onSave: (fields) => {
             setDraft(fields);
-            if (app.saveProfile) app.saveProfile({ name: fields.name, bio: fields.bio });
-            if (fields.seenBy === 'Everyone' && app.setDiscoverable) app.setDiscoverable(true);
+            if (app.saveProfile) app.saveProfile({ name: fields.name, bio: fields.bio, handle: fields.handle });
+            if (app.setDiscoverable) app.setDiscoverable(fields.seenBy === 'Everyone');
             setEdit(false);
           },
         }) : null,

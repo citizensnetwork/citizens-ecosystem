@@ -367,9 +367,10 @@
       case 'onboarding': return React.createElement(window.OnboardingPage);
       case 'event': return React.createElement(window.EventProfilePage, { id: nav.params.id });
       case 'place': return React.createElement(window.PlaceProfilePage, { id: nav.params.id });
-      case 'profile': return nav.params.id
-        ? React.createElement(window.ContributorProfilePage, { id: nav.params.id })
-        : React.createElement(MapStage, { over: 'me', wide });
+      case 'profile':
+        if (nav.params.handle) return React.createElement(window.CitizenProfilePage, { handle: nav.params.handle });
+        if (nav.params.id || nav.params.slug) return React.createElement(window.ContributorProfilePage, { id: nav.params.id });
+        return React.createElement(MapStage, { over: 'me', wide });
       default: return React.createElement(MapStage, { wide });
     }
   }

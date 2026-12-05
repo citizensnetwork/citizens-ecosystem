@@ -102,6 +102,24 @@ async function mockData(page: Page) {
   await page.route("**/api/v1/contributors/no-such-listing", (route: Route) =>
     route.fulfill({ status: 404, json: { error: "Contributor not found" } }),
   );
+  await page.route("**/api/citizens/grace_walker", (route: Route) =>
+    route.fulfill({
+      json: {
+        data: {
+          id: "22222222-2222-4222-8222-000000000002",
+          full_name: "Grace Walker",
+          avatar_url: null,
+          bio: "Walking with friends in Pretoria.",
+          handle: "grace_walker",
+          discoverable: true,
+          is_self: false,
+        },
+      },
+    }),
+  );
+  await page.route("**/api/citizens/nobody_here", (route: Route) =>
+    route.fulfill({ status: 404, json: { error: "Not found" } }),
+  );
 }
 
 /** Map v2 (#210): a pin outlines its card in the Explore row and the card opens the sheet (with the event's card in it). */
@@ -180,6 +198,26 @@ test.describe("Every public screen has its own URL and survives a reload", () =>
     );
     await page.goto("/e/3d3d3d3d-3d3d-4d3d-8d3d-3d3d3d3d3d3d");
     await expect(page.getByText("Event not found")).toBeVisible({ timeout: 15_000 });
+  });
+
+  test("/u/<handle> opens a public citizen profile and survives a reload", async ({ page }) => {
+    await openDemo(page);
+    await page.goto("/u/grace_walker");
+    const screen = page.locator('[data-screen="profile"][data-citizen="grace_walker"]');
+    await expect(screen).toBeVisible({ timeout: 15_000 });
+    await expect(screen.getByRole("heading", { name: "Grace Walker" })).toBeVisible();
+    await expect(screen.getByText("@grace_walker")).toBeVisible();
+    expect(path(page)).toBe("/u/grace_walker");
+
+    await page.reload();
+    await expect(screen).toBeVisible({ timeout: 15_000 });
+    expect(path(page)).toBe("/u/grace_walker");
+  });
+
+  test("an unknown or private @handle says Citizen not found", async ({ page }) => {
+    await openDemo(page);
+    await page.goto("/u/nobody_here");
+    await expect(page.getByText("Citizen not found")).toBeVisible({ timeout: 15_000 });
   });
 
   test("the tab title names the screen", async ({ page }) => {
@@ -924,7 +962,7 @@ test.describe("Sharing a link", () => {
 
 test.describe("The server serves exactly the route table", () => {
   test("every route returns the app shell with <base href>, and unknown paths keep Next's 404", async ({ request }) => {
-    for (const p of ["/", "/discover", "/map", "/lets", "/community", "/me", "/messages", `/messages/${EVENT_ID}`, "/notifications", "/settings", "/apply", "/onboarding", "/dashboard", "/dashboard/events", "/admin", "/admin/listings", "/admin/contributors", "/admin/citizens", `/e/${EVENT_ID}`, `/p/${PLACE_ID}`, `/c/${SLUG}`]) {
+    for (const p of ["/", "/discover", "/map", "/lets", "/community", "/me", "/messages", `/messages/${EVENT_ID}`, "/notifications", "/settings", "/apply", "/onboarding", "/dashboard", "/dashboard/events", "/admin", "/admin/listings", "/admin/contributors", "/admin/citizens", `/e/${EVENT_ID}`, `/p/${PLACE_ID}`, `/c/${SLUG}`, "/u/grace_walker"]) {
       const res = await request.get(p);
       expect(res.status(), p).toBe(200);
       expect(await res.text(), p).toContain('<base href="/"');

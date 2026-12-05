@@ -206,5 +206,10 @@
     "20260427185151_media_galleries_and_category_icons.sql",
     "202_lets_gatherings.sql"
   ],
-  "after": {}
+  "after": {
+    "203_people_attending.sql": {
+      "verdict": "citizens-only",
+      "reason": "Connect Slice A step 4: people_attending_event SECURITY DEFINER reader for discoverable RSVPers. No engine twin."
+    }
+  }
 }

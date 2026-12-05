@@ -207,11 +207,14 @@
   //  note follow. `data-card` and `data-entity-card` keep the hooks the card had.
   // part: 'lead' (description + where, above actions) | 'tail' (hours, organiser, socials) | omit = all
   function ListingBody({ item, type, org, go, onClose, onPick, part }) {
-    const { realUser, myProfileMeta, user, toast, contributors } = window.useApp();
+    const { realUser, myProfileMeta, user, toast, contributors, startConversationWith } = window.useApp();
     const Str = S();
     const Icon = window.Icon;
     const U = window.EntityCardUtils || {};
     const isEvent = type === 'event';
+    const peopleAttending = isEvent && window.PeopleAttending
+      ? h(window.PeopleAttending, { sb: window.CC_SUPABASE, eventId: item.id, go, startConversationWith })
+      : null;
     const leadFacts = [];
     const tailFacts = [];
     const where = isEvent ? item.location : item.address;
@@ -267,6 +270,7 @@
     if (part === 'tail') {
       return h('div', { 'data-mv2': 'card', 'data-part': 'tail' },
         (tailRows.length || organiser || coHostLine) ? h('ul', { 'data-mv2': 'facts', role: 'list' }, tailRows, organiser, coHostLine) : null,
+        peopleAttending,
         convince);
     }
     return h('div', { 'data-mv2': 'card', 'data-entity-card': type },
@@ -274,6 +278,7 @@
       (leadRows.length || tailRows.length || organiser || coHostLine)
         ? h('ul', { 'data-mv2': 'facts', role: 'list' }, leadRows, tailRows, organiser, coHostLine) : null,
       socials,
+      peopleAttending,
       convince);
   }
 

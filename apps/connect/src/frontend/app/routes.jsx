@@ -13,6 +13,7 @@
 //    /community             Kingdom Projects (linked from Let's…, not in the nav)
 //    /e/<uuid>              event              /p/<uuid>   place
 //    /c/<slug>              Contributor        /me         my own profile
+//    /u/<handle>            citizen public profile (@handle; no @ in the path)
 //    /messages[/<uuid>]     inbox [+ thread]   /notifications  /settings
 //    /apply  /onboarding    Contributor wizards
 //    /upgrade/<64 hex>      confirm an intake upgrade (optional /decline)
@@ -34,9 +35,12 @@
 (function () {
   const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const SLUG_RE = /^[a-z0-9-]{1,120}$/;
+  // Citizen @handle (migration 107): lowercase letters, digits, underscore; 3–30 chars.
+  const HANDLE_RE = /^[a-z0-9_]{3,30}$/;
   const UPGRADE_TOKEN_RE = /^[a-f0-9]{64}$/i;
   const isUuid = (v) => typeof v === 'string' && UUID_RE.test(v);
   const isSlug = (v) => typeof v === 'string' && SLUG_RE.test(v);
+  const isHandle = (v) => typeof v === 'string' && HANDLE_RE.test(v);
 
   // First entry is each screen's default tab (it gets the short URL).
   const DASHBOARD_TABS = ['overview', 'events', 'news', 'suggestions', 'profile', 'messages', 'tools'];
@@ -65,7 +69,7 @@
 
   // Every first path segment this table owns. next.config.ts rewrites exactly these
   // to index.html (never a catch-all, which would shadow /api, /auth and static files).
-  const PREFIXES = [...Object.keys(PAGE_BY_SEGMENT), 'map', 'discover', 'me', 'e', 'p', 'c', 'upgrade'];
+  const PREFIXES = [...Object.keys(PAGE_BY_SEGMENT), 'map', 'discover', 'me', 'e', 'p', 'c', 'u', 'upgrade'];
 
   // Every screen name the app can show (history.state.nav is trusted only for these).
   const PAGES = Object.keys(STATIC_PATHS).concat(['event', 'place', 'profile', 'intake-upgrade']);
@@ -155,6 +159,14 @@
       if (SLUG_RE.test(seg[1])) return resolved({ page: 'profile', params: { slug: seg[1] } }, '/c/' + seg[1], trimmed);
     }
 
+    // Citizen public profile: /u/<handle> (display as @handle; @ is not in the path).
+    if (head === 'u' && seg.length === 2) {
+      const handle = seg[1].toLowerCase();
+      if (HANDLE_RE.test(handle)) {
+        return resolved({ page: 'profile', params: { handle } }, '/u/' + handle, trimmed || handle !== seg[1]);
+      }
+    }
+
     // The token is the path, not a query: safeReturnPath drops queries, and a
     // Google sign-in has to come back to this exact screen. /upgrade alone is
     // not a screen (no token to confirm).
@@ -188,6 +200,7 @@
         return p.intent === 'decline' ? '/upgrade/' + token + '/decline' : '/upgrade/' + token;
       }
       case 'profile': {
+        if (typeof p.handle === 'string' && HANDLE_RE.test(p.handle)) return '/u/' + p.handle.toLowerCase();
         if (typeof p.slug === 'string' && SLUG_RE.test(p.slug)) return '/c/' + p.slug;
         if (p.id === undefined || p.id === null || p.id === '') return '/me';
         const slug = ctx && ctx.slugFor ? ctx.slugFor(p.id) : null;
@@ -204,7 +217,7 @@
     const p = (nav && nav.params) || {};
     switch (page) {
       case 'home': case 'explore': case 'lets': case 'community': case 'event': case 'place': return 'public';
-      case 'profile': return p.id || p.slug ? 'public' : 'auth';
+      case 'profile': return p.id || p.slug || p.handle ? 'public' : 'auth';
       case 'dashboard': return 'contributor';
       case 'admin': return 'admin';
       case 'intake-upgrade': return 'auth';
@@ -216,7 +229,7 @@
   function isEntityRoute(nav) {
     const page = nav && nav.page;
     const p = (nav && nav.params) || {};
-    return page === 'event' || page === 'place' || (page === 'profile' && !!(p.id || p.slug));
+    return page === 'event' || page === 'place' || (page === 'profile' && !!(p.id || p.slug || p.handle));
   }
 
   /**
@@ -351,6 +364,6 @@
     pathFor, navFromPath, safeReturnPath, accessFor, isEntityRoute, titleFor,
     stripBase, withBase, appUrl, BASE_PATH,
     publicUrl, PUBLIC_ORIGIN, PUBLIC_BASE_PATH, routeFromAppLink,
-    DASHBOARD_TABS, ADMIN_TABS, PREFIXES, PAGES, isUuid, isSlug,
+    DASHBOARD_TABS, ADMIN_TABS, PREFIXES, PAGES, isUuid, isSlug, isHandle,
   };
 })();
