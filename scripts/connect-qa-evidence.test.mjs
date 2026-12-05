@@ -149,3 +149,48 @@ test('links known scenario specs to final outcomes without exporting report deta
   assert.deepEqual(evidence.suites[1].mappedSpecs, {});
   assert.doesNotMatch(JSON.stringify(evidence), /private/);
 });
+
+test('preserves cold-entry retries and only publishes validated timing fields', (t) => {
+  const sample = {
+    profile: 'Slow 4G, CPU 4x, 412x915',
+    cold: { firstPaintMs: 600, guestMs: 2600, note: 'private' },
+    warm: { firstPaintMs: 580, guestMs: 2500 },
+    budget: { firstPaintMs: 1500, guestMs: 3000 },
+    enforced: { firstPaintMs: true, guestMs: true },
+    note: 'private',
+  };
+  const attachment = {
+    name: 'cc-guest-visible.json',
+    body: Buffer.from(JSON.stringify(sample)).toString('base64'),
+  };
+  const root = JSON.parse(report({ expected: 0, flaky: 1 }));
+  root.suites = [
+    {
+      file: 'cold-entry.spec.ts',
+      specs: [
+        {
+          tests: [
+            {
+              status: 'flaky',
+              results: [
+                { retry: 0, status: 'failed', attachments: [] },
+                { retry: 1, status: 'passed', attachments: [attachment] },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  ];
+  const evidence = run(t, {
+    root: JSON.stringify(root),
+    prefix: report(),
+    rootOutcome: 'success',
+    prefixOutcome: 'success',
+  });
+  const [failed, passed] = evidence.suites[0].coldEntry;
+  assert.deepEqual(failed, { retry: 0, outcome: 'failed', evidenceHealth: 'missing' });
+  assert.equal(passed.evidenceHealth, 'valid');
+  assert.deepEqual(passed.cold, { firstPaintMs: 600, guestMs: 2600 });
+  assert.doesNotMatch(JSON.stringify(evidence), /private/);
+});
