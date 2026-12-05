@@ -1,0 +1,164 @@
+name: Connect Android QA
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/connect-android-qa.yml'
+      - 'apps/connect/**'
+      - 'packages/frontend-build/**'
+      - 'pnpm-lock.yaml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  debug:
+    name: Build a synthetic Android debug APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      MOBILE_API_BASE_URL: https://api.example.test/citizens/connect
+      MOBILE_PUBLIC_ORIGIN: https://connect.example.test
+      MOBILE_PUBLIC_BASE_PATH: /citizens/connect
+      NEXT_PUBLIC_SUPABASE_URL: https://auth.example.test
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: qa-placeholder
+      NEXT_PUBLIC_MAPTILER_KEY: qa-placeholder
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build and sync Connect assets
+        run: |
+          pnpm --filter citizens-connect build:mobile
+          pnpm --filter citizens-connect exec cap sync android
+
+      - name: Assemble and test the Android debug build
+        working-directory: apps/connect/android
+        run: |
+          export JAVA_HOME="${JAVA_HOME_21_X64:?Java 21 is required}"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          bash gradlew --no-daemon assembleDebug testDebugUnitTest
+
+      - name: Upload the synthetic APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: connect-android-synthetic-debug-attempt-${{ github.run_attempt }}
+          path: apps/connect/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Install the API 36 emulator image
+        shell: bash
+        run: |
+          export JAVA_HOME="${JAVA_HOME_21_X64:?Java 21 is required}"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          tools="${ANDROID_HOME:?Android SDK is required}/cmdline-tools/latest/bin"
+          "$tools/sdkmanager" emulator 'system-images;android-36;google_apis;x86_64'
+          export ANDROID_USER_HOME="$RUNNER_TEMP/connect-android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'no\n' | "$tools/avdmanager" create avd --name connect_qa \
+            --package 'system-images;android-36;google_apis;x86_64' \
+            --path "$ANDROID_AVD_HOME/connect_qa.avd"
+          test -f "$ANDROID_AVD_HOME/connect_qa.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx connect_qa
+          printf 'ANDROID_USER_HOME=%s\nANDROID_AVD_HOME=%s\n' "$ANDROID_USER_HOME" "$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+
+      - name: Install and launch Connect offline
+        id: emulator
+        shell: bash
+        env:
+          ANDROID_SERIAL: emulator-5554
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          test -x "$ANDROID_HOME/emulator/emulator"
+          "$ANDROID_HOME/emulator/emulator" -accel-check
+          "$ANDROID_HOME/emulator/emulator" -avd connect_qa -port 5554 -no-window \
+            -no-audio -no-boot-anim -no-snapshot -gpu swiftshader \
+            >"$RUNNER_TEMP/connect-emulator.log" 2>&1 &
+          emulator_pid=$!
+          for attempt in {1..45}; do
+            if ! kill -0 "$emulator_pid" 2>/dev/null; then
+              tail -n 30 "$RUNNER_TEMP/connect-emulator.log"
+              exit 1
+            fi
+            if adb get-state 2>/dev/null | grep -qx device; then break; fi
+            sleep 2
+          done
+          if ! adb get-state 2>/dev/null | grep -qx device; then
+            tail -n 30 "$RUNNER_TEMP/connect-emulator.log"
+            exit 1
+          fi
+          for attempt in {1..90}; do
+            if [[ "$(adb shell getprop sys.boot_completed)" == 1 ]]; then break; fi
+            sleep 2
+          done
+          test "$(adb shell getprop sys.boot_completed)" = 1
+          adb shell input keyevent 82
+          adb shell svc wifi disable
+          adb shell svc data disable
+          apk=apps/connect/android/app/build/outputs/apk/debug/app-debug.apk
+          adb install "$apk"
+          adb shell am start -W -n com.citizensconnect.app/.MainActivity
+          activity='(topResumedActivity|mResumedActivity).*com[.]citizensconnect[.]app'
+          for attempt in {1..15}; do
+            if adb shell dumpsys activity activities | grep -E "$activity"; then break; fi
+            sleep 1
+          done
+          adb shell dumpsys activity activities | grep -E "$activity"
+          mkdir -p "$RUNNER_TEMP/connect-emulator"
+          sha256sum "$apk" | tee -a "$GITHUB_STEP_SUMMARY" >"$RUNNER_TEMP/connect-emulator/apk-sha256.txt"
+          adb shell getprop ro.build.version.sdk >"$RUNNER_TEMP/connect-emulator/api-level.txt"
+          adb exec-out screencap -p >"$RUNNER_TEMP/connect-emulator/launch.png"
+          test -s "$RUNNER_TEMP/connect-emulator/launch.png"
+
+      - name: Verify the offline web shell
+        if: ${{ !cancelled() && steps.emulator.outcome == 'success' }}
+        shell: bash
+        env:
+          ANDROID_SERIAL: emulator-5554
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          found=false
+          for attempt in {1..6}; do
+            if timeout 8 adb shell uiautomator dump /sdcard/connect-window.xml >/dev/null 2>&1 &&
+              adb shell cat /sdcard/connect-window.xml | grep -F 'Browse as Guest' >/dev/null; then
+              found=true
+              break
+            fi
+            sleep 2
+          done
+          adb exec-out screencap -p >"$RUNNER_TEMP/connect-emulator/settled.png"
+          test -s "$RUNNER_TEMP/connect-emulator/settled.png"
+          if [[ "$found" != true ]]; then
+            echo "::error::The offline guest entry was not exposed in the emulator accessibility tree."
+            exit 1
+          fi
+
+      - name: Upload emulator evidence
+        if: ${{ !cancelled() && steps.emulator.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: connect-android-emulator-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/connect-emulator/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Stop the emulator
+        if: always()
+        run: '"$ANDROID_HOME/platform-tools/adb" -s emulator-5554 emu kill || true'
