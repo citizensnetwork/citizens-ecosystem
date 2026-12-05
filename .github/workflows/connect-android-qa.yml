@@ -17,7 +17,7 @@ jobs:
   debug:
     name: Build a synthetic Android debug APK
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 35
     env:
       MOBILE_API_BASE_URL: https://api.example.test/citizens/connect
       MOBILE_PUBLIC_ORIGIN: https://connect.example.test
@@ -60,3 +60,59 @@ jobs:
           path: apps/connect/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
+
+      - name: Install the API 36 emulator image
+        shell: bash
+        run: |
+          export JAVA_HOME="${JAVA_HOME_21_X64:?Java 21 is required}"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          sdkmanager 'system-images;android-36;google_apis;x86_64'
+          printf 'no\n' | avdmanager create avd --name connect_qa \
+            --package 'system-images;android-36;google_apis;x86_64'
+
+      - name: Install and launch Connect offline
+        id: emulator
+        shell: bash
+        env:
+          ANDROID_SERIAL: emulator-5554
+        run: |
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          "$ANDROID_HOME/emulator/emulator" -avd connect_qa -port 5554 -no-window \
+            -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect \
+            >"$RUNNER_TEMP/connect-emulator.log" 2>&1 &
+          timeout 150 adb wait-for-device
+          for attempt in {1..90}; do
+            if [[ "$(adb shell getprop sys.boot_completed)" == 1 ]]; then break; fi
+            sleep 2
+          done
+          test "$(adb shell getprop sys.boot_completed)" = 1
+          adb shell input keyevent 82
+          adb shell svc wifi disable
+          adb shell svc data disable
+          apk=apps/connect/android/app/build/outputs/apk/debug/app-debug.apk
+          adb install "$apk"
+          adb shell am start -W -n com.citizensconnect.app/.MainActivity
+          activity='(topResumedActivity|mResumedActivity).*com[.]citizensconnect[.]app'
+          for attempt in {1..15}; do
+            if adb shell dumpsys activity activities | grep -E "$activity"; then break; fi
+            sleep 1
+          done
+          adb shell dumpsys activity activities | grep -E "$activity"
+          mkdir -p "$RUNNER_TEMP/connect-emulator"
+          sha256sum "$apk" | tee -a "$GITHUB_STEP_SUMMARY" >"$RUNNER_TEMP/connect-emulator/apk-sha256.txt"
+          adb shell getprop ro.build.version.sdk >"$RUNNER_TEMP/connect-emulator/api-level.txt"
+          adb exec-out screencap -p >"$RUNNER_TEMP/connect-emulator/launch.png"
+          test -s "$RUNNER_TEMP/connect-emulator/launch.png"
+
+      - name: Upload emulator evidence
+        if: ${{ !cancelled() && steps.emulator.outcome == 'success' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: connect-android-emulator-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/connect-emulator/
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Stop the emulator
+        if: always()
+        run: adb -s emulator-5554 emu kill || true
