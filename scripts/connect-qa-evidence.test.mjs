@@ -111,3 +111,41 @@ test('marks zero executed tests and interrupted outcomes incomplete', (t) => {
     ['incomplete', 'incomplete'],
   );
 });
+
+test('links known scenario specs to final outcomes without exporting report details', (t) => {
+  const root = JSON.parse(report({ expected: 1, flaky: 1, skipped: 1 }));
+  root.suites = [
+    {
+      file: 'e2e/qa-experience.spec.ts',
+      suites: [
+        {
+          specs: [
+            {
+              title: 'private title',
+              tests: [
+                { status: 'expected' },
+                { status: 'flaky', results: [{ error: 'private error' }] },
+                { status: 'skipped' },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    { file: 'private-file.spec.ts', specs: [{ tests: [{ status: 'expected' }] }] },
+  ];
+  const evidence = run(t, {
+    root: JSON.stringify(root),
+    prefix: report(),
+    rootOutcome: 'success',
+    prefixOutcome: 'success',
+  });
+  assert.equal(evidence.schemaVersion, 3);
+  assert.deepEqual(evidence.scenarioSpecs['CC-X01'], ['qa-experience']);
+  assert.deepEqual(evidence.scenarioSpecs['CC-08'], []);
+  assert.deepEqual(evidence.suites[0].mappedSpecs, {
+    'qa-experience.spec.ts': { expected: 1, unexpected: 0, flaky: 1, skipped: 1 },
+  });
+  assert.deepEqual(evidence.suites[1].mappedSpecs, {});
+  assert.doesNotMatch(JSON.stringify(evidence), /private/);
+});
