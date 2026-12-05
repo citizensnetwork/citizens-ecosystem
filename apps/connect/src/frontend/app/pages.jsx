@@ -199,7 +199,7 @@
   const NOTIF_PREFS = [
     ['event_reminders', 'Event reminders', 'Upcoming events you connected to'],
     ['contributor_updates', 'Broadcasts & updates', 'New events and news from ' + W.term('partner', 'many') + ' you follow, and updates from places & events you follow'],
-    ['friends_activity', 'Friends', 'Friend requests & friend activity'],
+    ['friends_activity', 'Friends', 'Friend activity (people you walk with)'],
     ['announcements', 'Announcements', 'Important platform announcements'],
     ['weekly_digest', 'Weekly digest', W.t('screen.settings.weeklyDigest')],
   ];
@@ -243,7 +243,7 @@
     const [localNotif, setLocalNotif] = useState({});
     // Re-seed once the real profile meta arrives (bio lives there).
     useEffect(() => { setName(noName ? '' : user.name); setBio(user.bio || ''); }, [user.name, user.bio, noName]);
-    const isPublic = myProfileMeta ? myProfileMeta.discoverable !== false : true;
+    const isPublic = !!(myProfileMeta && myProfileMeta.discoverable);
     const notifOn = (k) => (myProfileMeta && myProfileMeta.notificationPrefs
       ? myProfileMeta.notificationPrefs[k] !== false
       : localNotif[k] !== false);

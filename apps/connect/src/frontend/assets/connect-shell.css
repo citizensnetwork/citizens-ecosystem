@@ -955,6 +955,8 @@
 .pe-hero .edit-cover{width:100%;object-fit:cover;border-radius:24px;display:block}
 .pe-avatar{position:absolute;left:18px;bottom:-30px;inline-size:78px;aspect-ratio:1;border-radius:50%;overflow:hidden;border:3px solid #f7f6f1;box-shadow:0 0 0 1px #f2bd2250,0 8px 20px #272a2520}
 .pe-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.pe-photo-picker{max-width:220px;margin:36px 0 12px}
+.pe-photo-picker .pe-h{margin-bottom:8px}
 .pe-lede{margin:0;color:#272a25b3}
 .pe-h{margin:6px 0 0;font-size:11px!important;font-weight:700!important;letter-spacing:.14em!important;text-transform:uppercase;color:#272a2599}
 .pe-picks{display:flex;flex-wrap:wrap;gap:8px}

@@ -2479,7 +2479,8 @@
             sb.rpc('get_my_profile_private').select('notification_prefs').maybeSingle(),
           ]);
           const data = pub.data;
-          if (active && data) setMyProfileMeta({ bio: data.bio || '', discoverable: data.discoverable !== false, notificationPrefs: (priv.data && priv.data.notification_prefs) || {} });
+          // discoverable DEFAULT false in DB — never treat null/undefined as public.
+          if (active && data) setMyProfileMeta({ bio: data.bio || '', discoverable: !!data.discoverable, notificationPrefs: (priv.data && priv.data.notification_prefs) || {} });
         } catch (e) { /* meta is best-effort */ }
       })();
       return () => { active = false; };

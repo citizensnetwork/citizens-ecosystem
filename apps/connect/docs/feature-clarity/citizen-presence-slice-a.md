@@ -1,13 +1,13 @@
 # Slice A — Citizen presence foundation
 
-> **Status:** PROPOSED — awaiting founder approval on this PR.
+> **Status:** IN PROGRESS — product work started on the recommended package (steps 1, 2, 5).
 > **Date:** 2026-12-05
 > **Pipeline:** C48 (citizen profile customisation)
 > **Vision:** Personal profile customisation + engagement for every user, with privacy rails
 >   ("Connecting the Kingdom" — mutual discovery, the small honoured, safe connection).
 
-Merging (or an explicit "Lock Slice A" comment on this PR) locks the first engagement
-slice. Product code for this slice starts only after that lock.
+Founder may still adjust via PR comment. Steps 3–4 (`@handle` profile, People attending
+RPC) wait on explicit go-ahead where a migration is required.
 
 ---
 
