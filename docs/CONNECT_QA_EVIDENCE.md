@@ -17,7 +17,7 @@ required.
    same compact summary is uploaded as connect-qa-summary and displayed in the
    job summary. The run ID and attempt are the evidence index; do not commit
    generated manifests to main or trigger recursive CI.
-5. For schema 2, use suite `outcome` and `evidenceHealth` together. Only a
+5. For schemas 2 and 3, use suite `outcome` and `evidenceHealth` together. Only a
    successful step with valid evidence supports a suite pass. Missing and invalid
    reports omit counts. An incomplete report can include partial counts. Counts
    reflect Playwright expected, unexpected, flaky and skipped test outcomes.
@@ -34,6 +34,16 @@ required.
 7. Map results to the existing QA scenario catalogue, marking unsupported
    scenarios blocked or not_run. Local mocked Chromium is not live production,
    staging RLS, physical Android, or cross-browser validation.
+   Schema 3 adds `scenarioSpecs` (scenario ID to spec basename) and each
+   suite's `mappedSpecs` (allowlisted spec filename to final Playwright
+   counts). Read root and prefix separately. An absent spec entry is missing
+   evidence; skipped-only is not_run and flaky is observed instability.
+   On an incomplete suite the spec counts are partial. A mapped passing spec
+   only verifies its assertions on the reported environment. For example,
+   CC-P02 includes navigation and synthetic guest actions, while a submitted
+   need, legitimate access and a confirmed participant require separate evidence.
+   CC-08 has an empty mapping because these reports contain no native test.
+   Use the existing matrix for manual, technical and innovation evidence.
 8. Review UX and purpose independently; distinguish source observations,
    actual visual evidence and hypotheses. Preserve the existing innovation
    priorities and deduplicate implementation cards against open PRs.
