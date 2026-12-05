@@ -649,7 +649,7 @@
     const [contributorDash, setContributorDash] = useState(null); // real dashboard stats/activity/week (null in demo)
     const [adminStats, setAdminStats] = useState(null); // {totalUsers} for the real admin overview
     const [cityReach, setCityReach] = useState(null); // [{area, count}] from rsvps.location_snapshot (real contributors)
-    const [myProfileMeta, setMyProfileMeta] = useState(null); // {bio, discoverable, notificationPrefs} — own profiles row
+    const [myProfileMeta, setMyProfileMeta] = useState(null); // {bio, discoverable, handle, notificationPrefs} — own profiles row
     const [newsPosts, setNewsPosts] = useState([]); // contributor-authored update feed (real only — empty in demo mode)
 
     // citizen RSVP state (mock seeds for demo mode; replaced by the user's real
@@ -2473,14 +2473,19 @@
       (async () => {
         try {
           // notification_prefs is a private column (migs 176/177): it comes
-          // from the caller-row RPC; bio/discoverable are public.
+          // from the caller-row RPC; bio/discoverable/handle are public.
           const [pub, priv] = await Promise.all([
-            sb.from('profiles').select('bio, discoverable').eq('id', realUser.id).maybeSingle(),
+            sb.from('profiles').select('bio, discoverable, handle').eq('id', realUser.id).maybeSingle(),
             sb.rpc('get_my_profile_private').select('notification_prefs').maybeSingle(),
           ]);
           const data = pub.data;
           // discoverable DEFAULT false in DB — never treat null/undefined as public.
-          if (active && data) setMyProfileMeta({ bio: data.bio || '', discoverable: !!data.discoverable, notificationPrefs: (priv.data && priv.data.notification_prefs) || {} });
+          if (active && data) setMyProfileMeta({
+            bio: data.bio || '',
+            discoverable: !!data.discoverable,
+            handle: data.handle || '',
+            notificationPrefs: (priv.data && priv.data.notification_prefs) || {},
+          });
         } catch (e) { /* meta is best-effort */ }
       })();
       return () => { active = false; };
@@ -2937,13 +2942,40 @@
           // never be saved by accident.
           const patch = { bio: fields.bio };
           if (fields.name) patch.full_name = fields.name;
+          // Handle claim (mig 107 / Slice A step 3): lowercase a-z0-9_, 3–30.
+          // Blank clears; invalid shape is refused client-side before the write.
+          if (Object.prototype.hasOwnProperty.call(fields, 'handle')) {
+            const raw = (fields.handle || '').trim().toLowerCase().replace(/^@/, '');
+            if (!raw) {
+              patch.handle = null;
+            } else if (!(window.CC_ROUTES && window.CC_ROUTES.isHandle && window.CC_ROUTES.isHandle(raw))) {
+              toast('Handles use 3–30 lowercase letters, numbers, or underscores.', 'red');
+              finish(false);
+              return;
+            } else {
+              patch.handle = raw;
+            }
+          }
           const { error } = await window.CC_SUPABASE
             .from('profiles')
             .update(patch)
             .eq('id', realUser.id);
-          if (error) throw error;
+          if (error) {
+            if (error.code === '23505' || /handle|unique|duplicate/i.test(error.message || '')) {
+              toast('That @handle is already taken.', 'red');
+              finish(false);
+              return;
+            }
+            throw error;
+          }
           setRealUser((prev) => (prev ? { ...prev, ...(fields.name ? { name: fields.name, nameIsFallback: false } : {}) } : prev));
-          setMyProfileMeta((prev) => ({ ...(prev || {}), bio: fields.bio }));
+          setMyProfileMeta((prev) => ({
+            ...(prev || {}),
+            bio: fields.bio,
+            ...(Object.prototype.hasOwnProperty.call(fields, 'handle')
+              ? { handle: patch.handle || '' }
+              : {}),
+          }));
           toast('Profile saved', 'green');
           finish(true);
         } catch (e) { toast('Could not save your profile — please try again.', 'red'); finish(false); }

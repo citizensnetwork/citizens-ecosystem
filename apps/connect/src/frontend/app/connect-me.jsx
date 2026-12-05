@@ -174,6 +174,7 @@
     // A phone shows Me or the calendar, switched under the name; a wide screen shows both side by side (CSS).
     const [view, setView] = useState('me');
     const name = shown.name || 'Citizen';
+    const handle = (app.myProfileMeta && app.myProfileMeta.handle) || shown.handle || '';
     const seen = shown.seenBy === 'Everyone' ? 'seen by everyone on Connect' : 'seen by friends';
     const unread = app.unreadMsgs || 0;
     const notices = (app.notifications || []).filter((n) => !n.read).slice(0, 4);
@@ -201,7 +202,14 @@
           h('span', { className: 'me-avatar-edit', 'aria-hidden': 'true' }, h(Glyph, { name: 'pencil' }))),
         h('div', null,
           h('small', null, (areaName ? areaName + ' · ' : '') + seen),
-          h('h1', null, name)),
+          h('h1', null, name),
+          handle
+            ? h('button', {
+              type: 'button',
+              className: 'me-handle',
+              onClick: () => app.go && app.go('profile', { handle }),
+            }, '@' + handle)
+            : null),
         h('button', { type: 'button', className: 'cn-round', 'aria-label': 'Edit your personal profile', onClick: onEdit }, h(Glyph, { name: 'pencil' }))),
       shown.bio ? h('p', { className: 'me-bio' }, shown.bio) : null,
       links.length ? h('div', { className: 'me-links' }, h('div', { className: 'mc-link-chips' }, links.map((row) => h('span', { key: row[0] }, row[1])))) : null,
@@ -289,6 +297,8 @@
     const [ig, setIg] = useState(shown.instagram || '');
     const [wa, setWa] = useState(shown.whatsapp || '');
     const [photo, setPhoto] = useState(shown.profilePhoto || '');
+    const metaHandle = (app.myProfileMeta && app.myProfileMeta.handle) || shown.handle || '';
+    const [handle, setHandle] = useState(metaHandle);
     // discoverable defaults false in the DB; do not treat "missing" as public.
     const [seen, setSeen] = useState(shown.seenBy || ((app.myProfileMeta && app.myProfileMeta.discoverable) ? 'Everyone' : 'Friends'));
     const citizenOnly = !app.isAdmin && !app.isContributor;
@@ -297,6 +307,9 @@
       // /api/avatar already persisted avatar_url; mirror it in-session.
       if (url && app.updateAvatar) app.updateAvatar(url);
     };
+    const handleHint = handle
+      ? ('Your public link: /u/' + handle.trim().toLowerCase().replace(/^@/, ''))
+      : '3–30 lowercase letters, numbers, or underscores. Optional until you want a public link.';
     return h('div', { className: 'cn-overlay personal-edit', role: 'dialog', 'aria-label': 'Personal profile editing' },
       h('div', { className: 'cn-modal cn-glass' },
         h('div', { className: 'pe' },
@@ -318,6 +331,16 @@
             ? 'You stay private until someone you walk with already knows you.'
             : 'You may appear in opt-in People attending on events you join. Not a map pin.'),
           h('label', null, 'Display name', h('input', { value: name, onChange: (e) => setName(e.target.value) })),
+          h('label', null, '@handle',
+            h('input', {
+              value: handle,
+              autoCapitalize: 'none',
+              autoCorrect: 'off',
+              spellCheck: false,
+              placeholder: 'your_name',
+              onChange: (e) => setHandle(e.target.value.replace(/\s+/g, '').toLowerCase()),
+            }),
+            h('small', null, handleHint)),
           h('label', null, 'About you', h('textarea', { maxLength: 160, value: about, onChange: (e) => setAbout(e.target.value) }), h('small', null, about.length + '/160')),
           h('label', null, 'Home area', h('input', { value: home, onChange: (e) => setHome(e.target.value) })),
           h('label', null, 'Instagram', h('input', { value: ig, onChange: (e) => setIg(e.target.value) })),
@@ -325,7 +348,10 @@
           h('label', null, 'WhatsApp', h('input', { value: wa, onChange: (e) => setWa(e.target.value) })),
           h('button', {
             type: 'button', className: 'cn-primary cs-plate', style: { '--acc': '#f2bd22' },
-            onClick: () => onSave({ name: name.trim(), bio: about, homeArea: home, website: site, instagram: ig, whatsapp: wa, seenBy: seen, profilePhoto: photo }),
+            onClick: () => onSave({
+              name: name.trim(), bio: about, handle: handle.trim().replace(/^@/, ''),
+              homeArea: home, website: site, instagram: ig, whatsapp: wa, seenBy: seen, profilePhoto: photo,
+            }),
           }, 'Save'))));
   }
 
@@ -714,7 +740,7 @@
           app, shown, onClose: () => setEdit(false),
           onSave: (fields) => {
             setDraft(fields);
-            if (app.saveProfile) app.saveProfile({ name: fields.name, bio: fields.bio });
+            if (app.saveProfile) app.saveProfile({ name: fields.name, bio: fields.bio, handle: fields.handle });
             if (app.setDiscoverable) app.setDiscoverable(fields.seenBy === 'Everyone');
             setEdit(false);
           },

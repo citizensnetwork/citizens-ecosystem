@@ -8,8 +8,8 @@
 
 **Founder lock (chat):** recommended package; friend model = Follow (orgs, one-way) + Friend
 (mutual people). Visibility = People attending + `@handle` (no map pins). Catalogs deferred
-to Wear/Learn. Profile video later. Steps 1–2–5 shipping in PR #427; steps 3–4 next
-(People attending RPC still needs a separate migration yes before apply).
+to Wear/Learn. Profile video later. Steps 1–2–5 + step 3 (`/u/<handle>`) shipping in PR #427;
+step 4 next (People attending RPC still needs a separate migration yes before apply).
 
 ---
 
@@ -39,7 +39,7 @@ communication heart of engagement cannot complete. Catalogs and profile video wa
 
 1. **Start:** Slice A — Citizen presence (not messaging polish, media parity, or Wear/Learn bridges)
 2. **Friend model:** Follow (Contributors, one-way) + Friend (mutual citizen follows). No friend-request table in Slice A. Fix language that promises "friend requests".
-3. **Visibility:** Opt-in People attending on events + public `/profile/@handle`. No map people pins in Slice A.
+3. **Visibility:** Opt-in People attending on events + public `/u/<handle>` (display `@handle`). No map people pins in Slice A.
 4. **Catalogs:** Defer to Wear / Learn; no fourth Connect entity type.
 5. **Profile video:** Later — photo + presence first.
 
@@ -61,11 +61,11 @@ Wire Me hub editor to existing `MediaPicker` `scope:'avatar'` → `POST /api/ava
 
 ### 3. Public citizen profile + @handle
 - `profiles.handle` already exists (migration 107); granted in 176; in profileColumns allowlist.
-- Add route resolving `/profile/@handle` (exact path chosen at implement time to match
-  existing routing style in `routes.jsx`).
-- Other-person citizen profile: name, avatar, bio (if discoverable / friends rules allow),
-  Message, Report / Block.
-- Handle claim in Me editor (`^[a-z0-9_]{3,30}$`, respect `handle_changed_at` if enforced).
+- Route: `/u/<handle>` (no `@` in the path; display as `@handle`). Chosen to match
+  `/e` `/p` `/c` short segments in `routes.jsx` + `next.config.ts` rewrite.
+- API: `GET /api/citizens/[handle]` — discoverable or self; strangers get 404.
+- Other-person citizen profile: name, avatar, bio, Message, Report.
+- Handle claim in Me editor (`^[a-z0-9_]{3,30}$`); unique index rejects collisions.
 
 ### 4. Opt-in People attending
 - Event surface lists discoverable attending RSVPers (first name + avatar + link to profile).
@@ -113,6 +113,6 @@ new product island.
 ## Approval
 
 - [x] Founder locked in chat (2026-12-05): recommended package + two-concepts friend model
-- [ ] Merge product PR #427 (steps 1–2–5)
-- [ ] Step 3 `@handle` profile
+- [ ] Merge product PR #427 (steps 1–2–5 + step 3 `/u/<handle>`)
+- [x] Step 3 `@handle` profile (`/u/<handle>` + claim + API) — in #427
 - [ ] Step 4 People attending — migration yes from founder before apply
