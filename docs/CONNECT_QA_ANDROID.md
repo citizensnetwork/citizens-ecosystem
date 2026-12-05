@@ -8,11 +8,12 @@ launch inspection. Its configured services cannot deliver real app data.
 
 ## Emulator
 
-A separate emulator run should record Android API level and system image, APK
-SHA-256, tested revision, install and launch result, offline shell rendering,
-Back navigation and custom scheme routing. Before any authenticated scenario,
-supply an isolated QA backend and synthetic accounts. The debug build workflow
-does not execute an emulator.
+After uploading the APK, the workflow boots an API 36 emulator, disables Wi-Fi
+and mobile data, installs the APK and checks that the foreground activity is
+Connect. The separate emulator artifact carries the APK SHA-256, API level and
+a screenshot. Open the image before claiming the web shell rendered. Back
+navigation, custom schemes and authenticated journeys need separate checks.
+An authenticated test needs an isolated QA backend and synthetic accounts.
 
 ## Physical devices
 
