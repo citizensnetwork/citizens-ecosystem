@@ -1,0 +1,62 @@
+name: Connect Android QA
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/connect-android-qa.yml'
+      - 'apps/connect/**'
+      - 'packages/frontend-build/**'
+      - 'pnpm-lock.yaml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  debug:
+    name: Build a synthetic Android debug APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      MOBILE_API_BASE_URL: https://api.example.test/citizens/connect
+      MOBILE_PUBLIC_ORIGIN: https://connect.example.test
+      MOBILE_PUBLIC_BASE_PATH: /citizens/connect
+      NEXT_PUBLIC_SUPABASE_URL: https://auth.example.test
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: qa-placeholder
+      NEXT_PUBLIC_MAPTILER_KEY: qa-placeholder
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build and sync Connect assets
+        run: |
+          pnpm --filter citizens-connect build:mobile
+          pnpm --filter citizens-connect exec cap sync android
+
+      - name: Assemble and test the Android debug build
+        working-directory: apps/connect/android
+        run: |
+          export JAVA_HOME="${JAVA_HOME_21_X64:?Java 21 is required}"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          bash gradlew --no-daemon assembleDebug testDebugUnitTest
+
+      - name: Upload the synthetic APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: connect-android-synthetic-debug-attempt-${{ github.run_attempt }}
+          path: apps/connect/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
