@@ -98,7 +98,7 @@
 
 | Question | Decision | Date |
 |----------|----------|------|
-| 1. Follow vs Friend terminology | **Proposed:** two concepts — Follow (Contributors, one-way) + Friend (mutual citizen follows). Fix Me → Friends language. | 2026-12-05 (pending founder) |
-| 2. Follow request / pending | **Proposed for Slice A:** no friend-request table; mutual follow is enough. Revisit later if needed. | 2026-12-05 (pending founder) |
-| 11. Find friends | **Proposed:** discovery via opt-in People attending + @handle (Slice A); no contacts import. | 2026-12-05 (pending founder) |
-| 13. Profile privacy | **Proposed:** `discoverable` opt-in (DB default false); public `@handle` profile only when discoverable / friends rules allow; no map people pins in Slice A. | 2026-12-05 (pending founder) |
+| 1. Follow vs Friend terminology | **Locked:** two concepts — Follow (Contributors, one-way) + Friend (mutual citizen follows). Fix Me → Friends language. | 2026-12-05 (founder in chat) |
+| 2. Follow request / pending | **Locked for Slice A:** no friend-request table; mutual follow is enough. Revisit later if needed. | 2026-12-05 (founder locked recommended package) |
+| 11. Find friends | **Locked:** discovery via opt-in People attending + @handle (Slice A); no contacts import. | 2026-12-05 (founder locked recommended package) |
+| 13. Profile privacy | **Locked:** `discoverable` opt-in (DB default false); public `@handle` profile; no map people pins in Slice A. | 2026-12-05 (founder locked recommended package) |

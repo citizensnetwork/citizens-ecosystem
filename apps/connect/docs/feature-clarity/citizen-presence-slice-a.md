@@ -1,13 +1,15 @@
 # Slice A — Citizen presence foundation
 
-> **Status:** IN PROGRESS — product work started on the recommended package (steps 1, 2, 5).
+> **Status:** LOCKED by founder (2026-12-05) — recommended package + friend model = two concepts.
 > **Date:** 2026-12-05
 > **Pipeline:** C48 (citizen profile customisation)
 > **Vision:** Personal profile customisation + engagement for every user, with privacy rails
 >   ("Connecting the Kingdom" — mutual discovery, the small honoured, safe connection).
 
-Founder may still adjust via PR comment. Steps 3–4 (`@handle` profile, People attending
-RPC) wait on explicit go-ahead where a migration is required.
+**Founder lock (chat):** recommended package; friend model = Follow (orgs, one-way) + Friend
+(mutual people). Visibility = People attending + `@handle` (no map pins). Catalogs deferred
+to Wear/Learn. Profile video later. Steps 1–2–5 shipping in PR #427; steps 3–4 next
+(People attending RPC still needs a separate migration yes before apply).
 
 ---
 
@@ -33,7 +35,7 @@ communication heart of engagement cannot complete. Catalogs and profile video wa
 
 ---
 
-## Locked package (on founder approval)
+## Locked package (founder, 2026-12-05)
 
 1. **Start:** Slice A — Citizen presence (not messaging polish, media parity, or Wear/Learn bridges)
 2. **Friend model:** Follow (Contributors, one-way) + Friend (mutual citizen follows). No friend-request table in Slice A. Fix language that promises "friend requests".
@@ -110,5 +112,7 @@ new product island.
 
 ## Approval
 
-- [ ] Founder approves by merging this PR, or comments **Lock Slice A** / **Lock with changes: …**
-- [ ] If changes: update this file in the same PR before build starts
+- [x] Founder locked in chat (2026-12-05): recommended package + two-concepts friend model
+- [ ] Merge product PR #427 (steps 1–2–5)
+- [ ] Step 3 `@handle` profile
+- [ ] Step 4 People attending — migration yes from founder before apply
