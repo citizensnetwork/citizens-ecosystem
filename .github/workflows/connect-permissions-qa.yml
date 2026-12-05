@@ -38,14 +38,13 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Boot the checked-in migrations on a network without external access
-        id: database
         shell: bash
         run: |
           docker network create --internal "$QA_NETWORK" >/dev/null
           if ! pnpm --filter citizens-connect exec supabase db start \
             --workdir "$GITHUB_WORKSPACE" --network-id "$QA_NETWORK" \
             >"$RUNNER_TEMP/connect-db-start.log" 2>&1; then
-            grep -oE 'Applying migration [a-zA-Z0-9_.-]+|SQLSTATE [0-9A-Z]{5}' \
+            grep -oE 'Applying migration [a-zA-Z0-9_.-]+|SQLSTATE [0-9A-Z]{5}|Error response from daemon|failed to [a-zA-Z ]{1,60}|[Hh]ealth check|connection refused|[Tt]oo [Mm]any [Rr]equests|[Pp]ermission denied|[Tt]imed out|[Ii]nvalid config|[Uu]nknown flag|context deadline exceeded|duplicate key|[Pp]ulling image|[Mm]anifest unknown|[Nn]o such image|[Nn]etwork [a-zA-Z0-9_.-]+ not found' \
               "$RUNNER_TEMP/connect-db-start.log" | tail -n 12 || true
             echo "::error::Unable to initialize the local migration lineage."
             exit 1
