@@ -68,8 +68,15 @@ jobs:
           export PATH="$JAVA_HOME/bin:$PATH"
           tools="${ANDROID_HOME:?Android SDK is required}/cmdline-tools/latest/bin"
           "$tools/sdkmanager" emulator 'system-images;android-36;google_apis;x86_64'
+          export ANDROID_USER_HOME="$RUNNER_TEMP/connect-android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           printf 'no\n' | "$tools/avdmanager" create avd --name connect_qa \
-            --package 'system-images;android-36;google_apis;x86_64'
+            --package 'system-images;android-36;google_apis;x86_64' \
+            --path "$ANDROID_AVD_HOME/connect_qa.avd"
+          test -f "$ANDROID_AVD_HOME/connect_qa.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx connect_qa
+          printf 'ANDROID_USER_HOME=%s\nANDROID_AVD_HOME=%s\n' "$ANDROID_USER_HOME" "$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
 
       - name: Install and launch Connect offline
         id: emulator
