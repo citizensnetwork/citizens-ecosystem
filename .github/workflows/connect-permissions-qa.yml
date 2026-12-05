@@ -37,10 +37,16 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Boot the checked-in migrations on a network without external access
+      - name: Boot the checked-in migrations with forwarded traffic blocked
         shell: bash
         run: |
-          docker network create --internal "$QA_NETWORK" >/dev/null
+          # Supabase CLI must reach the published PostgreSQL port from the runner.
+          # Bind that port to loopback and drop forwarding from the QA bridge.
+          docker network create --driver bridge \
+            --opt com.docker.network.bridge.name=ccqa0 \
+            --opt com.docker.network.bridge.host_binding_ipv4=127.0.0.1 "$QA_NETWORK" >/dev/null
+          test "$(docker network inspect --format='{{.EnableIPv6}}' "$QA_NETWORK")" = false
+          sudo iptables -I DOCKER-USER -i ccqa0 -j DROP
           if ! pnpm --filter citizens-connect exec supabase db start \
             --workdir "$GITHUB_WORKSPACE" --network-id "$QA_NETWORK" \
             >"$RUNNER_TEMP/connect-db-start.log" 2>&1; then
@@ -49,7 +55,8 @@ jobs:
             echo "::error::Unable to initialize the local migration lineage."
             exit 1
           fi
-          test "$(docker network inspect --format='{{.Internal}}' "$QA_NETWORK")" = true
+          sudo iptables -C DOCKER-USER -i ccqa0 -j DROP
+          test "$(docker port supabase_db_citizens-connect 5432/tcp)" = 127.0.0.1:54322
           test "$(docker inspect --format='{{range $name, $network := .NetworkSettings.Networks}}{{$name}}{{end}}' supabase_db_citizens-connect)" = "$QA_NETWORK"
 
       - name: Check the existing rollback-only permissions contract
@@ -78,4 +85,7 @@ jobs:
           fi
           if docker network inspect "$QA_NETWORK" >/dev/null 2>&1; then
             docker network rm "$QA_NETWORK" >/dev/null
+          fi
+          if sudo iptables -C DOCKER-USER -i ccqa0 -j DROP 2>/dev/null; then
+            sudo iptables -D DOCKER-USER -i ccqa0 -j DROP
           fi
