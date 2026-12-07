@@ -111,15 +111,15 @@ Wire Me hub editor to existing `MediaPicker` `scope:'avatar'` → `POST /api/ava
 - **Slice B** — messaging polish (DM `notifications` row on send; floating
   `MessagesPanelHost`; Message CTAs + sidebar open the panel; `/messages` deep link kept)
 
-### Still queued (after B + C + decision-free follow-ups)
+### Still queued / locked for the engagement-rest PR
 
-1. Profile video
-2. Citizen Moments / richer server-backed status (if beyond current Moments)
-3. Books / music / clothing / courses (Wear / Learn — not Connect entity types)
+1. ~~Profile video~~ → **locked 2026-12-07**: ~60s intro on Me + `/u` (mig 208 + `/api/profile-video`)
+2. ~~Citizen Moments~~ → **locked 2026-12-07**: same Moments model for citizens (mig 207; Me + `/u`)
+3. ~~Books / music / clothing / courses~~ → **locked 2026-12-07**: Explore Wear/Learn search bridges (no Connect entities)
 4. Friend-request table — **skipped**: contradicts two-concepts lock (mutual follow only)
-5. Map pins for people
+5. Map pins for people — **deferred** (People attending + `/u` only)
 6. ~~Push/FCM delivery for DMs~~ → **shipped** in #427 (`notify-dm` + CapPush → `/api/push-token`)
-7. Contributor unified inbox filters — **deferred**: messaging-followup Q4–Q6 still open
+7. ~~Contributor unified inbox filters~~ → **locked 2026-12-07**: Inbox tab = cards + optional ops DM; interacted-only outbound
 
 Also shipped with #427 (decision-free substitute for 4): Me → Friends fills from
 `list_my_friends` (mig 206) under follows own-rows RLS.

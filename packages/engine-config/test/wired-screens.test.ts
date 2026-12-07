@@ -65,7 +65,8 @@ describe('screens wired to the world', () => {
   });
 
   // A screen whose only hit was a code comment has no word to read from the world.
-  const NO_WORDS = new Set(['app/map-v2-sheet.jsx']);
+  // moments.jsx: citizen parity toast is framing-free (no partner/Citizen copy).
+  const NO_WORDS = new Set(['app/map-v2-sheet.jsx', 'app/moments.jsx']);
 
   it.each(WIRED_SCREENS.filter((file) => file.endsWith('.jsx') && !NO_WORDS.has(file)))(
     '%s reads the world',

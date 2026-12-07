@@ -2,10 +2,10 @@
 //  Citizens Connect — Moments (tracker P2-05, ADAPTED; migration 188): a short note that clears itself after a day.
 //  ------------------------------------------------------------------
 //  The data side only, with no React, so a test can feed it a stand-in for the signed-in Supabase client.
-//  Table: public.moments. Row-level security is the wall: anyone reads a LIVE note, only an approved Contributor posts
-//  one as themselves, only the author (or an admin) takes one down, and nobody can edit one. So the calls below run with
-//  the SIGNED-IN client, the same pattern as saved-lib.jsx: no API route in between. The public READ comes with the
-//  Contributor's own page data (GET /api/v1/contributors/<slug> -> data.moments), not from here.
+//  Table: public.moments. Row-level security is the wall: anyone reads a LIVE note, any signed-in person posts one as
+//  themselves (mig 207; Contributors and citizens share the same cap/window), only the author (or an admin) takes one
+//  down, and nobody can edit one. Calls run with the SIGNED-IN client (saved-lib.jsx pattern): no API route in between.
+//  Public READ comes with GET /api/v1/contributors/<slug> -> data.moments and GET /api/citizens/<handle> -> data.moments.
 //
 //  What a Moment is NOT (tracker Q4, the attention test): no unseen ring, no countdown, no view count, no notification.
 //  Nothing in this file records who has seen a note.
@@ -52,8 +52,8 @@
   }
 
   /**
-   * Post one note as the signed-in Contributor. Resolves { status: 'posted', moment } | { status: 'empty' | 'too_long' }
-   * (nothing was sent) | { status: 'limit' } (5 are already live) | { status: 'not_allowed' } (not an approved Contributor).
+   * Post one note as the signed-in person. Resolves { status: 'posted', moment } | { status: 'empty' | 'too_long' }
+   * (nothing was sent) | { status: 'limit' } (5 are already live) | { status: 'not_allowed' } (RLS denied — usually signed out).
    * Throws on any other failure. The expiry is the database's: it sets it, the caller never can.
    */
   async function post(sb, userId, text, imageUrl) {

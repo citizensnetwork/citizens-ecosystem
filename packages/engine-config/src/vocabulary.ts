@@ -813,6 +813,7 @@ export const RESERVED_ADDRESS_WORDS: ReadonlySet<string> = new Set([
   'media',
   'place-follow',
   'preferences',
+  'profile-video',
   'push-token',
   'rsvp',
   'search',

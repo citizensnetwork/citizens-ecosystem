@@ -39,6 +39,7 @@ export const PUBLIC_PROFILE_COLUMNS = [
   "logo_url",
   "gallery_urls",
   "cover_photo_urls",
+  "profile_video_url",
   "wear_wardrobe_visibility",
 ] as const;
 

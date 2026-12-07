@@ -35,9 +35,9 @@ The app currently has more than one messaging surface: a floating navbar `Messag
 1. Every message button should open the floating messages panel, even from inside right-side detail panels.
 2. Message buttons inside a right-side panel should not open the chat as the next right-side panel by default; that was the collision risk.
 3. The full `/messages` page remains as a fallback/deep-link surface for direct loads.
-4. Contributor inbox should combine DMs, volunteer applications, admin operational messages, comments, and reviews in one unified dashboard inbox with filters.
-5. Should admin operational messages be actual DM conversations, system inbox cards, or both?
-6. Should contributors be able to message all followers directly, or only users who have interacted with a specific event/place?
+4. ~~Contributor inbox should combine DMs, volunteer applications, admin operational messages, comments, and reviews in one unified dashboard inbox with filters.~~ **Locked 2026-12-07:** Dashboard Inbox tab filters Messages / Volunteers / Suggestions / From Citizens (ops cards). Comments & reviews stay deferred.
+5. ~~Should admin operational messages be actual DM conversations, system inbox cards, or both?~~ **Locked 2026-12-07:** both — system card in inbox + optional DM thread when a conversation id is present.
+6. ~~Should contributors be able to message all followers directly, or only users who have interacted with a specific event/place?~~ **Locked 2026-12-07:** keep interacted-only (current API model).
 
 ## Implementation Notes From Recovery Session
 

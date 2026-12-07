@@ -5,12 +5,23 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const maybeSingle = vi.fn();
-const from = vi.fn(() => ({
-  select: vi.fn().mockReturnThis(),
-  eq: vi.fn().mockReturnThis(),
-  is: vi.fn().mockReturnThis(),
-  maybeSingle,
-}));
+const momentsLimit = vi.fn().mockResolvedValue({ data: [], error: null });
+const momentsOrder = vi.fn(() => ({ limit: momentsLimit }));
+const momentsGt = vi.fn(() => ({ order: momentsOrder }));
+const momentsEq = vi.fn(() => ({ gt: momentsGt }));
+const momentsSelect = vi.fn(() => ({ eq: momentsEq }));
+
+const from = vi.fn((table: string) => {
+  if (table === "moments") {
+    return { select: momentsSelect };
+  }
+  return {
+    select: vi.fn().mockReturnThis(),
+    eq: vi.fn().mockReturnThis(),
+    is: vi.fn().mockReturnThis(),
+    maybeSingle,
+  };
+});
 
 const mockGetRouteAuth = vi.fn();
 
@@ -32,6 +43,7 @@ const PERSON = {
   bio: "Walking with friends",
   handle: "grace_walker",
   discoverable: true,
+  profile_video_url: "https://example.com/intro.mp4",
 };
 
 describe("GET /api/citizens/[handle]", () => {
@@ -42,6 +54,7 @@ describe("GET /api/citizens/[handle]", () => {
       user: null,
     });
     maybeSingle.mockResolvedValue({ data: PERSON, error: null });
+    momentsLimit.mockResolvedValue({ data: [], error: null });
   });
 
   it("rejects malformed handles", async () => {
@@ -52,6 +65,10 @@ describe("GET /api/citizens/[handle]", () => {
   });
 
   it("returns display-safe fields for a discoverable handle", async () => {
+    momentsLimit.mockResolvedValueOnce({
+      data: [{ id: "m1", body: "Hello today", image_url: null, created_at: "2026-12-07T10:00:00Z", expires_at: "2026-12-08T10:00:00Z" }],
+      error: null,
+    });
     const res = await mod.GET(new Request("http://localhost/api/citizens/grace_walker"), {
       params: Promise.resolve({ handle: "Grace_Walker" }),
     });
@@ -64,9 +81,12 @@ describe("GET /api/citizens/[handle]", () => {
       bio: PERSON.bio,
       handle: PERSON.handle,
       discoverable: true,
+      profile_video_url: PERSON.profile_video_url,
+      moments: [{ id: "m1", body: "Hello today", image_url: null, created_at: "2026-12-07T10:00:00Z", expires_at: "2026-12-08T10:00:00Z" }],
       is_self: false,
     });
     expect(from).toHaveBeenCalledWith("profiles");
+    expect(from).toHaveBeenCalledWith("moments");
   });
 
   it("404s when the profile is not discoverable and the caller is a stranger", async () => {

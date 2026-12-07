@@ -222,6 +222,14 @@
     "206_list_my_friends.sql": {
       "verdict": "citizens-only",
       "reason": "Connect Friends UI: list_my_friends SECURITY DEFINER reader under follows own-rows RLS. No engine twin."
+    },
+    "207_citizen_moments.sql": {
+      "verdict": "citizens-only",
+      "reason": "Connect: Moments INSERT for any authenticated self (citizen parity). No engine twin."
+    },
+    "208_profile_video.sql": {
+      "verdict": "citizens-only",
+      "reason": "Connect: profiles.profile_video_url for Me + /u intro video. No engine twin."
     }
   }
 }

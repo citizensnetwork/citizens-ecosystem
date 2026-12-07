@@ -6098,6 +6098,47 @@ main[data-mv2='xs-wrap'] {
   color: var(--text-2);
   font-size: var(--fs-1);
 }
+/* Wear / Learn discovery bridges (sibling apps; founder lock 2026-12-07) */
+[data-mv2='xs-bridges'] {
+  margin: var(--space-5) 0 var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--float-line);
+  border-radius: var(--radius-lg);
+  background: var(--float-solid);
+}
+[data-mv2='xs-bridges-title'] {
+  margin: 0;
+  font-size: var(--fs-2);
+  font-weight: var(--fw-semibold);
+  color: var(--text-1);
+}
+[data-mv2='xs-bridges-lead'] {
+  margin: var(--space-1) 0 var(--space-3);
+  font-size: var(--fs-1);
+  color: var(--text-2);
+}
+[data-mv2='xs-bridges-acts'] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+[data-mv2='xs-bridge'] {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--ctrl-btn);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--float-line);
+  border-radius: var(--radius-full);
+  background: var(--bg-1);
+  color: var(--text-1);
+  font-size: var(--fs-2);
+  font-weight: var(--fw-semibold);
+  text-decoration: none;
+}
+[data-mv2='xs-bridge']:hover {
+  border-color: var(--accent);
+}
 /* buttons in previews, empty states and Refine */
 [data-mv2='xs-acts'] {
   display: flex;
