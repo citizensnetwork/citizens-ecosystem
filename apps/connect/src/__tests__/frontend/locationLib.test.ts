@@ -25,6 +25,7 @@ type Api = {
   needsCheck: (it: unknown) => boolean;
   describeTrust: (t: Trust) => string;
   directionsFor: (it: unknown) => { url: string; by: "pin" | "address" | "none" };
+  cityScope: (item: unknown, city: Pt, radiusKm?: number) => "in" | "out" | "nopin";
   chooseCandidate: (q: string, c: Cand[], o?: { near?: Pt | null }) => Choice;
   resolveLocation: (q: string, o?: { near?: Pt | null; fetch?: unknown }) => Promise<Choice>;
 };
@@ -111,6 +112,36 @@ describe("directionsFor", () => {
   });
   it("gives no Directions to a Contributor with no fixed place", () => {
     expect(L.directionsFor({ ...PRETORIA_EAST, location: "Serving Pretoria", noFixedLocation: true }).url).toBe("");
+  });
+});
+
+describe("geographic oracle: known pairs, city scope, and the directions destination", () => {
+  const pretoria = () => L.CITIES.find((c) => c.name === "Pretoria")!;
+  const johannesburg = () => L.CITIES.find((c) => c.name === "Johannesburg")!;
+  // Centurion sits inside the founder's 35 km Pretoria scope. These are public city centres, not a real venue.
+  const centurion: Pt = { lat: -25.8603, lng: 28.1894 };
+
+  it("measures the known pairs and keeps Centurion in, Johannesburg out", () => {
+    const toCenturion = L.haversineKm(pretoria(), centurion);
+    const toJoburg = L.haversineKm(pretoria(), johannesburg());
+    expect(toCenturion).toBeGreaterThan(10);
+    expect(toCenturion).toBeLessThan(20);
+    expect(toJoburg).toBeGreaterThan(50);
+    expect(toJoburg).toBeLessThan(60);
+    expect(L.cityScope(centurion, pretoria())).toBe("in");
+    expect(L.cityScope(johannesburg(), pretoria())).toBe("out");
+    expect(L.cityScope({ location: "Online fellowship" }, pretoria())).toBe("nopin");
+  });
+
+  it("puts the trusted pin in the directions destination and refuses the far pin", () => {
+    const trusted = L.directionsFor({ ...centurion, location: "Centurion, Pretoria" });
+    const far = L.directionsFor({ ...DURBAN_NORTH, location: "Woodlands Mall, Olympus, Pretoria" });
+    const destination = (url: string) => decodeURIComponent(new URL(url).searchParams.get("destination") ?? "");
+    expect(trusted.by).toBe("pin");
+    expect(destination(trusted.url)).toBe(`${centurion.lat},${centurion.lng}`);
+    expect(far.by).toBe("address");
+    expect(destination(far.url)).toBe("Woodlands Mall, Olympus, Pretoria");
+    expect(destination(far.url)).not.toContain(String(DURBAN_NORTH.lat));
   });
 });
 
