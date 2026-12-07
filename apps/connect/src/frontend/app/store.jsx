@@ -119,6 +119,31 @@
       return (await res.json()).cover_url;
     }
 
+    if (scope === 'profile-video') {
+      // Client checks duration (≈60s). Server validates type/size and writes profile_video_url.
+      const duration = await new Promise((resolve, reject) => {
+        const v = document.createElement('video');
+        v.preload = 'metadata';
+        v.onloadedmetadata = () => {
+          const d = v.duration;
+          try { URL.revokeObjectURL(v.src); } catch (e) { /* */ }
+          resolve(d);
+        };
+        v.onerror = () => reject(new Error('That file does not look like a video.'));
+        v.src = URL.createObjectURL(file);
+      });
+      if (!(duration > 0) || duration > 65) {
+        throw new Error('Keep your intro under about a minute (60 seconds).');
+      }
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch(base + '/api/profile-video', {
+        method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: fd,
+      });
+      if (!res.ok) throw await readErr(res, 'Could not upload your intro video. Please try again.');
+      return (await res.json()).profile_video_url;
+    }
+
     if (scope === 'contributor-cover') {
       const fd = new FormData();
       fd.append('file', file);
@@ -535,7 +560,9 @@
     // P2-04: a Contributor you follow published an event (opens the event) or a news post (opens the Contributor)
     followed_new_event: 'event', followed_new_news: 'news',
     contributor_approved: 'admin', contributor_rejected: 'admin',
-    admin_elevation_request: 'admin', spam_flag: 'admin', broadcast_flood: 'admin',
+    admin_elevation_request: 'admin', admin_on_behalf_action: 'admin',
+    spam_flag: 'admin', broadcast_flood: 'admin',
+    contributor_type_change_request: 'admin',
   };
   function adaptNotification(r) {
     const d = (r && typeof r.data === 'object' && r.data) || {};
@@ -2650,7 +2677,7 @@
           // notification_prefs is a private column (migs 176/177): it comes
           // from the caller-row RPC; bio/discoverable/handle are public.
           const [pub, priv] = await Promise.all([
-            sb.from('profiles').select('bio, discoverable, handle').eq('id', realUser.id).maybeSingle(),
+            sb.from('profiles').select('bio, discoverable, handle, profile_video_url').eq('id', realUser.id).maybeSingle(),
             sb.rpc('get_my_profile_private').select('notification_prefs').maybeSingle(),
           ]);
           const data = pub.data;
@@ -2659,6 +2686,7 @@
             bio: data.bio || '',
             discoverable: !!data.discoverable,
             handle: data.handle || '',
+            profileVideoUrl: data.profile_video_url || '',
             notificationPrefs: (priv.data && priv.data.notification_prefs) || {},
           });
         } catch (e) { /* meta is best-effort */ }
@@ -3134,6 +3162,26 @@
       }));
     }, [realUser]);
 
+    // Intro video on Me + /u (mig 208). POST/DELETE /api/profile-video already persisted.
+    const updateProfileVideo = useCallback((url) => {
+      setMyProfileMeta((prev) => (prev ? { ...prev, profileVideoUrl: url || '' } : prev));
+    }, []);
+
+    const clearProfileVideo = useCallback(async () => {
+      if (!window.CC_AUTH) throw new Error('Sign in to remove your intro video.');
+      const token = await window.CC_AUTH.getAccessToken();
+      if (!token) throw new Error('Sign in to remove your intro video.');
+      const base = (window.__CC_ENV && window.__CC_ENV.API_BASE_URL) || '';
+      const res = await fetch(base + '/api/profile-video', {
+        method: 'DELETE', headers: { Authorization: 'Bearer ' + token },
+      });
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error((body && body.error) || 'Could not remove your intro video.');
+      }
+      updateProfileVideo('');
+    }, [updateProfileVideo]);
+
     // ── Settings write paths ──────────────────────────────────────────
     //  Own-row profiles updates go straight through the RLS client (the
     //  addendum's pattern for simple user-scoped writes).
@@ -3485,7 +3533,7 @@
       isPendingApplicant: role === 'citizen' && contributorStatus === 'pending',
       unreadNotifs, unreadMsgs, toasts, toast,
       pendingListing, clearPendingListing, snoozePendingListing, askAboutListing,
-      createKind, createEditing, createPreset, openCreate, closeCreate, updateAvatar, updateCover,
+      createKind, createEditing, createPreset, openCreate, closeCreate, updateAvatar, updateCover, updateProfileVideo, clearProfileVideo,
       updateEvent, setEventStatus, updatePlace, setPlaceStatus,
       updateContributorProfile, addCoverPhoto, deleteCoverPhoto, updateCoverPhotoCaption,
       newsPosts, createNewsPost, updateNewsPost, deleteNewsPost,

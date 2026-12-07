@@ -1,12 +1,13 @@
 // ════════════════════════════════════════════════════════════════════
-//  Citizens Connect — Moments, the Contributor's side (tracker P2-05, ADAPTED; migration 188).
+//  Citizens Connect — Moments (tracker P2-05, ADAPTED; mig 188 + citizen parity 207).
 //  ------------------------------------------------------------------
 //  One component, PURE ON ITS PROPS (the Supabase client, the person's id and the toast are passed in), so a test can mount
-//  it against a stand-in client and the Dashboard just places it:
-//    MomentsBox  "Post a note": up to 280 characters and one optional picture, plus the Contributor's own live notes with
+//  it against a stand-in client and Dashboard / Me just places it:
+//    MomentsBox  "Post a note": up to 280 characters and one optional picture, plus the author's own live notes with
 //                "Take down". The ONLY mention of time is "This clears itself after a day."
 //  What it never shows (the attention test, tracker Q4): a countdown, a time left, a ring, who or how many saw a note.
 //  Every call goes through window.CCMoments (moments-lib.jsx), whose rules the database enforces again.
+//  Any signed-in person may post as themselves (mig 207); Contributors keep the same box on the News tab.
 //
 //  Public surface: window.MomentsBox.
 // ════════════════════════════════════════════════════════════════════
@@ -58,7 +59,7 @@
           toast('You already have ' + M.MAX_LIVE + ' notes up. Take one down to post another.', 'red');
           await refresh();
         } else if (r.status === 'not_allowed') {
-          toast('Only an approved ' + window.WORLD.term('partner') + ' can post a note.', 'red');
+          toast('We could not post your note. Please sign in again and try once more.', 'red');
         } else {
           toast(r.status === 'too_long' ? 'That note is too long.' : 'Write something first.', 'red');
         }

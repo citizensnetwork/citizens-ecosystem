@@ -322,7 +322,7 @@
   function DashboardPage() {
     const app = window.useApp();
     const {
-      activeContributor, activeContributorId, ownEvents, ownPlaces, conversations, contributorDash, openCreate, go,
+      activeContributor, activeContributorId, ownEvents, ownPlaces, conversations, volunteerApps, contributorDash, openCreate, go,
       setEventStatus, setPlaceStatus, updateContributorProfile, newsPosts, createNewsPost, updateNewsPost, deleteNewsPost,
       realUser, toast,
     } = app;
@@ -351,7 +351,12 @@
     const canEdit = listingRole === 'owner' || listingRole === 'editor';
     const isOwnerUi = listingRole === 'owner';
     const dashTabs = ['overview', 'events', 'news', { value: 'suggestions', label: 'suggestions' + (auto.pending.length ? ' (' + auto.pending.length + ')' : '') }, 'profile'];
-    if (isOwnerUi) dashTabs.push('messages');
+    if (isOwnerUi) {
+      const inboxBadge = (conversations || []).reduce((n, c) => n + (c.unread || 0), 0)
+        + ((volunteerApps || []).filter((v) => v.status === 'pending').length)
+        + (auto.pending.length || 0);
+      dashTabs.push({ value: 'messages', label: 'inbox' + (inboxBadge ? ' (' + inboxBadge + ')' : '') });
+    }
     dashTabs.push('tools');
     const renderEventCard = (ev) => h(EventManageCard, {
       key: ev.id, ev, canEdit, isOwner: isOwnerUi, onView: () => go('event', { id: ev.id }), onEdit: () => openCreate('event', ev),
@@ -467,13 +472,19 @@
             h(ProfileTab, { contributor: activeContributor, mode: listingRole, onSave: (fields, cb) => updateContributorProfile(fields, cb) }),
             listingRole !== 'viewer' && h(window.AutomaticUpdatesCard, { auto })),
 
-          isOwnerUi && tab === 'messages' && h('div', { className: 'space-y-3 fade-in' },
-            h('p', { className: 'text-xs font-bold text-muted-foreground uppercase tracking-widest mb-1' }, 'Recent Conversations'),
-            conversations.slice(0, 3).map((c) => h('button', { key: c.id, onClick: () => go('messages', { convId: c.id }), className: 'w-full flex items-center gap-3 p-3 bg-card rounded-2xl border border-border hover:border-gold/40 transition-all text-left' },
-              h('div', { className: 'relative' }, h(Avatar, { src: c.participantPhoto, name: c.participantName, size: 40, rounded: 'xl' }), c.unread > 0 && h('span', { className: 'absolute -top-1 -right-1 w-4 h-4 bg-gold text-white text-[8px] font-bold rounded-full flex items-center justify-center' }, c.unread)),
-              h('div', { className: 'flex-1 min-w-0' }, h('p', { className: 'text-sm font-bold text-foreground truncate' }, c.participantName), h('p', { className: 'text-xs text-muted-foreground truncate' }, c.lastMessage)),
-              h('span', { className: 'text-[10px] text-muted-foreground shrink-0' }, c.lastTime))),
-            h(Button, { variant: 'outline', className: 'w-full', onClick: () => go('messages') }, 'View All Messages')),
+          isOwnerUi && tab === 'messages' && (window.InboxTab
+            ? h(window.InboxTab, {
+              auto,
+              onOpenSuggestions: () => setTab('suggestions'),
+              onOpenVolunteers: () => { setTool('volunteer'); setTab('tools'); },
+            })
+            : h('div', { className: 'space-y-3 fade-in' },
+              h('p', { className: 'text-xs font-bold text-muted-foreground uppercase tracking-widest mb-1' }, 'Recent Conversations'),
+              conversations.slice(0, 3).map((c) => h('button', { key: c.id, onClick: () => go('messages', { convId: c.id }), className: 'w-full flex items-center gap-3 p-3 bg-card rounded-2xl border border-border hover:border-gold/40 transition-all text-left' },
+                h('div', { className: 'relative' }, h(Avatar, { src: c.participantPhoto, name: c.participantName, size: 40, rounded: 'xl' }), c.unread > 0 && h('span', { className: 'absolute -top-1 -right-1 w-4 h-4 bg-gold text-white text-[8px] font-bold rounded-full flex items-center justify-center' }, c.unread)),
+                h('div', { className: 'flex-1 min-w-0' }, h('p', { className: 'text-sm font-bold text-foreground truncate' }, c.participantName), h('p', { className: 'text-xs text-muted-foreground truncate' }, c.lastMessage)),
+                h('span', { className: 'text-[10px] text-muted-foreground shrink-0' }, c.lastTime))),
+              h(Button, { variant: 'outline', className: 'w-full', onClick: () => go('messages') }, 'View All Messages'))),
 
           tab === 'tools' && (tool
             ? h('div', { className: 'space-y-4 fade-in' },

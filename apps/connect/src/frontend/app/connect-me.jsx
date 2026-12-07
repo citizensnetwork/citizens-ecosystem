@@ -1,7 +1,8 @@
 // Me hub, Messages, Friends, and Settings (pack 03). Role comes from the signed-in session.
-// Vibe and daily status stay on this device. Theme writes citizens-theme.
+// Vibe stays on this device. Daily status is Moments (server, 1-day, max 5 — mig 188/207).
+// Intro video (~60s) lives on profiles.profile_video_url (mig 208). Theme writes citizens-theme.
 // Profile name and bio save through the existing saveProfile. Notification
-// switches use the existing preference keys. No new tables.
+// switches use the existing preference keys.
 (function () {
   const h = React.createElement;
   const { useState, useEffect, useRef } = React;
@@ -200,7 +201,7 @@
       months);
   }
 
-  function Personal({ app, listing, shown, onSpace, onEdit, onStatus, onExplore, onContrib, vibe, setVibe, status }) {
+  function Personal({ app, listing, shown, onSpace, onEdit, onStatus, onExplore, onContrib, vibe, setVibe, statusLabel }) {
     // A phone shows Me or the calendar, switched under the name; a wide screen shows both side by side (CSS).
     const [view, setView] = useState('me');
     const fallbackName = (window.WORLD && window.WORLD.term) ? window.WORLD.term('user', 'One') : 'Someone';
@@ -299,8 +300,17 @@
             type: 'button', className: 'me-contrib-link cn-text',
             onClick: () => app.askAboutListing && app.askAboutListing(app.realUser.id, true).then((found) => { if (!found && app.toast) app.toast('No pending listing found for your email.', 'red'); }).catch(() => app.toast && app.toast('Could not check for a listing — please check your connection.', 'red')),
           }, 'Claim a Contributor listing') : null,
-          h('button', { type: 'button', className: 'status-entry cn-glass', onClick: onStatus },
-            h('span', null, '＋'), h('span', null, status || 'Share a little of your day')),
+          h('button', { type: 'button', className: 'status-entry cn-glass', onClick: onStatus, 'data-me': 'moments' },
+            h('span', null, '＋'), h('span', null, statusLabel || 'Share a little of your day')),
+          (app.myProfileMeta && app.myProfileMeta.profileVideoUrl && window.UI && window.UI.safeUrl(app.myProfileMeta.profileVideoUrl))
+            ? h('section', { className: 'me-intro-video cn-glass', 'data-me': 'intro-video-view' },
+              h('h2', null, 'Your intro'),
+              h('video', {
+                src: window.UI.safeUrl(app.myProfileMeta.profileVideoUrl),
+                controls: true, playsInline: true,
+                style: { width: '100%', maxHeight: '16rem', borderRadius: '0.75rem', background: '#111' },
+              }))
+            : null,
           h('section', { className: 'me-photos' },
             h('div', { className: 'cn-row' },
               h('h2', null, 'Your photos', h('small', null, String(photos.length).padStart(2, '0'))),
@@ -423,6 +433,7 @@
           h('label', null, 'Instagram', h('input', { value: ig, onChange: (e) => setIg(e.target.value) })),
           h('label', null, 'Website', h('input', { placeholder: 'Your site, if you have one', value: site, onChange: (e) => setSite(e.target.value) })),
           h('label', null, 'WhatsApp', h('input', { value: wa, onChange: (e) => setWa(e.target.value) })),
+          h(IntroVideoField, { app, toast: app.toast }),
           h('button', {
             type: 'button', className: 'cn-primary cs-plate', style: { '--acc': '#f2bd22' },
             onClick: () => onSave({
@@ -432,13 +443,73 @@
           }, 'Save'))));
   }
 
-  function StatusPanel({ status, setStatus, onClose }) {
-    return h('div', { className: 'cn-overlay', role: 'dialog', 'aria-label': 'Status' },
-      h('div', { className: 'cn-modal cn-glass' },
-        h('div', { className: 'cn-row' }, h('h2', null, 'Status'), h('button', { type: 'button', className: 'cn-round', 'aria-label': 'Close', onClick: onClose }, '×')),
-        h('p', null, 'A little window into your day.'),
-        h('textarea', { placeholder: 'What would you like to share?', value: status, onChange: (e) => setStatus(e.target.value) }),
-        h('button', { type: 'button', className: 'cn-primary', onClick: onClose }, 'Save')));
+  function MomentsPanel({ app, onClose, onChanged }) {
+    const me = app.realUser && app.realUser.id;
+    const toast = app.toast || (() => {});
+    return h('div', { className: 'cn-overlay', role: 'dialog', 'aria-label': 'Share a note' },
+      h('div', { className: 'cn-modal cn-glass', style: { maxWidth: '28rem' } },
+        h('div', { className: 'cn-row' },
+          h('h2', null, 'Share a little of your day'),
+          h('button', { type: 'button', className: 'cn-round', 'aria-label': 'Close', onClick: onClose }, '×')),
+        h('p', { className: 'pe-lede' }, 'A short note on your public profile. It clears itself after a day.'),
+        window.MomentsBox
+          ? h(window.MomentsBox, {
+            sb: window.CC_SUPABASE, me, toast,
+            onChanged: () => { if (onChanged) onChanged(); },
+          })
+          : h('p', null, 'Moments are not available right now.'),
+        h('button', { type: 'button', className: 'cn-text', onClick: onClose }, 'Done')));
+  }
+
+  function IntroVideoField({ app, toast }) {
+    const meta = app.myProfileMeta || {};
+    const url = meta.profileVideoUrl || '';
+    const inputRef = useRef(null);
+    const [busy, setBusy] = useState(false);
+    const onPick = async (e) => {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!file || !window.uploadImage) return;
+      setBusy(true);
+      try {
+        const next = await window.uploadImage(file, { scope: 'profile-video' });
+        if (app.updateProfileVideo) app.updateProfileVideo(next);
+        if (toast) toast('Intro video updated', 'green');
+      } catch (err) {
+        if (toast) toast((err && err.message) || 'Could not upload that video.', 'red');
+      } finally {
+        setBusy(false);
+      }
+    };
+    const onClear = async () => {
+      if (!app.clearProfileVideo || busy) return;
+      setBusy(true);
+      try {
+        await app.clearProfileVideo();
+        if (toast) toast('Intro video removed', 'gold');
+      } catch (err) {
+        if (toast) toast((err && err.message) || 'Could not remove that video.', 'red');
+      } finally {
+        setBusy(false);
+      }
+    };
+    return h('div', { className: 'pe-video', 'data-me': 'intro-video' },
+      h('p', { className: 'pe-h' }, 'Intro video'),
+      h('p', { className: 'pe-lede' }, 'About a minute on Me and your public @handle page. Same people who can see your profile can see it.'),
+      url && window.UI && window.UI.safeUrl(url)
+        ? h('video', { src: window.UI.safeUrl(url), controls: true, playsInline: true, className: 'pe-video-el', style: { width: '100%', maxHeight: '14rem', borderRadius: '0.75rem', background: '#111' } })
+        : h('p', { className: 'pe-lede' }, 'No intro video yet.'),
+      h('input', {
+        ref: inputRef, type: 'file', accept: 'video/mp4,video/webm,video/quicktime',
+        style: { position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' },
+        'aria-hidden': 'true', tabIndex: -1, onChange: onPick,
+      }),
+      h('div', { className: 'cn-actions', style: { marginTop: '0.5rem' } },
+        h('button', {
+          type: 'button', className: 'cn-primary', disabled: busy,
+          onClick: () => inputRef.current && inputRef.current.click(),
+        }, busy ? 'Working…' : (url ? 'Replace video' : 'Add video')),
+        url ? h('button', { type: 'button', className: 'cn-text', disabled: busy, onClick: onClear }, 'Remove') : null));
   }
 
   function CalendarPanel({ events, onClose, onExplore }) {
@@ -802,12 +873,23 @@
     const [side, setSide] = useState('me');
     const [panel, setPanel] = useState(space || '');
     const [edit, setEdit] = useState(false);
-    const [status, setStatus] = useState(() => { try { return sessionStorage.getItem('cc_me_status') || ''; } catch (e) { return ''; } });
     const [statusOpen, setStatusOpen] = useState(false);
+    const [statusLabel, setStatusLabel] = useState('');
     const [vibe, setVibe] = useState(() => { try { return sessionStorage.getItem('cc_me_vibe') || ''; } catch (e) { return ''; } });
     const [draft, setDraft] = useState(null);
     useEffect(() => { try { sessionStorage.setItem('cc_me_vibe', vibe); } catch (e) { /* private mode */ } }, [vibe]);
-    useEffect(() => { try { sessionStorage.setItem('cc_me_status', status); } catch (e) { /* private mode */ } }, [status]);
+    const refreshMomentsLabel = () => {
+      const sb = window.CC_SUPABASE;
+      const me = app.realUser && app.realUser.id;
+      if (!sb || !me || !window.CCMoments) { setStatusLabel(''); return; }
+      window.CCMoments.listMine(sb, me)
+        .then((rows) => {
+          const live = window.CCMoments.live(rows, Date.now());
+          setStatusLabel(live[0] ? String(live[0].body).slice(0, 80) : '');
+        })
+        .catch(() => setStatusLabel(''));
+    };
+    useEffect(() => { refreshMomentsLabel(); }, [app.realUser && app.realUser.id]);
     const shown = Object.assign({}, app.user || {}, draft || {});
     const mine = []
       .concat(app.ownEvents || [])
@@ -827,7 +909,7 @@
           : side === 'contributor' ? h(ContributorSide, { app, listing })
           : h(Personal, {
             app, listing, shown, onSpace: setPanel, onEdit: () => setEdit(true), onStatus: () => setStatusOpen(true),
-            onExplore: () => app.go('explore'), onContrib: () => setSide('contributor'), vibe, setVibe, status,
+            onExplore: () => app.go('explore'), onContrib: () => setSide('contributor'), vibe, setVibe, statusLabel,
           }),
         edit ? h(Editor, {
           app, shown, onClose: () => setEdit(false),
@@ -838,7 +920,11 @@
             setEdit(false);
           },
         }) : null,
-        statusOpen ? h(StatusPanel, { status, setStatus, onClose: () => setStatusOpen(false) }) : null));
+        statusOpen ? h(MomentsPanel, {
+          app,
+          onClose: () => { setStatusOpen(false); refreshMomentsLabel(); },
+          onChanged: refreshMomentsLabel,
+        }) : null));
   }
 
   window.ConnectMe = { Page, MonthCalendar, eventDays };

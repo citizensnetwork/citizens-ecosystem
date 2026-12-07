@@ -97,7 +97,33 @@
     },
     groupIcon: { worship: 'Church', serve: 'HandHeart', culture: 'Palette', learn: 'BookOpen', audiences: 'Users', business: 'Store', events: 'CalendarDays', ideas: 'Lightbulb' },
     things: (n) => n + (n === 1 ? ' nearby' : ' nearby'),
+    // Sibling-app discovery bridges (founder lock 2026-12-07): open Wear / Learn, do not invent Connect entities.
+    bridgesTitle: 'Looking further afield?',
+    bridgesLead: 'Clothing and style live in Wear. Courses and learning open in Learn when it is ready.',
+    bridgeWear: 'Search Wear',
+    bridgeLearn: 'Open Learn',
   };
+
+  const SIBLING_HUB = 'https://219.co.za/citizens';
+  function siblingUrl(appSlug, query) {
+    const q = String(query || '').trim();
+    const base = SIBLING_HUB + '/' + appSlug;
+    return q ? (base + '?q=' + encodeURIComponent(q)) : base;
+  }
+  function SiblingBridges({ query }) {
+    return h('aside', { 'data-mv2': 'xs-bridges', 'aria-label': W.bridgesTitle },
+      h('p', { 'data-mv2': 'xs-bridges-title' }, W.bridgesTitle),
+      h('p', { 'data-mv2': 'xs-bridges-lead' }, W.bridgesLead),
+      h('div', { 'data-mv2': 'xs-bridges-acts' },
+        h('a', {
+          href: siblingUrl('wear', query), target: '_blank', rel: 'noopener noreferrer',
+          'data-mv2': 'xs-bridge', 'data-app': 'wear',
+        }, I('Store', 16), W.bridgeWear),
+        h('a', {
+          href: siblingUrl('learn', query), target: '_blank', rel: 'noopener noreferrer',
+          'data-mv2': 'xs-bridge', 'data-app': 'learn',
+        }, I('BookOpen', 16), W.bridgeLearn)));
+  }
 
   // ── pure helpers (unit-tested) ──────────────────────────────────────
   // QA 2026-11-25 (CCQA-0002/0003): every word must match, in the title, kind, category, description, where or who;
@@ -581,6 +607,7 @@
             h('button', { type: 'button', 'data-mv2': 'xs-act', onClick: clearAll }, W.clearSearch),
             city && !wide ? h('button', { type: 'button', 'data-mv2': 'xs-act', onClick: () => setWide(true) }, W.widen) : null,
             h('button', { type: 'button', 'data-mv2': 'xs-act', onClick: () => app.go('apply') }, W.addListing))),
+        h(SiblingBridges, { query: q }),
         online.length ? h(Section, { title: W.online, cc: 'explore-online' }, rows(sortItems(online, sort, ctx), open, T)) : null);
     };
 
@@ -633,6 +660,7 @@
           !filtered && view === 'week' && window.ConnectQuiet
             ? h(window.ConnectQuiet.ExploreSlot, { items: everything, onOpen: open, metaLine: (i) => metaLine(i, T) }) : null,
           filtered ? resultsView() : view === 'things' ? thingsView() : view === 'categories' ? categoriesView() : weekView(),
+          !filtered ? h(SiblingBridges, { query: '' }) : null,
           onlineShelf,
           city ? h('p', { 'data-mv2': 'xs-scope', 'data-cc': 'explore-scope' },
             wide ? W.scopeWide : W.scope(city.name, inCity.length, radius),

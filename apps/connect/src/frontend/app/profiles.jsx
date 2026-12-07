@@ -272,6 +272,10 @@
     const name = p.full_name || window.WORLD.term('user', 'One');
     const photo = p.avatar_url || '';
     const isSelf = !!(p.is_self || (realUser && realUser.id === p.id));
+    const moments = window.CCMoments ? window.CCMoments.live(p.moments || [], Date.now()) : [];
+    const video = p.profile_video_url && window.UI && window.UI.safeUrl(p.profile_video_url)
+      ? window.UI.safeUrl(p.profile_video_url) : '';
+    const ago = (m) => (window.MapV2Time ? window.MapV2Time.postedAgo(m.created_at, Date.now()) : '');
     return h('div', { className: 'flex-1 flex flex-col min-h-0', 'data-screen': 'profile', 'data-citizen': handle },
       h(Scroll, null,
         h('div', { className: 'relative h-32 sm:h-40 bg-muted' },
@@ -284,6 +288,22 @@
             h('span', { className: 'text-xs font-semibold text-muted-foreground' }, window.WORLD.t('screen.role.user')),
             h('p', { className: 'text-xs font-semibold text-muted-foreground' }, '@' + (p.handle || handle))),
           p.bio ? h('p', { className: 'text-sm text-muted-foreground leading-relaxed' }, p.bio) : null,
+          video ? h('div', { 'data-citizen': 'intro-video' },
+            h('p', { className: 'text-sm font-bold text-foreground mb-2' }, 'Intro'),
+            h('video', {
+              src: video, controls: true, playsInline: true,
+              className: 'w-full rounded-2xl bg-black max-h-64',
+            })) : null,
+          moments.length ? h('div', { 'data-citizen': 'moments' },
+            h('p', { className: 'text-sm font-bold text-foreground mb-2' }, 'Today'),
+            h('ul', { role: 'list', className: 'space-y-2' }, moments.map((m) => h('li', {
+              key: m.id, className: 'p-3 rounded-2xl border border-border bg-card',
+            },
+              m.image_url && window.UI.safeUrl(m.image_url) && h('img', {
+                src: m.image_url, alt: '', loading: 'lazy', className: 'w-full h-28 object-cover rounded-xl mb-2',
+              }),
+              h('p', { className: 'text-sm text-foreground whitespace-pre-line break-words' }, m.body),
+              h('span', { className: 'text-[11px] text-muted-foreground' }, ago(m)))))) : null,
           h('div', { className: 'flex gap-2' },
             isSelf
               ? h(Button, { variant: 'gold', className: 'flex-1', onClick: () => go('profile', {}) }, 'Edit on Me')
