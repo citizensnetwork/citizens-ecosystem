@@ -123,15 +123,90 @@
     }
 
     // Cover scopes: mint a signed upload URL, then push the bytes to Storage directly.
+    // Gallery tiles on create/edit also use cover scopes (no entityId yet); metadata
+    // lands in event_photos / place_media after the listing row exists (Slice C).
+    const body = { scope, filename: file.name, contentType: file.type, size: file.size };
+    if (opts.entityId) body.entityId = opts.entityId;
     const signRes = await authedFetch('/api/media/upload', {
       method: 'POST',
-      body: JSON.stringify({ scope, filename: file.name, contentType: file.type, size: file.size }),
+      body: JSON.stringify(body),
     });
     if (!signRes.ok) throw await readErr(signRes, 'Could not start the upload. Please try again.');
     const { bucket, path, token: uploadToken, publicUrl } = await signRes.json();
     const { error } = await window.CC_AUTH.supabase.storage.from(bucket).uploadToSignedUrl(path, uploadToken, file);
     if (error) throw new Error('Upload failed. Please try again.');
     return publicUrl;
+  }
+
+  // Slice C: keep event_photos / place_media in step with the create/edit form's
+  // gallery URL list (https only, max 8). Returns the cleaned list; never throws.
+  async function syncListingGallery(sb, kind, entityId, urls, userId) {
+    const clean = (Array.isArray(urls) ? urls : [])
+      .filter((u) => typeof u === 'string' && /^https?:\/\//i.test(u.trim()))
+      .map((u) => u.trim())
+      .filter((u, i, a) => a.indexOf(u) === i)
+      .slice(0, 8);
+    if (!sb || !entityId || !userId) return clean;
+    const table = kind === 'event' ? 'event_photos' : 'place_media';
+    const fk = kind === 'event' ? 'event_id' : 'place_id';
+    try {
+      const { data: existing, error: readErr } = await sb.from(table).select('id,url').eq(fk, entityId);
+      if (readErr) { console.warn('[syncListingGallery] read', readErr); return clean; }
+      const have = Array.isArray(existing) ? existing : [];
+      const want = new Set(clean);
+      const toDelete = have.filter((r) => r && r.id && !want.has(r.url)).map((r) => r.id);
+      if (toDelete.length) {
+        const { error: delErr } = await sb.from(table).delete().in('id', toDelete);
+        if (delErr) console.warn('[syncListingGallery] delete', delErr);
+      }
+      const haveByUrl = new Map(have.filter((r) => r && r.url).map((r) => [r.url, r]));
+      const toInsert = [];
+      for (let i = 0; i < clean.length; i++) {
+        const url = clean[i];
+        const row = haveByUrl.get(url);
+        if (row && row.id) {
+          await sb.from(table).update({ sort_order: i }).eq('id', row.id);
+        } else {
+          toInsert.push({
+            [fk]: entityId,
+            url,
+            kind: 'image',
+            sort_order: i,
+            uploaded_by: userId,
+          });
+        }
+      }
+      if (toInsert.length) {
+        const { error: insErr } = await sb.from(table).insert(toInsert);
+        if (insErr) console.warn('[syncListingGallery] insert', insErr);
+      }
+    } catch (e) {
+      console.warn('[syncListingGallery]', e);
+    }
+    return clean;
+  }
+
+  // Batch-load gallery URLs for owner-row hydrates (raw select has no gallery_urls).
+  async function loadListingGalleries(sb, kind, rows) {
+    if (!sb || !Array.isArray(rows) || !rows.length) return rows;
+    const ids = rows.map((r) => r && r.id).filter((id) => typeof id === 'string');
+    if (!ids.length) return rows;
+    const table = kind === 'event' ? 'event_photos' : 'place_media';
+    const fk = kind === 'event' ? 'event_id' : 'place_id';
+    try {
+      const { data, error } = await sb.from(table).select(fk + ',url,sort_order,id').in(fk, ids).order('sort_order', { ascending: true });
+      if (error || !Array.isArray(data)) return rows;
+      const by = new Map();
+      data.forEach((r) => {
+        if (!r || typeof r[fk] !== 'string' || typeof r.url !== 'string' || !/^https?:\/\//i.test(r.url)) return;
+        const list = by.get(r[fk]) || [];
+        if (list.indexOf(r.url) === -1) list.push(r.url);
+        by.set(r[fk], list.slice(0, 8));
+      });
+      return rows.map((r) => ({ ...r, gallery: by.get(r.id) || r.gallery || [] }));
+    } catch (e) {
+      return rows;
+    }
   }
 
   // Forward-geocode a free-text address (MapTiler, the basemap's key) and keep
@@ -257,7 +332,9 @@
       attendeesVisible: ['public', 'authenticated', 'count_only'].includes(r.attendees_visible)
         ? r.attendees_visible : 'authenticated',
       coverPhoto: r.image_url || '',
-      gallery: [], broadcast: null, website: r.website_url || '',
+      gallery: Array.isArray(r.gallery_urls) ? r.gallery_urls.filter((u) => typeof u === 'string' && /^https?:\/\//i.test(u)).slice(0, 8)
+        : (Array.isArray(r.gallery) ? r.gallery.filter((u) => typeof u === 'string' && /^https?:\/\//i.test(u)).slice(0, 8) : []),
+      broadcast: null, website: r.website_url || '',
       // One table, one mapping — window.DATA.SOCIAL_COLUMNS. This used to be
       // a hand-written literal that quietly dropped tiktok_url (a column the
       // events table has had since migration 098), which is exactly the class
@@ -396,7 +473,8 @@
       address: r.address || '',
       organizerName: '', organizerId: r.created_by || null,
       coverPhoto: r.image_url || '',
-      gallery: [],
+      gallery: Array.isArray(r.gallery_urls) ? r.gallery_urls.filter((u) => typeof u === 'string' && /^https?:\/\//i.test(u)).slice(0, 8)
+        : (Array.isArray(r.gallery) ? r.gallery.filter((u) => typeof u === 'string' && /^https?:\/\//i.test(u)).slice(0, 8) : []),
       openHours: r.open_hours || '',
       status: r.status || 'published',
       createdAt: r.created_at || '',   // "new this week" (INNOV-03, connect-quiet.jsx); /api/v1 returns it
@@ -630,6 +708,11 @@
     const [contributors, setContributors] = useState(() => DATA.contributors.map((c) => ({ ...c })));
     const [applications, setApplications] = useState(() => DATA.applications.map((a) => ({ ...a })));
     const [conversations, setConversations] = useState(() => DATA.conversations.map((c) => ({ ...c, messages: c.messages.slice() })));
+    // Slice B: floating messages panel (Message CTAs land here; /messages stays for deep links).
+    const [messagesPanelOpen, setMessagesPanelOpen] = useState(false);
+    const [messagesPanelConvId, setMessagesPanelConvId] = useState(null);
+    const messagesPanelConvIdRef = useRef(null);
+    messagesPanelConvIdRef.current = messagesPanelConvId;
     const [notifications, setNotifications] = useState(() => DATA.notifications.map((n) => ({ ...n })));
     const [volunteerApps, setVolunteerApps] = useState(() => DATA.volunteerApplications.map((v) => ({ ...v })));
     const [reports, setReports] = useState(() => DATA.reports.map((r) => ({ ...r })));
@@ -1303,7 +1386,8 @@
           if (window.LETS && window.LETS.starterById(form.letsStarter)) row.lets_starter = form.letsStarter;
           const { data, error } = await window.CC_SUPABASE.from('events').insert(row).select('*').single();
           if (error) throw error;
-          setEvents((prev) => [adaptEvent(data), ...prev]);
+          const gallery = await syncListingGallery(window.CC_SUPABASE, 'event', data.id, form.gallery, realUser.id);
+          setEvents((prev) => [{ ...adaptEvent(data), gallery }, ...prev]);
           toast(geo ? 'Event published — now live on the map!' : 'Event published! We couldn’t place that address on the map with confidence — edit it and set the pin.', 'green');
           if (form.launchBroadcast && role === 'contributor') sendBroadcast('event', data.id, form.launchBroadcast);
           finish(true, data);
@@ -1337,6 +1421,7 @@
           volunteeringEnabled: !!form.volunteeringEnabled,
           attendeesVisible: ['public', 'authenticated', 'count_only'].includes(form.attendeesVisible)
             ? form.attendeesVisible : 'authenticated',
+          gallery: Array.isArray(form.gallery) ? form.gallery : (e.gallery || []),
         } : e)));
         toast('Event updated.', 'green');
         finish(true);
@@ -1374,7 +1459,8 @@
           if (picker ? pinChanged : locationChanged) { row.latitude = geo ? geo.lat : null; row.longitude = geo ? geo.lng : null; }
           const { data, error } = await window.CC_SUPABASE.from('events').update(row).eq('id', id).select('*').single();
           if (error) throw error;
-          setEvents((prev) => prev.map((e) => (e.id === id ? { ...adaptEvent(data), status: e.status } : e)));
+          const gallery = await syncListingGallery(window.CC_SUPABASE, 'event', id, form.gallery, realUser.id);
+          setEvents((prev) => prev.map((e) => (e.id === id ? { ...adaptEvent(data), status: e.status, gallery } : e)));
           toast('Event updated.', 'green');
           finish(true);
         } catch (e) {
@@ -1449,8 +1535,9 @@
           };
           const { data, error } = await window.CC_SUPABASE.from('places').insert(row).select('*').single();
           if (error) throw error;
+          const gallery = await syncListingGallery(window.CC_SUPABASE, 'place', data.id, form.gallery, realUser.id);
           // The insert returns a raw row (no category embed); resolve the slug locally.
-          setPlaces((prev) => [{ ...adaptPlace(data), category: form.category || '' }, ...prev]);
+          setPlaces((prev) => [{ ...adaptPlace(data), category: form.category || '', gallery }, ...prev]);
           toast('Place published — now live on the map!', 'green');
           finish(true);
         } catch (e) {
@@ -1472,6 +1559,8 @@
           ...p, name: form.name, category: form.category, description: form.description,
           address: form.address, coverPhoto: form.coverPhoto || p.coverPhoto,
           openHours: form.openHours || '', socials: form.socials || {},
+          volunteeringEnabled: !!form.volunteeringEnabled,
+          gallery: Array.isArray(form.gallery) ? form.gallery : (p.gallery || []),
         } : p)));
         toast('Place updated.', 'green');
         finish(true);
@@ -1504,7 +1593,8 @@
           if (geo && (picker ? pinChanged : addressChanged)) { row.latitude = geo.lat; row.longitude = geo.lng; }
           const { data, error } = await window.CC_SUPABASE.from('places').update(row).eq('id', id).select('*').single();
           if (error) throw error;
-          setPlaces((prev) => prev.map((p) => (p.id === id ? { ...adaptPlace(data), category: form.category || p.category, status: p.status } : p)));
+          const gallery = await syncListingGallery(window.CC_SUPABASE, 'place', id, form.gallery, realUser.id);
+          setPlaces((prev) => prev.map((p) => (p.id === id ? { ...adaptPlace(data), category: form.category || p.category, status: p.status, gallery } : p)));
           toast('Place updated.', 'green');
           finish(true);
         } catch (e) {
@@ -1947,14 +2037,30 @@
       })();
     }, [realUser, go, toast]);
 
+    const openMessagesPanel = useCallback((convId) => {
+      setMessagesPanelOpen(true);
+      setMessagesPanelConvId(convId || null);
+    }, []);
+    const closeMessagesPanel = useCallback(() => {
+      setMessagesPanelOpen(false);
+      setMessagesPanelConvId(null);
+    }, []);
+    const toggleMessagesPanel = useCallback(() => {
+      setMessagesPanelOpen((open) => {
+        if (open) { setMessagesPanelConvId(null); return false; }
+        return true;
+      });
+    }, []);
+
     // Start (or resume) a DM. For a real signed-in user with a real recipient
     // profile UUID this creates/fetches the conversation server-side (block +
     // permission rules enforced by the API); otherwise it stays a local mock.
+    // Slice B: open the floating panel (full /messages stays for deep links).
     const startConversationWith = useCallback((name, photo, isOrg, recipientId) => {
       if (realUser && recipientId && isRealId(recipientId)) {
         if (recipientId === realUser.id) { toast('That’s your own profile — no need to message yourself.', 'gold'); return; }
         const existing = conversations.find((c) => c.participantId === recipientId);
-        if (existing) { go('messages', { convId: existing.id }); return; }
+        if (existing) { openMessagesPanel(existing.id); return; }
         (async () => {
           try {
             const res = await authedFetch('/api/conversations', { method: 'POST', body: JSON.stringify({ recipient_id: recipientId }) });
@@ -1966,17 +2072,17 @@
               participantPhoto: photo || '', lastMessage: 'Start the conversation…', lastTime: 'now',
               unread: 0, status: 'active', messages: [], messagesLoaded: false,
             }, ...prev]));
-            go('messages', { convId });
+            openMessagesPanel(convId);
           } catch (e) { toast('Could not start the conversation.', 'red'); }
         })();
         return;
       }
       const existing = conversations.find((c) => c.participantName === name);
-      if (existing) { go('messages', { convId: existing.id }); return; }
+      if (existing) { openMessagesPanel(existing.id); return; }
       const id = uid('conv');
       setConversations((prev) => [{ id, isOrg: !!isOrg, participantName: name, participantPhoto: photo, lastMessage: 'Start the conversation…', lastTime: 'now', unread: 0, messages: [] }, ...prev]);
-      go('messages', { convId: id });
-    }, [conversations, realUser, go, toast]);
+      openMessagesPanel(id);
+    }, [conversations, realUser, openMessagesPanel, toast]);
 
     // A genuine guest (Supabase is configured, nobody is signed in) has nowhere to keep a follow, a save, a consider or a
     // connect: say so, with a "Sign in" button on the toast, BEFORE any optimistic flip (issue #201), instead of flipping a
@@ -2715,7 +2821,8 @@
     //  the messages table this simply never fires — the thread still loads on open.
     useEffect(() => {
       const sb = window.CC_SUPABASE;
-      const convId = nav.page === 'messages' ? nav.params.convId : null;
+      const pageConv = nav.page === 'messages' ? nav.params.convId : null;
+      const convId = pageConv || (messagesPanelOpen ? messagesPanelConvId : null);
       if (!sb || !realUser || !convId || !isRealId(convId)) return;
       const me = realUser.id;
       const ch = sb.channel('cc-msgs-' + convId)
@@ -2730,7 +2837,7 @@
         })
         .subscribe();
       return () => { try { sb.removeChannel(ch); } catch (e) { /* already gone */ } };
-    }, [nav, realUser]);
+    }, [nav, realUser, messagesPanelOpen, messagesPanelConvId]);
 
     // ── Realtime: inbox badge + preview for non-open conversations ────
     //  Subscribes to all message inserts visible to the user (RLS-filtered).
@@ -2747,7 +2854,8 @@
           if (!m || m.sender_id === me) return;
           const convId = m.conversation_id;
           const currentNav = navRef.current;
-          const isOpen = currentNav.page === 'messages' && currentNav.params && currentNav.params.convId === convId;
+          const panelOpen = messagesPanelConvIdRef.current === convId;
+          const isOpen = (currentNav.page === 'messages' && currentNav.params && currentNav.params.convId === convId) || panelOpen;
           setConversations((prev) => {
             if (!prev.some((c) => c.id === convId)) return prev;
             return prev.map((c) => {
@@ -2859,11 +2967,17 @@
           ]);
           if (!active) return;
           if (ev.error) console.warn('[owner events] read failed', ev.error);
-          else setEvents((prev) => DATA.mergeRowsById(prev, (ev.data || []).map(adaptEvent)));
+          else {
+            const adapted = (ev.data || []).map(adaptEvent);
+            const withGal = await loadListingGalleries(sb, 'event', adapted);
+            setEvents((prev) => DATA.mergeRowsById(prev, withGal));
+          }
           if (pl.error) console.warn('[owner places] read failed', pl.error);
           else {
-            setPlaces((prev) => DATA.mergeRowsById(prev, (pl.data || []).map((r) =>
-              adaptPlace({ ...r, category: r.categories ? r.categories.slug : null }))));
+            const adapted = (pl.data || []).map((r) =>
+              adaptPlace({ ...r, category: r.categories ? r.categories.slug : null }));
+            const withGal = await loadListingGalleries(sb, 'place', adapted);
+            setPlaces((prev) => DATA.mergeRowsById(prev, withGal));
           }
           if (!news.error && Array.isArray(news.data)) {
             setNewsPosts((prev) => {
@@ -3299,6 +3413,7 @@
       creationStyle, setCreationStyle, bubbleStyle, setBubbleStyle,
       submitApplication, reviewApplication, completeOnboarding, syncListingVisibility,
       createEvent, createPlace, sendBroadcast, sendMessage, openConversation, startConversationWith,
+      messagesPanelOpen, messagesPanelConvId, openMessagesPanel, closeMessagesPanel, toggleMessagesPanel,
       acceptRequest, rejectRequest, muteConversation, unmuteConversation, blockUser,
       toggleConnect, toggleConsider, toggleFollow, togglePlaceFollow, toggleSave, dismissBubble, markNotifsRead, readNotification,
       trackImpression,

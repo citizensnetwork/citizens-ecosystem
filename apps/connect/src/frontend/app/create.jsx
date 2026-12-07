@@ -166,15 +166,20 @@
             h('button', { onClick: () => up('upcomingDates', f.upcomingDates.filter((_, j) => j !== i)) }, h(Icon, { name: 'X', size: 11 })))))),
       !isEvent && h(Field, { label: 'Opening hours' }, h(Input, { value: f.openHours, onChange: (e) => up('openHours', e.target.value), placeholder: 'Mon–Fri 9AM–9PM' })));
 
+    // Slice C: real uploads via MediaPicker (cover scopes — entity id does not
+    // exist until publish; store syncs URLs into event_photos / place_media after).
+    const galleryScope = isEvent ? 'event-cover' : 'place-cover';
     const Media = h(F, null,
       h(Field, { label: 'Cover photo', required: true }, h(MediaPicker, { value: f.coverPhoto, onChange: (v) => up('coverPhoto', v), scope: isEvent ? 'event-cover' : 'place-cover' })),
-      // DEFER TO V2: gallery beyond the single required cover photo.
-      h(Field, { label: 'Gallery', hint: 'Add photos & videos citizens will see on your profile.' },
-        h('div', { className: 'grid grid-cols-4 gap-1.5 mb-2' },
-          f.gallery.map((g, i) => h('div', { key: i, className: 'relative aspect-square rounded-lg overflow-hidden group' },
-            h('img', { src: g, className: 'w-full h-full object-cover' }),
-            h('button', { onClick: () => up('gallery', f.gallery.filter((_, j) => j !== i)), className: 'absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-black/55 text-white flex items-center justify-center opacity-0 group-hover:opacity-100' }, h(Icon, { name: 'X', size: 10 })))),
-          f.gallery.length < 8 && h(GalleryAdd, { onAdd: galleryAdd }))),
+      h(Field, { label: 'Gallery', hint: 'Up to 8 photos citizens see on the listing and map sheet.' },
+        h('div', { className: 'space-y-2' },
+          f.gallery.length > 0 && h('div', { className: 'grid grid-cols-4 gap-1.5' },
+            f.gallery.map((g, i) => h('div', { key: i, className: 'relative aspect-square rounded-lg overflow-hidden group' },
+              h('img', { src: g, className: 'w-full h-full object-cover' }),
+              h('button', { type: 'button', onClick: () => up('gallery', f.gallery.filter((_, j) => j !== i)), className: 'absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-black/55 text-white flex items-center justify-center' }, h(Icon, { name: 'X', size: 10 }))))),
+          f.gallery.length < 8
+            ? h(MediaPicker, { value: '', onChange: galleryAdd, aspect: '1/1', label: 'a gallery photo', scope: galleryScope })
+            : h('p', { className: 'text-[11px] text-muted-foreground text-center py-2' }, 'Maximum 8 gallery photos.'))),
       h(Field, { label: 'Social links', hint: 'A link or just the handle — either works. Shown publicly on this listing.' },
         h(SocialRow, { socials: f.socials, onChange: ups })));
 
@@ -250,13 +255,6 @@
           h(Button, { variant: 'gold', className: 'flex-1', disabled: !canSubmit || publishing, icon: isEditing ? 'Check' : 'Rocket', onClick: submit }, publishing ? (isEditing ? 'Saving…' : 'Publishing…') : (isEditing ? 'Save changes' : 'Publish to map')))));
   }
 
-  function GalleryAdd({ onAdd }) {
-    const [open, setOpen] = useState(false);
-    return h(F, null,
-      h('button', { type: 'button', onClick: () => setOpen((o) => !o), className: 'aspect-square rounded-lg border-2 border-dashed border-border flex items-center justify-center text-muted-foreground hover:border-gold/50 hover:text-gold-dark' }, h(Icon, { name: 'Plus', size: 18 })),
-      open && h('div', { className: 'col-span-4 grid grid-cols-4 gap-1.5 p-2 rounded-xl bg-white/70 border border-border' },
-        window.UI.STOCK.map((s) => h('button', { key: s, type: 'button', onClick: () => { onAdd(s); setOpen(false); }, className: 'aspect-square rounded-md overflow-hidden border border-transparent hover:border-gold/50' }, h('img', { src: s, className: 'w-full h-full object-cover' })))));
-  }
 
   window.CreateFlow = CreateFlow;
 })();

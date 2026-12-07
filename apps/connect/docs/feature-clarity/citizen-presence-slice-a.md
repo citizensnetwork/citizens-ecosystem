@@ -95,22 +95,31 @@ Wire Me hub editor to existing `MediaPicker` `scope:'avatar'` → `POST /api/ava
 ## Out of Slice A
 
 - Profile video
-- Citizen Moments / server-backed status
-- DM notification writes on send / floating message panel
-- Event/Place gallery persist + carousel parity (**next recommended: Slice C**)
+- Citizen Moments / server-backed status (beyond today's Moments notes)
+- ~~DM notification writes on send / floating message panel~~ → **Slice B** (in #427)
+- ~~Event/Place gallery persist + carousel parity~~ → **Slice C** (in #427)
 - Books / music / clothing / courses search or onboard in Connect
 - Friend-request table
 - Map pins for people
 
-### Next slice (recommended)
+### Slices in this PR
 
-**Slice C — Event/Place gallery parity.** Create/edit already collect gallery tiles
-(stock + picker) but `createEvent` / `createPlace` / `adaptEvent` / `adaptPlace` never
-persist or load them (`gallery: []`). Wire media scopes (`event-gallery` /
-`place-gallery`) through to the listing + map sheet carousels so Event/Place match
-Contributor. No friend-request table; no map people pins; profile video still later.
-Messaging polish (DM notification writes / floating panel) can run as a parallel
-Slice B if the founder prefers communication completion before media.
+- **Slice A** — citizen presence (shipped)
+- **Slice A polish** — People attending offset + organiser `attendees_visible`
+- **Slice C** — Event/Place gallery parity (`gallery_urls` on v1; create/edit sync to
+  `event_photos` / `place_media`; map sheet Gallery tab; mig 205 team-editor media RLS)
+- **Slice B** — messaging polish (DM `notifications` row on send; floating
+  `MessagesPanelHost`; Message CTAs + sidebar open the panel; `/messages` deep link kept)
+
+### Still queued (after B + C)
+
+1. Profile video
+2. Citizen Moments / richer server-backed status (if beyond current Moments)
+3. Books / music / clothing / courses (Wear / Learn — not Connect entity types)
+4. Friend-request table (two-concepts friend model deferred this)
+5. Map pins for people
+6. Push/FCM delivery for DMs (in-app notify is Slice B; device push is later)
+7. Contributor unified inbox filters (DMs + volunteers + system — messaging-followup)
 
 ---
 

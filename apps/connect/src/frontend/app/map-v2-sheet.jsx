@@ -522,8 +522,10 @@
       () => (isContributor && detail.data && window.CCMoments ? window.CCMoments.live(detail.data.moments, Date.now()) : []),
       [detail.data, isContributor],
     );
+    // Slice C: Event/Place galleries come from item.gallery (v1 gallery_urls /
+    // event_photos / place_media). Contributors still merge coverPhotos + detail.
     const images = useMemo(() => {
-      if (!isContributor || !item) return [];
+      if (!item) return [];
       const seen = new Set();
       const out = [];
       const add = (u, caption) => {
@@ -532,9 +534,14 @@
         seen.add(url);
         out.push({ url, caption: (typeof u === 'object' && u && u.caption) || caption || '' });
       };
-      (item.coverPhotos || []).forEach((p) => add(p));
-      if (detail.data) { detail.data.covers.forEach((p) => add(p)); detail.data.gallery.forEach((u) => add(u)); }
-      (item.gallery || []).forEach((u) => add(u));
+      if (isContributor) {
+        (item.coverPhotos || []).forEach((p) => add(p));
+        if (detail.data) { detail.data.covers.forEach((p) => add(p)); detail.data.gallery.forEach((u) => add(u)); }
+        (item.gallery || []).forEach((u) => add(u));
+      } else {
+        if (item.coverPhoto) add(item.coverPhoto);
+        (item.gallery || []).forEach((u) => add(u));
+      }
       return out;
     }, [item, detail.data, isContributor]);
 

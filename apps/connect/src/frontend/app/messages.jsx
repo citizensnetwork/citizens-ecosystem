@@ -127,5 +127,6 @@
         : h('div', { className: 'hidden md:flex flex-1 items-center justify-center bg-background' }, h(Empty, { icon: 'MessageCircle', title: 'Select a conversation', sub: 'Message organisers and fellow citizens.' })));
   }
 
+  window.CCMessages = { Thread };
   window.MessagesPage = MessagesPage;
 })();

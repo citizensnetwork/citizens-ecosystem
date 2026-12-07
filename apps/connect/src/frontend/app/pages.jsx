@@ -164,10 +164,11 @@
     news: ['Newspaper', '#836100'],
   };
   function NotificationsPage() {
-    const { notifications, markNotifsRead, readNotification, go, user, toast } = window.useApp();
+    const { notifications, markNotifsRead, readNotification, go, user, toast, openMessagesPanel } = window.useApp();
     const open = (n) => {
       readNotification(n.id);
       if (n.eventId) go('event', { id: n.eventId });
+      else if (n.convId && openMessagesPanel) openMessagesPanel(n.convId);
       else if (n.convId) go('messages', { convId: n.convId });
       else if (n.contributorId) go('profile', { id: n.contributorId });
     };

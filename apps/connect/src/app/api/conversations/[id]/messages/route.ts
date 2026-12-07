@@ -1,7 +1,61 @@
 import { getRouteAuth } from "@/lib/supabase/route";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { NextRequest, NextResponse } from "next/server";
 import { isValidUUID } from "@/lib/validation";
 import { checkRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+/** Fire-and-forget in-app DM notification for the other participant (Slice B). */
+async function notifyRecipientOfDm(opts: {
+  supabase: SupabaseClient;
+  conversationId: string;
+  senderId: string;
+  body: string;
+}): Promise<void> {
+  const { supabase, conversationId, senderId, body } = opts;
+  try {
+    const { data: others, error: othersErr } = await supabase
+      .from("conversation_participants")
+      .select("user_id, muted_at")
+      .eq("conversation_id", conversationId)
+      .neq("user_id", senderId)
+      .limit(2);
+    if (othersErr || !Array.isArray(others) || !others.length) return;
+    const other = others[0] as { user_id?: string; muted_at?: string | null };
+    if (!other.user_id || other.muted_at) return;
+
+    const { count } = await supabase
+      .from("messages")
+      .select("id", { count: "exact", head: true })
+      .eq("conversation_id", conversationId)
+      .eq("sender_id", senderId);
+    const type = (count ?? 1) <= 1 ? "dm_received" : "dm_response";
+
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("full_name")
+      .eq("id", senderId)
+      .maybeSingle();
+    const rawName = typeof profile?.full_name === "string" ? profile.full_name.trim() : "";
+    const name = rawName.split(/\s+/)[0] || "Someone";
+    const preview = body.length > 120 ? `${body.slice(0, 117)}…` : body;
+
+    const admin = createAdminClient();
+    const { error: notifErr } = await admin.from("notifications").insert({
+      user_id: other.user_id,
+      type,
+      title: type === "dm_received" ? `${name} sent you a message` : `${name} replied`,
+      body: preview,
+      data: {
+        conversation_id: conversationId,
+        url: `/messages/${conversationId}`,
+      },
+    });
+    if (notifErr) console.error("[API messages POST] dm notify insert", notifErr);
+  } catch (err) {
+    console.error("[API messages POST] dm notify", err);
+  }
+}
 
 type RouteParams = { params: Promise<{ id: string }> };
 
@@ -185,6 +239,14 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       )
       .then(null, (err: unknown) => console.error("[spam-flag]", err));
   }
+
+  // Slice B: in-app DM notification for the other participant (never fails the send).
+  void notifyRecipientOfDm({
+    supabase,
+    conversationId,
+    senderId: user.id,
+    body: messageBody,
+  });
 
   return NextResponse.json({ message }, { status: 201 });
 }

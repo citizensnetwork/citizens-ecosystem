@@ -31,6 +31,7 @@ import { gateV1 } from "@/lib/v1Gate";
 import { isValidUUID } from "@/lib/validation";
 import { acceptedCohostEventIds, attachCoHostIds, createdByOrIn } from "@/lib/events/cohosts";
 import { missingLetsColumn } from "@/lib/events/letsColumn";
+import { attachGalleryUrls } from "@/lib/listingGallery";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -259,10 +260,11 @@ export async function GET(request: Request) {
   }
 
   const withCoHosts = await attachCoHostIds(supabase, rows);
+  const withGalleries = await attachGalleryUrls(supabase, withCoHosts, "event");
 
   return NextResponse.json(
     {
-      data: withCoHosts,
+      data: withGalleries,
       // `count` intentionally omitted — see M1/M2. `has_more` is cheap
       // and sufficient for cursor-style pagination by consumers.
       meta: {
