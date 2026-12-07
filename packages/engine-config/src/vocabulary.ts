@@ -801,6 +801,7 @@ export const RESERVED_ADDRESS_WORDS: ReadonlySet<string> = new Set([
   'consider',
   'conversations',
   'convince',
+  'cover',
   'cron',
   'csp-report',
   'events',
