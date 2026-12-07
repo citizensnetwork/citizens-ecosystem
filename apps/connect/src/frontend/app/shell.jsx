@@ -35,7 +35,7 @@
   function ProfilePanel({ onClose, anchor, extras }) {
     const app = window.useApp();
     useBackGuard(true, onClose);
-    const { user, role, go, isAdmin, isContributor, isPendingApplicant, listingRole, signOut, showSignIn, authed, toast, realUser, askAboutListing, unreadMsgs, unreadNotifs, openMessagesPanel, closeMessagesPanel } = app;
+    const { user, role, go, isAdmin, isContributor, isPendingApplicant, listingRole, signOut, showSignIn, authed, toast, realUser, askAboutListing, unreadMsgs, unreadNotifs, openMessagesPanel } = app;
     const ref = useRef(null);
     const [claiming, setClaiming] = useState(false);
     useEffect(() => {
