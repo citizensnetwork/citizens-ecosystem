@@ -3247,6 +3247,18 @@
         // from the map always has.
         if (goingBack && listingLifted.current && histIdx.current === 0) {
           listingLifted.current = false;
+          // One step back from the map (idx 1) is the loaded entry. Leave Connect.
+          // Firefox can drop the in-between entries and land here in a single Back,
+          // with no history state. Showing the map keeps that Back inside the app.
+          // Leaving immediately is what painted the blank page.
+          if (from > 1 || !st) {
+            navRef.current = HOME_NAV;
+            setNav(HOME_NAV);
+            scrollTop();
+            gatePending.current = false;
+            settleRoute(authRef.current);
+            return;
+          }
           window.history.back();
           return;
         }
