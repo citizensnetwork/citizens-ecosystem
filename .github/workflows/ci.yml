@@ -180,6 +180,48 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  e2e-connect-independent:
+    name: Connect browser smoke (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install browser
+        run: pnpm --filter citizens-connect exec playwright install --with-deps ${{ matrix.browser }}
+
+      - name: Run contributor intake smoke
+        id: browser-smoke
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/connect-${{ matrix.browser }}.json
+        run: pnpm --filter citizens-connect exec playwright test --config=playwright.browsers.config.ts --project=${{ matrix.browser }} --reporter=line,json,html
+
+      - name: Upload independent browser report
+        if: ${{ !cancelled() && steps.browser-smoke.outcome != 'skipped' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: connect-${{ matrix.browser }}-attempt-${{ github.run_attempt }}
+          path: |
+            apps/connect/playwright-report/
+            ${{ runner.temp }}/connect-${{ matrix.browser }}.json
+          if-no-files-found: error
+          retention-days: 7
+
   # Vision's suite is hermetic: a reserved .test Supabase host, mocked
   # config.js / API / map tiles (apps/vision/e2e/support/app-shell.ts),
   # no secrets and no auth cookie. Signed-out requests do not call that host.

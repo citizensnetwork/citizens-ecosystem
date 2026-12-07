@@ -417,14 +417,22 @@
         // touchPitch is the two-finger vertical drag, pitchWithRotate the vertical part of a right-drag; zoom and rotation
         // are untouched. MapV2.PITCH = 0 passes none of this: MapLibre's own defaults.
         const tilt = window.MapV2.PITCH > 0 ? window.MapV2.PITCH : 0;
-        const map = new window.maplibregl.Map({
-          container: containerRef.current,
-          style,
-          center: SOUTH_AFRICA,
-          zoom: COUNTRY_ZOOM,
-          attributionControl: { compact: true },
-          ...(tilt ? { pitch: tilt, minPitch: tilt, maxPitch: tilt, touchPitch: false, pitchWithRotate: false } : {}),
-        });
+        // Firefox on a machine without WebGL2 throws here and used to wipe the screen
+        // (QA: Back from a shared listing looked blank). The shell stays up without a map.
+        let map;
+        try {
+          map = new window.maplibregl.Map({
+            container: containerRef.current,
+            style,
+            center: SOUTH_AFRICA,
+            zoom: COUNTRY_ZOOM,
+            attributionControl: { compact: true },
+            ...(tilt ? { pitch: tilt, minPitch: tilt, maxPitch: tilt, touchPitch: false, pitchWithRotate: false } : {}),
+          });
+        } catch (err) {
+          console.warn('[map] no WebGL2, the map stays blank', err && err.message);
+          return;
+        }
         map.addControl(new window.maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
         const geo = new window.maplibregl.GeolocateControl({
           positionOptions: { enableHighAccuracy: true }, trackUserLocation: true,
@@ -858,13 +866,19 @@
         if (mapRef.current || !containerRef.current) return;
         const style = styleUrl();
         if (!style) return;
-        const map = new window.maplibregl.Map({
-          container: containerRef.current, style,
-          center: hasPin ? [value.lng, value.lat] : PRETORIA,
-          zoom: hasPin ? 15 : 11,
-          // The © MapTiler / © OpenStreetMap credit is required on every map, this small one included.
-          attributionControl: { compact: true },
-        });
+        let map;
+        try {
+          map = new window.maplibregl.Map({
+            container: containerRef.current, style,
+            center: hasPin ? [value.lng, value.lat] : PRETORIA,
+            zoom: hasPin ? 15 : 11,
+            // The © MapTiler / © OpenStreetMap credit is required on every map, this small one included.
+            attributionControl: { compact: true },
+          });
+        } catch (err) {
+          console.warn('[map] no WebGL2, the picker stays blank', err && err.message);
+          return;
+        }
         map.addControl(mapTilerLogoControl(), 'bottom-left');
         map.addControl(new window.maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
         // A drag is the owner putting the pin where the venue is: that settles any "is this the right spot?".
