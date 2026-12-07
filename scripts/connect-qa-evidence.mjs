@@ -6,11 +6,11 @@ const countFields = ['expected', 'unexpected', 'flaky', 'skipped'];
 // Scenario IDs match docs/CONNECT_QA_OPERATING_MODEL.md. These are spec-level
 // evidence links, not verdicts on the whole scenario.
 const scenarioSpecs = {
-  'CC-01': ['routing', 'loading-splash', 'cold-entry', 'base-path', 'email-code-signin'],
+  'CC-01': ['routing', 'loading-splash', 'cold-entry', 'base-path', 'email-code-signin', 'qa-guest-journey'],
   'CC-02': ['map-v2', 'map-v2-nav-explore', 'map-v2-tilt', 'pinch-zoom', 'map-attribution'],
-  'CC-03': ['explore-surface', 'explore-when', 'explore-scope', 'map-v2-nearby'],
+  'CC-03': ['explore-surface', 'explore-when', 'explore-scope', 'map-v2-nearby', 'qa-geo'],
   'CC-04': ['map-v2-nav-explore', 'discovery-cards-and-back', 'kingdom-discovery'],
-  'CC-05': ['map-v2-listing-sheet', 'event-location', 'routing', 'base-path'],
+  'CC-05': ['map-v2-listing-sheet', 'event-location', 'routing', 'base-path', 'qa-geo'],
   'CC-06': [
     'keyboard-focus',
     'map-v2-sheet-devices',
