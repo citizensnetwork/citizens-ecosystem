@@ -215,7 +215,7 @@
 
     var pres = await client
       .from("profiles")
-      .select("role, full_name, avatar_url, contributor_status")
+      .select("role, full_name, avatar_url, cover_photo_urls, contributor_status")
       .eq("id", session.user.id)
       .single();
     var profile = pres.data || {};
@@ -227,6 +227,8 @@
     // Email-code sign-ups have no name until they set one, so give the UI a
     // readable stand-in (display only — see displayNameFor) instead of a blank.
     var realName = profile.full_name || meta.full_name || meta.name || "";
+    var covers = Array.isArray(profile.cover_photo_urls) ? profile.cover_photo_urls : [];
+    var coverUrl = (covers[0] && covers[0].url) || "";
 
     return {
       user: session.user,
@@ -234,6 +236,7 @@
       name: realName || displayNameFor(session.user.email),
       nameIsFallback: !realName,
       avatarUrl: profile.avatar_url || meta.avatar_url || meta.picture || "",
+      coverUrl: coverUrl,
       contributorStatus: profile.contributor_status || "not_applied",
       // Route a fresh contributor sign-up into the application wizard.
       routeToApply: pending === "contributor" && (profile.contributor_status || "not_applied") === "not_applied",

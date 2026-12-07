@@ -11,7 +11,7 @@
   const h = React.createElement;
   const F = React.Fragment;
   const { useState } = React;
-  const { cx, Field, Input, Textarea, Button, Toggle, MediaPicker, Stepper, Overlay } = window.UI;
+  const { cx, Field, Input, Textarea, Button, Toggle, Segmented, MediaPicker, Stepper, Overlay } = window.UI;
   const Icon = window.Icon;
 
   // ONE platform table (window.DATA.SOCIAL_PLATFORMS) — this used to be a
@@ -73,6 +73,8 @@
         location: editing.location || '', address: '',
         coverPhoto: editing.coverPhoto || '', gallery: editing.gallery || [],
         socials: editing.socials || {}, volunteeringEnabled: !!editing.volunteeringEnabled,
+        attendeesVisible: ['public', 'authenticated', 'count_only'].includes(editing.attendeesVisible)
+          ? editing.attendeesVisible : 'authenticated',
         letsStarter: (window.LETS && window.LETS.starterById(editing.letsStarter)) ? editing.letsStarter : '',
         upcomingDates: [], launchBroadcast: '',
       };
@@ -84,7 +86,7 @@
         socials: editing.socials || {}, volunteeringEnabled: !!editing.volunteeringEnabled,
       };
       return isEvent
-        ? { title: '', category: presetStarter ? presetStarter.category : '', description: '', date: '', time: '', endTime: '', location: '', address: '', lat: null, lng: null, needsConfirm: false, coverPhoto: '', gallery: [], socials: {}, volunteeringEnabled: false, letsStarter: presetStarter ? presetStarter.id : '', upcomingDates: [], launchBroadcast: '' }
+        ? { title: '', category: presetStarter ? presetStarter.category : '', description: '', date: '', time: '', endTime: '', location: '', address: '', lat: null, lng: null, needsConfirm: false, coverPhoto: '', gallery: [], socials: {}, volunteeringEnabled: false, attendeesVisible: 'authenticated', letsStarter: presetStarter ? presetStarter.id : '', upcomingDates: [], launchBroadcast: '' }
         : { name: '', category: '', description: '', address: '', lat: null, lng: null, needsConfirm: false, openHours: '', coverPhoto: '', gallery: [], socials: {}, volunteeringEnabled: false };
     });
     // The picker reports the pin and whether it is settled. Its reverse-geocoded address is not used: the owner's own
@@ -164,23 +166,47 @@
             h('button', { onClick: () => up('upcomingDates', f.upcomingDates.filter((_, j) => j !== i)) }, h(Icon, { name: 'X', size: 11 })))))),
       !isEvent && h(Field, { label: 'Opening hours' }, h(Input, { value: f.openHours, onChange: (e) => up('openHours', e.target.value), placeholder: 'Mon–Fri 9AM–9PM' })));
 
+    // Slice C: real uploads via MediaPicker (cover scopes — entity id does not
+    // exist until publish; store syncs URLs into event_photos / place_media after).
+    const galleryScope = isEvent ? 'event-cover' : 'place-cover';
     const Media = h(F, null,
       h(Field, { label: 'Cover photo', required: true }, h(MediaPicker, { value: f.coverPhoto, onChange: (v) => up('coverPhoto', v), scope: isEvent ? 'event-cover' : 'place-cover' })),
-      // DEFER TO V2: gallery beyond the single required cover photo.
-      h(Field, { label: 'Gallery', hint: 'Add photos & videos citizens will see on your profile.' },
-        h('div', { className: 'grid grid-cols-4 gap-1.5 mb-2' },
-          f.gallery.map((g, i) => h('div', { key: i, className: 'relative aspect-square rounded-lg overflow-hidden group' },
-            h('img', { src: g, className: 'w-full h-full object-cover' }),
-            h('button', { onClick: () => up('gallery', f.gallery.filter((_, j) => j !== i)), className: 'absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-black/55 text-white flex items-center justify-center opacity-0 group-hover:opacity-100' }, h(Icon, { name: 'X', size: 10 })))),
-          f.gallery.length < 8 && h(GalleryAdd, { onAdd: galleryAdd }))),
+      h(Field, { label: 'Gallery', hint: 'Up to 8 photos citizens see on the listing and map sheet.' },
+        h('div', { className: 'space-y-2' },
+          f.gallery.length > 0 && h('div', { className: 'grid grid-cols-4 gap-1.5' },
+            f.gallery.map((g, i) => h('div', { key: i, className: 'relative aspect-square rounded-lg overflow-hidden group' },
+              h('img', { src: g, className: 'w-full h-full object-cover' }),
+              h('button', { type: 'button', onClick: () => up('gallery', f.gallery.filter((_, j) => j !== i)), className: 'absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-black/55 text-white flex items-center justify-center' }, h(Icon, { name: 'X', size: 10 }))))),
+          f.gallery.length < 8
+            ? h(MediaPicker, { value: '', onChange: galleryAdd, aspect: '1/1', label: 'a gallery photo', scope: galleryScope })
+            : h('p', { className: 'text-[11px] text-muted-foreground text-center py-2' }, 'Maximum 8 gallery photos.'))),
       h(Field, { label: 'Social links', hint: 'A link or just the handle — either works. Shown publicly on this listing.' },
         h(SocialRow, { socials: f.socials, onChange: ups })));
 
     // DEFER TO V2: volunteering toggle + launch broadcast. This whole
     // `Options` step (and its section entry below) drops from the v1 wizard.
+    const attendeesHints = {
+      public: 'Anyone can see names of citizens who opted in.',
+      authenticated: 'Only signed-in citizens see the names.',
+      count_only: 'Hide names — People attending stays empty (count-only).',
+    };
     const Options = h(F, null,
       h('div', { className: 'p-3.5 rounded-xl bg-white/60 border border-border' },
         h(Toggle, { checked: f.volunteeringEnabled, onChange: (v) => up('volunteeringEnabled', v), label: 'Enable volunteer applications', desc: 'Let citizens apply to serve at this ' + (isEvent ? 'event' : 'place') + '.' })),
+      isEvent && h(Field, {
+        label: 'People attending visibility',
+        hint: attendeesHints[f.attendeesVisible] || attendeesHints.authenticated,
+      },
+        h(Segmented, {
+          size: 'sm',
+          value: f.attendeesVisible || 'authenticated',
+          onChange: (v) => up('attendeesVisible', v),
+          options: [
+            { value: 'public', label: 'Public' },
+            { value: 'authenticated', label: 'Signed in' },
+            { value: 'count_only', label: 'Names hidden' },
+          ],
+        })),
       isEvent && h(Field, { label: 'Schedule a launch broadcast', hint: 'Optional — sends a speech bubble to the map & notifies followers the moment you publish.' },
         h(Textarea, { value: f.launchBroadcast, rows: 2, onChange: (e) => up('launchBroadcast', e.target.value), placeholder: '🎉 We just launched — come join us!' })),
       h('div', { className: 'flex items-start gap-2 p-3 rounded-xl bg-accent/60 text-gold-dark' },
@@ -229,13 +255,6 @@
           h(Button, { variant: 'gold', className: 'flex-1', disabled: !canSubmit || publishing, icon: isEditing ? 'Check' : 'Rocket', onClick: submit }, publishing ? (isEditing ? 'Saving…' : 'Publishing…') : (isEditing ? 'Save changes' : 'Publish to map')))));
   }
 
-  function GalleryAdd({ onAdd }) {
-    const [open, setOpen] = useState(false);
-    return h(F, null,
-      h('button', { type: 'button', onClick: () => setOpen((o) => !o), className: 'aspect-square rounded-lg border-2 border-dashed border-border flex items-center justify-center text-muted-foreground hover:border-gold/50 hover:text-gold-dark' }, h(Icon, { name: 'Plus', size: 18 })),
-      open && h('div', { className: 'col-span-4 grid grid-cols-4 gap-1.5 p-2 rounded-xl bg-white/70 border border-border' },
-        window.UI.STOCK.map((s) => h('button', { key: s, type: 'button', onClick: () => { onAdd(s); setOpen(false); }, className: 'aspect-square rounded-md overflow-hidden border border-transparent hover:border-gold/50' }, h('img', { src: s, className: 'w-full h-full object-cover' })))));
-  }
 
   window.CreateFlow = CreateFlow;
 })();

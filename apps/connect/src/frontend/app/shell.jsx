@@ -35,7 +35,7 @@
   function ProfilePanel({ onClose, anchor, extras }) {
     const app = window.useApp();
     useBackGuard(true, onClose);
-    const { user, role, go, isAdmin, isContributor, isPendingApplicant, listingRole, signOut, showSignIn, authed, toast, realUser, askAboutListing, unreadMsgs, unreadNotifs } = app;
+    const { user, role, go, isAdmin, isContributor, isPendingApplicant, listingRole, signOut, showSignIn, authed, toast, realUser, askAboutListing, unreadMsgs, unreadNotifs, openMessagesPanel } = app;
     const ref = useRef(null);
     const [claiming, setClaiming] = useState(false);
     useEffect(() => {
@@ -52,7 +52,10 @@
     }, [onClose]);
 
     const pos = PANEL_POS[anchor] || 'left-full bottom-0 ml-2';
-    const go2 = (p) => { go(p); onClose(); };
+    const go2 = (p) => {
+      if (p === 'messages') { onClose(); openMessagesPanel(); return; }
+      go(p); onClose();
+    };
 
     // An admin, or the Google Form, may have made a listing for this person's email (see
     // admin.jsx "Create Contributor"). This only ASKS (C10): when one is waiting, the confirm screen
@@ -177,7 +180,7 @@
   // ── Desktop sidebar ──
   function Sidebar() {
     const app = window.useApp();
-    const { role, nav, go, user, isAdmin, isContributor, isPendingApplicant, listingRole, unreadNotifs, unreadMsgs } = app;
+    const { role, nav, go, user, isAdmin, isContributor, isPendingApplicant, listingRole, unreadNotifs, unreadMsgs, toggleMessagesPanel, messagesPanelOpen } = app;
     const [collapsed, setCollapsed] = useState(false);
     const [showProfile, setShowProfile] = useState(false);
 
@@ -189,7 +192,8 @@
     tabs.push({ page: 'settings', label: 'Settings', icon: 'Settings' });
 
     const badge = (p) => (p === 'notifications' ? unreadNotifs : p === 'messages' ? unreadMsgs : p === 'admin' && isAdmin ? app.applications.filter((a) => a.status === 'pending').length : 0);
-    const active = (p) => nav.page === p || (p === 'home' && nav.page === 'event') || (p === 'home' && nav.page === 'place');
+    const active = (p) => (p === 'messages' && messagesPanelOpen) || nav.page === p || (p === 'home' && nav.page === 'event') || (p === 'home' && nav.page === 'place');
+    const goTab = (p) => { if (p === 'messages') toggleMessagesPanel(); else go(p); };
     const rb = roleBadge(role);
 
     return React.createElement('aside', {
@@ -229,7 +233,7 @@
         tabs.map((t) => {
           const a = active(t.page), b = badge(t.page);
           return React.createElement('button', {
-            key: t.page, onClick: () => go(t.page), title: collapsed ? t.label : undefined,
+            key: t.page, onClick: () => goTab(t.page), title: collapsed ? t.label : undefined,
             className: cx('w-full flex items-center rounded-xl text-sm transition-all duration-200 relative',
               collapsed ? 'justify-center px-0 py-2.5' : 'gap-3 px-4 py-2.5',
               a ? 'bg-gold/12 text-gold-dark font-semibold' : 'text-foreground/60 hover:bg-accent/60 hover:text-foreground'),
@@ -367,9 +371,10 @@
       case 'onboarding': return React.createElement(window.OnboardingPage);
       case 'event': return React.createElement(window.EventProfilePage, { id: nav.params.id });
       case 'place': return React.createElement(window.PlaceProfilePage, { id: nav.params.id });
-      case 'profile': return nav.params.id
-        ? React.createElement(window.ContributorProfilePage, { id: nav.params.id })
-        : React.createElement(MapStage, { over: 'me', wide });
+      case 'profile':
+        if (nav.params.handle) return React.createElement(window.CitizenProfilePage, { handle: nav.params.handle });
+        if (nav.params.id || nav.params.slug) return React.createElement(window.ContributorProfilePage, { id: nav.params.id });
+        return React.createElement(MapStage, { over: 'me', wide });
       default: return React.createElement(MapStage, { wide });
     }
   }
@@ -532,6 +537,7 @@
         React.createElement(CurrentPage)),
       React.createElement(CreateFab),
       createKind && React.createElement(window.CreateFlow, { kind: createKind, editing: createEditing }),
+      window.MessagesPanelHost && React.createElement(window.MessagesPanelHost),
       window.CCtweaks && React.createElement(window.CCtweaks),
       window.CCListingClaim && React.createElement(window.CCListingClaim.Host),
       React.createElement(Toasts));

@@ -93,8 +93,13 @@
 
 ## Decision log
 
-*Fill in as answers are given.*
+*Fill in as answers are given. Proposed rows wait on founder lock of
+[`citizen-presence-slice-a.md`](./citizen-presence-slice-a.md).*
 
 | Question | Decision | Date |
 |----------|----------|------|
-| | | |
+| 1. Follow vs Friend terminology | **Locked:** two concepts — Follow (Contributors, one-way) + Friend (mutual citizen follows). Fix Me → Friends language. | 2026-12-05 (founder in chat) |
+| 2. Follow request / pending | **Locked for Slice A:** no friend-request table; mutual follow is enough. Revisit later if needed. | 2026-12-05 (founder locked recommended package) |
+| 11. Find friends | **Locked:** discovery via opt-in People attending + @handle (Slice A); no contacts import. | 2026-12-05 (founder locked recommended package) |
+| 13. Profile privacy | **Locked:** `discoverable` opt-in (DB default false); public `/u/<handle>` (display `@handle`); no map people pins in Slice A. | 2026-12-05 (founder locked recommended package) |
+| Friends list under mig 189 | Me → Friends fills from `list_my_friends` (mig 206 SECDEF); approved Contributors stay under "Contributors you follow". | 2026-12-07 (session; decision-free under Q2 lock) |

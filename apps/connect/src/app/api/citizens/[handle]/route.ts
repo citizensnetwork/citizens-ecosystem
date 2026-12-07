@@ -1,0 +1,72 @@
+/**
+ * GET /api/citizens/[handle]
+ *
+ * Public citizen profile by @handle (path has no @). Returns display-safe
+ * fields only when the profile is discoverable, or when the caller is the
+ * same person. Non-discoverable strangers get 404 (no private leak beyond
+ * uniqueness of the handle itself).
+ *
+ * Slice A step 3 — founder lock 2026-12-05.
+ */
+
+import { NextResponse } from "next/server";
+import { getRouteAuth } from "@/lib/supabase/route";
+import { checkRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const HANDLE_RE = /^[a-z0-9_]{3,30}$/;
+
+export async function GET(
+  request: Request,
+  context: { params: Promise<{ handle: string }> },
+) {
+  const { handle: raw } = await context.params;
+  const handle = typeof raw === "string" ? raw.toLowerCase() : "";
+  if (!HANDLE_RE.test(handle)) {
+    return NextResponse.json({ error: "Invalid handle" }, { status: 400 });
+  }
+
+  const { supabase, user } = await getRouteAuth(request);
+
+  const rl = await checkRateLimit(
+    `citizen-profile:${user?.id || "anon"}:${handle}`,
+    RATE_LIMITS.read,
+  );
+  if (!rl.success) {
+    return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+  }
+
+  const { data: profile, error } = await supabase
+    .from("profiles")
+    .select("id, full_name, avatar_url, bio, handle, discoverable")
+    .eq("handle", handle)
+    .is("deleted_at", null)
+    .maybeSingle();
+
+  if (error) {
+    console.error("[api/citizens/handle]", error);
+    return NextResponse.json({ error: "Failed to fetch profile" }, { status: 500 });
+  }
+  if (!profile) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+
+  const isSelf = !!(user && user.id === profile.id);
+  if (!profile.discoverable && !isSelf) {
+    return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+
+  return NextResponse.json({
+    data: {
+      id: profile.id,
+      full_name: profile.full_name,
+      avatar_url: profile.avatar_url,
+      bio: profile.bio,
+      handle: profile.handle,
+      discoverable: profile.discoverable,
+      is_self: isSelf,
+    },
+  });
+}

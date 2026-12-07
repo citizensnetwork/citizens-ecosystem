@@ -19,8 +19,10 @@ import { Capacitor } from '@capacitor/core';
 import { App } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
 import { Geolocation } from '@capacitor/geolocation';
+import { PushNotifications } from '@capacitor/push-notifications';
 
 window.CapCore = Capacitor;
 window.CapApp = App;
 window.CapBrowser = Browser;
 window.CapGeolocation = Geolocation;
+window.CapPush = PushNotifications;

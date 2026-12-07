@@ -164,10 +164,11 @@
     news: ['Newspaper', '#836100'],
   };
   function NotificationsPage() {
-    const { notifications, markNotifsRead, readNotification, go, user, toast } = window.useApp();
+    const { notifications, markNotifsRead, readNotification, go, user, toast, openMessagesPanel } = window.useApp();
     const open = (n) => {
       readNotification(n.id);
       if (n.eventId) go('event', { id: n.eventId });
+      else if (n.convId && openMessagesPanel) openMessagesPanel(n.convId);
       else if (n.convId) go('messages', { convId: n.convId });
       else if (n.contributorId) go('profile', { id: n.contributorId });
     };
@@ -199,7 +200,7 @@
   const NOTIF_PREFS = [
     ['event_reminders', 'Event reminders', 'Upcoming events you connected to'],
     ['contributor_updates', 'Broadcasts & updates', 'New events and news from ' + W.term('partner', 'many') + ' you follow, and updates from places & events you follow'],
-    ['friends_activity', 'Friends', 'Friend requests & friend activity'],
+    ['friends_activity', 'Friends', 'Friend activity (people you walk with)'],
     ['announcements', 'Announcements', 'Important platform announcements'],
     ['weekly_digest', 'Weekly digest', W.t('screen.settings.weeklyDigest')],
   ];
@@ -229,7 +230,7 @@
 
   function SettingsPage() {
     const app = window.useApp();
-    const { user, role, go, toast, isCitizen, isPendingApplicant, contributorStatus, signOut, updateAvatar, realUser, myProfileMeta, saveProfile, setDiscoverable, saveNotificationPref } = app;
+    const { user, role, go, isCitizen, isPendingApplicant, contributorStatus, signOut, updateAvatar, updateCover, realUser, myProfileMeta, saveProfile, setDiscoverable, saveNotificationPref } = app;
     const { useEffect } = React;
     // An email-code sign-up has no name yet (user.name is only a readable
     // stand-in, never stored): leave the field empty with the stand-in as its
@@ -243,7 +244,7 @@
     const [localNotif, setLocalNotif] = useState({});
     // Re-seed once the real profile meta arrives (bio lives there).
     useEffect(() => { setName(noName ? '' : user.name); setBio(user.bio || ''); }, [user.name, user.bio, noName]);
-    const isPublic = myProfileMeta ? myProfileMeta.discoverable !== false : true;
+    const isPublic = !!(myProfileMeta && myProfileMeta.discoverable);
     const notifOn = (k) => (myProfileMeta && myProfileMeta.notificationPrefs
       ? myProfileMeta.notificationPrefs[k] !== false
       : localNotif[k] !== false);
@@ -259,7 +260,11 @@
       h('div', { id: 'main-scroll', className: 'flex-1 overflow-y-auto pb-28 md:pb-8 px-4 sm:px-5 py-4' },
         h('div', { className: 'max-w-2xl mx-auto space-y-4' },
           h(Section, { title: 'Profile', sub: 'How you appear across ' + W.term('world') },
-            h(Field, { label: 'Cover photo' }, h(MediaPicker, { value: coverPhoto, onChange: setCoverPhoto, aspect: '16/6', label: 'cover', scope: 'event-cover' })),
+            h(Field, { label: 'Cover photo' }, h(MediaPicker, {
+              value: coverPhoto,
+              onChange: (url) => { setCoverPhoto(url); if (url && updateCover) updateCover(url); },
+              aspect: '16/6', label: 'cover', scope: 'cover',
+            })),
             h('div', { className: 'flex gap-4 items-end' },
               // 'avatar' scope uploads the file AND persists profiles.avatar_url.
               h('div', { className: 'w-24' }, h(Field, { label: 'Photo' }, h(MediaPicker, { value: profilePhoto, onChange: setProfilePhoto, aspect: '1/1', label: 'photo', scope: 'avatar' }))),
@@ -269,9 +274,10 @@
             h(Field, { label: 'Bio' }, h(Textarea, { value: bio, rows: 3, onChange: (e) => setBio(e.target.value) })),
             // An uploaded photo is already persisted by /api/avatar; reflect it across
             // the app (header, profile) immediately via updateAvatar. Name + bio
-            // persist to the profiles row for real users.
+            // persist to the profiles row for real users. Cover persists via /api/cover.
             h(Button, { variant: 'gold', size: 'sm', icon: 'Check', disabled: saving, onClick: () => {
               if (profilePhoto) updateAvatar(profilePhoto);
+              if (coverPhoto && updateCover) updateCover(coverPhoto);
               setSaving(true);
               saveProfile({ name: name.trim() || (noName ? '' : user.name), bio: bio || '' }, () => setSaving(false));
             } }, saving ? 'Saving…' : 'Save Profile')),
