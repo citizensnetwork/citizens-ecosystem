@@ -36,6 +36,6 @@ serve(async (req) => {
     return new Response(JSON.stringify({ ok: true }), { status: 200 });
   } catch (err) {
     console.error("notify-dm error:", err);
-    return new Response(JSON.stringify({ error: String(err) }), { status: 500 });
+    return new Response(JSON.stringify({ error: "internal" }), { status: 500 });
   }
 });
