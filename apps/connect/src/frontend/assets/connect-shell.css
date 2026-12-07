@@ -603,8 +603,14 @@
 .big-bar .cn-round{inline-size:28px}
 .cn-page{padding:95px 22px 180px;background:radial-gradient(ellipse at 100% 20%,#f2bd2216,transparent 55%),#f7f6f1;min-height:100%}
 .desktop-review .cn-page{padding:105px 8% 100px 130px}
-.cn-cover{height:190px;position:relative;border-radius:24px;overflow:hidden;margin:0 -6px}
+.cn-cover{height:190px;position:relative;border-radius:24px;overflow:hidden;margin:0 -6px;display:block;width:calc(100% + 12px);padding:0;border:0;background:transparent;cursor:pointer;text-align:left}
+.cn-cover:disabled{cursor:wait;opacity:.85}
 .cn-cover img{width:100%;height:100%;object-fit:cover}
+.cn-cover .mc-chip{position:absolute;right:16px;bottom:16px;pointer-events:none}
+.me-avatar.is-uploading,.cn-cover.is-uploading,.pe-avatar.is-uploading,.edit-cover-hit.is-uploading{opacity:.7}
+.edit-cover-hit{display:block;width:100%;padding:0;border:0;background:transparent;cursor:pointer;position:relative}
+.edit-cover-hit .pe-photo-hint{position:absolute;right:12px;bottom:12px;padding:6px 10px;border-radius:999px;background:rgba(0,0,0,.55);color:#f7f6f1;font-size:11px;font-weight:600}
+.pe-avatar{cursor:pointer;border:0;padding:0;background:transparent}
 .cover-shade{position:absolute;inset:0;background:linear-gradient(0deg,#1c241ccd,transparent 80%)}
 .cn-cover .cn-eyebrow{position:absolute;left:20px;bottom:24px;color:#f7f6f1}
 .me-identity{display:flex;align-items:center;gap:13px;position:relative;margin:-25px 8px 20px}

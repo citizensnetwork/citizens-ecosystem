@@ -4,7 +4,7 @@
 // switches use the existing preference keys. No new tables.
 (function () {
   const h = React.createElement;
-  const { useState, useEffect } = React;
+  const { useState, useEffect, useRef } = React;
 
   function initials(name) {
     const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
@@ -45,6 +45,36 @@
 
   function Switch({ on, onClick, label }) {
     return h('button', { type: 'button', className: 'ps-switch' + (on ? ' on' : ''), role: 'switch', 'aria-checked': on, 'aria-label': label, onClick }, h('i'));
+  }
+
+  // Click the visible photo → pick a file → upload (avatar | cover).
+  function usePhotoTap(scope, onDone, toast) {
+    const inputRef = useRef(null);
+    const [busy, setBusy] = useState(false);
+    const open = () => {
+      if (busy || !window.uploadImage) return;
+      if (inputRef.current) inputRef.current.click();
+    };
+    const onFile = async (e) => {
+      const file = e.target.files && e.target.files[0];
+      e.target.value = '';
+      if (!file || !window.uploadImage) return;
+      setBusy(true);
+      try {
+        const url = await window.uploadImage(file, { scope });
+        if (url && onDone) onDone(url);
+      } catch (err) {
+        if (toast) toast((err && err.message) || 'Could not upload that photo.', 'red');
+      } finally {
+        setBusy(false);
+      }
+    };
+    const input = h('input', {
+      ref: inputRef, type: 'file', accept: 'image/*',
+      style: { position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' },
+      'aria-hidden': 'true', tabIndex: -1, onChange: onFile,
+    });
+    return { open, busy, input };
   }
 
   function RoleSwitch({ sides, side, onSide }) {
@@ -173,7 +203,8 @@
   function Personal({ app, listing, shown, onSpace, onEdit, onStatus, onExplore, onContrib, vibe, setVibe, status }) {
     // A phone shows Me or the calendar, switched under the name; a wide screen shows both side by side (CSS).
     const [view, setView] = useState('me');
-    const name = shown.name || 'Citizen';
+    const fallbackName = (window.WORLD && window.WORLD.term) ? window.WORLD.term('user', 'One') : 'Someone';
+    const name = shown.name || fallbackName;
     const handle = (app.myProfileMeta && app.myProfileMeta.handle) || shown.handle || '';
     const seen = shown.seenBy === 'Everyone' ? 'seen by everyone on Connect' : 'seen by friends';
     const unread = app.unreadMsgs || 0;
@@ -190,15 +221,36 @@
     const photos = Array.isArray(shown.photos) ? shown.photos.filter(Boolean) : [];
     const suggest = (app.events || []).find((e) => e.coverPhoto) || (app.places || [])[0] || null;
     const areaName = shown.homeArea || shown.location || '';
+    const avatarTap = usePhotoTap('avatar', (url) => {
+      if (app.updateAvatar) app.updateAvatar(url);
+      if (app.toast) app.toast('Profile photo updated', 'green');
+    }, app.toast);
+    const coverTap = usePhotoTap('cover', (url) => {
+      if (app.updateCover) app.updateCover(url);
+      if (app.toast) app.toast('Cover photo updated', 'green');
+    }, app.toast);
     return h(React.Fragment, null,
-      h('div', { className: 'cn-cover' },
-        shown.coverPhoto ? h('img', { src: shown.coverPhoto, alt: 'Your cover photo' }) : h('span', { className: 'photo-fallback', style: { position: 'absolute', inset: 0, '--fallback-color': '#7040b5', '--fallback-paper': '#1c241c', '--fallback-ink': '#f7f6f1' } }),
+      avatarTap.input, coverTap.input,
+      h('button', {
+        type: 'button',
+        className: 'cn-cover' + (coverTap.busy ? ' is-uploading' : ''),
+        'aria-label': shown.coverPhoto ? 'Change your cover photo' : 'Add a cover photo',
+        disabled: coverTap.busy,
+        onClick: coverTap.open,
+      },
+        shown.coverPhoto ? h('img', { src: shown.coverPhoto, alt: '' }) : h('span', { className: 'photo-fallback', style: { position: 'absolute', inset: 0, '--fallback-color': '#7040b5', '--fallback-paper': '#1c241c', '--fallback-ink': '#f7f6f1' } }),
         h('div', { className: 'cover-shade' }),
         h('span', { className: 'cn-eyebrow' }, 'Your corner of Connect'),
-        h('button', { type: 'button', className: 'mc-chip', onClick: onEdit }, 'Change cover')),
+        h('span', { className: 'mc-chip', 'aria-hidden': 'true' }, coverTap.busy ? 'Uploading…' : (shown.coverPhoto ? 'Change cover' : 'Add cover'))),
       h('div', { className: 'me-identity' },
-        h('button', { type: 'button', className: 'me-avatar' + (shown.profilePhoto ? ' has-photo' : ''), 'aria-label': 'Change your profile photo', onClick: onEdit },
-          shown.profilePhoto ? h('img', { src: shown.profilePhoto, alt: 'Your profile photo' }) : h('span', null, initials(name)),
+        h('button', {
+          type: 'button',
+          className: 'me-avatar' + (shown.profilePhoto ? ' has-photo' : '') + (avatarTap.busy ? ' is-uploading' : ''),
+          'aria-label': 'Change your profile photo',
+          disabled: avatarTap.busy,
+          onClick: avatarTap.open,
+        },
+          shown.profilePhoto ? h('img', { src: shown.profilePhoto, alt: '' }) : h('span', null, initials(name)),
           h('span', { className: 'me-avatar-edit', 'aria-hidden': 'true' }, h(Glyph, { name: 'pencil' }))),
         h('div', null,
           h('small', null, (areaName ? areaName + ' · ' : '') + seen),
@@ -297,16 +349,24 @@
     const [ig, setIg] = useState(shown.instagram || '');
     const [wa, setWa] = useState(shown.whatsapp || '');
     const [photo, setPhoto] = useState(shown.profilePhoto || '');
+    const [cover, setCover] = useState(shown.coverPhoto || '');
     const metaHandle = (app.myProfileMeta && app.myProfileMeta.handle) || shown.handle || '';
     const [handle, setHandle] = useState(metaHandle);
     // discoverable defaults false in the DB; do not treat "missing" as public.
     const [seen, setSeen] = useState(shown.seenBy || ((app.myProfileMeta && app.myProfileMeta.discoverable) ? 'Everyone' : 'Friends'));
     const citizenOnly = !app.isAdmin && !app.isContributor;
+    const fallbackName = (window.WORLD && window.WORLD.term) ? window.WORLD.term('user', 'One') : 'Someone';
     const onPhoto = (url) => {
       setPhoto(url || '');
       // /api/avatar already persisted avatar_url; mirror it in-session.
       if (url && app.updateAvatar) app.updateAvatar(url);
     };
+    const onCover = (url) => {
+      setCover(url || '');
+      if (url && app.updateCover) app.updateCover(url);
+    };
+    const avatarTap = usePhotoTap('avatar', onPhoto, app.toast);
+    const coverTap = usePhotoTap('cover', onCover, app.toast);
     const handleHint = handle
       ? ('Your public link: /u/' + handle.trim().toLowerCase().replace(/^@/, ''))
       : '3–30 lowercase letters, numbers, or underscores. Optional until you want a public link.';
@@ -314,13 +374,30 @@
       h('div', { className: 'cn-modal cn-glass' },
         h('div', { className: 'pe' },
           h('div', { className: 'cn-row' }, h('h2', null, 'Your profile'), h('button', { type: 'button', className: 'cn-round', 'aria-label': 'Close', onClick: onClose }, '×')),
+          avatarTap.input, coverTap.input,
           h('div', { className: 'pe-hero' },
-            shown.coverPhoto ? h('img', { className: 'edit-cover', src: shown.coverPhoto, alt: 'Your cover photo' }) : h('span', { className: 'photo-fallback edit-cover', style: { '--fallback-color': '#7040b5', '--fallback-paper': '#1c241c', '--fallback-ink': '#f7f6f1' } }),
-            h('span', { className: 'pe-avatar' }, photo ? h('img', { src: photo, alt: 'Your profile photo' }) : h('span', { className: 'ps-initials' }, initials(name || 'Citizen')))),
+            h('button', {
+              type: 'button',
+              className: 'edit-cover-hit' + (coverTap.busy ? ' is-uploading' : ''),
+              'aria-label': cover ? 'Change your cover photo' : 'Add a cover photo',
+              disabled: coverTap.busy,
+              onClick: coverTap.open,
+            },
+              cover ? h('img', { className: 'edit-cover', src: cover, alt: '' })
+                : h('span', { className: 'photo-fallback edit-cover', style: { '--fallback-color': '#7040b5', '--fallback-paper': '#1c241c', '--fallback-ink': '#f7f6f1' } }),
+              h('span', { className: 'pe-photo-hint' }, coverTap.busy ? 'Uploading…' : (cover ? 'Change cover' : 'Add cover'))),
+            h('button', {
+              type: 'button',
+              className: 'pe-avatar' + (avatarTap.busy ? ' is-uploading' : ''),
+              'aria-label': 'Change your profile photo',
+              disabled: avatarTap.busy,
+              onClick: avatarTap.open,
+            }, photo ? h('img', { src: photo, alt: '' }) : h('span', { className: 'ps-initials' }, initials(name || fallbackName)))),
           MediaPicker
             ? h('div', { className: 'pe-photo-picker' },
-              h('p', { className: 'pe-h' }, 'Profile photo'),
-              h(MediaPicker, { value: photo, onChange: onPhoto, aspect: '1/1', label: 'photo', scope: 'avatar' }))
+              h('p', { className: 'pe-h' }, 'Or pick from the gallery'),
+              h(MediaPicker, { value: photo, onChange: onPhoto, aspect: '1/1', label: 'photo', scope: 'avatar' }),
+              h(MediaPicker, { value: cover, onChange: onCover, aspect: '16/6', label: 'cover', scope: 'cover' }))
             : null,
           h('p', { className: 'pe-lede' }, 'The personal you: what friends see when they open your profile.' + (citizenOnly ? '' : ' Your listing and admin sides are edited from the switch at the top of Me.')),
           h('p', { className: 'pe-h' }, 'Who can discover you'),
@@ -434,18 +511,26 @@
     if (detail === 'Cover and profile photo') {
       const MediaPicker = window.UI && window.UI.MediaPicker;
       const photo = (app.user && app.user.profilePhoto) || '';
+      const cover = (app.user && app.user.coverPhoto) || '';
       return h('div', { className: 'ps-detail' },
         h('button', { type: 'button', className: 'cn-text', onClick: () => setDetail('') }, '← Settings'),
         h('h2', null, 'Cover and profile photo'),
         MediaPicker
           ? h('div', { className: 'pe-photo-picker' },
+            h('p', { className: 'pe-h' }, 'Cover photo'),
+            h(MediaPicker, {
+              value: cover,
+              onChange: (url) => { if (url && app.updateCover) app.updateCover(url); },
+              aspect: '16/6', label: 'cover', scope: 'cover',
+            }),
+            h('p', { className: 'pe-h' }, 'Profile photo'),
             h(MediaPicker, {
               value: photo,
               onChange: (url) => { if (url && app.updateAvatar) app.updateAvatar(url); },
               aspect: '1/1', label: 'photo', scope: 'avatar',
             }),
-            h('p', { className: 'ps-note' }, 'Uploads save to your profile immediately.'))
-          : h('p', null, 'Open Me → edit profile to change your photo.'));
+            h('p', { className: 'ps-note' }, 'Uploads save immediately. On Me, tap the cover or your photo to change them.'))
+          : h('p', null, 'Open Me and tap your cover or profile photo to change them.'));
     }
     if (detail) {
       const options = detail === 'Who can message me'
@@ -487,7 +572,7 @@
         h('button', { type: 'button', className: 'cn-primary', onClick: () => app.go('apply') }, applyLabel)) : null,
       h('section', { className: 'ps-section' }, h('h2', null, 'Account'),
         h('button', { type: 'button', className: 'ps-row cn-glass', onClick: () => setDetail('Cover and profile photo') },
-          h('span', null, h('b', null, 'Cover and profile photo'), h('small', null, 'Change it from the profile editor on Me.')))),
+          h('span', null, h('b', null, 'Cover and profile photo'), h('small', null, 'Tap the cover or photo on Me, or change them here.')))),
       h('section', { className: 'ps-section' }, h('h2', null, 'Notifications'),
         NOTIF_ROWS.map((r) => row(r[1], r[2], h(Switch, { on: on(r[0]), label: r[1], onClick: () => flip(r[0]) })))),
       h('section', { className: 'ps-section' }, h('h2', null, 'Privacy'),

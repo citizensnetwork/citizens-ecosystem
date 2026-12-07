@@ -79,12 +79,11 @@
     return fetch(base + path, Object.assign({}, opts, { headers }));
   }
 
-  // Upload a real image file → Supabase Storage, returning its public URL. Two
-  // server paths by scope:
-  //   • 'avatar'                      → POST /api/avatar (multipart); ALSO persists
-  //                                     profiles.avatar_url for the signed-in user.
-  //   • 'event-cover' | 'place-cover' → POST /api/media/upload mints a signed upload
-  //                                     URL, then bytes go straight to Storage (one hop).
+  // Upload a real image file → Supabase Storage, returning its public URL. Paths by scope:
+  //   • 'avatar'                      → POST /api/avatar; persists profiles.avatar_url
+  //   • 'cover'                       → POST /api/cover; sets profiles.cover_photo_urls[0]
+  //   • 'contributor-cover'           → POST /api/contributor/cover-photos (approved only)
+  //   • 'event-cover' | 'place-cover' → signed upload URL, then Storage (one hop)
   // Requires a real signed-in user (Bearer). In demo / unconfigured mode there is no
   // token, so we throw a friendly error and the caller keeps the stock/URL options.
   async function uploadImage(file, opts) {
@@ -108,6 +107,16 @@
       });
       if (!res.ok) throw await readErr(res, 'Could not upload your photo. Please try again.');
       return (await res.json()).avatar_url;
+    }
+
+    if (scope === 'cover') {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch(base + '/api/cover', {
+        method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: fd,
+      });
+      if (!res.ok) throw await readErr(res, 'Could not upload your cover photo. Please try again.');
+      return (await res.json()).cover_url;
     }
 
     if (scope === 'contributor-cover') {
@@ -730,7 +739,7 @@
     const [teamListings, setTeamListings] = useState([]);
     const [pickedTeamId, setPickedTeamId] = useState(null);
     const [teamPortalKnown, setTeamPortalKnown] = useState(false);
-    const [realUser, setRealUser] = useState(null); // {id,name,avatarUrl,email} from Supabase (null in demo mode)
+    const [realUser, setRealUser] = useState(null); // {id,name,avatarUrl,coverUrl,email} from Supabase (null in demo mode)
     const [contributorDash, setContributorDash] = useState(null); // real dashboard stats/activity/week (null in demo)
     const [adminStats, setAdminStats] = useState(null); // {totalUsers} for the real admin overview
     const [cityReach, setCityReach] = useState(null); // [{area, count}] from rsvps.location_snapshot (real contributors)
@@ -1086,7 +1095,8 @@
           profilePhoto: realUser.avatarUrl || '',
           // Real bio (may be empty — honest), never the demo persona's bio.
           bio: myProfileMeta ? (myProfileMeta.bio || '') : '',
-          coverPhoto: '' }
+          // Personal cover from profiles.cover_photo_urls[0] (Me click-to-change).
+          coverPhoto: realUser.coverUrl || '' }
       : baseUser;
 
     // ── actions ─────────────────────────────────────────────────────
@@ -2494,7 +2504,7 @@
           const s = await window.CC_AUTH.loadSession();
           if (!active) return;
           if (s) {
-            setRealUser({ id: s.user.id, name: s.name, avatarUrl: s.avatarUrl, email: s.user.email, nameIsFallback: !!s.nameIsFallback });
+            setRealUser({ id: s.user.id, name: s.name, avatarUrl: s.avatarUrl, coverUrl: s.coverUrl || '', email: s.user.email, nameIsFallback: !!s.nameIsFallback });
             setAuthed(true);
             setRole(s.role || 'citizen');
             setContributorStatus(s.contributorStatus || 'not_applied');
@@ -3102,6 +3112,28 @@
       setRealUser((prev) => (prev ? { ...prev, avatarUrl: url } : prev));
     }, []);
 
+    // Reflect a freshly-uploaded personal cover (Me click-to-change / Settings).
+    // /api/cover already persisted cover_photo_urls[0]. Also mirror onto the
+    // active Contributor listing when this person IS that listing (same row).
+    const updateCover = useCallback((url) => {
+      if (!url) return;
+      setRealUser((prev) => (prev ? { ...prev, coverUrl: url } : prev));
+      setMyContributor((prev) => {
+        if (!prev || !realUser || prev.id !== realUser.id) return prev;
+        const photos = Array.isArray(prev.coverPhotos) ? prev.coverPhotos.slice() : [];
+        if (photos.length) photos[0] = { ...(photos[0] || {}), url };
+        else photos.push({ url, caption: null });
+        return { ...prev, coverPhoto: url, coverPhotos: photos };
+      });
+      setContributors((prev) => prev.map((c) => {
+        if (!realUser || c.id !== realUser.id) return c;
+        const photos = Array.isArray(c.coverPhotos) ? c.coverPhotos.slice() : [];
+        if (photos.length) photos[0] = { ...(photos[0] || {}), url };
+        else photos.push({ url, caption: null });
+        return { ...c, coverPhoto: url, coverPhotos: photos };
+      }));
+    }, [realUser]);
+
     // ── Settings write paths ──────────────────────────────────────────
     //  Own-row profiles updates go straight through the RLS client (the
     //  addendum's pattern for simple user-scoped writes).
@@ -3453,7 +3485,7 @@
       isPendingApplicant: role === 'citizen' && contributorStatus === 'pending',
       unreadNotifs, unreadMsgs, toasts, toast,
       pendingListing, clearPendingListing, snoozePendingListing, askAboutListing,
-      createKind, createEditing, createPreset, openCreate, closeCreate, updateAvatar,
+      createKind, createEditing, createPreset, openCreate, closeCreate, updateAvatar, updateCover,
       updateEvent, setEventStatus, updatePlace, setPlaceStatus,
       updateContributorProfile, addCoverPhoto, deleteCoverPhoto, updateCoverPhotoCaption,
       newsPosts, createNewsPost, updateNewsPost, deleteNewsPost,

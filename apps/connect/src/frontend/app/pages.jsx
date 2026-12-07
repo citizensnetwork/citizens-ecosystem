@@ -230,7 +230,7 @@
 
   function SettingsPage() {
     const app = window.useApp();
-    const { user, role, go, toast, isCitizen, isPendingApplicant, contributorStatus, signOut, updateAvatar, realUser, myProfileMeta, saveProfile, setDiscoverable, saveNotificationPref } = app;
+    const { user, role, go, toast, isCitizen, isPendingApplicant, contributorStatus, signOut, updateAvatar, updateCover, realUser, myProfileMeta, saveProfile, setDiscoverable, saveNotificationPref } = app;
     const { useEffect } = React;
     // An email-code sign-up has no name yet (user.name is only a readable
     // stand-in, never stored): leave the field empty with the stand-in as its
@@ -260,7 +260,11 @@
       h('div', { id: 'main-scroll', className: 'flex-1 overflow-y-auto pb-28 md:pb-8 px-4 sm:px-5 py-4' },
         h('div', { className: 'max-w-2xl mx-auto space-y-4' },
           h(Section, { title: 'Profile', sub: 'How you appear across ' + W.term('world') },
-            h(Field, { label: 'Cover photo' }, h(MediaPicker, { value: coverPhoto, onChange: setCoverPhoto, aspect: '16/6', label: 'cover', scope: 'event-cover' })),
+            h(Field, { label: 'Cover photo' }, h(MediaPicker, {
+              value: coverPhoto,
+              onChange: (url) => { setCoverPhoto(url); if (url && updateCover) updateCover(url); },
+              aspect: '16/6', label: 'cover', scope: 'cover',
+            })),
             h('div', { className: 'flex gap-4 items-end' },
               // 'avatar' scope uploads the file AND persists profiles.avatar_url.
               h('div', { className: 'w-24' }, h(Field, { label: 'Photo' }, h(MediaPicker, { value: profilePhoto, onChange: setProfilePhoto, aspect: '1/1', label: 'photo', scope: 'avatar' }))),
@@ -270,9 +274,10 @@
             h(Field, { label: 'Bio' }, h(Textarea, { value: bio, rows: 3, onChange: (e) => setBio(e.target.value) })),
             // An uploaded photo is already persisted by /api/avatar; reflect it across
             // the app (header, profile) immediately via updateAvatar. Name + bio
-            // persist to the profiles row for real users.
+            // persist to the profiles row for real users. Cover persists via /api/cover.
             h(Button, { variant: 'gold', size: 'sm', icon: 'Check', disabled: saving, onClick: () => {
               if (profilePhoto) updateAvatar(profilePhoto);
+              if (coverPhoto && updateCover) updateCover(coverPhoto);
               setSaving(true);
               saveProfile({ name: name.trim() || (noName ? '' : user.name), bio: bio || '' }, () => setSaving(false));
             } }, saving ? 'Saving…' : 'Save Profile')),
