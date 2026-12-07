@@ -3271,6 +3271,12 @@
         }
         let next = state && state.nav && ROUTES.PAGES.indexOf(state.nav.page) !== -1 ? state.nav : null;
         if (!next) next = ROUTES.navFromPath(appPath(), window.location.search).nav;
+        // The map entry was stored at the listing address so Firefox will not reload.
+        // Other browsers can show "/" once we have landed on it. Firefox reloads if
+        // this entry's URL changes, so it keeps the listing address.
+        if (state && state.lifted && !/firefox/i.test(navigator.userAgent)) {
+          try { window.history.replaceState({ cc: 1, idx: state.idx, nav: HOME_NAV }, '', appUrl('/')); } catch (err) { /* the address can stay */ }
+        }
         navRef.current = next;
         setNav(next);
         scrollTop();
@@ -3362,7 +3368,9 @@
               // nothing (an unknown /c/<slug> falls back to the map: no listing to put it under).
               if (histIdx.current !== 0 || !cur || cur.idx !== 0 || !ROUTES.isEntityRoute(navRef.current)) return;
               const listing = window.location.pathname + window.location.search + window.location.hash;
-              window.history.pushState({ cc: 1, idx: 1, nav: HOME_NAV }, '', appUrl('/'));
+              // Both entries keep the listing address. A push to "/" makes Firefox
+              // load that address on Back, and the map screen never mounts (blank page).
+              window.history.pushState({ cc: 1, idx: 1, nav: HOME_NAV, lifted: true }, '', listing);
               window.history.pushState({ cc: 1, idx: 2, nav: plainNav(navRef.current) }, '', listing);
               histIdx.current = 2;
               listingLifted.current = true;

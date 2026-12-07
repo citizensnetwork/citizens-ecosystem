@@ -463,7 +463,7 @@ test.describe("Back is built from taps only (Chrome's history-manipulation inter
     await page.keyboard.press("Tab");
     await expect.poll(async () => (await pushes(page)).length).toBe(2);
     expect(await pushes(page)).toEqual([
-      { active: true, guard: false, url: "/" },
+      { active: true, guard: false, url: `/c/${SLUG}` },
       { active: true, guard: false, url: `/c/${SLUG}` },
     ]);
 
