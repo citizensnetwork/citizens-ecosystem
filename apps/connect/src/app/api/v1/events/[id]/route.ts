@@ -14,6 +14,7 @@ import { gateV1 } from "@/lib/v1Gate";
 import { isValidUUID } from "@/lib/validation";
 import { attachCoHostIds } from "@/lib/events/cohosts";
 import { missingLetsColumn } from "@/lib/events/letsColumn";
+import { attachGalleryUrls } from "@/lib/listingGallery";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -139,7 +140,8 @@ export async function GET(
   }
 
   // P2-09: who accepted an invitation to co-host this event (additive; `created_by` is still the organiser).
-  const [eventData] = await attachCoHostIds(supabase, [event as unknown as Record<string, unknown>]);
+  const [withHosts] = await attachCoHostIds(supabase, [event as unknown as Record<string, unknown>]);
+  const [eventData] = await attachGalleryUrls(supabase, [withHosts], "event");
   return NextResponse.json(
     {
       data: {

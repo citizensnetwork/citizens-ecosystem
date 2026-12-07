@@ -195,6 +195,7 @@ const nextConfig: NextConfig = {
       toApp("/e/:id"),
       toApp("/p/:id"),
       toApp("/c/:slug"),
+      toApp("/u/:handle"),
       // Token is required. A bare /upgrade is not a screen and stays a 404.
       toApp("/upgrade/:token"),
       toApp("/upgrade/:token/decline"),

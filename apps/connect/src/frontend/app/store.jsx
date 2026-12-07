@@ -79,12 +79,11 @@
     return fetch(base + path, Object.assign({}, opts, { headers }));
   }
 
-  // Upload a real image file → Supabase Storage, returning its public URL. Two
-  // server paths by scope:
-  //   • 'avatar'                      → POST /api/avatar (multipart); ALSO persists
-  //                                     profiles.avatar_url for the signed-in user.
-  //   • 'event-cover' | 'place-cover' → POST /api/media/upload mints a signed upload
-  //                                     URL, then bytes go straight to Storage (one hop).
+  // Upload a real image file → Supabase Storage, returning its public URL. Paths by scope:
+  //   • 'avatar'                      → POST /api/avatar; persists profiles.avatar_url
+  //   • 'cover'                       → POST /api/cover; sets profiles.cover_photo_urls[0]
+  //   • 'contributor-cover'           → POST /api/contributor/cover-photos (approved only)
+  //   • 'event-cover' | 'place-cover' → signed upload URL, then Storage (one hop)
   // Requires a real signed-in user (Bearer). In demo / unconfigured mode there is no
   // token, so we throw a friendly error and the caller keeps the stock/URL options.
   async function uploadImage(file, opts) {
@@ -110,6 +109,16 @@
       return (await res.json()).avatar_url;
     }
 
+    if (scope === 'cover') {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch(base + '/api/cover', {
+        method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: fd,
+      });
+      if (!res.ok) throw await readErr(res, 'Could not upload your cover photo. Please try again.');
+      return (await res.json()).cover_url;
+    }
+
     if (scope === 'contributor-cover') {
       const fd = new FormData();
       fd.append('file', file);
@@ -123,15 +132,90 @@
     }
 
     // Cover scopes: mint a signed upload URL, then push the bytes to Storage directly.
+    // Gallery tiles on create/edit also use cover scopes (no entityId yet); metadata
+    // lands in event_photos / place_media after the listing row exists (Slice C).
+    const body = { scope, filename: file.name, contentType: file.type, size: file.size };
+    if (opts.entityId) body.entityId = opts.entityId;
     const signRes = await authedFetch('/api/media/upload', {
       method: 'POST',
-      body: JSON.stringify({ scope, filename: file.name, contentType: file.type, size: file.size }),
+      body: JSON.stringify(body),
     });
     if (!signRes.ok) throw await readErr(signRes, 'Could not start the upload. Please try again.');
     const { bucket, path, token: uploadToken, publicUrl } = await signRes.json();
     const { error } = await window.CC_AUTH.supabase.storage.from(bucket).uploadToSignedUrl(path, uploadToken, file);
     if (error) throw new Error('Upload failed. Please try again.');
     return publicUrl;
+  }
+
+  // Slice C: keep event_photos / place_media in step with the create/edit form's
+  // gallery URL list (https only, max 8). Returns the cleaned list; never throws.
+  async function syncListingGallery(sb, kind, entityId, urls, userId) {
+    const clean = (Array.isArray(urls) ? urls : [])
+      .filter((u) => typeof u === 'string' && /^https?:\/\//i.test(u.trim()))
+      .map((u) => u.trim())
+      .filter((u, i, a) => a.indexOf(u) === i)
+      .slice(0, 8);
+    if (!sb || !entityId || !userId) return clean;
+    const table = kind === 'event' ? 'event_photos' : 'place_media';
+    const fk = kind === 'event' ? 'event_id' : 'place_id';
+    try {
+      const { data: existing, error: readErr } = await sb.from(table).select('id,url').eq(fk, entityId);
+      if (readErr) { console.warn('[syncListingGallery] read', readErr); return clean; }
+      const have = Array.isArray(existing) ? existing : [];
+      const want = new Set(clean);
+      const toDelete = have.filter((r) => r && r.id && !want.has(r.url)).map((r) => r.id);
+      if (toDelete.length) {
+        const { error: delErr } = await sb.from(table).delete().in('id', toDelete);
+        if (delErr) console.warn('[syncListingGallery] delete', delErr);
+      }
+      const haveByUrl = new Map(have.filter((r) => r && r.url).map((r) => [r.url, r]));
+      const toInsert = [];
+      for (let i = 0; i < clean.length; i++) {
+        const url = clean[i];
+        const row = haveByUrl.get(url);
+        if (row && row.id) {
+          await sb.from(table).update({ sort_order: i }).eq('id', row.id);
+        } else {
+          toInsert.push({
+            [fk]: entityId,
+            url,
+            kind: 'image',
+            sort_order: i,
+            uploaded_by: userId,
+          });
+        }
+      }
+      if (toInsert.length) {
+        const { error: insErr } = await sb.from(table).insert(toInsert);
+        if (insErr) console.warn('[syncListingGallery] insert', insErr);
+      }
+    } catch (e) {
+      console.warn('[syncListingGallery]', e);
+    }
+    return clean;
+  }
+
+  // Batch-load gallery URLs for owner-row hydrates (raw select has no gallery_urls).
+  async function loadListingGalleries(sb, kind, rows) {
+    if (!sb || !Array.isArray(rows) || !rows.length) return rows;
+    const ids = rows.map((r) => r && r.id).filter((id) => typeof id === 'string');
+    if (!ids.length) return rows;
+    const table = kind === 'event' ? 'event_photos' : 'place_media';
+    const fk = kind === 'event' ? 'event_id' : 'place_id';
+    try {
+      const { data, error } = await sb.from(table).select(fk + ',url,sort_order,id').in(fk, ids).order('sort_order', { ascending: true });
+      if (error || !Array.isArray(data)) return rows;
+      const by = new Map();
+      data.forEach((r) => {
+        if (!r || typeof r[fk] !== 'string' || typeof r.url !== 'string' || !/^https?:\/\//i.test(r.url)) return;
+        const list = by.get(r[fk]) || [];
+        if (list.indexOf(r.url) === -1) list.push(r.url);
+        by.set(r[fk], list.slice(0, 8));
+      });
+      return rows.map((r) => ({ ...r, gallery: by.get(r.id) || r.gallery || [] }));
+    } catch (e) {
+      return rows;
+    }
   }
 
   // Forward-geocode a free-text address (MapTiler, the basemap's key) and keep
@@ -254,8 +338,12 @@
       isLive: !!(validDt && validEnd && validDt <= now && now <= validEnd),
       isBusy: false, connectCount: 0, considerCount: 0,
       volunteeringEnabled: !!r.volunteer_openings,
+      attendeesVisible: ['public', 'authenticated', 'count_only'].includes(r.attendees_visible)
+        ? r.attendees_visible : 'authenticated',
       coverPhoto: r.image_url || '',
-      gallery: [], broadcast: null, website: r.website_url || '',
+      gallery: Array.isArray(r.gallery_urls) ? r.gallery_urls.filter((u) => typeof u === 'string' && /^https?:\/\//i.test(u)).slice(0, 8)
+        : (Array.isArray(r.gallery) ? r.gallery.filter((u) => typeof u === 'string' && /^https?:\/\//i.test(u)).slice(0, 8) : []),
+      broadcast: null, website: r.website_url || '',
       // One table, one mapping — window.DATA.SOCIAL_COLUMNS. This used to be
       // a hand-written literal that quietly dropped tiktok_url (a column the
       // events table has had since migration 098), which is exactly the class
@@ -394,7 +482,8 @@
       address: r.address || '',
       organizerName: '', organizerId: r.created_by || null,
       coverPhoto: r.image_url || '',
-      gallery: [],
+      gallery: Array.isArray(r.gallery_urls) ? r.gallery_urls.filter((u) => typeof u === 'string' && /^https?:\/\//i.test(u)).slice(0, 8)
+        : (Array.isArray(r.gallery) ? r.gallery.filter((u) => typeof u === 'string' && /^https?:\/\//i.test(u)).slice(0, 8) : []),
       openHours: r.open_hours || '',
       status: r.status || 'published',
       createdAt: r.created_at || '',   // "new this week" (INNOV-03, connect-quiet.jsx); /api/v1 returns it
@@ -628,6 +717,11 @@
     const [contributors, setContributors] = useState(() => DATA.contributors.map((c) => ({ ...c })));
     const [applications, setApplications] = useState(() => DATA.applications.map((a) => ({ ...a })));
     const [conversations, setConversations] = useState(() => DATA.conversations.map((c) => ({ ...c, messages: c.messages.slice() })));
+    // Slice B: floating messages panel (Message CTAs land here; /messages stays for deep links).
+    const [messagesPanelOpen, setMessagesPanelOpen] = useState(false);
+    const [messagesPanelConvId, setMessagesPanelConvId] = useState(null);
+    const messagesPanelConvIdRef = useRef(null);
+    messagesPanelConvIdRef.current = messagesPanelConvId;
     const [notifications, setNotifications] = useState(() => DATA.notifications.map((n) => ({ ...n })));
     const [volunteerApps, setVolunteerApps] = useState(() => DATA.volunteerApplications.map((v) => ({ ...v })));
     const [reports, setReports] = useState(() => DATA.reports.map((r) => ({ ...r })));
@@ -645,11 +739,11 @@
     const [teamListings, setTeamListings] = useState([]);
     const [pickedTeamId, setPickedTeamId] = useState(null);
     const [teamPortalKnown, setTeamPortalKnown] = useState(false);
-    const [realUser, setRealUser] = useState(null); // {id,name,avatarUrl,email} from Supabase (null in demo mode)
+    const [realUser, setRealUser] = useState(null); // {id,name,avatarUrl,coverUrl,email} from Supabase (null in demo mode)
     const [contributorDash, setContributorDash] = useState(null); // real dashboard stats/activity/week (null in demo)
     const [adminStats, setAdminStats] = useState(null); // {totalUsers} for the real admin overview
     const [cityReach, setCityReach] = useState(null); // [{area, count}] from rsvps.location_snapshot (real contributors)
-    const [myProfileMeta, setMyProfileMeta] = useState(null); // {bio, discoverable, notificationPrefs} — own profiles row
+    const [myProfileMeta, setMyProfileMeta] = useState(null); // {bio, discoverable, handle, notificationPrefs} — own profiles row
     const [newsPosts, setNewsPosts] = useState([]); // contributor-authored update feed (real only — empty in demo mode)
 
     // citizen RSVP state (mock seeds for demo mode; replaced by the user's real
@@ -657,6 +751,8 @@
     const [connected, setConnected] = useState(() => new Set(['e1', 'e4']));
     const [considering, setConsidering] = useState(() => new Set(['e3', 'e6']));
     const [followedOrgs, setFollowedOrgs] = useState(() => new Set());
+    // Slice A friends truth: mutual citizen friends (list_my_friends RPC).
+    const [citizenFriends, setCitizenFriends] = useState(() => []);
     const [followedPlaces, setFollowedPlaces] = useState(() => new Set());
     // P2-04 Save: a PRIVATE bookmark (public.saved_items, migration 183), read and written with the signed-in client under
     // RLS (saved-lib.jsx). Nothing here is ever counted or shown to the listing.
@@ -999,7 +1095,8 @@
           profilePhoto: realUser.avatarUrl || '',
           // Real bio (may be empty — honest), never the demo persona's bio.
           bio: myProfileMeta ? (myProfileMeta.bio || '') : '',
-          coverPhoto: '' }
+          // Personal cover from profiles.cover_photo_urls[0] (Me click-to-change).
+          coverPhoto: realUser.coverUrl || '' }
       : baseUser;
 
     // ── actions ─────────────────────────────────────────────────────
@@ -1256,6 +1353,8 @@
           organizerName: activeContributor.name, organizerId: activeContributorId,
           isLive: false, isBusy: false, connectCount: 0, considerCount: 0,
           volunteeringEnabled: !!form.volunteeringEnabled,
+          attendeesVisible: ['public', 'authenticated', 'count_only'].includes(form.attendeesVisible)
+            ? form.attendeesVisible : 'authenticated',
           coverPhoto: form.coverPhoto || '',
           gallery: form.gallery || [], broadcast: null, website: form.website || activeContributor.website,
           socials: form.socials || {}, upcomingDates: form.upcomingDates || [], tags: form.tags || [],
@@ -1290,6 +1389,8 @@
             created_by: listingRole === 'editor' ? activeContributorId : realUser.id,
             image_url: form.coverPhoto || null,
             volunteer_openings: !!form.volunteeringEnabled,
+            attendees_visible: ['public', 'authenticated', 'count_only'].includes(form.attendeesVisible)
+              ? form.attendeesVisible : 'authenticated',
             latitude: geo ? geo.lat : null,
             longitude: geo ? geo.lng : null,
             ...window.DATA.socialsToRow(socials, 'event'),
@@ -1297,7 +1398,8 @@
           if (window.LETS && window.LETS.starterById(form.letsStarter)) row.lets_starter = form.letsStarter;
           const { data, error } = await window.CC_SUPABASE.from('events').insert(row).select('*').single();
           if (error) throw error;
-          setEvents((prev) => [adaptEvent(data), ...prev]);
+          const gallery = await syncListingGallery(window.CC_SUPABASE, 'event', data.id, form.gallery, realUser.id);
+          setEvents((prev) => [{ ...adaptEvent(data), gallery }, ...prev]);
           toast(geo ? 'Event published — now live on the map!' : 'Event published! We couldn’t place that address on the map with confidence — edit it and set the pin.', 'green');
           if (form.launchBroadcast && role === 'contributor') sendBroadcast('event', data.id, form.launchBroadcast);
           finish(true, data);
@@ -1328,6 +1430,10 @@
           ...e, title: form.title, category: form.category, description: form.description,
           date: form.date, time: form.time, endTime: form.endTime, location: form.location, address: form.address,
           coverPhoto: form.coverPhoto || e.coverPhoto, socials: form.socials || {},
+          volunteeringEnabled: !!form.volunteeringEnabled,
+          attendeesVisible: ['public', 'authenticated', 'count_only'].includes(form.attendeesVisible)
+            ? form.attendeesVisible : 'authenticated',
+          gallery: Array.isArray(form.gallery) ? form.gallery : (e.gallery || []),
         } : e)));
         toast('Event updated.', 'green');
         finish(true);
@@ -1358,12 +1464,15 @@
             location: newLocation,
             image_url: form.coverPhoto || null,
             volunteer_openings: !!form.volunteeringEnabled,
+            attendees_visible: ['public', 'authenticated', 'count_only'].includes(form.attendeesVisible)
+              ? form.attendeesVisible : 'authenticated',
             ...window.DATA.socialsToRow(socials, 'event'),
           };
           if (picker ? pinChanged : locationChanged) { row.latitude = geo ? geo.lat : null; row.longitude = geo ? geo.lng : null; }
           const { data, error } = await window.CC_SUPABASE.from('events').update(row).eq('id', id).select('*').single();
           if (error) throw error;
-          setEvents((prev) => prev.map((e) => (e.id === id ? { ...adaptEvent(data), status: e.status } : e)));
+          const gallery = await syncListingGallery(window.CC_SUPABASE, 'event', id, form.gallery, realUser.id);
+          setEvents((prev) => prev.map((e) => (e.id === id ? { ...adaptEvent(data), status: e.status, gallery } : e)));
           toast('Event updated.', 'green');
           finish(true);
         } catch (e) {
@@ -1438,8 +1547,9 @@
           };
           const { data, error } = await window.CC_SUPABASE.from('places').insert(row).select('*').single();
           if (error) throw error;
+          const gallery = await syncListingGallery(window.CC_SUPABASE, 'place', data.id, form.gallery, realUser.id);
           // The insert returns a raw row (no category embed); resolve the slug locally.
-          setPlaces((prev) => [{ ...adaptPlace(data), category: form.category || '' }, ...prev]);
+          setPlaces((prev) => [{ ...adaptPlace(data), category: form.category || '', gallery }, ...prev]);
           toast('Place published — now live on the map!', 'green');
           finish(true);
         } catch (e) {
@@ -1461,6 +1571,8 @@
           ...p, name: form.name, category: form.category, description: form.description,
           address: form.address, coverPhoto: form.coverPhoto || p.coverPhoto,
           openHours: form.openHours || '', socials: form.socials || {},
+          volunteeringEnabled: !!form.volunteeringEnabled,
+          gallery: Array.isArray(form.gallery) ? form.gallery : (p.gallery || []),
         } : p)));
         toast('Place updated.', 'green');
         finish(true);
@@ -1493,7 +1605,8 @@
           if (geo && (picker ? pinChanged : addressChanged)) { row.latitude = geo.lat; row.longitude = geo.lng; }
           const { data, error } = await window.CC_SUPABASE.from('places').update(row).eq('id', id).select('*').single();
           if (error) throw error;
-          setPlaces((prev) => prev.map((p) => (p.id === id ? { ...adaptPlace(data), category: form.category || p.category, status: p.status } : p)));
+          const gallery = await syncListingGallery(window.CC_SUPABASE, 'place', id, form.gallery, realUser.id);
+          setPlaces((prev) => prev.map((p) => (p.id === id ? { ...adaptPlace(data), category: form.category || p.category, status: p.status, gallery } : p)));
           toast('Place updated.', 'green');
           finish(true);
         } catch (e) {
@@ -1936,14 +2049,30 @@
       })();
     }, [realUser, go, toast]);
 
+    const openMessagesPanel = useCallback((convId) => {
+      setMessagesPanelOpen(true);
+      setMessagesPanelConvId(convId || null);
+    }, []);
+    const closeMessagesPanel = useCallback(() => {
+      setMessagesPanelOpen(false);
+      setMessagesPanelConvId(null);
+    }, []);
+    const toggleMessagesPanel = useCallback(() => {
+      setMessagesPanelOpen((open) => {
+        if (open) { setMessagesPanelConvId(null); return false; }
+        return true;
+      });
+    }, []);
+
     // Start (or resume) a DM. For a real signed-in user with a real recipient
     // profile UUID this creates/fetches the conversation server-side (block +
     // permission rules enforced by the API); otherwise it stays a local mock.
+    // Slice B: open the floating panel (full /messages stays for deep links).
     const startConversationWith = useCallback((name, photo, isOrg, recipientId) => {
       if (realUser && recipientId && isRealId(recipientId)) {
         if (recipientId === realUser.id) { toast('That’s your own profile — no need to message yourself.', 'gold'); return; }
         const existing = conversations.find((c) => c.participantId === recipientId);
-        if (existing) { go('messages', { convId: existing.id }); return; }
+        if (existing) { openMessagesPanel(existing.id); return; }
         (async () => {
           try {
             const res = await authedFetch('/api/conversations', { method: 'POST', body: JSON.stringify({ recipient_id: recipientId }) });
@@ -1955,17 +2084,17 @@
               participantPhoto: photo || '', lastMessage: 'Start the conversation…', lastTime: 'now',
               unread: 0, status: 'active', messages: [], messagesLoaded: false,
             }, ...prev]));
-            go('messages', { convId });
+            openMessagesPanel(convId);
           } catch (e) { toast('Could not start the conversation.', 'red'); }
         })();
         return;
       }
       const existing = conversations.find((c) => c.participantName === name);
-      if (existing) { go('messages', { convId: existing.id }); return; }
+      if (existing) { openMessagesPanel(existing.id); return; }
       const id = uid('conv');
       setConversations((prev) => [{ id, isOrg: !!isOrg, participantName: name, participantPhoto: photo, lastMessage: 'Start the conversation…', lastTime: 'now', unread: 0, messages: [] }, ...prev]);
-      go('messages', { convId: id });
-    }, [conversations, realUser, go, toast]);
+      openMessagesPanel(id);
+    }, [conversations, realUser, openMessagesPanel, toast]);
 
     // A genuine guest (Supabase is configured, nobody is signed in) has nowhere to keep a follow, a save, a consider or a
     // connect: say so, with a "Sign in" button on the toast, BEFORE any optimistic flip (issue #201), instead of flipping a
@@ -2375,7 +2504,7 @@
           const s = await window.CC_AUTH.loadSession();
           if (!active) return;
           if (s) {
-            setRealUser({ id: s.user.id, name: s.name, avatarUrl: s.avatarUrl, email: s.user.email, nameIsFallback: !!s.nameIsFallback });
+            setRealUser({ id: s.user.id, name: s.name, avatarUrl: s.avatarUrl, coverUrl: s.coverUrl || '', email: s.user.email, nameIsFallback: !!s.nameIsFallback });
             setAuthed(true);
             setRole(s.role || 'citizen');
             setContributorStatus(s.contributorStatus || 'not_applied');
@@ -2425,7 +2554,10 @@
     //  whatever state we have rather than blanking the UI.
     useEffect(() => {
       const sb = window.CC_SUPABASE;
-      if (!sb || !realUser) return;
+      if (!sb || !realUser) {
+        setCitizenFriends([]);
+        return undefined;
+      }
       let active = true;
       (async () => {
         try {
@@ -2442,9 +2574,52 @@
           }
           if (followRes.data) setFollowedOrgs(new Set(followRes.data.map((f) => f.followee_id)));
           if (placeRes.data) setFollowedPlaces(new Set(placeRes.data.map((p) => p.place_id)));
+          // Mutual citizen friends (mig 206). Empty until the RPC exists / signs in.
+          try {
+            const fr = await sb.rpc('list_my_friends', { p_limit: 100 });
+            if (!active) return;
+            if (fr.error || !Array.isArray(fr.data)) { setCitizenFriends([]); return; }
+            const fallbackName = (W && W.term) ? W.term('user', 'One') : 'Someone';
+            setCitizenFriends(fr.data.map((r) => ({
+              id: r.id,
+              name: (typeof r.display_name === 'string' && r.display_name.trim()) ? r.display_name.trim() : fallbackName,
+              profilePhoto: typeof r.avatar_url === 'string' ? r.avatar_url : '',
+              handle: typeof r.handle === 'string' ? r.handle : '',
+            })).filter((p) => p.id));
+          } catch (e) { if (active) setCitizenFriends([]); }
         } catch (e) { /* seeding is best-effort */ }
       })();
       return () => { active = false; };
+    }, [realUser]);
+
+    // Native push token → /api/push-token (DM + other FCM delivery). No-op on web.
+    useEffect(() => {
+      const Cap = window.CapCore;
+      const Push = window.CapPush;
+      if (!realUser || !Cap || !Push || !Cap.isNativePlatform || !Cap.isNativePlatform()) return undefined;
+      let gone = false;
+      let regHandle = null;
+      (async () => {
+        try {
+          const perm = await Push.requestPermissions();
+          if (gone || !perm || perm.receive !== 'granted') return;
+          regHandle = await Push.addListener('registration', async (token) => {
+            if (gone || !token || !token.value) return;
+            const platform = Cap.getPlatform && Cap.getPlatform() === 'ios' ? 'ios' : 'android';
+            try {
+              await authedFetch('/api/push-token', {
+                method: 'POST',
+                body: JSON.stringify({ token: token.value, platform }),
+              });
+            } catch (e) { /* best-effort */ }
+          });
+          await Push.register();
+        } catch (e) { /* push optional */ }
+      })();
+      return () => {
+        gone = true;
+        try { if (regHandle && regHandle.remove) regHandle.remove(); } catch (e) { /* */ }
+      };
     }, [realUser]);
 
     // ── Seed the person's private saves (P2-04) ───────────────────────
@@ -2473,13 +2648,19 @@
       (async () => {
         try {
           // notification_prefs is a private column (migs 176/177): it comes
-          // from the caller-row RPC; bio/discoverable are public.
+          // from the caller-row RPC; bio/discoverable/handle are public.
           const [pub, priv] = await Promise.all([
-            sb.from('profiles').select('bio, discoverable').eq('id', realUser.id).maybeSingle(),
+            sb.from('profiles').select('bio, discoverable, handle').eq('id', realUser.id).maybeSingle(),
             sb.rpc('get_my_profile_private').select('notification_prefs').maybeSingle(),
           ]);
           const data = pub.data;
-          if (active && data) setMyProfileMeta({ bio: data.bio || '', discoverable: data.discoverable !== false, notificationPrefs: (priv.data && priv.data.notification_prefs) || {} });
+          // discoverable DEFAULT false in DB — never treat null/undefined as public.
+          if (active && data) setMyProfileMeta({
+            bio: data.bio || '',
+            discoverable: !!data.discoverable,
+            handle: data.handle || '',
+            notificationPrefs: (priv.data && priv.data.notification_prefs) || {},
+          });
         } catch (e) { /* meta is best-effort */ }
       })();
       return () => { active = false; };
@@ -2698,7 +2879,8 @@
     //  the messages table this simply never fires — the thread still loads on open.
     useEffect(() => {
       const sb = window.CC_SUPABASE;
-      const convId = nav.page === 'messages' ? nav.params.convId : null;
+      const pageConv = nav.page === 'messages' ? nav.params.convId : null;
+      const convId = pageConv || (messagesPanelOpen ? messagesPanelConvId : null);
       if (!sb || !realUser || !convId || !isRealId(convId)) return;
       const me = realUser.id;
       const ch = sb.channel('cc-msgs-' + convId)
@@ -2713,7 +2895,7 @@
         })
         .subscribe();
       return () => { try { sb.removeChannel(ch); } catch (e) { /* already gone */ } };
-    }, [nav, realUser]);
+    }, [nav, realUser, messagesPanelOpen, messagesPanelConvId]);
 
     // ── Realtime: inbox badge + preview for non-open conversations ────
     //  Subscribes to all message inserts visible to the user (RLS-filtered).
@@ -2730,7 +2912,8 @@
           if (!m || m.sender_id === me) return;
           const convId = m.conversation_id;
           const currentNav = navRef.current;
-          const isOpen = currentNav.page === 'messages' && currentNav.params && currentNav.params.convId === convId;
+          const panelOpen = messagesPanelConvIdRef.current === convId;
+          const isOpen = (currentNav.page === 'messages' && currentNav.params && currentNav.params.convId === convId) || panelOpen;
           setConversations((prev) => {
             if (!prev.some((c) => c.id === convId)) return prev;
             return prev.map((c) => {
@@ -2842,11 +3025,17 @@
           ]);
           if (!active) return;
           if (ev.error) console.warn('[owner events] read failed', ev.error);
-          else setEvents((prev) => DATA.mergeRowsById(prev, (ev.data || []).map(adaptEvent)));
+          else {
+            const adapted = (ev.data || []).map(adaptEvent);
+            const withGal = await loadListingGalleries(sb, 'event', adapted);
+            setEvents((prev) => DATA.mergeRowsById(prev, withGal));
+          }
           if (pl.error) console.warn('[owner places] read failed', pl.error);
           else {
-            setPlaces((prev) => DATA.mergeRowsById(prev, (pl.data || []).map((r) =>
-              adaptPlace({ ...r, category: r.categories ? r.categories.slug : null }))));
+            const adapted = (pl.data || []).map((r) =>
+              adaptPlace({ ...r, category: r.categories ? r.categories.slug : null }));
+            const withGal = await loadListingGalleries(sb, 'place', adapted);
+            setPlaces((prev) => DATA.mergeRowsById(prev, withGal));
           }
           if (!news.error && Array.isArray(news.data)) {
             setNewsPosts((prev) => {
@@ -2923,6 +3112,28 @@
       setRealUser((prev) => (prev ? { ...prev, avatarUrl: url } : prev));
     }, []);
 
+    // Reflect a freshly-uploaded personal cover (Me click-to-change / Settings).
+    // /api/cover already persisted cover_photo_urls[0]. Also mirror onto the
+    // active Contributor listing when this person IS that listing (same row).
+    const updateCover = useCallback((url) => {
+      if (!url) return;
+      setRealUser((prev) => (prev ? { ...prev, coverUrl: url } : prev));
+      setMyContributor((prev) => {
+        if (!prev || !realUser || prev.id !== realUser.id) return prev;
+        const photos = Array.isArray(prev.coverPhotos) ? prev.coverPhotos.slice() : [];
+        if (photos.length) photos[0] = { ...(photos[0] || {}), url };
+        else photos.push({ url, caption: null });
+        return { ...prev, coverPhoto: url, coverPhotos: photos };
+      });
+      setContributors((prev) => prev.map((c) => {
+        if (!realUser || c.id !== realUser.id) return c;
+        const photos = Array.isArray(c.coverPhotos) ? c.coverPhotos.slice() : [];
+        if (photos.length) photos[0] = { ...(photos[0] || {}), url };
+        else photos.push({ url, caption: null });
+        return { ...c, coverPhoto: url, coverPhotos: photos };
+      }));
+    }, [realUser]);
+
     // ── Settings write paths ──────────────────────────────────────────
     //  Own-row profiles updates go straight through the RLS client (the
     //  addendum's pattern for simple user-scoped writes).
@@ -2936,13 +3147,40 @@
           // never be saved by accident.
           const patch = { bio: fields.bio };
           if (fields.name) patch.full_name = fields.name;
+          // Handle claim (mig 107 / Slice A step 3): lowercase a-z0-9_, 3–30.
+          // Blank clears; invalid shape is refused client-side before the write.
+          if (Object.prototype.hasOwnProperty.call(fields, 'handle')) {
+            const raw = (fields.handle || '').trim().toLowerCase().replace(/^@/, '');
+            if (!raw) {
+              patch.handle = null;
+            } else if (!(window.CC_ROUTES && window.CC_ROUTES.isHandle && window.CC_ROUTES.isHandle(raw))) {
+              toast('Handles use 3–30 lowercase letters, numbers, or underscores.', 'red');
+              finish(false);
+              return;
+            } else {
+              patch.handle = raw;
+            }
+          }
           const { error } = await window.CC_SUPABASE
             .from('profiles')
             .update(patch)
             .eq('id', realUser.id);
-          if (error) throw error;
+          if (error) {
+            if (error.code === '23505' || /handle|unique|duplicate/i.test(error.message || '')) {
+              toast('That @handle is already taken.', 'red');
+              finish(false);
+              return;
+            }
+            throw error;
+          }
           setRealUser((prev) => (prev ? { ...prev, ...(fields.name ? { name: fields.name, nameIsFallback: false } : {}) } : prev));
-          setMyProfileMeta((prev) => ({ ...(prev || {}), bio: fields.bio }));
+          setMyProfileMeta((prev) => ({
+            ...(prev || {}),
+            bio: fields.bio,
+            ...(Object.prototype.hasOwnProperty.call(fields, 'handle')
+              ? { handle: patch.handle || '' }
+              : {}),
+          }));
           toast('Profile saved', 'green');
           finish(true);
         } catch (e) { toast('Could not save your profile — please try again.', 'red'); finish(false); }
@@ -3240,14 +3478,14 @@
       assistMode, assistLoginAs, exitAssist,
       myApplication, myContributor, contributorDash,
       contributorStatus, setContributorStatus, updateMyApplication,
-      connected, considering, followedOrgs, followedPlaces, savedContributors, savedPlaces,
+      connected, considering, followedOrgs, followedPlaces, citizenFriends, savedContributors, savedPlaces,
       realUser,
       isAdmin: role === 'admin', isContributor: role === 'contributor', isCitizen: role === 'citizen',
       // A citizen whose Contributor application is waiting for an admin (D-12): their Dashboard is the "being reviewed" page.
       isPendingApplicant: role === 'citizen' && contributorStatus === 'pending',
       unreadNotifs, unreadMsgs, toasts, toast,
       pendingListing, clearPendingListing, snoozePendingListing, askAboutListing,
-      createKind, createEditing, createPreset, openCreate, closeCreate, updateAvatar,
+      createKind, createEditing, createPreset, openCreate, closeCreate, updateAvatar, updateCover,
       updateEvent, setEventStatus, updatePlace, setPlaceStatus,
       updateContributorProfile, addCoverPhoto, deleteCoverPhoto, updateCoverPhotoCaption,
       newsPosts, createNewsPost, updateNewsPost, deleteNewsPost,
@@ -3255,6 +3493,7 @@
       creationStyle, setCreationStyle, bubbleStyle, setBubbleStyle,
       submitApplication, reviewApplication, completeOnboarding, syncListingVisibility,
       createEvent, createPlace, sendBroadcast, sendMessage, openConversation, startConversationWith,
+      messagesPanelOpen, messagesPanelConvId, openMessagesPanel, closeMessagesPanel, toggleMessagesPanel,
       acceptRequest, rejectRequest, muteConversation, unmuteConversation, blockUser,
       toggleConnect, toggleConsider, toggleFollow, togglePlaceFollow, toggleSave, dismissBubble, markNotifsRead, readNotification,
       trackImpression,

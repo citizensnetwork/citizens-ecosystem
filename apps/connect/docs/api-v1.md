@@ -240,6 +240,7 @@ curl "https://citizens-connect.app/api/v1/events?category=worship&lat=-25.7479&l
       "location": "Pretoria CBD",
       "category": "worship",
       "image_url": "https://…",
+      "gallery_urls": [],
       "latitude": -25.7479,
       "longitude": 28.2293,
       "created_by": "…uuid…",
@@ -250,6 +251,8 @@ curl "https://citizens-connect.app/api/v1/events?category=worship&lat=-25.7479&l
   "meta": { "count": 17, "limit": 50, "offset": 0 }
 }
 ```
+
+`gallery_urls` is additive (Slice C): ordered https URLs from `event_photos`, max 8. Empty when none.
 
 ---
 
@@ -313,6 +316,7 @@ second round-trip. `category` is `null` for places using a free-text
       "address": "Pretoria CBD",
       "custom_category": null,
       "image_url": "https://…",
+      "gallery_urls": [],
       "phone": "…",
       "website": "https://…",
       "open_hours": "Mon–Fri 08:00–17:00",
@@ -336,6 +340,8 @@ second round-trip. `category` is `null` for places using a free-text
   ],
   "meta": { "count": 40, "limit": 50, "offset": 0 }
 }
+
+`gallery_urls` is additive (Slice C): ordered https URLs from `place_media`, max 8. Empty when none.
 ```
 
 Social fields accept **either a handle or a URL** (migration 172 gave places

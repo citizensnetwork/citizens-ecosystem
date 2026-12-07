@@ -31,6 +31,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { gateV1 } from "@/lib/v1Gate";
 import { isValidUUID } from "@/lib/validation";
+import { attachGalleryUrls } from "@/lib/listingGallery";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -126,7 +127,7 @@ export async function GET(request: Request) {
 
   // Flatten the embedded category onto the row so the client shape stays
   // flat (category slug + pin styling), then drop the nested object.
-  const rows = ((data ?? []) as unknown as PlaceRow[]).map((r) => {
+  const flattened = ((data ?? []) as unknown as PlaceRow[]).map((r) => {
     const cat = r.categories ?? null;
     const { categories: _drop, ...rest } = r;
     void _drop;
@@ -137,6 +138,7 @@ export async function GET(request: Request) {
       category_color: cat?.color ?? null,
     };
   });
+  const rows = await attachGalleryUrls(supabase, flattened, "place");
 
   return NextResponse.json(
     {

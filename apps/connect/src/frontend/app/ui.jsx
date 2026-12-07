@@ -282,7 +282,8 @@
     'https://images.unsplash.com/photo-1543269865-cbf427effbad?w=800&h=500&fit=crop',
   ];
   //  `scope` routes the device upload to the right backend path / Storage bucket:
-  //  'avatar' (also persists profiles.avatar_url) · 'event-cover' · 'place-cover'.
+  //  'avatar' (persists profiles.avatar_url) · 'cover' (persists cover_photo_urls[0])
+  //  · 'event-cover' · 'place-cover' · 'contributor-cover'.
   function MediaPicker({ value, onChange, aspect = '16/9', label = 'cover photo', scope = 'event-cover' }) {
     const [open, setOpen] = useState(false);
     const [uploading, setUploading] = useState(false);

@@ -3,9 +3,18 @@ import { NextRequest } from "next/server";
 import { createMockSupabaseClient } from "../../../helpers/supabase-mock";
 
 const mockClient = createMockSupabaseClient();
+const mockAdminInsert = vi.fn().mockResolvedValue({ data: null, error: null });
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue(mockClient),
+}));
+
+vi.mock("@/lib/supabase/admin", () => ({
+  createAdminClient: () => ({
+    from: () => ({
+      insert: (...args: unknown[]) => mockAdminInsert(...args),
+    }),
+  }),
 }));
 
 const { GET, POST } = await import("@/app/api/conversations/[id]/messages/route");
@@ -222,12 +231,24 @@ describe("POST /api/conversations/[id]/messages", () => {
       },
       error: null,
     });
+    // DM notify: other participant + sender profile (fire-and-forget; may not await)
+    mockClient._chain._result = {
+      data: [{ user_id: "c2eebc99-9c0b-4ef8-bb6d-6bb9bd380a33", muted_at: null }],
+      error: null,
+      count: 1,
+    };
+    mockClient._chain.maybeSingle.mockResolvedValue({
+      data: { full_name: "Grace Walker" },
+      error: null,
+    });
 
     const response = await POST(makePostRequest(CONV_ID, { body: "Hello" }), makeParams(CONV_ID));
     expect(response.status).toBe(201);
     const json = await response.json();
     expect(json.message).toBeDefined();
     expect(json.message.body).toBe("Hello");
+    await new Promise((r) => setTimeout(r, 0));
+    expect(mockAdminInsert).toHaveBeenCalled();
   });
 
   it("returns 500 on insert error", async () => {
