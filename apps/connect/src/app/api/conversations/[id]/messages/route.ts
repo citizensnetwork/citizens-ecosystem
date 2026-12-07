@@ -40,11 +40,12 @@ async function notifyRecipientOfDm(opts: {
     const name = rawName.split(/\s+/)[0] || "Someone";
     const preview = body.length > 120 ? `${body.slice(0, 117)}…` : body;
 
+    const title = type === "dm_received" ? `${name} sent you a message` : `${name} replied`;
     const admin = createAdminClient();
     const { error: notifErr } = await admin.from("notifications").insert({
       user_id: other.user_id,
       type,
-      title: type === "dm_received" ? `${name} sent you a message` : `${name} replied`,
+      title,
       body: preview,
       data: {
         conversation_id: conversationId,
@@ -52,6 +53,22 @@ async function notifyRecipientOfDm(opts: {
       },
     });
     if (notifErr) console.error("[API messages POST] dm notify insert", notifErr);
+
+    // Push delivery (optional FCM): fire-and-forget; never blocks the send.
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    if (supabaseUrl) {
+      fetch(`${supabaseUrl}/functions/v1/notify-dm`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          user_id: other.user_id,
+          title,
+          body: preview,
+          type,
+          conversation_id: conversationId,
+        }),
+      }).catch((err) => console.error("[API messages POST] notify-dm fire-and-forget", err));
+    }
   } catch (err) {
     console.error("[API messages POST] dm notify", err);
   }

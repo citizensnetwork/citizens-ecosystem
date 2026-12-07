@@ -102,3 +102,4 @@
 | 2. Follow request / pending | **Locked for Slice A:** no friend-request table; mutual follow is enough. Revisit later if needed. | 2026-12-05 (founder locked recommended package) |
 | 11. Find friends | **Locked:** discovery via opt-in People attending + @handle (Slice A); no contacts import. | 2026-12-05 (founder locked recommended package) |
 | 13. Profile privacy | **Locked:** `discoverable` opt-in (DB default false); public `/u/<handle>` (display `@handle`); no map people pins in Slice A. | 2026-12-05 (founder locked recommended package) |
+| Friends list under mig 189 | Me → Friends fills from `list_my_friends` (mig 206 SECDEF); approved Contributors stay under "Contributors you follow". | 2026-12-07 (session; decision-free under Q2 lock) |

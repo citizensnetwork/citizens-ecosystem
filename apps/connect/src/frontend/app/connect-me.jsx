@@ -592,15 +592,23 @@
     const following = contributors.filter((c) => followed.has && followed.has(c.id));
     const nearby = contributors.filter((c) => !(followed.has && followed.has(c.id))).slice(0, 8);
     const saved = (app.places || []).filter((p) => app.savedPlaces && app.savedPlaces.has && app.savedPlaces.has(p.id));
-    // Mutual citizen friends land once public profiles / People attending ship;
-    // do not label followed Contributors as "friends".
+    // Mutual citizen friends (list_my_friends). Never label followed Contributors as friends.
+    const friends = Array.isArray(app.citizenFriends) ? app.citizenFriends : [];
+    const friendRows = friends.map((p) => h('div', { key: p.id, className: 'ps-row' },
+      h('i', { style: { backgroundImage: p.profilePhoto ? 'url(' + p.profilePhoto + ')' : undefined, backgroundSize: 'cover', backgroundPosition: 'center' } }),
+      h('span', null,
+        h('b', null, p.name),
+        p.handle ? h('small', null, '@' + p.handle) : null),
+      h('div', { className: 'ps-actions' },
+        p.handle && app.go ? h('button', { type: 'button', onClick: () => app.go('profile', { handle: p.handle }) }, 'Profile') : null,
+        h('button', { type: 'button', className: 'lead', onClick: () => app.startConversationWith && app.startConversationWith(p.name, p.profilePhoto, false, p.id) }, 'Message'))));
     const block = (title, rows, empty) => h('section', { className: 'ps-section' },
       h('h2', null, title),
       rows.length ? h('div', { className: 'ps-list cn-glass' }, rows) : h('p', { className: 'ps-note' }, empty));
     return h('div', { className: 'ps-friends' },
       block(
         'People you walk with',
-        [],
+        friendRows,
         'Mutual friends appear here when you and another citizen both follow each other. Discover people through events you both join.',
       ),
       block('Contributors you follow', following.map((p) => personRow(p, true, app)), 'You are not following a Contributor yet.'),

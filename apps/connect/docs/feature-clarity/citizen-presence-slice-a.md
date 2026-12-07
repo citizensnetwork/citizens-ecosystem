@@ -111,15 +111,18 @@ Wire Me hub editor to existing `MediaPicker` `scope:'avatar'` → `POST /api/ava
 - **Slice B** — messaging polish (DM `notifications` row on send; floating
   `MessagesPanelHost`; Message CTAs + sidebar open the panel; `/messages` deep link kept)
 
-### Still queued (after B + C)
+### Still queued (after B + C + decision-free follow-ups)
 
 1. Profile video
 2. Citizen Moments / richer server-backed status (if beyond current Moments)
 3. Books / music / clothing / courses (Wear / Learn — not Connect entity types)
-4. Friend-request table (two-concepts friend model deferred this)
+4. Friend-request table — **skipped**: contradicts two-concepts lock (mutual follow only)
 5. Map pins for people
-6. Push/FCM delivery for DMs (in-app notify is Slice B; device push is later)
-7. Contributor unified inbox filters (DMs + volunteers + system — messaging-followup)
+6. ~~Push/FCM delivery for DMs~~ → **shipped** in #427 (`notify-dm` + CapPush → `/api/push-token`)
+7. Contributor unified inbox filters — **deferred**: messaging-followup Q4–Q6 still open
+
+Also shipped with #427 (decision-free substitute for 4): Me → Friends fills from
+`list_my_friends` (mig 206) under follows own-rows RLS.
 
 ---
 

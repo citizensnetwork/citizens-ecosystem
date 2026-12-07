@@ -742,6 +742,8 @@
     const [connected, setConnected] = useState(() => new Set(['e1', 'e4']));
     const [considering, setConsidering] = useState(() => new Set(['e3', 'e6']));
     const [followedOrgs, setFollowedOrgs] = useState(() => new Set());
+    // Slice A friends truth: mutual citizen friends (list_my_friends RPC).
+    const [citizenFriends, setCitizenFriends] = useState(() => []);
     const [followedPlaces, setFollowedPlaces] = useState(() => new Set());
     // P2-04 Save: a PRIVATE bookmark (public.saved_items, migration 183), read and written with the signed-in client under
     // RLS (saved-lib.jsx). Nothing here is ever counted or shown to the listing.
@@ -2542,7 +2544,10 @@
     //  whatever state we have rather than blanking the UI.
     useEffect(() => {
       const sb = window.CC_SUPABASE;
-      if (!sb || !realUser) return;
+      if (!sb || !realUser) {
+        setCitizenFriends([]);
+        return undefined;
+      }
       let active = true;
       (async () => {
         try {
@@ -2559,9 +2564,51 @@
           }
           if (followRes.data) setFollowedOrgs(new Set(followRes.data.map((f) => f.followee_id)));
           if (placeRes.data) setFollowedPlaces(new Set(placeRes.data.map((p) => p.place_id)));
+          // Mutual citizen friends (mig 206). Empty until the RPC exists / signs in.
+          try {
+            const fr = await sb.rpc('list_my_friends', { p_limit: 100 });
+            if (!active) return;
+            if (fr.error || !Array.isArray(fr.data)) { setCitizenFriends([]); return; }
+            setCitizenFriends(fr.data.map((r) => ({
+              id: r.id,
+              name: (typeof r.display_name === 'string' && r.display_name.trim()) ? r.display_name.trim() : 'Citizen',
+              profilePhoto: typeof r.avatar_url === 'string' ? r.avatar_url : '',
+              handle: typeof r.handle === 'string' ? r.handle : '',
+            })).filter((p) => p.id));
+          } catch (e) { if (active) setCitizenFriends([]); }
         } catch (e) { /* seeding is best-effort */ }
       })();
       return () => { active = false; };
+    }, [realUser]);
+
+    // Native push token → /api/push-token (DM + other FCM delivery). No-op on web.
+    useEffect(() => {
+      const Cap = window.CapCore;
+      const Push = window.CapPush;
+      if (!realUser || !Cap || !Push || !Cap.isNativePlatform || !Cap.isNativePlatform()) return undefined;
+      let gone = false;
+      let regHandle = null;
+      (async () => {
+        try {
+          const perm = await Push.requestPermissions();
+          if (gone || !perm || perm.receive !== 'granted') return;
+          regHandle = await Push.addListener('registration', async (token) => {
+            if (gone || !token || !token.value) return;
+            const platform = Cap.getPlatform && Cap.getPlatform() === 'ios' ? 'ios' : 'android';
+            try {
+              await authedFetch('/api/push-token', {
+                method: 'POST',
+                body: JSON.stringify({ token: token.value, platform }),
+              });
+            } catch (e) { /* best-effort */ }
+          });
+          await Push.register();
+        } catch (e) { /* push optional */ }
+      })();
+      return () => {
+        gone = true;
+        try { if (regHandle && regHandle.remove) regHandle.remove(); } catch (e) { /* */ }
+      };
     }, [realUser]);
 
     // ── Seed the person's private saves (P2-04) ───────────────────────
@@ -3398,7 +3445,7 @@
       assistMode, assistLoginAs, exitAssist,
       myApplication, myContributor, contributorDash,
       contributorStatus, setContributorStatus, updateMyApplication,
-      connected, considering, followedOrgs, followedPlaces, savedContributors, savedPlaces,
+      connected, considering, followedOrgs, followedPlaces, citizenFriends, savedContributors, savedPlaces,
       realUser,
       isAdmin: role === 'admin', isContributor: role === 'contributor', isCitizen: role === 'citizen',
       // A citizen whose Contributor application is waiting for an admin (D-12): their Dashboard is the "being reviewed" page.

@@ -210,6 +210,18 @@
     "203_people_attending.sql": {
       "verdict": "citizens-only",
       "reason": "Connect Slice A step 4: people_attending_event SECURITY DEFINER reader for discoverable RSVPers. No engine twin."
+    },
+    "204_people_attending_offset.sql": {
+      "verdict": "citizens-only",
+      "reason": "Connect Slice A polish: p_offset on people_attending_event for See more. No engine twin."
+    },
+    "205_team_editor_listing_media.sql": {
+      "verdict": "citizens-only",
+      "reason": "Connect Slice C: team-editor RLS for event_photos/place_media so editors can sync galleries. No engine twin."
+    },
+    "206_list_my_friends.sql": {
+      "verdict": "citizens-only",
+      "reason": "Connect Friends UI: list_my_friends SECURITY DEFINER reader under follows own-rows RLS. No engine twin."
     }
   }
 }
