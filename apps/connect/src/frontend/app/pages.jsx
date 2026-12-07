@@ -230,7 +230,7 @@
 
   function SettingsPage() {
     const app = window.useApp();
-    const { user, role, go, toast, isCitizen, isPendingApplicant, contributorStatus, signOut, updateAvatar, updateCover, realUser, myProfileMeta, saveProfile, setDiscoverable, saveNotificationPref } = app;
+    const { user, role, go, isCitizen, isPendingApplicant, contributorStatus, signOut, updateAvatar, updateCover, realUser, myProfileMeta, saveProfile, setDiscoverable, saveNotificationPref } = app;
     const { useEffect } = React;
     // An email-code sign-up has no name yet (user.name is only a readable
     // stand-in, never stored): leave the field empty with the stand-in as its
