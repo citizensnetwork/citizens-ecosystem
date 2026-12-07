@@ -461,13 +461,16 @@ test.describe("Back is built from taps only (Chrome's history-manipulation inter
     expect(await pushes(page)).toEqual([]);
 
     await page.keyboard.press("Tab");
-    await expect.poll(async () => (await pushes(page)).length).toBe(1);
-    expect((await pushes(page))[0]).toEqual({ active: true, guard: false, url: `/c/${SLUG}` });
+    await expect.poll(async () => (await pushes(page)).length).toBe(2);
+    expect(await pushes(page)).toEqual([
+      { active: true, guard: false, url: "/" },
+      { active: true, guard: false, url: `/c/${SLUG}` },
+    ]);
 
     // later taps add nothing of their own: it is armed once
     await page.locator('[data-screen="profile"]').getByRole("heading", { name: "Anchor Community Church" }).click();
     await page.keyboard.press("Tab");
-    expect(await pushes(page)).toHaveLength(1);
+    expect(await pushes(page)).toHaveLength(2);
   });
 
   test("a card and a screen opened by real taps push inside the tap, one entry per screen", async ({ page }) => {

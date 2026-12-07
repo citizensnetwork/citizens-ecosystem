@@ -826,6 +826,11 @@
     //  is pressed, which made Back leave Connect altogether (founder, 2026-10-03).
     const histIdx = useRef(0);
     const selfPops = useRef(0); // history.back() calls we made ourselves; popstate ignores them
+    // A shared listing's first tap pushes the map under it without rewriting the
+    // entry that loaded the document. Back from that map steps over the loaded
+    // entry (see onPop). Firefox reloads the page if Back lands on an entry whose
+    // URL was changed with replaceState, which left the map screen unmounted.
+    const listingLifted = useRef(false);
     const navRef = useRef(nav);
     const backGuards = useRef([]);
     const released = useRef(new Set());   // guard entries closed this task, popped together (registerBackGuard)
@@ -3237,6 +3242,14 @@
         histIdx.current = st && typeof st.idx === 'number' ? st.idx : 0;
         if (selfPops.current > 0) { selfPops.current -= 1; return; }
         const goingBack = histIdx.current < from;
+        // The loaded listing entry is still under the map. Stepping onto it would
+        // show the listing again; one more Back leaves Connect, as the second Back
+        // from the map always has.
+        if (goingBack && listingLifted.current && histIdx.current === 0) {
+          listingLifted.current = false;
+          window.history.back();
+          return;
+        }
         const guards = backGuards.current;
         let closed = null;
         if (guards.length && goingBack) {
@@ -3324,10 +3337,11 @@
     //
     //  A shared listing (/e/<id>, /p/<id>, /c/<slug>) is the only entry a fresh tab has, so
     //  Back from it would leave Connect. The map goes UNDER it the first time the visitor
-    //  taps or presses a key, inside that gesture: the arrival entry is replaced by the map
-    //  and the listing pushed again, so Back from a shared link then lands on the map and
-    //  the visitor keeps discovering. A Back before any interaction simply leaves, as it
-    //  does on any web page.
+    //  taps or presses a key, inside that gesture: the map is pushed, then the listing
+    //  again, and the entry that loaded this document keeps its own URL. Rewriting that
+    //  entry's URL with replaceState makes Firefox load a blank page on Back (the map
+    //  never mounts). Back from the map steps over the loaded entry, so the second Back
+    //  still leaves Connect. A Back before any interaction simply leaves, as on any web page.
     useEffect(() => {
       const b = boot.current;
       let disarm = () => {};
@@ -3348,9 +3362,10 @@
               // nothing (an unknown /c/<slug> falls back to the map: no listing to put it under).
               if (histIdx.current !== 0 || !cur || cur.idx !== 0 || !ROUTES.isEntityRoute(navRef.current)) return;
               const listing = window.location.pathname + window.location.search + window.location.hash;
-              window.history.replaceState({ cc: 1, idx: 0, nav: HOME_NAV }, '', appUrl('/'));
-              window.history.pushState({ cc: 1, idx: 1, nav: plainNav(navRef.current) }, '', listing);
-              histIdx.current = 1;
+              window.history.pushState({ cc: 1, idx: 1, nav: HOME_NAV }, '', appUrl('/'));
+              window.history.pushState({ cc: 1, idx: 2, nav: plainNav(navRef.current) }, '', listing);
+              histIdx.current = 2;
+              listingLifted.current = true;
             } catch (e) { /* the listing simply stays the first entry */ }
           };
           disarm = () => {

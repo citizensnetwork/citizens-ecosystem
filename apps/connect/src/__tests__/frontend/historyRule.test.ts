@@ -37,8 +37,8 @@ function between(startMarker: string, endMarker: string): [number, number] {
 describe("history entries are only ever pushed inside a tap", () => {
   const pushes = [...src.matchAll(/history\.pushState\(/g)].map((m) => m.index as number);
 
-  it("has exactly three pushState calls: go(), an overlay's guard, and the first-tap map entry under a shared listing", () => {
-    expect(pushes).toHaveLength(3);
+  it("has exactly four pushState calls: go(), an overlay's guard, and the map plus the listing under a shared link", () => {
+    expect(pushes).toHaveLength(4);
     const allowed = [
       callbackBody("writeHistory"),
       callbackBody("registerBackGuard"),
