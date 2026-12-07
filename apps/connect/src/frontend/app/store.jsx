@@ -2569,9 +2569,10 @@
             const fr = await sb.rpc('list_my_friends', { p_limit: 100 });
             if (!active) return;
             if (fr.error || !Array.isArray(fr.data)) { setCitizenFriends([]); return; }
+            const fallbackName = (W && W.term) ? W.term('user', 'One') : 'Someone';
             setCitizenFriends(fr.data.map((r) => ({
               id: r.id,
-              name: (typeof r.display_name === 'string' && r.display_name.trim()) ? r.display_name.trim() : 'Citizen',
+              name: (typeof r.display_name === 'string' && r.display_name.trim()) ? r.display_name.trim() : fallbackName,
               profilePhoto: typeof r.avatar_url === 'string' ? r.avatar_url : '',
               handle: typeof r.handle === 'string' ? r.handle : '',
             })).filter((p) => p.id));
