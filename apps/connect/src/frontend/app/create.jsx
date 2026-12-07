@@ -11,7 +11,7 @@
   const h = React.createElement;
   const F = React.Fragment;
   const { useState } = React;
-  const { cx, Field, Input, Textarea, Button, Toggle, MediaPicker, Stepper, Overlay } = window.UI;
+  const { cx, Field, Input, Textarea, Button, Toggle, Segmented, MediaPicker, Stepper, Overlay } = window.UI;
   const Icon = window.Icon;
 
   // ONE platform table (window.DATA.SOCIAL_PLATFORMS) — this used to be a
@@ -73,6 +73,8 @@
         location: editing.location || '', address: '',
         coverPhoto: editing.coverPhoto || '', gallery: editing.gallery || [],
         socials: editing.socials || {}, volunteeringEnabled: !!editing.volunteeringEnabled,
+        attendeesVisible: ['public', 'authenticated', 'count_only'].includes(editing.attendeesVisible)
+          ? editing.attendeesVisible : 'authenticated',
         letsStarter: (window.LETS && window.LETS.starterById(editing.letsStarter)) ? editing.letsStarter : '',
         upcomingDates: [], launchBroadcast: '',
       };
@@ -84,7 +86,7 @@
         socials: editing.socials || {}, volunteeringEnabled: !!editing.volunteeringEnabled,
       };
       return isEvent
-        ? { title: '', category: presetStarter ? presetStarter.category : '', description: '', date: '', time: '', endTime: '', location: '', address: '', lat: null, lng: null, needsConfirm: false, coverPhoto: '', gallery: [], socials: {}, volunteeringEnabled: false, letsStarter: presetStarter ? presetStarter.id : '', upcomingDates: [], launchBroadcast: '' }
+        ? { title: '', category: presetStarter ? presetStarter.category : '', description: '', date: '', time: '', endTime: '', location: '', address: '', lat: null, lng: null, needsConfirm: false, coverPhoto: '', gallery: [], socials: {}, volunteeringEnabled: false, attendeesVisible: 'authenticated', letsStarter: presetStarter ? presetStarter.id : '', upcomingDates: [], launchBroadcast: '' }
         : { name: '', category: '', description: '', address: '', lat: null, lng: null, needsConfirm: false, openHours: '', coverPhoto: '', gallery: [], socials: {}, volunteeringEnabled: false };
     });
     // The picker reports the pin and whether it is settled. Its reverse-geocoded address is not used: the owner's own
@@ -178,9 +180,28 @@
 
     // DEFER TO V2: volunteering toggle + launch broadcast. This whole
     // `Options` step (and its section entry below) drops from the v1 wizard.
+    const attendeesHints = {
+      public: 'Anyone can see names of citizens who opted in.',
+      authenticated: 'Only signed-in citizens see the names.',
+      count_only: 'Hide names — People attending stays empty (count-only).',
+    };
     const Options = h(F, null,
       h('div', { className: 'p-3.5 rounded-xl bg-white/60 border border-border' },
         h(Toggle, { checked: f.volunteeringEnabled, onChange: (v) => up('volunteeringEnabled', v), label: 'Enable volunteer applications', desc: 'Let citizens apply to serve at this ' + (isEvent ? 'event' : 'place') + '.' })),
+      isEvent && h(Field, {
+        label: 'People attending visibility',
+        hint: attendeesHints[f.attendeesVisible] || attendeesHints.authenticated,
+      },
+        h(Segmented, {
+          size: 'sm',
+          value: f.attendeesVisible || 'authenticated',
+          onChange: (v) => up('attendeesVisible', v),
+          options: [
+            { value: 'public', label: 'Public' },
+            { value: 'authenticated', label: 'Signed in' },
+            { value: 'count_only', label: 'Names hidden' },
+          ],
+        })),
       isEvent && h(Field, { label: 'Schedule a launch broadcast', hint: 'Optional — sends a speech bubble to the map & notifies followers the moment you publish.' },
         h(Textarea, { value: f.launchBroadcast, rows: 2, onChange: (e) => up('launchBroadcast', e.target.value), placeholder: '🎉 We just launched — come join us!' })),
       h('div', { className: 'flex items-start gap-2 p-3 rounded-xl bg-accent/60 text-gold-dark' },

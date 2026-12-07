@@ -74,6 +74,10 @@ Wire Me hub editor to existing `MediaPicker` `scope:'avatar'` → `POST /api/ava
 - **Shipped:** migration `203_people_attending.sql` → `people_attending_event(uuid)`;
   UI `PeopleAttending` on event profile + map sheet; probe
   `docs/audit/probes/203_people_attending.probe.sql`.
+- **Optional polish (2026-12-07):** migration `204_people_attending_offset.sql` adds
+  `p_offset` (default 0) for paginated "See more"; organiser create/edit exposes
+  `attendees_visible` (`public` | `authenticated` | `count_only`). Probe
+  `docs/audit/probes/204_people_attending_offset.probe.sql`.
 
 ### 5. Friends list truth (no migration)
 - Me → Friends: mutual citizen friends in one section; Followed Contributors in another —
@@ -93,10 +97,20 @@ Wire Me hub editor to existing `MediaPicker` `scope:'avatar'` → `POST /api/ava
 - Profile video
 - Citizen Moments / server-backed status
 - DM notification writes on send / floating message panel
-- Event/Place gallery persist + carousel parity (candidate Slice C)
+- Event/Place gallery persist + carousel parity (**next recommended: Slice C**)
 - Books / music / clothing / courses search or onboard in Connect
 - Friend-request table
 - Map pins for people
+
+### Next slice (recommended)
+
+**Slice C — Event/Place gallery parity.** Create/edit already collect gallery tiles
+(stock + picker) but `createEvent` / `createPlace` / `adaptEvent` / `adaptPlace` never
+persist or load them (`gallery: []`). Wire media scopes (`event-gallery` /
+`place-gallery`) through to the listing + map sheet carousels so Event/Place match
+Contributor. No friend-request table; no map people pins; profile video still later.
+Messaging polish (DM notification writes / floating panel) can run as a parallel
+Slice B if the founder prefers communication completion before media.
 
 ---
 
@@ -118,3 +132,4 @@ new product island.
 - [ ] Merge product PR #427 (Slice A steps 1–6)
 - [x] Step 3 `@handle` profile (`/u/<handle>` + claim + API) — in #427
 - [x] Step 4 People attending — migration 203 applied 2026-12-05; UI in #427
+- [x] Optional polish — pagination offset (204) + organiser `attendees_visible` editor in #427

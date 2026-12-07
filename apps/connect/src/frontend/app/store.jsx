@@ -254,6 +254,8 @@
       isLive: !!(validDt && validEnd && validDt <= now && now <= validEnd),
       isBusy: false, connectCount: 0, considerCount: 0,
       volunteeringEnabled: !!r.volunteer_openings,
+      attendeesVisible: ['public', 'authenticated', 'count_only'].includes(r.attendees_visible)
+        ? r.attendees_visible : 'authenticated',
       coverPhoto: r.image_url || '',
       gallery: [], broadcast: null, website: r.website_url || '',
       // One table, one mapping — window.DATA.SOCIAL_COLUMNS. This used to be
@@ -1256,6 +1258,8 @@
           organizerName: activeContributor.name, organizerId: activeContributorId,
           isLive: false, isBusy: false, connectCount: 0, considerCount: 0,
           volunteeringEnabled: !!form.volunteeringEnabled,
+          attendeesVisible: ['public', 'authenticated', 'count_only'].includes(form.attendeesVisible)
+            ? form.attendeesVisible : 'authenticated',
           coverPhoto: form.coverPhoto || '',
           gallery: form.gallery || [], broadcast: null, website: form.website || activeContributor.website,
           socials: form.socials || {}, upcomingDates: form.upcomingDates || [], tags: form.tags || [],
@@ -1290,6 +1294,8 @@
             created_by: listingRole === 'editor' ? activeContributorId : realUser.id,
             image_url: form.coverPhoto || null,
             volunteer_openings: !!form.volunteeringEnabled,
+            attendees_visible: ['public', 'authenticated', 'count_only'].includes(form.attendeesVisible)
+              ? form.attendeesVisible : 'authenticated',
             latitude: geo ? geo.lat : null,
             longitude: geo ? geo.lng : null,
             ...window.DATA.socialsToRow(socials, 'event'),
@@ -1328,6 +1334,9 @@
           ...e, title: form.title, category: form.category, description: form.description,
           date: form.date, time: form.time, endTime: form.endTime, location: form.location, address: form.address,
           coverPhoto: form.coverPhoto || e.coverPhoto, socials: form.socials || {},
+          volunteeringEnabled: !!form.volunteeringEnabled,
+          attendeesVisible: ['public', 'authenticated', 'count_only'].includes(form.attendeesVisible)
+            ? form.attendeesVisible : 'authenticated',
         } : e)));
         toast('Event updated.', 'green');
         finish(true);
@@ -1358,6 +1367,8 @@
             location: newLocation,
             image_url: form.coverPhoto || null,
             volunteer_openings: !!form.volunteeringEnabled,
+            attendees_visible: ['public', 'authenticated', 'count_only'].includes(form.attendeesVisible)
+              ? form.attendeesVisible : 'authenticated',
             ...window.DATA.socialsToRow(socials, 'event'),
           };
           if (picker ? pinChanged : locationChanged) { row.latitude = geo ? geo.lat : null; row.longitude = geo ? geo.lng : null; }
