@@ -398,11 +398,12 @@
     return /online|zoom|livestream|live stream|meet\.google|teams\.microsoft/i.test(bits.filter(Boolean).join(' '));
   }
 
-  /** Light NE-arrow over the photo: a second tap opens details (founder, 2026-11-22). */
-  function DetailsCue() {
+  /** Gold-outline Details pill on the peek card: a second tap raises (founder mockup, 2026-12-08). */
+  function DetailsCue(props) {
     const Icon = window.Icon;
+    const label = (props && props.label) || '';
     return h('span', { 'data-mv2': 'xcard-cue', 'aria-hidden': 'true' },
-      Icon ? h(Icon, { name: 'ArrowUpRight', size: 16 }) : null);
+      label || (Icon ? h(Icon, { name: 'ArrowUpRight', size: 16 }) : null));
   }
 
   /**
@@ -447,7 +448,9 @@
       h('span', { 'data-mv2': 'xcard-img' },
         cover ? h('img', { src: cover, alt: '' }) : (Icon ? h(Icon, { name: glyph, size: 22 }) : null),
         m.isLive ? h('span', { 'data-mv2': 'xcard-live' }, h('i', { 'aria-hidden': 'true' }), 'Live') : null,
-        props.selected && props.detailsCue ? h(DetailsCue) : null,
+        props.selected && props.detailsCue
+          ? h(DetailsCue, { label: props.cueLabel === 'Open details' ? 'Details' : (props.cueLabel || 'Details') })
+          : null,
         props.selected && props.badge ? h('span', { 'data-mv2': 'xcard-badge' }, props.badge) : null,
         props.selected && props.detailsCue && props.cueLabel
           ? h('span', { 'data-mv2': 'sr' }, props.cueLabel) : null),
@@ -1646,6 +1649,24 @@
             onOpen: tap,
           }))),
           n > 1 ? iconBtn({ 'data-mv2': 'xarrow', 'data-dir': 'next', 'aria-label': P.next, onClick: () => step(1) }, 'ChevronRight') : null),
+        /* Opening-hours peek under the card (mockup): hint of what’s below; tap raises. */
+        !raised && current && current.type === 'place' && (() => {
+          const rec = byKey.get(current.type + ':' + current.id) || {};
+          const hours = (rec.openHours || current.openHours || '').trim();
+          if (!hours) return null;
+          return h('button', {
+            type: 'button', 'data-mv2': 'pinpeek-hours',
+            'aria-label': (P.detailsCue || 'Open details'),
+            onClick: (e) => {
+              e.stopPropagation();
+              if (swallow.current) return;
+              if (props.onRaise) props.onRaise();
+            },
+          },
+            Icon ? h(Icon, { name: 'Clock', size: 14 }) : null,
+            h('span', null, 'Opening hours'),
+            Icon ? h(Icon, { name: 'ChevronRight', size: 14 }) : h('span', null, '›'));
+        })(),
         raised && current && props.details ? h('div', {
           'data-mv2': 'pinpeek-details', role: 'region', 'aria-label': P.details ? P.details(current.title || '') : '',
         }, props.details(current)) : null));

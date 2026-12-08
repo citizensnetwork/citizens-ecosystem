@@ -207,8 +207,12 @@
   --pp-card-w: 180px;                       /* preview card width in the pin carousel */
   --pp-card-img: 136px;                     /* preview photo height */
   --pp-card-body: 118px;                    /* title, category, gold meta, foot */
-  --pp-peek: calc(var(--hit) + var(--space-3) + var(--pp-card-img) + var(--pp-card-body) + var(--space-4) + env(safe-area-inset-bottom, 0px));
-  --xp-sheet: rgba(247, 246, 241, 0.34);    /* frosted pull-up (glassmorphism ref: soft blur, high see-through) */
+  --pp-glass-w: 340px;                      /* lowered pinpeek: floating glass card width */
+  --pp-glass-img: 72px;                     /* lowered: thumb beside the copy (keeps tile photo) */
+  --pp-hours-h: 36px;                       /* opening-hours peek under the card */
+  --pp-peek: calc(var(--hit) + var(--space-3) + var(--pp-card-img) + var(--pp-card-body) + var(--pp-hours-h) + var(--space-4) + env(safe-area-inset-bottom, 0px));
+  --xp-sheet: transparent;                  /* Explore: map is the panel (feathered blur, no filled sheet) */
+  --map-feather-blur: 20px;                 /* map softens under Explore / lowered peek content */
   --xp-tile: rgba(236, 238, 240, 0.72);     /* frosted grey glass: tiles and tabs, including the selected one */
   --xp-tile-line: rgba(39, 42, 37, 0.1);
   --xp-tile-on: rgba(255, 255, 255, 0.94);  /* the selected tab: a more opaque grey plate, ink text, no gold */
@@ -253,9 +257,10 @@
   --xs-edge-w: 44px;                        /* hit strip (keeps 44px tap); visual mountain is half width */
   --xs-edge-pill-w: 20px;                   /* mountain body width (half of prior 40px) */
   --xs-edge-fade-w: 28px;                   /* mountain + fade into the map (fade starts at mountain edge) */
-  --xs-edge-pill-h: 96px;                   /* elongated mountain height */
+  --xs-edge-pill-h: 72px;                   /* compact mountain (mockup semicircle height) */
   --xs-edge-blur: 16px;                     /* cream/charcoal frosted blur over the map */
-  --xs-edge-arrow-inset: 1px;               /* arrows sit flush to the screen edge */
+  --xs-edge-arrow-inset: 2px;               /* arrows sit near the screen edge (keep current chevron SVGs) */
+  --xs-edge-shade: color-mix(in srgb, var(--theme-base) 55%, transparent); /* soft shade under the arrow */
   --phone-fade-blur: 18px;                  /* bottom cream/charcoal fade under the nav pill */
   --xs-swipe: 52px;                         /* the swipe that pulls Explore in */
   --xs-dot: 8px;                            /* the ring before a kind label */
@@ -312,7 +317,7 @@
   --explore-bg: rgba(26, 23, 20, 0.96);
   --nav-dim: rgba(0, 0, 0, 0.32);
   --accent-soft: rgba(242, 189, 34, 0.3);
-  --xp-sheet: rgba(27, 28, 24, 0.36);
+  --xp-sheet: transparent;
   --xp-tile: rgba(60, 63, 68, 0.6);
   --xp-tile-line: rgba(247, 246, 241, 0.14);
   --xp-tile-on: rgba(90, 93, 98, 0.92);
@@ -320,7 +325,7 @@
   --xp-muted: #a9a89c;
   --theme-base: #1b1c18;                    /* charcoal */
   --theme-line: rgba(247, 246, 241, 0.28);  /* thin frosted rim on dark glass */
-  --glass-card: rgba(27, 28, 24, 0.32);
+  --glass-card: rgba(27, 28, 24, 0.42);
   --float-bg: rgba(27, 28, 24, 0.34);
   --float-solid: rgba(34, 31, 27, 0.58);
   --float-line: rgba(247, 246, 241, 0.14);
@@ -328,6 +333,7 @@
   --float-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
   --wash: 22%;
   --veil-rgb: 12 11 10;
+  --xs-edge-shade: color-mix(in srgb, var(--theme-base) 72%, transparent);
 }
 
 /* ── 3. Reduced motion: every duration collapses, so no transition or
@@ -3742,12 +3748,12 @@ button[data-mv2='quiet-main'] {
   margin: 0;
   padding: 0;
   border: 0;
-  border-top: 1px solid var(--theme-line);
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  background: var(--xp-sheet);
-  -webkit-backdrop-filter: blur(var(--float-blur));
-  backdrop-filter: blur(var(--float-blur));
-  box-shadow: inset 0 1px var(--float-glint), var(--float-shadow);
+  border-radius: 0;
+  /* Map-as-panel (founder mockup 2026-12-08): no rim / filled sheet — feathered map blur only. */
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
   color: var(--text-1);
   font-family: var(--font-body);
   pointer-events: auto;
@@ -3756,6 +3762,29 @@ button[data-mv2='quiet-main'] {
   touch-action: none;
   transform: translateY(calc(100% - var(--xp-vis)));
   transition: transform var(--dur-slow) var(--ease-enter), visibility 0s;
+}
+/* Feather: map softens under the grip + content; children stay crisp above. */
+[data-mv2='explore']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    color-mix(in srgb, var(--theme-base) 12%, transparent) 18%,
+    color-mix(in srgb, var(--theme-base) 42%, transparent) 48%,
+    color-mix(in srgb, var(--theme-base) 72%, transparent) 100%
+  );
+  -webkit-backdrop-filter: blur(var(--map-feather-blur));
+  backdrop-filter: blur(var(--map-feather-blur));
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, black 16%, black 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, black 16%, black 100%);
+}
+[data-mv2='explore'] > * {
+  position: relative;
+  z-index: var(--z-sticky);
 }
 /* Overflow ends the touch-action chain: every child must restate the value (same as the listing sheet). */
 [data-mv2='explore']:not([data-open]) *,
@@ -3803,8 +3832,8 @@ button[data-mv2='quiet-main'] {
   gap: var(--handle-stack-gap);
   min-width: calc(var(--hit) * 1.5);
   min-height: var(--hit);
-  color: var(--text-1);
-  opacity: 0.4;
+  color: var(--accent);
+  opacity: 0.95;
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
@@ -3812,11 +3841,11 @@ button[data-mv2='quiet-main'] {
   width: var(--handle-w);
   height: var(--handle-h);
   border-radius: var(--radius-full);
-  background: currentColor;
-  opacity: 0.7;
+  background: var(--accent);
+  opacity: 0.95;
 }
 [data-mv2='explore'][data-open] [data-mv2='explore-handle'] {
-  opacity: 0.28;
+  opacity: 0.55;
 }
 [data-mv2='drawer-mark'] {
   position: absolute;
@@ -4160,21 +4189,32 @@ button[data-mv2='quiet-main'] {
   top: auto;
   bottom: var(--space-1);
 }
-/* light NE-arrow cue on the photo (second tap for details) */
+/* Details cue: gold-outline pill on the selected peek card (second tap raises). */
 [data-mv2='xcard-cue'] {
   position: absolute;
-  top: var(--space-1);
-  right: var(--space-1);
-  display: flex;
+  top: var(--space-2);
+  right: var(--space-2);
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: var(--space-6);
-  height: var(--space-6);
+  min-width: var(--space-6);
+  min-height: calc(var(--space-5) + var(--space-1));
+  padding: 0 var(--space-3);
+  border: 1px solid var(--accent);
   border-radius: var(--radius-full);
-  background: var(--glass-bg);
-  color: var(--text-1);
-  box-shadow: var(--elev-1);
+  background: color-mix(in srgb, var(--theme-base) 35%, transparent);
+  color: var(--accent-ink);
+  font-family: var(--font-body);
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  font-weight: var(--fw-semibold);
+  box-shadow: none;
   pointer-events: none;
+  white-space: nowrap;
+}
+[data-mv2='pinpeek']:not([data-raised]) [data-mv2='xcard'][data-selected] [data-mv2='xcard-cue'] {
+  top: var(--space-3);
+  right: var(--space-3);
 }
 [data-mv2='xcard-cue-icon'] {
   display: block;
@@ -4916,12 +4956,13 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   height: var(--pp-full);
   margin: 0;
   padding: 0 0 env(safe-area-inset-bottom, 0px);
-  border-top: 1px solid var(--theme-line);
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  background: var(--xp-sheet);
-  -webkit-backdrop-filter: blur(var(--float-blur));
-  backdrop-filter: blur(var(--float-blur));
-  box-shadow: inset 0 1px var(--float-glint), var(--float-shadow);
+  /* Lowered: map stays visible; glass lives on the card. Raised keeps a soft sheet. */
+  border: 0;
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
   color: var(--text-1);
   font-family: var(--font-body);
   overflow: hidden;
@@ -4930,6 +4971,31 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   transform: translateY(calc(100% - var(--pp-peek)));
   transition: transform var(--dur-slow) var(--ease-enter);
   animation: mv2-pp-in var(--dur-base) var(--ease-enter) both;
+}
+/* Soft map feather only behind the lowered carousel (content stays sharp). */
+[data-mv2='pinpeek']:not([data-raised])::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(var(--pp-peek) + var(--space-8));
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    color-mix(in srgb, var(--theme-base) 28%, transparent) 45%,
+    color-mix(in srgb, var(--theme-base) 62%, transparent) 100%
+  );
+  -webkit-backdrop-filter: blur(var(--map-feather-blur));
+  backdrop-filter: blur(var(--map-feather-blur));
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, black 35%, black 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, black 35%, black 100%);
+}
+[data-mv2='pinpeek'] > * {
+  position: relative;
+  z-index: var(--z-sticky);
 }
 @keyframes mv2-pp-in {
   from {
@@ -4941,10 +5007,17 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 }
 [data-mv2='pinpeek'][data-raised] {
   background: color-mix(in srgb, var(--theme-base) 72%, transparent);
+  -webkit-backdrop-filter: blur(var(--float-blur)) saturate(1.1);
+  backdrop-filter: blur(var(--float-blur)) saturate(1.1);
+  border-top: 1px solid var(--theme-line);
+  box-shadow: inset 0 1px var(--float-glint), var(--float-shadow);
   /* Section itself does not scroll — pinpeek-body does (bar stays fixed). */
   overflow: hidden;
   touch-action: auto;
   transform: translateY(0);
+}
+[data-mv2='pinpeek'][data-raised]::before {
+  display: none;
 }
 /* Raised body: the only vertical scroller. Overflow ends the touch-action chain — every child must restate. */
 [data-mv2='pinpeek-body'] {
@@ -5051,7 +5124,7 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   padding: 0;
   border: 0;
   background: transparent;
-  color: var(--text-2);
+  color: var(--accent);
   transform: translateX(-50%);
   cursor: grab;
   touch-action: none;
@@ -5061,6 +5134,8 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 }
 [data-mv2='pinpeek-bar'] [data-mv2='handle-bar'] {
   pointer-events: none;
+  background: var(--accent);
+  opacity: 0.95;
 }
 [data-mv2='pinpeek-bar'] [data-mv2='drawer-mark'] {
   right: calc(var(--hit) + var(--space-2));
@@ -5115,7 +5190,7 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 [data-mv2='xrow'][data-row='peek'] {
   position: relative;
   padding-inline: calc(50% - var(--pp-card-w) / 2);
-  padding-bottom: var(--space-4);
+  padding-bottom: var(--space-2);
   scroll-padding-inline: calc(50% - var(--pp-card-w) / 2);
   touch-action: pan-x;
 }
@@ -5137,6 +5212,81 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 /* category colour ring (not gold) on the chosen preview card */
 [data-mv2='xrow'][data-row='peek'] [data-mv2='xcard'][data-selected] {
   outline-color: var(--cat-c, var(--accent));
+}
+/* Lowered pinpeek: floating glass card — same tile fields, denser composition near the bottom. */
+[data-mv2='pinpeek']:not([data-raised]) [data-mv2='xrow'][data-row='peek'] {
+  padding-inline: calc(50% - min(var(--pp-glass-w), 92vw) / 2);
+  scroll-padding-inline: calc(50% - min(var(--pp-glass-w), 92vw) / 2);
+}
+[data-mv2='pinpeek']:not([data-raised]) [data-mv2='xrow'][data-row='peek'] [data-mv2='xcard'] {
+  width: min(var(--pp-glass-w), 92vw);
+  min-height: 0;
+  flex-direction: row;
+  align-items: stretch;
+  border-radius: var(--radius-card);
+}
+[data-mv2='pinpeek']:not([data-raised]) [data-mv2='xrow'][data-row='peek'] [data-mv2='xcard-img'] {
+  flex: none;
+  width: var(--pp-glass-img);
+  height: auto;
+  min-height: calc(var(--pp-glass-img) + var(--space-6));
+  align-self: stretch;
+  border-radius: var(--radius-inner) 0 0 var(--radius-inner);
+  overflow: hidden;
+}
+[data-mv2='pinpeek']:not([data-raised]) [data-mv2='xrow'][data-row='peek'] [data-mv2='xcard-body'] {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--space-3);
+  gap: var(--space-1);
+  justify-content: center;
+}
+[data-mv2='pinpeek']:not([data-raised]) [data-mv2='xrow'][data-row='peek'] [data-mv2='xcard']:not([data-selected]) {
+  opacity: 0.55;
+  transform: scale(0.92);
+}
+[data-mv2='pinpeek']:not([data-raised]) [data-mv2='xrow-wrap'][data-peek] [data-mv2='xarrow'] {
+  top: auto;
+  bottom: var(--space-2);
+  transform: none;
+  width: var(--space-7);
+  height: var(--space-7);
+  border-color: var(--theme-line);
+  background: color-mix(in srgb, var(--theme-base) 55%, transparent);
+  -webkit-backdrop-filter: blur(var(--glass-card-blur));
+  backdrop-filter: blur(var(--glass-card-blur));
+  color: var(--accent-ink);
+}
+/* Opening-hours peek under the carousel (hint of what’s below; less than a full row). */
+[data-mv2='pinpeek-hours'] {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: min(var(--pp-glass-w), calc(100% - var(--space-8)));
+  max-width: 100%;
+  min-height: var(--pp-hours-h);
+  margin: 0 auto var(--space-2);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-top: 1px solid var(--theme-line);
+  border-radius: 0 0 var(--radius-inner) var(--radius-inner);
+  background: color-mix(in srgb, var(--glass-card) 80%, transparent);
+  -webkit-backdrop-filter: blur(var(--glass-card-blur));
+  backdrop-filter: blur(var(--glass-card-blur));
+  color: var(--text-2);
+  font-family: var(--font-body);
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+}
+[data-mv2='pinpeek-hours'] > span:last-child {
+  margin-left: auto;
+  color: var(--text-2);
+}
+[data-mv2='pinpeek'][data-raised] [data-mv2='pinpeek-hours'] {
+  display: none;
 }
 /* handle already clears the photo; keep a small gap under the bar */
 [data-mv2='pinpeek']:not([data-raised]) [data-mv2='xrow-wrap'][data-peek] {
@@ -6438,6 +6588,40 @@ main[data-mv2='xs-wrap'] {
   color: var(--accent-ink);
   justify-self: end;
 }
+/* Soft shade pooled under the arrow (mockup), so the chevron reads on a light or busy map. */
+[data-mv2='xs-edge'] > span::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 0;
+  width: var(--xs-edge-fade-w);
+  height: calc(var(--xs-edge-pill-h) * 0.85);
+  transform: translateY(-50%);
+  border-radius: var(--radius-full) 0 0 var(--radius-full);
+  background: radial-gradient(
+    ellipse at 85% 50%,
+    var(--xs-edge-shade) 0%,
+    color-mix(in srgb, var(--theme-base) 22%, transparent) 55%,
+    transparent 78%
+  );
+  pointer-events: none;
+  z-index: 0;
+}
+[data-mv2='xs-edge'] > span > * {
+  position: relative;
+  z-index: var(--z-sticky);
+}
+[data-mv2='xs-edge'][data-side='left'] > span::before {
+  right: auto;
+  left: 0;
+  border-radius: 0 var(--radius-full) var(--radius-full) 0;
+  background: radial-gradient(
+    ellipse at 15% 50%,
+    var(--xs-edge-shade) 0%,
+    color-mix(in srgb, var(--theme-base) 22%, transparent) 55%,
+    transparent 78%
+  );
+}
 [data-mv2='xs-edge'][data-side='left'] {
   right: auto;
   left: 0;
@@ -6470,32 +6654,7 @@ main[data-mv2='xs-wrap'] {
   display: none;
 }
 
-/* ── Frosted glass pull-up + peeks (glassmorphism technique from founder ref, 2026-12-08): soft heavy blur,
-   thin rim catch-light, cream/charcoal fill — not the stock JPG (that is illustration only). ── */
-[data-mv2='explore'],
-[data-mv2='pinpeek'] {
-  -webkit-backdrop-filter: blur(var(--float-blur)) saturate(1.15);
-  backdrop-filter: blur(var(--float-blur)) saturate(1.15);
-  border: 1px solid var(--theme-line);
-  border-bottom: 0;
-  border-radius: var(--radius-card) var(--radius-card) 0 0;
-  background:
-    linear-gradient(180deg, color-mix(in srgb, var(--float-glint) 35%, transparent) 0%, transparent 28%),
-    var(--float-bg);
-  box-shadow: inset 0 1px var(--float-glint), var(--float-shadow);
-}
-/* Fine frost grain (CSS noise; no binary asset in the app shell). */
-[data-mv2='explore']::after,
-[data-mv2='pinpeek']::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: var(--radius-card) var(--radius-card) 0 0;
-  pointer-events: none;
-  opacity: 0.08;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
-  mix-blend-mode: soft-light;
-}
+/* Explore = map-as-panel (no filled glass shell). Pinpeek glass lives on the card / raised sheet. */
 [data-mv2='explore'] [data-mv2='drawer-mark'],
 [data-mv2='pinpeek'] [data-mv2='drawer-mark'] {
   display: none;
