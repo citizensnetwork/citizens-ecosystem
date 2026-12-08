@@ -449,7 +449,7 @@
         cover ? h('img', { src: cover, alt: '' }) : (Icon ? h(Icon, { name: glyph, size: 22 }) : null),
         m.isLive ? h('span', { 'data-mv2': 'xcard-live' }, h('i', { 'aria-hidden': 'true' }), 'Live') : null,
         props.selected && props.detailsCue
-          ? h(DetailsCue, { label: props.cueLabel === 'Open details' ? 'Details' : (props.cueLabel || 'Details') })
+          ? h(DetailsCue, { label: props.cueShort || props.cueLabel || '' })
           : null,
         props.selected && props.badge ? h('span', { 'data-mv2': 'xcard-badge' }, props.badge) : null,
         props.selected && props.detailsCue && props.cueLabel
@@ -1646,6 +1646,7 @@
             groupWords: str.groups, distWords: props.distWords || {},
             peek: true, selected: i === index,
             detailsCue: !raised, cueLabel: P.detailsCue || P.detailsBadge || '',
+            cueShort: P.detailsShort || '',
             onOpen: tap,
           }))),
           n > 1 ? iconBtn({ 'data-mv2': 'xarrow', 'data-dir': 'next', 'aria-label': P.next, onClick: () => step(1) }, 'ChevronRight') : null),
@@ -1656,7 +1657,7 @@
           if (!hours) return null;
           return h('button', {
             type: 'button', 'data-mv2': 'pinpeek-hours',
-            'aria-label': (P.detailsCue || 'Open details'),
+            'aria-label': P.detailsCue || P.raise || '',
             onClick: (e) => {
               e.stopPropagation();
               if (swallow.current) return;
@@ -1664,8 +1665,8 @@
             },
           },
             Icon ? h(Icon, { name: 'Clock', size: 14 }) : null,
-            h('span', null, 'Opening hours'),
-            Icon ? h(Icon, { name: 'ChevronRight', size: 14 }) : h('span', null, '›'));
+            h('span', null, P.hoursPeek || ''),
+            Icon ? h(Icon, { name: 'ChevronRight', size: 14 }) : null);
         })(),
         raised && current && props.details ? h('div', {
           'data-mv2': 'pinpeek-details', role: 'region', 'aria-label': P.details ? P.details(current.title || '') : '',
