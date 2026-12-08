@@ -6424,7 +6424,7 @@ main[data-mv2='xs-wrap'] {
 }
 [data-mv2='xs-edge'] > span {
   position: relative;
-  z-index: 1;
+  z-index: var(--z-sticky); /* local lift above the ::before mountain fade */
   display: grid;
   place-items: center;
   width: var(--hit);
