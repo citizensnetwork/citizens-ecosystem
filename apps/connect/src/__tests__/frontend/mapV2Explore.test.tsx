@@ -557,7 +557,7 @@ describe("the stylesheet and the wiring", () => {
       expect(build.indexOf("'map-v2-sheet.jsx'")).toBeLessThan(build.indexOf(`'${f}'`));
       expect(build.indexOf(`'${f}'`)).toBeLessThan(build.indexOf("'home.jsx'"));
     }
-    expect(read("src/frontend/app/map-v2-lib.jsx")).toContain("/assets/map-v2.css?v=20261208d");
+    expect(read("src/frontend/app/map-v2-lib.jsx")).toContain("/assets/map-v2.css?v=20261208e");
     const sheetCss = read("src/frontend/assets/map-v2.css");
     expect(sheetCss).toMatch(/\[data-mv2='explore'\] \{[\s\S]*?touch-action: none;/);
     // Where-to category tiles swipe sideways in focus and in the open preview (founder, 2026-11-23)
@@ -811,10 +811,10 @@ describe("the map home's levels (founder, 2026-11-18): the pin carousel and the 
     unmount();
   });
 
-  it("raised: a third tap on the chosen card dives (close + centre on screen, no zoom)", () => {
+  it("raised: a tap on the chosen card stays on the same panel (no dive / alternate sheet)", () => {
     const { calls, unmount } = carousel({ raised: true });
     fireEvent.click(cardsIn()[0]);
-    expect(calls.onDive).toHaveBeenCalledWith("a");
+    expect(calls.onDive).not.toHaveBeenCalled();
     expect(calls.onRaise).not.toHaveBeenCalled();
     unmount();
   });

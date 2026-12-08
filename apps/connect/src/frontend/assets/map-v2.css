@@ -209,8 +209,11 @@
   --pp-card-body: 118px;                    /* title, category, gold meta, foot */
   --pp-glass-w: 340px;                      /* lowered pinpeek: floating glass card width */
   --pp-glass-img: 72px;                     /* lowered: thumb beside the copy (keeps tile photo) */
-  --pp-hours-h: 36px;                       /* opening-hours peek under the card */
-  --pp-peek: calc(var(--hit) + var(--space-3) + var(--pp-card-img) + var(--pp-card-body) + var(--pp-hours-h) + var(--space-4) + env(safe-area-inset-bottom, 0px));
+  --pp-glass-h: calc(var(--pp-glass-img) + var(--space-7)); /* horizontal glass card height */
+  --pp-hours-h: 32px;                       /* opening-hours peek under the card */
+  --pp-arrow-fade: 48px;                    /* sideways nav: tapered fade width (no bordered pill) */
+  /* Flush to the bottom: handle + glass + hours + tiny pad + safe area (no dead space under the card). */
+  --pp-peek: calc(var(--space-6) + var(--pp-glass-h) + var(--pp-hours-h) + var(--space-2) + env(safe-area-inset-bottom, 0px));
   --xp-sheet: transparent;                  /* Explore: map is the panel (feathered blur, no filled sheet) */
   --map-feather-blur: 20px;                 /* map softens under Explore / lowered peek content */
   --xp-tile: rgba(236, 238, 240, 0.72);     /* frosted grey glass: tiles and tabs, including the selected one */
@@ -5006,18 +5009,40 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   display: none;
 }
 [data-mv2='pinpeek'][data-raised] {
-  background: color-mix(in srgb, var(--theme-base) 72%, transparent);
-  -webkit-backdrop-filter: blur(var(--float-blur)) saturate(1.1);
-  backdrop-filter: blur(var(--float-blur)) saturate(1.1);
-  border-top: 1px solid var(--theme-line);
-  box-shadow: inset 0 1px var(--float-glint), var(--float-shadow);
+  /* Same map-as-panel language as Explore / lowered peek — one panel type, not a second sheet. */
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border: 0;
+  box-shadow: none;
   /* Section itself does not scroll — pinpeek-body does (bar stays fixed). */
   overflow: hidden;
   touch-action: auto;
   transform: translateY(0);
 }
 [data-mv2='pinpeek'][data-raised]::before {
+  display: block;
+  height: 100%;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    color-mix(in srgb, var(--theme-base) 18%, transparent) 12%,
+    color-mix(in srgb, var(--theme-base) 55%, transparent) 42%,
+    color-mix(in srgb, var(--theme-base) 78%, transparent) 100%
+  );
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, black 10%, black 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, black 10%, black 100%);
+}
+/* Raised: only the details (cover + rest) — hide the neighbour preview cards. */
+[data-mv2='pinpeek'][data-raised] [data-mv2='xrow-wrap'][data-peek] {
   display: none;
+}
+/* Lowered: pack content to the bottom edge (no empty gap under the card). */
+[data-mv2='pinpeek']:not([data-raised]) {
+  justify-content: flex-end;
+}
+[data-mv2='pinpeek']:not([data-raised]) [data-mv2='pinpeek-body'] {
+  flex: 0 0 auto;
 }
 /* Raised body: the only vertical scroller. Overflow ends the touch-action chain — every child must restate. */
 [data-mv2='pinpeek-body'] {
@@ -5073,8 +5098,8 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 [data-mv2='pinpeek']:not([data-raised]) [data-mv2='pinpeek-bar'] {
   position: relative;
   justify-content: center;
-  min-height: var(--hit);
-  padding: var(--space-1) var(--space-1) 0;
+  min-height: var(--space-6);
+  padding: 0;
   background: transparent;
   border: 0;
 }
@@ -5096,8 +5121,8 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 }
 [data-mv2='pinpeek'][data-raised] [data-mv2='pinpeek-bar'] {
   padding-left: var(--space-1);
-  background: var(--surface-1);
-  border-bottom: 1px solid var(--divider);
+  background: transparent;
+  border-bottom: 0;
 }
 [data-mv2='pinpeek-back'],
 [data-mv2='pinpeek-close'] {
@@ -5220,7 +5245,8 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 }
 [data-mv2='pinpeek']:not([data-raised]) [data-mv2='xrow'][data-row='peek'] [data-mv2='xcard'] {
   width: min(var(--pp-glass-w), 92vw);
-  min-height: 0;
+  height: var(--pp-glass-h);
+  min-height: var(--pp-glass-h);
   flex-direction: row;
   align-items: stretch;
   border-radius: var(--radius-card);
@@ -5228,8 +5254,8 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 [data-mv2='pinpeek']:not([data-raised]) [data-mv2='xrow'][data-row='peek'] [data-mv2='xcard-img'] {
   flex: none;
   width: var(--pp-glass-img);
-  height: auto;
-  min-height: calc(var(--pp-glass-img) + var(--space-6));
+  height: 100%;
+  min-height: 0;
   align-self: stretch;
   border-radius: var(--radius-inner) 0 0 var(--radius-inner);
   overflow: hidden;
@@ -5246,18 +5272,6 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   opacity: 0.55;
   transform: scale(0.92);
 }
-[data-mv2='pinpeek']:not([data-raised]) [data-mv2='xrow-wrap'][data-peek] [data-mv2='xarrow'] {
-  top: auto;
-  bottom: var(--space-2);
-  transform: none;
-  width: var(--space-7);
-  height: var(--space-7);
-  border-color: var(--theme-line);
-  background: color-mix(in srgb, var(--theme-base) 55%, transparent);
-  -webkit-backdrop-filter: blur(var(--glass-card-blur));
-  backdrop-filter: blur(var(--glass-card-blur));
-  color: var(--accent-ink);
-}
 /* Opening-hours peek under the carousel (hint of what’s below; less than a full row). */
 [data-mv2='pinpeek-hours'] {
   display: flex;
@@ -5266,7 +5280,7 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   width: min(var(--pp-glass-w), calc(100% - var(--space-8)));
   max-width: 100%;
   min-height: var(--pp-hours-h);
-  margin: 0 auto var(--space-2);
+  margin: 0 auto;
   padding: 0 var(--space-3);
   border: 0;
   border-top: 1px solid var(--theme-line);
@@ -5292,30 +5306,53 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 [data-mv2='pinpeek']:not([data-raised]) [data-mv2='xrow-wrap'][data-peek] {
   padding-top: 0;
 }
-/* the arrows on every screen here (founder: "swipeable or with left/right arrows"), over the neighbours, never the chosen card */
+/* Sideways peek nav: tapered theme fade (no bordered pill) — chevron sits in the fade. */
 [data-mv2='xrow-wrap'][data-peek] [data-mv2='xarrow'] {
   position: absolute;
-  top: 50%;
+  top: 0;
+  bottom: var(--space-2);
   z-index: var(--z-xp-layer);
   display: flex;
   align-items: center;
   justify-content: center;
-  width: var(--hit);
-  height: var(--hit);
+  width: var(--pp-arrow-fade);
+  min-height: var(--pp-glass-h);
   padding: 0;
-  border: 1px solid var(--divider);
-  border-radius: var(--radius-full);
-  background: var(--surface-0);
-  box-shadow: var(--elev-1);
-  color: var(--text-1);
-  transform: translateY(-50%);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--accent-ink);
+  transform: none;
   cursor: pointer;
+  -webkit-backdrop-filter: blur(var(--xs-edge-blur));
+  backdrop-filter: blur(var(--xs-edge-blur));
 }
 [data-mv2='xrow-wrap'][data-peek] [data-mv2='xarrow'][data-dir='prev'] {
-  left: var(--space-2);
+  left: 0;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--theme-base) 78%, transparent) 0%,
+    color-mix(in srgb, var(--theme-base) 28%, transparent) 55%,
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(90deg, black 0%, black 40%, transparent 100%);
+  mask-image: linear-gradient(90deg, black 0%, black 40%, transparent 100%);
+  justify-content: flex-start;
+  padding-left: var(--space-2);
 }
 [data-mv2='xrow-wrap'][data-peek] [data-mv2='xarrow'][data-dir='next'] {
-  right: var(--space-2);
+  right: 0;
+  background: linear-gradient(
+    270deg,
+    color-mix(in srgb, var(--theme-base) 78%, transparent) 0%,
+    color-mix(in srgb, var(--theme-base) 28%, transparent) 55%,
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(270deg, black 0%, black 40%, transparent 100%);
+  mask-image: linear-gradient(270deg, black 0%, black 40%, transparent 100%);
+  justify-content: flex-end;
+  padding-right: var(--space-2);
 }
 [data-mv2='pinpeek-details'] {
   flex: none;

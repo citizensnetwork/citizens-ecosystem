@@ -95,16 +95,12 @@ test.describe("P1-12 the map look follows the phone", () => {
     const pin = page.locator(`.maplibregl-marker[data-cc-id="${ev.id}"]`);
     await expect(pin.locator("[data-mv2='label-text']")).toHaveCSS("color", "rgb(247, 244, 238)"); // --pin-label (dark)
     await openListing(page, ev.id);
-    // 2nd tap opens the raised pinpeek (inline sheet is transparent; glass cream/charcoal since 2026-12-08)
+    // 2nd tap opens the raised pinpeek (map-as-panel: transparent shell + feather, founder 2026-12-08)
     const peek = page.locator("[data-mv2='pinpeek']");
-    // raised: charcoal glass (theme-base mix); Chromium may serialize color-mix as color(srgb … / a).
+    await expect(peek).toHaveAttribute("data-raised", "");
     const bg = await peek.evaluate((el) => getComputedStyle(el).backgroundColor);
-    const darkGlass = /^rgba?\(\s*27,\s*28,\s*24/.test(bg)
-      || /^rgba?\(\s*36,\s*38,\s*36/.test(bg)
-      || /^rgba?\(\s*26,\s*23,\s*20/.test(bg)
-      || /^color\(srgb\s+0\.10\d*\s+0\.10\d*\s+0\.09\d*/.test(bg)
-      || bg === "rgb(44, 46, 44)";
-    expect(darkGlass, `unexpected pinpeek bg: ${bg}`).toBe(true);
+    const mapAsPanel = bg === "rgba(0, 0, 0, 0)" || bg === "transparent" || /^rgba\(\s*0,\s*0,\s*0,\s*0\s*\)$/.test(bg);
+    expect(mapAsPanel, `unexpected pinpeek bg (want transparent map-as-panel): ${bg}`).toBe(true);
     const sheet = page.locator("[data-mv2='sheet']");
     await expect(sheet.locator("[data-mv2='name']")).toHaveCSS("color", "rgb(247, 244, 238)");
     await expect(pin.locator("[data-mv2='logo-wrap']")).toHaveCSS("background-color", "rgb(255, 255, 255)");

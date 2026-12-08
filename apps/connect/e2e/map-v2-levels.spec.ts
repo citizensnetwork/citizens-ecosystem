@@ -246,9 +246,10 @@ for (const size of [{ name: "phone", width: 390, height: 844 }, { name: "desktop
       await expect(details.locator("[data-mv2='name']")).toBeFocused();
       await expect(page.locator("[data-mv2='pinpeek-bar']").getByRole("button", { name: "Back", exact: true })).toBeVisible();
       expect((await depth(page)).idx).toBe(start.idx + 2);
-      // the raised panel is most of the screen, the cards above the details
+      // the raised panel is most of the screen; neighbour preview cards hide so only details show
       const raisedTop = await still(page);
       expect(raisedTop).toBeLessThan(size.height * 0.2);
+      await expect(page.locator("[data-mv2='pinpeek'][data-raised] [data-mv2='xrow-wrap'][data-peek]")).toBeHidden();
       // the body (not the section) is the vertical scroller — tall enough to swipe through the profile
       const body = page.locator("[data-mv2='pinpeek-body']");
       await expect(body).toBeVisible();

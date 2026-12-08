@@ -1570,9 +1570,9 @@
       const i = items.findIndex((m) => m.id === id);
       if (i === -1) return;
       if (i !== index) { props.onIndex(i); return; }
-      // Tap 1 (neighbour) / tap 2 raises / tap 3 closes preview + centres pin on screen (no zoom).
+      // Neighbour → choose. Chosen while lowered → raise into the SAME panel (cover + details).
+      // Raised: stay on this panel (no alternate sheet / no dismiss-on-third-tap).
       if (!raised) { props.onRaise(); return; }
-      if (props.onDive) props.onDive(id);
     };
     // wrap: province items loop, so either direction always has a neighbour when there is more than one
     const step = (d) => { if (n > 1) props.onIndex((index + d + n) % n); };
