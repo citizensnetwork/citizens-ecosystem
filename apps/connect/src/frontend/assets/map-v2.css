@@ -208,12 +208,18 @@
   --pp-card-img: 136px;                     /* preview photo height */
   --pp-card-body: 118px;                    /* title, category, gold meta, foot */
   --pp-peek: calc(var(--hit) + var(--space-3) + var(--pp-card-img) + var(--pp-card-body) + var(--space-4) + env(safe-area-inset-bottom, 0px));
-  --xp-sheet: rgba(249, 248, 243, 0.95);
+  --xp-sheet: rgba(247, 246, 241, 0.52);    /* glass pull-up: cream, high see-through (founder glass language) */
   --xp-tile: rgba(236, 238, 240, 0.72);     /* frosted grey glass: tiles and tabs, including the selected one */
   --xp-tile-line: rgba(39, 42, 37, 0.1);
   --xp-tile-on: rgba(255, 255, 255, 0.94);  /* the selected tab: a more opaque grey plate, ink text, no gold */
   --xp-tile-ink: #272a25;
   --xp-muted: #6d7067;
+
+  /* ── Theme bases (founder, 2026-12-08): cream light / charcoal dark; gold splash; category resonance ── */
+  --theme-base: #f7f6f1;                    /* cream */
+  --theme-line: rgba(247, 246, 241, 0.72);  /* thin cream lining on glass cards */
+  --glass-card: rgba(247, 246, 241, 0.38);  /* isolated preview / row cards */
+  --glass-card-blur: 12px;
 
   /* ── The shared look (founder, 2026-11-26): the middle ground between Me and the Explore design ──
      One card corner and one inner corner for every panel, card and preview; floating things are a little see-through
@@ -221,17 +227,15 @@
      only the chosen thing and the main action. The type floor is --fs-1 (12 px). */
   --radius-card: 24px;                      /* a card, a panel, the preview */
   --radius-inner: 16px;                     /* a photo or plate inside a card (the card's corner minus its 8 px inset) */
-  --float-bg: rgba(255, 255, 255, 0.88);    /* a floating panel: about 12 % see-through */
-  --float-solid: rgba(255, 255, 255, 0.94); /* a card on a floating panel, and the search field */
-  /* A live blur re-renders on every frame something moves behind it (a pan, a scroll), which a phone feels (founder,
-     2026-11-26). It is kept for the one thing that opens over a still page (the preview and Refine). Explore and Me
-     sit on a stretched snapshot of the map instead (connect-explore.jsx MapSnapshot), and cards and panels over the
-     live map are see-through without a blur. */
+  --float-bg: rgba(247, 246, 241, 0.48);    /* glass panel over the map (cream, high transparency) */
+  --float-solid: rgba(255, 255, 255, 0.72); /* a card on a floating panel, and the search field */
+  /* Soft blur on glass chrome (side mountains, phone fade, peek cards). Explore's large sheet still prefers the
+     MapSnapshot path when open; pinpeek / edge / phone-pull keep a light live blur for the glass language. */
   --float-blur: 14px;
   --float-line: rgba(39, 42, 37, 0.11);     /* kept for outdoor light, where a shadow alone washes out */
   --float-glint: rgba(255, 255, 255, 0.75); /* the top highlight line of a floating thing */
   --float-shadow: 0 8px 24px rgba(54, 48, 25, 0.1);
-  --wash: 10%;                              /* how much of a category's colour runs into its card */
+  --wash: 18%;                              /* category colour wash into a selected glass card */
   --veil-rgb: 255 253 247;                  /* Explore's veil over the map, as an rgb triple */
   --veil-left: 0.03;                        /* the veil tapers from the left edge ... */
   --veil-right: 0.8;                        /* ... to the right edge, the side Explore is pulled in from */
@@ -247,9 +251,11 @@
   --oh-zknob: 36px;                         /* One-hand mode: the zoom pill's circle */
   --qc-w: 260px;                            /* the quiet card on the map (connect-quiet.jsx): under 8 % of a phone */
   --qc-bg: 85%;                             /* how much of the card is card: soft, not a solid block (founder) */
-  --xs-edge-w: 44px;                        /* the Map's right-edge handle: its touch strip ... */
-  --xs-edge-pill-w: 28px;                   /* ... and the pill you see */
-  --xs-edge-pill-h: 80px;
+  --xs-edge-w: 56px;                        /* side mountain hit strip (Explore / Me) */
+  --xs-edge-pill-w: 40px;                   /* protruding mountain width */
+  --xs-edge-pill-h: 152px;                  /* elongated mountain height */
+  --xs-edge-blur: 18px;                     /* cream/charcoal blur over the map */
+  --phone-fade-blur: 16px;                  /* bottom cream/charcoal fade under the nav pill */
   --xs-swipe: 52px;                         /* the swipe that pulls Explore in */
   --xs-dot: 8px;                            /* the ring before a kind label */
   --xs-preview-w: 520px;                    /* the preview on a wide screen */
@@ -305,18 +311,21 @@
   --explore-bg: rgba(26, 23, 20, 0.96);
   --nav-dim: rgba(0, 0, 0, 0.32);
   --accent-soft: rgba(242, 189, 34, 0.3);
-  --xp-sheet: rgba(27, 28, 24, 0.95);
+  --xp-sheet: rgba(27, 28, 24, 0.52);
   --xp-tile: rgba(60, 63, 68, 0.6);
   --xp-tile-line: rgba(247, 246, 241, 0.14);
   --xp-tile-on: rgba(90, 93, 98, 0.92);
   --xp-tile-ink: #f7f6f1;
   --xp-muted: #a9a89c;
-  --float-bg: rgba(26, 23, 20, 0.86);
-  --float-solid: rgba(34, 31, 27, 0.94);
+  --theme-base: #1b1c18;                    /* charcoal */
+  --theme-line: rgba(247, 246, 241, 0.22);  /* thin light lining on dark glass */
+  --glass-card: rgba(27, 28, 24, 0.42);
+  --float-bg: rgba(27, 28, 24, 0.48);
+  --float-solid: rgba(34, 31, 27, 0.72);
   --float-line: rgba(247, 246, 241, 0.14);
   --float-glint: rgba(255, 255, 255, 0.06);
   --float-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-  --wash: 16%;
+  --wash: 22%;
   --veil-rgb: 12 11 10;
 }
 
@@ -3732,12 +3741,12 @@ button[data-mv2='quiet-main'] {
   margin: 0;
   padding: 0;
   border: 0;
-  border-top: 1px solid var(--divider);
+  border-top: 1px solid var(--theme-line);
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   background: var(--xp-sheet);
-  -webkit-backdrop-filter: blur(var(--glass-blur));
-  backdrop-filter: blur(var(--glass-blur));
-  box-shadow: var(--elev-2);
+  -webkit-backdrop-filter: blur(var(--float-blur));
+  backdrop-filter: blur(var(--float-blur));
+  box-shadow: inset 0 1px var(--float-glint), var(--float-shadow);
   color: var(--text-1);
   font-family: var(--font-body);
   pointer-events: auto;
@@ -4072,22 +4081,26 @@ button[data-mv2='quiet-main'] {
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
 }
-/* The panel's cards (founder, 2026-11-17: smaller, so a row shows more of them and the map more of itself). */
+/* The panel's cards: isolated glass (high transparency, soft blur, thin cream lining). */
 [data-mv2='xcard'] {
   flex: 0 0 auto;
   display: flex;
   flex-direction: column;
   width: var(--xp-card-w);
   padding: 0;
-  border: 1px solid var(--xp-tile-line);
+  border: 1px solid var(--theme-line);
   border-radius: var(--radius-md);
-  background: var(--surface-1);
+  background:
+    linear-gradient(160deg, color-mix(in srgb, var(--card-pin, var(--accent)) var(--wash), transparent) 0%, transparent 55%),
+    var(--glass-card);
   color: var(--text-1);
   font-family: var(--font-body);
   text-align: left;
   overflow: hidden;
   scroll-snap-align: start;
-  box-shadow: var(--elev-1);
+  -webkit-backdrop-filter: blur(var(--glass-card-blur));
+  backdrop-filter: blur(var(--glass-card-blur));
+  box-shadow: inset 0 1px var(--float-glint), var(--float-shadow);
   cursor: pointer;
 }
 /* A focus row brings the chosen card to the middle (founder, 2026-11-25), so every card, the first and last too,
@@ -4099,13 +4112,16 @@ button[data-mv2='quiet-main'] {
 [data-mv2='xfocus'] [data-mv2='xcard'] {
   scroll-snap-align: center;
 }
+/* Gold splash + category resonance on the chosen card (founder, 2026-12-08).
+   Bottom layer is a solid colour-mix so getComputedStyle.backgroundColor differs from plain glass. */
 [data-mv2='xcard'][data-selected] {
-  outline: var(--focus-w) solid var(--text-1);
+  outline: var(--focus-w) solid var(--accent);
   outline-offset: calc(var(--space-1) * -1);
-}
-/* The chosen card takes its pin's colour at half strength (founder, 2026-11-25), in every card row. */
-[data-mv2='xcard'][data-selected] {
-  background: color-mix(in srgb, var(--card-pin, var(--accent)) 50%, var(--surface-1));
+  border-color: color-mix(in srgb, var(--card-pin, var(--accent)) 55%, var(--theme-line));
+  background:
+    radial-gradient(120% 80% at 0% 0%, color-mix(in srgb, var(--accent) 32%, transparent), transparent 55%),
+    linear-gradient(160deg, color-mix(in srgb, var(--card-pin, var(--accent)) 28%, transparent) 0%, transparent 60%),
+    color-mix(in srgb, var(--card-pin, var(--accent)) 28%, var(--glass-card));
 }
 [data-mv2='xcard-img'] {
   position: relative;
@@ -4388,6 +4404,30 @@ button[data-mv2='quiet-main'] {
   [data-mv2='explore-dock'][data-ride] {
     touch-action: none;
   }
+  /* Phone pull-up: from mid nav-pill down, under and beside the pill (full width). Cream/charcoal
+     circular fade protrudes at the pill centre and lowers toward the screen edges. */
+  [data-mv2='phone-pull'] {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: calc(var(--z-xp-crown) - 1);
+    height: calc(var(--xp-dock-h) / 2 + var(--space-4) + env(safe-area-inset-bottom, 0px));
+    pointer-events: auto;
+    touch-action: none;
+    cursor: ns-resize;
+    background: radial-gradient(
+      ellipse 78% 120% at 50% 100%,
+      color-mix(in srgb, var(--theme-base) 62%, transparent) 0%,
+      color-mix(in srgb, var(--theme-base) 32%, transparent) 42%,
+      color-mix(in srgb, var(--theme-base) 10%, transparent) 68%,
+      transparent 82%
+    );
+    -webkit-backdrop-filter: blur(var(--phone-fade-blur));
+    backdrop-filter: blur(var(--phone-fade-blur));
+    -webkit-mask-image: radial-gradient(ellipse 82% 120% at 50% 100%, black 0%, black 38%, transparent 78%);
+    mask-image: radial-gradient(ellipse 82% 120% at 50% 100%, black 0%, black 38%, transparent 78%);
+  }
   /* the nudge: a bare gold arrow under the nav that bobs twice, then rests */
   [data-mv2='explore-nudge'] {
     position: absolute;
@@ -4423,6 +4463,9 @@ button[data-mv2='quiet-main'] {
   }
   [data-mv2='home']:has([data-mv2='pinpeek'][data-raised]:not([hidden])) [data-mv2='explore-dock'][data-ride] {
     visibility: hidden;
+  }
+  [data-mv2='home']:has([data-mv2='pinpeek']:not([hidden])) [data-mv2='phone-pull'] {
+    display: none;
   }
 }
 @keyframes mv2-nudge {
@@ -4872,12 +4915,12 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   height: var(--pp-full);
   margin: 0;
   padding: 0 0 env(safe-area-inset-bottom, 0px);
-  border-top: 1px solid var(--divider);
+  border-top: 1px solid var(--theme-line);
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   background: var(--xp-sheet);
-  -webkit-backdrop-filter: blur(var(--glass-blur));
-  backdrop-filter: blur(var(--glass-blur));
-  box-shadow: var(--elev-2);
+  -webkit-backdrop-filter: blur(var(--float-blur));
+  backdrop-filter: blur(var(--float-blur));
+  box-shadow: inset 0 1px var(--float-glint), var(--float-shadow);
   color: var(--text-1);
   font-family: var(--font-body);
   overflow: hidden;
@@ -4896,7 +4939,7 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   display: none;
 }
 [data-mv2='pinpeek'][data-raised] {
-  background: var(--surface-1);
+  background: color-mix(in srgb, var(--theme-base) 72%, transparent);
   /* Section itself does not scroll — pinpeek-body does (bar stays fixed). */
   overflow: hidden;
   touch-action: auto;
@@ -6335,7 +6378,7 @@ main[data-mv2='xs-wrap'] {
   accent-color: var(--accent-ink);
 }
 
-/* the Map's right-edge pill: swipe left from it (or tap) to pull Explore in */
+/* Side mountains: elongated cream/charcoal blur protrusions (Explore right / Me left). */
 [data-mv2='xs-edge'] {
   position: absolute;
   top: 50%;
@@ -6346,7 +6389,7 @@ main[data-mv2='xs-wrap'] {
   justify-items: end;
   width: var(--xs-edge-w);
   height: calc(var(--xs-edge-pill-h) + var(--space-8));
-  padding: 0 var(--space-2) 0 0;
+  padding: 0;
   border: 0;
   background: transparent;
   transform: translateY(-50%);
@@ -6358,17 +6401,34 @@ main[data-mv2='xs-wrap'] {
   place-items: center;
   width: var(--xs-edge-pill-w);
   height: var(--xs-edge-pill-h);
-  border: 1px solid var(--float-line);
-  border-radius: var(--radius-full);
-  background: var(--float-bg);
-  box-shadow: var(--float-shadow);
+  border: 1px solid var(--theme-line);
+  border-radius: var(--radius-full) 0 0 var(--radius-full);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--theme-base) 58%, transparent) 0%,
+    color-mix(in srgb, var(--theme-base) 28%, transparent) 70%,
+    color-mix(in srgb, var(--theme-base) 8%, transparent) 100%
+  );
+  -webkit-backdrop-filter: blur(var(--xs-edge-blur));
+  backdrop-filter: blur(var(--xs-edge-blur));
+  box-shadow: inset 0 1px var(--float-glint);
   color: var(--accent-ink);
+  opacity: 0.92;
 }
 [data-mv2='xs-edge'][data-side='left'] {
   right: auto;
   left: 0;
   justify-items: start;
-  padding: 0 0 0 var(--space-2);
+  padding: 0;
+}
+[data-mv2='xs-edge'][data-side='left'] > span {
+  border-radius: 0 var(--radius-full) var(--radius-full) 0;
+  background: linear-gradient(
+    270deg,
+    color-mix(in srgb, var(--theme-base) 58%, transparent) 0%,
+    color-mix(in srgb, var(--theme-base) 28%, transparent) 70%,
+    color-mix(in srgb, var(--theme-base) 8%, transparent) 100%
+  );
 }
 /* the edges hide while the map's own panels are up */
 [data-mv2='map-stage']:has([data-mv2='pinpeek']:not([hidden])) > [data-mv2='xs-edge'],
@@ -6376,16 +6436,14 @@ main[data-mv2='xs-wrap'] {
   display: none;
 }
 
-/* ── The map home takes the shared look too (founder, 2026-11-26): the Where to… panel, its tiles and cards, a card's
-   quick details and the pin preview. Floating panels are a little see-through with a soft blur (the live map shows),
-   corners follow --radius-card and --radius-inner, and colour is a light wash: a chosen card is outlined in gold over a
-   lighter tint of its pin's colour (22 %, was 50 %); a chosen tile stays a plain plate (founder, 2026-11-17). The "Citizens Connect" mark in a panel's bar steps aside: the
-   bar keeps the handle, Back where there is a level above, and one Close. ── */
+/* ── The map home takes the shared look too (founder, 2026-11-26 / glass refresh 2026-12-08): pull-up panels and
+   preview cards are high-transparency cream/charcoal glass with soft blur; a chosen card gets a gold splash and
+   category colour resonance; tiles stay light plates. The "Citizens Connect" mark in a panel's bar steps aside. ── */
 [data-mv2='explore'],
 [data-mv2='pinpeek'] {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  border: 1px solid var(--float-line);
+  -webkit-backdrop-filter: blur(var(--float-blur));
+  backdrop-filter: blur(var(--float-blur));
+  border: 1px solid var(--theme-line);
   border-bottom: 0;
   border-radius: var(--radius-card) var(--radius-card) 0 0;
   background: var(--float-bg);
@@ -6411,18 +6469,24 @@ main[data-mv2='xs-wrap'] {
   border-radius: var(--radius-full);
 }
 [data-mv2='xcard'] {
-  border-color: var(--float-line);
+  border-color: var(--theme-line);
   border-radius: var(--radius-card);
   background:
     linear-gradient(160deg, color-mix(in srgb, var(--card-pin, var(--accent)) var(--wash), transparent) 0%, transparent 55%),
-    var(--float-solid);
+    var(--glass-card);
+  -webkit-backdrop-filter: blur(var(--glass-card-blur));
+  backdrop-filter: blur(var(--glass-card-blur));
   box-shadow: inset 0 1px var(--float-glint), var(--float-shadow);
 }
-/* the chosen card keeps its pin's colour (founder, 2026-11-25), now as a lighter wash with a gold outline */
+/* gold splash + category wash on the chosen glass card */
 [data-mv2='xcard'][data-selected] {
   outline: var(--focus-w) solid var(--accent);
   outline-offset: calc(var(--space-1) * -1);
-  background: color-mix(in srgb, var(--card-pin, var(--accent)) 22%, var(--float-solid));
+  border-color: color-mix(in srgb, var(--card-pin, var(--accent)) 55%, var(--theme-line));
+  background:
+    radial-gradient(120% 80% at 0% 0%, color-mix(in srgb, var(--accent) 32%, transparent), transparent 55%),
+    linear-gradient(160deg, color-mix(in srgb, var(--card-pin, var(--accent)) 28%, transparent) 0%, transparent 60%),
+    color-mix(in srgb, var(--card-pin, var(--accent)) 28%, var(--glass-card));
 }
 [data-mv2='xdetails'] {
   border-color: var(--float-line);

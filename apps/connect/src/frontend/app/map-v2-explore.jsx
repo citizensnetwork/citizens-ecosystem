@@ -1187,6 +1187,11 @@
         onPointerDown: onCrownDown, onPointerUp: onCrownUp, onClick: onCrownClick,
         onPointerCancel: () => { crownPull.current = null; },
       }, window.CrownMark ? h(window.CrownMark, { size: 32 }) : (Icon ? h(Icon, { name: 'Crown', size: 28 }) : null)) : null,
+      // Phone pull zone: from mid nav-pill down (under + beside). Cream/charcoal circular fade; swipe up raises.
+      phone && mode === 'rest' && !props.peek ? h('div', {
+        'data-mv2': 'phone-pull', 'aria-hidden': 'true',
+        onPointerDown: onStrokeDown, onClickCapture: onStrokeClick,
+      }) : null,
       // A phone keeps the nav up in every look: riding where the crown rode (`data-ride`), and at rest lifted over the
       // nudge. Opened, it moves down to the foot as the sticky nav. One element, so it glides (transform only).
       phone && mode === 'rest' && !props.peek ? h('button', {
