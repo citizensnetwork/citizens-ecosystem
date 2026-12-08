@@ -208,7 +208,7 @@
   --pp-card-img: 136px;                     /* preview photo height */
   --pp-card-body: 118px;                    /* title, category, gold meta, foot */
   --pp-peek: calc(var(--hit) + var(--space-3) + var(--pp-card-img) + var(--pp-card-body) + var(--space-4) + env(safe-area-inset-bottom, 0px));
-  --xp-sheet: rgba(247, 246, 241, 0.52);    /* glass pull-up: cream, high see-through (founder glass language) */
+  --xp-sheet: rgba(247, 246, 241, 0.34);    /* frosted pull-up (glassmorphism ref: soft blur, high see-through) */
   --xp-tile: rgba(236, 238, 240, 0.72);     /* frosted grey glass: tiles and tabs, including the selected one */
   --xp-tile-line: rgba(39, 42, 37, 0.1);
   --xp-tile-on: rgba(255, 255, 255, 0.94);  /* the selected tab: a more opaque grey plate, ink text, no gold */
@@ -216,10 +216,10 @@
   --xp-muted: #6d7067;
 
   /* ── Theme bases (founder, 2026-12-08): cream light / charcoal dark; gold splash; category resonance ── */
-  --theme-base: #f7f6f1;                    /* cream */
-  --theme-line: rgba(247, 246, 241, 0.72);  /* thin cream lining on glass cards */
-  --glass-card: rgba(247, 246, 241, 0.38);  /* isolated preview / row cards */
-  --glass-card-blur: 12px;
+  --theme-base: #f7f6f1;                    /* cream — also the light-map fade colour */
+  --theme-line: rgba(255, 255, 255, 0.55);  /* thin frosted rim (glassmorphism edge catch) */
+  --glass-card: rgba(247, 246, 241, 0.28);  /* isolated preview / row cards */
+  --glass-card-blur: 18px;
 
   /* ── The shared look (founder, 2026-11-26): the middle ground between Me and the Explore design ──
      One card corner and one inner corner for every panel, card and preview; floating things are a little see-through
@@ -227,11 +227,10 @@
      only the chosen thing and the main action. The type floor is --fs-1 (12 px). */
   --radius-card: 24px;                      /* a card, a panel, the preview */
   --radius-inner: 16px;                     /* a photo or plate inside a card (the card's corner minus its 8 px inset) */
-  --float-bg: rgba(247, 246, 241, 0.48);    /* glass panel over the map (cream, high transparency) */
-  --float-solid: rgba(255, 255, 255, 0.72); /* a card on a floating panel, and the search field */
-  /* Soft blur on glass chrome (side mountains, phone fade, peek cards). Explore's large sheet still prefers the
-     MapSnapshot path when open; pinpeek / edge / phone-pull keep a light live blur for the glass language. */
-  --float-blur: 14px;
+  --float-bg: rgba(247, 246, 241, 0.32);    /* frosted panel over the map */
+  --float-solid: rgba(255, 255, 255, 0.62); /* a card on a floating panel, and the search field */
+  /* Frosted glass: stronger live blur on pull-up / peek / side fades (stock glassmorphism technique, not the JPG). */
+  --float-blur: 22px;
   --float-line: rgba(39, 42, 37, 0.11);     /* kept for outdoor light, where a shadow alone washes out */
   --float-glint: rgba(255, 255, 255, 0.75); /* the top highlight line of a floating thing */
   --float-shadow: 0 8px 24px rgba(54, 48, 25, 0.1);
@@ -251,11 +250,13 @@
   --oh-zknob: 36px;                         /* One-hand mode: the zoom pill's circle */
   --qc-w: 260px;                            /* the quiet card on the map (connect-quiet.jsx): under 8 % of a phone */
   --qc-bg: 85%;                             /* how much of the card is card: soft, not a solid block (founder) */
-  --xs-edge-w: 56px;                        /* side mountain hit strip (Explore / Me) */
-  --xs-edge-pill-w: 40px;                   /* protruding mountain width */
-  --xs-edge-pill-h: 152px;                  /* elongated mountain height */
-  --xs-edge-blur: 18px;                     /* cream/charcoal blur over the map */
-  --phone-fade-blur: 16px;                  /* bottom cream/charcoal fade under the nav pill */
+  --xs-edge-w: 44px;                        /* hit strip (keeps 44px tap); visual mountain is half width */
+  --xs-edge-pill-w: 20px;                   /* mountain body width (half of prior 40px) */
+  --xs-edge-fade-w: 36px;                   /* mountain + fade into the map (fade starts at mountain edge) */
+  --xs-edge-pill-h: 120px;                  /* elongated mountain height */
+  --xs-edge-blur: 20px;                     /* cream/charcoal frosted blur over the map */
+  --xs-edge-arrow-inset: 2px;               /* arrows sit flush to the screen edge */
+  --phone-fade-blur: 18px;                  /* bottom cream/charcoal fade under the nav pill */
   --xs-swipe: 52px;                         /* the swipe that pulls Explore in */
   --xs-dot: 8px;                            /* the ring before a kind label */
   --xs-preview-w: 520px;                    /* the preview on a wide screen */
@@ -311,17 +312,17 @@
   --explore-bg: rgba(26, 23, 20, 0.96);
   --nav-dim: rgba(0, 0, 0, 0.32);
   --accent-soft: rgba(242, 189, 34, 0.3);
-  --xp-sheet: rgba(27, 28, 24, 0.52);
+  --xp-sheet: rgba(27, 28, 24, 0.36);
   --xp-tile: rgba(60, 63, 68, 0.6);
   --xp-tile-line: rgba(247, 246, 241, 0.14);
   --xp-tile-on: rgba(90, 93, 98, 0.92);
   --xp-tile-ink: #f7f6f1;
   --xp-muted: #a9a89c;
   --theme-base: #1b1c18;                    /* charcoal */
-  --theme-line: rgba(247, 246, 241, 0.22);  /* thin light lining on dark glass */
-  --glass-card: rgba(27, 28, 24, 0.42);
-  --float-bg: rgba(27, 28, 24, 0.48);
-  --float-solid: rgba(34, 31, 27, 0.72);
+  --theme-line: rgba(247, 246, 241, 0.28);  /* thin frosted rim on dark glass */
+  --glass-card: rgba(27, 28, 24, 0.32);
+  --float-bg: rgba(27, 28, 24, 0.34);
+  --float-solid: rgba(34, 31, 27, 0.58);
   --float-line: rgba(247, 246, 241, 0.14);
   --float-glint: rgba(255, 255, 255, 0.06);
   --float-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
@@ -6378,7 +6379,8 @@ main[data-mv2='xs-wrap'] {
   accent-color: var(--accent-ink);
 }
 
-/* Side mountains: elongated cream/charcoal blur protrusions (Explore right / Me left). */
+/* Side mountains (half-width): cream/charcoal body at the screen edge; the mountain's inner edge is the START
+   of the map fade (light map → theme cream/white tapers away; dark → charcoal). Arrows sit flush to the edge. */
 [data-mv2='xs-edge'] {
   position: absolute;
   top: 50%;
@@ -6396,24 +6398,45 @@ main[data-mv2='xs-wrap'] {
   touch-action: pan-y;
   cursor: ew-resize;
 }
-[data-mv2='xs-edge'] > span {
-  display: grid;
-  place-items: center;
-  width: var(--xs-edge-pill-w);
+/* The fade mountain itself (not the arrow): solid theme at the rim, then fade into the map. */
+[data-mv2='xs-edge']::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 0;
+  width: var(--xs-edge-fade-w);
   height: var(--xs-edge-pill-h);
-  border: 1px solid var(--theme-line);
+  transform: translateY(-50%);
+  pointer-events: none;
   border-radius: var(--radius-full) 0 0 var(--radius-full);
   background: linear-gradient(
-    90deg,
-    color-mix(in srgb, var(--theme-base) 58%, transparent) 0%,
-    color-mix(in srgb, var(--theme-base) 28%, transparent) 70%,
-    color-mix(in srgb, var(--theme-base) 8%, transparent) 100%
+    270deg,
+    var(--theme-base) 0%,
+    color-mix(in srgb, var(--theme-base) 88%, transparent) 28%,
+    color-mix(in srgb, var(--theme-base) 42%, transparent) 62%,
+    transparent 100%
   );
   -webkit-backdrop-filter: blur(var(--xs-edge-blur));
   backdrop-filter: blur(var(--xs-edge-blur));
-  box-shadow: inset 0 1px var(--float-glint);
+  -webkit-mask-image: linear-gradient(270deg, black 0%, black 42%, transparent 100%);
+  mask-image: linear-gradient(270deg, black 0%, black 42%, transparent 100%);
+  box-shadow: inset 1px 0 0 var(--theme-line);
+}
+[data-mv2='xs-edge'] > span {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: var(--hit);
+  height: var(--xs-edge-pill-h);
+  padding: 0;
+  padding-right: var(--xs-edge-arrow-inset);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
   color: var(--accent-ink);
-  opacity: 0.92;
+  justify-self: end;
 }
 [data-mv2='xs-edge'][data-side='left'] {
   right: auto;
@@ -6421,14 +6444,25 @@ main[data-mv2='xs-wrap'] {
   justify-items: start;
   padding: 0;
 }
-[data-mv2='xs-edge'][data-side='left'] > span {
+[data-mv2='xs-edge'][data-side='left']::before {
+  right: auto;
+  left: 0;
   border-radius: 0 var(--radius-full) var(--radius-full) 0;
   background: linear-gradient(
-    270deg,
-    color-mix(in srgb, var(--theme-base) 58%, transparent) 0%,
-    color-mix(in srgb, var(--theme-base) 28%, transparent) 70%,
-    color-mix(in srgb, var(--theme-base) 8%, transparent) 100%
+    90deg,
+    var(--theme-base) 0%,
+    color-mix(in srgb, var(--theme-base) 88%, transparent) 28%,
+    color-mix(in srgb, var(--theme-base) 42%, transparent) 62%,
+    transparent 100%
   );
+  -webkit-mask-image: linear-gradient(90deg, black 0%, black 42%, transparent 100%);
+  mask-image: linear-gradient(90deg, black 0%, black 42%, transparent 100%);
+  box-shadow: inset -1px 0 0 var(--theme-line);
+}
+[data-mv2='xs-edge'][data-side='left'] > span {
+  justify-self: start;
+  padding-right: 0;
+  padding-left: var(--xs-edge-arrow-inset);
 }
 /* the edges hide while the map's own panels are up */
 [data-mv2='map-stage']:has([data-mv2='pinpeek']:not([hidden])) > [data-mv2='xs-edge'],
@@ -6436,18 +6470,31 @@ main[data-mv2='xs-wrap'] {
   display: none;
 }
 
-/* ── The map home takes the shared look too (founder, 2026-11-26 / glass refresh 2026-12-08): pull-up panels and
-   preview cards are high-transparency cream/charcoal glass with soft blur; a chosen card gets a gold splash and
-   category colour resonance; tiles stay light plates. The "Citizens Connect" mark in a panel's bar steps aside. ── */
+/* ── Frosted glass pull-up + peeks (glassmorphism technique from founder ref, 2026-12-08): soft heavy blur,
+   thin rim catch-light, cream/charcoal fill — not the stock JPG (that is illustration only). ── */
 [data-mv2='explore'],
 [data-mv2='pinpeek'] {
-  -webkit-backdrop-filter: blur(var(--float-blur));
-  backdrop-filter: blur(var(--float-blur));
+  -webkit-backdrop-filter: blur(var(--float-blur)) saturate(1.15);
+  backdrop-filter: blur(var(--float-blur)) saturate(1.15);
   border: 1px solid var(--theme-line);
   border-bottom: 0;
   border-radius: var(--radius-card) var(--radius-card) 0 0;
-  background: var(--float-bg);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--float-glint) 35%, transparent) 0%, transparent 28%),
+    var(--float-bg);
   box-shadow: inset 0 1px var(--float-glint), var(--float-shadow);
+}
+/* Fine frost grain (CSS noise; no binary asset in the app shell). */
+[data-mv2='explore']::after,
+[data-mv2='pinpeek']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  pointer-events: none;
+  opacity: 0.08;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+  mix-blend-mode: soft-light;
 }
 [data-mv2='explore'] [data-mv2='drawer-mark'],
 [data-mv2='pinpeek'] [data-mv2='drawer-mark'] {
@@ -6473,9 +6520,10 @@ main[data-mv2='xs-wrap'] {
   border-radius: var(--radius-card);
   background:
     linear-gradient(160deg, color-mix(in srgb, var(--card-pin, var(--accent)) var(--wash), transparent) 0%, transparent 55%),
+    linear-gradient(180deg, color-mix(in srgb, var(--float-glint) 40%, transparent) 0%, transparent 36%),
     var(--glass-card);
-  -webkit-backdrop-filter: blur(var(--glass-card-blur));
-  backdrop-filter: blur(var(--glass-card-blur));
+  -webkit-backdrop-filter: blur(var(--glass-card-blur)) saturate(1.1);
+  backdrop-filter: blur(var(--glass-card-blur)) saturate(1.1);
   box-shadow: inset 0 1px var(--float-glint), var(--float-shadow);
 }
 /* gold splash + category wash on the chosen glass card */
