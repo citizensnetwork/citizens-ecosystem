@@ -252,10 +252,10 @@
   --qc-bg: 85%;                             /* how much of the card is card: soft, not a solid block (founder) */
   --xs-edge-w: 44px;                        /* hit strip (keeps 44px tap); visual mountain is half width */
   --xs-edge-pill-w: 20px;                   /* mountain body width (half of prior 40px) */
-  --xs-edge-fade-w: 36px;                   /* mountain + fade into the map (fade starts at mountain edge) */
-  --xs-edge-pill-h: 120px;                  /* elongated mountain height */
-  --xs-edge-blur: 20px;                     /* cream/charcoal frosted blur over the map */
-  --xs-edge-arrow-inset: 2px;               /* arrows sit flush to the screen edge */
+  --xs-edge-fade-w: 28px;                   /* mountain + fade into the map (fade starts at mountain edge) */
+  --xs-edge-pill-h: 96px;                   /* elongated mountain height */
+  --xs-edge-blur: 16px;                     /* cream/charcoal frosted blur over the map */
+  --xs-edge-arrow-inset: 1px;               /* arrows sit flush to the screen edge */
   --phone-fade-blur: 18px;                  /* bottom cream/charcoal fade under the nav pill */
   --xs-swipe: 52px;                         /* the swipe that pulls Explore in */
   --xs-dot: 8px;                            /* the ring before a kind label */
