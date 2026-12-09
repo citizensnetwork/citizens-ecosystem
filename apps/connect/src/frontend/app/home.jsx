@@ -683,8 +683,12 @@
         // the inline sheet only calls onClose right after it navigated away (a link to the full page): nothing to undo here
         details: (m) => React.createElement(window.MapV2Sheet, {
           id: m.id, type: m.type, inline: true, view: peek.view, nearby: markers,
-          // Stay on the same map-as-panel pinpeek (founder, 2026-12-08) — do not swap in a second sheet chrome.
-          onClose: () => {}, onPick: (id, t) => openPeek(id, t, false, { raised: true }),
+          // Places/events stay on the map-as-panel pinpeek; Contributors (no pin) need the full sheet
+          // (owner-line / openListing e2e — openPeek early-returns when byId misses).
+          onClose: () => {}, onPick: (id, t) => {
+            if (t === 'contributor' || !byId.get(id)) openSheet(id, t, peek.view);
+            else openPeek(id, t, false, { raised: true });
+          },
           nest: {
             markers: rowMarkers, sources, selectedId: selected, focus,
             origin: peek.view ? (peek.view.user || peek.view.centre) : null,
