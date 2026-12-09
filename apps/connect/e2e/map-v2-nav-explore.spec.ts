@@ -96,8 +96,8 @@ test.describe("the map home on a phone", () => {
     await expect(sheet(page).getByRole("heading", { name: "Where Christians…" })).toBeVisible();
     await expect(sheet(page).getByText(/near you/i)).toHaveCount(0);
     await expect(page.locator("[data-mv2='explore-handle']")).toBeVisible();
-    // the nav rides just above the strip, and the nudge has gone
-    await expect(nudge(page)).toHaveCount(0);
+    // gold edge pill stays at the Where-to title band; nav rides just above it (founder, 2026-12-09)
+    await expect(nudge(page)).toHaveAttribute("data-mode", "strip");
     await page.waitForTimeout(400);
     const c = (await dock(page).boundingBox())!;
     expect(844 - (c.y + c.height)).toBeGreaterThan(152);
@@ -143,31 +143,20 @@ test.describe("the map home on a phone", () => {
     await expect(sheet(page)).toHaveAttribute("data-mode", "strip");
   });
 
-  test("Where to…: a card's first tap glows its pin and the map holds still; the second opens the shared raised pull-up", async ({ page }) => {
+  test("Where to…: 1st tap chooses + centres; 2nd opens shared raised pull-up (no xdetails)", async ({ page }) => {
     await open(page);
     await nudge(page).click();
     await page.getByRole("button", { name: "Market", exact: true }).click();
-    const height = await settled(page);
+    await settled(page);
     await mapIdle(page);
-    const camera = () => page.evaluate(() => {
-      const m = (window as unknown as { __ccMap: { getZoom(): number; getCenter(): { lng: number; lat: number } } }).__ccMap;
-      const c = m.getCenter();
-      return { z: Math.round(m.getZoom() * 100) / 100, lng: Math.round(c.lng * 1e5), lat: Math.round(c.lat * 1e5) };
-    });
-    const before = await camera();
     const card = page.locator("[data-row='tile'] [data-mv2='xcard']").first();
     const id = await card.getAttribute("data-explore-id");
     await card.click();
     await expect(card).toHaveAttribute("data-selected", "");
     await expect(page.locator("[data-mv2='sheet']")).toHaveCount(0);
-    // the first tap also shows the card's quick details under the row, so the panel grows to hold them (founder, 2026-11-25)
-    await expect(page.locator("[data-mv2='xdetails']")).toBeVisible();
-    expect(await settled(page)).toBeGreaterThan(height);
+    await expect(page.locator("[data-mv2='xdetails']")).toHaveCount(0);
     await expect(page.locator(`[data-cc-id='${id}'] .mv2-pin.is-lit`)).toBeAttached();
-    // the map keeps its distance, so every Where to… option stays in view (founder, 2026-11-25)
-    await page.waitForTimeout(600);
-    expect(await camera()).toEqual(before);
-    // second tap: shared raised pull-up with full details (founder, 2026-12-09 — no zoom step)
+    // second tap: shared raised pull-up with full details (founder, 2026-12-09)
     await card.click();
     await expect(page.locator("[data-mv2='pinpeek'][data-raised]:not([hidden])")).toBeVisible();
     await expect(page.locator("[data-mv2='pinpeek'] [data-mv2='sheet'][data-inline]")).toBeVisible();

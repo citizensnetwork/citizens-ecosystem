@@ -443,12 +443,9 @@
       setSheet({ id, type: t, view }); if (t === 'event') trackImpression(id);
     };
     const closeSheet = () => setSheet(null);
-    // The first tap on a card CHOOSES it: it keeps its place in the panel (outlined, "Tap again to open"), and the map
-    // eases to its pin, clear of the search bar above and the panel below. The second tap on the chosen card opens the
-    // full listing; closing that returns to this very panel and map (the map never moved for it).
+    // Two-tap for every preview (founder, 2026-12-09): 1st centres the map icon; 2nd raises the shared
+    // pull-up with details under the card (no separate Where-to duplicate card).
     chosen.current = { id: selected, type: selType };
-    // A card's first tap chooses it (Where-to: quick details under the row, map still). Second tap opens the
-    // shared raised pull-up with full details below the card — no zoom step (founder, 2026-12-09).
     const whereTo = !!(focus && focus.kind === 'tile');
     const tapCard = (id, t) => {
       if (t === 'idea') { setSheet(null); setSelected(id); setSelType(t); return; }
@@ -458,7 +455,6 @@
       }
       chosen.current = { id, type: t };
       setSelected(id); setSelType(t); setLitId(id);
-      if (whereTo) return;
       if (mapApi.current && mapApi.current.focusLifted) mapApi.current.focusLifted(CARD_ZOOM, id);
     };
     // The filter chip: what is on, in its colour, and a clear button. A tile takes the colour of its group.

@@ -445,8 +445,8 @@
       style: cat && cat.hex ? { '--card-pin': cat.hex } : undefined,
       onClick: () => props.onOpen && props.onOpen(m.id, m.type),
     },
-      h('span', { 'data-mv2': 'xcard-img' },
-        cover ? h('img', { src: cover, alt: '' }) : (Icon ? h(Icon, { name: glyph, size: 22 }) : null),
+      h('span', { 'data-mv2': 'xcard-img', 'data-empty': cover ? undefined : '' },
+        cover ? h('img', { src: cover, alt: '' }) : (Icon ? h(Icon, { name: glyph, size: 16 }) : null),
         m.isLive ? h('span', { 'data-mv2': 'xcard-live' }, h('i', { 'aria-hidden': 'true' }), 'Live') : null,
         props.selected && props.detailsCue
           ? h(DetailsCue, { label: props.cueShort || props.cueLabel || '' })
@@ -465,31 +465,6 @@
         h('span', { 'data-mv2': 'xcard-foot' },
           ownerLine ? h('small', { 'data-mv2': 'xcard-by' }, ownerLine) : h('span'),
           dist ? h('small', { 'data-mv2': 'xcard-dist' }, dist) : null)));
-  }
-
-  // Where to…: the chosen card's quick details, under the row (founder, 2026-11-25). The first tap chooses the card and
-  // opens this; the map stays put so every option is still in view. When, where, how far and who, and one button to the
-  // full details drawer. The second tap on the card still zooms in to its pin, the third still opens the drawer.
-  function XDetails(props) {
-    const m = props.m;
-    if (!m) return null;
-    const rec = props.rec || {};
-    const Icon = window.Icon;
-    const W = props.words || {};
-    const near = window.MapV2Nearby;
-    const dist = Number.isFinite(props.meters) && near ? near.distanceText(props.meters, props.distWords || {}) : '';
-    const meta = cardMetaLine(m, rec);
-    const whereText = m.type === 'event' ? placeWhereLine((rec && rec.address) || m.address, (rec && rec.location) || m.location) : '';
-    const owner = (m.ownerName || rec.organizerName || rec.organizer || '').trim();
-    const line = (icon, text) => (text ? h('p', { 'data-mv2': 'xdetails-line' }, Icon ? h(Icon, { name: icon, size: 14 }) : null, h('span', null, text)) : null);
-    return h('section', { 'data-mv2': 'xdetails', 'aria-label': W.label ? W.label(m.title || '') : undefined, 'aria-live': 'polite' },
-      h('b', { 'data-mv2': 'xdetails-title' }, m.title || ''),
-      line(meta.icon || 'Info', meta.text),
-      line('MapPin', whereText),
-      line('Navigation', dist),
-      line('User', owner),
-      h('button', { type: 'button', 'data-mv2': 'xdetails-full', onClick: () => props.onFull && props.onFull(m.id, m.type) },
-        W.full || '', Icon ? h(Icon, { name: 'ArrowRight', size: 14 }) : null));
   }
 
   function XRow(props) {
@@ -1119,14 +1094,8 @@
           }, Icon ? h(Icon, { name: 'X', size: 18 }) : null)),
         tile ? tileTabs() : rowTabs(),
         list.length ? cards(tile ? 'tile' : sec, list)
-          : h('p', { 'data-mv2': 'explore-empty' }, tile ? (P.emptyTile ? P.emptyTile(current ? current.word : '') : '') : (P.emptyRow || '')),
-        tile ? (() => {
-          const r = list.find((x) => x.m.id === props.selectedId);
-          return r ? h(XDetails, {
-            key: 'details:' + r.m.id, m: r.m, meters: r.meters, rec: byKey.get(r.m.type + ':' + r.m.id),
-            distWords: cardDist, words: P.details, onFull: props.onFull,
-          }) : null;
-        })() : null);
+          : h('p', { 'data-mv2': 'explore-empty' }, tile ? (P.emptyTile ? P.emptyTile(current ? current.word : '') : '') : (P.emptyRow || '')));
+      // No separate quick-details card under the carousel (founder, 2026-12-09): 2nd tap fills the shared pull-up.
     };
     const section = (id) => (rows[id].length ? h('section', { key: id, 'data-mv2': 'xsec', 'data-sec': id, 'aria-label': rowTitle(id) },
       h('div', { 'data-mv2': 'xsec-h' },
@@ -1223,9 +1192,11 @@
         'data-mv2': 'phone-pull', 'aria-hidden': 'true',
         onPointerDown: onStrokeDown, onClickCapture: onStrokeClick,
       }) : null,
-      // One persistent map nav (founder, 2026-12-09): phone pill stays at the foot — never moved into the peek header.
-      phone && mode === 'rest' && !props.peek ? h('button', {
+      // Gold edge pill: under the foot nav at rest; rides the strip/focus top with the Where-to title;
+      // alone in Where-to focus (nav collapses into it).
+      phone && !props.peek && mode !== 'open' ? h('button', {
         type: 'button', 'data-mv2': 'explore-nudge', 'aria-label': P.nudge,
+        'data-mode': mode,
         onPointerDown: onStrokeDown, onClickCapture: onStrokeClick, onClick: onNudgeClick,
       }, Icon ? h(Icon, { name: 'ChevronUp', size: 18 }) : null) : null,
       (open || phone) ? h('nav', {
@@ -1355,7 +1326,8 @@
       if (card && card.focus) card.focus({ preventScroll: true });
     }, [props.focusCard]);
     useEffect(() => () => clearTimeout(settle.current), []);
-    // Raised: reset the body scroller when the panel rises or the chosen card changes.
+    // Raised: start at the top of the body so a fresh downward pull can lower; details sit under the
+    // cards ready for further scroll (founder, 2026-12-09 — no auto-scroll that would eat the gesture).
     useEffect(() => {
       if (raised && body.current) body.current.scrollTop = 0;
     }, [raised, index, order]);

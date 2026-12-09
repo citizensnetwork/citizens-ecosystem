@@ -4,8 +4,8 @@ import { touchSession, tapTouch } from "./support/touch";
 
 // ════════════════════════════════════════════════════════════════════
 //  Phone hierarchy (QA 2026-11-25, CCQA-0008; founder, 2026-12-09):
-//    · Where to…: the first tap on a card chooses it AND shows its quick details under the row (the map holds still);
-//      the second opens the shared raised pull-up with full details; the details' own button does the same.
+//    · Where to…: 1st tap chooses + centres the map icon; 2nd opens the shared raised pull-up
+//      with details under the card (no duplicate quick-details card under the carousel).
 //    · The Explore hero is a slim band on a phone, so results show above the fold.
 //    · A long page title wraps instead of being cut, and the page's action takes its own row at 400 px or less.
 // ════════════════════════════════════════════════════════════════════
@@ -13,12 +13,8 @@ import { touchSession, tapTouch } from "./support/touch";
 type Seed = Parameters<typeof mockMapNetwork>[1];
 const panel = (page: Page) => page.locator("[data-mv2='explore']");
 const row = (page: Page) => panel(page).locator("[data-row='tile']").first();
-const details = (page: Page) => panel(page).locator("[data-mv2='xdetails']");
-type MapHook = { getZoom(): number; isMoving(): boolean };
-const zoom = (page: Page) => page.evaluate(() => (window as unknown as { __ccMap: MapHook }).__ccMap.getZoom());
-const still = (page: Page) => page.waitForFunction(() => !(window as unknown as { __ccMap: MapHook }).__ccMap.isMoving());
 
-test.describe("Where to… quick details (phone)", () => {
+test.describe("Where to… two-tap pull-up (phone)", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
   async function openShop(page: Page) {
@@ -30,26 +26,20 @@ test.describe("Where to… quick details (phone)", () => {
     await page.waitForTimeout(500);
   }
 
-  test("1st tap: chosen + details, map still; 2nd tap: shared raised pull-up", async ({ page }) => {
+  test("1st tap: chosen + centred; 2nd tap: shared raised pull-up (no xdetails)", async ({ page }) => {
     await openShop(page);
     const cdp = await touchSession(page);
     const card = row(page).locator("[data-mv2='xcard']").nth(1);
-    const title = ((await card.locator("b").first().textContent()) || "").trim();
-    await expect(details(page)).toHaveCount(0);
-    await still(page);
-    const before = await zoom(page);
+    await expect(page.locator("[data-mv2='xdetails']")).toHaveCount(0);
 
     const b = (await card.boundingBox())!;
     await tapTouch(cdp, { x: b.x + b.width / 2, y: b.y + b.height / 2 });
     await expect(card).toHaveAttribute("data-selected", "");
-    await expect(details(page)).toBeVisible();
-    await expect(details(page).locator("[data-mv2='xdetails-title']")).toHaveText(title);
-    await expect(details(page).getByRole("button", { name: "View full details" })).toBeVisible();
-    await still(page);
-    expect(Math.abs((await zoom(page)) - before)).toBeLessThan(0.05); // the map held its distance
+    await expect(page.locator("[data-mv2='xdetails']")).toHaveCount(0);
+    const id = (await card.getAttribute("data-explore-id"))!;
+    await expect(page.locator(`[data-cc-id='${id}'] .mv2-pin.is-lit`)).toBeAttached();
 
     // the chosen card glides to the middle of its row first: tap it where it comes to rest
-    const id = (await card.getAttribute("data-explore-id"))!;
     await expect.poll(() => row(page).evaluate((el, cid) => {
       const k = (el.querySelector(`[data-explore-id="${cid}"]`) as HTMLElement).getBoundingClientRect();
       const r = el.getBoundingClientRect();
@@ -58,6 +48,7 @@ test.describe("Where to… quick details (phone)", () => {
     const c = (await card.boundingBox())!;
     await tapTouch(cdp, { x: c.x + c.width / 2, y: c.y + c.height / 2 });
     await expect(page.locator("[data-mv2='pinpeek'][data-raised]:not([hidden])")).toBeVisible();
+    await expect(page.locator("[data-mv2='pinpeek-details']")).toBeVisible();
   });
 });
 
