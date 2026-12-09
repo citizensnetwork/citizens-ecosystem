@@ -303,6 +303,8 @@
         label: 'Nearby on the map',
         detailsBadge: 'Open details',
         detailsCue: 'Open details',
+        detailsShort: 'Details', // gold pill on the lowered glass card (mockup, 2026-12-08)
+        hoursPeek: 'Opening hours', // row under the card; tap raises the same panel
         // compact distance on the preview card (no "away")
         dist: {
           under: '< 100 m',

@@ -95,11 +95,12 @@ test.describe("P1-12 the map look follows the phone", () => {
     const pin = page.locator(`.maplibregl-marker[data-cc-id="${ev.id}"]`);
     await expect(pin.locator("[data-mv2='label-text']")).toHaveCSS("color", "rgb(247, 244, 238)"); // --pin-label (dark)
     await openListing(page, ev.id);
-    // 2nd tap opens the raised pinpeek (inline sheet is transparent; the peek uses --xp-sheet)
+    // 2nd tap opens the raised pinpeek (map-as-panel: transparent shell + feather, founder 2026-12-08)
     const peek = page.locator("[data-mv2='pinpeek']");
-    // dark --xp-sheet / --surface-1 (browsers may resolve the glass sheet to either); charcoal since 2026-11-23
+    await expect(peek).toHaveAttribute("data-raised", "");
     const bg = await peek.evaluate((el) => getComputedStyle(el).backgroundColor);
-    expect(bg === "rgba(36, 38, 36, 0.94)" || bg === "rgb(44, 46, 44)").toBe(true);
+    const mapAsPanel = bg === "rgba(0, 0, 0, 0)" || bg === "transparent" || /^rgba\(\s*0,\s*0,\s*0,\s*0\s*\)$/.test(bg);
+    expect(mapAsPanel, `unexpected pinpeek bg (want transparent map-as-panel): ${bg}`).toBe(true);
     const sheet = page.locator("[data-mv2='sheet']");
     await expect(sheet.locator("[data-mv2='name']")).toHaveCSS("color", "rgb(247, 244, 238)");
     await expect(pin.locator("[data-mv2='logo-wrap']")).toHaveCSS("background-color", "rgb(255, 255, 255)");
