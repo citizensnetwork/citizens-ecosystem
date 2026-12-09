@@ -395,7 +395,7 @@
   }
 
   // One rail. The crown stays at the top; the words beside it hide when the rail
-  // is closed. Me, Map, Explore keep that order (founder, 2026-11-26), and Do sits under them.
+  // is closed. Me, Map, Do, Explore (founder, 2026-12-09 — matches the map pill).
   const RAIL_DO = [
     { page: 'lets', label: 'Let\u2019s\u2026' },
     { page: 'community', label: 'Kingdom Projects' },
@@ -440,7 +440,7 @@
         window.CrownMark ? React.createElement(window.CrownMark, { size: 36 }) : null,
         React.createElement('span', { className: 'cn-rail-word' }, React.createElement('b', null, 'Citizens'), ' ', React.createElement('small', null, 'Connect'))),
       React.createElement('div', { className: 'cn-rail-stack' },
-        item('me', 'Me'), item('map', 'Map'), item('explore', 'Explore'),
+        item('me', 'Me'), item('map', 'Map'),
         React.createElement('div', { className: 'cn-rail-do-wrap' },
           React.createElement('button', {
             type: 'button', className: 'cn-rail-do' + (door || page === 'lets' || page === 'community' ? ' on' : ''),
@@ -450,7 +450,8 @@
           door && React.createElement('div', { className: 'cn-rail-door cn-glass', role: 'menu', 'aria-label': 'Do' },
             RAIL_DO.map((row) => React.createElement('button', {
               key: row.page, type: 'button', role: 'menuitem', onClick: () => { setDoor(false); app.go(row.page); },
-            }, row.label))))));
+            }, row.label)))),
+        item('explore', 'Explore')));
   }
 
   // ── The phone's chrome (founder, 2026-11-25): no side rail on a phone. ──
@@ -458,12 +459,12 @@
   // closed and every filter cleared ('cc-crown-home', which home.jsx and the Explore panel answer). Off the map the
   // Citizens · Connect words sit beside it, and the same floating nav the map uses (Me, Map, Explore, Do) sits at
   // the foot. On the map the Explore panel draws that nav itself, where the crown used to be.
-  // Order (founder, 2026-11-26): Me, Map, Explore, Do, the way the screens sit around the map (Me left, Explore right).
+  // Same order as the map pill (founder, 2026-12-09): Me, Map, Do, Explore — one nav across Map / Explore / Me.
   const PHONE_DOCK = [
     { id: 'me', label: 'Me', kind: 'Me' },
     { id: 'map', label: 'Map', kind: 'Map' },
-    { id: 'explore', label: 'Explore', kind: 'Explore' },
     { id: 'do', label: 'Do', kind: 'Do' },
+    { id: 'explore', label: 'Explore', kind: 'Explore' },
   ];
   // The screens drawn by placed() (CurrentPage): their own scroller runs under the floating nav.
   const PLACED = ['settings', 'profile'];

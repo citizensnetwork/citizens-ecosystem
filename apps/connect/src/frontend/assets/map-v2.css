@@ -186,10 +186,10 @@
   --ctrl-btn: 36px;                         /* the map's own zoom and locate buttons */
   --crown: 52px;                            /* the home button: a glass circle on a 1px gold ring */
   --xp-strip: 152px;                        /* handle + Where Christians… lead + tiles (founder, 2026-11-22) */
-  --xp-focus: 340px;                        /* one row in focus: tabs, a line, taller preview cards */
-  --xp-focus-details: 520px;                /* the same, with a Where to… card's quick details under the row */
-  --xp-card-w: 156px;                       /* the panel's preview cards */
-  --xp-card-img: 88px;
+  --xp-focus: 268px;                        /* tabs + square preview cards (no empty foot) */
+  --xp-focus-details: 420px;                /* the same, with a Where to… card's quick details under the row */
+  --xp-card-w: 168px;                       /* unified with map-icon square preview */
+  --xp-card-img: 96px;                      /* upper band inside the square (title sits over the lower edge) */
   --z-xp-layer: 1;                          /* inside the Explore host: the panel, a row's arrows */
   --z-xp-crown: 2;                          /* the crown and the sticky nav, above the panel */
   --z-xp-rail: 3;                           /* the desktop nav, above both */
@@ -203,18 +203,17 @@
   --xp-max: 720px;                          /* the desktop Explore sheet */
   --xp-tile-size: 84px;                     /* a Where to… tile */
   --xp-dock-h: 64px;                        /* the sticky nav the crown becomes */
-  /* lowered strip hugs the cards (handle + photo + body + pads); no blank foot under the row */
-  --pp-card-w: 180px;                       /* preview card width in the pin carousel */
-  --pp-card-img: 136px;                     /* preview photo height */
-  --pp-card-body: 118px;                    /* title, category, gold meta, foot */
+  /* lowered strip hugs the cards (handle + square + hours); dock stays at the screen foot outside the peek header */
+  --pp-card-w: 168px;                       /* unified square preview width */
+  --pp-card-img: 96px;                      /* image band inside the square */
+  --pp-card-body: 72px;                     /* title / meta over the lower glass */
   --pp-glass-w: 340px;                      /* legacy horizontal glass width (raised neighbours) */
   --pp-glass-img: 72px;
-  --pp-square: 168px;                       /* map-icon peek: compact square (image protrudes above) */
-  --pp-square-protrude: 28px;               /* cover peeks above the glass square */
+  --pp-square: 168px;                       /* map-icon / Where-to / nav-panel square preview */
   --pp-hours-h: 32px;                       /* opening-hours peek under the card */
   --pp-arrow-fade: 48px;                    /* sideways nav: tapered fade width (no bordered pill) */
-  /* Flush bottom: handle (--hit so the grip clears the in-header dock) + protruding square + hours + dock + safe area. */
-  --pp-peek: calc(var(--hit) + var(--pp-square-protrude) + var(--pp-square) + var(--pp-hours-h) + var(--xp-dock-h) + var(--space-2) + env(safe-area-inset-bottom, 0px));
+  /* Flush bottom: handle + contained square + hours + room for the persistent foot dock + safe area. */
+  --pp-peek: calc(var(--hit) + var(--pp-square) + var(--pp-hours-h) + var(--xp-dock-h) + var(--space-2) + env(safe-area-inset-bottom, 0px));
   --xp-sheet: transparent;                  /* Explore: map is the panel (feathered blur, no filled sheet) */
   --map-feather-blur: 20px;                 /* map softens under Explore / lowered peek content */
   --xp-strip-w: 90%;                        /* desktop Where-to span while pull-up is not open */
@@ -260,7 +259,9 @@
   --qc-w: 260px;                            /* the quiet card on the map (connect-quiet.jsx): under 8 % of a phone */
   --qc-bg: 85%;                             /* how much of the card is card: soft, not a solid block (founder) */
   --xs-edge-w: 44px;                        /* hit strip (keeps 44px tap) */
-  --xs-edge-fade-w: 36px;                   /* full-height edge fade (same language as pull-up feather) */
+  --xs-edge-fade-w: 56px;                   /* half-circle fade radius around each edge arrow */
+  --xs-edge-blob-h: 168px;                  /* invisible half-circle height around the arrow */
+  --xs-edge-top: 28%;                       /* arrows sit slightly above mid so they clear map chrome */
   --xs-edge-blur: 18px;                     /* cream/charcoal frosted blur over the map */
   --xs-edge-arrow-inset: 0px;               /* arrows flush to the screen edge */
   --phone-fade-blur: 18px;                  /* bottom cream/charcoal fade under the nav pill */
@@ -2532,11 +2533,8 @@ a[data-mv2='card2'],
 [data-mv2='home'] .maplibregl-ctrl-bottom-right {
   margin-bottom: calc(var(--explore-h, 0px) + var(--nav-clear) + var(--space-2));
 }
-/* Zoom, un-zoom and locate (founder, 2026-10-30): on the home screen they are hidden while the Explore panel is up or a
-   card is chosen, and come back when the panel is lowered to its title strip (data-explore-min). That is for a phone
-   (data-narrow): a laptop has room and a mouse, and keeps them. The clean map (the nav's Map) keeps them always. Only the groups hide: the credit stays, and the map still zooms by pinch, double tap
-   and the keyboard. Opacity and visibility only (no layout change under the map). Only the groups that HOLD zoom or locate:
-   the "Online in this area" globe (map-v2-online.jsx) is a group in the same stack, and it is a feature, not a map control. */
+/* Zoom / locate stay for pinch alternatives and One-hand / Online e2e; edge arrows sit higher (--xs-edge-top)
+   so they no longer collide with the bottom-right group (founder, 2026-12-09). */
 [data-mv2='home'] .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in, .maplibregl-ctrl-geolocate) {
   transition: opacity var(--dur-fast) linear;
 }
@@ -2545,6 +2543,10 @@ a[data-mv2='card2'],
   visibility: hidden;
   pointer-events: none;
   transition: opacity var(--dur-fast) linear, visibility 0s linear var(--dur-fast);
+}
+/* Desktop: tuck the right controls a little lower so the raised edge chevron clears them. */
+[data-mv2='home']:not([data-narrow]) .maplibregl-ctrl-bottom-right {
+  margin-bottom: calc(var(--explore-h, 0px) + var(--nav-clear) + var(--space-2) + var(--space-6));
 }
 /* the corner never takes a tap meant for a pin under it; only the MapTiler link inside it is a target */
 [data-mv2='home-corner'] {
@@ -4121,18 +4123,24 @@ button[data-mv2='quiet-main'] {
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
 }
-/* The panel's cards: isolated glass (high transparency, soft blur, thin cream lining). */
+/* Unified square preview cards (map-icon / Where-to / nav-panel): image inside bounds, title over lower glass. */
 [data-mv2='xcard'] {
+  position: relative;
   flex: 0 0 auto;
   display: flex;
   flex-direction: column;
-  width: var(--xp-card-w);
+  align-items: stretch;
+  justify-content: flex-end;
+  width: var(--pp-square);
+  height: var(--pp-square);
+  min-height: var(--pp-square);
   padding: 0;
   border: 1px solid var(--theme-line);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-card);
   background:
+    linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--glass-card) 88%, transparent) 42%, var(--glass-card) 100%),
     linear-gradient(160deg, color-mix(in srgb, var(--card-pin, var(--accent)) var(--wash), transparent) 0%, transparent 55%),
-    var(--glass-card);
+    color-mix(in srgb, var(--glass-card) 72%, transparent);
   color: var(--text-1);
   font-family: var(--font-body);
   text-align: left;
@@ -4146,8 +4154,8 @@ button[data-mv2='quiet-main'] {
 /* A focus row brings the chosen card to the middle (founder, 2026-11-25), so every card, the first and last too,
    can sit there: half a row of room at each end, and cards snap by their middles. */
 [data-mv2='xfocus'] [data-mv2='xrow'] {
-  padding-inline: calc(50% - var(--xp-card-w) / 2);
-  scroll-padding-inline: calc(50% - var(--xp-card-w) / 2);
+  padding-inline: calc(50% - var(--pp-square) / 2);
+  scroll-padding-inline: calc(50% - var(--pp-square) / 2);
 }
 [data-mv2='xfocus'] [data-mv2='xcard'] {
   scroll-snap-align: center;
@@ -4159,19 +4167,28 @@ button[data-mv2='quiet-main'] {
   outline-offset: calc(var(--space-1) * -1);
   border-color: color-mix(in srgb, var(--card-pin, var(--accent)) 55%, var(--theme-line));
   background:
-    radial-gradient(120% 80% at 0% 0%, color-mix(in srgb, var(--accent) 32%, transparent), transparent 55%),
+    radial-gradient(120% 80% at 0% 0%, color-mix(in srgb, var(--accent) 28%, transparent), transparent 55%),
+    linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--glass-card) 90%, transparent) 40%, var(--glass-card) 100%),
     linear-gradient(160deg, color-mix(in srgb, var(--card-pin, var(--accent)) 28%, transparent) 0%, transparent 60%),
-    color-mix(in srgb, var(--card-pin, var(--accent)) 28%, var(--glass-card));
+    color-mix(in srgb, var(--card-pin, var(--accent)) 22%, var(--glass-card));
 }
+/* Image stays inside the square: starts above the title band, never outside the card. */
 [data-mv2='xcard-img'] {
-  position: relative;
-  flex: none;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  height: var(--xp-card-img);
+  height: 58%;
+  min-height: 0;
+  border-radius: var(--radius-inner) var(--radius-inner) 0 0;
+  overflow: hidden;
   background: var(--surface-2);
   color: var(--text-2);
+  pointer-events: none;
 }
 [data-mv2='xcard-img'] img {
   width: 100%;
@@ -4236,14 +4253,17 @@ button[data-mv2='quiet-main'] {
   background: var(--live);
 }
 [data-mv2='xcard-body'] {
+  position: relative;
+  z-index: var(--z-sticky);
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: var(--space-2);
-  flex: 1 1 auto;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  flex: 0 1 auto;
   min-height: 0;
   min-width: 0;
-  padding: var(--space-2) var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  background: transparent;
   font-family: var(--font-body);
 }
 [data-mv2='xcard-top'] {
@@ -4435,24 +4455,15 @@ button[data-mv2='quiet-main'] {
   transform: translateX(-50%);
   animation: mv2-fade-in var(--dur-fast) linear;
 }
-/* Map-icon peek (any width): nav sits under the grip, above the square card. */
+/* Lowered map-icon peek: keep the one foot nav above the peek band (not in the peek header). */
 [data-mv2='home']:has([data-mv2='pinpeek']:not([hidden]):not([data-raised])) [data-mv2='explore-dock'] {
-  bottom: calc(
-    env(safe-area-inset-bottom, 0px)
-    + var(--pp-hours-h)
-    + var(--pp-square)
-    + var(--pp-square-protrude)
-    + var(--space-2)
-  );
+  z-index: calc(var(--z-controls) + 4);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--space-4));
   transform: translateX(-50%);
   pointer-events: auto;
 }
+/* Raised map-icon details: hide the foot nav while the full panel owns the screen. */
 [data-mv2='home']:has([data-mv2='pinpeek'][data-raised]:not([hidden])) [data-mv2='explore-dock'] {
-  visibility: hidden;
-  pointer-events: none;
-}
-/* Where-to focus: hide the nav so the carousel owns the foot. */
-[data-mv2='home']:has([data-mv2='explore-host'][data-mode='focus']) [data-mv2='explore-dock'] {
   visibility: hidden;
   pointer-events: none;
 }
@@ -4526,30 +4537,19 @@ button[data-mv2='quiet-main'] {
     outline: var(--focus-w) solid var(--focus-ring);
     outline-offset: var(--focus-offset);
   }
-  /* Map-icon peek: nav lives under the grip (panel header), above the square card. */
   [data-mv2='home']:has([data-mv2='pinpeek']:not([hidden]):not([data-raised])) [data-mv2='explore-dock'][data-ride] {
-    bottom: calc(
-      env(safe-area-inset-bottom, 0px)
-      + var(--pp-hours-h)
-      + var(--pp-square)
-      + var(--pp-square-protrude)
-      + var(--space-2)
-    );
+    z-index: calc(var(--z-controls) + 4);
+    bottom: calc(env(safe-area-inset-bottom, 0px) + var(--space-4));
     transform: translateX(-50%);
     pointer-events: auto;
   }
   [data-mv2='home']:has([data-mv2='pinpeek'][data-raised]:not([hidden])) [data-mv2='explore-dock'][data-ride] {
     visibility: hidden;
   }
-  [data-mv2='home']:has([data-mv2='pinpeek']:not([hidden])) [data-mv2='phone-pull'] {
+  /* Lowered peek / Where-to: keep the one foot nav; hide only the phone-pull fade under a peek. */
+  [data-mv2='home']:has([data-mv2='pinpeek']:not([hidden])) [data-mv2='phone-pull'],
+  [data-mv2='home']:has([data-mv2='pinpeek']:not([hidden])) [data-mv2='explore-nudge'] {
     display: none;
-  }
-  /* Where-to carousel / selection: hide the nav pill so the strip owns the foot. */
-  [data-mv2='home']:has([data-mv2='explore-host'][data-mode='focus']) [data-mv2='explore-dock'],
-  [data-mv2='home']:has([data-mv2='explore-host'][data-mode='focus']) [data-mv2='explore-nudge'],
-  [data-mv2='home']:has([data-mv2='explore-host'][data-mode='focus']) [data-mv2='phone-pull'] {
-    visibility: hidden;
-    pointer-events: none;
   }
 }
 @keyframes mv2-nudge {
@@ -5255,21 +5255,13 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 }
 [data-mv2='xrow'][data-row='peek'] {
   position: relative;
-  padding-inline: calc(50% - var(--pp-card-w) / 2);
+  padding-inline: calc(50% - var(--pp-square) / 2);
   padding-bottom: var(--space-2);
-  scroll-padding-inline: calc(50% - var(--pp-card-w) / 2);
+  scroll-padding-inline: calc(50% - var(--pp-square) / 2);
   touch-action: pan-x;
 }
 [data-mv2='xrow'][data-row='peek'] [data-mv2='xcard'] {
-  width: var(--pp-card-w);
-  min-height: calc(var(--pp-card-img) + var(--pp-card-body));
   scroll-snap-align: center;
-}
-[data-mv2='xrow'][data-row='peek'] [data-mv2='xcard-img'] {
-  height: var(--pp-card-img);
-}
-[data-mv2='xrow'][data-row='peek'] [data-mv2='xcard-body'] {
-  min-height: var(--pp-card-body);
 }
 [data-mv2='xrow'][data-row='peek'] [data-mv2='xcard-body'] b {
   font-size: var(--fs-3);
@@ -5279,58 +5271,7 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 [data-mv2='xrow'][data-row='peek'] [data-mv2='xcard'][data-selected] {
   outline-color: var(--cat-c, var(--accent));
 }
-/* Lowered pinpeek: compact square glass — cover peers from behind and protrudes above (map-first). */
-[data-mv2='pinpeek']:not([data-raised]) [data-mv2='xrow'][data-row='peek'] {
-  padding-top: var(--pp-square-protrude);
-  padding-inline: calc(50% - var(--pp-square) / 2);
-  scroll-padding-inline: calc(50% - var(--pp-square) / 2);
-}
-[data-mv2='pinpeek']:not([data-raised]) [data-mv2='xrow'][data-row='peek'] [data-mv2='xcard'] {
-  position: relative;
-  width: var(--pp-square);
-  height: var(--pp-square);
-  min-height: var(--pp-square);
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: flex-end;
-  overflow: visible;
-  border-radius: var(--radius-card);
-  background:
-    linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--glass-card) 88%, transparent) 42%, var(--glass-card) 100%),
-    linear-gradient(160deg, color-mix(in srgb, var(--card-pin, var(--accent)) var(--wash), transparent) 0%, transparent 55%),
-    color-mix(in srgb, var(--glass-card) 72%, transparent);
-}
-[data-mv2='pinpeek']:not([data-raised]) [data-mv2='xrow'][data-row='peek'] [data-mv2='xcard'][data-selected] {
-  background:
-    radial-gradient(120% 80% at 0% 0%, color-mix(in srgb, var(--accent) 28%, transparent), transparent 55%),
-    linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--glass-card) 90%, transparent) 40%, var(--glass-card) 100%),
-    linear-gradient(160deg, color-mix(in srgb, var(--card-pin, var(--accent)) 28%, transparent) 0%, transparent 60%),
-    color-mix(in srgb, var(--card-pin, var(--accent)) 22%, var(--glass-card));
-}
-[data-mv2='pinpeek']:not([data-raised]) [data-mv2='xrow'][data-row='peek'] [data-mv2='xcard-img'] {
-  position: absolute;
-  top: calc(var(--pp-square-protrude) * -1);
-  left: var(--space-2);
-  right: var(--space-2);
-  z-index: 0;
-  width: auto;
-  height: calc(var(--pp-square) * 0.58 + var(--pp-square-protrude));
-  min-height: 0;
-  border-radius: var(--radius-inner);
-  overflow: hidden;
-  pointer-events: none;
-}
-[data-mv2='pinpeek']:not([data-raised]) [data-mv2='xrow'][data-row='peek'] [data-mv2='xcard-body'] {
-  position: relative;
-  z-index: var(--z-sticky);
-  flex: 0 1 auto;
-  min-width: 0;
-  min-height: 0;
-  padding: var(--space-2) var(--space-3) var(--space-3);
-  gap: var(--space-1);
-  justify-content: flex-end;
-  background: transparent;
-}
+/* Lowered neighbours soften; selected square stays full. */
 [data-mv2='pinpeek']:not([data-raised]) [data-mv2='xrow'][data-row='peek'] [data-mv2='xcard']:not([data-selected]) {
   opacity: 0.55;
   transform: scale(0.92);
@@ -5365,14 +5306,10 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 [data-mv2='pinpeek'][data-raised] [data-mv2='pinpeek-hours'] {
   display: none;
 }
-/* Protruding cover clears the handle; dock sits under the grip above the square. */
-[data-mv2='pinpeek']:not([data-raised]) [data-mv2='xrow-wrap'][data-peek] {
-  padding-top: calc(var(--xp-dock-h) + var(--space-1));
-}
 /* Sideways peek nav: tapered theme fade (no bordered pill) — chevron sits in the fade. */
 [data-mv2='xrow-wrap'][data-peek] [data-mv2='xarrow'] {
   position: absolute;
-  top: var(--pp-square-protrude);
+  top: 0;
   bottom: var(--space-2);
   z-index: var(--z-xp-layer);
   display: flex;
@@ -5812,7 +5749,8 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
     --explore-h: calc(var(--xp-focus) + var(--space-4) + var(--xp-dock-h));
   }
   [data-mv2='home'][data-crown]:has([data-mv2='pinpeek']:not([hidden]):not([data-raised])) {
-    --explore-h: calc(var(--pp-peek) + var(--space-2) + var(--xp-dock-h));
+    /* --pp-peek already clears the foot dock */
+    --explore-h: calc(var(--pp-peek) + var(--space-2));
   }
 }
 
@@ -5840,6 +5778,15 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 /* under Explore or Me the map is a backdrop: its panel, its controls and its pins step aside */
 [data-mv2='map-stage'][data-over] [data-mv2='home'] > :not(.absolute) {
   visibility: hidden;
+}
+/* One nav only: hide the under-map dock / nudge while Explore or Me show the shared glass pill. */
+[data-mv2='map-stage'][data-over] [data-mv2='explore-host'],
+[data-mv2='map-stage'][data-over] [data-mv2='explore-dock'],
+[data-mv2='map-stage'][data-over] [data-mv2='explore-nudge'],
+[data-mv2='map-stage'][data-over] [data-mv2='phone-pull'],
+[data-mv2='map-stage'][data-over] [data-mv2='pinpeek'] {
+  visibility: hidden;
+  pointer-events: none;
 }
 [data-mv2='map-stage'][data-over] .maplibregl-marker,
 [data-mv2='map-stage'][data-over] .maplibregl-control-container {
@@ -6629,20 +6576,19 @@ main[data-mv2='xs-wrap'] {
   accent-color: var(--accent-ink);
 }
 
-/* Full-height side fades (same feather language as the pull-up top): allude to Me / Explore.
-   No circular blob under the arrow — only the edge taper. Chevrons sit flush to the rim.
-   The button itself does not capture hits (Search / map controls stay free); the chevron band does. */
+/* Side fades only inside an invisible half-circle around each edge arrow (not full-height).
+   Arrows sit slightly above mid so they clear right-side map chrome. Chevron band alone takes hits. */
 [data-mv2='xs-edge'] {
   position: absolute;
-  top: 0;
+  top: var(--xs-edge-top);
   right: 0;
-  bottom: 0;
+  bottom: auto;
   z-index: var(--z-controls);
   display: grid;
   align-items: center;
   justify-items: end;
-  width: var(--xs-edge-w);
-  height: auto;
+  width: var(--xs-edge-fade-w);
+  height: var(--xs-edge-blob-h);
   padding: 0;
   border: 0;
   background: transparent;
@@ -6654,23 +6600,20 @@ main[data-mv2='xs-wrap'] {
 [data-mv2='xs-edge']::before {
   content: '';
   position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: var(--xs-edge-fade-w);
+  inset: 0;
   pointer-events: none;
   border-radius: 0;
-  background: linear-gradient(
-    270deg,
+  background: radial-gradient(
+    circle at 100% 50%,
     color-mix(in srgb, var(--theme-base) 72%, transparent) 0%,
     color-mix(in srgb, var(--theme-base) 42%, transparent) 38%,
-    color-mix(in srgb, var(--theme-base) 12%, transparent) 72%,
-    transparent 100%
+    color-mix(in srgb, var(--theme-base) 12%, transparent) 62%,
+    transparent 72%
   );
   -webkit-backdrop-filter: blur(var(--xs-edge-blur));
   backdrop-filter: blur(var(--xs-edge-blur));
-  -webkit-mask-image: linear-gradient(270deg, black 0%, black 28%, transparent 100%);
-  mask-image: linear-gradient(270deg, black 0%, black 28%, transparent 100%);
+  -webkit-mask-image: radial-gradient(circle at 100% 50%, black 0%, black 48%, transparent 72%);
+  mask-image: radial-gradient(circle at 100% 50%, black 0%, black 48%, transparent 72%);
   box-shadow: none;
 }
 [data-mv2='xs-edge'] > span {
@@ -6679,7 +6622,7 @@ main[data-mv2='xs-wrap'] {
   display: grid;
   place-items: center;
   width: var(--xs-edge-w);
-  height: min(40vh, 280px);
+  height: var(--xs-edge-w);
   padding: 0;
   padding-right: var(--xs-edge-arrow-inset);
   border: 0;
@@ -6698,17 +6641,15 @@ main[data-mv2='xs-wrap'] {
   padding: 0;
 }
 [data-mv2='xs-edge'][data-side='left']::before {
-  right: auto;
-  left: 0;
-  background: linear-gradient(
-    90deg,
+  background: radial-gradient(
+    circle at 0% 50%,
     color-mix(in srgb, var(--theme-base) 72%, transparent) 0%,
     color-mix(in srgb, var(--theme-base) 42%, transparent) 38%,
-    color-mix(in srgb, var(--theme-base) 12%, transparent) 72%,
-    transparent 100%
+    color-mix(in srgb, var(--theme-base) 12%, transparent) 62%,
+    transparent 72%
   );
-  -webkit-mask-image: linear-gradient(90deg, black 0%, black 28%, transparent 100%);
-  mask-image: linear-gradient(90deg, black 0%, black 28%, transparent 100%);
+  -webkit-mask-image: radial-gradient(circle at 0% 50%, black 0%, black 48%, transparent 72%);
+  mask-image: radial-gradient(circle at 0% 50%, black 0%, black 48%, transparent 72%);
   box-shadow: none;
 }
 [data-mv2='xs-edge'][data-side='left'] > span {
@@ -6745,10 +6686,12 @@ main[data-mv2='xs-wrap'] {
 [data-mv2='xcard'] {
   border-color: var(--theme-line);
   border-radius: var(--radius-card);
+  overflow: hidden;
   background:
+    linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--glass-card) 88%, transparent) 42%, var(--glass-card) 100%),
     linear-gradient(160deg, color-mix(in srgb, var(--card-pin, var(--accent)) var(--wash), transparent) 0%, transparent 55%),
     linear-gradient(180deg, color-mix(in srgb, var(--float-glint) 40%, transparent) 0%, transparent 36%),
-    var(--glass-card);
+    color-mix(in srgb, var(--glass-card) 72%, transparent);
   -webkit-backdrop-filter: blur(var(--glass-card-blur)) saturate(1.1);
   backdrop-filter: blur(var(--glass-card-blur)) saturate(1.1);
   box-shadow: inset 0 1px var(--float-glint), var(--float-shadow);
@@ -6759,9 +6702,10 @@ main[data-mv2='xs-wrap'] {
   outline-offset: calc(var(--space-1) * -1);
   border-color: color-mix(in srgb, var(--card-pin, var(--accent)) 55%, var(--theme-line));
   background:
-    radial-gradient(120% 80% at 0% 0%, color-mix(in srgb, var(--accent) 32%, transparent), transparent 55%),
+    radial-gradient(120% 80% at 0% 0%, color-mix(in srgb, var(--accent) 28%, transparent), transparent 55%),
+    linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--glass-card) 90%, transparent) 40%, var(--glass-card) 100%),
     linear-gradient(160deg, color-mix(in srgb, var(--card-pin, var(--accent)) 28%, transparent) 0%, transparent 60%),
-    color-mix(in srgb, var(--card-pin, var(--accent)) 28%, var(--glass-card));
+    color-mix(in srgb, var(--card-pin, var(--accent)) 22%, var(--glass-card));
 }
 [data-mv2='xdetails'] {
   border-color: var(--float-line);

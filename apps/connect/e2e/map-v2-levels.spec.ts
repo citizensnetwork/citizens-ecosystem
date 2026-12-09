@@ -342,16 +342,17 @@ for (const size of [{ name: "phone", width: 390, height: 844 }, { name: "desktop
       await climb();
       await page.locator("[data-mv2='pinpeek-bar']").getByRole("button", { name: "Back", exact: true }).click();
       await expect(peek(page)).not.toHaveAttribute("data-raised", "");
-      // lowered: nav sits in the pull-up header under the grip (founder, 2026-12-09); crown floats top-left on a phone,
+      // lowered: one foot nav stays at the screen bottom (not in the peek header); crown floats top-left on a phone,
       // and heads the rail on desktop
       const crown = size.name === "phone" ? page.locator(".cn-phone-crown-btn") : page.locator(".cn-rail-brand");
       if (size.name === "phone") {
         await expect.poll(async () => {
-          const top = await still(page); // top edge of the lowered peek band
+          const card = (await chosenCard(page).boundingBox())!;
           const d = (await page.locator("[data-mv2='explore-dock']").boundingBox())!;
-          const handle = (await page.locator("[data-mv2='pinpeek-bar'] [data-mv2='handle']").boundingBox())!;
-          // dock in the pull-up header: below the grip, inside the peek band
-          return d.y >= handle.y && d.y > top - 2 && d.y + d.height < page.viewportSize()!.height;
+          const vh = page.viewportSize()!.height;
+          // foot dock below the square card; card stays inside the viewport (no protrude)
+          return d.y > card.y + card.height - 8 && d.y + d.height <= vh + 2
+            && card.y >= 0 && card.y + card.height <= vh;
         }, { timeout: 5_000 }).toBe(true);
       }
       await crown.click();

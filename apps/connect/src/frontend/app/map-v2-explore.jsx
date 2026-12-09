@@ -924,8 +924,8 @@
     }, []);
     const onGrabUp = (e) => { finishPanelPull(e); };
     const onPanelCancel = () => { panelPull.current = null; clearPanelDrag(); };
-    // PC: wheel / trackpad over the pull-up (including the grab) raises, lowers, or scrolls — at vertical edges
-    // the panel itself moves (founder, 2026-12-09).
+    // PC: wheel down continues into the pull-up (raises); wheel up lowers. At open, wheel down past scroll-top
+    // still scrolls content; wheel up at scroll-top lowers (founder, 2026-12-09 invert).
     useEffect(() => {
       const el = root.current;
       if (!el) return undefined;
@@ -937,7 +937,7 @@
         if (!dy) return;
         const api = pull.current;
         if (m === 'open') {
-          if (dy > 0 && sc && sc.scrollTop <= 0) {
+          if (dy < 0 && sc && sc.scrollTop <= 0) {
             e.preventDefault();
             api.lower();
           }
@@ -946,7 +946,7 @@
         // strip / focus: vertical wheel moves the panel; sideways gestures on tiles stay native.
         if (Math.abs(e.deltaX) > Math.abs(dy)) return;
         e.preventDefault();
-        if (dy < 0) api.raise();
+        if (dy > 0) api.raise();
         else api.lower();
       };
       el.addEventListener('wheel', onWheel, { passive: false });
@@ -1223,18 +1223,15 @@
         'data-mv2': 'phone-pull', 'aria-hidden': 'true',
         onPointerDown: onStrokeDown, onClickCapture: onStrokeClick,
       }) : null,
-      // A phone keeps the nav up in every look: riding where the crown rode (`data-ride`), and at rest lifted over the
-      // nudge. Opened, it moves down to the foot as the sticky nav. One element, so it glides (transform only).
-      // Where-to focus hides the pill (founder, 2026-12-09). Map-icon peek keeps it in the pull-up header.
+      // One persistent map nav (founder, 2026-12-09): phone pill stays at the foot — never moved into the peek header.
       phone && mode === 'rest' && !props.peek ? h('button', {
         type: 'button', 'data-mv2': 'explore-nudge', 'aria-label': P.nudge,
         onPointerDown: onStrokeDown, onClickCapture: onStrokeClick, onClick: onNudgeClick,
       }, Icon ? h(Icon, { name: 'ChevronUp', size: 18 }) : null) : null,
-      (open || phone || props.peek) && mode !== 'focus' ? h('nav', {
+      (open || phone) ? h('nav', {
         'data-mv2': 'explore-dock', 'aria-label': P.dock,
-        'data-ride': (phone || props.peek) && !open ? '' : undefined,
+        'data-ride': phone && !open ? '' : undefined,
         'data-rest': phone && mode === 'rest' && !props.peek ? '' : undefined,
-        'data-peek': props.peek ? '' : undefined,
         onPointerDown: onStrokeDown, onClickCapture: onStrokeClick,
       },
         door && h('div', { 'data-mv2': 'dock-door', className: 'cn-glass', role: 'menu', 'aria-label': P.door.label },
@@ -1595,7 +1592,7 @@
         el.removeEventListener('touchcancel', end);
       };
     }, []);
-    // PC: wheel over the peek raises / lowers / scrolls details at the vertical edges.
+    // PC: wheel down raises the peek (continue scrolling into the panel); wheel up lowers / backs.
     useEffect(() => {
       const el = root.current;
       if (!el) return undefined;
@@ -1605,14 +1602,14 @@
         if (!dy || Math.abs(e.deltaX) > Math.abs(dy)) return;
         const sc = body.current;
         if (api.raised) {
-          if (dy > 0 && sc && sc.scrollTop <= 0) {
+          if (dy < 0 && sc && sc.scrollTop <= 0) {
             e.preventDefault();
             if (api.onBack) api.onBack();
           }
           return;
         }
         e.preventDefault();
-        if (dy < 0) { if (api.onRaise) api.onRaise(); }
+        if (dy > 0) { if (api.onRaise) api.onRaise(); }
         else if (api.onBack) api.onBack();
       };
       el.addEventListener('wheel', onWheel, { passive: false });
