@@ -213,8 +213,8 @@
   --pp-square-protrude: 28px;               /* cover peeks above the glass square */
   --pp-hours-h: 32px;                       /* opening-hours peek under the card */
   --pp-arrow-fade: 48px;                    /* sideways nav: tapered fade width (no bordered pill) */
-  /* Flush bottom: handle + protruding square + hours + dock clearance + safe area. */
-  --pp-peek: calc(var(--space-6) + var(--pp-square-protrude) + var(--pp-square) + var(--pp-hours-h) + var(--xp-dock-h) + var(--space-2) + env(safe-area-inset-bottom, 0px));
+  /* Flush bottom: handle (--hit so the grip clears the in-header dock) + protruding square + hours + dock + safe area. */
+  --pp-peek: calc(var(--hit) + var(--pp-square-protrude) + var(--pp-square) + var(--pp-hours-h) + var(--xp-dock-h) + var(--space-2) + env(safe-area-inset-bottom, 0px));
   --xp-sheet: transparent;                  /* Explore: map is the panel (feathered blur, no filled sheet) */
   --map-feather-blur: 20px;                 /* map softens under Explore / lowered peek content */
   --xp-strip-w: 90%;                        /* desktop Where-to span while pull-up is not open */
@@ -5077,9 +5077,10 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 [data-mv2='pinpeek'][data-raised] [data-mv2='xrow-wrap'][data-peek] {
   display: none;
 }
-/* Lowered: pack content to the bottom edge (no empty gap under the card). */
+/* Lowered: content sits in the revealed top band of translateY(100% - peek).
+   (flex-end packed cards below the fold — the transform shows the panel's top, not its bottom.) */
 [data-mv2='pinpeek']:not([data-raised]) {
-  justify-content: flex-end;
+  justify-content: flex-start;
 }
 [data-mv2='pinpeek']:not([data-raised]) [data-mv2='pinpeek-body'] {
   flex: 0 0 auto;
@@ -5138,7 +5139,7 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 [data-mv2='pinpeek']:not([data-raised]) [data-mv2='pinpeek-bar'] {
   position: relative;
   justify-content: center;
-  min-height: var(--space-6);
+  min-height: var(--hit);
   padding: 0;
   background: transparent;
   border: 0;
@@ -6629,7 +6630,8 @@ main[data-mv2='xs-wrap'] {
 }
 
 /* Full-height side fades (same feather language as the pull-up top): allude to Me / Explore.
-   No circular blob under the arrow — only the edge taper. Chevrons sit flush to the rim. */
+   No circular blob under the arrow — only the edge taper. Chevrons sit flush to the rim.
+   The button itself does not capture hits (Search / map controls stay free); the chevron band does. */
 [data-mv2='xs-edge'] {
   position: absolute;
   top: 0;
@@ -6647,6 +6649,7 @@ main[data-mv2='xs-wrap'] {
   transform: none;
   touch-action: pan-y;
   cursor: ew-resize;
+  pointer-events: none;
 }
 [data-mv2='xs-edge']::before {
   content: '';
@@ -6675,8 +6678,8 @@ main[data-mv2='xs-wrap'] {
   z-index: var(--z-sticky);
   display: grid;
   place-items: center;
-  width: var(--hit);
-  height: var(--hit);
+  width: var(--xs-edge-w);
+  height: min(40vh, 280px);
   padding: 0;
   padding-right: var(--xs-edge-arrow-inset);
   border: 0;
@@ -6685,6 +6688,8 @@ main[data-mv2='xs-wrap'] {
   box-shadow: none;
   color: var(--accent-ink);
   justify-self: end;
+  pointer-events: auto;
+  cursor: ew-resize;
 }
 [data-mv2='xs-edge'][data-side='left'] {
   right: auto;

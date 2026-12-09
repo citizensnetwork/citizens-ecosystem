@@ -342,16 +342,17 @@ for (const size of [{ name: "phone", width: 390, height: 844 }, { name: "desktop
       await climb();
       await page.locator("[data-mv2='pinpeek-bar']").getByRole("button", { name: "Back", exact: true }).click();
       await expect(peek(page)).not.toHaveAttribute("data-raised", "");
-      // lowered: on a phone the nav rides just above the carousel's top edge and the crown floats top-left (founder,
-      // 2026-11-25); on a desktop the crown heads the nav beside the search bar
+      // lowered: nav sits in the pull-up header under the grip (founder, 2026-12-09); crown floats top-left on a phone,
+      // and heads the rail on desktop
       const crown = size.name === "phone" ? page.locator(".cn-phone-crown-btn") : page.locator(".cn-rail-brand");
       if (size.name === "phone") {
-        // both slide by transform: measure once neither moves
         await expect.poll(async () => {
-          const top = await still(page);
+          const top = await still(page); // top edge of the lowered peek band
           const d = (await page.locator("[data-mv2='explore-dock']").boundingBox())!;
-          return Math.abs(d.y + d.height + 8 - top);
-        }, { timeout: 5_000 }).toBeLessThan(6);
+          const handle = (await page.locator("[data-mv2='pinpeek-bar'] [data-mv2='handle']").boundingBox())!;
+          // dock in the pull-up header: below the grip, inside the peek band
+          return d.y >= handle.y && d.y > top - 2 && d.y + d.height < page.viewportSize()!.height;
+        }, { timeout: 5_000 }).toBe(true);
       }
       await crown.click();
       await reset();
