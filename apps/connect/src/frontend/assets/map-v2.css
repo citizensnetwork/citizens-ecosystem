@@ -207,15 +207,17 @@
   --pp-card-w: 180px;                       /* preview card width in the pin carousel */
   --pp-card-img: 136px;                     /* preview photo height */
   --pp-card-body: 118px;                    /* title, category, gold meta, foot */
-  --pp-glass-w: 340px;                      /* lowered pinpeek: floating glass card width */
-  --pp-glass-img: 72px;                     /* lowered: thumb beside the copy (keeps tile photo) */
-  --pp-glass-h: calc(var(--pp-glass-img) + var(--space-7)); /* horizontal glass card height */
+  --pp-glass-w: 340px;                      /* legacy horizontal glass width (raised neighbours) */
+  --pp-glass-img: 72px;
+  --pp-square: 168px;                       /* map-icon peek: compact square (image protrudes above) */
+  --pp-square-protrude: 28px;               /* cover peeks above the glass square */
   --pp-hours-h: 32px;                       /* opening-hours peek under the card */
   --pp-arrow-fade: 48px;                    /* sideways nav: tapered fade width (no bordered pill) */
-  /* Flush to the bottom: handle + glass + hours + tiny pad + safe area (no dead space under the card). */
-  --pp-peek: calc(var(--space-6) + var(--pp-glass-h) + var(--pp-hours-h) + var(--space-2) + env(safe-area-inset-bottom, 0px));
+  /* Flush bottom: handle + protruding square + hours + dock clearance + safe area. */
+  --pp-peek: calc(var(--space-6) + var(--pp-square-protrude) + var(--pp-square) + var(--pp-hours-h) + var(--xp-dock-h) + var(--space-2) + env(safe-area-inset-bottom, 0px));
   --xp-sheet: transparent;                  /* Explore: map is the panel (feathered blur, no filled sheet) */
   --map-feather-blur: 20px;                 /* map softens under Explore / lowered peek content */
+  --xp-strip-w: 90%;                        /* desktop Where-to span while pull-up is not open */
   --xp-tile: rgba(236, 238, 240, 0.72);     /* frosted grey glass: tiles and tabs, including the selected one */
   --xp-tile-line: rgba(39, 42, 37, 0.1);
   --xp-tile-on: rgba(255, 255, 255, 0.94);  /* the selected tab: a more opaque grey plate, ink text, no gold */
@@ -257,13 +259,10 @@
   --oh-zknob: 36px;                         /* One-hand mode: the zoom pill's circle */
   --qc-w: 260px;                            /* the quiet card on the map (connect-quiet.jsx): under 8 % of a phone */
   --qc-bg: 85%;                             /* how much of the card is card: soft, not a solid block (founder) */
-  --xs-edge-w: 44px;                        /* hit strip (keeps 44px tap); visual mountain is half width */
-  --xs-edge-pill-w: 20px;                   /* mountain body width (half of prior 40px) */
-  --xs-edge-fade-w: 28px;                   /* mountain + fade into the map (fade starts at mountain edge) */
-  --xs-edge-pill-h: 72px;                   /* compact mountain (mockup semicircle height) */
-  --xs-edge-blur: 16px;                     /* cream/charcoal frosted blur over the map */
-  --xs-edge-arrow-inset: 2px;               /* arrows sit near the screen edge (keep current chevron SVGs) */
-  --xs-edge-shade: color-mix(in srgb, var(--theme-base) 55%, transparent); /* soft shade under the arrow */
+  --xs-edge-w: 44px;                        /* hit strip (keeps 44px tap) */
+  --xs-edge-fade-w: 36px;                   /* full-height edge fade (same language as pull-up feather) */
+  --xs-edge-blur: 18px;                     /* cream/charcoal frosted blur over the map */
+  --xs-edge-arrow-inset: 0px;               /* arrows flush to the screen edge */
   --phone-fade-blur: 18px;                  /* bottom cream/charcoal fade under the nav pill */
   --xs-swipe: 52px;                         /* the swipe that pulls Explore in */
   --xs-dot: 8px;                            /* the ring before a kind label */
@@ -336,7 +335,6 @@
   --float-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
   --wash: 22%;
   --veil-rgb: 12 11 10;
-  --xs-edge-shade: color-mix(in srgb, var(--theme-base) 72%, transparent);
 }
 
 /* ── 3. Reduced motion: every duration collapses, so no transition or
@@ -3813,6 +3811,15 @@ button[data-mv2='quiet-main'] {
   width: min(var(--xp-max), calc(100% - var(--space-8)));
   transform: translateX(-50%) translateY(calc(100% - var(--xp-vis)));
 }
+/* PC: Where-to strip spans most of the map while the pull-up is not fully open. */
+[data-mv2='home']:not([data-narrow]) [data-mv2='explore']:not([data-open]) {
+  width: var(--xp-strip-w);
+  max-width: var(--xp-strip-w);
+}
+[data-mv2='home']:not([data-narrow]) [data-mv2='explore'][data-open] {
+  width: min(var(--xp-max), calc(100% - var(--space-8)));
+  max-width: min(var(--xp-max), calc(100% - var(--space-8)));
+}
 /* Drawer chrome: centred handle (+ up chevron when lowest) and muted brand mark at top-right */
 [data-mv2='explore-grab'] {
   position: relative;
@@ -4428,6 +4435,27 @@ button[data-mv2='quiet-main'] {
   transform: translateX(-50%);
   animation: mv2-fade-in var(--dur-fast) linear;
 }
+/* Map-icon peek (any width): nav sits under the grip, above the square card. */
+[data-mv2='home']:has([data-mv2='pinpeek']:not([hidden]):not([data-raised])) [data-mv2='explore-dock'] {
+  bottom: calc(
+    env(safe-area-inset-bottom, 0px)
+    + var(--pp-hours-h)
+    + var(--pp-square)
+    + var(--pp-square-protrude)
+    + var(--space-2)
+  );
+  transform: translateX(-50%);
+  pointer-events: auto;
+}
+[data-mv2='home']:has([data-mv2='pinpeek'][data-raised]:not([hidden])) [data-mv2='explore-dock'] {
+  visibility: hidden;
+  pointer-events: none;
+}
+/* Where-to focus: hide the nav so the carousel owns the foot. */
+[data-mv2='home']:has([data-mv2='explore-host'][data-mode='focus']) [data-mv2='explore-dock'] {
+  visibility: hidden;
+  pointer-events: none;
+}
 /* A phone (founder, 2026-11-25): the nav is always up. It rides where the crown rode (on the panel's top edge, or over
    the nudge at rest) and glides down to the foot when the panel opens. Transform only, so a phone does no layout work. */
 @media (max-width: 47.9375rem) {
@@ -4498,11 +4526,16 @@ button[data-mv2='quiet-main'] {
     outline: var(--focus-w) solid var(--focus-ring);
     outline-offset: var(--focus-offset);
   }
-  /* the pin carousel has the foot: the nav rides just above its top edge, and waits hidden while it is raised */
-  [data-mv2='home']:has([data-mv2='pinpeek']:not([hidden])) [data-mv2='explore-dock'][data-ride] {
-    transform: translate(-50%, calc((var(--pp-peek) - env(safe-area-inset-bottom, 0px) - var(--space-4) + var(--space-2)) * -1));
-  }
-  [data-mv2='home']:has([data-mv2='pinpeek']:not([hidden]):not([data-raised])) [data-mv2='explore-dock'] {
+  /* Map-icon peek: nav lives under the grip (panel header), above the square card. */
+  [data-mv2='home']:has([data-mv2='pinpeek']:not([hidden]):not([data-raised])) [data-mv2='explore-dock'][data-ride] {
+    bottom: calc(
+      env(safe-area-inset-bottom, 0px)
+      + var(--pp-hours-h)
+      + var(--pp-square)
+      + var(--pp-square-protrude)
+      + var(--space-2)
+    );
+    transform: translateX(-50%);
     pointer-events: auto;
   }
   [data-mv2='home']:has([data-mv2='pinpeek'][data-raised]:not([hidden])) [data-mv2='explore-dock'][data-ride] {
@@ -4510,6 +4543,13 @@ button[data-mv2='quiet-main'] {
   }
   [data-mv2='home']:has([data-mv2='pinpeek']:not([hidden])) [data-mv2='phone-pull'] {
     display: none;
+  }
+  /* Where-to carousel / selection: hide the nav pill so the strip owns the foot. */
+  [data-mv2='home']:has([data-mv2='explore-host'][data-mode='focus']) [data-mv2='explore-dock'],
+  [data-mv2='home']:has([data-mv2='explore-host'][data-mode='focus']) [data-mv2='explore-nudge'],
+  [data-mv2='home']:has([data-mv2='explore-host'][data-mode='focus']) [data-mv2='phone-pull'] {
+    visibility: hidden;
+    pointer-events: none;
   }
 }
 @keyframes mv2-nudge {
@@ -5238,35 +5278,57 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 [data-mv2='xrow'][data-row='peek'] [data-mv2='xcard'][data-selected] {
   outline-color: var(--cat-c, var(--accent));
 }
-/* Lowered pinpeek: floating glass card — same tile fields, denser composition near the bottom. */
+/* Lowered pinpeek: compact square glass — cover peers from behind and protrudes above (map-first). */
 [data-mv2='pinpeek']:not([data-raised]) [data-mv2='xrow'][data-row='peek'] {
-  padding-inline: calc(50% - min(var(--pp-glass-w), 92vw) / 2);
-  scroll-padding-inline: calc(50% - min(var(--pp-glass-w), 92vw) / 2);
+  padding-top: var(--pp-square-protrude);
+  padding-inline: calc(50% - var(--pp-square) / 2);
+  scroll-padding-inline: calc(50% - var(--pp-square) / 2);
 }
 [data-mv2='pinpeek']:not([data-raised]) [data-mv2='xrow'][data-row='peek'] [data-mv2='xcard'] {
-  width: min(var(--pp-glass-w), 92vw);
-  height: var(--pp-glass-h);
-  min-height: var(--pp-glass-h);
-  flex-direction: row;
+  position: relative;
+  width: var(--pp-square);
+  height: var(--pp-square);
+  min-height: var(--pp-square);
+  flex-direction: column;
   align-items: stretch;
+  justify-content: flex-end;
+  overflow: visible;
   border-radius: var(--radius-card);
+  background:
+    linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--glass-card) 88%, transparent) 42%, var(--glass-card) 100%),
+    linear-gradient(160deg, color-mix(in srgb, var(--card-pin, var(--accent)) var(--wash), transparent) 0%, transparent 55%),
+    color-mix(in srgb, var(--glass-card) 72%, transparent);
+}
+[data-mv2='pinpeek']:not([data-raised]) [data-mv2='xrow'][data-row='peek'] [data-mv2='xcard'][data-selected] {
+  background:
+    radial-gradient(120% 80% at 0% 0%, color-mix(in srgb, var(--accent) 28%, transparent), transparent 55%),
+    linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--glass-card) 90%, transparent) 40%, var(--glass-card) 100%),
+    linear-gradient(160deg, color-mix(in srgb, var(--card-pin, var(--accent)) 28%, transparent) 0%, transparent 60%),
+    color-mix(in srgb, var(--card-pin, var(--accent)) 22%, var(--glass-card));
 }
 [data-mv2='pinpeek']:not([data-raised]) [data-mv2='xrow'][data-row='peek'] [data-mv2='xcard-img'] {
-  flex: none;
-  width: var(--pp-glass-img);
-  height: 100%;
+  position: absolute;
+  top: calc(var(--pp-square-protrude) * -1);
+  left: var(--space-2);
+  right: var(--space-2);
+  z-index: 0;
+  width: auto;
+  height: calc(var(--pp-square) * 0.58 + var(--pp-square-protrude));
   min-height: 0;
-  align-self: stretch;
-  border-radius: var(--radius-inner) 0 0 var(--radius-inner);
+  border-radius: var(--radius-inner);
   overflow: hidden;
+  pointer-events: none;
 }
 [data-mv2='pinpeek']:not([data-raised]) [data-mv2='xrow'][data-row='peek'] [data-mv2='xcard-body'] {
-  flex: 1 1 auto;
+  position: relative;
+  z-index: var(--z-sticky);
+  flex: 0 1 auto;
   min-width: 0;
   min-height: 0;
-  padding: var(--space-3);
+  padding: var(--space-2) var(--space-3) var(--space-3);
   gap: var(--space-1);
-  justify-content: center;
+  justify-content: flex-end;
+  background: transparent;
 }
 [data-mv2='pinpeek']:not([data-raised]) [data-mv2='xrow'][data-row='peek'] [data-mv2='xcard']:not([data-selected]) {
   opacity: 0.55;
@@ -5277,8 +5339,8 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  width: min(var(--pp-glass-w), calc(100% - var(--space-8)));
-  max-width: 100%;
+  width: var(--pp-square);
+  max-width: calc(100% - var(--space-8));
   min-height: var(--pp-hours-h);
   margin: 0 auto;
   padding: 0 var(--space-3);
@@ -5302,21 +5364,21 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 [data-mv2='pinpeek'][data-raised] [data-mv2='pinpeek-hours'] {
   display: none;
 }
-/* handle already clears the photo; keep a small gap under the bar */
+/* Protruding cover clears the handle; dock sits under the grip above the square. */
 [data-mv2='pinpeek']:not([data-raised]) [data-mv2='xrow-wrap'][data-peek] {
-  padding-top: 0;
+  padding-top: calc(var(--xp-dock-h) + var(--space-1));
 }
 /* Sideways peek nav: tapered theme fade (no bordered pill) — chevron sits in the fade. */
 [data-mv2='xrow-wrap'][data-peek] [data-mv2='xarrow'] {
   position: absolute;
-  top: 0;
+  top: var(--pp-square-protrude);
   bottom: var(--space-2);
   z-index: var(--z-xp-layer);
   display: flex;
   align-items: center;
   justify-content: center;
   width: var(--pp-arrow-fade);
-  min-height: var(--pp-glass-h);
+  min-height: var(--pp-square);
   padding: 0;
   border: 0;
   border-radius: 0;
@@ -6566,56 +6628,55 @@ main[data-mv2='xs-wrap'] {
   accent-color: var(--accent-ink);
 }
 
-/* Side mountains (half-width): cream/charcoal body at the screen edge; the mountain's inner edge is the START
-   of the map fade (light map → theme cream/white tapers away; dark → charcoal). Arrows sit flush to the edge. */
+/* Full-height side fades (same feather language as the pull-up top): allude to Me / Explore.
+   No circular blob under the arrow — only the edge taper. Chevrons sit flush to the rim. */
 [data-mv2='xs-edge'] {
   position: absolute;
-  top: 50%;
+  top: 0;
   right: 0;
+  bottom: 0;
   z-index: var(--z-controls);
   display: grid;
   align-items: center;
   justify-items: end;
   width: var(--xs-edge-w);
-  height: calc(var(--xs-edge-pill-h) + var(--space-8));
+  height: auto;
   padding: 0;
   border: 0;
   background: transparent;
-  transform: translateY(-50%);
+  transform: none;
   touch-action: pan-y;
   cursor: ew-resize;
 }
-/* The fade mountain itself (not the arrow): solid theme at the rim, then fade into the map. */
 [data-mv2='xs-edge']::before {
   content: '';
   position: absolute;
-  top: 50%;
+  top: 0;
   right: 0;
+  bottom: 0;
   width: var(--xs-edge-fade-w);
-  height: var(--xs-edge-pill-h);
-  transform: translateY(-50%);
   pointer-events: none;
-  border-radius: var(--radius-full) 0 0 var(--radius-full);
+  border-radius: 0;
   background: linear-gradient(
     270deg,
-    var(--theme-base) 0%,
-    color-mix(in srgb, var(--theme-base) 88%, transparent) 28%,
-    color-mix(in srgb, var(--theme-base) 42%, transparent) 62%,
+    color-mix(in srgb, var(--theme-base) 72%, transparent) 0%,
+    color-mix(in srgb, var(--theme-base) 42%, transparent) 38%,
+    color-mix(in srgb, var(--theme-base) 12%, transparent) 72%,
     transparent 100%
   );
   -webkit-backdrop-filter: blur(var(--xs-edge-blur));
   backdrop-filter: blur(var(--xs-edge-blur));
-  -webkit-mask-image: linear-gradient(270deg, black 0%, black 42%, transparent 100%);
-  mask-image: linear-gradient(270deg, black 0%, black 42%, transparent 100%);
-  box-shadow: inset 1px 0 0 var(--theme-line);
+  -webkit-mask-image: linear-gradient(270deg, black 0%, black 28%, transparent 100%);
+  mask-image: linear-gradient(270deg, black 0%, black 28%, transparent 100%);
+  box-shadow: none;
 }
 [data-mv2='xs-edge'] > span {
   position: relative;
-  z-index: var(--z-sticky); /* local lift above the ::before mountain fade */
+  z-index: var(--z-sticky);
   display: grid;
   place-items: center;
   width: var(--hit);
-  height: var(--xs-edge-pill-h);
+  height: var(--hit);
   padding: 0;
   padding-right: var(--xs-edge-arrow-inset);
   border: 0;
@@ -6624,40 +6685,6 @@ main[data-mv2='xs-wrap'] {
   box-shadow: none;
   color: var(--accent-ink);
   justify-self: end;
-}
-/* Soft shade pooled under the arrow (mockup), so the chevron reads on a light or busy map. */
-[data-mv2='xs-edge'] > span::before {
-  content: '';
-  position: absolute;
-  top: 50%;
-  right: 0;
-  width: var(--xs-edge-fade-w);
-  height: calc(var(--xs-edge-pill-h) * 0.85);
-  transform: translateY(-50%);
-  border-radius: var(--radius-full) 0 0 var(--radius-full);
-  background: radial-gradient(
-    ellipse at 85% 50%,
-    var(--xs-edge-shade) 0%,
-    color-mix(in srgb, var(--theme-base) 22%, transparent) 55%,
-    transparent 78%
-  );
-  pointer-events: none;
-  z-index: 0;
-}
-[data-mv2='xs-edge'] > span > * {
-  position: relative;
-  z-index: var(--z-sticky);
-}
-[data-mv2='xs-edge'][data-side='left'] > span::before {
-  right: auto;
-  left: 0;
-  border-radius: 0 var(--radius-full) var(--radius-full) 0;
-  background: radial-gradient(
-    ellipse at 15% 50%,
-    var(--xs-edge-shade) 0%,
-    color-mix(in srgb, var(--theme-base) 22%, transparent) 55%,
-    transparent 78%
-  );
 }
 [data-mv2='xs-edge'][data-side='left'] {
   right: auto;
@@ -6668,17 +6695,16 @@ main[data-mv2='xs-wrap'] {
 [data-mv2='xs-edge'][data-side='left']::before {
   right: auto;
   left: 0;
-  border-radius: 0 var(--radius-full) var(--radius-full) 0;
   background: linear-gradient(
     90deg,
-    var(--theme-base) 0%,
-    color-mix(in srgb, var(--theme-base) 88%, transparent) 28%,
-    color-mix(in srgb, var(--theme-base) 42%, transparent) 62%,
+    color-mix(in srgb, var(--theme-base) 72%, transparent) 0%,
+    color-mix(in srgb, var(--theme-base) 42%, transparent) 38%,
+    color-mix(in srgb, var(--theme-base) 12%, transparent) 72%,
     transparent 100%
   );
-  -webkit-mask-image: linear-gradient(90deg, black 0%, black 42%, transparent 100%);
-  mask-image: linear-gradient(90deg, black 0%, black 42%, transparent 100%);
-  box-shadow: inset -1px 0 0 var(--theme-line);
+  -webkit-mask-image: linear-gradient(90deg, black 0%, black 28%, transparent 100%);
+  mask-image: linear-gradient(90deg, black 0%, black 28%, transparent 100%);
+  box-shadow: none;
 }
 [data-mv2='xs-edge'][data-side='left'] > span {
   justify-self: start;

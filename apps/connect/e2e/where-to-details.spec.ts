@@ -3,9 +3,9 @@ import { mockMapNetwork, openMap, makeSeed, FIXED_NOW } from "./support/map-v2";
 import { touchSession, tapTouch } from "./support/touch";
 
 // ════════════════════════════════════════════════════════════════════
-//  Phone hierarchy (QA 2026-11-25, CCQA-0008; founder decisions of 2026-11-25):
-//    · Where to…: the first tap on a card chooses it AND shows its quick details under the row (the map holds still),
-//      the second zooms in to its pin, the third opens the full drawer; the details' own button opens the drawer at once.
+//  Phone hierarchy (QA 2026-11-25, CCQA-0008; founder, 2026-12-09):
+//    · Where to…: the first tap on a card chooses it AND shows its quick details under the row (the map holds still);
+//      the second opens the shared raised pull-up with full details; the details' own button does the same.
 //    · The Explore hero is a slim band on a phone, so results show above the fold.
 //    · A long page title wraps instead of being cut, and the page's action takes its own row at 400 px or less.
 // ════════════════════════════════════════════════════════════════════
@@ -30,7 +30,7 @@ test.describe("Where to… quick details (phone)", () => {
     await page.waitForTimeout(500);
   }
 
-  test("1st tap: chosen + details, map still; 2nd tap: zoom in; the details' button opens the full drawer", async ({ page }) => {
+  test("1st tap: chosen + details, map still; 2nd tap: shared raised pull-up", async ({ page }) => {
     await openShop(page);
     const cdp = await touchSession(page);
     const card = row(page).locator("[data-mv2='xcard']").nth(1);
@@ -57,11 +57,7 @@ test.describe("Where to… quick details (phone)", () => {
     }, id), { timeout: 3000 }).toBeLessThan(4);
     const c = (await card.boundingBox())!;
     await tapTouch(cdp, { x: c.x + c.width / 2, y: c.y + c.height / 2 });
-    await expect.poll(() => zoom(page), { timeout: 5000 }).toBeGreaterThan(before + 1);
-    await expect(details(page)).toBeVisible();
-
-    await details(page).getByRole("button", { name: "View full details" }).click();
-    await expect(page.locator("[data-mv2='pinpeek']:not([hidden])")).toBeVisible();
+    await expect(page.locator("[data-mv2='pinpeek'][data-raised]:not([hidden])")).toBeVisible();
   });
 });
 

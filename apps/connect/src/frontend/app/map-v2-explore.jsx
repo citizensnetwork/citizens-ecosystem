@@ -312,13 +312,13 @@
   // The map home's nav. Do and Central are hidden until they are built out (founder, 2026-11-17); with them gone the
   // sticky nav keeps Map in the middle (Explore, Map, Me). Me opens the account menu (the top-right person button is a
   // Search button now), so everything that button held is one tap from the nav.
-  // Order (founder, 2026-11-26): Me, Map, Explore, Do. Me opens from the map's left edge and Explore from its right,
-  // so the nav reads the way the screens sit around the map.
+  // Order (founder, 2026-12-09): Me, Map, Do, Explore — Do and Explore swapped on the pill.
+  // Me still opens from the map's left edge and Explore from its right.
   const DOCK = [
     { id: 'me', icon: 'User', page: 'profile' },
     { id: 'map', icon: 'Map', close: true, emphasis: true },
-    { id: 'explore', icon: 'Compass', page: 'explore' },
     { id: 'do', icon: 'LayoutGrid', door: true },
+    { id: 'explore', icon: 'Compass', page: 'explore' },
   ];
   const RAIL = [
     { id: 'map', icon: 'Map', act: 'map', emphasis: true },
@@ -924,6 +924,34 @@
     }, []);
     const onGrabUp = (e) => { finishPanelPull(e); };
     const onPanelCancel = () => { panelPull.current = null; clearPanelDrag(); };
+    // PC: wheel / trackpad over the pull-up (including the grab) raises, lowers, or scrolls — at vertical edges
+    // the panel itself moves (founder, 2026-12-09).
+    useEffect(() => {
+      const el = root.current;
+      if (!el) return undefined;
+      const onWheel = (e) => {
+        const m = modeRef.current;
+        if (m === 'rest') return;
+        const sc = scrollRef.current;
+        const dy = e.deltaY;
+        if (!dy) return;
+        const api = pull.current;
+        if (m === 'open') {
+          if (dy > 0 && sc && sc.scrollTop <= 0) {
+            e.preventDefault();
+            api.lower();
+          }
+          return;
+        }
+        // strip / focus: vertical wheel moves the panel; sideways gestures on tiles stay native.
+        if (Math.abs(e.deltaX) > Math.abs(dy)) return;
+        e.preventDefault();
+        if (dy < 0) api.raise();
+        else api.lower();
+      };
+      el.addEventListener('wheel', onWheel, { passive: false });
+      return () => el.removeEventListener('wheel', onWheel);
+    }, []);
     // The crown: with any filter on, it clears them all and goes home (the map screen snaps to the person's place);
     // otherwise it shows or hides the Where to… strip.
     const filtered = !!focus || !!props.filtered;
@@ -1197,13 +1225,16 @@
       }) : null,
       // A phone keeps the nav up in every look: riding where the crown rode (`data-ride`), and at rest lifted over the
       // nudge. Opened, it moves down to the foot as the sticky nav. One element, so it glides (transform only).
+      // Where-to focus hides the pill (founder, 2026-12-09). Map-icon peek keeps it in the pull-up header.
       phone && mode === 'rest' && !props.peek ? h('button', {
         type: 'button', 'data-mv2': 'explore-nudge', 'aria-label': P.nudge,
         onPointerDown: onStrokeDown, onClickCapture: onStrokeClick, onClick: onNudgeClick,
       }, Icon ? h(Icon, { name: 'ChevronUp', size: 18 }) : null) : null,
-      open || phone ? h('nav', {
+      (open || phone || props.peek) && mode !== 'focus' ? h('nav', {
         'data-mv2': 'explore-dock', 'aria-label': P.dock,
-        'data-ride': phone && !open ? '' : undefined, 'data-rest': phone && mode === 'rest' ? '' : undefined,
+        'data-ride': (phone || props.peek) && !open ? '' : undefined,
+        'data-rest': phone && mode === 'rest' && !props.peek ? '' : undefined,
+        'data-peek': props.peek ? '' : undefined,
         onPointerDown: onStrokeDown, onClickCapture: onStrokeClick,
       },
         door && h('div', { 'data-mv2': 'dock-door', className: 'cn-glass', role: 'menu', 'aria-label': P.door.label },
@@ -1563,6 +1594,29 @@
         el.removeEventListener('touchend', end);
         el.removeEventListener('touchcancel', end);
       };
+    }, []);
+    // PC: wheel over the peek raises / lowers / scrolls details at the vertical edges.
+    useEffect(() => {
+      const el = root.current;
+      if (!el) return undefined;
+      const onWheel = (e) => {
+        const api = touchApi.current;
+        const dy = e.deltaY;
+        if (!dy || Math.abs(e.deltaX) > Math.abs(dy)) return;
+        const sc = body.current;
+        if (api.raised) {
+          if (dy > 0 && sc && sc.scrollTop <= 0) {
+            e.preventDefault();
+            if (api.onBack) api.onBack();
+          }
+          return;
+        }
+        e.preventDefault();
+        if (dy < 0) { if (api.onRaise) api.onRaise(); }
+        else if (api.onBack) api.onBack();
+      };
+      el.addEventListener('wheel', onWheel, { passive: false });
+      return () => el.removeEventListener('wheel', onWheel);
     }, []);
 
     const tap = (id) => {

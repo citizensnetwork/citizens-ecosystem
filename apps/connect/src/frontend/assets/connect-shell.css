@@ -1322,7 +1322,21 @@
 .cn-rail-door button:hover{background:#f2bd2218}
 .connect-app .connect-placed.connect-shell,.connect-app .phone-review .connect-frame,.connect-app .desktop-review .connect-frame{max-width:none;height:100%;box-shadow:none}
 .connect-app [data-mv2='desktop-nav']{display:none !important}
-@media(min-width:768px){.connect-app [data-mv2='explore-dock']{display:none !important}}
+@media(min-width:768px){
+  .connect-app [data-mv2='explore-dock']{display:none !important}
+  /* Map-icon peek keeps the nav in the pull-up header on desktop too. */
+  .connect-app [data-mv2='home']:has([data-mv2='pinpeek']:not([hidden]):not([data-raised])) [data-mv2='explore-dock']{
+    display:flex !important;
+    bottom:calc(
+      env(safe-area-inset-bottom, 0px)
+      + var(--pp-hours-h)
+      + var(--pp-square)
+      + var(--pp-square-protrude)
+      + var(--space-2)
+    );
+    transform:translateX(-50%);
+  }
+}
 .connect-placed .connect-frame,.connect-placed .connect-frame h1,.connect-placed .connect-frame h2,.connect-placed .connect-frame h3,.connect-placed .connect-frame button,.connect-placed .connect-frame small,.connect-placed .connect-frame p,.connect-placed .connect-frame b{font-family:'Plus Jakarta Sans',ui-sans-serif,system-ui,sans-serif}
 .connect-placed .me-identity h1,.connect-placed.desktop-review .me-identity h1,.connect-placed .explore-hero h1{font-family:'Plus Jakarta Sans',ui-sans-serif,system-ui,sans-serif;font-weight:600;font-size:18px;line-height:24px;letter-spacing:-.01em}
 .connect-placed .me-left h2,.connect-placed .me-calendar h2,.connect-placed .explore-content h2,.connect-placed .activity-call h2,.connect-placed .photo-title h3,.connect-placed.desktop-review .me-left h2,.connect-placed.desktop-review .me-calendar h2{font-family:'Plus Jakarta Sans',ui-sans-serif,system-ui,sans-serif;font-weight:600;font-size:18px;line-height:24px;letter-spacing:-.01em}

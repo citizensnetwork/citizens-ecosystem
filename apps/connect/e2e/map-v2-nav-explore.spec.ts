@@ -143,7 +143,7 @@ test.describe("the map home on a phone", () => {
     await expect(sheet(page)).toHaveAttribute("data-mode", "strip");
   });
 
-  test("Where to…: a card's first tap glows its pin and the map holds still; the second zooms in to it; the third opens it", async ({ page }) => {
+  test("Where to…: a card's first tap glows its pin and the map holds still; the second opens the shared raised pull-up", async ({ page }) => {
     await open(page);
     await nudge(page).click();
     await page.getByRole("button", { name: "Market", exact: true }).click();
@@ -167,22 +167,10 @@ test.describe("the map home on a phone", () => {
     // the map keeps its distance, so every Where to… option stays in view (founder, 2026-11-25)
     await page.waitForTimeout(600);
     expect(await camera()).toEqual(before);
-    // second tap: all the way in to the pin, 25% above the middle
+    // second tap: shared raised pull-up with full details (founder, 2026-12-09 — no zoom step)
     await card.click();
-    await expect.poll(async () => (await camera()).z, { timeout: 4_000 }).toBeGreaterThanOrEqual(16.5);
-    await mapIdle(page);
-    const point = await page.evaluate((pid) => {
-      const m = (window as unknown as { __ccMap: { getContainer(): HTMLElement } }).__ccMap;
-      const el = document.querySelector(`[data-cc-id='${pid}']`) as HTMLElement;
-      const rect = m.getContainer().getBoundingClientRect();
-      const pin = el.getBoundingClientRect();
-      return { pinY: pin.bottom - rect.top, h: rect.height };
-    }, id);
-    expect(Math.abs(point.pinY - point.h * 0.25)).toBeLessThan(point.h * 0.06);
-    await expect(page.locator("[data-mv2='sheet']")).toHaveCount(0);
-    // third tap opens it
-    await card.click();
-    await expect(page.locator("[data-mv2='sheet']")).toBeVisible();
+    await expect(page.locator("[data-mv2='pinpeek'][data-raised]:not([hidden])")).toBeVisible();
+    await expect(page.locator("[data-mv2='pinpeek'] [data-mv2='sheet'][data-inline]")).toBeVisible();
   });
 
   test("with a filter on, the top-left crown clears it and comes back to rest", async ({ page }) => {
