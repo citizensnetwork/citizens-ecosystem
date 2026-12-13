@@ -342,17 +342,18 @@ for (const size of [{ name: "phone", width: 390, height: 844 }, { name: "desktop
       await climb();
       await page.locator("[data-mv2='pinpeek-bar']").getByRole("button", { name: "Back", exact: true }).click();
       await expect(peek(page)).not.toHaveAttribute("data-raised", "");
-      // lowered: one foot nav stays at the screen bottom (not in the peek header); crown floats top-left on a phone,
-      // and heads the rail on desktop
+      // lowered: cards flush to the screen foot; foot nav hidden so the carousel owns the bottom (founder, 2026-12-13)
       const crown = size.name === "phone" ? page.locator(".cn-phone-crown-btn") : page.locator(".cn-rail-brand");
       if (size.name === "phone") {
+        await expect(page.locator("[data-mv2='explore-dock']")).toBeHidden();
         await expect.poll(async () => {
           const card = (await chosenCard(page).boundingBox())!;
-          const d = (await page.locator("[data-mv2='explore-dock']").boundingBox())!;
+          const hours = page.locator("[data-mv2='pinpeek-hours']");
+          const foot = (await hours.count()) ? (await hours.boundingBox())! : card;
           const vh = page.viewportSize()!.height;
-          // foot dock below the square card; card stays inside the viewport (no protrude)
-          return d.y > card.y + card.height - 8 && d.y + d.height <= vh + 2
-            && card.y >= 0 && card.y + card.height <= vh;
+          // carousel owns the foot: last content within ~safe-area of the screen bottom
+          return card.y >= 0 && foot.y + foot.height <= vh + 4
+            && vh - (foot.y + foot.height) < 40;
         }, { timeout: 5_000 }).toBe(true);
       }
       await crown.click();

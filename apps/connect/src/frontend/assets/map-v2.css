@@ -212,9 +212,8 @@
   --pp-square: 168px;                       /* map-icon / Where-to / nav-panel square preview */
   --pp-hours-h: 32px;                       /* opening-hours peek under the card (only when present) */
   --pp-arrow-fade: 48px;                    /* sideways nav: tapered fade width (no bordered pill) */
-  /* Hug the square cards: handle + square + minimal foot pad. No dock/hours reserve (founder, 2026-12-13). */
-  --pp-peek: calc(var(--hit) + var(--pp-square) + var(--space-2));
-  --pp-peek-foot: calc(var(--xp-dock-h) + var(--space-2) + env(safe-area-inset-bottom, 0px));
+  /* Hug the square cards flush to the screen foot (founder mockup, 2026-12-13): handle + square + tiny pad. */
+  --pp-peek: calc(var(--hit) + var(--pp-square) + env(safe-area-inset-bottom, 0px));
   --xp-sheet: transparent;                  /* Explore: map is the panel (feathered blur, no filled sheet) */
   --map-feather-blur: 20px;                 /* map softens under Explore / lowered peek content */
   --xp-strip-w: 90%;                        /* desktop Where-to span while pull-up is not open */
@@ -4496,17 +4495,11 @@ button[data-mv2='quiet-main'] {
   transform: translateX(-50%);
   animation: mv2-fade-in var(--dur-fast) linear;
 }
-/* Lowered map-icon peek: keep the one foot nav above the peek band (not in the peek header). */
-[data-mv2='home']:has([data-mv2='pinpeek']:not([hidden]):not([data-raised])) [data-mv2='explore-dock'] {
-  z-index: calc(var(--z-controls) + 4);
-  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--space-4));
-  transform: translateX(-50%);
-  pointer-events: auto;
-}
-/* Raised map-icon details: hide the foot nav while the full panel owns the screen. */
-[data-mv2='home']:has([data-mv2='pinpeek'][data-raised]:not([hidden])) [data-mv2='explore-dock'] {
+/* Peek / carousel owns the screen foot — hide the foot nav (founder mockup, 2026-12-13). */
+[data-mv2='home']:has([data-mv2='pinpeek']:not([hidden])) [data-mv2='explore-dock'] {
   visibility: hidden;
   pointer-events: none;
+  opacity: 0;
 }
 /* A phone (founder, 2026-11-25): the nav is always up. It rides where the crown rode (on the panel's top edge, or over
    the nudge at rest) and glides down to the foot when the panel opens. Transform only, so a phone does no layout work. */
@@ -4604,16 +4597,12 @@ button[data-mv2='quiet-main'] {
     outline: var(--focus-w) solid var(--focus-ring);
     outline-offset: var(--focus-offset);
   }
-  [data-mv2='home']:has([data-mv2='pinpeek']:not([hidden]):not([data-raised])) [data-mv2='explore-dock'][data-ride] {
-    z-index: calc(var(--z-controls) + 4);
-    bottom: calc(env(safe-area-inset-bottom, 0px) + var(--space-4));
-    transform: translateX(-50%);
-    pointer-events: auto;
-  }
-  [data-mv2='home']:has([data-mv2='pinpeek'][data-raised]:not([hidden])) [data-mv2='explore-dock'][data-ride] {
+  [data-mv2='home']:has([data-mv2='pinpeek']:not([hidden])) [data-mv2='explore-dock'][data-ride] {
     visibility: hidden;
+    pointer-events: none;
+    opacity: 0;
   }
-  /* Lowered peek / Where-to: keep the one foot nav; hide only the phone-pull fade under a peek. */
+  /* Peek owns the foot: hide phone-pull fade and gold nudge under the carousel. */
   [data-mv2='home']:has([data-mv2='pinpeek']:not([hidden])) [data-mv2='phone-pull'],
   [data-mv2='home']:has([data-mv2='pinpeek']:not([hidden])) [data-mv2='explore-nudge'] {
     display: none;
@@ -5055,7 +5044,7 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 }
 /* Opening-hours strip under the card: grow the lowered peek only when that row exists. */
 [data-mv2='home']:has([data-mv2='pinpeek-hours']) {
-  --pp-peek: calc(var(--hit) + var(--pp-square) + var(--pp-hours-h) + var(--space-2));
+  --pp-peek: calc(var(--hit) + var(--pp-square) + var(--pp-hours-h) + env(safe-area-inset-bottom, 0px));
 }
 [data-mv2='pinpeek'] {
   position: absolute;
@@ -5149,11 +5138,10 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   display: none;
 }
 /* Lowered: content sits in the revealed top band of translateY(100% - peek).
-   (flex-end packed cards below the fold — the transform shows the panel's top, not its bottom.) */
+   Cards flush to the screen foot; foot nav is hidden so the carousel owns the bottom. */
 [data-mv2='pinpeek']:not([data-raised]) {
   justify-content: flex-start;
-  /* Cards hug the foot — no empty band under the square row (founder, 2026-12-13). */
-  padding-bottom: 0;
+  bottom: 0;
 }
 [data-mv2='pinpeek']:not([data-raised]) [data-mv2='pinpeek-body'] {
   flex: 0 0 auto;
@@ -5333,9 +5321,13 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 [data-mv2='xrow'][data-row='peek'] {
   position: relative;
   padding-inline: calc(50% - var(--pp-square) / 2);
-  padding-bottom: var(--space-2);
+  padding-bottom: 0;
   scroll-padding-inline: calc(50% - var(--pp-square) / 2);
   touch-action: pan-x;
+}
+/* Raised: a little air under the (hidden) preview row before details. */
+[data-mv2='pinpeek'][data-raised] [data-mv2='xrow'][data-row='peek'] {
+  padding-bottom: var(--space-2);
 }
 [data-mv2='xrow'][data-row='peek'] [data-mv2='xcard'] {
   scroll-snap-align: center;
@@ -5826,22 +5818,13 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
     --explore-h: calc(var(--xp-focus) + var(--space-4) + var(--xp-dock-h));
   }
   [data-mv2='home'][data-crown]:has([data-mv2='pinpeek']:not([hidden]):not([data-raised])) {
-    /* peek hugs cards; foot offset clears the persistent dock under it */
-    --explore-h: calc(var(--pp-peek) + var(--pp-peek-foot));
+    /* cards flush to screen foot; foot nav hidden while peek shows */
+    --explore-h: var(--pp-peek);
   }
-  /* Phone: sit the lowered carousel just above the foot nav — cards at the bottom, minimal gap. */
+  /* Phone: carousel flush to the screen bottom (safe-area only). */
   [data-mv2='pinpeek']:not([data-raised]) {
-    bottom: var(--pp-peek-foot);
-    padding-bottom: 0;
-  }
-  [data-mv2='pinpeek'][data-raised] {
     bottom: 0;
     padding-bottom: env(safe-area-inset-bottom, 0px);
-  }
-  /* Dock rides the screen foot under the hugged peek (not inside an empty peek band). */
-  [data-mv2='home']:has([data-mv2='pinpeek']:not([hidden]):not([data-raised])) [data-mv2='explore-dock'][data-ride] {
-    bottom: calc(env(safe-area-inset-bottom, 0px) + var(--space-1));
-    transform: translateX(-50%);
   }
 }
 
