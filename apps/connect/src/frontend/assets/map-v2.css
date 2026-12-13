@@ -203,17 +203,18 @@
   --xp-max: 720px;                          /* the desktop Explore sheet */
   --xp-tile-size: 84px;                     /* a Where to… tile */
   --xp-dock-h: 64px;                        /* the sticky nav the crown becomes */
-  /* lowered strip hugs the cards (handle + square + hours); dock stays at the screen foot outside the peek header */
+  /* lowered strip hugs the cards (handle + square); foot dock sits outside the peek, not as empty band under cards */
   --pp-card-w: 168px;                       /* unified square preview width */
   --pp-card-img: 96px;                      /* image band inside the square */
   --pp-card-body: 72px;                     /* title / meta over the lower glass */
   --pp-glass-w: 340px;                      /* legacy horizontal glass width (raised neighbours) */
   --pp-glass-img: 72px;
   --pp-square: 168px;                       /* map-icon / Where-to / nav-panel square preview */
-  --pp-hours-h: 32px;                       /* opening-hours peek under the card */
+  --pp-hours-h: 32px;                       /* opening-hours peek under the card (only when present) */
   --pp-arrow-fade: 48px;                    /* sideways nav: tapered fade width (no bordered pill) */
-  /* Flush bottom: handle + contained square + hours + room for the persistent foot dock + safe area. */
-  --pp-peek: calc(var(--hit) + var(--pp-square) + var(--pp-hours-h) + var(--xp-dock-h) + var(--space-2) + env(safe-area-inset-bottom, 0px));
+  /* Hug the square cards: handle + square + minimal foot pad. No dock/hours reserve (founder, 2026-12-13). */
+  --pp-peek: calc(var(--hit) + var(--pp-square) + var(--space-2));
+  --pp-peek-foot: calc(var(--xp-dock-h) + var(--space-2) + env(safe-area-inset-bottom, 0px));
   --xp-sheet: transparent;                  /* Explore: map is the panel (feathered blur, no filled sheet) */
   --map-feather-blur: 20px;                 /* map softens under Explore / lowered peek content */
   --xp-strip-w: 90%;                        /* desktop Where-to span while pull-up is not open */
@@ -5052,6 +5053,10 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   /* raised: it stops below the top bar's buttons, so a slice of map and the Search button stay in view */
   --pp-full: calc(100% - var(--hit) - var(--space-7) - env(safe-area-inset-top, 0px));
 }
+/* Opening-hours strip under the card: grow the lowered peek only when that row exists. */
+[data-mv2='home']:has([data-mv2='pinpeek-hours']) {
+  --pp-peek: calc(var(--hit) + var(--pp-square) + var(--pp-hours-h) + var(--space-2));
+}
 [data-mv2='pinpeek'] {
   position: absolute;
   left: 0;
@@ -5147,6 +5152,8 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
    (flex-end packed cards below the fold — the transform shows the panel's top, not its bottom.) */
 [data-mv2='pinpeek']:not([data-raised]) {
   justify-content: flex-start;
+  /* Cards hug the foot — no empty band under the square row (founder, 2026-12-13). */
+  padding-bottom: 0;
 }
 [data-mv2='pinpeek']:not([data-raised]) [data-mv2='pinpeek-body'] {
   flex: 0 0 auto;
@@ -5819,8 +5826,22 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
     --explore-h: calc(var(--xp-focus) + var(--space-4) + var(--xp-dock-h));
   }
   [data-mv2='home'][data-crown]:has([data-mv2='pinpeek']:not([hidden]):not([data-raised])) {
-    /* --pp-peek already clears the foot dock */
-    --explore-h: calc(var(--pp-peek) + var(--space-2));
+    /* peek hugs cards; foot offset clears the persistent dock under it */
+    --explore-h: calc(var(--pp-peek) + var(--pp-peek-foot));
+  }
+  /* Phone: sit the lowered carousel just above the foot nav — cards at the bottom, minimal gap. */
+  [data-mv2='pinpeek']:not([data-raised]) {
+    bottom: var(--pp-peek-foot);
+    padding-bottom: 0;
+  }
+  [data-mv2='pinpeek'][data-raised] {
+    bottom: 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  /* Dock rides the screen foot under the hugged peek (not inside an empty peek band). */
+  [data-mv2='home']:has([data-mv2='pinpeek']:not([hidden]):not([data-raised])) [data-mv2='explore-dock'][data-ride] {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + var(--space-1));
+    transform: translateX(-50%);
   }
 }
 
