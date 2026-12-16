@@ -435,6 +435,10 @@
       ? (byWord + ' ' + ownerRaw)
       : '';
     const catLabel = (cat && cat.name) || (group && words[group]) || '';
+    // A place with hours says so on its card, in the free band under the top row (the same spot an event's Live pill takes),
+    // so the card keeps its size. The pin pull-up's cards turn it off: lowered, its own row under the card says it; raised, the details list the hours themselves.
+    const hoursText = kind === 'place' && props.showHours !== false ? String(rec.openHours || m.openHours || '').trim() : '';
+    const hoursWord = (S().peek && S().peek.hoursPeek) || '';
     return h('button', {
       type: 'button', 'data-mv2': 'xcard', 'data-explore-id': m.id,
       'data-peek': peek ? '' : undefined,
@@ -455,6 +459,8 @@
         props.selected && props.detailsCue && props.cueLabel
           ? h('span', { 'data-mv2': 'sr' }, props.cueLabel) : null),
       m.isLive ? h('span', { 'data-mv2': 'xcard-live' }, h('i', { 'aria-hidden': 'true' }), 'Live') : null,
+      hoursText && hoursWord ? h('span', { 'data-mv2': 'xcard-hours' },
+        Icon ? h(Icon, { name: 'Clock', size: 12 }) : null, h('span', null, hoursWord)) : null,
       h('span', { 'data-mv2': 'xcard-body' },
         h('span', { 'data-mv2': 'xcard-top' },
           h('b', null, m.title || ''),
@@ -1011,7 +1017,8 @@
     };
     const onNudgeClick = () => {
       setMe('');
-      setStage('strip');
+      if (mode === 'strip') raise();
+      else setStage('strip');
     };
 
     // A card in the full panel takes its row over first; the map screen then chooses it (a second tap opens it).
@@ -1690,7 +1697,7 @@
           }, items.map((m, i) => h(XCard, {
             key: 'peek:' + m.id, m: m, meters: meters(m), rec: byKey.get(m.type + ':' + m.id),
             groupWords: str.groups, distWords: props.distWords || {},
-            peek: true, selected: i === index,
+            peek: true, selected: i === index, showHours: false,
             detailsCue: !raised, cueLabel: P.detailsCue || P.detailsBadge || '',
             onOpen: tap,
           }))),
