@@ -3,9 +3,9 @@ import { join } from "node:path";
 import { expect, type Locator, type Page, type Route } from "@playwright/test";
 // One fixture generator for the measurement scripts and these specs (a plain .mjs;
 // `allowJs` lets the typecheck read it).
-import { makeSeed, smallSeed } from "../../scripts/map-v2/fixtures.mjs";
+import { makeSeed, smallSeed, makeCoverageSeed, ALL_EVENT_CATS, ALL_PLACE_CATS } from "../../scripts/map-v2/fixtures.mjs";
 
-export { makeSeed, smallSeed };
+export { makeSeed, smallSeed, makeCoverageSeed, ALL_EVENT_CATS, ALL_PLACE_CATS };
 
 /** The clock every Map v2 spec freezes, so "starts in 2 h" and dates never depend on the day it runs. */
 export const FIXED_NOW = Date.UTC(2026, 9, 10, 8, 0, 0); // 2026-10-10 10:00 in Pretoria

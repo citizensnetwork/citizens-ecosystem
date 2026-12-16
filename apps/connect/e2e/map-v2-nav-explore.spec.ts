@@ -234,7 +234,9 @@ test.describe("the map home on a phone", () => {
     await expect(page.locator("[data-mv2='filter-chip']")).toHaveCount(0);
     await page.getByRole("button", { name: "Show all rows" }).click();
     await expect(sheet(page)).toHaveAttribute("data-open", "");
-    await page.getByRole("button", { name: "Explore more" }).click();
+    // no "Explore more" button at the foot of the panel any more: the nav's own Explore is one tap away (founder, 2026-12-16)
+    await expect(page.locator("[data-mv2='explore-more']")).toHaveCount(0);
+    await dock(page).locator("[data-nav='explore']").click();
     await expect(page).toHaveURL(/\/explore$/);
     await expect(page.locator("[data-screen='explore']")).toBeVisible();
   });
