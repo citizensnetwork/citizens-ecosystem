@@ -98,6 +98,8 @@
   --dur-morph: 480ms;          /* the crown opening into the sticky nav */
   --dur-base: 200ms;
   --dur-slow: 320ms;
+  --dur-nudge-idle: 8s;                     /* the Where-to arrow: one tug pair, then a long rest */
+  --dur-nudge-first: 3s;
   --ease-enter: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
   --shimmer-dur: 1200ms;
@@ -117,6 +119,12 @@
   --pin-ring-w: 3px;               /* the category-colour ring around a logo */
   --pin-badge: 14px;             /* category glyph badge on a logo pin */
   --pin-tail: 8px;
+  --pin-dot-size: 12px;          /* a pin outside the focus circle: a dot in its category colour */
+  --pin-dot-scale: 0.25;         /* the full pin shrinks to this on its way to a dot */
+  --pp-tug-dur: 3600ms;          /* one hint cycle: two small tugs, then a rest */
+  --pp-tug-delay: 1200ms;
+  --pp-tug-cycles: 3;
+  --pp-tug-lift: 12px;            /* how far the lowered carousel tugs up */
   --sheet-radius: var(--radius-lg);
   --sheet-peek-h: calc(88px + var(--safe-bottom));
   --sheet-half-h: 40dvh;            /* founder, 2026-10-30: was 46dvh; a little lower, so more of the map shows */
@@ -191,6 +199,7 @@
   --xcard-ico: 24px;                        /* a preview card's top row: the category glyph and the Details button share this box */
   --xp-focus-head: 124px;                   /* Where to… panel: grab area + back/close bar + tabs, above the cards */
   --xp-focus: calc(var(--xp-focus-head) + var(--space-1) + var(--pp-square) + var(--edge-hair)); /* head + the whole square card + hairline */
+  --xp-focus-head-phone: 108px;             /* the same on a phone: the handle band is 8 px (the back / close row already closes it) */
   --xp-focus-details: 420px;                /* the same, with a Where to… card's quick details under the row */
   --xp-card-w: 168px;                       /* unified with map-icon square preview */
   --xp-card-img: 96px;                      /* upper band inside the square (title sits over the lower edge) */
@@ -206,6 +215,10 @@
   --grp-business: #687d20;
   --xp-max: 720px;                          /* the desktop Explore sheet */
   --xp-tile-size: 84px;                     /* a Where to… tile */
+  --xp-tile-size-phone: 72px;               /* ...on a phone: still two thumbs wide (>= --hit), 12 px less foot */
+  --xp-arrow-h: 20px;                       /* a phone's pull-up arrow row under the Where to… tiles */
+  /* a phone's lowered Where to… strip: handle band + title + tiles + the arrow row (the safe-area inset is added where it is used) */
+  --xp-strip-phone: calc(var(--space-2) + var(--space-1) + var(--space-1) + var(--lh-3) + var(--space-1) + var(--space-1) + var(--xp-tile-size-phone) + var(--xp-arrow-h));
   --xp-dock-h: 64px;                        /* the sticky nav the crown becomes */
   /* lowered strip hugs the cards (handle + square); foot dock sits outside the peek, not as empty band under cards */
   --pp-card-w: 168px;                       /* unified square preview width */
@@ -403,7 +416,7 @@
   position: relative;
   transform-origin: 50% 100%;
   transform: scale(var(--pin-scale, 1));
-  transition: transform var(--dur-base) var(--ease-enter);
+  transition: transform var(--dur-base) var(--ease-enter), opacity var(--dur-base) linear;
 }
 .mv2-pin--disc [data-mv2='body'] {
   position: absolute;
@@ -432,6 +445,45 @@
 }
 .mv2-pin[data-quiet] {
   opacity: var(--dim-opacity);
+}
+/* Outside the focus circle (see MapV2Pins.focusRadius) a pin is a small dot in its category colour: the full pin shrinks
+   into its anchor and fades while the dot fades in. The dot is drawn by ::after, so the pin's 44 px hit area, its focus
+   ring and its aria-label are untouched. The chosen and the lit pin never get data-dot. */
+.mv2-pin::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--pin-dot-size);
+  height: var(--pin-dot-size);
+  box-sizing: border-box;
+  border-radius: var(--radius-full);
+  border: var(--pin-border-w) solid var(--pin-border);
+  background: var(--pin-hex, var(--pin-cat));
+  box-shadow: 0 0 0 1px var(--pin-hairline);
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(var(--pin-dot-scale));
+  transition: transform var(--dur-base) var(--ease-enter), opacity var(--dur-base) linear;
+}
+.mv2-pin--disc::after {
+  top: auto;
+  bottom: 0;
+  transform: translate(-50%, 50%) scale(var(--pin-dot-scale));
+}
+.mv2-pin[data-dot]::after {
+  opacity: 1;
+  transform: translate(-50%, -50%);
+}
+.mv2-pin--disc[data-dot]::after {
+  transform: translate(-50%, 50%);
+}
+.cc-map .mv2-pin.mv2-pin[data-dot] [data-mv2='body'] {
+  --pin-scale: var(--pin-dot-scale);
+  opacity: 0;
+}
+.mv2-pin[data-dot] :is([data-mv2='label'], [data-mv2='count'], [data-mv2='live'], [data-mv2='bubble']) {
+  display: none;
 }
 /* Every pin is neutral until it is tapped (founder, 2026-11-25): cream with a black outline and glyph on the light map,
    charcoal with a white one on the dark map. Only the chosen pin (and the one a card lights) wears its category colour, the same
@@ -4290,7 +4342,8 @@ button[data-mv2='quiet-main'] {
   width: var(--icon-sm);
   height: var(--icon-sm);
 }
-[data-mv2='xcard-live'] {
+[data-mv2='xcard-live'],
+[data-mv2='xcard-hours'] {
   position: absolute;
   top: calc(var(--space-2) + var(--xcard-ico) + var(--space-1));
   left: var(--space-2);
@@ -4305,6 +4358,10 @@ button[data-mv2='quiet-main'] {
   font-size: var(--fs-1);
   line-height: var(--lh-1);
   font-weight: var(--fw-semibold);
+}
+[data-mv2='xcard-hours'] svg {
+  flex: 0 0 auto;
+  color: var(--accent-ink);
 }
 [data-mv2='xcard-live'] i {
   width: var(--space-2);
@@ -4558,7 +4615,8 @@ button[data-mv2='quiet-main'] {
     -webkit-clip-path: ellipse(78% 100% at 50% 100%);
     clip-path: ellipse(78% 100% at 50% 100%);
   }
-  /* Gold nudge under the nav — equal gap nav↔pill and pill↔tiles; lower foot stack. */
+  /* Gold nudge: at rest it sits under the nav; with the Where-to tiles up it moves to the foot, under the tiles, and
+     tugs every now and then. It is the panel's only arrow (the handle bar and the arrow above the title are gone). */
   [data-mv2='explore-nudge'] {
     position: absolute;
     left: 50%;
@@ -4578,17 +4636,36 @@ button[data-mv2='quiet-main'] {
     touch-action: none;
     transform: translateX(-50%);
   }
-  /* Rest only: a short nudge bob. Keyframes must not run in strip/focus — they reset transform. */
+  /* Rest only: a short nudge bob. Keyframes must not run in focus — they reset transform. */
   [data-mv2='explore-nudge'][data-mode='rest'] {
     animation: mv2-nudge 1.1s var(--ease-enter) 0.6s 2;
   }
-  /* Strip: pill at the “Where Christians…” title band; nav just above (equal --nudge-room gaps). */
-  [data-mv2='home']:has([data-mv2='explore-host'][data-mode='strip']) [data-mv2='explore-nudge'] {
-    bottom: calc(var(--safe-bottom) + var(--space-2));
-    transform: translate(-50%, calc(var(--xp-strip) * -1));
+  [data-mv2='explore-nudge'][data-mode='strip'] {
+    height: var(--xp-arrow-h);
+    animation: mv2-nudge-idle var(--dur-nudge-idle) var(--ease-enter) var(--dur-nudge-first) infinite;
   }
+  /* The phone's own sizes: smaller tiles, a handle band of 8 px, the arrow row inside the strip. */
+  [data-mv2='home'] {
+    --xp-strip: calc(var(--xp-strip-phone) + var(--safe-bottom));
+    --xp-tile-size: var(--xp-tile-size-phone);
+    --xp-focus-head: var(--xp-focus-head-phone);
+    --xp-focus: calc(var(--xp-focus-head-phone) + var(--space-1) + var(--pp-square) + var(--edge-hair));
+  }
+  [data-mv2='home']:has([data-mv2='explore-host'][data-mode='strip']) [data-mv2='explore-grab'],
+  [data-mv2='home']:has([data-mv2='explore-host'][data-mode='focus']) [data-mv2='explore-grab'] {
+    height: var(--space-2);
+  }
+  [data-mv2='home']:has([data-mv2='explore-host'][data-mode='strip']) [data-mv2='explore-handle'],
+  [data-mv2='home']:has([data-mv2='explore-host'][data-mode='focus']) [data-mv2='explore-handle'] {
+    display: none;
+  }
+  /* the tiles keep the arrow row clear below them, so the next row never peeks into it */
+  [data-mv2='where-block'] [data-mv2='explore-tiles'] {
+    padding-bottom: calc(var(--xp-arrow-h) + var(--safe-bottom));
+  }
+  /* Strip: the nav rides just above the panel's top edge. */
   [data-mv2='home']:has([data-mv2='explore-host'][data-mode='strip']) [data-mv2='explore-dock'][data-ride] {
-    transform: translate(-50%, calc((var(--xp-strip) + var(--nudge-room) + var(--space-4)) * -1));
+    transform: translate(-50%, calc((var(--xp-strip) - var(--safe-bottom) + var(--nudge-room)) * -1));
   }
   /* Where-to carousel: hide the foot nav; leave the gold edge pill (nudge) for raise/lower. */
   [data-mv2='home']:has([data-mv2='explore-host'][data-mode='focus']) [data-mv2='explore-dock'] {
@@ -4597,10 +4674,7 @@ button[data-mv2='quiet-main'] {
     opacity: 0;
   }
   [data-mv2='home']:has([data-mv2='explore-host'][data-mode='focus']) [data-mv2='explore-nudge'] {
-    display: grid;
-    bottom: calc(var(--safe-bottom) + var(--space-2));
-    /* ride with the focus panel top so the pill sits with the Where-to title band */
-    transform: translate(-50%, calc(var(--xp-focus) * -1));
+    display: none;
   }
   [data-mv2='home']:has([data-mv2='explore-host'][data-mode='focus']) [data-mv2='phone-pull'] {
     display: none;
@@ -4624,8 +4698,17 @@ button[data-mv2='quiet-main'] {
   0%, 100% { transform: translateX(-50%) translateY(0); }
   40% { transform: translateX(-50%) translateY(calc(var(--space-1) * -1)); }
 }
+/* the Where-to arrow's idle tug: two small lifts, then a long rest */
+@keyframes mv2-nudge-idle {
+  0%, 12%, 100% { transform: translateX(-50%) translateY(0); }
+  3%, 9% { transform: translateX(-50%) translateY(calc(var(--space-1) * -1)); }
+  6% { transform: translateX(-50%) translateY(0); }
+}
 @media (prefers-reduced-motion: reduce) {
   [data-mv2='explore-nudge'] {
+    animation: none;
+  }
+  [data-mv2='explore-nudge'][data-mode] {
     animation: none;
   }
 }
@@ -5115,6 +5198,26 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 @keyframes mv2-pp-in {
   from {
     transform: translateY(100%);
+  }
+}
+/* A hint that the lowered carousel pulls up: two small tugs, a rest, a few times (it stops on any touch, key or wheel,
+   once the panel is raised, and never runs with reduced motion). `translate` is its own property, so it composes with
+   the panel's transform (phone and desktop) without restating either. */
+@keyframes mv2-pp-tug {
+  0%, 32%, 100% { translate: 0 0; }
+  8%, 24% { translate: 0 calc(var(--pp-tug-lift) * -1); }
+  16% { translate: 0 0; }
+}
+[data-mv2='pinpeek'][data-hint]:not([data-raised]) {
+  animation: mv2-pp-in var(--dur-base) var(--ease-enter) both,
+    mv2-pp-tug var(--pp-tug-dur) var(--ease-enter) var(--pp-tug-delay) var(--pp-tug-cycles);
+}
+[data-mv2='home']:not([data-narrow]) [data-mv2='pinpeek'][data-hint]:not([data-raised]) {
+  animation: mv2-pp-tug var(--pp-tug-dur) var(--ease-enter) var(--pp-tug-delay) var(--pp-tug-cycles);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-mv2='pinpeek'][data-hint] {
+    animation: none;
   }
 }
 [data-mv2='pinpeek'][hidden] {

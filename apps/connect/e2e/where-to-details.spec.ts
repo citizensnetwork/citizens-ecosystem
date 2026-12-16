@@ -4,8 +4,9 @@ import { touchSession, tapTouch } from "./support/touch";
 
 // ════════════════════════════════════════════════════════════════════
 //  Phone hierarchy (QA 2026-11-25, CCQA-0008; founder, 2026-12-09):
-//    · Where to…: 1st tap chooses + centres the map icon; 2nd opens the shared raised pull-up
-//      with details under the card (no duplicate quick-details card under the carousel).
+//    · Where to…: 1st tap chooses + centres the map icon (no zoom); 2nd zooms in and opens the minimized pull-up
+//      (founder, 2026-12-16); a tap on its chosen card raises it, with details under the card (no duplicate
+//      quick-details card under the carousel).
 //    · The Explore hero is a slim band on a phone, so results show above the fold.
 //    · A long page title wraps instead of being cut, and the page's action takes its own row at 400 px or less.
 // ════════════════════════════════════════════════════════════════════
@@ -26,7 +27,7 @@ test.describe("Where to… two-tap pull-up (phone)", () => {
     await page.waitForTimeout(500);
   }
 
-  test("1st tap: chosen + centred; 2nd tap: shared raised pull-up (no xdetails)", async ({ page }) => {
+  test("1st tap: chosen + centred; 2nd tap: minimized pull-up; 3rd: raised with details (no xdetails)", async ({ page }) => {
     await openShop(page);
     const cdp = await touchSession(page);
     const card = row(page).locator("[data-mv2='xcard']").nth(1);
@@ -47,6 +48,14 @@ test.describe("Where to… two-tap pull-up (phone)", () => {
     }, id), { timeout: 3000 }).toBeLessThan(4);
     const c = (await card.boundingBox())!;
     await tapTouch(cdp, { x: c.x + c.width / 2, y: c.y + c.height / 2 });
+    const lowered = page.locator("[data-mv2='pinpeek']:not([data-raised]):not([hidden])");
+    await expect(lowered).toBeVisible();
+    await expect(page.locator("[data-mv2='pinpeek-details']")).toHaveCount(0);
+    const sel = lowered.locator("[data-mv2='xcard'][data-selected]").first();
+    await expect(sel).toBeVisible();
+    await page.waitForTimeout(700);
+    const s = (await sel.boundingBox())!;
+    await tapTouch(cdp, { x: s.x + s.width / 2, y: s.y + s.height / 2 });
     await expect(page.locator("[data-mv2='pinpeek'][data-raised]:not([hidden])")).toBeVisible();
     await expect(page.locator("[data-mv2='pinpeek-details']")).toBeVisible();
   });

@@ -252,11 +252,19 @@
       const m = byId.get(id);
       setSelected(m ? id : null); if (m) setSelType(m.type); setLitId(null);
     };
-    // Soft-centre between search and the RAISED peek top (pinpeek's full height), not the lowered
-    // peek/crown — so from crown-only the pin sits clear of the crown (founder, 2026-11-23).
-    // --pp-full / --pp-peek are calc() tokens: parseFloat is NaN; measure the element instead.
+    // The chosen pin comes to the middle of the screen (founder, 2026-12-16). Only when the lowered carousel would cover the middle
+    // does the map fall back to the mid-band between search and the carousel (map.jsx centreOffset). The carousel's covered height
+    // is its --pp-peek token (a calc(): parseFloat is NaN), measured through a probe, because the panel is still sliding in when this runs.
     // Raised, the carousel covers the map: nothing to bring into view.
-    const revealChosen = (id) => {
+    const loweredCover = (peekEl) => {
+      const probe = document.createElement('span');
+      probe.style.cssText = 'position:absolute;visibility:hidden;width:0;height:var(--pp-peek)';
+      peekEl.appendChild(probe);
+      const px = probe.offsetHeight || 0;
+      peekEl.removeChild(probe);
+      return px;
+    };
+    const revealChosen = (id, minZoom) => {
       const home = rootRef.current;
       const api = mapApi.current;
       if (!home || !api || !api.revealSelected || (peekRef.current && peekRef.current.raised)) return;
@@ -265,15 +273,14 @@
         if (!mapApi.current || !mapApi.current.revealSelected) return;
         if (peekRef.current && peekRef.current.raised) return;
         const peekEl = home.querySelector && home.querySelector("[data-mv2='pinpeek']:not([hidden])");
-        // pinpeek's layout height is always --pp-full; translateY only slides the lowered peek.
-        let foot = peekEl ? (peekEl.offsetHeight || 0) : 0;
+        let foot = peekEl ? loweredCover(peekEl) : 0;
         if (!(foot > 0)) {
           const cs = window.getComputedStyle(home);
           const hit = parseFloat(cs.getPropertyValue('--hit')) || 48;
           const gap = parseFloat(cs.getPropertyValue('--space-7')) || 28;
           foot = Math.max(0, (home.clientHeight || 0) - hit - gap);
         }
-        mapApi.current.revealSelected(foot, id);
+        mapApi.current.revealSelected(foot, id, minZoom);
       }));
     };
     // Level 2 (or 3 when raised): pin or Explore 2nd tap. Carousel among province pool; pin snapped into the
@@ -282,6 +289,8 @@
       const m = byId.get(id);
       if (!m) return;
       const raised = !!(opts && opts.raised);
+      // Where to… second tap (founder, 2026-12-16): zoom in to the standard card zoom as the lowered carousel opens.
+      const zoomTo = opts && opts.zoom ? CARD_ZOOM : undefined;
       setSheet(null); choose(id);
       const cur = peekRef.current;
       const at = cur ? cur.ids.indexOf(id) : -1;
@@ -291,7 +300,7 @@
           raised: raised || cur.raised,
           raisedAt: raised ? { index: at, camera: camera() } : cur.raisedAt,
         }));
-        if (!(raised || cur.raised)) revealChosen(id);
+        if (!(raised || cur.raised)) revealChosen(id, zoomTo);
         return;
       }
       const api = mapApi.current;
@@ -307,7 +316,7 @@
           ids, index, focusCard: byKey ? cur.focusCard + 1 : cur.focusCard,
           raised: raised, raisedAt: raised ? { index: index, camera: cam } : null,
         }));
-        if (!raised) revealChosen(id);
+        if (!raised) revealChosen(id, zoomTo);
         return;
       }
       setPeek({
@@ -315,7 +324,7 @@
         raised: raised, raisedAt: raised ? { index: index, camera: cam } : null,
         focusCard: byKey ? 1 : 0,
       });
-      if (!raised) revealChosen(id);
+      if (!raised) revealChosen(id, zoomTo);
     };
     // Explore's location menu and a tile. The map may be unmounted when the
     // person chooses them, so each one is stored and applied once home is back.
@@ -450,12 +459,15 @@
     const tapCard = (id, t) => {
       if (t === 'idea') { setSheet(null); setSelected(id); setSelType(t); return; }
       if (selected === id) {
-        openPeek(id, t, false, { raised: true });
+        // Where to… (founder, 2026-12-16): the second tap zooms in and opens the minimized pull-up; a raise is the person's own pull.
+        if (whereTo) openPeek(id, t, false, { zoom: true });
+        else openPeek(id, t, false, { raised: true });
         return;
       }
       chosen.current = { id, type: t };
       setSelected(id); setSelType(t); setLitId(id);
-      if (mapApi.current && mapApi.current.focusLifted) mapApi.current.focusLifted(CARD_ZOOM, id);
+      // Where to…: rotating through the cards only pans (the zoom stays where the person left it); elsewhere a card zooms in.
+      if (mapApi.current && mapApi.current.focusLifted) mapApi.current.focusLifted(whereTo ? undefined : CARD_ZOOM, id);
     };
     // The filter chip: what is on, in its colour, and a clear button. A tile takes the colour of its group.
     const chip = (() => {
@@ -571,13 +583,15 @@
             // founder, 2026-11-18: a pin opens the pin carousel (level 2), unless the panel already holds a row of cards (a
             // focus, or every row), where the pin chooses its card in that row as before
             if (exploreMode !== 'focus' && exploreMode !== 'open') { openPeek(id, t, byKey); return; }
-            // Where to…: chosen pin's second tap opens the shared raised pull-up (founder, 2026-12-09).
+            // Where to…: the chosen pin's second tap zooms in and opens the minimized pull-up (founder, 2026-12-16).
             if (whereTo && selected === id) {
-              openPeek(id, t, byKey, { raised: true });
+              openPeek(id, t, byKey, { zoom: true });
               return;
             }
             // A pin chooses itself. The keyboard follows into the sheet; a finger tap leaves the sheet where it is.
             setSheet(null); setSelected(id); setSelType(t); setLitId(null); setReveal((r) => ({ id, focus: byKey, n: (r ? r.n : 0) + 1 }));
+            // ...and comes to the middle of the screen, the zoom unchanged.
+            if (mapApi.current && mapApi.current.focusLifted) mapApi.current.focusLifted(undefined, id);
           },
           onDismissBubble: dismissBubble,
           onZoomBandChange: onZoomBand,

@@ -101,6 +101,8 @@ export async function mockMapNetwork(
   if (extra) await extra(page);
   await page.addInitScript(() => {
     localStorage.setItem("cc_session_v1", JSON.stringify({ authed: true, role: "citizen" }));
+    // the lowered carousel's pull-up hint tugs the panel for a few seconds: off, except in the spec that is about it
+    localStorage.setItem("cc_pp_hint", "9");
   });
 }
 

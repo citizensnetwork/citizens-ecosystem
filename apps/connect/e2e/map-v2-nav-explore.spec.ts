@@ -90,20 +90,48 @@ test.describe("the map home on a phone", () => {
     await open(page);
     await nudge(page).click();
     await expect(sheet(page)).toHaveAttribute("data-mode", "strip");
-    expect(await settled(page)).toBe(152);
+    expect(await settled(page)).toBe(140);
     await expect(page.getByRole("button", { name: "Coffee", exact: true })).toBeVisible();
     // strip lead above the tiles (founder, 2026-11-22); no old "Explore" / count / "Near you" line
     await expect(sheet(page).getByRole("heading", { name: "Where Christians…" })).toBeVisible();
     await expect(sheet(page).getByText(/near you/i)).toHaveCount(0);
-    await expect(page.locator("[data-mv2='explore-handle']")).toBeVisible();
-    // gold edge pill stays at the Where-to title band; nav rides just above it (founder, 2026-12-09)
+    // no handle bar and no arrow between the nav and the title; the panel's one arrow is under the tiles (founder, 2026-12-16)
+    await expect(page.locator("[data-mv2='explore-handle']")).toBeHidden();
     await expect(nudge(page)).toHaveAttribute("data-mode", "strip");
+    await expect(nudge(page)).toHaveAttribute("aria-label", /.+/);
     await page.waitForTimeout(400);
     const c = (await dock(page).boundingBox())!;
-    expect(844 - (c.y + c.height)).toBeGreaterThan(152);
+    const n = (await nudge(page).boundingBox())!;
+    const tiles = (await page.locator("[data-mv2='explore-tile']").first().boundingBox())!;
+    expect(n.y).toBeGreaterThanOrEqual(tiles.y + tiles.height - 1);
+    expect(844 - (n.y + n.height)).toBeLessThanOrEqual(1);
+    expect(tiles.height).toBeGreaterThanOrEqual(44);
+    expect(tiles.width).toBeGreaterThanOrEqual(44);
+    // the nav rides one --nudge-room (+ the dock's own foot gap) above the panel: the arrow is no longer between them
+    expect(n.y - (c.y + c.height)).toBeGreaterThan(100);
+    const lead = (await sheet(page).getByRole("heading", { name: "Where Christians…" }).boundingBox())!;
+    expect(lead.y - (c.y + c.height)).toBeLessThanOrEqual(24);
+    // tapping the arrow raises the panel
+    await nudge(page).click();
+    await expect(sheet(page)).toHaveAttribute("data-open", "");
+    await page.reload();
+    await open(page);
+    await nudge(page).click();
+    await expect(sheet(page)).toHaveAttribute("data-mode", "strip");
+    await page.waitForTimeout(400);
     await dock(page).locator("[data-nav='map']").click();
     await expect(sheet(page)).toHaveAttribute("data-mode", "rest");
     await expect(nudge(page)).toBeVisible();
+  });
+
+  test("the Where-to arrow tugs every now and then (two lifts, a long rest); reduced motion keeps it still", async ({ page }) => {
+    await open(page);
+    await nudge(page).click();
+    await expect(nudge(page)).toHaveAttribute("data-mode", "strip");
+    const anim = () => nudge(page).evaluate((e) => ({ name: getComputedStyle(e).animationName, count: getComputedStyle(e).animationIterationCount, dur: getComputedStyle(e).animationDuration }));
+    expect(await anim()).toEqual({ name: "mv2-nudge-idle", count: "infinite", dur: "8s" });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    expect((await anim()).name).toBe("none");
   });
 
   test("a tile settles the panel at one height: tabs, its cards, the town around it, glowing pins and a chip", async ({ page }) => {
@@ -143,7 +171,7 @@ test.describe("the map home on a phone", () => {
     await expect(sheet(page)).toHaveAttribute("data-mode", "strip");
   });
 
-  test("Where to…: 1st tap chooses + centres; 2nd opens shared raised pull-up (no xdetails)", async ({ page }) => {
+  test("Where to…: 1st tap chooses + centres (no zoom); 2nd zooms in and opens the minimized pull-up; a third raises it (no xdetails)", async ({ page }) => {
     await open(page);
     await nudge(page).click();
     await page.getByRole("button", { name: "Market", exact: true }).click();
@@ -156,8 +184,12 @@ test.describe("the map home on a phone", () => {
     await expect(page.locator("[data-mv2='sheet']")).toHaveCount(0);
     await expect(page.locator("[data-mv2='xdetails']")).toHaveCount(0);
     await expect(page.locator(`[data-cc-id='${id}'] .mv2-pin.is-lit`)).toBeAttached();
-    // second tap: shared raised pull-up with full details (founder, 2026-12-09)
+    // second tap (founder, 2026-12-16): zoom in and the minimized pull-up; pulling it up (the chosen card tapped) shows the details
     await card.click();
+    const lowered = page.locator("[data-mv2='pinpeek']:not([data-raised]):not([hidden])");
+    await expect(lowered).toBeVisible();
+    await expect(page.locator("[data-mv2='pinpeek'] [data-mv2='sheet'][data-inline]")).toHaveCount(0);
+    await lowered.locator("[data-mv2='xcard'][data-selected]").first().click();
     await expect(page.locator("[data-mv2='pinpeek'][data-raised]:not([hidden])")).toBeVisible();
     await expect(page.locator("[data-mv2='pinpeek'] [data-mv2='sheet'][data-inline]")).toBeVisible();
   });

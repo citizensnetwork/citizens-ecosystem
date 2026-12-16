@@ -200,9 +200,9 @@ test.describe("P1-04 the pin", () => {
         const marker = getComputedStyle(document.querySelector(".mv2-pin") as Element);
         return { body: [body.transitionProperty, body.transitionDuration], marker: [marker.transitionProperty, marker.transitionDuration] };
       });
-    expect(await read()).toEqual({ body: ["transform", "0.2s"], marker: ["opacity", "0.12s"] });
+    expect(await read()).toEqual({ body: ["transform, opacity", "0.2s, 0.2s"], marker: ["opacity", "0.12s"] });
     await page.emulateMedia({ reducedMotion: "reduce" });
-    expect(await read()).toEqual({ body: ["transform", "0s"], marker: ["opacity", "0s"] });
+    expect(await read()).toEqual({ body: ["transform, opacity", "0s, 0s"], marker: ["opacity", "0s"] });
   });
 
   test("two pins on the same spot show a +1 on the one with an upcoming event", async ({ page }) => {
