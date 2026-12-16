@@ -13,10 +13,10 @@ function seed3(): MapSeed {
   const seed = smallSeed(FIXED_NOW);
   const cs = seed.contributors as { id: string; full_name: string }[];
   (seed.places as { created_by: string }[]).forEach((p) => { p.created_by = cs[0].id; });
-  const events = seed.events as { created_by: string; date: string; end_time: string | null; id: string; title: string }[];
+  const events = seed.events as unknown as Record<string, unknown>[];
   events.forEach((e) => { e.created_by = cs[0].id; });
-  const past = { ...events[0], id: "e0000000-0000-4000-8000-0000000000aa", title: "Last month's gathering", created_by: cs[1].id, date: new Date(FIXED_NOW - 30 * DAY).toISOString(), end_time: new Date(FIXED_NOW - 30 * DAY + 7_200_000).toISOString() };
-  seed.events = [...events, past];
+  const past: Record<string, unknown> = { ...events[0], id: "e0000000-0000-4000-8000-0000000000aa", title: "Last month's gathering", created_by: cs[1].id, date: new Date(FIXED_NOW - 30 * DAY).toISOString(), end_time: new Date(FIXED_NOW - 30 * DAY + 7_200_000).toISOString() };
+  seed.events = [...events, past] as unknown as typeof seed.events;
   (cs[0] as Record<string, unknown>).followers = 1250;
   (cs[0] as Record<string, unknown>).has_moment = true;
   (cs[0] as Record<string, unknown>).gallery_urls = [fixtureImageUrl(1), fixtureImageUrl(2)];
