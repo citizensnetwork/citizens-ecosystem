@@ -1,5 +1,5 @@
 // ════════════════════════════════════════════════════════════════════
-//  Citizens Connect — Connected accounts (Dashboard › Profile): YouTube (Phase 1), Facebook + Instagram (Phase 2).
+//  Citizens Connect — Connected accounts (Dashboard › Profile): YouTube (Phase 1), Facebook + Instagram (Phase 2), TikTok (Phase 3).
 //  ------------------------------------------------------------------
 //  The owner pastes their channel's link, their @handle, or a link to any of their videos. Connect's server finds
 //  the channel with ONE server key (the organiser never sees or makes a key) and reads its public videos once a day,
@@ -11,9 +11,13 @@
 //  the owner manages them. The round trip is lib/social/metaFlow.ts; Facebook sends the browser back here with
 //  ?social=pick|none|cancelled|error, read once when this file loads.
 //
+//  TikTok: "Connect with TikTok" logs the owner in at TikTok the same way (lib/social/tiktokFlow.ts). There is no Page to
+//  pick, so TikTok's return trip connects the account directly and says ?social=tiktok|tiktok-scopes|tiktok-cancelled|
+//  tiktok-error. TikTok's pictures expire within hours, so its videos show as titles and links only.
+//
 //  Who sees what (decided by the founder): the OWNER manages; an editor or viewer only sees the status. The server
 //  enforces it (GET /api/contributor/<slug>/social-accounts says can_manage); this file only hides what would be refused.
-//  Nothing here is HTML from YouTube or Meta: titles render as text and links go through window.UI.safeUrl.
+//  Nothing here is HTML from YouTube, Meta or TikTok: titles render as text and links go through window.UI.safeUrl.
 //
 //  Public surface: window.ConnectedAccountsCard({ slug, auto, onChanged }).
 // ════════════════════════════════════════════════════════════════════
@@ -36,6 +40,10 @@
     none: ['Facebook did not share any Pages with Citizens. Connect again and tick your Page when Facebook asks.', 'red'],
     cancelled: ['Facebook was not connected.', null],
     error: ['Connecting Facebook did not work. Please try again.', 'red'],
+    tiktok: ['TikTok is connected.', 'green'],
+    'tiktok-scopes': ['TikTok was not connected: Citizens needs every permission TikTok asked about. Connect again and leave them all ticked.', 'red'],
+    'tiktok-cancelled': ['TikTok was not connected.', null],
+    'tiktok-error': ['Connecting TikTok did not work. Please try again.', 'red'],
   };
   let returned = null;
   try {
@@ -135,6 +143,20 @@
       window.location.assign(url);
     };
 
+    // "Connect with TikTok": the same round trip, to TikTok's own login page.
+    const startTikTok = async () => {
+      if (busy) return;
+      setBusy(true);
+      const r = await call(slug, { method: 'POST', body: JSON.stringify({ platform: 'tiktok', action: 'start' }) });
+      const url = r.ok && r.body && typeof r.body.url === 'string' && r.body.url.indexOf('https://www.tiktok.com/') === 0 ? r.body.url : null;
+      if (!url) {
+        if (alive.current) setBusy(false);
+        toast((r.body && r.body.error) || 'Connecting TikTok did not work. Please try again.', 'red');
+        return;
+      }
+      window.location.assign(url);
+    };
+
     const shell = (children) => h('div', { ref: box, className: 'bg-card rounded-2xl border border-border p-4 space-y-4 fade-in scroll-mt-4', 'data-card': 'connected-accounts' },
       h('div', { className: 'flex items-start gap-2.5' },
         h('div', { className: 'w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-accent text-gold-dark' }, h(Icon, { name: 'Link', size: 17 })),
@@ -213,11 +235,13 @@
       !manage && yt && h('p', { className: 'text-[11px] text-muted-foreground' },
         yt.livestreams ? 'Upcoming livestreams are suggested as events.' : 'Livestreams are not suggested as events.'));
 
+    const soon = (d.meta_configured ? [] : META_SOON).concat(d.tiktok_configured ? [] : SOON);
     return shell([
       h('div', { key: 'yt' }, youtubeRow),
       d.meta_configured && h(MetaBlock, { key: 'meta', d, manage, busy, act, startMeta }),
-      h('div', { key: 'soon', className: 'flex flex-wrap gap-2', 'aria-label': 'Coming soon' },
-        (d.meta_configured ? SOON : META_SOON.concat(SOON)).map((p) => h('span', { key: p.key, className: 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-border bg-white/60 text-[11px] text-muted-foreground' },
+      d.tiktok_configured && h(TikTokBlock, { key: 'tiktok', d, manage, busy, act, startTikTok }),
+      soon.length > 0 && h('div', { key: 'soon', className: 'flex flex-wrap gap-2', 'aria-label': 'Coming soon' },
+        soon.map((p) => h('span', { key: p.key, className: 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-border bg-white/60 text-[11px] text-muted-foreground' },
           h(Icon, { name: p.icon, size: 12 }), p.label + ' · coming soon'))),
       !manage && h('p', { key: 'who', className: 'text-xs text-muted-foreground' }, 'Only the listing\'s owner can connect or change accounts.'),
       h(LegalLinks, { key: 'legal' }),
@@ -313,6 +337,47 @@
       manage && (fb || ig) && h('p', { className: 'text-[11px] text-muted-foreground leading-relaxed' },
         'You can also remove Citizens at any time in Facebook: Settings › Business integrations.'),
       !manage && !fb && !ig && h('p', { className: 'text-[11px] text-muted-foreground' }, 'Not connected yet.'));
+  }
+
+  /** TikTok: connect with a login, what is connected, and Disconnect. */
+  function TikTokBlock({ d, manage, busy, act, startTikTok }) {
+    const [confirmOff, setConfirmOff] = useState(false);
+    const tt = d.tiktok;
+    const attention = !!tt && tt.status === 'needs_attention';
+    const href = tt ? safeUrl(tt.url) : null;
+    const name = tt ? (tt.handle || tt.title || 'Your TikTok') : null;
+    const native = isNative();
+
+    return h('div', { className: 'p-3 rounded-xl border border-border bg-white/60 space-y-3', 'data-account': 'tiktok' },
+      h('div', { className: 'flex items-center gap-3' },
+        h('span', { className: 'w-9 h-9 rounded-lg bg-accent flex items-center justify-center shrink-0' }, h(Icon, { name: 'BrandTikTok', size: 16, className: 'text-gold-dark' })),
+        h('div', { className: 'flex-1 min-w-0' },
+          h('p', { className: 'text-sm font-semibold text-foreground flex items-center gap-1' }, 'TikTok',
+            tt && tt.verified && h('span', { role: 'img', 'aria-label': 'Verified', title: 'Verified: you logged in to TikTok for it', className: 'inline-flex' }, h(Icon, { name: 'BadgeCheck', size: 13, className: 'text-gold' }))),
+          tt
+            ? h('p', { className: 'text-xs text-muted-foreground truncate' },
+                href ? h('a', { href, target: '_blank', rel: 'noopener noreferrer', className: 'underline decoration-dotted' }, name) : name,
+                tt.handle && tt.title && tt.title !== tt.handle ? ' · ' + tt.title : '')
+            : h('p', { className: 'text-xs text-muted-foreground' }, 'Not connected')),
+        tt && chip(attention)),
+      tt && h('p', { className: 'text-[11px] text-muted-foreground' },
+        window.CC_AUTOMATION_HELPERS.timeAgo(tt.last_synced_at) + (tt.last_status ? ' · ' + tt.last_status : '')),
+      attention && h('p', { className: 'text-[11px] text-[#DC2626] leading-relaxed' },
+        'TikTok stopped letting Citizens read this. Connect again to keep your videos up to date.'),
+      manage && !tt && h('p', { className: 'text-[11px] text-muted-foreground leading-relaxed' },
+        'Log in with TikTok and your latest public videos show on your listing. We only read public videos and never post for you.'),
+      manage && (!tt || attention) && !confirmOff && (native
+        ? h('p', { className: 'text-[11px] text-muted-foreground leading-relaxed' }, 'To connect TikTok, open Citizens Connect in a web browser and sign in there.')
+        : h(Button, { variant: tt ? 'outline' : 'gold', size: 'sm', icon: 'BrandTikTok', disabled: busy, onClick: startTikTok }, busy ? 'Opening TikTok…' : (tt ? 'Connect again' : 'Connect with TikTok'))),
+      manage && tt && !confirmOff && h(Button, { variant: 'ghost', size: 'sm', icon: 'Unlink', disabled: busy, onClick: () => setConfirmOff(true) }, 'Disconnect TikTok'),
+      manage && tt && confirmOff && h('div', { className: 'p-3 rounded-xl border border-border bg-card space-y-2' },
+        h('p', { className: 'text-xs text-foreground leading-relaxed' }, 'Disconnecting removes these videos from your listing and hands back the permission Citizens kept from TikTok. Disconnect?'),
+        h('div', { className: 'flex gap-2' },
+          h(Button, { variant: 'danger', size: 'sm', disabled: busy, onClick: async () => { if (await act({ method: 'DELETE' }, 'TikTok is disconnected.', 'tiktok')) setConfirmOff(false); } }, 'Disconnect'),
+          h(Button, { variant: 'outline', size: 'sm', onClick: () => setConfirmOff(false) }, 'Keep it'))),
+      manage && tt && h('p', { className: 'text-[11px] text-muted-foreground leading-relaxed' },
+        'You can also remove Citizens at any time in TikTok: Settings and privacy › Security › Apps and services permissions.'),
+      !manage && !tt && h('p', { className: 'text-[11px] text-muted-foreground' }, 'Not connected yet.'));
   }
 
   window.ConnectedAccountsCard = ConnectedAccountsCard;

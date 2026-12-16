@@ -33,6 +33,14 @@ describe("the legal pages", () => {
     expect(html).toContain('href="data-deletion"');
     expect(html).toMatch(/Information Regulator/);
   });
+
+  it("TikTok is covered too: the privacy policy, the deletion page (with TikTok's own way to remove us) and the terms", () => {
+    expect(read("privacy.html")).toMatch(/<strong>TikTok:<\/strong> you log in at TikTok/);
+    expect(read("privacy.html")).toMatch(/We do not keep pictures from TikTok/);
+    expect(read("data-deletion.html")).toContain("<h2>TikTok</h2>");
+    expect(read("data-deletion.html")).toMatch(/Apps and services permissions/);
+    expect(read("terms.html")).toMatch(/Instagram and TikTok have their own terms/);
+  });
 });
 
 describe("the confirmation code on /data-deletion", () => {

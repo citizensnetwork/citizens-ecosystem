@@ -5,8 +5,9 @@
  * 04:23 UTC, so the Reader's livestream suggestions come from a fresh read. Guarded by CRON_SECRET
  * (lib/cronAuth.ts: 503 without one, 401 for anyone else).
  *
- * Two queues, each run only when its platform is set up: YouTube channels (Citizens' one server
- * key) and Facebook Pages / Instagram accounts (each with its own sealed Page token). Each reads
+ * Three queues, each run only when its platform is set up: YouTube channels (Citizens' one server
+ * key), Facebook Pages / Instagram accounts (each with its own sealed Page token) and TikTok accounts
+ * (each with its own sealed pair of tokens, renewed when the day-long one is close to expiry). Each reads
  * the accounts synced longest ago first (never-synced first), only for listings that are public
  * (approved, not hidden, not deleted), at most BATCH per run, a few at a time, and stops starting
  * new reads near the time limit. A quota or key refusal stops THAT queue at once: the rest keeps
@@ -21,8 +22,9 @@
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { denyUnlessCron } from "@/lib/cronAuth";
-import { refreshMeta, refreshYouTube, youtubeApiKey, type AccountRow, type SyncResult } from "@/lib/social/accounts";
+import { refreshMeta, refreshTikTok, refreshYouTube, youtubeApiKey, type AccountRow, type SyncResult } from "@/lib/social/accounts";
 import { metaReady } from "@/lib/social/metaFlow";
+import { tiktokReady } from "@/lib/social/tiktokFlow";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -92,23 +94,27 @@ export async function GET(request: Request) {
 
   const key = youtubeApiKey();
   const meta = metaReady();
-  if (!key && !meta) return NextResponse.json({ skipped: "not_configured" });
+  const tiktok = tiktokReady();
+  if (!key && !meta && !tiktok) return NextResponse.json({ skipped: "not_configured" });
   const fresh = new Date(started - FRESH_HOURS * 3_600_000).toISOString();
-  const [ytRes, metaRes] = await Promise.all([
+  const [ytRes, metaRes, ttRes] = await Promise.all([
     key ? due(admin, ["youtube"], fresh) : Promise.resolve(null),
     meta ? due(admin, ["facebook", "instagram"], fresh) : Promise.resolve(null),
+    tiktok ? due(admin, ["tiktok"], fresh) : Promise.resolve(null),
   ]);
-  if (ytRes?.error || metaRes?.error) {
-    console.error("[/api/cron/social-sync] read", ytRes?.error?.code ?? metaRes?.error?.code);
+  const readErr = ytRes?.error ?? metaRes?.error ?? ttRes?.error;
+  if (readErr) {
+    console.error("[/api/cron/social-sync] read", readErr.code);
     return NextResponse.json({ error: "read_failed" }, { status: 500 });
   }
 
-  // The two platforms share the time budget, not their quotas: they run side by side.
-  const [youtube, metaTally] = await Promise.all([
+  // The platforms share the time budget, not their quotas: they run side by side.
+  const [youtube, metaTally, tiktokTally] = await Promise.all([
     key ? drain(strip(ytRes?.data), (a) => refreshYouTube(admin, a, key), ["quota", "key_rejected"], started) : Promise.resolve(null),
     meta ? drain(strip(metaRes?.data), (a) => refreshMeta(admin, meta.cfg, meta.key, a), ["rate_limited"], started) : Promise.resolve(null),
+    tiktok ? drain(strip(ttRes?.data), (a) => refreshTikTok(admin, tiktok.cfg, tiktok.key, a), ["rate_limited"], started) : Promise.resolve(null),
   ]);
-  const tally = { youtube: youtube ?? "not_configured", meta: metaTally ?? "not_configured" };
+  const tally = { youtube: youtube ?? "not_configured", meta: metaTally ?? "not_configured", tiktok: tiktokTally ?? "not_configured" };
   console.info("[/api/cron/social-sync]", tally);
   return NextResponse.json(tally);
 }

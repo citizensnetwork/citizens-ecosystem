@@ -62,9 +62,9 @@ describe("GET /api/v1/contributors/<slug>: social", () => {
   it("asks only for THIS Contributor's accounts and items", async () => {
     await get();
     expect(op("contributor_social_accounts", "eq")).toEqual([["contributor_id", A]]);
-    expect(op("contributor_social_accounts", "in")).toEqual([["platform", ["youtube", "instagram", "facebook"]]]);
+    expect(op("contributor_social_accounts", "in")).toEqual([["platform", ["youtube", "instagram", "facebook", "tiktok"]]]);
     expect(op("contributor_social_posts", "eq")).toEqual([["contributor_id", A]]);
-    expect(op("contributor_social_posts", "limit")).toEqual([[36]]);
+    expect(op("contributor_social_posts", "limit")).toEqual([[48]]);
   });
 
   it("each account shows only its own items, and a Page is verified", async () => {
@@ -80,7 +80,7 @@ describe("GET /api/v1/contributors/<slug>: social", () => {
   });
 
   it("null with nothing connected, and a failed read never fails the profile", async () => {
-    expect((await (await get()).json()).data.social).toEqual({ youtube: null, instagram: null, facebook: null });
+    expect((await (await get()).json()).data.social).toEqual({ youtube: null, instagram: null, facebook: null, tiktok: null });
     lists.contributor_social_accounts = { data: [account], error: null };
     lists.contributor_social_posts = { data: null, error: { message: "boom" } };
     const res = await get();
