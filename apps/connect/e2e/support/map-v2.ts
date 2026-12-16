@@ -1,9 +1,11 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { expect, type Locator, type Page, type Route } from "@playwright/test";
 // One fixture generator for the measurement scripts and these specs (a plain .mjs;
 // `allowJs` lets the typecheck read it).
-import { makeSeed, smallSeed } from "../../scripts/map-v2/fixtures.mjs";
+import { makeSeed, smallSeed, makeCoverageSeed, ALL_EVENT_CATS, ALL_PLACE_CATS } from "../../scripts/map-v2/fixtures.mjs";
 
-export { makeSeed, smallSeed };
+export { makeSeed, smallSeed, makeCoverageSeed, ALL_EVENT_CATS, ALL_PLACE_CATS };
 
 /** The clock every Map v2 spec freezes, so "starts in 2 h" and dates never depend on the day it runs. */
 export const FIXED_NOW = Date.UTC(2026, 9, 10, 8, 0, 0); // 2026-10-10 10:00 in Pretoria
@@ -46,6 +48,23 @@ async function throughOwner(page: Page, ownerId: string, how: "click" | "tap") {
 }
 
 /**
+ * Test-only cover photo for preview cards. The URL sits on a host the CSP already allows for images and is answered by
+ * `routeCoverFixtures`, so nothing reaches the network and no fake image URL exists outside the e2e/dev harness.
+ */
+export const COVER_FIXTURE_URL = "https://xyiajtrvhlxaeplsiajj.supabase.co/storage/v1/object/public/e2e-fixtures/card-cover.svg";
+const COVER_FIXTURE_SVG = readFileSync(join(process.cwd(), "e2e/support/fixtures/card-cover.svg"), "utf8");
+
+/** A copy of `seed` where every row `pick` accepts (places and events) carries the fixture cover photo. */
+export function withCoverFixtures(seed: MapSeed, pick: (row: { id: string }, index: number) => boolean = (_r, i) => i % 2 === 0): MapSeed {
+  const mark = (rows: unknown[]) => (rows as { id: string; image_url?: string | null }[]).map((r, i) => (pick(r, i) ? { ...r, image_url: COVER_FIXTURE_URL } : r));
+  return { ...seed, places: mark(seed.places), events: mark(seed.events) };
+}
+/** Answer the fixture cover URL locally (call inside the `extra` hook of `mockMapNetwork`). */
+export async function routeCoverFixtures(page: Page) {
+  await page.route(COVER_FIXTURE_URL, (route: Route) => route.fulfill({ contentType: "image/svg+xml", body: COVER_FIXTURE_SVG }));
+}
+
+/**
  * Hermetic network for the map screen: config.js, MapTiler and /api/** answered locally, the
  * three public directories served from `seed`, a guest session so the landing is skipped, and
  * `Date.now()` frozen. Nothing reaches the real Supabase project or MapTiler.
@@ -82,6 +101,8 @@ export async function mockMapNetwork(
   if (extra) await extra(page);
   await page.addInitScript(() => {
     localStorage.setItem("cc_session_v1", JSON.stringify({ authed: true, role: "citizen" }));
+    // the lowered carousel's pull-up hint tugs the panel for a few seconds: off, except in the spec that is about it
+    localStorage.setItem("cc_pp_hint", "9");
   });
 }
 
@@ -143,7 +164,7 @@ export async function mapSettled(page: Page) {
       const explore = document.querySelector("[data-mv2='explore']");
       const cards = explore ? [...explore.querySelectorAll("[data-explore-id]")].map((e) => e.getAttribute("data-explore-id")).join(",") : "";
       // the row shows a distance on every card once it knows where the map is
-      if (explore && cards && !/\d\s?(km|m)\b/.test(explore.textContent ?? "")) return false;
+      if (explore && cards && !explore.querySelector("[data-mv2='xcard-dist']")) return false;
       // the panel's own height and the first card's width too: web fonts arriving late (a slow runner) resize the text, and with it the
       // panel and the open map above it, which moves the pins a moment after everything looked still
       const panel = Math.round(explore ? explore.getBoundingClientRect().height : 0);

@@ -3553,7 +3553,7 @@
       role, setRole, nav, go, resetNav, handleBack, registerBackGuard,
       user, activeContributor, activeContributorId,
       listingRole, teamListings, pickTeamListing: (id) => setPickedTeamId(id || null),
-      events, places, ownEvents, ownPlaces, findEvent, findPlace, entityStatus, shareLink,
+      events, places, feedsSettled, ownEvents, ownPlaces, findEvent, findPlace, entityStatus, shareLink,
       contributors, applications, conversations, notifications,
       ideas, toggleIdeaVote, submitIdea, scheduleKingdomProject, confirmIdea,
       citizens: DATA.citizens,

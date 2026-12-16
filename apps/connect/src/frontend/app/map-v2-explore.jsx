@@ -312,13 +312,13 @@
   // The map home's nav. Do and Central are hidden until they are built out (founder, 2026-11-17); with them gone the
   // sticky nav keeps Map in the middle (Explore, Map, Me). Me opens the account menu (the top-right person button is a
   // Search button now), so everything that button held is one tap from the nav.
-  // Order (founder, 2026-11-26): Me, Map, Explore, Do. Me opens from the map's left edge and Explore from its right,
-  // so the nav reads the way the screens sit around the map.
+  // Order (founder, 2026-12-09): Me, Map, Do, Explore — Do and Explore swapped on the pill.
+  // Me still opens from the map's left edge and Explore from its right.
   const DOCK = [
     { id: 'me', icon: 'User', page: 'profile' },
     { id: 'map', icon: 'Map', close: true, emphasis: true },
-    { id: 'explore', icon: 'Compass', page: 'explore' },
     { id: 'do', icon: 'LayoutGrid', door: true },
+    { id: 'explore', icon: 'Compass', page: 'explore' },
   ];
   const RAIL = [
     { id: 'map', icon: 'Map', act: 'map', emphasis: true },
@@ -331,6 +331,36 @@
   // The panel's rows. Each one can take the panel over as a "focus" (founder, 2026-11-17): the panel settles at ONE
   // height with that row's cards, and stays there while the person taps through cards and tabs.
   const SECTIONS = ['around', 'weekend', 'online', 'fresh', 'more'];
+  // One carousel per Where to… category (founder, 2026-12-16), straight after Near & now. A category's row id is
+  // 'cat-' + its tile id; it behaves exactly like any other row (its title takes it over as a focus, a card's first tap
+  // chooses it and zooms, the second raises). Only categories with something in the loaded pool get a row or a tile.
+  const CAT_PREFIX = 'cat-';
+  const isCatRow = (id) => typeof id === 'string' && id.indexOf(CAT_PREFIX) === 0;
+  const catTile = (id) => (isCatRow(id) ? tileOf(id.slice(CAT_PREFIX.length)) : null);
+  // THE order of the panel's carousels (founder, 2026-12-16): change it here and nowhere else. A string is a row id; a
+  // number n takes the next n populated category carousels (an empty category has no row, so it never uses up a place);
+  // 'rest' takes all that are left. Near & now stays on top. Anything not named here is appended, so a new row cannot vanish.
+  const PANEL_ORDER = ['around', 'weekend', 3, 'fresh', 3, 'online', 3, 'more', 'rest'];
+  function orderRows(catIds) {
+    const left = catIds.slice();
+    const out = [];
+    PANEL_ORDER.forEach((step) => {
+      if (typeof step === 'number') out.push.apply(out, left.splice(0, step));
+      else if (step === 'rest') out.push.apply(out, left.splice(0, left.length));
+      else out.push(step);
+    });
+    SECTIONS.forEach((id) => { if (out.indexOf(id) === -1) out.push(id); });
+    return out.concat(left);
+  }
+  /** How many of the pool each Where to… category holds: one pass over the pool, then a lookup per tile. */
+  function tileCounts(pool) {
+    const counts = Object.create(null);
+    TILES.forEach((t) => { counts[t.id] = 0; });
+    pool.forEach((m) => { TILES.forEach((t) => { if (tileMatches(t.id, m)) counts[t.id] += 1; }); });
+    return counts;
+  }
+  /** A pool is "loaded" unless the host says its feeds are still arriving (then no tile or row is drawn: no flicker). */
+  const isLoaded = (props) => props.loaded !== false;
   const FINE_MQ = '(min-width: 1024px) and (pointer: fine)';
   const DESK_MQ = '(min-width: 64rem)';    // the desktop nav beside the search bar takes over from the crown
   // A phone (founder, 2026-11-25): the app shell has no rail there, and the full nav stands where the crown stood.
@@ -398,7 +428,7 @@
     return /online|zoom|livestream|live stream|meet\.google|teams\.microsoft/i.test(bits.filter(Boolean).join(' '));
   }
 
-  /** Light NE-arrow over the photo: a second tap opens details (founder, 2026-11-22). */
+  /** Gold-ring Details button on the chosen card, the same box as the category glyph beside the distance: the card is the button, this says what the next tap does. */
   function DetailsCue() {
     const Icon = window.Icon;
     return h('span', { 'data-mv2': 'xcard-cue', 'aria-hidden': 'true' },
@@ -406,8 +436,10 @@
   }
 
   /**
-   * Shared preview card (Explore rows + pin carousel). Title, then category, then a gold pin/calendar with
-   * building·street·suburb or the event date (no "Place"/"Event" wording). Foot: organiser left, distance right.
+   * The one preview card (Explore rows, Where-to, Near-and-now and the pin carousel all draw this). Top row: category
+   * glyph, distance in the middle, the Details button on the chosen card. A cover photo, when the listing has one, is the
+   * whole card's backdrop and fades out behind the text block on the lowest edge: title, category, a gold pin/calendar
+   * with building·street·suburb or the event date, and the organiser ("by …").
    */
   function XCard(props) {
     const m = props.m;
@@ -433,24 +465,32 @@
       ? (byWord + ' ' + ownerRaw)
       : '';
     const catLabel = (cat && cat.name) || (group && words[group]) || '';
+    // A place with hours says so on its card, in the free band under the top row (the same spot an event's Live pill takes),
+    // so the card keeps its size. The pin pull-up's cards turn it off: lowered, its own row under the card says it; raised, the details list the hours themselves.
+    const hoursText = kind === 'place' && props.showHours !== false ? String(rec.openHours || m.openHours || '').trim() : '';
+    const hoursWord = (S().peek && S().peek.hoursPeek) || '';
     return h('button', {
       type: 'button', 'data-mv2': 'xcard', 'data-explore-id': m.id,
       'data-peek': peek ? '' : undefined,
       'data-kind': kind || undefined,
       'data-cat': group || undefined,
       'data-selected': props.selected ? '' : undefined,
+      'data-has-img': cover ? '' : undefined,
       'aria-current': props.selected ? 'true' : undefined,
       // the card's pin colour (map.jsx fills the pin with the same category hex; ideas are gold), for the chosen look
       style: cat && cat.hex ? { '--card-pin': cat.hex } : undefined,
       onClick: () => props.onOpen && props.onOpen(m.id, m.type),
     },
-      h('span', { 'data-mv2': 'xcard-img' },
-        cover ? h('img', { src: cover, alt: '' }) : (Icon ? h(Icon, { name: glyph, size: 22 }) : null),
-        m.isLive ? h('span', { 'data-mv2': 'xcard-live' }, h('i', { 'aria-hidden': 'true' }), 'Live') : null,
+      cover ? h('span', { 'data-mv2': 'xcard-img', 'aria-hidden': 'true' }, h('img', { src: cover, alt: '' })) : null,
+      h('span', { 'data-mv2': 'xcard-head' },
+        Icon ? h('span', { 'data-mv2': 'xcard-glyph', 'aria-hidden': 'true' }, h(Icon, { name: glyph, size: 16 })) : null,
+        dist ? h('small', { 'data-mv2': 'xcard-dist' }, dist) : null,
         props.selected && props.detailsCue ? h(DetailsCue) : null,
-        props.selected && props.badge ? h('span', { 'data-mv2': 'xcard-badge' }, props.badge) : null,
         props.selected && props.detailsCue && props.cueLabel
           ? h('span', { 'data-mv2': 'sr' }, props.cueLabel) : null),
+      m.isLive ? h('span', { 'data-mv2': 'xcard-live' }, h('i', { 'aria-hidden': 'true' }), 'Live') : null,
+      hoursText && hoursWord ? h('span', { 'data-mv2': 'xcard-hours' },
+        Icon ? h(Icon, { name: 'Clock', size: 12 }) : null, h('span', null, hoursWord)) : null,
       h('span', { 'data-mv2': 'xcard-body' },
         h('span', { 'data-mv2': 'xcard-top' },
           h('b', null, m.title || ''),
@@ -459,34 +499,29 @@
           meta.text ? h('span', { 'data-mv2': 'xcard-meta' },
             Icon && meta.icon ? h(Icon, { name: meta.icon, size: 12 }) : null,
             h('span', null, meta.text)) : null),
-        h('span', { 'data-mv2': 'xcard-foot' },
-          ownerLine ? h('small', { 'data-mv2': 'xcard-by' }, ownerLine) : h('span'),
-          dist ? h('small', { 'data-mv2': 'xcard-dist' }, dist) : null)));
+        ownerLine ? h('small', { 'data-mv2': 'xcard-by' }, ownerLine) : null));
   }
 
-  // Where to…: the chosen card's quick details, under the row (founder, 2026-11-25). The first tap chooses the card and
-  // opens this; the map stays put so every option is still in view. When, where, how far and who, and one button to the
-  // full details drawer. The second tap on the card still zooms in to its pin, the third still opens the drawer.
-  function XDetails(props) {
-    const m = props.m;
-    if (!m) return null;
-    const rec = props.rec || {};
-    const Icon = window.Icon;
-    const W = props.words || {};
-    const near = window.MapV2Nearby;
-    const dist = Number.isFinite(props.meters) && near ? near.distanceText(props.meters, props.distWords || {}) : '';
-    const meta = cardMetaLine(m, rec);
-    const whereText = m.type === 'event' ? placeWhereLine((rec && rec.address) || m.address, (rec && rec.location) || m.location) : '';
-    const owner = (m.ownerName || rec.organizerName || rec.organizer || '').trim();
-    const line = (icon, text) => (text ? h('p', { 'data-mv2': 'xdetails-line' }, Icon ? h(Icon, { name: icon, size: 14 }) : null, h('span', null, text)) : null);
-    return h('section', { 'data-mv2': 'xdetails', 'aria-label': W.label ? W.label(m.title || '') : undefined, 'aria-live': 'polite' },
-      h('b', { 'data-mv2': 'xdetails-title' }, m.title || ''),
-      line(meta.icon || 'Info', meta.text),
-      line('MapPin', whereText),
-      line('Navigation', dist),
-      line('User', owner),
-      h('button', { type: 'button', 'data-mv2': 'xdetails-full', onClick: () => props.onFull && props.onFull(m.id, m.type) },
-        W.full || '', Icon ? h(Icon, { name: 'ArrowRight', size: 14 }) : null));
+  /**
+   * Draws its children (a row of cards) once it is near the panel's visible part, and keeps them after that. Until then a
+   * block of the row's exact height holds the place, so the panel's scroll length never jumps. Without IntersectionObserver
+   * (old browsers, unit tests) it draws at once.
+   */
+  function LazyBlock(props) {
+    const ref = useRef(null);
+    const [on, setOn] = useState(() => typeof window.IntersectionObserver !== 'function');
+    useEffect(() => {
+      if (on) return undefined;
+      const el = ref.current;
+      if (!el) return undefined;
+      const scroller = el.closest ? el.closest("[data-mv2='explore-scroll']") : null;
+      const io = new window.IntersectionObserver((entries) => {
+        if (entries.some((e) => e.isIntersecting)) { setOn(true); io.disconnect(); }
+      }, { root: scroller || null, rootMargin: '480px 0px' });
+      io.observe(el);
+      return () => io.disconnect();
+    }, [on]);
+    return on ? props.children() : h('div', { ref: ref, 'data-mv2': 'xrow-hold', 'aria-hidden': 'true' });
   }
 
   function XRow(props) {
@@ -689,8 +724,17 @@
         .sort((a, b) => Date.parse(b.m.createdAt || '') - Date.parse(a.m.createdAt || '')),
       more: ranked(pool.filter((m) => m.type !== 'idea'), 16),
     };
-    const rowTitle = (id) => P[id] || id;
-    const rowHint = (id) => P[id + 'Hint'] || '';
+    // Where to… and the category carousels draw only what the loaded pool holds (the same pool the cards come from, whatever
+    // its distance or the map's view); nothing is drawn while the feeds are still arriving, so no block flashes in and out.
+    const loaded = isLoaded(props);
+    const poolCounts = useMemo(() => tileCounts(pool), [props.markers, props.ideas]);
+    const counts = loaded ? poolCounts : {};
+    const shownTiles = TILES.filter((t) => counts[t.id] > 0 || t.id === tile);
+    const catIds = shownTiles.filter((t) => counts[t.id] > 0).map((t) => CAT_PREFIX + t.id);
+    catIds.forEach((id) => { rows[id] = ranked(pool.filter((m) => tileMatches(id.slice(CAT_PREFIX.length), m)), 12); });
+    const SEC_IDS = orderRows(catIds);
+    const rowTitle = (id) => (isCatRow(id) ? ((catTile(id) || {}).word || id) : (P[id] || id));
+    const rowHint = (id) => (isCatRow(id) ? '' : (P[id + 'Hint'] || ''));
 
     // A row in focus tells the map which pins it holds (the map keeps them on screen and makes them glow).
     const secIds = sec && rows[sec] ? rows[sec].map((r) => r.m.id).join('|') : '';
@@ -921,6 +965,34 @@
     }, []);
     const onGrabUp = (e) => { finishPanelPull(e); };
     const onPanelCancel = () => { panelPull.current = null; clearPanelDrag(); };
+    // PC: wheel down continues into the pull-up (raises); wheel up lowers. At open, wheel down past scroll-top
+    // still scrolls content; wheel up at scroll-top lowers (founder, 2026-12-09 invert).
+    useEffect(() => {
+      const el = root.current;
+      if (!el) return undefined;
+      const onWheel = (e) => {
+        const m = modeRef.current;
+        if (m === 'rest') return;
+        const sc = scrollRef.current;
+        const dy = e.deltaY;
+        if (!dy) return;
+        const api = pull.current;
+        if (m === 'open') {
+          if (dy < 0 && sc && sc.scrollTop <= 0) {
+            e.preventDefault();
+            api.lower();
+          }
+          return;
+        }
+        // strip / focus: vertical wheel moves the panel; sideways gestures on tiles stay native.
+        if (Math.abs(e.deltaX) > Math.abs(dy)) return;
+        e.preventDefault();
+        if (dy > 0) api.raise();
+        else api.lower();
+      };
+      el.addEventListener('wheel', onWheel, { passive: false });
+      return () => el.removeEventListener('wheel', onWheel);
+    }, []);
     // The crown: with any filter on, it clears them all and goes home (the map screen snaps to the person's place);
     // otherwise it shows or hides the Where to… strip.
     const filtered = !!focus || !!props.filtered;
@@ -1006,7 +1078,8 @@
     };
     const onNudgeClick = () => {
       setMe('');
-      setStage('strip');
+      if (mode === 'strip') raise();
+      else setStage('strip');
     };
 
     // A card in the full panel takes its row over first; the map screen then chooses it (a second tap opens it).
@@ -1014,7 +1087,7 @@
       if (open) {
         if (row === 'tile') setStage('strip');
         // (a card never turns its row's focus off, even when that row is the focus already: only its tab toggles)
-        else if (SECTIONS.indexOf(row) !== -1) { setFocus({ kind: 'sec', id: row }); setStage('strip'); }
+        else if (SECTIONS.indexOf(row) !== -1 || isCatRow(row)) { setFocus({ kind: 'sec', id: row }); setStage('strip'); }
       }
       if (props.onOpen) props.onOpen(id, type, measuredFrom);
     };
@@ -1022,7 +1095,8 @@
     const cards = (id, list) => h(XRow, { id: id, list: list, selectedId: props.selectedId }, list.map((r) => h(XCard, {
       key: id + ':' + r.m.id, m: r.m, meters: r.meters, rec: byKey.get(r.m.type + ':' + r.m.id),
       groupWords: str.groups, distWords: cardDist,
-      selected: props.selectedId === r.m.id, badge: str.selectedBadge,
+      selected: props.selectedId === r.m.id,
+      detailsCue: true, cueLabel: (str.peek && (str.peek.detailsCue || str.peek.detailsBadge)) || '',
       onOpen: openCard(id),
     })));
     const kindOf = current ? pool.find((m) => tileMatches(current.id, m)) : null;
@@ -1058,20 +1132,31 @@
         type: 'button', 'data-mv2': 'xarrow', 'data-dir': 'next', 'aria-label': P.scrollRight,
         onClick: () => nudgeTiles(1),
       }, Icon ? h(Icon, { name: 'ChevronRight', size: 16 }) : null) : null);
-    const tilesBig = () => h('div', { 'data-mv2': 'where-block' },
-      h('h3', { 'data-mv2': 'where-lead' }, P.whereLead || P.where),
-      tilesShell(h('div', {
-        ref: tabsRef, 'data-mv2': 'explore-tiles', role: 'group', 'aria-label': P.where, onScroll: measureTiles,
-      }, TILES.map((t) => h('button', {
-        key: t.id, type: 'button', 'data-mv2': 'explore-tile', 'data-tile': t.id, 'data-tab': t.id,
-        onClick: () => chooseTile(t.id),
-      }, Icon ? h(Icon, { name: t.icon, size: 24 }) : null, h('span', null, t.word))))));
+    // Where to… shows only the categories the pool holds. While the feeds arrive it holds the block's place with quiet
+    // placeholders (same size as the tiles), so nothing flashes in and out; with nothing at all the whole block goes.
+    const tilesBig = () => {
+      if (!loaded) {
+        return h('div', { 'data-mv2': 'where-block', 'data-loading': '' },
+          h('h3', { 'data-mv2': 'where-lead' }, P.whereLead || P.where),
+          h('div', { 'data-mv2': 'explore-tiles', 'aria-hidden': 'true' },
+            [0, 1, 2, 3, 4].map((i) => h('span', { key: i, 'data-mv2': 'explore-tile', 'data-skeleton': '' }))));
+      }
+      if (!shownTiles.length) return null;
+      return h('div', { 'data-mv2': 'where-block' },
+        h('h3', { 'data-mv2': 'where-lead' }, P.whereLead || P.where),
+        tilesShell(h('div', {
+          ref: tabsRef, 'data-mv2': 'explore-tiles', role: 'group', 'aria-label': P.where, onScroll: measureTiles,
+        }, shownTiles.map((t) => h('button', {
+          key: t.id, type: 'button', 'data-mv2': 'explore-tile', 'data-tile': t.id, 'data-tab': t.id,
+          onClick: () => chooseTile(t.id),
+        }, Icon ? h(Icon, { name: t.icon, size: 24 }) : null, h('span', null, t.word))))));
+    };
     const tileTabs = () => tilesShell(h('div', {
       ref: tabsRef, 'data-mv2': 'explore-tiles', 'data-tabs': '', role: 'tablist', 'aria-label': P.where, onScroll: measureTiles,
-    }, TILES.map((t) => tab(t.id, t.word, t.icon, tile === t.id, () => chooseTile(t.id), { 'data-tile': t.id }))));
+    }, shownTiles.map((t) => tab(t.id, t.word, t.icon, tile === t.id, () => chooseTile(t.id), { 'data-tile': t.id }))));
     const rowTabs = () => tilesShell(h('div', {
       ref: tabsRef, 'data-mv2': 'explore-tiles', 'data-tabs': '', role: 'tablist', 'aria-label': P.rows, onScroll: measureTiles,
-    }, SECTIONS.filter((id) => rows[id].length || id === sec).map((id) => tab(id, rowTitle(id), null, sec === id, () => chooseRow(id), { 'data-sec': id }))));
+    }, SEC_IDS.filter((id) => (rows[id] || []).length || id === sec).map((id) => tab(id, rowTitle(id), null, sec === id, () => chooseRow(id), { 'data-sec': id }))));
     // The focus: Back + Close on the corners (subtle), tabs, and the row's cards — same drawer chrome language
     // as pinpeek (founder, 2026-11-22: no "Live and nearby" / "Close" labels).
     const focusView = () => {
@@ -1088,20 +1173,15 @@
           }, Icon ? h(Icon, { name: 'X', size: 18 }) : null)),
         tile ? tileTabs() : rowTabs(),
         list.length ? cards(tile ? 'tile' : sec, list)
-          : h('p', { 'data-mv2': 'explore-empty' }, tile ? (P.emptyTile ? P.emptyTile(current ? current.word : '') : '') : (P.emptyRow || '')),
-        tile ? (() => {
-          const r = list.find((x) => x.m.id === props.selectedId);
-          return r ? h(XDetails, {
-            key: 'details:' + r.m.id, m: r.m, meters: r.meters, rec: byKey.get(r.m.type + ':' + r.m.id),
-            distWords: cardDist, words: P.details, onFull: props.onFull,
-          }) : null;
-        })() : null);
+          : h('p', { 'data-mv2': 'explore-empty' }, tile ? (P.emptyTile ? P.emptyTile(current ? current.word : '') : '') : (P.emptyRow || '')));
+      // No separate quick-details card under the carousel (founder, 2026-12-09): 2nd tap fills the shared pull-up.
     };
-    const section = (id) => (rows[id].length ? h('section', { key: id, 'data-mv2': 'xsec', 'data-sec': id, 'aria-label': rowTitle(id) },
+    const section = (id) => ((rows[id] || []).length ? h('section', { key: id, 'data-mv2': 'xsec', 'data-sec': id, 'aria-label': rowTitle(id) },
       h('div', { 'data-mv2': 'xsec-h' },
         h('h3', null, h('button', { type: 'button', 'data-mv2': 'xsec-go', onClick: () => chooseRow(id) }, rowTitle(id))),
         rowHint(id) ? h('small', null, rowHint(id)) : null),
-      cards(id, rows[id])) : null);
+      // a category's cards are drawn once its row nears the screen: up to twenty rows of twelve cards are not all needed at once
+      isCatRow(id) ? h(LazyBlock, { rows: (rows[id] || []).length }, () => cards(id, rows[id])) : cards(id, rows[id])) : null);
     const openView = () => [
       h('div', { key: 'tiles' }, tile ? tileTabs() : tilesBig()),
       current ? h('div', { key: 'tile', 'data-mv2': 'xsec' },
@@ -1109,12 +1189,7 @@
           h('h3', null, current.word),
           h('small', null, P.matches ? P.matches(tileItems.length, kindWord) : '')),
         tileItems.length ? cards('tile', tileItems) : h('p', { 'data-mv2': 'explore-empty' }, P.emptyTile ? P.emptyTile(current.word) : '')) : null,
-    ].concat(SECTIONS.map(section), [h('button', {
-      key: 'more-link', type: 'button', 'data-mv2': 'explore-more', 'aria-label': P.seeAll,
-      onClick: () => { if (props.onSeeAll) props.onSeeAll(); },
-    },
-      h('span', { 'data-mv2': 'explore-more-ring' }, Icon ? h(Icon, { name: 'Compass', size: 22 }) : null),
-      h('small', null, P.seeAll))]);
+    ].concat(SEC_IDS.map(section));
 
     // Me: the account menu, beside the desktop nav or above the sticky nav.
     const meItem = (where, item, attrs, lead) => h('div', { key: item.id, 'data-mv2': 'me-wrap' },
@@ -1187,15 +1262,22 @@
         onPointerDown: onCrownDown, onPointerUp: onCrownUp, onClick: onCrownClick,
         onPointerCancel: () => { crownPull.current = null; },
       }, window.CrownMark ? h(window.CrownMark, { size: 32 }) : (Icon ? h(Icon, { name: 'Crown', size: 28 }) : null)) : null,
-      // A phone keeps the nav up in every look: riding where the crown rode (`data-ride`), and at rest lifted over the
-      // nudge. Opened, it moves down to the foot as the sticky nav. One element, so it glides (transform only).
-      phone && mode === 'rest' && !props.peek ? h('button', {
+      // Phone pull zone: from mid nav-pill down (under + beside). Cream/charcoal circular fade; swipe up raises.
+      phone && mode === 'rest' && !props.peek ? h('div', {
+        'data-mv2': 'phone-pull', 'aria-hidden': 'true',
+        onPointerDown: onStrokeDown, onClickCapture: onStrokeClick,
+      }) : null,
+      // Gold edge pill: under the foot nav at rest; rides the strip/focus top with the Where-to title;
+      // alone in Where-to focus (nav collapses into it).
+      phone && !props.peek && mode !== 'open' ? h('button', {
         type: 'button', 'data-mv2': 'explore-nudge', 'aria-label': P.nudge,
+        'data-mode': mode,
         onPointerDown: onStrokeDown, onClickCapture: onStrokeClick, onClick: onNudgeClick,
       }, Icon ? h(Icon, { name: 'ChevronUp', size: 18 }) : null) : null,
-      open || phone ? h('nav', {
+      (open || phone) ? h('nav', {
         'data-mv2': 'explore-dock', 'aria-label': P.dock,
-        'data-ride': phone && !open ? '' : undefined, 'data-rest': phone && mode === 'rest' ? '' : undefined,
+        'data-ride': phone && !open ? '' : undefined,
+        'data-rest': phone && mode === 'rest' && !props.peek ? '' : undefined,
         onPointerDown: onStrokeDown, onClickCapture: onStrokeClick,
       },
         door && h('div', { 'data-mv2': 'dock-door', className: 'cn-glass', role: 'menu', 'aria-label': P.door.label },
@@ -1261,6 +1343,14 @@
     return best;
   }
 
+  // The pull-up hint (founder, 2026-12-16): a lowered carousel tugs up twice, rests and repeats (CSS, 3 cycles) so a first-timer
+  // sees it can be pulled. It stops on the first touch, key or wheel, once raised, and never runs with reduced motion. The
+  // count of hints shown lives in localStorage; pulling the panel up once means it has been learned, and it never shows again.
+  const HINT_KEY = 'cc_pp_hint';
+  const HINT_MAX = 4;     // hints shown to a person who never pulls the panel up
+  const hintCount = () => { try { return parseInt(window.localStorage.getItem(HINT_KEY) || '0', 10) || 0; } catch { return HINT_MAX; } };
+  const hintSet = (n) => { try { window.localStorage.setItem(HINT_KEY, String(n)); } catch { /* private mode: the hint just repeats */ } };
+
   const SWIPE_SETTLE_MS = 140;   // a swipe has ended once the row has been still this long (snap and momentum included)
   const PULL_PX = 36;            // a vertical pull this long on the panel raises it or steps back
   /**
@@ -1319,7 +1409,21 @@
       if (card && card.focus) card.focus({ preventScroll: true });
     }, [props.focusCard]);
     useEffect(() => () => clearTimeout(settle.current), []);
-    // Raised: reset the body scroller when the panel rises or the chosen card changes.
+    // The pull-up hint: armed once per opening of the lowered carousel, off at the first interaction or when raised.
+    const [hint, setHint] = useState(() => !raised && !matches(REDUCED_MQ) && hintCount() < HINT_MAX);
+    useEffect(() => {
+      if (raised) { hintSet(HINT_MAX + 1); setHint(false); }
+    }, [raised]);
+    useEffect(() => {
+      if (!hint) return undefined;
+      hintSet(hintCount() + 1);
+      const off = () => setHint(false);
+      const opts = { capture: true, passive: true };
+      ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach((t) => document.addEventListener(t, off, opts));
+      return () => ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach((t) => document.removeEventListener(t, off, opts));
+    }, [hint]);
+    // Raised: start at the top of the body so a fresh downward pull can lower; details sit under the
+    // cards ready for further scroll (founder, 2026-12-09 — no auto-scroll that would eat the gesture).
     useEffect(() => {
       if (raised && body.current) body.current.scrollTop = 0;
     }, [raised, index, order]);
@@ -1556,15 +1660,38 @@
         el.removeEventListener('touchcancel', end);
       };
     }, []);
+    // PC: wheel down raises the peek (continue scrolling into the panel); wheel up lowers / backs.
+    useEffect(() => {
+      const el = root.current;
+      if (!el) return undefined;
+      const onWheel = (e) => {
+        const api = touchApi.current;
+        const dy = e.deltaY;
+        if (!dy || Math.abs(e.deltaX) > Math.abs(dy)) return;
+        const sc = body.current;
+        if (api.raised) {
+          if (dy < 0 && sc && sc.scrollTop <= 0) {
+            e.preventDefault();
+            if (api.onBack) api.onBack();
+          }
+          return;
+        }
+        e.preventDefault();
+        if (dy > 0) { if (api.onRaise) api.onRaise(); }
+        else if (api.onBack) api.onBack();
+      };
+      el.addEventListener('wheel', onWheel, { passive: false });
+      return () => el.removeEventListener('wheel', onWheel);
+    }, []);
 
     const tap = (id) => {
       if (swallow.current) return;
       const i = items.findIndex((m) => m.id === id);
       if (i === -1) return;
       if (i !== index) { props.onIndex(i); return; }
-      // Tap 1 (neighbour) / tap 2 raises / tap 3 closes preview + centres pin on screen (no zoom).
+      // Neighbour → choose. Chosen while lowered → raise into the SAME panel (cover + details).
+      // Raised: stay on this panel (no alternate sheet / no dismiss-on-third-tap).
       if (!raised) { props.onRaise(); return; }
-      if (props.onDive) props.onDive(id);
     };
     // wrap: province items loop, so either direction always has a neighbour when there is more than one
     const step = (d) => { if (n > 1) props.onIndex((index + d + n) % n); };
@@ -1574,6 +1701,8 @@
 
     return h('section', {
       ref: root, 'data-mv2': 'pinpeek', 'data-raised': raised ? '' : undefined, hidden: props.hidden || undefined,
+      'data-hint': hint && !raised ? '' : undefined,
+      onAnimationEnd: (e) => { if (e.animationName === 'mv2-pp-tug') setHint(false); },
       'aria-label': P.label,
       onPointerDown: onPullDown, onPointerMove: onPullMove, onPointerUp: onPullUp,
       onPointerCancel: onPullCancel,
@@ -1636,11 +1765,29 @@
           }, items.map((m, i) => h(XCard, {
             key: 'peek:' + m.id, m: m, meters: meters(m), rec: byKey.get(m.type + ':' + m.id),
             groupWords: str.groups, distWords: props.distWords || {},
-            peek: true, selected: i === index,
+            peek: true, selected: i === index, showHours: false,
             detailsCue: !raised, cueLabel: P.detailsCue || P.detailsBadge || '',
             onOpen: tap,
           }))),
           n > 1 ? iconBtn({ 'data-mv2': 'xarrow', 'data-dir': 'next', 'aria-label': P.next, onClick: () => step(1) }, 'ChevronRight') : null),
+        /* Opening-hours peek under the card (mockup): hint of what’s below; tap raises. */
+        !raised && current && current.type === 'place' && (() => {
+          const rec = byKey.get(current.type + ':' + current.id) || {};
+          const hours = (rec.openHours || current.openHours || '').trim();
+          if (!hours) return null;
+          return h('button', {
+            type: 'button', 'data-mv2': 'pinpeek-hours',
+            'aria-label': P.detailsCue || P.raise || '',
+            onClick: (e) => {
+              e.stopPropagation();
+              if (swallow.current) return;
+              if (props.onRaise) props.onRaise();
+            },
+          },
+            Icon ? h(Icon, { name: 'Clock', size: 14 }) : null,
+            h('span', null, P.hoursPeek || ''),
+            Icon ? h(Icon, { name: 'ChevronRight', size: 14 }) : null);
+        })(),
         raised && current && props.details ? h('div', {
           'data-mv2': 'pinpeek-details', role: 'region', 'aria-label': P.details ? P.details(current.title || '') : '',
         }, props.details(current)) : null));
@@ -1683,16 +1830,24 @@
         .sort((a, b) => Date.parse(b.m.createdAt || '') - Date.parse(a.m.createdAt || '')),
       more: ranked(pool.filter((m) => m.type !== 'idea'), 16),
     };
+    const loaded = isLoaded(props);
+    const poolCounts = useMemo(() => tileCounts(pool), [props.markers]);
+    const counts = loaded ? poolCounts : {};
+    const shownTiles = TILES.filter((t) => counts[t.id] > 0 || t.id === tile);
+    const catIds = shownTiles.filter((t) => counts[t.id] > 0).map((t) => CAT_PREFIX + t.id);
+    catIds.forEach((id) => { rows[id] = ranked(pool.filter((m) => tileMatches(id.slice(CAT_PREFIX.length), m)), 12); });
+    const SEC_IDS = orderRows(catIds);
     const setFocus = (next) => { if (props.onFocus) props.onFocus(next); };
     const chooseTile = (id) => setFocus(tile === id ? null : { kind: 'tile', id: id });
     const chooseRow = (id) => setFocus(sec === id ? null : { kind: 'sec', id: id });
-    const rowTitle = (id) => P[id] || id;
-    const rowHint = (id) => P[id + 'Hint'] || '';
+    const rowTitle = (id) => (isCatRow(id) ? ((catTile(id) || {}).word || id) : (P[id] || id));
+    const rowHint = (id) => (isCatRow(id) ? '' : (P[id + 'Hint'] || ''));
     const distWords = props.distWords || str;
     const cards = (id, list) => h(XRow, { id: id, fine: true, list: list }, list.map((r) => h(XCard, {
       key: 'nest:' + id + ':' + r.m.id, m: r.m, meters: r.meters, rec: byKey.get(r.m.type + ':' + r.m.id),
       groupWords: str.groups, distWords: distWords,
       selected: props.selectedId === r.m.id,
+      detailsCue: true, cueLabel: (str.peek && (str.peek.detailsCue || str.peek.detailsBadge)) || '',
       onOpen: (cid, ctype) => props.onOpen && props.onOpen(cid, ctype),
     })));
     const tab = (id, word, icon, on, onClick, extra) => h('button', Object.assign({
@@ -1715,31 +1870,42 @@
             }, Icon ? h(Icon, { name: 'X', size: 18 }) : null)),
           tile
             ? h('div', { 'data-mv2': 'explore-tiles', 'data-tabs': '', role: 'tablist', 'aria-label': P.where },
-              TILES.map((t) => tab(t.id, t.word, t.icon, tile === t.id, () => chooseTile(t.id), { 'data-tile': t.id })))
+              shownTiles.map((t) => tab(t.id, t.word, t.icon, tile === t.id, () => chooseTile(t.id), { 'data-tile': t.id })))
             : h('div', { 'data-mv2': 'explore-tiles', 'data-tabs': '', role: 'tablist', 'aria-label': P.rows },
-              SECTIONS.filter((id) => rows[id].length || id === sec).map((id) => tab(id, rowTitle(id), null, sec === id, () => chooseRow(id), { 'data-sec': id }))),
+              SEC_IDS.filter((id) => (rows[id] || []).length || id === sec).map((id) => tab(id, rowTitle(id), null, sec === id, () => chooseRow(id), { 'data-sec': id }))),
           list.length ? cards(tile ? 'tile' : sec, list)
             : h('p', { 'data-mv2': 'explore-empty' }, tile ? (P.emptyTile ? P.emptyTile(current ? current.word : '') : '') : (P.emptyRow || ''))));
     }
 
-    return h('div', { 'data-mv2': 'peek-explore' },
-      h('div', { 'data-mv2': 'where-block' },
+    const whereBlock = () => {
+      if (!loaded) {
+        return h('div', { 'data-mv2': 'where-block', 'data-loading': '' },
+          h('h3', { 'data-mv2': 'where-lead' }, P.whereLead || P.where),
+          h('div', { 'data-mv2': 'explore-tiles', 'aria-hidden': 'true' },
+            [0, 1, 2, 3, 4].map((i) => h('span', { key: i, 'data-mv2': 'explore-tile', 'data-skeleton': '' }))));
+      }
+      if (!shownTiles.length) return null;
+      return h('div', { 'data-mv2': 'where-block' },
         h('h3', { 'data-mv2': 'where-lead' }, P.whereLead || P.where),
         h('div', { 'data-mv2': 'explore-tiles', role: 'group', 'aria-label': P.where },
-          TILES.map((t) => h('button', {
+          shownTiles.map((t) => h('button', {
             key: t.id, type: 'button', 'data-mv2': 'explore-tile', 'data-tile': t.id, 'data-tab': t.id,
             onClick: () => chooseTile(t.id),
-          }, Icon ? h(Icon, { name: t.icon, size: 24 }) : null, h('span', null, t.word))))),
-      SECTIONS.map((id) => (rows[id].length ? h('section', { key: id, 'data-mv2': 'xsec', 'data-sec': id, 'aria-label': rowTitle(id) },
+          }, Icon ? h(Icon, { name: t.icon, size: 24 }) : null, h('span', null, t.word)))));
+    };
+    return h('div', { 'data-mv2': 'peek-explore' },
+      whereBlock(),
+      SEC_IDS.map((id) => ((rows[id] || []).length ? h('section', { key: id, 'data-mv2': 'xsec', 'data-sec': id, 'aria-label': rowTitle(id) },
         h('div', { 'data-mv2': 'xsec-h' },
           h('h3', null, h('button', { type: 'button', 'data-mv2': 'xsec-go', onClick: () => chooseRow(id) }, rowTitle(id))),
           rowHint(id) ? h('small', null, rowHint(id)) : null),
-        cards(id, rows[id])) : null)),
+        isCatRow(id) ? h(LazyBlock, { rows: rows[id].length }, () => cards(id, rows[id])) : cards(id, rows[id])) : null)),
+      // The nav is hidden while this pull-up is up, so this is the way to the Explore page from here: kept, but compact.
       h('button', {
-        type: 'button', 'data-mv2': 'explore-more', 'aria-label': P.seeAll,
+        type: 'button', 'data-mv2': 'explore-more', 'data-compact': '', 'aria-label': P.seeAll,
         onClick: () => { if (props.onSeeAll) props.onSeeAll(); },
       },
-        h('span', { 'data-mv2': 'explore-more-ring' }, Icon ? h(Icon, { name: 'Compass', size: 22 }) : null),
+        Icon ? h(Icon, { name: 'Compass', size: 16 }) : null,
         h('small', null, P.seeAll)));
   }
 
@@ -1778,7 +1944,7 @@
   }
 
   window.MapV2Explore = {
-    ROW_CAP, SETTLE_MS, GROUPS, GROUP_OF, PILLS, INTENTS, TILES, groupOf, pillMatches, intentOf, intentMatches, matchesFilter, tileOf, tileMatches, tileFor, rank, useNarrow, indexSources, cardFor, Pills, Categories, Intents, Explore, SECTIONS,
+    ROW_CAP, SETTLE_MS, GROUPS, GROUP_OF, PILLS, INTENTS, TILES, groupOf, pillMatches, intentOf, intentMatches, matchesFilter, tileOf, tileMatches, tileFor, catTile, tileCounts, PANEL_ORDER, orderRows, rank, useNarrow, indexSources, cardFor, Pills, Categories, Intents, Explore, SECTIONS,
     peekOrder, nearestIndex, PinCarousel, PeekExplore,
     placeWhereLine, eventDateLine, cardMetaLine, looksStreet,
     lastView: () => lastView,

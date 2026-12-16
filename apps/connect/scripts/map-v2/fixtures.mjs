@@ -29,6 +29,8 @@ function uuid(prefix, n) {
 }
 
 const EVENT_CATS = ['worship-prayer', 'church-services', 'outreach-missions', 'markets-expos', 'sport-recreation', 'arts-culture', 'social-gatherings', 'community-upliftment', 'education-equipping', 'youth-students', 'kids', 'care-recovery'];
+export const ALL_EVENT_CATS = ['worship-prayer', 'church-services', 'outreach-missions', 'markets-expos', 'sport-recreation', 'arts-culture', 'social-gatherings', 'community-upliftment', 'education-equipping', 'marriage-family', 'mens-community', 'womens-community', 'youth-students', 'kids', 'care-recovery', 'members-only', 'conferences-summits'];
+export const ALL_PLACE_CATS = ['churches-ministries', 'hospitality-cafes', 'recreation-sport', 'media-broadcasting', 'retail-shopping', 'health-wellness', 'education-training', 'arts-creative', 'christian-businesses', 'safe-spaces'];
 const PLACE_CATS = ['churches-ministries', 'hospitality-cafes', 'recreation-sport', 'media-broadcasting', 'retail-shopping', 'health-wellness', 'education-training', 'arts-creative', 'christian-businesses', 'safe-spaces'];
 const KINDS = ['ministry', 'organization', 'business', 'individual'];
 
@@ -54,8 +56,10 @@ export function logoDataUri(label, hue, wide = false) {
  * @param {number} [o.seed]
  * @param {boolean} [o.withLogos]  give Contributors a logo (else glyph pins)
  * @param {(i:number)=>string[]} [o.galleryFor]  gallery urls per contributor index
+ * @param {string[]} [o.eventCats]  the event categories the events cycle through (default: twelve of the seventeen)
+ * @param {string[]} [o.placeCats]  the place categories the places cycle through (default: all ten)
  */
-export function makeSeed({ contributors = 12, places = 20, events = 8, now = Date.UTC(2026, 9, 10, 8, 0, 0), spread = 0.09, seed = 42, withLogos = true, galleryFor } = {}) {
+export function makeSeed({ contributors = 12, places = 20, events = 8, now = Date.UTC(2026, 9, 10, 8, 0, 0), spread = 0.09, seed = 42, withLogos = true, galleryFor, eventCats = EVENT_CATS, placeCats = PLACE_CATS } = {}) {
   const rnd = prng(seed);
   const at = () => ({
     lat: PRETORIA.lat + (rnd() - 0.5) * 2 * spread,
@@ -101,7 +105,7 @@ export function makeSeed({ contributors = 12, places = 20, events = 8, now = Dat
       name: `Fixture Place ${i + 1}`,
       description: 'A fictional place used only to measure the map.',
       address: `${20 + i} Sample Road, Pretoria`,
-      category: PLACE_CATS[i % PLACE_CATS.length],
+      category: placeCats[i % placeCats.length],
       custom_category: null,
       image_url: null,
       phone: '',
@@ -127,7 +131,7 @@ export function makeSeed({ contributors = 12, places = 20, events = 8, now = Dat
       date: new Date(start).toISOString(),
       end_time: new Date(start + 7_200_000).toISOString(),
       location: `${30 + i} Example Avenue, Pretoria`,
-      category: EVENT_CATS[i % EVENT_CATS.length],
+      category: eventCats[i % eventCats.length],
       image_url: null,
       website_url: 'https://fixture.example/event',
       instagram_url: null, facebook_url: null, tiktok_url: null, youtube_url: null, x_url: null, linkedin_url: null, whatsapp_url: null,
@@ -140,6 +144,21 @@ export function makeSeed({ contributors = 12, places = 20, events = 8, now = Dat
     });
   }
   return { contributors: cRows, places: pRows, events: eRows };
+}
+
+/**
+ * One listing of every category type, near Pretoria: the 17 event categories and the 10 place categories, so every
+ * Where to… tile (bar Ideas) and every category carousel has something. The e2e twin of the SQL seed
+ * `supabase/seeds/001_category_coverage_pretoria.sql`.
+ */
+export function makeCoverageSeed(now, extra = {}) {
+  const seed = makeSeed({
+    contributors: 6, places: ALL_PLACE_CATS.length, events: ALL_EVENT_CATS.length, now, spread: 0.02, seed: 29,
+    eventCats: ALL_EVENT_CATS, placeCats: ALL_PLACE_CATS, ...extra,
+  });
+  // two online gatherings, so the Online row has something to show between the category carousels
+  seed.events.slice(0, 2).forEach((e) => { e.location = 'Online (Zoom)'; });
+  return seed;
 }
 
 // The three-pin set the committed screenshots use: small enough to read, one of

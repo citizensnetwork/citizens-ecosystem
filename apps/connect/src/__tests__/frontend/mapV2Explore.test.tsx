@@ -274,18 +274,44 @@ describe("Explore panel (founder, 2026-11-17: rest, strip, focus, open)", () => 
     expect(screen.queryByRole("tab")).toBeNull();
   });
 
-  it("the handle opens every row; Explore more calls onSeeAll; a card there takes its row over and reports the listing", () => {
+  it("a card's cover photo is the whole card's backdrop (never a band), its top row holds glyph and distance, and an unsafe URL draws nothing", () => {
+    const withCover = [
+      mk("two", 3, { title: "Second café", category: "hospitality-cafes", type: "place", ownerName: "Anchor Community Church", coverPhoto: "https://img.test/two.jpg" } as Partial<Marker>),
+      mk("four", 4, { title: "Fourth café", category: "hospitality-cafes", type: "place", coverPhoto: "javascript:alert(1)" } as Partial<Marker>),
+    ];
+    render(React.createElement(Harness, { markers: withCover, selectedId: "two" }));
+    fireEvent.click(screen.getByRole("button", { name: P().open }));
+    fireEvent.click(screen.getByRole("button", { name: "Coffee" }));
+    const withPhoto = document.querySelector("[data-row='tile'] [data-explore-id='two']")!;
+    expect(withPhoto.hasAttribute("data-has-img")).toBe(true);
+    const layer = withPhoto.querySelector(":scope > [data-mv2='xcard-img']")!;
+    expect(layer.querySelector("img")!.getAttribute("src")).toBe("https://img.test/two.jpg");
+    const head = withPhoto.querySelector(":scope > [data-mv2='xcard-head']")!;
+    expect(head.querySelector("[data-mv2='xcard-glyph'] svg")).toBeTruthy();
+    expect(head.querySelector("[data-mv2='xcard-dist']")).toBeTruthy();
+    expect(head.querySelector("[data-mv2='xcard-cue']")).toBeTruthy();
+    // the text block is the card's last child, so it sits on the lowest edge
+    expect(withPhoto.lastElementChild!.getAttribute("data-mv2")).toBe("xcard-body");
+    const without = document.querySelector("[data-row='tile'] [data-explore-id='four']")!;
+    expect(without.hasAttribute("data-has-img")).toBe(false);
+    expect(without.querySelector("[data-mv2='xcard-img']")).toBeNull();
+    expect(without.querySelector("[data-mv2='xcard-cue']")).toBeNull();
+  });
+
+  it("the handle opens every row (no Explore more button: the nav has Explore); a card there takes its row over and reports the listing", () => {
     const onSeeAll = vi.fn();
     const onOpen = vi.fn();
     render(React.createElement(Harness, { selectedId: "two", onOpen, onSeeAll }));
     fireEvent.click(screen.getByRole("button", { name: P().open }));
     fireEvent.click(screen.getByRole("button", { name: P().raise }));
     expect(mode()).toBe("open");
-    fireEvent.click(screen.getByRole("button", { name: P().seeAll }));
-    expect(onSeeAll).toHaveBeenCalled();
+    expect(document.querySelector("[data-mv2='explore-more']")).toBeNull();
     const sel = document.querySelector("[data-row='more'] [data-explore-id='two']")!;
     expect(sel.hasAttribute("data-selected")).toBe(true);
-    expect(sel.querySelector("[data-mv2='xcard-badge']")!.textContent).toBe(S.explore.selectedBadge);
+    // the chosen card carries the same Details button as a pin's card, and no "Tap again" words over its title
+    expect(sel.querySelector("[data-mv2='xcard-cue']")).toBeTruthy();
+    expect(sel.querySelector("[data-mv2='xcard-badge']")).toBeNull();
+    expect(sel.textContent).not.toContain(S.explore.selectedBadge);
     fireEvent.click(sel);
     // the third argument is where the cards measured from, so the sheet's distance says what the card said
     expect(onOpen).toHaveBeenCalledWith("two", "place", { centre: ORIGIN, user: null });
@@ -327,13 +353,13 @@ describe("Explore panel (founder, 2026-11-17: rest, strip, focus, open)", () => 
     expect(document.activeElement?.closest("[data-explore-id]")?.getAttribute("data-explore-id")).toBe("three");
   });
 
-  it("the sticky nav is Me, Map, Explore and Do (founder, 2026-11-26; no Central): Me and Explore are pages, Do opens its menu, Map rests", () => {
+  it("the sticky nav is Me, Map, Do and Explore (founder, 2026-12-09; no Central): Me and Explore are pages, Do opens its menu, Map rests", () => {
     const onGo = vi.fn();
     render(React.createElement(Harness, { onGo }));
     fireEvent.click(screen.getByRole("button", { name: P().open }));
     fireEvent.click(screen.getByRole("button", { name: P().raise }));
     const dock = screen.getByRole("navigation", { name: P().dock });
-    expect([...dock.querySelectorAll("[data-nav]")].map((b) => b.getAttribute("data-nav"))).toEqual(["me", "map", "explore", "do"]);
+    expect([...dock.querySelectorAll("[data-nav]")].map((b) => b.getAttribute("data-nav"))).toEqual(["me", "map", "do", "explore"]);
     expect(document.querySelector("[data-nav='central']")).toBeNull();
     // the crown has given way to the nav outright
     expect(document.querySelector("[data-mv2='explore-crown']")).toBeNull();
@@ -374,9 +400,11 @@ describe("Explore panel (founder, 2026-11-17: rest, strip, focus, open)", () => 
       fireEvent.click(screen.getByRole("button", { name: (P() as unknown as { nudge: string }).nudge }));
       expect(mode()).toBe("strip");
       expect(dock().hasAttribute("data-rest")).toBe(false);
-      expect(document.querySelector("[data-mv2='explore-nudge']")).toBeNull();
+      // Strip keeps the gold edge pill at the Where-to title band (founder, 2026-12-09).
+      expect(document.querySelector("[data-mv2='explore-nudge']")!.getAttribute("data-mode")).toBe("strip");
       fireEvent.click(screen.getByRole("button", { name: P().raise }));
       expect(mode()).toBe("open");
+      expect(document.querySelector("[data-mv2='explore-nudge']")).toBeNull();
       // one element throughout, so it glides rather than swaps
       expect(dock()).toBe(first);
       expect(dock().hasAttribute("data-ride")).toBe(false);
@@ -550,14 +578,14 @@ describe("the stylesheet and the wiring", () => {
   it("registers both modules after the sheet and before the home screen, in the page and in the build", () => {
     const html = read("src/frontend/index.html");
     const build = read("scripts/build-frontend.js");
-    for (const [f, v] of [["map-v2-explore.jsx", "20261123h"], ["map-v2-nav.jsx", "20261026c"]]) {
+    for (const [f, v] of [["map-v2-explore.jsx", "20261216e"], ["map-v2-nav.jsx", "20261026c"]]) {
       expect(html).toContain(`src="app/${f}?v=${v}"`);
       expect(html.indexOf("app/map-v2-sheet.jsx")).toBeLessThan(html.indexOf("app/" + f));
       expect(html.indexOf("app/" + f)).toBeLessThan(html.indexOf("app/home.jsx"));
       expect(build.indexOf("'map-v2-sheet.jsx'")).toBeLessThan(build.indexOf(`'${f}'`));
       expect(build.indexOf(`'${f}'`)).toBeLessThan(build.indexOf("'home.jsx'"));
     }
-    expect(read("src/frontend/app/map-v2-lib.jsx")).toContain("/assets/map-v2.css?v=20261126a");
+    expect(read("src/frontend/app/map-v2-lib.jsx")).toContain("/assets/map-v2.css?v=20261216e");
     const sheetCss = read("src/frontend/assets/map-v2.css");
     expect(sheetCss).toMatch(/\[data-mv2='explore'\] \{[\s\S]*?touch-action: none;/);
     // Where-to category tiles swipe sideways in focus and in the open preview (founder, 2026-11-23)
@@ -811,10 +839,10 @@ describe("the map home's levels (founder, 2026-11-18): the pin carousel and the 
     unmount();
   });
 
-  it("raised: a third tap on the chosen card dives (close + centre on screen, no zoom)", () => {
+  it("raised: a tap on the chosen card stays on the same panel (no dive / alternate sheet)", () => {
     const { calls, unmount } = carousel({ raised: true });
     fireEvent.click(cardsIn()[0]);
-    expect(calls.onDive).toHaveBeenCalledWith("a");
+    expect(calls.onDive).not.toHaveBeenCalled();
     expect(calls.onRaise).not.toHaveBeenCalled();
     unmount();
   });
@@ -965,5 +993,104 @@ describe("the map home's levels (founder, 2026-11-18): the pin carousel and the 
     const store = read("src/frontend/app/store.jsx");
     // closing several levels at once takes all their entries off in ONE step
     expect(store).toContain("window.history.go(-k)");
+  });
+});
+
+describe("Where to… and the category carousels draw only what the pool holds (founder, 2026-12-16)", () => {
+  const view = { centre: ORIGIN, user: null as null | { lat: number; lng: number } };
+  const apiRef = { current: { view: () => view, onView: () => () => {} } };
+  const markers = [mk("one", 1, { type: "place", title: "First church" }), mk("two", 3, { title: "Second café", category: "hospitality-cafes", type: "place" }), mk("three", 6, { title: "Third", type: "event", category: "kids" })];
+  const P = () => (S.explore as unknown as { panel: Record<string, string> }).panel;
+  const mode = () => document.querySelector("[data-mv2='explore']")!.getAttribute("data-mode");
+  function Harness(props: Record<string, unknown>) {
+    const [focus, setFocus] = React.useState<unknown>(null);
+    return React.createElement(X.Explore, { markers, sources: { contributors: [], places: [], events: [] }, apiRef, selectedId: null, onOpen: vi.fn(), ...props, focus, onFocus: setFocus, onReset: () => setFocus(null) });
+  }
+  const open = () => {
+    fireEvent.click(screen.getByRole("button", { name: P().open }));
+    fireEvent.click(screen.getByRole("button", { name: P().raise }));
+  };
+
+  it("orders the rows from one constant: Near & now, Weekend, 3 categories, New on Connect, 3, Online, 3, More nearby, the rest", () => {
+    const api = X as unknown as { PANEL_ORDER: (string | number)[]; orderRows: (cats: string[]) => string[] };
+    expect(api.PANEL_ORDER).toEqual(["around", "weekend", 3, "fresh", 3, "online", 3, "more", "rest"]);
+    const cats = Array.from({ length: 12 }, (_, i) => "cat-" + i);
+    expect(api.orderRows(cats)).toEqual([
+      "around", "weekend", "cat-0", "cat-1", "cat-2", "fresh", "cat-3", "cat-4", "cat-5", "online", "cat-6", "cat-7", "cat-8", "more",
+      "cat-9", "cat-10", "cat-11",
+    ]);
+    expect(api.orderRows(["cat-a"])).toEqual(["around", "weekend", "cat-a", "fresh", "online", "more"]);
+    expect(api.orderRows([])).toEqual(["around", "weekend", "fresh", "online", "more"]);
+  });
+
+  it("counts a category once per listing and never counts an empty one", () => {
+    const api = X as unknown as { tileCounts: (pool: Marker[]) => Record<string, number> };
+    const c = api.tileCounts(markers);
+    expect(c.coffee).toBe(1);
+    expect(c.church).toBe(1);
+    expect(c.kids).toBe(1);
+    expect(c.men).toBe(0);
+    expect(c.members).toBe(0);
+    expect(Object.values(c).reduce((a, b) => a + b, 0)).toBe(3);
+  });
+
+  it("shows only the Where to… tiles that hold something, and none of the empty ones", () => {
+    render(React.createElement(Harness));
+    fireEvent.click(screen.getByRole("button", { name: P().open }));
+    for (const word of ["Coffee", "Church", "Kids"]) expect(screen.getByRole("button", { name: word })).toBeTruthy();
+    for (const word of ["Men", "Women", "Shop", "Members", "Media", "Ideas"]) expect(screen.queryByRole("button", { name: word })).toBeNull();
+    expect(document.querySelector("[data-skeleton]")).toBeNull();
+  });
+
+  it("draws no tile and no category row while the feeds are still arriving, only quiet placeholders", () => {
+    const { rerender } = render(React.createElement(Harness, { loaded: false }));
+    fireEvent.click(screen.getByRole("button", { name: P().open }));
+    fireEvent.click(screen.getByRole("button", { name: P().raise }));
+    expect(document.querySelectorAll("[data-mv2='explore-tile'][data-skeleton]").length).toBe(5);
+    expect(document.querySelector("button[data-mv2='explore-tile']")).toBeNull();
+    expect(document.querySelector("[data-sec^='cat-']")).toBeNull();
+    rerender(React.createElement(Harness, { loaded: true }));
+    expect(document.querySelector("[data-skeleton]")).toBeNull();
+    expect(document.querySelector("[data-mv2='where-block'] [data-tile='coffee']")).toBeTruthy();
+    expect(document.querySelector("[data-sec='cat-coffee']")).toBeTruthy();
+  });
+
+  it("hides the whole Where to… block when the loaded pool is empty", () => {
+    render(React.createElement(Harness, { markers: [] }));
+    fireEvent.click(screen.getByRole("button", { name: P().open }));
+    expect(document.querySelector("[data-mv2='where-block']")).toBeNull();
+    expect(screen.queryByRole("heading", { name: P().whereLead })).toBeNull();
+  });
+
+  it("adds one carousel per populated category straight after Near & now, in Where to… order, none for an empty one", () => {
+    render(React.createElement(Harness));
+    open();
+    const order = [...document.querySelectorAll("section[data-mv2='xsec']")].map((e) => e.getAttribute("data-sec"));
+    expect(order[0]).toBe("around");
+    expect(order.filter((id) => id!.startsWith("cat-"))).toEqual(["cat-coffee", "cat-church", "cat-kids"]);
+    expect(order).not.toContain("cat-men");
+    expect(order.filter((id) => id!.startsWith("cat-")).length).toBe(3);
+    const coffee = document.querySelector("[data-sec='cat-coffee']")!;
+    expect(coffee.querySelector("h3")!.textContent).toBe("Coffee");
+    expect(coffee.querySelectorAll("[data-mv2='xcard']").length).toBe(1);
+    expect(document.querySelector("[data-mv2='explore-more']")).toBeNull();
+  });
+
+  it("a category carousel is a row like Near & now: its title takes it over, its tab is selected, a card takes its row over", () => {
+    const onOpen = vi.fn();
+    render(React.createElement(Harness, { onOpen }));
+    open();
+    fireEvent.click(document.querySelector("[data-sec='cat-church'] [data-mv2='xsec-go']")!);
+    expect(mode()).toBe("focus");
+    expect(screen.getByRole("tab", { name: "Church" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.queryByRole("tab", { name: "Men" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: P().closeRow }));
+    expect(mode()).toBe("strip");
+    fireEvent.click(screen.getByRole("button", { name: P().raise }));
+    const card = document.querySelector("[data-row='cat-coffee'] [data-explore-id='two']")!;
+    fireEvent.click(card);
+    expect(onOpen).toHaveBeenCalledWith("two", "place", expect.anything());
+    expect(mode()).toBe("focus");
+    expect(screen.getByRole("tab", { name: "Coffee" }).getAttribute("aria-selected")).toBe("true");
   });
 });

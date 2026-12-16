@@ -246,9 +246,10 @@ for (const size of [{ name: "phone", width: 390, height: 844 }, { name: "desktop
       await expect(details.locator("[data-mv2='name']")).toBeFocused();
       await expect(page.locator("[data-mv2='pinpeek-bar']").getByRole("button", { name: "Back", exact: true })).toBeVisible();
       expect((await depth(page)).idx).toBe(start.idx + 2);
-      // the raised panel is most of the screen, the cards above the details
+      // the raised panel is most of the screen; neighbour preview cards hide so only details show
       const raisedTop = await still(page);
       expect(raisedTop).toBeLessThan(size.height * 0.2);
+      await expect(page.locator("[data-mv2='pinpeek'][data-raised] [data-mv2='xrow-wrap'][data-peek]")).toBeHidden();
       // the body (not the section) is the vertical scroller — tall enough to swipe through the profile
       const body = page.locator("[data-mv2='pinpeek-body']");
       await expect(body).toBeVisible();
@@ -341,16 +342,19 @@ for (const size of [{ name: "phone", width: 390, height: 844 }, { name: "desktop
       await climb();
       await page.locator("[data-mv2='pinpeek-bar']").getByRole("button", { name: "Back", exact: true }).click();
       await expect(peek(page)).not.toHaveAttribute("data-raised", "");
-      // lowered: on a phone the nav rides just above the carousel's top edge and the crown floats top-left (founder,
-      // 2026-11-25); on a desktop the crown heads the nav beside the search bar
+      // lowered: the whole card a hairline above the screen foot; foot nav hidden so the carousel owns the bottom (founder, 2026-12-16)
       const crown = size.name === "phone" ? page.locator(".cn-phone-crown-btn") : page.locator(".cn-rail-brand");
       if (size.name === "phone") {
-        // both slide by transform: measure once neither moves
+        await expect(page.locator("[data-mv2='explore-dock']")).toBeHidden();
         await expect.poll(async () => {
-          const top = await still(page);
-          const d = (await page.locator("[data-mv2='explore-dock']").boundingBox())!;
-          return Math.abs(d.y + d.height + 8 - top);
-        }, { timeout: 5_000 }).toBeLessThan(6);
+          const card = (await chosenCard(page).boundingBox())!;
+          const hours = page.locator("[data-mv2='pinpeek-hours']");
+          const foot = (await hours.count()) ? (await hours.boundingBox())! : card;
+          const vh = page.viewportSize()!.height;
+          // carousel owns the foot: its last content ends a hairline (--edge-hair, 2px) above the screen bottom, never clipped
+          const gap = vh - (foot.y + foot.height);
+          return card.y >= 0 && gap >= 1 && gap <= 4;
+        }, { timeout: 5_000 }).toBe(true);
       }
       await crown.click();
       await reset();

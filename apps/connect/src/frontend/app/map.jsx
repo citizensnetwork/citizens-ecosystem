@@ -257,6 +257,21 @@
    * MapLibre easeTo offset so a point lands on the mid Y between the search bar (home-top) and a foot panel.
    * Founder 2026-11-22: Where-to town centre and pin reveal share this band (no fixed % guess when measurable).
    */
+  // How much of the map's foot a panel covers, in px: `footPx` when the caller knows it, else measured from the lowered
+  // carousel or the Explore panel (a panel that is off screen covers nothing).
+  function footCover(el, footPx) {
+    const box = el.getBoundingClientRect();
+    const home = (el.closest && el.closest("[data-mv2='home']")) || el;
+    let bottom = Math.max(0, Number(footPx) || 0);
+    if (!(bottom > 0)) {
+      const peek = home.querySelector && home.querySelector("[data-mv2='pinpeek']:not([hidden])");
+      const xp = home.querySelector && home.querySelector("[data-mv2='explore']:not([hidden])");
+      const footEl = peek || xp;
+      if (footEl) bottom = Math.max(0, box.bottom - footEl.getBoundingClientRect().top);
+    }
+    return bottom;
+  }
+
   function bandOffset(el, footPx) {
     if (!el) return [0, 0];
     const h = el.clientHeight || 0;
@@ -266,15 +281,21 @@
     const topEl = home.querySelector && home.querySelector("[data-mv2='home-top']");
     let top = 0;
     if (topEl) top = Math.max(0, topEl.getBoundingClientRect().bottom - box.top);
-    let bottom = Math.max(0, Number(footPx) || 0);
-    if (!(bottom > 0)) {
-      const peek = home.querySelector && home.querySelector("[data-mv2='pinpeek']:not([hidden])");
-      const xp = home.querySelector && home.querySelector("[data-mv2='explore']:not([hidden])");
-      const footEl = peek || xp;
-      if (footEl) bottom = Math.max(0, box.bottom - footEl.getBoundingClientRect().top);
-    }
+    const bottom = footCover(el, footPx);
     const mid = (top + (h - bottom)) / 2;
     return [0, Math.round(mid - h / 2)];
+  }
+
+  // A chosen icon sits in the MIDDLE of the screen (founder, 2026-12-16). The only exception: a foot panel tall enough to
+  // cover the middle (a raised carousel is never asked: the map is not looked at then). The icon then rides the middle
+  // of what is left (the mid-band) so it is never hidden behind the panel. CENTRE_CLEAR is the room the icon and its name need.
+  const CENTRE_CLEAR = 56;
+  function centreOffset(el, footPx) {
+    if (!el) return [0, 0];
+    const h = el.clientHeight || 0;
+    if (!(h > 0)) return [0, 0];
+    if (h / 2 + CENTRE_CLEAR <= h - footCover(el, footPx)) return [0, 0];
+    return bandOffset(el, footPx);
   }
 
   /** Country overview (no fitBounds): guest landing and crown restore without a location. */
@@ -355,6 +376,58 @@
       }
       P.layoutOnIdle({ markers: markerObjs.current, project: (ll) => mp.project(ll), selectedId: selectedRef.current, showLabels: z >= ZOOM_LABELS });
     }, []);
+
+    // Focus circle (founder, 2026-12-16): outside a circle around the middle of the map a pin is a small dot in its category
+    // colour; inside it keeps its full icon (the chosen and the lit pin always do). Worked out from the map's own
+    // `move` events, one pass per animation frame, with plain projection maths: no layout is read per frame (the map's
+    // size is measured when it changes) and a pin's attribute is written only when it crosses the circle.
+    const litRef = useRef(litId);
+    litRef.current = litId;
+    const dotBox = useRef({ cx: 0, cy: 0, r: 0 });
+    const dotFrame = useRef(0);
+    const syncDots = React.useCallback(() => {
+      const mp = mapRef.current;
+      const P = window.MapV2Pins;
+      if (!mp || !P || !P.applyDot) return;
+      const box = dotBox.current;
+      if (!(box.r > 0)) return;
+      markerObjs.current.forEach((mk) => {
+        const w = mk.getElement();
+        if (!w || w.style.display === 'none') return;
+        const p = mp.project(mk.getLngLat());
+        const keep = mk._ccId === selectedRef.current || mk._ccId === litRef.current;
+        P.applyDot(mk, P.isDot(p.x, p.y, box.cx, box.cy, box.r, keep));
+      });
+    }, []);
+    const scheduleDots = React.useCallback(() => {
+      if (dotFrame.current) return;
+      dotFrame.current = requestAnimationFrame(() => { dotFrame.current = 0; syncDots(); });
+    }, [syncDots]);
+    useEffect(() => {
+      const mp = mapRef.current;
+      const el = containerRef.current;
+      const P = window.MapV2Pins;
+      if (!mp || !el || !P || !P.focusRadius) return undefined;
+      const measure = () => {
+        const w = el.clientWidth, h = el.clientHeight;
+        const r = P.focusRadius(w, h);
+        dotBox.current = { cx: w / 2, cy: h / 2, r: r };
+        el.setAttribute('data-cc-focus-r', String(Math.round(r)));
+        scheduleDots();
+      };
+      measure();
+      const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(measure) : null;
+      if (ro) ro.observe(el); else window.addEventListener('resize', measure);
+      mp.on('move', scheduleDots);
+      mp.on('moveend', scheduleDots);
+      return () => {
+        if (ro) ro.disconnect(); else window.removeEventListener('resize', measure);
+        mp.off('move', scheduleDots);
+        mp.off('moveend', scheduleDots);
+        cancelAnimationFrame(dotFrame.current);
+        dotFrame.current = 0;
+      };
+    }, [mapReady, scheduleDots]);
 
     // Keyboard and screen-reader reach (QA 2026-11-25, CCQA-0004). Only pins a sighted person can see are Tab stops
     // (MapV2Pins.chooseTabStops), worked out from the live layout: a pin counts as shown when it is displayed, its centre
@@ -562,7 +635,7 @@
         let mk = markerObjs.current.get(m.id);
         if (mk && mk._ccAnchor === anchor) {
           const wrap = mk.getElement();
-          if (mk._ccSig !== sig) { wrap.replaceChildren(build()); wrap.setAttribute('aria-label', label); mk._ccSig = sig; }
+          if (mk._ccSig !== sig) { wrap.replaceChildren(build()); wrap.setAttribute('aria-label', label); mk._ccSig = sig; mk._ccDot = false; }
           mk.setLngLat(coords);
         } else {
           if (mk) mk.remove();
@@ -619,7 +692,8 @@
       // they were actually added at.
       applyZoomGates();
       layoutV2();
-    }, [markers, filterCategory, selectedId, litId, applyZoomGates, layoutV2, mapReady]);
+      scheduleDots();
+    }, [markers, filterCategory, selectedId, litId, applyZoomGates, layoutV2, scheduleDots, mapReady]);
 
     // Keep the Tab stops and the spoken count in step with what is on the screen (see syncTabStops above).
     useEffect(() => {
@@ -692,9 +766,9 @@
           if (!mp || userMovedRef.current) return;
           frameCountry(mp, containerRef.current);
         },
-        // Founder, 2026-11-17: whatever the map brings into focus (an area, a card's pin) sits FOCUS_LIFT of the map's height
-        // above the middle, so it stays clear of the Explore panel at the foot. `offset` moves the point, not the camera's
-        // padding, so nothing else on the map shifts.
+        // Founder, 2026-12-16: a card's pin comes to the MIDDLE of the screen (centreOffset; the mid-band only when a foot
+        // panel would cover the middle). With no `minZoom` the camera only pans: the zoom stays where the person left it.
+        // `offset` moves the point, not the camera's padding, so nothing else on the map shifts.
         // `id` names the card's pin outright: on the first frame of a new choice selectedRef may still hold the last one.
         focusLifted(minZoom, id) {
           requestAnimationFrame(() => {
@@ -703,7 +777,7 @@
             const mk = target ? markerObjs.current.get(target) : null;
             if (!mp || !mk) return;
             userMovedRef.current = true;
-            const to = { center: mk.getLngLat(), offset: liftOffset(containerRef.current), duration: window.MapV2.dur('slow'), essential: true };
+            const to = { center: mk.getLngLat(), offset: centreOffset(containerRef.current), duration: window.MapV2.dur('slow'), essential: true };
             if (Number.isFinite(minZoom) && mp.getZoom() < minZoom) to.zoom = minZoom;
             mp.easeTo(to, { originalEvent: {} });
           });
@@ -792,7 +866,7 @@
         // Snap the chosen pin onto the mid-band centre between search (home-top) and `bottom` px at the foot.
         // `id` is required on the first paint of a new selection: selectedRef may still hold the previous id (React).
         // Founder 2026-11-22: always the mid-band centre (not “already somewhere in the band”).
-        revealSelected(bottom, id) {
+        revealSelected(bottom, id, minZoom) {
           requestAnimationFrame(() => {
             const mp = mapRef.current;
             const el = containerRef.current;
@@ -800,13 +874,16 @@
             const mk = targetId ? markerObjs.current.get(targetId) : null;
             if (!mp || !el || !mk) return;
             const foot = Math.max(0, Number(bottom) || 0);
-            const offset = bandOffset(el, foot);
+            const offset = centreOffset(el, foot);
+            const zoomIn = Number.isFinite(minZoom) && mp.getZoom() < minZoom;
             const p = mp.project(mk.getLngLat());
             const tx = el.clientWidth / 2 + offset[0];
             const ty = el.clientHeight / 2 + offset[1];
-            if (Math.abs(p.x - tx) < 10 && Math.abs(p.y - ty) < 10) return;
+            if (!zoomIn && Math.abs(p.x - tx) < 10 && Math.abs(p.y - ty) < 10) return;
             userMovedRef.current = true;
-            mp.easeTo({ center: mk.getLngLat(), offset, duration: window.MapV2.dur('slow'), essential: true }, { originalEvent: {} });
+            const to = { center: mk.getLngLat(), offset, duration: window.MapV2.dur('slow'), essential: true };
+            if (zoomIn) to.zoom = minZoom;
+            mp.easeTo(to, { originalEvent: {} });
           });
         },
       };

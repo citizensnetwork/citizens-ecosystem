@@ -70,9 +70,8 @@
   }
 
   const CARD_ZOOM = 14;     // a card never lands on a map zoomed out further than this: the pin has to be seen
-  // Where to… (founder, 2026-11-25) keeps its distance, so every option stays in view: a first tap on a card or a pin only
-  // chooses it, a second zooms all the way in to that pin (its name and photo show from 15), a third opens it.
-  const WHERE_TO_ZOOM = 16.5;
+  // Where to…: first tap chooses (+ quick details under the row); second opens the shared raised pull-up
+  // with full details (founder, 2026-12-09 — no intermediate zoom).
   // A Where to… tile or a row in focus shows its town, not its province (founder, 2026-11-17): every pin is drawn from 9.5.
   const TOWN_ZOOM = 11;
   // Pins kept for a Where-to / section focus: metro-scale around the camera town (founder, 2026-11-23).
@@ -230,6 +229,8 @@
       const row = id && contributors.find((c) => c.id === id);
       return (row && row.name) || fallback || '';
     };
+    // the public feeds have answered (or failed): until then the Explore panel draws no Where to… tile or category row
+    const feedsLoaded = app.feedsSettled ? !!(app.feedsSettled.events && app.feedsSettled.places) : true;
     const now = Date.now();
     const markers = [
       // A finished event is history, not a place to turn up: it leaves the map
@@ -253,11 +254,19 @@
       const m = byId.get(id);
       setSelected(m ? id : null); if (m) setSelType(m.type); setLitId(null);
     };
-    // Soft-centre between search and the RAISED peek top (pinpeek's full height), not the lowered
-    // peek/crown — so from crown-only the pin sits clear of the crown (founder, 2026-11-23).
-    // --pp-full / --pp-peek are calc() tokens: parseFloat is NaN; measure the element instead.
+    // The chosen pin comes to the middle of the screen (founder, 2026-12-16). Only when the lowered carousel would cover the middle
+    // does the map fall back to the mid-band between search and the carousel (map.jsx centreOffset). The carousel's covered height
+    // is its --pp-peek token (a calc(): parseFloat is NaN), measured through a probe, because the panel is still sliding in when this runs.
     // Raised, the carousel covers the map: nothing to bring into view.
-    const revealChosen = (id) => {
+    const loweredCover = (peekEl) => {
+      const probe = document.createElement('span');
+      probe.style.cssText = 'position:absolute;visibility:hidden;width:0;height:var(--pp-peek)';
+      peekEl.appendChild(probe);
+      const px = probe.offsetHeight || 0;
+      peekEl.removeChild(probe);
+      return px;
+    };
+    const revealChosen = (id, minZoom) => {
       const home = rootRef.current;
       const api = mapApi.current;
       if (!home || !api || !api.revealSelected || (peekRef.current && peekRef.current.raised)) return;
@@ -266,15 +275,14 @@
         if (!mapApi.current || !mapApi.current.revealSelected) return;
         if (peekRef.current && peekRef.current.raised) return;
         const peekEl = home.querySelector && home.querySelector("[data-mv2='pinpeek']:not([hidden])");
-        // pinpeek's layout height is always --pp-full; translateY only slides the lowered peek.
-        let foot = peekEl ? (peekEl.offsetHeight || 0) : 0;
+        let foot = peekEl ? loweredCover(peekEl) : 0;
         if (!(foot > 0)) {
           const cs = window.getComputedStyle(home);
           const hit = parseFloat(cs.getPropertyValue('--hit')) || 48;
           const gap = parseFloat(cs.getPropertyValue('--space-7')) || 28;
           foot = Math.max(0, (home.clientHeight || 0) - hit - gap);
         }
-        mapApi.current.revealSelected(foot, id);
+        mapApi.current.revealSelected(foot, id, minZoom);
       }));
     };
     // Level 2 (or 3 when raised): pin or Explore 2nd tap. Carousel among province pool; pin snapped into the
@@ -283,6 +291,8 @@
       const m = byId.get(id);
       if (!m) return;
       const raised = !!(opts && opts.raised);
+      // Where to… second tap (founder, 2026-12-16): zoom in to the standard card zoom as the lowered carousel opens.
+      const zoomTo = opts && opts.zoom ? CARD_ZOOM : undefined;
       setSheet(null); choose(id);
       const cur = peekRef.current;
       const at = cur ? cur.ids.indexOf(id) : -1;
@@ -292,7 +302,7 @@
           raised: raised || cur.raised,
           raisedAt: raised ? { index: at, camera: camera() } : cur.raisedAt,
         }));
-        if (!(raised || cur.raised)) revealChosen(id);
+        if (!(raised || cur.raised)) revealChosen(id, zoomTo);
         return;
       }
       const api = mapApi.current;
@@ -308,7 +318,7 @@
           ids, index, focusCard: byKey ? cur.focusCard + 1 : cur.focusCard,
           raised: raised, raisedAt: raised ? { index: index, camera: cam } : null,
         }));
-        if (!raised) revealChosen(id);
+        if (!raised) revealChosen(id, zoomTo);
         return;
       }
       setPeek({
@@ -316,7 +326,7 @@
         raised: raised, raisedAt: raised ? { index: index, camera: cam } : null,
         focusCard: byKey ? 1 : 0,
       });
-      if (!raised) revealChosen(id);
+      if (!raised) revealChosen(id, zoomTo);
     };
     // Explore's location menu and a tile. The map may be unmounted when the
     // person chooses them, so each one is stored and applied once home is back.
@@ -444,30 +454,22 @@
       setSheet({ id, type: t, view }); if (t === 'event') trackImpression(id);
     };
     const closeSheet = () => setSheet(null);
-    // The first tap on a card CHOOSES it: it keeps its place in the panel (outlined, "Tap again to open"), and the map
-    // eases to its pin, clear of the search bar above and the panel below. The second tap on the chosen card opens the
-    // full listing; closing that returns to this very panel and map (the map never moved for it).
+    // Two-tap for every preview (founder, 2026-12-09): 1st centres the map icon; 2nd raises the shared
+    // pull-up with details under the card (no separate Where-to duplicate card).
     chosen.current = { id: selected, type: selType };
-    // A card's first tap chooses it and lifts the pin; the second tap opens the shared raised pinpeek drawer
-    // (same chrome as a map-icon 2nd tap — founder, 2026-11-22). View Full still reaches the profile page.
     const whereTo = !!(focus && focus.kind === 'tile');
-    const zoomedTo = useRef('');   // the Where to… card or pin a second tap zoomed in to
-    const zoomInTo = (id) => {
-      zoomedTo.current = id;
-      if (mapApi.current && mapApi.current.focusLifted) mapApi.current.focusLifted(WHERE_TO_ZOOM, id);
-    };
     const tapCard = (id, t) => {
       if (t === 'idea') { setSheet(null); setSelected(id); setSelType(t); return; }
       if (selected === id) {
-        if (whereTo && zoomedTo.current !== id) { zoomInTo(id); return; }
-        openPeek(id, t, false, { raised: true });
+        // Where to… (founder, 2026-12-16): the second tap zooms in and opens the minimized pull-up; a raise is the person's own pull.
+        if (whereTo) openPeek(id, t, false, { zoom: true });
+        else openPeek(id, t, false, { raised: true });
         return;
       }
       chosen.current = { id, type: t };
-      zoomedTo.current = '';
       setSelected(id); setSelType(t); setLitId(id);
-      if (whereTo) return;
-      if (mapApi.current && mapApi.current.focusLifted) mapApi.current.focusLifted(CARD_ZOOM, id);
+      // Where to…: rotating through the cards only pans (the zoom stays where the person left it); elsewhere a card zooms in.
+      if (mapApi.current && mapApi.current.focusLifted) mapApi.current.focusLifted(whereTo ? undefined : CARD_ZOOM, id);
     };
     // The filter chip: what is on, in its colour, and a clear button. A tile takes the colour of its group.
     const chip = (() => {
@@ -475,7 +477,14 @@
         const g = tileRec.categories && tileRec.categories.length && X.groupOf ? X.groupOf({ category: tileRec.categories[0] }) : '';
         return { label: tileRec.word, colour: g ? 'var(--grp-' + g + ')' : 'var(--accent)' };
       }
-      if (focus && focus.kind === 'sec') return { label: (XS.panel && XS.panel[focus.id]) || focus.id, colour: 'var(--accent)' };
+      if (focus && focus.kind === 'sec') {
+        const cat = X.catTile ? X.catTile(focus.id) : null;
+        if (cat) {
+          const g = cat.categories && cat.categories.length && X.groupOf ? X.groupOf({ category: cat.categories[0] }) : '';
+          return { label: cat.word, colour: g ? 'var(--grp-' + g + ')' : 'var(--accent)' };
+        }
+        return { label: (XS.panel && XS.panel[focus.id]) || focus.id, colour: 'var(--accent)' };
+      }
       if (group) return { label: (XS.groups && XS.groups[group]) || group, colour: 'var(--grp-' + group + ')' };
       return null;
     })();
@@ -583,15 +592,15 @@
             // founder, 2026-11-18: a pin opens the pin carousel (level 2), unless the panel already holds a row of cards (a
             // focus, or every row), where the pin chooses its card in that row as before
             if (exploreMode !== 'focus' && exploreMode !== 'open') { openPeek(id, t, byKey); return; }
-            // Where to…: the chosen pin's second tap zooms in to it, its third opens it, like its card (founder, 2026-11-25)
+            // Where to…: the chosen pin's second tap zooms in and opens the minimized pull-up (founder, 2026-12-16).
             if (whereTo && selected === id) {
-              if (zoomedTo.current !== id) zoomInTo(id);
-              else openPeek(id, t, byKey, { raised: true });
+              openPeek(id, t, byKey, { zoom: true });
               return;
             }
-            zoomedTo.current = '';
             // A pin chooses itself. The keyboard follows into the sheet; a finger tap leaves the sheet where it is.
             setSheet(null); setSelected(id); setSelType(t); setLitId(null); setReveal((r) => ({ id, focus: byKey, n: (r ? r.n : 0) + 1 }));
+            // ...and comes to the middle of the screen, the zoom unchanged.
+            if (mapApi.current && mapApi.current.focusLifted) mapApi.current.focusLifted(undefined, id);
           },
           onDismissBubble: dismissBubble,
           onZoomBandChange: onZoomBand,
@@ -667,7 +676,7 @@
       // covered by Explore or Me (under): the panel and its nav are not drawn at all, so there is one nav on screen
       !clean && !under && React.createElement(X.Explore, {
         hidden: !!sheet,
-        markers: rowMarkers, ideas: ideaMarkers, sources, apiRef: mapApi, selectedId: selected, reveal,
+        markers: rowMarkers, ideas: ideaMarkers, sources, apiRef: mapApi, selectedId: selected, reveal, loaded: feedsLoaded,
         focus, filtered: !!group || !!q,
         peek: !!peek, level: searchOpen || peek ? 1 : 0, onLevelReset: stepLevels, onMode: setExploreMode, restSignal, stripSignal,
         onFocus: (next) => { setFocus(next); setLitId(null); },
@@ -693,9 +702,14 @@
         // the inline sheet only calls onClose right after it navigated away (a link to the full page): nothing to undo here
         details: (m) => React.createElement(window.MapV2Sheet, {
           id: m.id, type: m.type, inline: true, view: peek.view, nearby: markers,
-          onClose: () => {}, onPick: (id, t) => openSheet(id, t, peek.view),
+          // Places/events stay on the map-as-panel pinpeek; Contributors (no pin) need the full sheet
+          // (owner-line / openListing e2e — openPeek early-returns when byId misses).
+          onClose: () => {}, onPick: (id, t) => {
+            if (t === 'contributor' || !byId.get(id)) openSheet(id, t, peek.view);
+            else openPeek(id, t, false, { raised: true });
+          },
           nest: {
-            markers: rowMarkers, sources, selectedId: selected, focus,
+            markers: rowMarkers, sources, selectedId: selected, focus, loaded: feedsLoaded,
             origin: peek.view ? (peek.view.user || peek.view.centre) : null,
             distWords: (XS.peek && XS.peek.dist) || { under: '< 100 m', metres: (n) => n + ' m', km: (n) => n + ' km' },
             onFocus: (next) => { setFocus(next); setLitId(null); },
