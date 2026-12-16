@@ -1227,7 +1227,7 @@
       if (kind === 'all') { if (id) { if (tile !== id) chooseTile(id); } else if (tile) setFocus(null); return; }
       setLcat(id);
     };
-    const xbar = () => h('div', { key: 'xbar', 'data-mv2': 'xbar', 'data-filter': filterOpen ? '' : undefined },
+    const xsbar = () => h('div', { key: 'xsbar', 'data-mv2': 'xsbar', 'data-filter': filterOpen ? '' : undefined },
       filterOpen
         ? h(SWX.FilterRow, { tiles: shownTiles, active: kind === 'all' ? tile : lcat, onPick: pickCat, rowRef: filterRow })
         : h(SWX.KindSwitch, { value: kind, onChange: (k) => { setKind(k); setLcat(''); } }),
@@ -1257,7 +1257,7 @@
         }))) : h('p', { key: 'none', 'data-mv2': 'explore-empty' }, sw.none[kind]),
       ];
     };
-    const openView = () => [xbar()].concat(kind !== 'all' ? [h('div', {
+    const openView = () => [xsbar()].concat(kind !== 'all' ? [h('div', {
       key: 'klist', 'data-mv2': 'xlist', 'data-kind': kind, role: 'tabpanel', 'aria-labelledby': 'xswitch-' + kind,
     }, kindList())] : allView());
     const allView = () => [

@@ -51,7 +51,7 @@ test.describe("Explore kind switch", () => {
     await mockMapNetwork(page, seed3());
     await openMap(page, "/?map=v2", 5);
     await openExploreAll(page);
-    const bar = page.locator("[data-mv2='xbar']");
+    const bar = page.locator("[data-mv2='xsbar']");
     await expect(bar.getByRole("tab")).toHaveText(["All", "Events", "Places", "Contributors"]);
     await expect(bar.getByRole("tab", { name: "All" })).toHaveAttribute("aria-selected", "true");
     const btn = bar.getByRole("button", { name: "Choose a category" });
@@ -68,10 +68,10 @@ test.describe("Explore kind switch", () => {
     await openExploreAll(page);
     await page.getByRole("tab", { name: "Places" }).click();
     const scroller = page.locator("[data-mv2='explore-scroll']");
-    const before = (await page.locator("[data-mv2='xbar']").boundingBox())!;
+    const before = (await page.locator("[data-mv2='xsbar']").boundingBox())!;
     await scroller.evaluate((el) => { el.scrollTop = el.scrollHeight; });
     const top = (await scroller.boundingBox())!.y;
-    const after = (await page.locator("[data-mv2='xbar']").boundingBox())!;
+    const after = (await page.locator("[data-mv2='xsbar']").boundingBox())!;
     expect(after.y).toBeLessThanOrEqual(top + 2);
     expect(Math.abs(after.y - before.y)).toBeLessThan(4);
   });

@@ -7042,7 +7042,7 @@ main[data-mv2='xs-wrap'] {
 }
 
 /* ── 4n. Explore kind switch (app/map-v2-switch.jsx): All / Events / Places / Contributors, the round Filter button, vertical lists ── */
-[data-mv2='xbar'] {
+[data-mv2='xsbar'] {
   position: sticky;
   top: 0;
   z-index: var(--z-sticky);

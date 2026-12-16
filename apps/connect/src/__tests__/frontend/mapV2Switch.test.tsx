@@ -221,9 +221,9 @@ describe("wired into the panel", () => {
   it("the kind switch and the Filter button head the full panel and stay put while it scrolls", () => {
     expect(src).toContain("SWX.KindSwitch");
     expect(src).toContain("SWX.FilterButton");
-    expect(src).toContain("'data-mv2': 'xbar'");
+    expect(src).toContain("'data-mv2': 'xsbar'");
     const css = read("src/frontend/assets/map-v2.css");
-    expect(css).toMatch(/\[data-mv2='xbar'\]\s*\{[^}]*position:\s*sticky;[^}]*top:\s*0;/);
+    expect(css).toMatch(/\[data-mv2='xsbar'\]\s*\{[^}]*position:\s*sticky;[^}]*top:\s*0;/);
   });
 
   it("the Contributors list is never a carousel, and a Contributor is a profile state, not a pin", () => {
