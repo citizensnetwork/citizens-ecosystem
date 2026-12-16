@@ -190,6 +190,11 @@ const SERVICE_ROLE_READS: Record<string, string[]> = {
   // address, notification preference, consent level and last-nudge time to decide whether to send
   // the daily "new suggestions" email. The address goes only to the mailer; the response is counts.
   "app/api/automation/digest/route.ts": ["email", "notification_email", "notification_prefs", "auto_update_level", "auto_update_nudged_at"],
+  // createAdminClient() after checkDashboardAccess (mig 209, Connected accounts): the consent level is
+  // read only for the listing's OWNER (or an admin with the grant) — GET reports it to them as a boolean
+  // `automation_on`, and PATCH refuses livestream suggestions while it is 'off'. An editor or viewer never
+  // gets it; the level itself is never returned.
+  "app/api/contributor/[handle]/social-accounts/route.ts": ["auto_update_level"],
   // createAdminClient() after the HMAC intake check (issue #248): the existing
   // account's address is read only to send the confirm link. The sheet response
   // has the request id and a status, never the address.

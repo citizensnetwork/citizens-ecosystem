@@ -22,10 +22,14 @@ It also nudges each owner, at most once a day, by email.
 | A calendar or feed address given directly as the source                                    | Private or cancelled calendar entries, and all-day entries with no start time    |
 | Pages that the site's `robots.txt` allows                                                  | Anything `robots.txt` disallows, any private network address, any non-https page |
 
-**YouTube is not read in this version.** youtube.com's `robots.txt` disallows its video feeds for
-every crawler, and the Reader honours `robots.txt`. A YouTube source shows the status "YouTube is not
-read yet" on the owner's Dashboard. Reading YouTube properly needs the YouTube Data API, which needs a
-Google key as a fourth secret. That is a decision for you to make later.
+**YouTube: livestreams from a connected channel.** youtube.com's `robots.txt` disallows its video feeds
+for every crawler, so the Reader never fetches YouTube. Instead the owner connects their channel under
+Dashboard → Profile → Connected accounts; Connect reads it once a day with its own YouTube Data API
+key (`YOUTUBE_API_KEY`, set in Vercel only: the Reader needs no fourth secret) and hands the channel's
+upcoming livestreams to the Reader with the source. Each one becomes an event suggestion with no
+location (listed, never pinned) and a link to the stream. Turning on "Suggest my upcoming livestreams
+as events" on that card adds the YouTube source. A YouTube source without a connected channel shows
+"connect the YouTube channel under Connected accounts first".
 
 **Google Calendar cannot be read either.** calendar.google.com's `robots.txt` disallows everything
 except its home page (checked 2026-10-25), so a Google Calendar address shows "blocked by robots.txt".
@@ -63,7 +67,7 @@ Open the finished run and look at its **Summary**. It shows one row per source:
 | Source   | Kind    | What the Reader found                              | Sent to Connect |
 | -------- | ------- | -------------------------------------------------- | --------------- |
 | 1a2b3c4d | website | 2 events and 1 post found (1 without a start time) | dry run         |
-| 5e6f7a8b | youtube | YouTube is not read yet                            | dry run         |
+| 5e6f7a8b | youtube | 1 upcoming livestream found                        | dry run         |
 
 - **Source** is the first 8 characters of the source's id. The log is public, so it never shows an
   address or a name. To see which listing a row belongs to, search for that id in Supabase
@@ -73,6 +77,10 @@ Open the finished run and look at its **Summary**. It shows one row per source:
   - "_N events and M posts found_": all good. The note in brackets counts what was left out, such
     as entries with no start time, rules that could not be read exactly, or private entries.
   - "_no upcoming events or recent posts found_": the page was read, but nothing on it was new.
+  - "_N upcoming livestreams found_" / "_no upcoming livestreams found_": a YouTube source whose
+    listing has a connected channel.
+  - "_connect the YouTube channel under Connected accounts first_": a YouTube source (or a YouTube
+    address given as a website) whose listing has no connected channel. Nothing was fetched.
   - "_blocked by robots.txt_" / "_robots.txt unavailable_": the site asks crawlers to stay away, or
     did not answer. The Reader respects that and tries again tomorrow.
   - "_HTTP 404_", "_timed out_", "_could not connect_", "_address lookup failed_": the site is down

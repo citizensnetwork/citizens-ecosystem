@@ -470,6 +470,10 @@
 
           tab === 'profile' && h('div', { className: 'space-y-4' },
             h(ProfileTab, { contributor: activeContributor, mode: listingRole, onSave: (fields, cb) => updateContributorProfile(fields, cb) }),
+            activeContributor.slug && h(window.ConnectedAccountsCard, {
+              slug: activeContributor.slug, auto,
+              onChanged: () => { if (window.MapV2Sheet && window.MapV2Sheet.forgetDetail) window.MapV2Sheet.forgetDetail(activeContributor.slug); },
+            }),
             listingRole !== 'viewer' && h(window.AutomaticUpdatesCard, { auto })),
 
           isOwnerUi && tab === 'messages' && (window.InboxTab

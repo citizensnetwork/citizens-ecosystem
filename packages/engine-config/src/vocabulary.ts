@@ -818,6 +818,7 @@ export const RESERVED_ADDRESS_WORDS: ReadonlySet<string> = new Set([
   'rsvp',
   'search',
   'shares',
+  'social',
   'suggestions',
   'tags',
   'team-invites',
@@ -826,6 +827,10 @@ export const RESERVED_ADDRESS_WORDS: ReadonlySet<string> = new Set([
   'categories',
   'pending-elevations',
   'users',
+  // the plain legal pages (/privacy, /terms, /data-deletion, served from /legal/)
+  'privacy',
+  'data-deletion',
+  'legal',
   // static files
   'app',
   'assets',

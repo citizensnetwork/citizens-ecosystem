@@ -75,7 +75,7 @@ describe("runReader: a dry run (the default)", () => {
     expect(r.calls[0].auth).toBe(`Bearer ${SUGGEST}`);
     expect(r.out).toContain("dry run, nothing is sent");
     expect(r.out).toContain("| 11111111 | website | 4 events and 3 posts found (2 without a start time; 1 could not be read exactly; 1 private left out) | dry run |");
-    expect(r.out).toContain("| 22222222 | youtube | YouTube is not read yet | dry run |");
+    expect(r.out).toContain("| 22222222 | youtube | connect the YouTube channel under Connected accounts first | dry run |");
     expect(r.out).toContain("| 33333333 | calendar | HTTP 404 | dry run |");
     expect(r.summary).toMatchObject({ due: 3, read: 1, failed: 1, skipped: 1, events: 4, posts: 3 });
     expectPublicSafe(r.out);
@@ -170,13 +170,13 @@ describe("runReader: a live run", () => {
     expect(r.calls.at(-1)!.auth).toBe(`Bearer ${DIGEST}`);
     expect(posts.map((c) => c.body)).toEqual([
       expect.objectContaining({ source_id: S1.source_id, contributor_id: S1.contributor_id, source_status: expect.stringMatching(/^4 events and 3 posts found/), items: expect.any(Array) }),
-      { source_id: S2.source_id, contributor_id: S2.contributor_id, source_status: "YouTube is not read yet", items: [] },
+      { source_id: S2.source_id, contributor_id: S2.contributor_id, source_status: "connect the YouTube channel under Connected accounts first", items: [] },
       { source_id: S3.source_id, contributor_id: S3.contributor_id, source_status: "HTTP 404", items: [] },
     ]);
     expect((posts[0].body as { items: unknown[] }).items).toHaveLength(7);
     expect(r.out).toContain("| 11111111 | website | 4 events and 3 posts found");
     expect(r.out).toContain("6 pending, 1 published");
-    expect(r.out).toContain("| 22222222 | youtube | YouTube is not read yet | check recorded |");
+    expect(r.out).toContain("| 22222222 | youtube | connect the YouTube channel under Connected accounts first | check recorded |");
     expect(r.out).toContain("Digest: 1 email(s) sent, 0 failed, 2 listing(s) considered.");
     expectPublicSafe(r.out);
   });

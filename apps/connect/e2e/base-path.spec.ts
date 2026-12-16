@@ -632,3 +632,29 @@ test.describe("The server serves the app under the prefix and nowhere else", () 
     }
   });
 });
+
+test.describe("The legal pages (Connected accounts, Phase 2) are served under the prefix", () => {
+  // Static HTML beside the app (src/frontend/legal/), rewritten from one fixed path each. Meta's review reads them.
+  for (const name of ["privacy", "terms", "data-deletion"]) {
+    test(`${BASE}/${name} is its own page, styled, with links that stay under the prefix`, async ({ page, baseURL }) => {
+      const seen = watch(page, new URL(baseURL!).origin);
+      const res = await page.goto(`${BASE}/${name}`);
+      expect(res!.status()).toBe(200);
+      expect(res!.headers()["content-security-policy"] ?? "").toContain("script-src 'self'");
+      await expect(page.locator("h1")).toBeVisible();
+      await expect(page.locator("p.draft")).toBeVisible();
+      // legal.css applied: the draft banner has its border
+      expect(await page.locator("p.draft").evaluate((el) => getComputedStyle(el).borderTopStyle)).toBe("solid");
+      for (const href of await page.locator("a[href]").evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).href))) {
+        expect(new URL(href).pathname.startsWith(`${BASE}/`), href).toBe(true);
+      }
+      seen.expectClean();
+    });
+  }
+
+  test("/data-deletion shows the confirmation code Meta gave, as text", async ({ page }) => {
+    await page.goto(`${BASE}/data-deletion?code=AbC_123`);
+    await expect(page.locator("#received")).toBeVisible();
+    await expect(page.locator("#code")).toHaveText("AbC_123");
+  });
+});

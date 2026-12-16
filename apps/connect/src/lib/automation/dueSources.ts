@@ -24,6 +24,9 @@ export type SourceRow = {
   last_status: string | null;
 };
 
+/** An upcoming livestream of a connected YouTube channel, as the Reader is given it (migration 209). */
+export type ReaderLivestream = { title: string; url: string; start: string };
+
 /** What the Reader is told about a source. No private data: no names, no emails, no consent detail. */
 export type ReaderSource = {
   source_id: string;
@@ -31,7 +34,44 @@ export type ReaderSource = {
   kind: SourceKind;
   url: string;
   last_status: string | null;
+  /**
+   * YouTube sources only: the connected channel's upcoming livestreams, soonest first, read by
+   * Connect with its own key (the Reader cannot read YouTube). null when the listing has no
+   * connected channel, so the Reader can say so.
+   */
+  youtube_live?: ReaderLivestream[] | null;
 };
+
+/** At most this many livestreams per source per run (the Reader's per-source item cap is 20). */
+export const MAX_LIVESTREAMS_PER_SOURCE = 10;
+
+/**
+ * Give each YouTube source its channel's upcoming livestreams. `connected` holds the Contributors
+ * with a connected channel; `upcoming` their cached live_upcoming items (any order). A start that is
+ * not in the future, or not a date, is left out. Other kinds are returned unchanged.
+ */
+export function attachYouTubeLive(
+  sources: readonly ReaderSource[],
+  connected: ReadonlySet<string>,
+  upcoming: readonly { contributor_id: string; title: string; url: string; starts_at: string | null }[],
+  now: Date,
+): ReaderSource[] {
+  const byContributor = new Map<string, ReaderLivestream[]>();
+  const future = upcoming
+    .map((u) => ({ u, t: Date.parse(u.starts_at ?? "") }))
+    .filter(({ t }) => Number.isFinite(t) && t > now.getTime())
+    .sort((a, b) => a.t - b.t);
+  for (const { u, t } of future) {
+    const list = byContributor.get(u.contributor_id) ?? [];
+    if (list.length < MAX_LIVESTREAMS_PER_SOURCE) list.push({ title: u.title, url: u.url, start: new Date(t).toISOString() });
+    byContributor.set(u.contributor_id, list);
+  }
+  return sources.map((s) =>
+    s.kind !== "youtube"
+      ? s
+      : { ...s, youtube_live: connected.has(s.contributor_id) ? (byContributor.get(s.contributor_id) ?? []) : null },
+  );
+}
 
 /** The instant before which a check counts as stale. */
 export function dueCutoff(now: Date): Date {

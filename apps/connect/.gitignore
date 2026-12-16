@@ -54,6 +54,7 @@ yarn-error.log*
 # viewport.js: copied from src/frontend (QA plan PR F3; the pinch-zoom script, no longer inline).
 /public/viewport.js
 /public/app/
+/public/legal/
 /public/vendor/
 /public/assets/
 

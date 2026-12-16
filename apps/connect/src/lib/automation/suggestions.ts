@@ -19,7 +19,8 @@
  * an event that has already started (`isAutoPublishable`).
  *
  * No IMAGES in Phase 1. A suggestion's image would be someone else's URL, and the
- * site's CSP (`img-src`) only allows our own hosts, so a hotlinked picture would
+ * site's CSP (`img-src`) only allows our own hosts (plus YouTube's thumbnail host for
+ * connected channels, migration 209), so a hotlinked picture would
  * render broken (and hotlinking leaks viewers' addresses to a third party). Images
  * need a server-side copy into our own storage, which is a Phase 2 step; until then
  * an `image_url` on an event or news item is dropped with a warning, and a logo or cover
