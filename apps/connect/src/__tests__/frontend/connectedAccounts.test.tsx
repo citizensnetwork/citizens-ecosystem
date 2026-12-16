@@ -183,3 +183,103 @@ describe('Connected accounts card', () => {
     expect(sessionStorage.getItem('cc-focus')).toBeNull();
   });
 });
+
+const page = {
+  title: 'Probe Page', handle: null, url: 'https://www.facebook.com/probe', verified: true, items: [],
+  status: 'active', last_status: '3 recent posts', last_synced_at: '2026-12-16T03:41:00Z',
+};
+const insta = { ...page, title: '@probe', handle: '@probe', url: 'https://www.instagram.com/probe/', last_status: '2 recent posts' };
+
+describe('Connected accounts card: Facebook and Instagram', () => {
+  it('stays "Coming soon" until Meta is set up on the server', async () => {
+    answer({ body: state({ meta_configured: false }) });
+    mount();
+    await screen.findByLabelText('Your YouTube channel');
+    expect(screen.queryByRole('button', { name: 'Connect with Facebook' })).toBeNull();
+    expect(screen.getByText('Facebook · coming soon')).toBeTruthy();
+    expect(screen.getByText('Instagram · coming soon')).toBeTruthy();
+  });
+
+  it('Connect with Facebook asks the server to start, and refuses to go anywhere but Facebook', async () => {
+    answer({ body: state({ meta_configured: true }) }, { body: { url: 'https://evil.example/dialog' } });
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect with Facebook' }));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('Connecting Facebook did not work. Please try again.', 'red'));
+    expect(calls[1].opts?.method).toBe('POST');
+    expect(sent(1)).toEqual({ platform: 'meta', action: 'start' });
+  });
+
+  it('after Facebook, the owner picks the Page; Cancel drops the list', async () => {
+    const pending = { pages: [{ id: '1001', name: 'Probe Page', instagram: 'probe' }, { id: '1002', name: 'Other Page', instagram: null }], expires_at: '2026-12-16T10:15:00Z' };
+    answer({ body: state({ meta_configured: true, meta_pending: pending }) }, { status: 201, body: state({ meta_configured: true, facebook: page, instagram: insta }) });
+    mount();
+    expect(await screen.findByText('Which Page is this listing?')).toBeTruthy();
+    expect(screen.getByText('With Instagram @probe')).toBeTruthy();
+    expect(screen.getByText('No Instagram account linked')).toBeTruthy();
+    const go = screen.getByRole('button', { name: 'Connect this Page' });
+    expect((go as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('radio', { name: /Probe Page/ }));
+    fireEvent.click(go);
+    await screen.findByText('Facebook Page');
+    expect(sent(1)).toEqual({ platform: 'facebook', page_id: '1001' });
+    expect(toast).toHaveBeenCalledWith('Your Page is connected.', 'green');
+    expect(screen.getByText('@probe')).toBeTruthy();
+    expect(screen.getAllByLabelText('Verified')).toHaveLength(2);
+    cleanup();
+
+    calls = [];
+    answer({ body: state({ meta_configured: true, meta_pending: pending }) }, { body: state({ meta_configured: true }) });
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    await screen.findByRole('button', { name: 'Connect with Facebook' });
+    expect(calls[1].path).toBe('/api/contributor/probe-church/social-accounts?platform=pending');
+    expect(calls[1].opts?.method).toBe('DELETE');
+  });
+
+  it('each account disconnects on its own, after a confirm; an expired permission offers Connect again', async () => {
+    answer({ body: state({ meta_configured: true, facebook: { ...page, status: 'needs_attention' }, instagram: insta }) }, { body: state({ meta_configured: true, facebook: page }) });
+    mount();
+    expect(await screen.findByRole('button', { name: 'Connect again' })).toBeTruthy();
+    expect(screen.getByText(/Facebook stopped letting Citizens read this/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Disconnect Instagram' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect(calls[1].path).toBe('/api/contributor/probe-church/social-accounts?platform=instagram');
+    expect(await screen.findByText(/No Instagram account is linked to this Page/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Change Page' })).toBeTruthy();
+  });
+
+  it('an editor sees what is connected, with nothing to change', async () => {
+    answer({ body: state({ can_manage: false, meta_configured: true, facebook: page, automation_on: undefined }) });
+    mount();
+    await screen.findByText('Facebook Page');
+    expect(screen.queryByRole('button', { name: /Facebook|Disconnect|Change Page/ })).toBeNull();
+  });
+
+  it('links to the privacy, terms and data-deletion pages', async () => {
+    answer({ body: state() });
+    mount();
+    await screen.findByLabelText('Your YouTube channel');
+    expect(screen.getByRole('link', { name: 'Privacy' }).getAttribute('href')).toBe('/privacy');
+    expect(screen.getByRole('link', { name: 'Terms' }).getAttribute('href')).toBe('/terms');
+    expect(screen.getByRole('link', { name: 'Deleting your data' }).getAttribute('href')).toBe('/data-deletion');
+  });
+
+  it("Facebook's return trip is said once, and taken out of the address bar", async () => {
+    window.history.replaceState(null, '', '/dashboard/profile?social=none&x=1');
+    const src = readFileSync(join(process.cwd(), 'src/frontend/app/connected-accounts.jsx'), 'utf8');
+    new Function('window', 'React', 'document', src)(window, React, document);
+    const Fresh = (window as unknown as Record<string, Card>).ConnectedAccountsCard;
+    expect(window.location.search).toBe('?x=1');
+    Element.prototype.scrollIntoView = vi.fn();
+    answer({ body: state({ meta_configured: true }) });
+    render(React.createElement(Fresh, { slug: 'probe-church' }));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringMatching(/did not share any Pages/), 'red'));
+    cleanup();
+    toast.mockReset();
+    render(React.createElement(Fresh, { slug: 'probe-church' }));
+    await screen.findByLabelText('Your YouTube channel');
+    expect(toast).not.toHaveBeenCalled();
+    window.history.replaceState(null, '', '/');
+  });
+});

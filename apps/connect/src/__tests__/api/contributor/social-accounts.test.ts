@@ -40,11 +40,16 @@ function from(table: string) {
     if (!first && ["upsert", "update", "delete", "insert", "select"].includes(op)) first = op;
     return chain;
   };
-  for (const m of ["upsert", "update", "delete", "insert", "select", "eq", "not", "in", "order", "limit"]) chain[m] = rec(m);
+  for (const m of ["upsert", "update", "delete", "insert", "select", "eq", "gt", "not", "in", "order", "limit"]) chain[m] = rec(m);
   const answer = () => answers[`${table}.${first}`] ?? { data: null, error: null };
   chain.single = () => Promise.resolve(answer());
   chain.maybeSingle = () => Promise.resolve(answer());
-  chain.then = (res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) => Promise.resolve(answer()).then(res, rej);
+  // A list read (awaited without maybeSingle) of a table answered with one row gets that row as a list.
+  const list = () => {
+    const a = answer();
+    return first === "select" && a.data && !Array.isArray(a.data) ? { ...a, data: [a.data] } : a;
+  };
+  chain.then = (res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) => Promise.resolve(list()).then(res, rej);
   return chain;
 }
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => ({ from })) }));

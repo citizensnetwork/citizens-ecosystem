@@ -234,6 +234,10 @@
     "209_contributor_social_accounts.sql": {
       "verdict": "citizens-only",
       "reason": "Connect: Connected accounts (YouTube read) on a Contributor listing, public cache only, no tokens. No engine twin."
+    },
+    "210_contributor_social_tokens.sql": {
+      "verdict": "citizens-only",
+      "reason": "Connect: Connected accounts Phase 2 (Facebook + Instagram via Facebook Login): encrypted token and pending-connection tables, server only; Meta image hosts for post pictures. No engine twin."
     }
   }
 }

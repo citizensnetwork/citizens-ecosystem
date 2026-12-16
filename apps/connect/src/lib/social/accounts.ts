@@ -1,10 +1,12 @@
 /**
- * Connected accounts (migration 209): storing what was read, for the owner's route
- * (/api/contributor/[handle]/social-accounts) and the daily refresh (/api/cron/social-sync).
+ * Connected accounts (migrations 209 and 210): storing what was read, for the owner's route
+ * (/api/contributor/[handle]/social-accounts), the Meta login callback (/api/social/meta/*) and the daily
+ * refresh (/api/cron/social-sync).
  *
- * Both tables are written ONLY here, with the service-role client, and only after the caller has
- * been checked (the listing's owner, or the cron secret). Nothing a client sends is stored: the
- * channel and its items always come from the YouTube Data API.
+ * The tables are written ONLY here, with the service-role client, and only after the caller has been
+ * checked (the listing's owner, the cron secret, or Meta's signed callback). Nothing a client sends is
+ * stored: accounts and their items always come from the platform's own API. A Meta token is stored only
+ * sealed (crypto.ts) and is never returned by any function here.
  *
  * Status lines shown on the owner's card are fixed phrases and numbers, never platform text.
  */
@@ -14,11 +16,23 @@ import {
   YouTubeError,
   latestItems,
   resolveChannel,
-  type YouTubeChannel,
   type YouTubeErrorCode,
   type YouTubeItem,
   type YouTubeRef,
 } from "@/lib/social/youtube";
+import {
+  MetaError,
+  instagramMedia,
+  instagramProfile,
+  instagramUrl,
+  pagePosts,
+  pageProfile,
+  type MetaConfig,
+  type MetaErrorCode,
+  type MetaItem,
+  type MetaPage,
+} from "@/lib/social/meta";
+import { openToken, sealToken } from "@/lib/social/crypto";
 
 type Admin = ReturnType<typeof createAdminClient>;
 type Fetcher = (input: string, init?: RequestInit) => Promise<Response>;
@@ -29,7 +43,10 @@ export type SocialPlatform = (typeof SOCIAL_PLATFORMS)[number];
 /** Columns of contributor_social_accounts that anyone may see (no secrets exist in the table). */
 export const ACCOUNT_COLUMNS =
   "id, contributor_id, platform, external_id, handle, display_name, profile_url, method, verified, status, last_synced_at, last_status";
-export const POST_COLUMNS = "external_id, kind, title, url, thumbnail_url, published_at, starts_at";
+export const POST_COLUMNS = "account_id, external_id, kind, title, url, thumbnail_url, published_at, starts_at";
+/** The platforms a listing shows today (TikTok is still "Coming soon"). */
+export const SHOWN_PLATFORMS = ["youtube", "instagram", "facebook"] as const;
+export type ShownPlatform = (typeof SHOWN_PLATFORMS)[number];
 
 export type AccountRow = {
   id: string;
@@ -47,6 +64,8 @@ export type AccountRow = {
 };
 
 export type PostRow = {
+  /** Present when read with POST_COLUMNS; the rows store() hands back leave it out. */
+  account_id?: string;
   external_id: string;
   kind: "video" | "live_upcoming" | "live_now" | "post";
   title: string;
@@ -56,7 +75,7 @@ export type PostRow = {
   starts_at: string | null;
 };
 
-export type SyncFailure = YouTubeErrorCode | "store_failed";
+export type SyncFailure = YouTubeErrorCode | MetaErrorCode | "store_failed" | "token_missing";
 export type SyncResult = { ok: true; account: AccountRow; posts: PostRow[] } | { ok: false; code: SyncFailure };
 
 /** The server's YouTube key, or null when it is not set (the feature then says "not available yet"). */
@@ -87,7 +106,7 @@ export const FAILURE_STATUS: Record<YouTubeErrorCode, string> = {
   unavailable: "YouTube could not be reached. We will try again tomorrow.",
 };
 
-function postRowsFor(accountId: string, contributorId: string, items: readonly YouTubeItem[], fetchedAt: string) {
+function postRowsFor(accountId: string, contributorId: string, items: readonly StoreItem[], fetchedAt: string) {
   return items.map((i) => ({
     account_id: accountId,
     contributor_id: contributorId,
@@ -102,12 +121,29 @@ function postRowsFor(accountId: string, contributorId: string, items: readonly Y
   }));
 }
 
-/** Write the channel and replace its cached items. The account row is upserted first, so a refresh never empties a listing. */
+/** What one connected account is, as the platform says (never as a client says). */
+type AccountRecord = {
+  platform: SocialPlatform;
+  external_id: string;
+  handle: string | null;
+  display_name: string;
+  profile_url: string;
+  method: "public" | "oauth";
+  verified: boolean;
+};
+
+/** An item ready to cache, from any platform. */
+type StoreItem = Pick<YouTubeItem, "externalId" | "title" | "url" | "thumbnailUrl" | "publishedAt" | "startsAt"> & { kind: PostRow["kind"] };
+
+const fromMeta = (i: MetaItem): StoreItem => ({ ...i, kind: "post", startsAt: null });
+
+/** Write the account and replace its cached items. The account row is upserted first, so a refresh never empties a listing. */
 async function store(
   admin: Admin,
   contributorId: string,
-  channel: YouTubeChannel,
-  items: readonly YouTubeItem[],
+  record: AccountRecord,
+  items: readonly StoreItem[],
+  statusLine: string,
   now: Date,
 ): Promise<SyncResult> {
   const at = now.toISOString();
@@ -116,16 +152,10 @@ async function store(
     .upsert(
       {
         contributor_id: contributorId,
-        platform: "youtube",
-        external_id: channel.id,
-        handle: channel.handle,
-        display_name: channel.title,
-        profile_url: channel.url,
-        method: "public",
-        verified: false,
+        ...record,
         status: "active",
         last_synced_at: at,
-        last_status: syncStatusLine(items),
+        last_status: statusLine,
         updated_at: at,
       },
       { onConflict: "contributor_id,platform" },
@@ -147,8 +177,8 @@ async function store(
       return { ok: false, code: "store_failed" };
     }
   }
-  // Drop what is no longer among the latest (or everything, for a channel with nothing public).
-  // Video ids are [A-Za-z0-9_-]{11} (youtube.ts), so the list needs no quoting.
+  // Drop what is no longer among the latest (or everything, for an account with nothing public).
+  // Ids are [A-Za-z0-9_-] only (youtube.ts, meta.ts META_ID), so the list needs no quoting.
   let stale = admin.from("contributor_social_posts").delete().eq("account_id", row.id);
   if (items.length) stale = stale.not("external_id", "in", `(${items.map((i) => i.externalId).join(",")})`);
   const { error: staleErr } = await stale;
@@ -179,7 +209,16 @@ export async function connectYouTube(
   try {
     const channel = await resolveChannel(ref, key, opts.fetcher);
     const items = await latestItems(channel, key, opts.fetcher, now.getTime());
-    return await store(admin, contributorId, channel, items, now);
+    const record: AccountRecord = {
+      platform: "youtube",
+      external_id: channel.id,
+      handle: channel.handle,
+      display_name: channel.title,
+      profile_url: channel.url,
+      method: "public",
+      verified: false,
+    };
+    return await store(admin, contributorId, record, items, syncStatusLine(items), now);
   } catch (e) {
     if (e instanceof YouTubeError) return { ok: false, code: e.code };
     console.error("[social] connect", e instanceof Error ? e.name : "error");
@@ -202,11 +241,12 @@ export async function refreshYouTube(
   const now = opts.now ?? new Date();
   const result = await connectYouTube(admin, account.contributor_id, { by: "id", value: account.external_id }, key, opts);
   if (result.ok || result.code === "store_failed") return result;
+  const code = result.code as YouTubeErrorCode; // connectYouTube fails only with a YouTube code or store_failed
   const { error } = await admin
     .from("contributor_social_accounts")
     .update({
-      last_status: FAILURE_STATUS[result.code],
-      ...(result.code === "not_found" ? { status: "needs_attention" } : {}),
+      last_status: FAILURE_STATUS[code],
+      ...(code === "not_found" ? { status: "needs_attention" } : {}),
       updated_at: now.toISOString(),
     })
     .eq("id", account.id);
@@ -214,9 +254,9 @@ export async function refreshYouTube(
   return result;
 }
 
-/** The public shape of a connected YouTube channel on a listing (v1 detail and the owner's card). */
-export function publicYouTube(account: AccountRow | null | undefined, posts: readonly PostRow[]) {
-  if (!account || account.platform !== "youtube") return null;
+/** The public shape of a connected account on a listing (v1 detail and the owner's card). */
+export function publicAccount(account: AccountRow | null | undefined, posts: readonly PostRow[], platform: SocialPlatform) {
+  if (!account || account.platform !== platform) return null;
   return {
     title: account.display_name,
     handle: account.handle,
@@ -234,9 +274,230 @@ export function publicYouTube(account: AccountRow | null | undefined, posts: rea
   };
 }
 
+/** The public shape of a connected YouTube channel. */
+export const publicYouTube = (account: AccountRow | null | undefined, posts: readonly PostRow[]) => publicAccount(account, posts, "youtube");
+
+/** Every connected account of a listing in its public shape, by platform; each account gets only its own items. */
+export function publicSocial(accounts: readonly AccountRow[], posts: readonly PostRow[]) {
+  const out = {} as Record<ShownPlatform, ReturnType<typeof publicAccount>>;
+  for (const platform of SHOWN_PLATFORMS) {
+    const account = accounts.find((a) => a.platform === platform) ?? null;
+    out[platform] = publicAccount(account, account ? orderPosts(posts.filter((p) => p.account_id === account.id)) : [], platform);
+  }
+  return out;
+}
+
 /** Upcoming livestreams first (soonest), then live, then videos (newest). The same order the API produced. */
 export function orderPosts(posts: readonly PostRow[]): PostRow[] {
   const rank: Record<PostRow["kind"], number> = { live_now: 0, live_upcoming: 1, video: 2, post: 3 };
   const t = (p: PostRow) => Date.parse((p.kind === "live_now" || p.kind === "live_upcoming" ? p.starts_at : p.published_at) ?? "") || 0;
   return [...posts].sort((a, b) => rank[a.kind] - rank[b.kind] || (rank[a.kind] <= 1 ? t(a) - t(b) : t(b) - t(a)));
+}
+
+// ── Meta (Facebook Pages and their linked Instagram account), migration 210 ──────────────────────
+
+/** The owner card's line after a Meta read. */
+export function postsStatusLine(n: number): string {
+  return n ? plural(n, "recent post", "recent posts") : "no public posts yet";
+}
+
+/** What a failed Meta read says on the owner's card. */
+export const META_FAILURE_STATUS: Record<MetaErrorCode | "token_missing", string> = {
+  token_invalid: "Facebook asks you to connect again (the permission was removed or has expired).",
+  token_missing: "Connect again to keep this up to date.",
+  permission: "Facebook did not give Citizens permission to read this. Connect again and allow it.",
+  not_found: "This account could not be found any more. Connect again.",
+  rate_limited: "Facebook is busy today. We will try again tomorrow.",
+  unavailable: "Facebook could not be reached. We will try again tomorrow.",
+};
+
+/** Keep (or replace) the sealed token of one account. */
+async function storeToken(
+  admin: Admin,
+  account: Pick<AccountRow, "id" | "contributor_id">,
+  sealed: string,
+  providerUserId: string,
+  now: Date,
+): Promise<boolean> {
+  const at = now.toISOString();
+  const { error } = await admin.from("contributor_social_tokens").upsert(
+    {
+      account_id: account.id,
+      contributor_id: account.contributor_id,
+      provider_user_id: providerUserId,
+      token_ciphertext: sealed,
+      expires_at: null, // a Page token from a long-lived login does not expire; Meta's errors say when it stops working
+      updated_at: at,
+    },
+    { onConflict: "account_id" },
+  );
+  if (error) console.error("[social] token store", error.code);
+  return !error;
+}
+
+const metaFail = (e: unknown): SyncResult => {
+  if (e instanceof MetaError) return { ok: false, code: e.code };
+  console.error("[social] meta", e instanceof Error ? e.name : "error");
+  return { ok: false, code: "unavailable" };
+};
+
+export type MetaConnectResult =
+  | { ok: true; facebook: SyncResult & { ok: true }; instagram: (SyncResult & { ok: true }) | null }
+  | { ok: false; code: SyncFailure };
+
+/**
+ * The owner confirmed one Page: read the Page and its linked Instagram account, store both as verified (the owner proved
+ * they manage them by logging in), keep the Page token sealed for each, and drop an Instagram account the new Page does
+ * not link to. Replaces any earlier Facebook or Instagram connection of this listing.
+ */
+export async function connectMetaPage(
+  admin: Admin,
+  cfg: MetaConfig,
+  key: Buffer,
+  contributorId: string,
+  page: MetaPage,
+  providerUserId: string,
+  opts: { fetcher?: Fetcher; now?: Date } = {},
+): Promise<MetaConnectResult> {
+  const now = opts.now ?? new Date();
+  let fbItems: MetaItem[];
+  let igItems: MetaItem[] = [];
+  try {
+    fbItems = await pagePosts(cfg, page.id, page.accessToken, opts.fetcher);
+    if (page.instagram) igItems = await instagramMedia(cfg, page.instagram.id, page.accessToken, opts.fetcher);
+  } catch (e) {
+    const r = metaFail(e);
+    return r.ok ? { ok: false, code: "unavailable" } : r;
+  }
+  const sealed = sealToken(page.accessToken, contributorId, key);
+
+  const facebook = await store(
+    admin,
+    contributorId,
+    { platform: "facebook", external_id: page.id, handle: null, display_name: page.name, profile_url: page.link, method: "oauth", verified: true },
+    fbItems.map(fromMeta),
+    postsStatusLine(fbItems.length),
+    now,
+  );
+  if (!facebook.ok) return facebook;
+  if (!(await storeToken(admin, facebook.account, sealed, providerUserId, now))) return { ok: false, code: "store_failed" };
+
+  if (!page.instagram) {
+    const { error } = await admin.from("contributor_social_accounts").delete().eq("contributor_id", contributorId).eq("platform", "instagram");
+    if (error) console.error("[social] instagram drop", error.code);
+    return { ok: true, facebook, instagram: null };
+  }
+  const ig = page.instagram;
+  const instagram = await store(
+    admin,
+    contributorId,
+    { platform: "instagram", external_id: ig.id, handle: `@${ig.username}`, display_name: `@${ig.username}`, profile_url: instagramUrl(ig.username), method: "oauth", verified: true },
+    igItems.map(fromMeta),
+    postsStatusLine(igItems.length),
+    now,
+  );
+  if (!instagram.ok) return instagram;
+  if (!(await storeToken(admin, instagram.account, sealed, providerUserId, now))) return { ok: false, code: "store_failed" };
+  return { ok: true, facebook, instagram };
+}
+
+/**
+ * The daily refresh of one Facebook or Instagram account with its sealed Page token. A failure leaves the last items and
+ * says why on the owner's card; a token Meta no longer accepts (or one that will not open) marks the account "needs
+ * attention" so the card offers Connect again. last_synced_at only moves on success.
+ */
+export async function refreshMeta(
+  admin: Admin,
+  cfg: MetaConfig,
+  key: Buffer,
+  account: Pick<AccountRow, "id" | "contributor_id" | "platform" | "external_id" | "handle" | "display_name" | "profile_url">,
+  opts: { fetcher?: Fetcher; now?: Date } = {},
+): Promise<SyncResult> {
+  const now = opts.now ?? new Date();
+  const fail = async (code: MetaErrorCode | "token_missing"): Promise<SyncResult> => {
+    const attention = code === "token_invalid" || code === "token_missing" || code === "permission" || code === "not_found";
+    const { error } = await admin
+      .from("contributor_social_accounts")
+      .update({ last_status: META_FAILURE_STATUS[code], ...(attention ? { status: "needs_attention" } : {}), updated_at: now.toISOString() })
+      .eq("id", account.id);
+    if (error) console.error("[social] meta refresh status", error.code);
+    return { ok: false, code };
+  };
+
+  const { data: tokenRow, error: tokenErr } = await admin
+    .from("contributor_social_tokens")
+    .select("token_ciphertext, provider_user_id")
+    .eq("account_id", account.id)
+    .maybeSingle();
+  if (tokenErr) {
+    console.error("[social] token read", tokenErr.code);
+    return { ok: false, code: "store_failed" };
+  }
+  const token = openToken((tokenRow as { token_ciphertext?: string } | null)?.token_ciphertext, account.contributor_id, key);
+  if (!token) return fail("token_missing");
+
+  try {
+    let record: AccountRecord;
+    let items: MetaItem[];
+    if (account.platform === "facebook") {
+      const profile = await pageProfile(cfg, account.external_id, token, opts.fetcher);
+      items = await pagePosts(cfg, account.external_id, token, opts.fetcher);
+      record = {
+        platform: "facebook", external_id: account.external_id, handle: null,
+        display_name: profile.name ?? account.display_name, profile_url: profile.link, method: "oauth", verified: true,
+      };
+    } else if (account.platform === "instagram") {
+      const profile = await instagramProfile(cfg, account.external_id, token, opts.fetcher);
+      items = await instagramMedia(cfg, account.external_id, token, opts.fetcher);
+      const handle = profile.username ? `@${profile.username}` : account.handle;
+      record = {
+        platform: "instagram", external_id: account.external_id, handle,
+        display_name: handle ?? account.display_name, profile_url: profile.username ? instagramUrl(profile.username) : account.profile_url,
+        method: "oauth", verified: true,
+      };
+    } else {
+      return { ok: false, code: "not_found" };
+    }
+    return await store(admin, account.contributor_id, record, items.map(fromMeta), postsStatusLine(items.length), now);
+  } catch (e) {
+    const r = metaFail(e);
+    if (r.ok || r.code === "store_failed") return r;
+    return fail(r.code as MetaErrorCode);
+  }
+}
+
+/**
+ * Meta's data-deletion or deauthorize callback for one person: delete every Facebook and Instagram account they
+ * connected (their posts and tokens go with them, on delete cascade) and any connection still waiting for them.
+ * Returns how many accounts were removed.
+ */
+export async function deleteMetaUser(admin: Admin, providerUserId: string): Promise<{ ok: boolean; removed: number }> {
+  const { data: tokens, error } = await admin
+    .from("contributor_social_tokens")
+    .select("account_id")
+    .eq("provider_user_id", providerUserId);
+  if (error) {
+    console.error("[social] deletion lookup", error.code);
+    return { ok: false, removed: 0 };
+  }
+  const ids = ((tokens ?? []) as { account_id: string }[]).map((t) => t.account_id);
+  let removed = 0;
+  if (ids.length) {
+    const { error: delErr, count } = await admin
+      .from("contributor_social_accounts")
+      .delete({ count: "exact" })
+      .in("id", ids)
+      .in("platform", ["facebook", "instagram"]);
+    if (delErr) {
+      console.error("[social] deletion accounts", delErr.code);
+      return { ok: false, removed: 0 };
+    }
+    removed = count ?? ids.length;
+  }
+  const { error: pendErr } = await admin.from("contributor_social_pending").delete().eq("provider_user_id", providerUserId);
+  if (pendErr) {
+    console.error("[social] deletion pending", pendErr.code);
+    return { ok: false, removed };
+  }
+  return { ok: true, removed };
 }

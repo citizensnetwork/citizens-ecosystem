@@ -104,16 +104,22 @@
   };
   const initialsOf = (name) => String(name || '').trim().split(/\s+/).slice(0, 2).map((w) => w.charAt(0)).join('').toUpperCase();
 
-  // Connected accounts (migration 209): the channel the listing connected, with only the items that carry a safe link.
-  function youTubeOf(social) {
-    const yt = social && social.youtube;
-    if (!yt || typeof yt !== 'object') return null;
+  // Connected accounts (migrations 209, 210): each account the listing connected, with only the items that carry a safe
+  // link. `verified` is true only when the owner proved the account is theirs (they logged in to Facebook for it).
+  const SOCIAL_PLATFORMS = ['youtube', 'instagram', 'facebook'];
+  const SOCIAL_ICONS = { youtube: 'BrandYouTube', instagram: 'BrandInstagram', facebook: 'BrandFacebook' };
+  function accountOf(social, platform) {
+    const a = social && social[platform];
+    if (!a || typeof a !== 'object') return null;
     const safe = window.UI && window.UI.safeUrl;
-    const items = (Array.isArray(yt.items) ? yt.items : [])
+    const items = (Array.isArray(a.items) ? a.items : [])
       .filter((v) => v && typeof v.id === 'string' && typeof v.title === 'string' && safe && safe(v.url))
-      .map((v) => Object.assign({}, v, { url: safe(v.url) }));
-    return { title: String(yt.title || ''), url: safe ? safe(yt.url) : '', items: items };
+      .map((v) => Object.assign({}, v, { url: safe(v.url), thumbnail: typeof v.thumbnail === 'string' ? safe(v.thumbnail) || null : null }));
+    return { platform: platform, title: String(a.title || ''), url: safe ? safe(a.url) : '', verified: a.verified === true, items: items };
   }
+  const youTubeOf = (social) => accountOf(social, 'youtube');
+  /** Every connected account of a listing, YouTube first, as the Socials tab lists them. */
+  const socialsOf = (social) => SOCIAL_PLATFORMS.map((p) => accountOf(social, p)).filter(Boolean);
 
   // The channel is read once a day, so "live" is believed only for a few hours after the stream started: a stream that has
   // ended since then is shown as a plain livestream, never as live.
@@ -123,19 +129,22 @@
     return !!v && v.kind === 'live_now' && Number.isFinite(t) && now - t >= 0 && now - t < LIVE_FRESH_MS;
   }
 
-  /** One video or livestream as a card: it opens on YouTube, in a new tab. The thumbnail is fetched with no referrer. */
-  function videoCard(v, now, prefix) {
+  /**
+   * One video, livestream or post as a card: it opens on its platform, in a new tab. The picture is fetched with no
+   * referrer. `source` names the platform under the card (YouTube when left out).
+   */
+  function videoCard(v, now, prefix, source) {
     const Str = S().videos;
     const meta = [];
     if (v.kind === 'live_upcoming' || (v.kind === 'live_now' && !isLiveNow(v, now))) {
       meta.push(Str.livestream);
       const when = T().eventStartsIn(v.starts_at, now);
       if (when) meta.push(when);
-    } else if (v.kind === 'video') {
+    } else if (v.kind === 'video' || v.kind === 'post') {
       const ago = T().postedAgo(v.published_at, now);
       if (ago) meta.push(ago);
     }
-    meta.push(Str.source);
+    meta.push(source || Str.source);
     return h(window.MapV2Card, {
       variant: 'video', title: v.title, href: v.url, live: isLiveNow(v, now), meta: meta,
       media: v.thumbnail ? { src: v.thumbnail, noReferrer: true } : null,
@@ -164,7 +173,7 @@
             past: Array.isArray(j.data.past_events) ? j.data.past_events : [],     // newest first, as the API sorts them
             moments: Array.isArray(j.data.moments) ? j.data.moments : [],          // P2-05: notes still live when the page was served
             followers: counts.followers == null || !Number.isFinite(Number(counts.followers)) ? null : Number(counts.followers),
-            youtube: youTubeOf(j.data.social),                                     // migration 209: the connected channel, or null
+            socials: socialsOf(j.data.social),                                     // migrations 209, 210: connected accounts
           };
           DETAIL.set(slug, data);
           if (live) setSt({ status: 'ok', data });
@@ -384,7 +393,7 @@
   }
 
   /** Gallery / Events / Posts sideways rows for the raised pinpeek (hidden when empty). */
-  function ProfileCarousels({ item, type, org, events, newsPosts, youtube, onPick, onReadPost }) {
+  function ProfileCarousels({ item, type, org, events, newsPosts, socials, onPick, onReadPost }) {
     const Str = S();
     const time = T();
     const now = Date.now();
@@ -463,15 +472,18 @@
           },
         })));
     }
-    const videos = youtube && youtube.items ? youtube.items.slice(0, 8) : [];
-    if (videos.length && window.MapV2Row && window.MapV2Card) {
-      sections.push(h('section', { key: 'vid', 'data-mv2': 'profile-row', 'data-videos': '', 'aria-label': Str.tabs.videos },
-        h('h3', { 'data-mv2': 'profile-row-title' }, Str.tabs.videos),
+    // One row per connected account that has something to show: "Latest videos", "On Instagram", "On Facebook".
+    (socials || []).forEach((acc) => {
+      const items = acc.items.slice(0, 8);
+      if (!items.length || !window.MapV2Row || !window.MapV2Card) return;
+      const sStr = Str.socials[acc.platform];
+      sections.push(h('section', { key: 'soc-' + acc.platform, 'data-mv2': 'profile-row', 'data-videos': '', 'data-social': acc.platform, 'aria-label': sStr.row },
+        h('h3', { 'data-mv2': 'profile-row-title' }, sStr.row),
         h(window.MapV2Row.Row, {
-          items: videos, idPrefix: 'mv2-iv', strings: Object.assign({}, rowStr, { label: Str.videos.row.label }), nav: 'float', keyOf: (v) => v.id,
-          render: (v) => videoCard(v, now, 'mv2-iv-'),
+          items: items, idPrefix: 'mv2-i' + acc.platform.charAt(0), strings: Object.assign({}, rowStr, { label: sStr.row }), nav: 'float', keyOf: (v) => v.id,
+          render: (v) => videoCard(v, now, 'mv2-i' + acc.platform.charAt(0) + '-', sStr.source),
         })));
-    }
+    });
     if (!sections.length) return null;
     return h('div', { 'data-mv2': 'profile-carousels' }, sections);
   }
@@ -807,9 +819,10 @@
     if (orgEvents.length || recentEvents.length) tabs.push({ id: 'events', label: Str.tabs.events });
     if (posts.length) tabs.push({ id: 'news', label: Str.tabs.news });
     if (images.length) tabs.push({ id: 'gallery', label: Str.tabs.gallery });
-    const youtube = isContributor && detail.data ? detail.data.youtube : null;
+    const socials = isContributor && detail.data && detail.data.socials ? detail.data.socials : [];
+    const youtube = socials.find((a) => a.platform === 'youtube') || null;
     const videos = youtube ? youtube.items : [];
-    if (videos.length) tabs.push({ id: 'videos', label: Str.tabs.videos });
+    if (socials.length) tabs.push({ id: 'socials', label: Str.tabs.socials });
     if (moments.length) tabs.push({ id: 'today', label: Str.tabs.today });
     const loadingMore = isContributor && detail.status === 'loading';
     const active = tabs.some((t) => t.id === tab) ? tab : (tabs[0] && tabs[0].id);
@@ -1015,16 +1028,23 @@
                 strings: window.MapV2Strings.report,
               })));
         }));
-      } else if (active === 'videos') {
-        // A stream that is live now comes first (the server orders them): it carries the Live marker on its card.
-        panel = [
-          h(window.MapV2Row.Row, {
-            key: 'videos:' + id, items: videos, idPrefix: 'mv2-vid', strings: Str.videos.row, keyOf: (v) => v.id,
-            render: (v) => videoCard(v, now, 'mv2-vid-'),
-          }),
-          youtube.url && h('a', { key: 'channel', href: youtube.url, target: '_blank', rel: 'noopener noreferrer', 'data-mv2': 'action', 'data-channel': '' },
-            window.Icon ? h(window.Icon, { name: 'BrandYouTube', size: 16 }) : null, h('span', null, Str.videos.channel)),
-        ];
+      } else if (active === 'socials') {
+        // One block per connected account, YouTube first. A stream that is live now comes first in its row (the server
+        // orders them): it carries the Live marker on its card. "Verified" only where the owner proved it is theirs.
+        panel = socials.map((acc) => {
+          const sStr = Str.socials[acc.platform];
+          return h('section', { key: 'soc:' + id + ':' + acc.platform, 'data-mv2': 'social', 'data-social': acc.platform, 'aria-label': sStr.name },
+            h('div', { 'data-mv2': 'social-head' },
+              window.Icon ? h(window.Icon, { name: SOCIAL_ICONS[acc.platform], size: 16 }) : null,
+              h('span', { 'data-mv2': 'social-title' }, acc.title || sStr.name),
+              acc.verified && h('span', { 'data-mv2': 'social-verified', title: Str.socials.verifiedWhy }, Str.socials.verified)),
+            acc.items.length > 0 && h(window.MapV2Row.Row, {
+              key: 'row', items: acc.items, idPrefix: 'mv2-s' + acc.platform.charAt(0), strings: Object.assign({}, Str.videos.row, { label: sStr.row }), keyOf: (v) => v.id,
+              render: (v) => videoCard(v, now, 'mv2-s' + acc.platform.charAt(0) + '-', sStr.source),
+            }),
+            acc.url && h('a', { href: acc.url, target: '_blank', rel: 'noopener noreferrer', 'data-mv2': 'action', 'data-channel': acc.platform },
+              window.Icon ? h(window.Icon, { name: SOCIAL_ICONS[acc.platform], size: 16 }) : null, h('span', null, sStr.open)));
+        });
       } else if (active === 'gallery') {
         panel = h(window.MapV2Gallery.Grid, { images, strings: Str.gallery, onOpen: (i, from) => setViewer({ index: i, from }) });
       }
@@ -1198,7 +1218,7 @@
         body,
         inline ? h(ProfileCarousels, {
           item: item, type: type, org: isContributor ? item : org, events: events, newsPosts: newsPosts, onPick: onPick,
-          youtube: isContributor && detail.data ? detail.data.youtube : null,
+          socials: isContributor && detail.data ? detail.data.socials : null,
           onReadPost: (p, from) => setReading({ id: p.id, from: from || null }),
         }) : null,
         // Report (compact) + View Full sit above the slogan divider on raised pinpeek (founder, 2026-11-22).
@@ -1236,6 +1256,6 @@
   // The Dashboard drops the cached copy of a Contributor's page after they post or take down a note, so the map shows it at once.
   MapV2Sheet.forgetDetail = (slug) => { DETAIL.delete(slug); };
   // The connected channel's pure parts, for the tests (mapV2Videos.test.tsx).
-  MapV2Sheet.videos = { youTubeOf, isLiveNow, card: videoCard, LIVE_FRESH_MS };
+  MapV2Sheet.videos = { youTubeOf, accountOf, socialsOf, isLiveNow, card: videoCard, LIVE_FRESH_MS };
   window.MapV2Sheet = MapV2Sheet;
 })();

@@ -91,6 +91,16 @@ describe("the strict policy", () => {
     }
   });
 
+  it("lets Instagram and Facebook pictures in as images only (connected accounts, migration 210)", async () => {
+    const policy = directives(valueOf(await headers(undefined), "Content-Security-Policy"));
+    expect(policy["img-src"]).toEqual(expect.arrayContaining(["https://*.cdninstagram.com", "https://*.fbcdn.net"]));
+    // Never the bare (or any wider) Meta domains, and never anything but images.
+    expect(policy["img-src"].some((v) => /^https:\/\/\*\.(facebook|instagram)\.com$|^\*$/.test(v))).toBe(false);
+    for (const d of ["script-src", "connect-src", "media-src", "frame-src", "worker-src", "default-src"]) {
+      expect((policy[d] ?? []).some((v) => /cdninstagram|fbcdn|facebook|instagram/.test(v))).toBe(false);
+    }
+  });
+
   it("allows no eval in development either", async () => {
     vi.stubEnv("NODE_ENV", "development");
     try {

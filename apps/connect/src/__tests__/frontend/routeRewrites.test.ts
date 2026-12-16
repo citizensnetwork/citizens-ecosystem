@@ -5,7 +5,7 @@
  * files. This keeps the two in lockstep.
  */
 import { describe, it, expect, beforeAll } from "vitest";
-import nextConfig from "../../../next.config";
+import nextConfig, { LEGAL_PAGES } from "../../../next.config";
 import { loadFrontend } from "./support/loadFrontend";
 
 type Nav = { page: string; params: Record<string, unknown> };
@@ -14,6 +14,8 @@ type Rewrite = { source: string; destination: string };
 
 let R: Routes;
 let rewrites: Rewrite[];
+/** The rewrites to the legal pages (static HTML), kept apart from the app's own. */
+let legal: Rewrite[];
 
 const escapeRegExp = (literal: string) => literal.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -23,7 +25,9 @@ const matches = (source: string, path: string) =>
 
 beforeAll(async () => {
   R = loadFrontend("routes.jsx").CC_ROUTES as Routes;
-  rewrites = (await nextConfig.rewrites!()) as Rewrite[];
+  const all = (await nextConfig.rewrites!()) as Rewrite[];
+  legal = all.filter((r) => r.destination.startsWith("/legal/"));
+  rewrites = all.filter((r) => !r.destination.startsWith("/legal/"));
 });
 
 const ID = "0f8fad5b-d9cb-469f-a165-70867728950e";
@@ -86,6 +90,12 @@ describe("next.config.ts rewrites ↔ routes.jsx", () => {
         `${p} must NOT be rewritten`,
       ).toBe(false);
     }
+  });
+
+  it("serves exactly the three legal pages from public/legal/, one fixed path each", () => {
+    expect(legal).toEqual(LEGAL_PAGES.map((p) => ({ source: `/${p}`, destination: `/legal/${p}.html` })));
+    expect([...LEGAL_PAGES].sort()).toEqual(["data-deletion", "privacy", "terms"]);
+    for (const p of LEGAL_PAGES) expect(R.PREFIXES).not.toContain(p);
   });
 
   it("no longer redirects / or /c/<slug> to /index.html?c= (they are rewrites now, so the path stays in the bar)", () => {

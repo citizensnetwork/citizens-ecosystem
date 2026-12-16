@@ -1,5 +1,5 @@
 /**
- * Connected accounts on the public listing (migration 209): the "Videos" row and tab, and the "Live now" pill
+ * Connected accounts on the public listing (migrations 209, 210): the rows, the Socials tab, and the "Live now" pill
  * (`src/frontend/app/map-v2-sheet.jsx`, `MapV2Sheet.videos`; the card itself is `map-v2-card.jsx`).
  *
  * What this pins down: only items with a safe link are shown; a video opens on YouTube in a new tab and never mounts a
@@ -16,7 +16,9 @@ type V = { id: string; kind: string; title: string; url: string; thumbnail: stri
 type Videos = {
   youTubeOf: (social: unknown) => { title: string; url: string; items: V[] } | null;
   isLiveNow: (v: V, now: number) => boolean;
-  card: (v: V, now: number, prefix: string) => React.ReactElement;
+  accountOf: (social: unknown, platform: string) => { platform: string; title: string; url: string; verified: boolean; items: V[] } | null;
+  socialsOf: (social: unknown) => { platform: string; verified: boolean }[];
+  card: (v: V, now: number, prefix: string, source?: string) => React.ReactElement;
   LIVE_FRESH_MS: number;
 };
 let videos: Videos;
@@ -47,6 +49,7 @@ const v = (over: Partial<V>): V => ({
   thumbnail: "https://i.ytimg.com/vi/aaaaaaaaaaa/mqdefault.jpg", published_at: "2026-12-19T09:00:00Z", starts_at: null, ...over,
 });
 const mount = (item: V) => render(videos.card(item, NOW, "t-")).container;
+const mount2 = (item: V, source: string) => render(videos.card(item, NOW, "t-", source)).container;
 
 describe("the connected channel on the listing", () => {
   it("keeps only items with a safe link, and nothing at all without a channel", () => {
@@ -97,5 +100,34 @@ describe("the connected channel on the listing", () => {
     const c = mount(v({ thumbnail: null }));
     expect(c.querySelector("img")).toBeNull();
     expect(c.textContent).toContain("Sunday sermon");
+  });
+
+  it("lists every connected account, YouTube first, and is Verified only when the server says so", () => {
+    const social = {
+      facebook: { title: "Probe Page", url: "https://www.facebook.com/probe", verified: true, items: [] },
+      youtube: { title: "Probe", url: "https://www.youtube.com/@probe", verified: false, items: [v({})] },
+      instagram: { title: "@probe", url: "javascript:alert(1)", verified: "yes", items: [] },
+      tiktok: { title: "not shown yet", url: "https://www.tiktok.com/@probe", items: [] },
+    };
+    expect(videos.socialsOf(social).map((a) => [a.platform, a.verified])).toEqual([["youtube", false], ["instagram", false], ["facebook", true]]);
+    expect(videos.accountOf(social, "instagram")!.url).toBe("");
+    expect(videos.socialsOf(null)).toEqual([]);
+  });
+
+  it("drops a post picture that is not a safe link, and keeps the post", () => {
+    const fb = videos.accountOf({ facebook: { title: "P", url: "https://www.facebook.com/p", items: [{ ...v({}), id: "1_2", kind: "post", thumbnail: "javascript:x" }] } }, "facebook")!;
+    expect(fb.items).toHaveLength(1);
+    expect(fb.items[0].thumbnail).toBeNull();
+  });
+
+  it("a post opens on its platform, says when it was posted, and names the platform", () => {
+    const c = mount2(v({ id: "1001_2", kind: "post", url: "https://www.facebook.com/1001/posts/2", thumbnail: "https://scontent.xx.fbcdn.net/a.jpg" }), "Facebook");
+    const a = c.querySelector("a[data-mv2='card2']")!;
+    expect(a.getAttribute("href")).toBe("https://www.facebook.com/1001/posts/2");
+    expect(a.getAttribute("data-video")).toBe("post");
+    expect(c.querySelector("img")!.getAttribute("referrerpolicy")).toBe("no-referrer");
+    expect(c.textContent).toContain("Yesterday");
+    expect(c.textContent).toContain("Facebook");
+    expect(c.textContent).not.toContain("YouTube");
   });
 });

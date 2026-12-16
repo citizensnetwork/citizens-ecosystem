@@ -29,6 +29,9 @@ const APP_PAGES = [
   "settings", "apply", "onboarding", "dashboard", "admin",
 ];
 
+// The legal pages, each served from public/legal/<page>.html (see rewrites() below).
+export const LEGAL_PAGES = ["privacy", "terms", "data-deletion"] as const;
+
 // Where this app is served on the shared domain: "" (NEXT_PUBLIC_BASE_PATH unset, as today) is the site root,
 // "/citizens/connect" serves everything under that prefix. Do NOT set it in a Vercel project yet: read
 // packages/ecosystem/README.md ("Rollout rule"). The rule is packages/ecosystem's resolveBasePath. This file
@@ -47,9 +50,10 @@ const basePath = rawBasePath === "" || rawBasePath === "/" ? "" : BASE_PATH;
 // ── Content-Security-Policy ──
 // Where images, media, connections and workers may come from, and what may frame or post the page.
 // i.ytimg.com: thumbnails of a listing's connected YouTube channel (migration 209; founder, 2026-12-16).
-// Images only, never scripts or connections, and the <img> sends no referrer.
+// *.cdninstagram.com, *.fbcdn.net: pictures of its connected Instagram account and Facebook Page (migration 210; founder,
+// 2026-12-16). Images only, never scripts or connections, and the <img> sends no referrer.
 const CSP_SOURCES = [
-  `img-src 'self' data: blob: ${FRONTEND_IMG_CDN} https://xyiajtrvhlxaeplsiajj.supabase.co https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com https://basemaps.cartocdn.com https://i.ytimg.com`,
+  `img-src 'self' data: blob: ${FRONTEND_IMG_CDN} https://xyiajtrvhlxaeplsiajj.supabase.co https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com https://basemaps.cartocdn.com https://i.ytimg.com https://*.cdninstagram.com https://*.fbcdn.net`,
   "font-src 'self'",
   "media-src 'self' blob: https://xyiajtrvhlxaeplsiajj.supabase.co",
   "connect-src 'self' https://xyiajtrvhlxaeplsiajj.supabase.co wss://xyiajtrvhlxaeplsiajj.supabase.co https://nominatim.openstreetmap.org https://api.maptiler.com https://tile.openstreetmap.org https://basemaps.cartocdn.com",
@@ -201,6 +205,9 @@ const nextConfig: NextConfig = {
       // Token is required. A bare /upgrade is not a screen and stays a 404.
       toApp("/upgrade/:token"),
       toApp("/upgrade/:token/decline"),
+      // The plain legal pages (Connected accounts, Phase 2): static HTML that needs no JavaScript, so Meta's review and
+      // any crawler can read them. Built from src/frontend/legal/ into public/legal/.
+      ...LEGAL_PAGES.map((page) => ({ source: `/${page}`, destination: `/legal/${page}.html` })),
       // Old address: "/api/*" (empty until NEXT_PUBLIC_BASE_PATH is set).
       ...oldAddress.rewrites,
     ];

@@ -5391,6 +5391,41 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   gap: var(--space-4);
   margin: var(--space-3) 0;
 }
+/* Connected accounts (migrations 209, 210): the Socials tab, one block per connected account. */
+[data-mv2='social'] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+[data-mv2='social'] + [data-mv2='social'] {
+  margin-top: var(--space-5);
+}
+[data-mv2='social-head'] {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-1);
+  font-family: var(--font-body);
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  font-weight: var(--fw-semibold);
+  color: var(--text-1);
+}
+[data-mv2='social-title'] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-mv2='social-verified'] {
+  flex: none;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+}
 [data-mv2='profile-row-title'] {
   margin: 0 0 var(--space-2);
   padding: 0 var(--space-1);

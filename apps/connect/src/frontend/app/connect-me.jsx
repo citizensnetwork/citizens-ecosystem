@@ -628,6 +628,7 @@
     const savedPlaces = (app.places || []).filter((p) => app.savedPlaces && app.savedPlaces.has && app.savedPlaces.has(p.id)).map((p) => ({ id: p.id, name: p.name, kind: 'place', page: 'place', address: p.address, category: p.category }));
     const savedPeople = (app.contributors || []).filter((c) => app.savedContributors && app.savedContributors.has && app.savedContributors.has(c.id)).map((c) => ({ id: c.id, name: c.name, kind: 'contributor', page: 'profile', address: c.location, category: c.category }));
     const saved = savedPlaces.concat(savedPeople);
+    const legalHref = (path) => (window.ConnectedAccountsCard && window.ConnectedAccountsCard.legalHref ? window.ConnectedAccountsCard.legalHref(path) : path);
     const row = (title, sub, control) => h('div', { className: 'ps-row cn-glass' }, h('span', null, h('b', null, title), sub ? h('small', null, sub) : null), control);
     const applyLabel = (window.WORLD && window.WORLD.t && window.WORLD.t('screen.apply.invite')) || 'Apply to become a Contributor';
     return h('div', { className: 'ps-settings' },
@@ -651,7 +652,7 @@
             try { sessionStorage.setItem('cc-focus', 'connected-accounts'); } catch (e) { /* private mode: it still opens the tab */ }
             app.go('dashboard', { tab: 'profile' });
           },
-        }, h('span', null, h('b', null, 'Connected accounts'), h('small', null, 'Show your YouTube videos and livestreams on your listing. Instagram, Facebook and TikTok are coming.'))) : null),
+        }, h('span', null, h('b', null, 'Connected accounts'), h('small', null, 'Show your latest videos, livestreams and posts from YouTube, Facebook and Instagram on your listing.'))) : null),
       h('section', { className: 'ps-section' }, h('h2', null, 'Notifications'),
         NOTIF_ROWS.map((r) => row(r[1], r[2], h(Switch, { on: on(r[0]), label: r[1], onClick: () => flip(r[0]) })))),
       h('section', { className: 'ps-section' }, h('h2', null, 'Privacy'),
@@ -673,7 +674,12 @@
           h(Switch, { on: on('share_considering'), label: 'Friends can see what I’m considering', onClick: () => flip('share_considering') })),
         h('button', { type: 'button', className: 'ps-row cn-glass', onClick: () => setDetail('Who sees your profile') },
           h('span', null, h('b', null, 'Who sees your profile'), h('small', null, discoverable ? 'Opt in to People attending' : 'Private for now'))),
-        h('button', { type: 'button', className: 'ps-row cn-glass', onClick: () => setDetail('Who can message me') }, h('span', null, h('b', null, 'Who can message me'), h('small', null, who)))),
+        h('button', { type: 'button', className: 'ps-row cn-glass', onClick: () => setDetail('Who can message me') }, h('span', null, h('b', null, 'Who can message me'), h('small', null, who))),
+        // The plain legal pages (static HTML beside the app, so they open without it).
+        h('a', { className: 'ps-row cn-glass', 'data-setting': 'legal', href: legalHref('/privacy') },
+          h('span', null, h('b', null, 'Privacy policy'), h('small', null, 'What we keep, why, and how to have it deleted.'))),
+        h('a', { className: 'ps-row cn-glass', 'data-setting': 'legal', href: legalHref('/terms') },
+          h('span', null, h('b', null, 'Terms of use')))),
       h('section', { className: 'ps-section' }, h('h2', null, 'Saved places'),
         h('p', null, 'Only you can see this list. A listing is never told you saved it.'),
         saved.length ? h('div', { className: 'ps-list cn-glass' }, saved.slice().sort((a, b) => String(a.name).localeCompare(String(b.name))).map((p) => h('div', { key: p.kind + p.id, className: 'ps-row ps-saved', 'data-saved': 'row' },
