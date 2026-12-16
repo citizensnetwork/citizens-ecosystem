@@ -152,10 +152,13 @@ export function makeSeed({ contributors = 12, places = 20, events = 8, now = Dat
  * `supabase/seeds/001_category_coverage_pretoria.sql`.
  */
 export function makeCoverageSeed(now, extra = {}) {
-  return makeSeed({
+  const seed = makeSeed({
     contributors: 6, places: ALL_PLACE_CATS.length, events: ALL_EVENT_CATS.length, now, spread: 0.02, seed: 29,
     eventCats: ALL_EVENT_CATS, placeCats: ALL_PLACE_CATS, ...extra,
   });
+  // two online gatherings, so the Online row has something to show between the category carousels
+  seed.events.slice(0, 2).forEach((e) => { e.location = 'Online (Zoom)'; });
+  return seed;
 }
 
 // The three-pin set the committed screenshots use: small enough to read, one of

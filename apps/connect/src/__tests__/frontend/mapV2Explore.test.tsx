@@ -1011,6 +1011,18 @@ describe("Where to… and the category carousels draw only what the pool holds (
     fireEvent.click(screen.getByRole("button", { name: P().raise }));
   };
 
+  it("orders the rows from one constant: Near & now, Weekend, 3 categories, New on Connect, 3, Online, 3, More nearby, the rest", () => {
+    const api = X as unknown as { PANEL_ORDER: (string | number)[]; orderRows: (cats: string[]) => string[] };
+    expect(api.PANEL_ORDER).toEqual(["around", "weekend", 3, "fresh", 3, "online", 3, "more", "rest"]);
+    const cats = Array.from({ length: 12 }, (_, i) => "cat-" + i);
+    expect(api.orderRows(cats)).toEqual([
+      "around", "weekend", "cat-0", "cat-1", "cat-2", "fresh", "cat-3", "cat-4", "cat-5", "online", "cat-6", "cat-7", "cat-8", "more",
+      "cat-9", "cat-10", "cat-11",
+    ]);
+    expect(api.orderRows(["cat-a"])).toEqual(["around", "weekend", "cat-a", "fresh", "online", "more"]);
+    expect(api.orderRows([])).toEqual(["around", "weekend", "fresh", "online", "more"]);
+  });
+
   it("counts a category once per listing and never counts an empty one", () => {
     const api = X as unknown as { tileCounts: (pool: Marker[]) => Record<string, number> };
     const c = api.tileCounts(markers);
@@ -1054,7 +1066,8 @@ describe("Where to… and the category carousels draw only what the pool holds (
     render(React.createElement(Harness));
     open();
     const order = [...document.querySelectorAll("section[data-mv2='xsec']")].map((e) => e.getAttribute("data-sec"));
-    expect(order.slice(0, 4)).toEqual(["around", "cat-coffee", "cat-church", "cat-kids"]);
+    expect(order[0]).toBe("around");
+    expect(order.filter((id) => id!.startsWith("cat-"))).toEqual(["cat-coffee", "cat-church", "cat-kids"]);
     expect(order).not.toContain("cat-men");
     expect(order.filter((id) => id!.startsWith("cat-")).length).toBe(3);
     const coffee = document.querySelector("[data-sec='cat-coffee']")!;

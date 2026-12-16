@@ -39,7 +39,8 @@ test.describe("only populated categories (phone)", () => {
     await expect(page.locator("[data-mv2='where-block'] [data-skeleton]")).toHaveCount(0);
     await page.getByRole("button", { name: "Show all rows" }).click();
     const order = await page.locator("section[data-mv2='xsec']").evaluateAll((els) => els.map((e) => e.getAttribute("data-sec")));
-    expect(order.slice(0, 3)).toEqual(["around", "cat-church", "cat-pray"]);
+    expect(order[0]).toBe("around");
+    expect(order.filter((id) => id!.startsWith("cat-"))).toEqual(["cat-church", "cat-pray"]);
     expect(await catIds(page)).toEqual(["cat-church", "cat-pray"]);
     for (const word of ["Coffee", "Men", "Women", "Shop", "Kids", "Members"]) {
       await expect(page.locator(`[data-mv2='where-block'] button[data-tile]`, { hasText: word })).toHaveCount(0);
@@ -58,9 +59,47 @@ test.describe("only populated categories (phone)", () => {
     await page.getByRole("button", { name: "Show all rows" }).click();
     expect(await catIds(page)).toEqual(tiles.map((t) => "cat-" + t));
     const order = await page.locator("section[data-mv2='xsec']").evaluateAll((els) => els.map((e) => e.getAttribute("data-sec")));
-    expect(order[0]).toBe("around");
-    expect(order[1]).toBe("cat-coffee");
-    expect(order.indexOf("cat-members")).toBeLessThan(order.indexOf("more"));
+    // Stephen's order: Near & now on top; Weekend, 3 categories, New on Connect, 3, Online, 3, More nearby, then the rest.
+    expect(order.filter((id) => !id!.startsWith("cat-"))).toEqual(["around", "weekend", "fresh", "online", "more"]);
+    const sizes: number[] = [];
+    let run = 0;
+    for (const id of order.slice(1)) {
+      if (id!.startsWith("cat-")) run += 1;
+      else { sizes.push(run); run = 0; }
+    }
+    sizes.push(run);
+    expect(sizes).toEqual([0, 3, 3, 3, tiles.length - 9]);
+    expect(order.slice(0, 5)).toEqual(["around", "weekend", "cat-coffee", "cat-church", "cat-worship"]);
+  });
+
+  test("an empty category does not use up one of the three places: the next populated one fills in", async ({ page }) => {
+    const seed = full() as unknown as { places: { category_id?: string; category?: string }[]; events: { category?: string }[] };
+    seed.events = seed.events.filter((e) => e.category !== "worship-prayer");
+    await openPanel(page, seed as unknown as Seed);
+    await raise(page);
+    const order = await page.locator("section[data-mv2='xsec']").evaluateAll((els) => els.map((e) => e.getAttribute("data-sec")));
+    const afterWeekend = order.slice(order.indexOf("weekend") + 1, order.indexOf("fresh"));
+    expect(afterWeekend.length).toBe(3);
+    expect(afterWeekend.every((id) => id!.startsWith("cat-"))).toBe(true);
+  });
+
+  test("the raised pull-up keeps its frosted glass behind the scrolled details: a blurred, positioned scrim", async ({ page }) => {
+    await openPanel(page, full());
+    const id = await page.evaluate(() => document.querySelector(".maplibregl-marker[data-cc-id]")!.getAttribute("data-cc-id"));
+    const mk = (await page.locator(`.maplibregl-marker[data-cc-id="${id}"]`).boundingBox())!;
+    await page.mouse.click(mk.x + mk.width / 2, mk.y + mk.height / 2);
+    await page.locator("[data-mv2='pinpeek']:not([hidden]) [data-mv2='xcard'][data-selected]").first().click();
+    await expect(page.locator("[data-mv2='pinpeek'][data-raised]")).toBeVisible();
+    await page.locator("[data-mv2='pinpeek-body']").evaluate((e) => { e.scrollTop = 300; });
+    const scrim = () => page.evaluate(() => {
+      const c = getComputedStyle(document.querySelector("[data-mv2='pinpeek']")!, "::before");
+      return { content: c.content, position: c.position, blur: c.backdropFilter, height: parseFloat(c.height) };
+    });
+    const raised = await scrim();
+    expect(raised.content).toBe('""');
+    expect(raised.position).toBe("absolute");
+    expect(raised.blur).toMatch(/blur\(\d+px\)/);
+    expect(raised.height).toBeGreaterThan(300);
   });
 
   test("a category carousel is a row like Near & now: first tap chooses it and zooms to 14, the second opens the lowered pull-up", async ({ page }) => {

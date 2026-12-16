@@ -5240,6 +5240,13 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   transform: translateY(0);
 }
 [data-mv2='pinpeek'][data-raised]::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 0;
+  pointer-events: none;
   display: block;
   height: 100%;
   background: linear-gradient(
@@ -5249,6 +5256,10 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
     color-mix(in srgb, var(--theme-base) 55%, transparent) 42%,
     color-mix(in srgb, var(--theme-base) 78%, transparent) 100%
   );
+  /* The raised details scroll over the map: the same frosted blur as Explore and the lowered peek, not a bare tint
+     (a bare tint let pins and labels show through the scrolled content). */
+  -webkit-backdrop-filter: blur(var(--map-feather-blur));
+  backdrop-filter: blur(var(--map-feather-blur));
   -webkit-mask-image: linear-gradient(180deg, transparent 0%, black 10%, black 100%);
   mask-image: linear-gradient(180deg, transparent 0%, black 10%, black 100%);
 }

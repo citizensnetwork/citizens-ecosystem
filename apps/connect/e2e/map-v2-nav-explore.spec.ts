@@ -475,6 +475,17 @@ test.describe("Where to… on a phone: centred, coloured cards and the panel und
 test.describe("Me on a phone (founder, 2026-11-25)", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
+  test("the cover has no 'Change cover' pill on it, and the cover and the photo stay tappable (founder, 2026-12-16)", async ({ page }) => {
+    await open(page);
+    await dock(page).locator("[data-nav='me']").click();
+    const cover = page.locator(".me-page .cn-cover");
+    await expect(cover).toBeVisible();
+    await expect(cover.getByText(/^(Change|Add) cover$/)).toHaveCount(0);
+    await expect(page.locator(".me-page .mc-chip")).toHaveCount(0);
+    await expect(cover).toHaveAccessibleName(/(Change your|Add a) cover photo/);
+    await expect(page.locator(".me-page .me-avatar")).toHaveAccessibleName("Change your profile photo");
+  });
+
   test("one column that fits the screen, and a Me / Calendar switch with a month calendar", async ({ page }) => {
     await open(page);
     await dock(page).locator("[data-nav='me']").click();

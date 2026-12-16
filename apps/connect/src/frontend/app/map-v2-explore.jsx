@@ -337,6 +337,21 @@
   const CAT_PREFIX = 'cat-';
   const isCatRow = (id) => typeof id === 'string' && id.indexOf(CAT_PREFIX) === 0;
   const catTile = (id) => (isCatRow(id) ? tileOf(id.slice(CAT_PREFIX.length)) : null);
+  // THE order of the panel's carousels (founder, 2026-12-16): change it here and nowhere else. A string is a row id; a
+  // number n takes the next n populated category carousels (an empty category has no row, so it never uses up a place);
+  // 'rest' takes all that are left. Near & now stays on top. Anything not named here is appended, so a new row cannot vanish.
+  const PANEL_ORDER = ['around', 'weekend', 3, 'fresh', 3, 'online', 3, 'more', 'rest'];
+  function orderRows(catIds) {
+    const left = catIds.slice();
+    const out = [];
+    PANEL_ORDER.forEach((step) => {
+      if (typeof step === 'number') out.push.apply(out, left.splice(0, step));
+      else if (step === 'rest') out.push.apply(out, left.splice(0, left.length));
+      else out.push(step);
+    });
+    SECTIONS.forEach((id) => { if (out.indexOf(id) === -1) out.push(id); });
+    return out.concat(left);
+  }
   /** How many of the pool each Where to… category holds: one pass over the pool, then a lookup per tile. */
   function tileCounts(pool) {
     const counts = Object.create(null);
@@ -717,7 +732,7 @@
     const shownTiles = TILES.filter((t) => counts[t.id] > 0 || t.id === tile);
     const catIds = shownTiles.filter((t) => counts[t.id] > 0).map((t) => CAT_PREFIX + t.id);
     catIds.forEach((id) => { rows[id] = ranked(pool.filter((m) => tileMatches(id.slice(CAT_PREFIX.length), m)), 12); });
-    const SEC_IDS = ['around'].concat(catIds, SECTIONS.slice(1));
+    const SEC_IDS = orderRows(catIds);
     const rowTitle = (id) => (isCatRow(id) ? ((catTile(id) || {}).word || id) : (P[id] || id));
     const rowHint = (id) => (isCatRow(id) ? '' : (P[id + 'Hint'] || ''));
 
@@ -1821,7 +1836,7 @@
     const shownTiles = TILES.filter((t) => counts[t.id] > 0 || t.id === tile);
     const catIds = shownTiles.filter((t) => counts[t.id] > 0).map((t) => CAT_PREFIX + t.id);
     catIds.forEach((id) => { rows[id] = ranked(pool.filter((m) => tileMatches(id.slice(CAT_PREFIX.length), m)), 12); });
-    const SEC_IDS = ['around'].concat(catIds, SECTIONS.slice(1));
+    const SEC_IDS = orderRows(catIds);
     const setFocus = (next) => { if (props.onFocus) props.onFocus(next); };
     const chooseTile = (id) => setFocus(tile === id ? null : { kind: 'tile', id: id });
     const chooseRow = (id) => setFocus(sec === id ? null : { kind: 'sec', id: id });
@@ -1929,7 +1944,7 @@
   }
 
   window.MapV2Explore = {
-    ROW_CAP, SETTLE_MS, GROUPS, GROUP_OF, PILLS, INTENTS, TILES, groupOf, pillMatches, intentOf, intentMatches, matchesFilter, tileOf, tileMatches, tileFor, catTile, tileCounts, rank, useNarrow, indexSources, cardFor, Pills, Categories, Intents, Explore, SECTIONS,
+    ROW_CAP, SETTLE_MS, GROUPS, GROUP_OF, PILLS, INTENTS, TILES, groupOf, pillMatches, intentOf, intentMatches, matchesFilter, tileOf, tileMatches, tileFor, catTile, tileCounts, PANEL_ORDER, orderRows, rank, useNarrow, indexSources, cardFor, Pills, Categories, Intents, Explore, SECTIONS,
     peekOrder, nearestIndex, PinCarousel, PeekExplore,
     placeWhereLine, eventDateLine, cardMetaLine, looksStreet,
     lastView: () => lastView,
