@@ -165,11 +165,14 @@
       }
     }
     const town = townHold.current.town;
+    // A Contributor chosen in the Explore list (first tap): only their own places and events stay lit. They are never pins themselves.
+    const contribFocus = focus && focus.kind === 'contrib' ? focus.id : '';
     const focusTest = useMemo(() => {
+      if (contribFocus) return (m) => m.ownerId === contribFocus;
       if (tileRec && !tileRec.ideas && X.tileMatches) return (m) => X.tileMatches(tile, m);
       if (secKey) { const set = new Set(secKey.split('|')); return (m) => set.has(m.id); }
       return null;
-    }, [X, tile, tileRec, secKey]);
+    }, [X, tile, tileRec, secKey, contribFocus]);
     const pinFilter = useMemo(() => {
       if (!focusTest && !group) return null;
       const near = window.MapV2Nearby;
@@ -235,8 +238,8 @@
     const markers = [
       // A finished event is history, not a place to turn up: it leaves the map
       // (it stays on its organiser's profile and dashboard, under "Past events").
-      ...events.filter((e) => !window.DATA.isPastEvent(e, now)).filter(matches).map((e) => ({ id: e.id, type: 'event', title: e.title, category: e.category, lat: e.lat, lng: e.lng, mapX: e.mapX, mapY: e.mapY, isLive: e.isLive, isBusy: e.isBusy, broadcast: e.broadcast, coverPhoto: e.coverPhoto, startsAt: e.startsAt, endsAt: e.endsAt, createdAt: e.createdAt, location: e.location, address: e.address, ownerName: ownerName(e.organizerId, e.organizerName) })),
-      ...places.filter(matches).map((p) => ({ id: p.id, type: 'place', title: p.name, category: p.category, lat: p.lat, lng: p.lng, mapX: p.mapX, mapY: p.mapY, broadcast: p.broadcast, coverPhoto: p.coverPhoto, openHours: p.openHours, createdAt: p.createdAt, location: p.location, address: p.address, ownerName: ownerName(p.organizerId, p.organizerName) })),
+      ...events.filter((e) => !window.DATA.isPastEvent(e, now)).filter(matches).map((e) => ({ id: e.id, type: 'event', title: e.title, category: e.category, lat: e.lat, lng: e.lng, mapX: e.mapX, mapY: e.mapY, isLive: e.isLive, isBusy: e.isBusy, broadcast: e.broadcast, coverPhoto: e.coverPhoto, startsAt: e.startsAt, endsAt: e.endsAt, createdAt: e.createdAt, location: e.location, address: e.address, ownerId: e.organizerId || null, ownerName: ownerName(e.organizerId, e.organizerName) })),
+      ...places.filter(matches).map((p) => ({ id: p.id, type: 'place', title: p.name, category: p.category, lat: p.lat, lng: p.lng, mapX: p.mapX, mapY: p.mapY, broadcast: p.broadcast, coverPhoto: p.coverPhoto, openHours: p.openHours, createdAt: p.createdAt, location: p.location, address: p.address, ownerId: p.organizerId || null, ownerName: ownerName(p.organizerId, p.organizerName) })),
       ...(showIdeas ? ideas.filter((i) => i.status === 'voting' && (i.lat != null || i.mapX != null)).map((i) => ({ id: i.id, type: 'idea', title: i.title, category: i.category, lat: i.lat, lng: i.lng, mapX: i.mapX, mapY: i.mapY, createdAt: i.createdAt })) : []),
     ];
     // What decides which pin keeps its name label when two collide, and who heads a "+N" group:
@@ -246,6 +249,13 @@
     const rowMarkers = markers.filter((m) => m.type !== 'idea');
     const byId = new Map(rowMarkers.map((m) => [m.id, m]));
     const sources = useMemo(() => ({ events, places, contributors }), [events, places, contributors]);
+    // The chosen Contributor's first pin comes to the middle (the zoom stays); with no pin on the map nothing moves.
+    useEffect(() => {
+      if (!contribFocus) return;
+      const mine = rowMarkers.find((m) => m.ownerId === contribFocus);
+      const api = mapApi.current;
+      if (mine && api && api.focusLifted) api.focusLifted(undefined, mine.id);
+    }, [contribFocus]);   // eslint-disable-line react-hooks/exhaustive-deps
 
     // ── the levels ──
     const camera = () => (mapApi.current && mapApi.current.camera ? mapApi.current.camera() : null);
@@ -484,6 +494,10 @@
           return { label: cat.word, colour: g ? 'var(--grp-' + g + ')' : 'var(--accent)' };
         }
         return { label: (XS.panel && XS.panel[focus.id]) || focus.id, colour: 'var(--accent)' };
+      }
+      if (contribFocus) {
+        const who = contributors.find((c) => c.id === contribFocus);
+        return { label: (who && who.name) || '', colour: 'var(--accent)' };
       }
       if (group) return { label: (XS.groups && XS.groups[group]) || group, colour: 'var(--grp-' + group + ')' };
       return null;

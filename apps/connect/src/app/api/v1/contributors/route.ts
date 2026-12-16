@@ -14,6 +14,7 @@
  *
  * Response envelope:
  *   { data: Contributor[], meta: { count, limit, offset } }
+ *   Each row carries `followers`: the public bucket (0 below 100, otherwise rounded down to 100, 250, 500, 1000, ...).
  *
  * RLS on `profiles` already permits public SELECT; this endpoint is
  * intentionally unauthenticated. Rate-limited by IP to prevent abuse.
@@ -108,9 +109,20 @@ export async function GET(request: Request) {
     );
   }
 
+  // The public follower number is a bucket (0 under 100, then 100, 250, 500, ...): the `follows` table is readable only by
+  // the person who follows, so each row asks the same function the detail route uses. A failed read leaves that row at 0,
+  // which the app shows as nothing, never as a low number.
+  const rows = (data ?? []) as unknown as { id: string }[];
+  const followers = await Promise.all(
+    rows.map(async (r) => {
+      const res = await supabase.rpc("follower_count_public", { p_followee: r.id });
+      return res.error ? 0 : Number(res.data ?? 0) || 0;
+    }),
+  );
+
   return NextResponse.json(
     {
-      data: data ?? [],
+      data: rows.map((r, i) => ({ ...r, followers: followers[i] })),
       meta: {
         count: count ?? 0,
         limit,

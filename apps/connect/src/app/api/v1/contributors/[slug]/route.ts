@@ -2,12 +2,12 @@
  * GET /api/v1/contributors/[slug]
  * ----------------------------------------------------------------
  * Full public view of a single approved Contributor by vanity slug.
- * Returns profile + upcoming events (created or co-hosted) + owned places + live notes + counts, shaped
+ * Returns profile + upcoming events (created or co-hosted) + owned places + the services their places list + live notes + counts, shaped
  * for ecosystem consumers (Citizens Central) without forcing a
  * second round-trip.
  *
  * Response envelope:
- *   { data: { profile, upcoming_events, past_events, places, moments,
+ *   { data: { profile, upcoming_events, past_events, places, services (names), moments,
  *             counts: { followers, events_total, places_total } },
  *   `counts.followers` is a bucket: 0 below 100, otherwise rounded down to 100, 250, 500, 1000, ...
  *     meta: { generated_at } }
@@ -28,6 +28,9 @@ const EVENTS_CAP = 100;
 const PLACES_CAP = 100;
 /** The database allows at most 5 live notes per Contributor (trigger moments_cap). */
 const MOMENTS_CAP = 5;
+/** Rows read, and distinct services returned, from specialised_services. */
+const SERVICES_READ_CAP = 200;
+const SERVICES_CAP = 24;
 
 export async function GET(
   request: Request,
@@ -102,7 +105,7 @@ export async function GET(
   // P2-09: the events they created PLUS the ones they co-host (an accepted invitation), in the same lists.
   const hostFilter = createdByOrIn(profileRow.id, await acceptedCohostEventIds(supabase, profileRow.id));
 
-  const [upcomingRes, pastRes, placesRes, followersRes, momentsRes] = await Promise.all([
+  const [upcomingRes, pastRes, placesRes, followersRes, momentsRes, servicesRes] = await Promise.all([
     supabase
       .from("events")
       .select("id,title,date,end_time,location,category,image_url,visibility,status")
@@ -141,6 +144,8 @@ export async function GET(
       .gt("expires_at", now)
       .order("created_at", { ascending: false })
       .limit(MOMENTS_CAP),
+    // The services their places list (specialised_services is public to read, one row per place and service).
+    supabase.from("specialised_services").select("service").eq("contributor_id", profileRow.id).order("service", { ascending: true }).limit(SERVICES_READ_CAP),
   ]);
 
   return NextResponse.json(
@@ -150,6 +155,8 @@ export async function GET(
         upcoming_events: upcomingRes.data ?? [],
         past_events: pastRes.data ?? [],
         places: placesRes.data ?? [],
+        // A failed read of the services shows none; the same service listed by two places is one chip.
+        services: servicesRes.error ? [] : distinctServices(servicesRes.data),
         // A failed read of the notes never fails the profile: it just has none to show.
         moments: momentsRes.error ? [] : (momentsRes.data ?? []),
         counts: {
@@ -167,4 +174,19 @@ export async function GET(
       },
     },
   );
+}
+
+/** The service names, each once (ignoring case), A to Z, at most SERVICES_CAP. */
+function distinctServices(rows: { service: string | null }[] | null): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const r of rows ?? []) {
+    const name = typeof r.service === "string" ? r.service.trim() : "";
+    const key = name.toLowerCase();
+    if (!name || seen.has(key)) continue;
+    seen.add(key);
+    out.push(name);
+    if (out.length >= SERVICES_CAP) break;
+  }
+  return out;
 }
