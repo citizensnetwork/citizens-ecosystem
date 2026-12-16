@@ -398,17 +398,18 @@
     return /online|zoom|livestream|live stream|meet\.google|teams\.microsoft/i.test(bits.filter(Boolean).join(' '));
   }
 
-  /** Gold-outline Details pill on the peek card: a second tap raises (founder mockup, 2026-12-08). */
-  function DetailsCue(props) {
+  /** Gold-ring Details button on the chosen card, the same box as the category glyph beside the distance: the card is the button, this says what the next tap does. */
+  function DetailsCue() {
     const Icon = window.Icon;
-    const label = (props && props.label) || '';
     return h('span', { 'data-mv2': 'xcard-cue', 'aria-hidden': 'true' },
-      label || (Icon ? h(Icon, { name: 'ArrowUpRight', size: 16 }) : null));
+      Icon ? h(Icon, { name: 'ArrowUpRight', size: 16 }) : null);
   }
 
   /**
-   * Shared preview card (Explore rows + pin carousel). Title, then category, then a gold pin/calendar with
-   * building·street·suburb or the event date (no "Place"/"Event" wording). Foot: organiser left, distance right.
+   * The one preview card (Explore rows, Where-to, Near-and-now and the pin carousel all draw this). Top row: category
+   * glyph, distance in the middle, the Details button on the chosen card. A cover photo, when the listing has one, is the
+   * whole card's backdrop and fades out behind the text block on the lowest edge: title, category, a gold pin/calendar
+   * with building·street·suburb or the event date, and the organiser ("by …").
    */
   function XCard(props) {
     const m = props.m;
@@ -440,20 +441,20 @@
       'data-kind': kind || undefined,
       'data-cat': group || undefined,
       'data-selected': props.selected ? '' : undefined,
+      'data-has-img': cover ? '' : undefined,
       'aria-current': props.selected ? 'true' : undefined,
       // the card's pin colour (map.jsx fills the pin with the same category hex; ideas are gold), for the chosen look
       style: cat && cat.hex ? { '--card-pin': cat.hex } : undefined,
       onClick: () => props.onOpen && props.onOpen(m.id, m.type),
     },
-      h('span', { 'data-mv2': 'xcard-img', 'data-empty': cover ? undefined : '' },
-        cover ? h('img', { src: cover, alt: '' }) : (Icon ? h(Icon, { name: glyph, size: 16 }) : null),
-        m.isLive ? h('span', { 'data-mv2': 'xcard-live' }, h('i', { 'aria-hidden': 'true' }), 'Live') : null,
-        props.selected && props.detailsCue
-          ? h(DetailsCue, { label: props.cueShort || props.cueLabel || '' })
-          : null,
-        props.selected && props.badge ? h('span', { 'data-mv2': 'xcard-badge' }, props.badge) : null,
+      cover ? h('span', { 'data-mv2': 'xcard-img', 'aria-hidden': 'true' }, h('img', { src: cover, alt: '' })) : null,
+      h('span', { 'data-mv2': 'xcard-head' },
+        Icon ? h('span', { 'data-mv2': 'xcard-glyph', 'aria-hidden': 'true' }, h(Icon, { name: glyph, size: 16 })) : null,
+        dist ? h('small', { 'data-mv2': 'xcard-dist' }, dist) : null,
+        props.selected && props.detailsCue ? h(DetailsCue) : null,
         props.selected && props.detailsCue && props.cueLabel
           ? h('span', { 'data-mv2': 'sr' }, props.cueLabel) : null),
+      m.isLive ? h('span', { 'data-mv2': 'xcard-live' }, h('i', { 'aria-hidden': 'true' }), 'Live') : null,
       h('span', { 'data-mv2': 'xcard-body' },
         h('span', { 'data-mv2': 'xcard-top' },
           h('b', null, m.title || ''),
@@ -462,9 +463,7 @@
           meta.text ? h('span', { 'data-mv2': 'xcard-meta' },
             Icon && meta.icon ? h(Icon, { name: meta.icon, size: 12 }) : null,
             h('span', null, meta.text)) : null),
-        h('span', { 'data-mv2': 'xcard-foot' },
-          ownerLine ? h('small', { 'data-mv2': 'xcard-by' }, ownerLine) : h('span'),
-          dist ? h('small', { 'data-mv2': 'xcard-dist' }, dist) : null)));
+        ownerLine ? h('small', { 'data-mv2': 'xcard-by' }, ownerLine) : null));
   }
 
   function XRow(props) {
@@ -1028,7 +1027,8 @@
     const cards = (id, list) => h(XRow, { id: id, list: list, selectedId: props.selectedId }, list.map((r) => h(XCard, {
       key: id + ':' + r.m.id, m: r.m, meters: r.meters, rec: byKey.get(r.m.type + ':' + r.m.id),
       groupWords: str.groups, distWords: cardDist,
-      selected: props.selectedId === r.m.id, badge: str.selectedBadge,
+      selected: props.selectedId === r.m.id,
+      detailsCue: true, cueLabel: (str.peek && (str.peek.detailsCue || str.peek.detailsBadge)) || '',
       onOpen: openCard(id),
     })));
     const kindOf = current ? pool.find((m) => tileMatches(current.id, m)) : null;
@@ -1669,7 +1669,6 @@
             groupWords: str.groups, distWords: props.distWords || {},
             peek: true, selected: i === index,
             detailsCue: !raised, cueLabel: P.detailsCue || P.detailsBadge || '',
-            cueShort: P.detailsShort || '',
             onOpen: tap,
           }))),
           n > 1 ? iconBtn({ 'data-mv2': 'xarrow', 'data-dir': 'next', 'aria-label': P.next, onClick: () => step(1) }, 'ChevronRight') : null),
@@ -1743,6 +1742,7 @@
       key: 'nest:' + id + ':' + r.m.id, m: r.m, meters: r.meters, rec: byKey.get(r.m.type + ':' + r.m.id),
       groupWords: str.groups, distWords: distWords,
       selected: props.selectedId === r.m.id,
+      detailsCue: true, cueLabel: (str.peek && (str.peek.detailsCue || str.peek.detailsBadge)) || '',
       onOpen: (cid, ctype) => props.onOpen && props.onOpen(cid, ctype),
     })));
     const tab = (id, word, icon, on, onClick, extra) => h('button', Object.assign({

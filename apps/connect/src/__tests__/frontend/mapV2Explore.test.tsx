@@ -274,6 +274,30 @@ describe("Explore panel (founder, 2026-11-17: rest, strip, focus, open)", () => 
     expect(screen.queryByRole("tab")).toBeNull();
   });
 
+  it("a card's cover photo is the whole card's backdrop (never a band), its top row holds glyph and distance, and an unsafe URL draws nothing", () => {
+    const withCover = [
+      mk("two", 3, { title: "Second café", category: "hospitality-cafes", type: "place", ownerName: "Anchor Community Church", coverPhoto: "https://img.test/two.jpg" } as Partial<Marker>),
+      mk("four", 4, { title: "Fourth café", category: "hospitality-cafes", type: "place", coverPhoto: "javascript:alert(1)" } as Partial<Marker>),
+    ];
+    render(React.createElement(Harness, { markers: withCover, selectedId: "two" }));
+    fireEvent.click(screen.getByRole("button", { name: P().open }));
+    fireEvent.click(screen.getByRole("button", { name: "Coffee" }));
+    const withPhoto = document.querySelector("[data-row='tile'] [data-explore-id='two']")!;
+    expect(withPhoto.hasAttribute("data-has-img")).toBe(true);
+    const layer = withPhoto.querySelector(":scope > [data-mv2='xcard-img']")!;
+    expect(layer.querySelector("img")!.getAttribute("src")).toBe("https://img.test/two.jpg");
+    const head = withPhoto.querySelector(":scope > [data-mv2='xcard-head']")!;
+    expect(head.querySelector("[data-mv2='xcard-glyph'] svg")).toBeTruthy();
+    expect(head.querySelector("[data-mv2='xcard-dist']")).toBeTruthy();
+    expect(head.querySelector("[data-mv2='xcard-cue']")).toBeTruthy();
+    // the text block is the card's last child, so it sits on the lowest edge
+    expect(withPhoto.lastElementChild!.getAttribute("data-mv2")).toBe("xcard-body");
+    const without = document.querySelector("[data-row='tile'] [data-explore-id='four']")!;
+    expect(without.hasAttribute("data-has-img")).toBe(false);
+    expect(without.querySelector("[data-mv2='xcard-img']")).toBeNull();
+    expect(without.querySelector("[data-mv2='xcard-cue']")).toBeNull();
+  });
+
   it("the handle opens every row; Explore more calls onSeeAll; a card there takes its row over and reports the listing", () => {
     const onSeeAll = vi.fn();
     const onOpen = vi.fn();
@@ -285,7 +309,10 @@ describe("Explore panel (founder, 2026-11-17: rest, strip, focus, open)", () => 
     expect(onSeeAll).toHaveBeenCalled();
     const sel = document.querySelector("[data-row='more'] [data-explore-id='two']")!;
     expect(sel.hasAttribute("data-selected")).toBe(true);
-    expect(sel.querySelector("[data-mv2='xcard-badge']")!.textContent).toBe(S.explore.selectedBadge);
+    // the chosen card carries the same Details button as a pin's card, and no "Tap again" words over its title
+    expect(sel.querySelector("[data-mv2='xcard-cue']")).toBeTruthy();
+    expect(sel.querySelector("[data-mv2='xcard-badge']")).toBeNull();
+    expect(sel.textContent).not.toContain(S.explore.selectedBadge);
     fireEvent.click(sel);
     // the third argument is where the cards measured from, so the sheet's distance says what the card said
     expect(onOpen).toHaveBeenCalledWith("two", "place", { centre: ORIGIN, user: null });
@@ -552,14 +579,14 @@ describe("the stylesheet and the wiring", () => {
   it("registers both modules after the sheet and before the home screen, in the page and in the build", () => {
     const html = read("src/frontend/index.html");
     const build = read("scripts/build-frontend.js");
-    for (const [f, v] of [["map-v2-explore.jsx", "20261213b"], ["map-v2-nav.jsx", "20261026c"]]) {
+    for (const [f, v] of [["map-v2-explore.jsx", "20261216a"], ["map-v2-nav.jsx", "20261026c"]]) {
       expect(html).toContain(`src="app/${f}?v=${v}"`);
       expect(html.indexOf("app/map-v2-sheet.jsx")).toBeLessThan(html.indexOf("app/" + f));
       expect(html.indexOf("app/" + f)).toBeLessThan(html.indexOf("app/home.jsx"));
       expect(build.indexOf("'map-v2-sheet.jsx'")).toBeLessThan(build.indexOf(`'${f}'`));
       expect(build.indexOf(`'${f}'`)).toBeLessThan(build.indexOf("'home.jsx'"));
     }
-    expect(read("src/frontend/app/map-v2-lib.jsx")).toContain("/assets/map-v2.css?v=20261213b");
+    expect(read("src/frontend/app/map-v2-lib.jsx")).toContain("/assets/map-v2.css?v=20261216a");
     const sheetCss = read("src/frontend/assets/map-v2.css");
     expect(sheetCss).toMatch(/\[data-mv2='explore'\] \{[\s\S]*?touch-action: none;/);
     // Where-to category tiles swipe sideways in focus and in the open preview (founder, 2026-11-23)

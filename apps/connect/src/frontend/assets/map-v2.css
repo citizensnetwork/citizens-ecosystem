@@ -118,7 +118,7 @@
   --pin-badge: 14px;             /* category glyph badge on a logo pin */
   --pin-tail: 8px;
   --sheet-radius: var(--radius-lg);
-  --sheet-peek-h: calc(88px + env(safe-area-inset-bottom, 0px));
+  --sheet-peek-h: calc(88px + var(--safe-bottom));
   --sheet-half-h: 40dvh;            /* founder, 2026-10-30: was 46dvh; a little lower, so more of the map shows */
   --sheet-full-h: calc(90dvh - env(safe-area-inset-top, 0px));
   --sheet-panel-w: 380px;
@@ -173,7 +173,7 @@
   --accent-soft: rgba(242, 189, 34, 0.26);  /* the selected nav item's soft gold highlight */
   --select-w: 3px;                          /* the gold ring of the nav button and a selected Explore card */
   --nav-btn: 56px;                          /* the folded nav: one round button */
-  --nav-zone: calc(var(--nav-btn) + var(--space-3) * 2 + env(safe-area-inset-bottom, 0px));
+  --nav-zone: calc(var(--nav-btn) + var(--space-3) * 2 + var(--safe-bottom));
   --explore-card-w: 280px;                  /* the Discover page's large cards */
   /* founder, 2026-10-30: more map. The home panel's cards, its buttons and the map's own buttons are a little smaller
      than the Discover page's (which the founder keeps as it is). The tap targets stay at least 36 px. */
@@ -186,7 +186,11 @@
   --ctrl-btn: 36px;                         /* the map's own zoom and locate buttons */
   --crown: 52px;                            /* the home button: a glass circle on a 1px gold ring */
   --xp-strip: 152px;                        /* handle + Where Christians… lead + tiles (founder, 2026-11-22) */
-  --xp-focus: 268px;                        /* tabs + square preview cards (no empty foot) */
+  --safe-bottom: env(safe-area-inset-bottom, 0px); /* the home-indicator inset; one name so a test can stand in for a notched phone */
+  --edge-hair: 2px;                         /* the hairline of air between a foot card and the screen edge (never clipped, never flush) */
+  --xcard-ico: 24px;                        /* a preview card's top row: the category glyph and the Details button share this box */
+  --xp-focus-head: 124px;                   /* Where to… panel: grab area + back/close bar + tabs, above the cards */
+  --xp-focus: calc(var(--xp-focus-head) + var(--space-1) + var(--pp-square) + var(--edge-hair)); /* head + the whole square card + hairline */
   --xp-focus-details: 420px;                /* the same, with a Where to… card's quick details under the row */
   --xp-card-w: 168px;                       /* unified with map-icon square preview */
   --xp-card-img: 96px;                      /* upper band inside the square (title sits over the lower edge) */
@@ -213,7 +217,7 @@
   --pp-hours-h: 32px;                       /* opening-hours peek under the card (only when present) */
   --pp-arrow-fade: 48px;                    /* sideways nav: tapered fade width (no bordered pill) */
   /* Hug the square cards flush to the screen foot (founder mockup, 2026-12-13): handle + square + tiny pad. */
-  --pp-peek: calc(var(--hit) + var(--pp-square) + env(safe-area-inset-bottom, 0px));
+  --pp-peek: calc(var(--hit) + var(--space-1) + var(--pp-square) + var(--edge-hair) + var(--safe-bottom));
   --xp-sheet: transparent;                  /* Explore: map is the panel (feathered blur, no filled sheet) */
   --map-feather-blur: 20px;                 /* map softens under Explore / lowered peek content */
   --xp-strip-w: 90%;                        /* desktop Where-to span while pull-up is not open */
@@ -920,7 +924,7 @@
   box-sizing: border-box;
   overflow-y: hidden;
   overscroll-behavior: contain;
-  padding: 0 var(--space-4) calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
+  padding: 0 var(--space-4) calc(var(--space-6) + var(--safe-bottom));
 }
 [data-mv2='sheet'][data-snap='full'] [data-mv2='scroller'],
 [data-mv2='sheet'][data-wide] [data-mv2='scroller'] {
@@ -1512,7 +1516,7 @@
   line-height: var(--lh-1);
 }
 [data-mv2='viewer-caption'] {
-  bottom: calc(var(--space-4) + env(safe-area-inset-bottom, 0px));
+  bottom: calc(var(--space-4) + var(--safe-bottom));
   left: 50%;
   transform: translateX(-50%);
   max-width: calc(100% - var(--space-8));
@@ -1601,7 +1605,7 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  padding: max(var(--space-3), env(safe-area-inset-top, 0px)) var(--space-3) max(var(--space-3), env(safe-area-inset-bottom, 0px));
+  padding: max(var(--space-3), env(safe-area-inset-top, 0px)) var(--space-3) max(var(--space-3), var(--safe-bottom));
   background: color-mix(in srgb, var(--scrim) 72%, transparent);
   -webkit-backdrop-filter: blur(var(--scrim-blur));
   backdrop-filter: blur(var(--scrim-blur));
@@ -1676,7 +1680,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y pinch-zoom;
-  padding: var(--space-4) var(--space-4) calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
+  padding: var(--space-4) var(--space-4) calc(var(--space-6) + var(--safe-bottom));
 }
 [data-mv2='news-img'] {
   width: 100%;
@@ -2340,7 +2344,7 @@ a[data-mv2='card2'],
   overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y;
-  padding: 0 var(--space-4) calc(var(--space-5) + env(safe-area-inset-bottom, 0px));
+  padding: 0 var(--space-4) calc(var(--space-5) + var(--safe-bottom));
 }
 [data-mv2='online-group'] {
   margin: var(--space-4) 0 var(--space-2);
@@ -3177,7 +3181,7 @@ button[data-mv2='quiet-main'] {
   position: fixed;
   left: 0;
   right: 0;
-  bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px));
+  bottom: calc(var(--space-3) + var(--safe-bottom));
   z-index: calc(var(--z-controls) + 1);
   display: flex;
   justify-content: center;
@@ -3740,12 +3744,12 @@ button[data-mv2='quiet-main'] {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: env(safe-area-inset-bottom, 0px);
+  bottom: var(--safe-bottom);
   z-index: var(--z-xp-layer);
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  height: calc(100% - var(--xp-dock-h) - env(safe-area-inset-bottom, 0px));
+  height: calc(100% - var(--xp-dock-h) - var(--safe-bottom));
   margin: 0;
   padding: 0;
   border: 0;
@@ -4175,6 +4179,7 @@ button[data-mv2='quiet-main'] {
 /* A focus row brings the chosen card to the middle (founder, 2026-11-25), so every card, the first and last too,
    can sit there: half a row of room at each end, and cards snap by their middles. */
 [data-mv2='xfocus'] [data-mv2='xrow'] {
+  padding-bottom: var(--edge-hair);
   padding-inline: calc(50% - var(--pp-square) / 2);
   scroll-padding-inline: calc(50% - var(--pp-square) / 2);
 }
@@ -4193,54 +4198,103 @@ button[data-mv2='quiet-main'] {
     linear-gradient(160deg, color-mix(in srgb, var(--card-pin, var(--accent)) 28%, transparent) 0%, transparent 60%),
     color-mix(in srgb, var(--card-pin, var(--accent)) 22%, var(--glass-card));
 }
-/* Image stays inside the square: starts above the title band, never outside the card. */
+/* The cover photo is the whole card's backdrop (founder, 2026-12-16): it fills the square, shows above the title and fades
+   out behind the text block, which sits on the card's lowest edge. Only a listing with a photo draws this layer. */
 [data-mv2='xcard-img'] {
   position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
+  inset: 0;
   z-index: 0;
-  display: flex;
-  align-items: flex-start;
-  justify-content: flex-start;
-  height: 58%;
-  min-height: 0;
-  padding: var(--space-2);
-  border-radius: var(--radius-inner) var(--radius-inner) 0 0;
+  border-radius: var(--radius-card);
   overflow: hidden;
-  background: transparent;
-  color: var(--text-2);
   pointer-events: none;
 }
 [data-mv2='xcard-img'] img {
-  position: absolute;
-  inset: 0;
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  display: block;
-  padding: 0;
+  -webkit-mask-image: linear-gradient(180deg, black 0%, black 22%, transparent 62%);
+  mask-image: linear-gradient(180deg, black 0%, black 22%, transparent 62%);
 }
-/* No cover: category glyph top-left, small, corner-fit (not centred, no plate). */
-[data-mv2='xcard-img'][data-empty],
-[data-mv2='xcard-img']:not(:has(img)) {
-  background: transparent;
-  padding: var(--space-2);
+/* Top row: the category glyph (left), the distance (middle), the Details button (right). The glyph and the button share
+   one box (--xcard-ico); the middle column is the rest, so the distance is centred whether or not the button shows. */
+[data-mv2='xcard-head'] {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  right: var(--space-2);
+  z-index: var(--z-sticky);
+  display: grid;
+  grid-template-columns: var(--xcard-ico) minmax(0, 1fr) var(--xcard-ico);
+  align-items: center;
+  column-gap: var(--space-2);
+  min-height: var(--xcard-ico);
+  pointer-events: none;
 }
-[data-mv2='xcard-img'][data-empty] svg,
-[data-mv2='xcard-img'][data-empty] .inline-icon,
-[data-mv2='xcard-img']:not(:has(img)) svg,
-[data-mv2='xcard-img']:not(:has(img)) .inline-icon {
-  width: var(--icon-sm);
-  height: var(--icon-sm);
-  opacity: 0.72;
+[data-mv2='xcard-glyph'] {
+  grid-column: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--xcard-ico);
+  height: var(--xcard-ico);
   color: var(--card-pin, var(--text-2));
 }
-[data-mv2='xcard-live'],
-[data-mv2='xcard-badge'] {
+[data-mv2='xcard-glyph'] svg,
+[data-mv2='xcard-glyph'] .inline-icon {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+}
+[data-mv2='xcard-dist'] {
+  grid-column: 2;
+  justify-self: center;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text-2);
+  font-family: var(--font-body);
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  font-weight: var(--fw-semibold);
+}
+/* A photo sits behind the row: give its three parts a quiet glass plate so they stay readable on any picture. */
+[data-mv2='xcard'][data-has-img] [data-mv2='xcard-glyph'] {
+  border-radius: var(--radius-full);
+  background: var(--glass-bg);
+}
+[data-mv2='xcard'][data-has-img] [data-mv2='xcard-dist'] {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--glass-bg);
+  color: var(--text-1);
+}
+/* Details button: the same box as the glyph, a gold ring and an arrow. The card is the button; this only says what the
+   next tap does, so it takes no pointer. */
+[data-mv2='xcard-cue'] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  grid-column: 3;
+  width: var(--xcard-ico);
+  height: var(--xcard-ico);
+  padding: 0;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--theme-base) 45%, transparent);
+  color: var(--accent-ink);
+  pointer-events: none;
+}
+[data-mv2='xcard-cue'] svg {
+  display: block;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+}
+[data-mv2='xcard-live'] {
   position: absolute;
-  top: var(--space-1);
-  left: var(--space-1);
+  top: calc(var(--space-2) + var(--xcard-ico) + var(--space-1));
+  left: var(--space-2);
+  z-index: var(--z-sticky);
   display: flex;
   align-items: center;
   gap: var(--space-1);
@@ -4251,40 +4305,6 @@ button[data-mv2='quiet-main'] {
   font-size: var(--fs-1);
   line-height: var(--lh-1);
   font-weight: var(--fw-semibold);
-}
-[data-mv2='xcard-badge'] {
-  top: auto;
-  bottom: var(--space-1);
-}
-/* Details cue: gold-outline pill on the selected peek card (second tap raises). */
-[data-mv2='xcard-cue'] {
-  position: absolute;
-  top: var(--space-2);
-  right: var(--space-2);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: var(--space-6);
-  min-height: calc(var(--space-5) + var(--space-1));
-  padding: 0 var(--space-3);
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-full);
-  background: color-mix(in srgb, var(--theme-base) 35%, transparent);
-  color: var(--accent-ink);
-  font-family: var(--font-body);
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  font-weight: var(--fw-semibold);
-  box-shadow: none;
-  pointer-events: none;
-  white-space: nowrap;
-}
-[data-mv2='pinpeek']:not([data-raised]) [data-mv2='xcard'][data-selected] [data-mv2='xcard-cue'] {
-  top: var(--space-3);
-  right: var(--space-3);
-}
-[data-mv2='xcard-cue-icon'] {
-  display: block;
 }
 [data-mv2='xcard-live'] i {
   width: var(--space-2);
@@ -4306,6 +4326,22 @@ button[data-mv2='quiet-main'] {
   background: transparent;
   font-family: var(--font-body);
 }
+/* Over a photo the text block keeps a cream / charcoal scrim that rises from the lowest edge, so every line reads. */
+[data-mv2='xcard'][data-has-img] [data-mv2='xcard-body']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    color-mix(in srgb, var(--theme-base) 78%, transparent) 34%,
+    color-mix(in srgb, var(--theme-base) 90%, transparent) 100%
+  );
+}
+/* The text lines are positioned so they paint above the scrim (which comes first in the body). */
+[data-mv2='xcard-body'] > * {
+  position: relative;
+}
 [data-mv2='xcard-top'] {
   display: flex;
   flex-direction: column;
@@ -4314,9 +4350,6 @@ button[data-mv2='quiet-main'] {
 }
 [data-mv2='xcard'][data-kind='event'] {
   border-color: color-mix(in srgb, var(--cat-c, var(--xp-tile-line)) 35%, var(--xp-tile-line));
-}
-[data-mv2='xcard'][data-kind='event'] [data-mv2='xcard-img'] {
-  background: color-mix(in srgb, var(--cat-c, var(--surface-2)) 12%, var(--surface-2));
 }
 [data-mv2='xcard-body'] b {
   display: -webkit-box;
@@ -4423,32 +4456,11 @@ button[data-mv2='quiet-main'] {
   height: var(--icon-sm);
   color: var(--accent);
 }
-[data-mv2='xcard-foot'] {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2);
-  min-width: 0;
-  margin-top: auto;
-  padding-top: var(--space-1);
-}
-[data-mv2='xcard-foot'] > :first-child {
-  min-width: 0;
-  flex: 1 1 auto;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-[data-mv2='xcard-dist'] {
-  flex: none;
-  color: var(--xp-muted);
-  font-weight: var(--fw-semibold);
-}
 /* The crown: a glass circle on a gold ring, riding just above the panel (or the foot of the screen at rest). */
 [data-mv2='explore-crown'] {
   position: absolute;
   left: 50%;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--space-4));
+  bottom: calc(var(--safe-bottom) + var(--space-4));
   z-index: var(--z-xp-crown);
   display: flex;
   align-items: center;
@@ -4476,7 +4488,7 @@ button[data-mv2='quiet-main'] {
 [data-mv2='explore-dock'] {
   position: absolute;
   left: 50%;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--space-4));
+  bottom: calc(var(--safe-bottom) + var(--space-4));
   z-index: var(--z-xp-crown);
   display: flex;
   align-items: center;
@@ -4510,7 +4522,7 @@ button[data-mv2='quiet-main'] {
     --nudge-shadow: drop-shadow(0 1px 1px rgba(10, 9, 8, 0.28));
   }
   [data-mv2='explore-dock'] {
-    bottom: calc(env(safe-area-inset-bottom, 0px) + var(--space-1));
+    bottom: calc(var(--safe-bottom) + var(--space-1));
     transition: transform var(--dur-slow) var(--ease-enter), opacity var(--dur-fast) linear;
   }
   [data-mv2='explore-dock'][data-ride] {
@@ -4531,7 +4543,7 @@ button[data-mv2='quiet-main'] {
     right: 0;
     bottom: 0;
     z-index: calc(var(--z-xp-crown) - 1);
-    height: calc(var(--xp-dock-h) / 2 + var(--space-3) + env(safe-area-inset-bottom, 0px));
+    height: calc(var(--xp-dock-h) / 2 + var(--space-3) + var(--safe-bottom));
     pointer-events: auto;
     touch-action: none;
     cursor: ns-resize;
@@ -4550,7 +4562,7 @@ button[data-mv2='quiet-main'] {
   [data-mv2='explore-nudge'] {
     position: absolute;
     left: 50%;
-    bottom: env(safe-area-inset-bottom, 0px);
+    bottom: var(--safe-bottom);
     z-index: var(--z-xp-crown);
     display: grid;
     place-items: center;
@@ -4572,7 +4584,7 @@ button[data-mv2='quiet-main'] {
   }
   /* Strip: pill at the “Where Christians…” title band; nav just above (equal --nudge-room gaps). */
   [data-mv2='home']:has([data-mv2='explore-host'][data-mode='strip']) [data-mv2='explore-nudge'] {
-    bottom: calc(env(safe-area-inset-bottom, 0px) + var(--space-2));
+    bottom: calc(var(--safe-bottom) + var(--space-2));
     transform: translate(-50%, calc(var(--xp-strip) * -1));
   }
   [data-mv2='home']:has([data-mv2='explore-host'][data-mode='strip']) [data-mv2='explore-dock'][data-ride] {
@@ -4586,7 +4598,7 @@ button[data-mv2='quiet-main'] {
   }
   [data-mv2='home']:has([data-mv2='explore-host'][data-mode='focus']) [data-mv2='explore-nudge'] {
     display: grid;
-    bottom: calc(env(safe-area-inset-bottom, 0px) + var(--space-2));
+    bottom: calc(var(--safe-bottom) + var(--space-2));
     /* ride with the focus panel top so the pill sits with the Where-to title band */
     transform: translate(-50%, calc(var(--xp-focus) * -1));
   }
@@ -5044,7 +5056,7 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 }
 /* Opening-hours strip under the card: grow the lowered peek only when that row exists. */
 [data-mv2='home']:has([data-mv2='pinpeek-hours']) {
-  --pp-peek: calc(var(--hit) + var(--pp-square) + var(--pp-hours-h) + env(safe-area-inset-bottom, 0px));
+  --pp-peek: calc(var(--hit) + var(--space-1) + var(--pp-square) + var(--pp-hours-h) + var(--edge-hair) + var(--safe-bottom));
 }
 [data-mv2='pinpeek'] {
   position: absolute;
@@ -5058,7 +5070,7 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   flex-direction: column;
   height: var(--pp-full);
   margin: 0;
-  padding: 0 0 env(safe-area-inset-bottom, 0px);
+  padding: 0 0 calc(var(--safe-bottom) + var(--edge-hair));
   /* Lowered: map stays visible; glass lives on the card. Raised keeps a soft sheet. */
   border: 0;
   border-radius: var(--radius-card) var(--radius-card) 0 0;
@@ -5138,7 +5150,7 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   display: none;
 }
 /* Lowered: content sits in the revealed top band of translateY(100% - peek).
-   Cards flush to the screen foot; foot nav is hidden so the carousel owns the bottom. */
+   The whole card sits a hairline (--edge-hair) above the screen foot; foot nav is hidden so the carousel owns the bottom. */
 [data-mv2='pinpeek']:not([data-raised]) {
   justify-content: flex-start;
   bottom: 0;
@@ -5331,10 +5343,6 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 }
 [data-mv2='xrow'][data-row='peek'] [data-mv2='xcard'] {
   scroll-snap-align: center;
-}
-[data-mv2='xrow'][data-row='peek'] [data-mv2='xcard-body'] b {
-  font-size: var(--fs-3);
-  line-height: var(--lh-3);
 }
 /* category colour ring (not gold) on the chosen preview card */
 [data-mv2='xrow'][data-row='peek'] [data-mv2='xcard'][data-selected] {
@@ -5790,7 +5798,7 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 /* the crown on the carousel's top edge (lowered); raised, the bar's Close does its job and the crown waits there hidden,
    so lowering the carousel never sends it gliding up from the foot */
 [data-mv2='home']:has([data-mv2='pinpeek']:not([hidden])) [data-mv2='explore-crown'] {
-  transform: translate(-50%, calc((var(--pp-peek) - env(safe-area-inset-bottom, 0px) - var(--space-4) - var(--crown) / 2) * -1));
+  transform: translate(-50%, calc((var(--pp-peek) - var(--safe-bottom) - var(--space-4) - var(--crown) / 2) * -1));
 }
 [data-mv2='home']:has([data-mv2='pinpeek'][data-raised]:not([hidden])) [data-mv2='explore-crown'] {
   visibility: hidden;
@@ -5821,10 +5829,10 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
     /* cards flush to screen foot; foot nav hidden while peek shows */
     --explore-h: var(--pp-peek);
   }
-  /* Phone: carousel flush to the screen bottom (safe-area only). */
+  /* Phone: the carousel's whole card sits a hairline above the screen foot (and above the home indicator). */
   [data-mv2='pinpeek']:not([data-raised]) {
     bottom: 0;
-    padding-bottom: env(safe-area-inset-bottom, 0px);
+    padding-bottom: calc(var(--safe-bottom) + var(--edge-hair));
   }
 }
 
@@ -6575,7 +6583,7 @@ main[data-mv2='xs-wrap'] {
 [data-mv2='xs-dialog-body'] {
   display: grid;
   gap: var(--space-3);
-  padding: 0 var(--space-5) calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
+  padding: 0 var(--space-5) calc(var(--space-6) + var(--safe-bottom));
 }
 [data-mv2='xs-dialog-body'] [data-mv2='xs-art'][data-role='preview']:not([data-empty]) {
   width: 100%;

@@ -342,7 +342,7 @@ for (const size of [{ name: "phone", width: 390, height: 844 }, { name: "desktop
       await climb();
       await page.locator("[data-mv2='pinpeek-bar']").getByRole("button", { name: "Back", exact: true }).click();
       await expect(peek(page)).not.toHaveAttribute("data-raised", "");
-      // lowered: cards flush to the screen foot; foot nav hidden so the carousel owns the bottom (founder, 2026-12-13)
+      // lowered: the whole card a hairline above the screen foot; foot nav hidden so the carousel owns the bottom (founder, 2026-12-16)
       const crown = size.name === "phone" ? page.locator(".cn-phone-crown-btn") : page.locator(".cn-rail-brand");
       if (size.name === "phone") {
         await expect(page.locator("[data-mv2='explore-dock']")).toBeHidden();
@@ -351,9 +351,9 @@ for (const size of [{ name: "phone", width: 390, height: 844 }, { name: "desktop
           const hours = page.locator("[data-mv2='pinpeek-hours']");
           const foot = (await hours.count()) ? (await hours.boundingBox())! : card;
           const vh = page.viewportSize()!.height;
-          // carousel owns the foot: last content within ~safe-area of the screen bottom
-          return card.y >= 0 && foot.y + foot.height <= vh + 4
-            && vh - (foot.y + foot.height) < 40;
+          // carousel owns the foot: its last content ends a hairline (--edge-hair, 2px) above the screen bottom, never clipped
+          const gap = vh - (foot.y + foot.height);
+          return card.y >= 0 && gap >= 1 && gap <= 4;
         }, { timeout: 5_000 }).toBe(true);
       }
       await crown.click();

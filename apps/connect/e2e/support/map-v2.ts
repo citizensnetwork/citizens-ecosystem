@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { expect, type Locator, type Page, type Route } from "@playwright/test";
 // One fixture generator for the measurement scripts and these specs (a plain .mjs;
 // `allowJs` lets the typecheck read it).
@@ -43,6 +45,23 @@ async function throughOwner(page: Page, ownerId: string, how: "click" | "tap") {
   if (how === "tap") await line.tap();
   else await line.click();
   await expect(line).toHaveCount(0, { timeout: 5_000 });
+}
+
+/**
+ * Test-only cover photo for preview cards. The URL sits on a host the CSP already allows for images and is answered by
+ * `routeCoverFixtures`, so nothing reaches the network and no fake image URL exists outside the e2e/dev harness.
+ */
+export const COVER_FIXTURE_URL = "https://xyiajtrvhlxaeplsiajj.supabase.co/storage/v1/object/public/e2e-fixtures/card-cover.svg";
+const COVER_FIXTURE_SVG = readFileSync(join(process.cwd(), "e2e/support/fixtures/card-cover.svg"), "utf8");
+
+/** A copy of `seed` where every row `pick` accepts (places and events) carries the fixture cover photo. */
+export function withCoverFixtures(seed: MapSeed, pick: (row: { id: string }, index: number) => boolean = (_r, i) => i % 2 === 0): MapSeed {
+  const mark = (rows: unknown[]) => (rows as { id: string; image_url?: string | null }[]).map((r, i) => (pick(r, i) ? { ...r, image_url: COVER_FIXTURE_URL } : r));
+  return { ...seed, places: mark(seed.places), events: mark(seed.events) };
+}
+/** Answer the fixture cover URL locally (call inside the `extra` hook of `mockMapNetwork`). */
+export async function routeCoverFixtures(page: Page) {
+  await page.route(COVER_FIXTURE_URL, (route: Route) => route.fulfill({ contentType: "image/svg+xml", body: COVER_FIXTURE_SVG }));
 }
 
 /**
@@ -143,7 +162,7 @@ export async function mapSettled(page: Page) {
       const explore = document.querySelector("[data-mv2='explore']");
       const cards = explore ? [...explore.querySelectorAll("[data-explore-id]")].map((e) => e.getAttribute("data-explore-id")).join(",") : "";
       // the row shows a distance on every card once it knows where the map is
-      if (explore && cards && !/\d\s?(km|m)\b/.test(explore.textContent ?? "")) return false;
+      if (explore && cards && !explore.querySelector("[data-mv2='xcard-dist']")) return false;
       // the panel's own height and the first card's width too: web fonts arriving late (a slow runner) resize the text, and with it the
       // panel and the open map above it, which moves the pins a moment after everything looked still
       const panel = Math.round(explore ? explore.getBoundingClientRect().height : 0);
