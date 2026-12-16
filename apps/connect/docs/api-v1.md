@@ -134,6 +134,13 @@ they created; a pending or declined invitation is never exposed.
     "past_events":     [ ... ],
     "places":          [ { "id": "…", "name": "…", "latitude": -25.…, ... } ],
     "moments":         [ { "id": "…", "body": "…", "image_url": null, "created_at": "…", "expires_at": "…" } ],
+    "social": {
+      "youtube": {
+        "title": "…", "handle": "@…", "url": "https://www.youtube.com/@…", "verified": false,
+        "items": [ { "id": "…", "kind": "live_upcoming", "title": "…", "url": "https://www.youtube.com/watch?v=…",
+                     "thumbnail": "https://i.ytimg.com/…", "published_at": "…", "starts_at": "…" } ]
+      }
+    },
     "counts": {
       "followers": 100,
       "events_total": 12,
@@ -147,6 +154,8 @@ they created; a pending or declined invitation is never exposed.
 404 when the slug does not resolve to an approved contributor.
 
 `counts.followers` is a **bucket**: `0` below 100, otherwise rounded down to 100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000 or 100000. The exact number is never public (migration 185). `moments` are the short notes the contributor posted that have **not yet ended** (they clear themselves after a day), newest first, at most 5; a failed read of them never fails the profile.
+
+`social.youtube` is the YouTube channel the contributor connected under **Connected accounts** (migration 209), or `null` when none is connected. `items` are read from the channel once a day by Connect's server (the API key never leaves Connect), at most 12: a stream that is `live_now` first, then `live_upcoming` streams soonest first (`starts_at` is set for both), then recent `video`s newest first. `thumbnail` is `null` or an `https://i.ytimg.com/` image. `verified` stays `false` until the owner signs in with the platform (a later phase). A failed read of them never fails the profile; `social.youtube` is then `null`.
 
 ### Fan-out caps
 

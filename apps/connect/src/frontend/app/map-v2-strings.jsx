@@ -50,7 +50,21 @@
       viewFull: 'View Full Profile',
       retry: 'Try again',
       tabsLabel: 'More about this listing',
-      tabs: { events: 'Events', news: 'News', posts: 'Posts', today: 'Today', gallery: 'Gallery' },
+      tabs: { events: 'Events', news: 'News', posts: 'Posts', today: 'Today', gallery: 'Gallery', videos: 'Videos' },
+      // Connected accounts (migration 209): the listing's YouTube channel, read once a day by Connect's server. A video opens on YouTube.
+      videos: {
+        source: 'YouTube',
+        livestream: 'Livestream',
+        liveNow: 'Live now on YouTube',
+        channel: 'Open the channel on YouTube',
+        row: {
+          label: 'Latest videos',
+          count: (shown, total) => 'Newest ' + shown + ' of ' + total,
+          all: (total) => 'All ' + total + ' videos',
+          seeAll: (total) => 'See all ' + total,
+          showFewer: 'Show fewer',
+        },
+      },
       // P2-09: an event two Contributors run together lists the OTHER host(s) under its title
       withHosts: (names) => 'With ' + names,
       // P2-07: the Events tab shows what is coming first; "Recent" is what already happened, newest first

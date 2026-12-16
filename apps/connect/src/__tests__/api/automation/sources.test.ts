@@ -7,14 +7,17 @@ type Row = Record<string, unknown>;
  * "is null or older than" or-filter, order, range, limit), so the paging and the database-side
  * narrowing are tested for real. Every call is recorded.
  */
-const db: { profiles: Row[]; listing_sources: Row[]; fail: Set<string>; queries: { table: string; calls: unknown[][] }[] } = {
+type Table = "profiles" | "listing_sources" | "contributor_social_accounts" | "contributor_social_posts";
+const db: Record<Table, Row[]> & { fail: Set<string>; queries: { table: string; calls: unknown[][] }[] } = {
   profiles: [],
   listing_sources: [],
+  contributor_social_accounts: [],
+  contributor_social_posts: [],
   fail: new Set(),
   queries: [],
 };
 
-function from(table: "profiles" | "listing_sources") {
+function from(table: Table) {
   const calls: unknown[][] = [];
   db.queries.push({ table, calls });
   const filters: ((r: Row) => boolean)[] = [];
@@ -49,6 +52,11 @@ function from(table: "profiles" | "listing_sources") {
     eq(c: string, v: unknown) {
       calls.push(["eq", c, v]);
       filters.push((r) => r[c] === v);
+      return b;
+    },
+    gt(c: string, v: string) {
+      calls.push(["gt", c, v]);
+      filters.push((r) => typeof r[c] === "string" && (r[c] as string) > v);
       return b;
     },
     in(c: string, vs: unknown[]) {
@@ -128,6 +136,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   db.profiles = [profile(A)];
   db.listing_sources = [];
+  db.contributor_social_accounts = [];
+  db.contributor_social_posts = [];
   db.fail.clear();
   db.queries = [];
   gate.mockResolvedValue({ key: KEY, identifier: "key:1" });
@@ -253,5 +263,49 @@ describe("GET /api/automation/sources: what it returns", () => {
     res = await GET(req());
     expect(res.status).toBe(500);
     expect(await res.json()).toEqual({ error: "read_failed" });
+  });
+});
+
+describe("GET /api/automation/sources: YouTube sources carry the connected channel's upcoming livestreams", () => {
+  const inHours = (h: number) => new Date(Date.now() + h * 3_600_000).toISOString();
+  const live = (contributor_id: string, title: string, starts_at: string | null, kind = "live_upcoming"): Row => ({
+    contributor_id,
+    kind,
+    title,
+    url: `https://www.youtube.com/watch?v=${title.replace(/\W/g, "").padEnd(11, "x").slice(0, 11)}`,
+    starts_at,
+  });
+
+  it("a connected channel's future streams, soonest first; an unconnected listing gets null; a website is untouched", async () => {
+    db.profiles = [profile(A), profile(B)];
+    const ytA = source(A, { kind: "youtube", url: "https://www.youtube.com/@a" });
+    const ytB = source(B, { kind: "youtube", url: "https://www.youtube.com/@b" });
+    const web = source(A);
+    db.listing_sources = [ytA, ytB, web];
+    db.contributor_social_accounts = [{ contributor_id: A, platform: "youtube" }];
+    db.contributor_social_posts = [
+      live(A, "Later stream", inHours(48)),
+      live(A, "Sooner stream", inHours(3)),
+      live(A, "Already started", inHours(-1)),
+      live(A, "A video", inHours(5), "video"),
+    ];
+    const body = await (await GET(req())).json();
+    const byId = Object.fromEntries(body.sources.map((s: Row) => [s.source_id, s]));
+    expect((byId[ytA.id as string].youtube_live as Row[]).map((l) => l.title)).toEqual(["Sooner stream", "Later stream"]);
+    expect(byId[ytA.id as string].youtube_live[0]).toEqual({ title: "Sooner stream", url: expect.stringMatching(/^https:\/\/www\.youtube\.com\/watch\?v=/), start: expect.any(String) });
+    expect(byId[ytB.id as string].youtube_live).toBeNull();
+    expect(byId[web.id as string]).not.toHaveProperty("youtube_live");
+  });
+
+  it("does not query the social tables when no YouTube source is due", async () => {
+    db.listing_sources = [source(A)];
+    await GET(req());
+    expect(db.queries.map((q) => q.table)).not.toContain("contributor_social_posts");
+  });
+
+  it("fails closed (500) when the livestream read fails, rather than telling the Reader a channel is not connected", async () => {
+    db.listing_sources = [source(A, { kind: "youtube", url: "https://www.youtube.com/@a" })];
+    db.fail.add("contributor_social_posts");
+    expect((await GET(req())).status).toBe(500);
   });
 });

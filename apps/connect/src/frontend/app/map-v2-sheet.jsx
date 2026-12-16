@@ -104,6 +104,45 @@
   };
   const initialsOf = (name) => String(name || '').trim().split(/\s+/).slice(0, 2).map((w) => w.charAt(0)).join('').toUpperCase();
 
+  // Connected accounts (migration 209): the channel the listing connected, with only the items that carry a safe link.
+  function youTubeOf(social) {
+    const yt = social && social.youtube;
+    if (!yt || typeof yt !== 'object') return null;
+    const safe = window.UI && window.UI.safeUrl;
+    const items = (Array.isArray(yt.items) ? yt.items : [])
+      .filter((v) => v && typeof v.id === 'string' && typeof v.title === 'string' && safe && safe(v.url))
+      .map((v) => Object.assign({}, v, { url: safe(v.url) }));
+    return { title: String(yt.title || ''), url: safe ? safe(yt.url) : '', items: items };
+  }
+
+  // The channel is read once a day, so "live" is believed only for a few hours after the stream started: a stream that has
+  // ended since then is shown as a plain livestream, never as live.
+  const LIVE_FRESH_MS = 6 * 3600 * 1000;
+  function isLiveNow(v, now) {
+    const t = Date.parse(v && v.starts_at);
+    return !!v && v.kind === 'live_now' && Number.isFinite(t) && now - t >= 0 && now - t < LIVE_FRESH_MS;
+  }
+
+  /** One video or livestream as a card: it opens on YouTube, in a new tab. The thumbnail is fetched with no referrer. */
+  function videoCard(v, now, prefix) {
+    const Str = S().videos;
+    const meta = [];
+    if (v.kind === 'live_upcoming' || (v.kind === 'live_now' && !isLiveNow(v, now))) {
+      meta.push(Str.livestream);
+      const when = T().eventStartsIn(v.starts_at, now);
+      if (when) meta.push(when);
+    } else if (v.kind === 'video') {
+      const ago = T().postedAgo(v.published_at, now);
+      if (ago) meta.push(ago);
+    }
+    meta.push(Str.source);
+    return h(window.MapV2Card, {
+      variant: 'video', title: v.title, href: v.url, live: isLiveNow(v, now), meta: meta,
+      media: v.thumbnail ? { src: v.thumbnail, noReferrer: true } : null,
+      idPrefix: prefix + v.id, 'data-video': v.kind,
+    });
+  }
+
   // The Contributor's own photos beyond what the directory list carries.
   function useDetail(slug, enabled) {
     const [st, setSt] = useState(() => (enabled && slug && DETAIL.has(slug) ? { status: 'ok', data: DETAIL.get(slug) } : { status: enabled && slug ? 'loading' : 'idle' }));
@@ -125,6 +164,7 @@
             past: Array.isArray(j.data.past_events) ? j.data.past_events : [],     // newest first, as the API sorts them
             moments: Array.isArray(j.data.moments) ? j.data.moments : [],          // P2-05: notes still live when the page was served
             followers: counts.followers == null || !Number.isFinite(Number(counts.followers)) ? null : Number(counts.followers),
+            youtube: youTubeOf(j.data.social),                                     // migration 209: the connected channel, or null
           };
           DETAIL.set(slug, data);
           if (live) setSt({ status: 'ok', data });
@@ -344,7 +384,7 @@
   }
 
   /** Gallery / Events / Posts sideways rows for the raised pinpeek (hidden when empty). */
-  function ProfileCarousels({ item, type, org, events, newsPosts, onPick, onReadPost }) {
+  function ProfileCarousels({ item, type, org, events, newsPosts, youtube, onPick, onReadPost }) {
     const Str = S();
     const time = T();
     const now = Date.now();
@@ -421,6 +461,15 @@
               'aria-haspopup': 'dialog',
             });
           },
+        })));
+    }
+    const videos = youtube && youtube.items ? youtube.items.slice(0, 8) : [];
+    if (videos.length && window.MapV2Row && window.MapV2Card) {
+      sections.push(h('section', { key: 'vid', 'data-mv2': 'profile-row', 'data-videos': '', 'aria-label': Str.tabs.videos },
+        h('h3', { 'data-mv2': 'profile-row-title' }, Str.tabs.videos),
+        h(window.MapV2Row.Row, {
+          items: videos, idPrefix: 'mv2-iv', strings: Object.assign({}, rowStr, { label: Str.videos.row.label }), nav: 'float', keyOf: (v) => v.id,
+          render: (v) => videoCard(v, now, 'mv2-iv-'),
         })));
     }
     if (!sections.length) return null;
@@ -758,6 +807,9 @@
     if (orgEvents.length || recentEvents.length) tabs.push({ id: 'events', label: Str.tabs.events });
     if (posts.length) tabs.push({ id: 'news', label: Str.tabs.news });
     if (images.length) tabs.push({ id: 'gallery', label: Str.tabs.gallery });
+    const youtube = isContributor && detail.data ? detail.data.youtube : null;
+    const videos = youtube ? youtube.items : [];
+    if (videos.length) tabs.push({ id: 'videos', label: Str.tabs.videos });
     if (moments.length) tabs.push({ id: 'today', label: Str.tabs.today });
     const loadingMore = isContributor && detail.status === 'loading';
     const active = tabs.some((t) => t.id === tab) ? tab : (tabs[0] && tabs[0].id);
@@ -807,7 +859,10 @@
     // one thing a person does with the listing (Follow, or Connect for an event), then Save (Consider for an event), Share,
     // and the listing's own links. The card's own gradient Follow button and its white box are gone.
     const actions = [];
-    if (dir) actions.push(h(Action, { key: 'dir', icon: 'Navigation', label: Str.directions, href: dir, external: true, primary: true }));
+    // Connected accounts: a stream that is live right now leads the row (it opens on YouTube; see isLiveNow for how long it is believed).
+    const liveNow = videos.find((v) => isLiveNow(v, now));
+    if (liveNow) actions.push(h(Action, { key: 'live', icon: 'Radio', label: Str.videos.liveNow, href: liveNow.url, external: true, primary: true }));
+    if (dir) actions.push(h(Action, { key: 'dir', icon: 'Navigation', label: Str.directions, href: dir, external: true, primary: !liveNow }));
     // P2-04: Follow, for a Contributor that is not you
     const following = isContributor && followedOrgs.has(item.id);
     if (isContributor && !(realUser && realUser.id === item.id)) {
@@ -960,6 +1015,16 @@
                 strings: window.MapV2Strings.report,
               })));
         }));
+      } else if (active === 'videos') {
+        // A stream that is live now comes first (the server orders them): it carries the Live marker on its card.
+        panel = [
+          h(window.MapV2Row.Row, {
+            key: 'videos:' + id, items: videos, idPrefix: 'mv2-vid', strings: Str.videos.row, keyOf: (v) => v.id,
+            render: (v) => videoCard(v, now, 'mv2-vid-'),
+          }),
+          youtube.url && h('a', { key: 'channel', href: youtube.url, target: '_blank', rel: 'noopener noreferrer', 'data-mv2': 'action', 'data-channel': '' },
+            window.Icon ? h(window.Icon, { name: 'BrandYouTube', size: 16 }) : null, h('span', null, Str.videos.channel)),
+        ];
       } else if (active === 'gallery') {
         panel = h(window.MapV2Gallery.Grid, { images, strings: Str.gallery, onOpen: (i, from) => setViewer({ index: i, from }) });
       }
@@ -1133,6 +1198,7 @@
         body,
         inline ? h(ProfileCarousels, {
           item: item, type: type, org: isContributor ? item : org, events: events, newsPosts: newsPosts, onPick: onPick,
+          youtube: isContributor && detail.data ? detail.data.youtube : null,
           onReadPost: (p, from) => setReading({ id: p.id, from: from || null }),
         }) : null,
         // Report (compact) + View Full sit above the slogan divider on raised pinpeek (founder, 2026-11-22).
@@ -1169,5 +1235,7 @@
 
   // The Dashboard drops the cached copy of a Contributor's page after they post or take down a note, so the map shows it at once.
   MapV2Sheet.forgetDetail = (slug) => { DETAIL.delete(slug); };
+  // The connected channel's pure parts, for the tests (mapV2Videos.test.tsx).
+  MapV2Sheet.videos = { youTubeOf, isLiveNow, card: videoCard, LIVE_FRESH_MS };
   window.MapV2Sheet = MapV2Sheet;
 })();

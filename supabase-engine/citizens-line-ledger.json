@@ -230,6 +230,10 @@
     "208_profile_video.sql": {
       "verdict": "citizens-only",
       "reason": "Connect: profiles.profile_video_url for Me + /u intro video. No engine twin."
+    },
+    "209_contributor_social_accounts.sql": {
+      "verdict": "citizens-only",
+      "reason": "Connect: Connected accounts (YouTube read) on a Contributor listing, public cache only, no tokens. No engine twin."
     }
   }
 }

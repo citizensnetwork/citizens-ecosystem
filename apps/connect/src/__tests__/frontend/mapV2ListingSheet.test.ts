@@ -13,9 +13,10 @@ const home = read("src/frontend/app/home.jsx");
 const css = read("src/frontend/assets/map-v2.css");
 
 describe("the expanded listing sheet (#210)", () => {
-  it("lists the tabs Events, News, Gallery in that order, then Today, each only with content", () => {
+  it("lists the tabs Events, News, Gallery in that order, then Videos (a connected channel) and Today, each only with content", () => {
     const pushes = [...sheet.matchAll(/if \(([^)]*(?:\([^)]*\))?[^)]*)\) tabs\.push\(\{ id: '(\w+)'/g)].map((m) => m[2]);
-    expect(pushes).toEqual(["events", "news", "gallery", "today"]);
+    expect(pushes).toEqual(["events", "news", "gallery", "videos", "today"]);
+    expect(sheet).toContain("if (videos.length) tabs.push");
     expect(sheet).toContain("if (posts.length) tabs.push");
     expect(sheet).toContain("if (images.length) tabs.push");
     expect(sheet).toContain("if (moments.length) tabs.push");

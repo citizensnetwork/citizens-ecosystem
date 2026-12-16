@@ -46,8 +46,10 @@ const basePath = rawBasePath === "" || rawBasePath === "/" ? "" : BASE_PATH;
 
 // ── Content-Security-Policy ──
 // Where images, media, connections and workers may come from, and what may frame or post the page.
+// i.ytimg.com: thumbnails of a listing's connected YouTube channel (migration 209; founder, 2026-12-16).
+// Images only, never scripts or connections, and the <img> sends no referrer.
 const CSP_SOURCES = [
-  `img-src 'self' data: blob: ${FRONTEND_IMG_CDN} https://xyiajtrvhlxaeplsiajj.supabase.co https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com https://basemaps.cartocdn.com`,
+  `img-src 'self' data: blob: ${FRONTEND_IMG_CDN} https://xyiajtrvhlxaeplsiajj.supabase.co https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com https://basemaps.cartocdn.com https://i.ytimg.com`,
   "font-src 'self'",
   "media-src 'self' blob: https://xyiajtrvhlxaeplsiajj.supabase.co",
   "connect-src 'self' https://xyiajtrvhlxaeplsiajj.supabase.co wss://xyiajtrvhlxaeplsiajj.supabase.co https://nominatim.openstreetmap.org https://api.maptiler.com https://tile.openstreetmap.org https://basemaps.cartocdn.com",

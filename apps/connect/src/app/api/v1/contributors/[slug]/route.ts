@@ -2,12 +2,13 @@
  * GET /api/v1/contributors/[slug]
  * ----------------------------------------------------------------
  * Full public view of a single approved Contributor by vanity slug.
- * Returns profile + upcoming events (created or co-hosted) + owned places + live notes + counts, shaped
+ * Returns profile + upcoming events (created or co-hosted) + owned places + live notes + connected
+ * social accounts (migration 209: a YouTube channel and its latest items) + counts, shaped
  * for ecosystem consumers (Citizens Central) without forcing a
  * second round-trip.
  *
  * Response envelope:
- *   { data: { profile, upcoming_events, past_events, places, moments,
+ *   { data: { profile, upcoming_events, past_events, places, moments, social: { youtube },
  *             counts: { followers, events_total, places_total } },
  *   `counts.followers` is a bucket: 0 below 100, otherwise rounded down to 100, 250, 500, 1000, ...
  *     meta: { generated_at } }
@@ -18,6 +19,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { gateV1 } from "@/lib/v1Gate";
 import { acceptedCohostEventIds, createdByOrIn } from "@/lib/events/cohosts";
+import { ACCOUNT_COLUMNS, POST_COLUMNS, orderPosts, publicYouTube, type AccountRow, type PostRow } from "@/lib/social/accounts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -28,6 +30,8 @@ const EVENTS_CAP = 100;
 const PLACES_CAP = 100;
 /** The database allows at most 5 live notes per Contributor (trigger moments_cap). */
 const MOMENTS_CAP = 5;
+/** The database keeps at most a dozen cached items per connected account (lib/social/accounts.ts). */
+const SOCIAL_POSTS_CAP = 12;
 
 export async function GET(
   request: Request,
@@ -102,7 +106,7 @@ export async function GET(
   // P2-09: the events they created PLUS the ones they co-host (an accepted invitation), in the same lists.
   const hostFilter = createdByOrIn(profileRow.id, await acceptedCohostEventIds(supabase, profileRow.id));
 
-  const [upcomingRes, pastRes, placesRes, followersRes, momentsRes] = await Promise.all([
+  const [upcomingRes, pastRes, placesRes, followersRes, momentsRes, socialRes, socialPostsRes] = await Promise.all([
     supabase
       .from("events")
       .select("id,title,date,end_time,location,category,image_url,visibility,status")
@@ -141,6 +145,18 @@ export async function GET(
       .gt("expires_at", now)
       .order("created_at", { ascending: false })
       .limit(MOMENTS_CAP),
+    // Migration 209: public while the listing is public (RLS). Only YouTube can be connected so far.
+    supabase
+      .from("contributor_social_accounts")
+      .select(ACCOUNT_COLUMNS)
+      .eq("contributor_id", profileRow.id)
+      .eq("platform", "youtube")
+      .maybeSingle(),
+    supabase
+      .from("contributor_social_posts")
+      .select(POST_COLUMNS)
+      .eq("contributor_id", profileRow.id)
+      .limit(SOCIAL_POSTS_CAP),
   ]);
 
   return NextResponse.json(
@@ -152,6 +168,13 @@ export async function GET(
         places: placesRes.data ?? [],
         // A failed read of the notes never fails the profile: it just has none to show.
         moments: momentsRes.error ? [] : (momentsRes.data ?? []),
+        // Likewise: a failed read of the connected accounts shows none.
+        social: {
+          youtube:
+            socialRes.error || socialPostsRes.error
+              ? null
+              : publicYouTube(socialRes.data as AccountRow | null, orderPosts((socialPostsRes.data ?? []) as PostRow[])),
+        },
         counts: {
           followers: Number(followersRes.data ?? 0) || 0,
           events_total:

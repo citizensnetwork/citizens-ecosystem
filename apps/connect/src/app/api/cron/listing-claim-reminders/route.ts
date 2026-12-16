@@ -15,8 +15,8 @@
  * set) the stamp is cleared so tomorrow's run tries again.
  */
 
-import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
+import { denyUnlessCron } from "@/lib/cronAuth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmail } from "@/lib/email/send";
 import { siteBase } from "@/lib/siteUrl";
@@ -26,27 +26,14 @@ import { REMINDER_AFTER_DAYS } from "@/lib/listingClaim";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const MIN_SECRET_LENGTH = 32;
 /** A day's worth at most; the rest wait for tomorrow (the daily volume is a handful). */
 const BATCH = 50;
-
-function bearerMatches(header: string | null, secret: string): boolean {
-  const given = Buffer.from((header ?? "").replace(/^Bearer\s+/i, ""));
-  const expected = Buffer.from(secret);
-  return given.length === expected.length && timingSafeEqual(given, expected);
-}
 
 type Due = { id: string; placeholder_id: string; slug: string; claim_email: string };
 
 export async function GET(request: Request) {
-  const secret = process.env.CRON_SECRET ?? "";
-  if (secret.length < MIN_SECRET_LENGTH) {
-    console.error("[/api/cron/listing-claim-reminders] CRON_SECRET missing or too short");
-    return NextResponse.json({ error: "cron_not_configured" }, { status: 503 });
-  }
-  if (!bearerMatches(request.headers.get("authorization"), secret)) {
-    return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  }
+  const denied = denyUnlessCron(request, "/api/cron/listing-claim-reminders");
+  if (denied) return denied;
 
   const admin = createAdminClient();
   const cutoff = new Date(Date.now() - REMINDER_AFTER_DAYS * 86_400_000).toISOString();

@@ -643,7 +643,15 @@
         h('button', { type: 'button', className: 'cn-primary', onClick: () => app.go('apply') }, applyLabel)) : null,
       h('section', { className: 'ps-section' }, h('h2', null, 'Account'),
         h('button', { type: 'button', className: 'ps-row cn-glass', onClick: () => setDetail('Cover and profile photo') },
-          h('span', null, h('b', null, 'Cover and profile photo'), h('small', null, 'Tap the cover or photo on Me, or change them here.')))),
+          h('span', null, h('b', null, 'Cover and profile photo'), h('small', null, 'Tap the cover or photo on Me, or change them here.'))),
+        // Connected accounts live on the listing (Dashboard > Profile): this row only jumps there and asks the card to scroll into view.
+        app.isContributor ? h('button', {
+          type: 'button', className: 'ps-row cn-glass', 'data-setting': 'connected-accounts',
+          onClick: () => {
+            try { sessionStorage.setItem('cc-focus', 'connected-accounts'); } catch (e) { /* private mode: it still opens the tab */ }
+            app.go('dashboard', { tab: 'profile' });
+          },
+        }, h('span', null, h('b', null, 'Connected accounts'), h('small', null, 'Show your YouTube videos and livestreams on your listing. Instagram, Facebook and TikTok are coming.'))) : null),
       h('section', { className: 'ps-section' }, h('h2', null, 'Notifications'),
         NOTIF_ROWS.map((r) => row(r[1], r[2], h(Switch, { on: on(r[0]), label: r[1], onClick: () => flip(r[0]) })))),
       h('section', { className: 'ps-section' }, h('h2', null, 'Privacy'),

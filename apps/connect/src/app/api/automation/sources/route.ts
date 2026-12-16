@@ -13,6 +13,10 @@
  * the same rule the suggestions route enforces. Oldest check first, at most 200. Nothing
  * private is returned: no names, no emails, no consent detail.
  *
+ * A YouTube source also carries `youtube_live`: the upcoming livestreams of the listing's connected
+ * channel (migration 209), read by Connect's daily refresh with its own key, or null when no channel
+ * is connected. The Reader turns them into event suggestions; it never reads YouTube itself.
+ *
  * Read-only. The "last checked" line is written by POST /api/automation/suggestions, so a
  * source the Reader could not reach is simply offered again on its next run.
  *
@@ -26,7 +30,7 @@ import { hasScope } from "@/lib/apiKey";
 import { gateV1 } from "@/lib/v1Gate";
 import { READABLE_SOURCE_KINDS } from "@/lib/automation/suggestions";
 import { ELIGIBLE_LEVELS, contributorEligibility, type ProfileForAutomation } from "@/lib/automation/eligibility";
-import { MAX_SOURCES_PER_RUN, dueCutoff, pickDueSources, type SourceRow } from "@/lib/automation/dueSources";
+import { MAX_SOURCES_PER_RUN, attachYouTubeLive, dueCutoff, pickDueSources, type SourceRow } from "@/lib/automation/dueSources";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -88,6 +92,28 @@ export async function GET(request: Request) {
     rows.push(...batch);
     sources = pickDueSources(rows, eligible, now);
     if (batch.length < PAGE) break;
+  }
+
+  // 3. YouTube sources: their connected channel's upcoming livestreams.
+  const ytOwners = [...new Set(sources.filter((s) => s.kind === "youtube").map((s) => s.contributor_id))];
+  if (ytOwners.length) {
+    const [accountsRes, liveRes] = await Promise.all([
+      admin.from("contributor_social_accounts").select("contributor_id").eq("platform", "youtube").in("contributor_id", ytOwners),
+      admin
+        .from("contributor_social_posts")
+        .select("contributor_id, title, url, starts_at")
+        .eq("kind", "live_upcoming")
+        .gt("starts_at", now.toISOString())
+        .in("contributor_id", ytOwners)
+        .order("starts_at", { ascending: true })
+        .limit(ytOwners.length * 10),
+    ]);
+    if (accountsRes.error || liveRes.error) {
+      console.error("[/api/automation/sources] youtube", accountsRes.error?.code ?? liveRes.error?.code);
+      return json({ error: "read_failed" }, 500);
+    }
+    const connected = new Set(((accountsRes.data ?? []) as { contributor_id: string }[]).map((a) => a.contributor_id));
+    sources = attachYouTubeLive(sources, connected, (liveRes.data ?? []) as { contributor_id: string; title: string; url: string; starts_at: string | null }[], now);
   }
 
   console.info("[/api/automation/sources]", { key: gate.key.raw_prefix, eligible: eligible.size, due: sources.length });

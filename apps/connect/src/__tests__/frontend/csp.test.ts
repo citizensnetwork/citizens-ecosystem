@@ -83,6 +83,14 @@ describe("the strict policy", () => {
     expect(policy["form-action"]).toEqual(["'self'"]);
   });
 
+  it("lets YouTube thumbnails in as images only (connected accounts, migration 209)", async () => {
+    const policy = directives(valueOf(await headers(undefined), "Content-Security-Policy"));
+    expect(policy["img-src"]).toContain("https://i.ytimg.com");
+    for (const d of ["script-src", "connect-src", "media-src", "frame-src", "worker-src"]) {
+      expect((policy[d] ?? []).some((v) => /ytimg|youtube|googleapis/.test(v))).toBe(false);
+    }
+  });
+
   it("allows no eval in development either", async () => {
     vi.stubEnv("NODE_ENV", "development");
     try {
