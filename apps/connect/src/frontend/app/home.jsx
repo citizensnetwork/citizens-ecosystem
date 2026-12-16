@@ -229,6 +229,8 @@
       const row = id && contributors.find((c) => c.id === id);
       return (row && row.name) || fallback || '';
     };
+    // the public feeds have answered (or failed): until then the Explore panel draws no Where to… tile or category row
+    const feedsLoaded = app.feedsSettled ? !!(app.feedsSettled.events && app.feedsSettled.places) : true;
     const now = Date.now();
     const markers = [
       // A finished event is history, not a place to turn up: it leaves the map
@@ -475,7 +477,14 @@
         const g = tileRec.categories && tileRec.categories.length && X.groupOf ? X.groupOf({ category: tileRec.categories[0] }) : '';
         return { label: tileRec.word, colour: g ? 'var(--grp-' + g + ')' : 'var(--accent)' };
       }
-      if (focus && focus.kind === 'sec') return { label: (XS.panel && XS.panel[focus.id]) || focus.id, colour: 'var(--accent)' };
+      if (focus && focus.kind === 'sec') {
+        const cat = X.catTile ? X.catTile(focus.id) : null;
+        if (cat) {
+          const g = cat.categories && cat.categories.length && X.groupOf ? X.groupOf({ category: cat.categories[0] }) : '';
+          return { label: cat.word, colour: g ? 'var(--grp-' + g + ')' : 'var(--accent)' };
+        }
+        return { label: (XS.panel && XS.panel[focus.id]) || focus.id, colour: 'var(--accent)' };
+      }
       if (group) return { label: (XS.groups && XS.groups[group]) || group, colour: 'var(--grp-' + group + ')' };
       return null;
     })();
@@ -667,7 +676,7 @@
       // covered by Explore or Me (under): the panel and its nav are not drawn at all, so there is one nav on screen
       !clean && !under && React.createElement(X.Explore, {
         hidden: !!sheet,
-        markers: rowMarkers, ideas: ideaMarkers, sources, apiRef: mapApi, selectedId: selected, reveal,
+        markers: rowMarkers, ideas: ideaMarkers, sources, apiRef: mapApi, selectedId: selected, reveal, loaded: feedsLoaded,
         focus, filtered: !!group || !!q,
         peek: !!peek, level: searchOpen || peek ? 1 : 0, onLevelReset: stepLevels, onMode: setExploreMode, restSignal, stripSignal,
         onFocus: (next) => { setFocus(next); setLitId(null); },
@@ -700,7 +709,7 @@
             else openPeek(id, t, false, { raised: true });
           },
           nest: {
-            markers: rowMarkers, sources, selectedId: selected, focus,
+            markers: rowMarkers, sources, selectedId: selected, focus, loaded: feedsLoaded,
             origin: peek.view ? (peek.view.user || peek.view.centre) : null,
             distWords: (XS.peek && XS.peek.dist) || { under: '< 100 m', metres: (n) => n + ' m', km: (n) => n + ' km' },
             onFocus: (next) => { setFocus(next); setLitId(null); },

@@ -298,15 +298,14 @@ describe("Explore panel (founder, 2026-11-17: rest, strip, focus, open)", () => 
     expect(without.querySelector("[data-mv2='xcard-cue']")).toBeNull();
   });
 
-  it("the handle opens every row; Explore more calls onSeeAll; a card there takes its row over and reports the listing", () => {
+  it("the handle opens every row (no Explore more button: the nav has Explore); a card there takes its row over and reports the listing", () => {
     const onSeeAll = vi.fn();
     const onOpen = vi.fn();
     render(React.createElement(Harness, { selectedId: "two", onOpen, onSeeAll }));
     fireEvent.click(screen.getByRole("button", { name: P().open }));
     fireEvent.click(screen.getByRole("button", { name: P().raise }));
     expect(mode()).toBe("open");
-    fireEvent.click(screen.getByRole("button", { name: P().seeAll }));
-    expect(onSeeAll).toHaveBeenCalled();
+    expect(document.querySelector("[data-mv2='explore-more']")).toBeNull();
     const sel = document.querySelector("[data-row='more'] [data-explore-id='two']")!;
     expect(sel.hasAttribute("data-selected")).toBe(true);
     // the chosen card carries the same Details button as a pin's card, and no "Tap again" words over its title
@@ -579,14 +578,14 @@ describe("the stylesheet and the wiring", () => {
   it("registers both modules after the sheet and before the home screen, in the page and in the build", () => {
     const html = read("src/frontend/index.html");
     const build = read("scripts/build-frontend.js");
-    for (const [f, v] of [["map-v2-explore.jsx", "20261216c"], ["map-v2-nav.jsx", "20261026c"]]) {
+    for (const [f, v] of [["map-v2-explore.jsx", "20261216e"], ["map-v2-nav.jsx", "20261026c"]]) {
       expect(html).toContain(`src="app/${f}?v=${v}"`);
       expect(html.indexOf("app/map-v2-sheet.jsx")).toBeLessThan(html.indexOf("app/" + f));
       expect(html.indexOf("app/" + f)).toBeLessThan(html.indexOf("app/home.jsx"));
       expect(build.indexOf("'map-v2-sheet.jsx'")).toBeLessThan(build.indexOf(`'${f}'`));
       expect(build.indexOf(`'${f}'`)).toBeLessThan(build.indexOf("'home.jsx'"));
     }
-    expect(read("src/frontend/app/map-v2-lib.jsx")).toContain("/assets/map-v2.css?v=20261216c");
+    expect(read("src/frontend/app/map-v2-lib.jsx")).toContain("/assets/map-v2.css?v=20261216e");
     const sheetCss = read("src/frontend/assets/map-v2.css");
     expect(sheetCss).toMatch(/\[data-mv2='explore'\] \{[\s\S]*?touch-action: none;/);
     // Where-to category tiles swipe sideways in focus and in the open preview (founder, 2026-11-23)
@@ -994,5 +993,104 @@ describe("the map home's levels (founder, 2026-11-18): the pin carousel and the 
     const store = read("src/frontend/app/store.jsx");
     // closing several levels at once takes all their entries off in ONE step
     expect(store).toContain("window.history.go(-k)");
+  });
+});
+
+describe("Where to… and the category carousels draw only what the pool holds (founder, 2026-12-16)", () => {
+  const view = { centre: ORIGIN, user: null as null | { lat: number; lng: number } };
+  const apiRef = { current: { view: () => view, onView: () => () => {} } };
+  const markers = [mk("one", 1, { type: "place", title: "First church" }), mk("two", 3, { title: "Second café", category: "hospitality-cafes", type: "place" }), mk("three", 6, { title: "Third", type: "event", category: "kids" })];
+  const P = () => (S.explore as unknown as { panel: Record<string, string> }).panel;
+  const mode = () => document.querySelector("[data-mv2='explore']")!.getAttribute("data-mode");
+  function Harness(props: Record<string, unknown>) {
+    const [focus, setFocus] = React.useState<unknown>(null);
+    return React.createElement(X.Explore, { markers, sources: { contributors: [], places: [], events: [] }, apiRef, selectedId: null, onOpen: vi.fn(), ...props, focus, onFocus: setFocus, onReset: () => setFocus(null) });
+  }
+  const open = () => {
+    fireEvent.click(screen.getByRole("button", { name: P().open }));
+    fireEvent.click(screen.getByRole("button", { name: P().raise }));
+  };
+
+  it("orders the rows from one constant: Near & now, Weekend, 3 categories, New on Connect, 3, Online, 3, More nearby, the rest", () => {
+    const api = X as unknown as { PANEL_ORDER: (string | number)[]; orderRows: (cats: string[]) => string[] };
+    expect(api.PANEL_ORDER).toEqual(["around", "weekend", 3, "fresh", 3, "online", 3, "more", "rest"]);
+    const cats = Array.from({ length: 12 }, (_, i) => "cat-" + i);
+    expect(api.orderRows(cats)).toEqual([
+      "around", "weekend", "cat-0", "cat-1", "cat-2", "fresh", "cat-3", "cat-4", "cat-5", "online", "cat-6", "cat-7", "cat-8", "more",
+      "cat-9", "cat-10", "cat-11",
+    ]);
+    expect(api.orderRows(["cat-a"])).toEqual(["around", "weekend", "cat-a", "fresh", "online", "more"]);
+    expect(api.orderRows([])).toEqual(["around", "weekend", "fresh", "online", "more"]);
+  });
+
+  it("counts a category once per listing and never counts an empty one", () => {
+    const api = X as unknown as { tileCounts: (pool: Marker[]) => Record<string, number> };
+    const c = api.tileCounts(markers);
+    expect(c.coffee).toBe(1);
+    expect(c.church).toBe(1);
+    expect(c.kids).toBe(1);
+    expect(c.men).toBe(0);
+    expect(c.members).toBe(0);
+    expect(Object.values(c).reduce((a, b) => a + b, 0)).toBe(3);
+  });
+
+  it("shows only the Where to… tiles that hold something, and none of the empty ones", () => {
+    render(React.createElement(Harness));
+    fireEvent.click(screen.getByRole("button", { name: P().open }));
+    for (const word of ["Coffee", "Church", "Kids"]) expect(screen.getByRole("button", { name: word })).toBeTruthy();
+    for (const word of ["Men", "Women", "Shop", "Members", "Media", "Ideas"]) expect(screen.queryByRole("button", { name: word })).toBeNull();
+    expect(document.querySelector("[data-skeleton]")).toBeNull();
+  });
+
+  it("draws no tile and no category row while the feeds are still arriving, only quiet placeholders", () => {
+    const { rerender } = render(React.createElement(Harness, { loaded: false }));
+    fireEvent.click(screen.getByRole("button", { name: P().open }));
+    fireEvent.click(screen.getByRole("button", { name: P().raise }));
+    expect(document.querySelectorAll("[data-mv2='explore-tile'][data-skeleton]").length).toBe(5);
+    expect(document.querySelector("button[data-mv2='explore-tile']")).toBeNull();
+    expect(document.querySelector("[data-sec^='cat-']")).toBeNull();
+    rerender(React.createElement(Harness, { loaded: true }));
+    expect(document.querySelector("[data-skeleton]")).toBeNull();
+    expect(document.querySelector("[data-mv2='where-block'] [data-tile='coffee']")).toBeTruthy();
+    expect(document.querySelector("[data-sec='cat-coffee']")).toBeTruthy();
+  });
+
+  it("hides the whole Where to… block when the loaded pool is empty", () => {
+    render(React.createElement(Harness, { markers: [] }));
+    fireEvent.click(screen.getByRole("button", { name: P().open }));
+    expect(document.querySelector("[data-mv2='where-block']")).toBeNull();
+    expect(screen.queryByRole("heading", { name: P().whereLead })).toBeNull();
+  });
+
+  it("adds one carousel per populated category straight after Near & now, in Where to… order, none for an empty one", () => {
+    render(React.createElement(Harness));
+    open();
+    const order = [...document.querySelectorAll("section[data-mv2='xsec']")].map((e) => e.getAttribute("data-sec"));
+    expect(order[0]).toBe("around");
+    expect(order.filter((id) => id!.startsWith("cat-"))).toEqual(["cat-coffee", "cat-church", "cat-kids"]);
+    expect(order).not.toContain("cat-men");
+    expect(order.filter((id) => id!.startsWith("cat-")).length).toBe(3);
+    const coffee = document.querySelector("[data-sec='cat-coffee']")!;
+    expect(coffee.querySelector("h3")!.textContent).toBe("Coffee");
+    expect(coffee.querySelectorAll("[data-mv2='xcard']").length).toBe(1);
+    expect(document.querySelector("[data-mv2='explore-more']")).toBeNull();
+  });
+
+  it("a category carousel is a row like Near & now: its title takes it over, its tab is selected, a card takes its row over", () => {
+    const onOpen = vi.fn();
+    render(React.createElement(Harness, { onOpen }));
+    open();
+    fireEvent.click(document.querySelector("[data-sec='cat-church'] [data-mv2='xsec-go']")!);
+    expect(mode()).toBe("focus");
+    expect(screen.getByRole("tab", { name: "Church" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.queryByRole("tab", { name: "Men" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: P().closeRow }));
+    expect(mode()).toBe("strip");
+    fireEvent.click(screen.getByRole("button", { name: P().raise }));
+    const card = document.querySelector("[data-row='cat-coffee'] [data-explore-id='two']")!;
+    fireEvent.click(card);
+    expect(onOpen).toHaveBeenCalledWith("two", "place", expect.anything());
+    expect(mode()).toBe("focus");
+    expect(screen.getByRole("tab", { name: "Coffee" }).getAttribute("aria-selected")).toBe("true");
   });
 });

@@ -4779,36 +4779,40 @@ button[data-mv2='quiet-main'] {
   outline: var(--focus-w) solid var(--focus-ring);
   outline-offset: var(--focus-offset);
 }
+/* "Explore more": only drawn where the nav is hidden (inside the raised pin pull-up). One quiet line, a touch target tall. */
 [data-mv2='explore-more'] {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-2);
-  width: 100%;
-  margin: var(--space-4) 0 var(--space-2);
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: pointer;
-}
-[data-mv2='explore-more-ring'] {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: var(--crown);
-  height: var(--crown);
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-full);
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--hit);
+  margin: 0;
+  padding: 0 var(--space-5);
+  border: 0;
+  background: none;
   color: var(--accent-ink);
+  cursor: pointer;
 }
-[data-mv2='explore-more-ring'] svg {
-  width: var(--space-5);
-  height: var(--space-5);
+[data-mv2='explore-more'] svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
 }
 [data-mv2='explore-more'] small {
   color: var(--accent-ink);
   font-size: var(--fs-1);
+  line-height: var(--lh-1);
   font-weight: var(--fw-semibold);
+}
+/* a category row is drawn once it nears the panel's visible part; this holds its exact height until then */
+[data-mv2='xrow-hold'] {
+  height: calc(var(--pp-square) + var(--space-1) + var(--space-3));
+}
+/* Where to… while the feeds arrive: the tiles' own boxes, quiet, so the strip keeps its height and nothing flashes in */
+[data-mv2='explore-tile'][data-skeleton] {
+  border-style: dashed;
+  opacity: 0.55;
+  pointer-events: none;
 }
 [data-mv2='xrow-wrap'] {
   position: relative;
@@ -5236,6 +5240,13 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   transform: translateY(0);
 }
 [data-mv2='pinpeek'][data-raised]::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 0;
+  pointer-events: none;
   display: block;
   height: 100%;
   background: linear-gradient(
@@ -5245,6 +5256,10 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
     color-mix(in srgb, var(--theme-base) 55%, transparent) 42%,
     color-mix(in srgb, var(--theme-base) 78%, transparent) 100%
   );
+  /* The raised details scroll over the map: the same frosted blur as Explore and the lowered peek, not a bare tint
+     (a bare tint let pins and labels show through the scrolled content). */
+  -webkit-backdrop-filter: blur(var(--map-feather-blur));
+  backdrop-filter: blur(var(--map-feather-blur));
   -webkit-mask-image: linear-gradient(180deg, transparent 0%, black 10%, black 100%);
   mask-image: linear-gradient(180deg, transparent 0%, black 10%, black 100%);
 }

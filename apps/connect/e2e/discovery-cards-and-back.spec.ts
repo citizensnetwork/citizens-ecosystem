@@ -481,8 +481,9 @@ test.describe("One profile entry point", () => {
     const opener = screen.locator("[data-mv2='explore-nudge'], [data-mv2='explore-crown']").first();
     if (await opener.isVisible()) await opener.click();
     const tiles = screen.locator("[data-mv2='explore-tiles']");
-    await expect(tiles.getByRole("button", { name: "Coffee", exact: true })).toBeVisible();
+    // Only what has something is drawn (founder, 2026-12-16): this mock holds one church service and one church, so Church
+    // is there and Coffee, which has nothing, is not.
     await expect(tiles.getByRole("button", { name: "Church", exact: true })).toBeVisible();
-    await expect(tiles.getByRole("button", { name: "Worship", exact: true })).toBeVisible();
+    await expect(tiles.getByRole("button", { name: "Coffee", exact: true })).toHaveCount(0);
   });
 });
