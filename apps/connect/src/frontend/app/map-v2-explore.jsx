@@ -1268,6 +1268,14 @@
     return best;
   }
 
+  // The pull-up hint (founder, 2026-12-16): a lowered carousel tugs up twice, rests and repeats (CSS, 3 cycles) so a first-timer
+  // sees it can be pulled. It stops on the first touch, key or wheel, once raised, and never runs with reduced motion. The
+  // count of hints shown lives in localStorage; pulling the panel up once means it has been learned, and it never shows again.
+  const HINT_KEY = 'cc_pp_hint';
+  const HINT_MAX = 4;     // hints shown to a person who never pulls the panel up
+  const hintCount = () => { try { return parseInt(window.localStorage.getItem(HINT_KEY) || '0', 10) || 0; } catch { return HINT_MAX; } };
+  const hintSet = (n) => { try { window.localStorage.setItem(HINT_KEY, String(n)); } catch { /* private mode: the hint just repeats */ } };
+
   const SWIPE_SETTLE_MS = 140;   // a swipe has ended once the row has been still this long (snap and momentum included)
   const PULL_PX = 36;            // a vertical pull this long on the panel raises it or steps back
   /**
@@ -1326,6 +1334,19 @@
       if (card && card.focus) card.focus({ preventScroll: true });
     }, [props.focusCard]);
     useEffect(() => () => clearTimeout(settle.current), []);
+    // The pull-up hint: armed once per opening of the lowered carousel, off at the first interaction or when raised.
+    const [hint, setHint] = useState(() => !raised && !matches(REDUCED_MQ) && hintCount() < HINT_MAX);
+    useEffect(() => {
+      if (raised) { hintSet(HINT_MAX + 1); setHint(false); }
+    }, [raised]);
+    useEffect(() => {
+      if (!hint) return undefined;
+      hintSet(hintCount() + 1);
+      const off = () => setHint(false);
+      const opts = { capture: true, passive: true };
+      ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach((t) => document.addEventListener(t, off, opts));
+      return () => ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach((t) => document.removeEventListener(t, off, opts));
+    }, [hint]);
     // Raised: start at the top of the body so a fresh downward pull can lower; details sit under the
     // cards ready for further scroll (founder, 2026-12-09 — no auto-scroll that would eat the gesture).
     useEffect(() => {
@@ -1605,6 +1626,8 @@
 
     return h('section', {
       ref: root, 'data-mv2': 'pinpeek', 'data-raised': raised ? '' : undefined, hidden: props.hidden || undefined,
+      'data-hint': hint && !raised ? '' : undefined,
+      onAnimationEnd: (e) => { if (e.animationName === 'mv2-pp-tug') setHint(false); },
       'aria-label': P.label,
       onPointerDown: onPullDown, onPointerMove: onPullMove, onPointerUp: onPullUp,
       onPointerCancel: onPullCancel,

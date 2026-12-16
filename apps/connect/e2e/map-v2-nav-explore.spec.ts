@@ -143,7 +143,7 @@ test.describe("the map home on a phone", () => {
     await expect(sheet(page)).toHaveAttribute("data-mode", "strip");
   });
 
-  test("Where to…: 1st tap chooses + centres; 2nd opens shared raised pull-up (no xdetails)", async ({ page }) => {
+  test("Where to…: 1st tap chooses + centres (no zoom); 2nd zooms in and opens the minimized pull-up; a third raises it (no xdetails)", async ({ page }) => {
     await open(page);
     await nudge(page).click();
     await page.getByRole("button", { name: "Market", exact: true }).click();
@@ -156,8 +156,12 @@ test.describe("the map home on a phone", () => {
     await expect(page.locator("[data-mv2='sheet']")).toHaveCount(0);
     await expect(page.locator("[data-mv2='xdetails']")).toHaveCount(0);
     await expect(page.locator(`[data-cc-id='${id}'] .mv2-pin.is-lit`)).toBeAttached();
-    // second tap: shared raised pull-up with full details (founder, 2026-12-09)
+    // second tap (founder, 2026-12-16): zoom in and the minimized pull-up; pulling it up (the chosen card tapped) shows the details
     await card.click();
+    const lowered = page.locator("[data-mv2='pinpeek']:not([data-raised]):not([hidden])");
+    await expect(lowered).toBeVisible();
+    await expect(page.locator("[data-mv2='pinpeek'] [data-mv2='sheet'][data-inline]")).toHaveCount(0);
+    await lowered.locator("[data-mv2='xcard'][data-selected]").first().click();
     await expect(page.locator("[data-mv2='pinpeek'][data-raised]:not([hidden])")).toBeVisible();
     await expect(page.locator("[data-mv2='pinpeek'] [data-mv2='sheet'][data-inline]")).toBeVisible();
   });

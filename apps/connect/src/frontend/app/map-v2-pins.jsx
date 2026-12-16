@@ -224,6 +224,7 @@
     const disc = m.type === 'event';
     root.className = 'mv2-pin mv2-pin--' + m.type + (disc ? ' mv2-pin--disc' : '');
     root.style.setProperty('--pin-cat', hex);
+    root.style.setProperty('--pin-hex', hex);   // the category colour a dot keeps (--pin-cat goes neutral until a pin is chosen)
     root.style.setProperty('--pin-glyph', glyphColor(hex));
     const glyphInner = deps.lucideInner(deps.icon);
 
@@ -346,6 +347,20 @@
     if (pin && !!on !== pin.hasAttribute('data-match')) { if (on) pin.setAttribute('data-match', ''); else pin.removeAttribute('data-match'); }
   }
 
+  // Focus circle (founder, 2026-12-16): a pin OUTSIDE a circle around the middle of the map is a small dot in its
+  // category colour; inside it keeps its full icon. The radius is a share of the SHORTER side of the map, so the circle
+  // reads the same on a phone held either way and on a wide screen. The chosen and the lit pin are never dots.
+  const FOCUS_CIRCLE = 1 / 6;
+  const focusRadius = (w, h, frac) => Math.min(Number(w) || 0, Number(h) || 0) * (Number.isFinite(frac) && frac > 0 ? frac : FOCUS_CIRCLE);
+  const isDot = (x, y, cx, cy, r, keep) => !keep && ((x - cx) * (x - cx) + (y - cy) * (y - cy) > r * r);
+  // The attribute goes on the inner root (like applyDim); a no-op when nothing changes, so a pan touches few nodes.
+  function applyDot(mk, dot) {
+    if (!mk || !!mk._ccDot === !!dot) return;
+    mk._ccDot = !!dot;
+    const pin = mk.getElement().querySelector('.mv2-pin');
+    if (pin) { if (dot) pin.setAttribute('data-dot', ''); else pin.removeAttribute('data-dot'); }
+  }
+
   function applyLit(wrap, lit, quiet) {
     const pin = wrap.querySelector('.mv2-pin');
     if (!pin) return;
@@ -406,6 +421,7 @@
   window.MapV2Pins = {
     photoShown, glyphColor, ariaLabelFor, comparePriority, overlapGroups, hiddenLabels,
     build, makeOperable, ensureLogo, applyDim, applyMatch, applySelected, applyLit, layoutOnIdle, OVERLAP_PX,
+    FOCUS_CIRCLE, focusRadius, isDot, applyDot,
     MAX_TAB_STOPS, chooseTabStops, applyTabStop,
   };
 })();

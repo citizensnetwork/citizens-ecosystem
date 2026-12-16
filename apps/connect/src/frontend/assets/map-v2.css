@@ -117,6 +117,12 @@
   --pin-ring-w: 3px;               /* the category-colour ring around a logo */
   --pin-badge: 14px;             /* category glyph badge on a logo pin */
   --pin-tail: 8px;
+  --pin-dot-size: 12px;          /* a pin outside the focus circle: a dot in its category colour */
+  --pin-dot-scale: 0.25;         /* the full pin shrinks to this on its way to a dot */
+  --pp-tug-dur: 3600ms;          /* one hint cycle: two small tugs, then a rest */
+  --pp-tug-delay: 1200ms;
+  --pp-tug-cycles: 3;
+  --pp-tug-lift: 12px;            /* how far the lowered carousel tugs up */
   --sheet-radius: var(--radius-lg);
   --sheet-peek-h: calc(88px + var(--safe-bottom));
   --sheet-half-h: 40dvh;            /* founder, 2026-10-30: was 46dvh; a little lower, so more of the map shows */
@@ -403,7 +409,7 @@
   position: relative;
   transform-origin: 50% 100%;
   transform: scale(var(--pin-scale, 1));
-  transition: transform var(--dur-base) var(--ease-enter);
+  transition: transform var(--dur-base) var(--ease-enter), opacity var(--dur-base) linear;
 }
 .mv2-pin--disc [data-mv2='body'] {
   position: absolute;
@@ -432,6 +438,45 @@
 }
 .mv2-pin[data-quiet] {
   opacity: var(--dim-opacity);
+}
+/* Outside the focus circle (see MapV2Pins.focusRadius) a pin is a small dot in its category colour: the full pin shrinks
+   into its anchor and fades while the dot fades in. The dot is drawn by ::after, so the pin's 44 px hit area, its focus
+   ring and its aria-label are untouched. The chosen and the lit pin never get data-dot. */
+.mv2-pin::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--pin-dot-size);
+  height: var(--pin-dot-size);
+  box-sizing: border-box;
+  border-radius: var(--radius-full);
+  border: var(--pin-border-w) solid var(--pin-border);
+  background: var(--pin-hex, var(--pin-cat));
+  box-shadow: 0 0 0 1px var(--pin-hairline);
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(var(--pin-dot-scale));
+  transition: transform var(--dur-base) var(--ease-enter), opacity var(--dur-base) linear;
+}
+.mv2-pin--disc::after {
+  top: auto;
+  bottom: 0;
+  transform: translate(-50%, 50%) scale(var(--pin-dot-scale));
+}
+.mv2-pin[data-dot]::after {
+  opacity: 1;
+  transform: translate(-50%, -50%);
+}
+.mv2-pin--disc[data-dot]::after {
+  transform: translate(-50%, 50%);
+}
+.cc-map .mv2-pin.mv2-pin[data-dot] [data-mv2='body'] {
+  --pin-scale: var(--pin-dot-scale);
+  opacity: 0;
+}
+.mv2-pin[data-dot] :is([data-mv2='label'], [data-mv2='count'], [data-mv2='live'], [data-mv2='bubble']) {
+  display: none;
 }
 /* Every pin is neutral until it is tapped (founder, 2026-11-25): cream with a black outline and glyph on the light map,
    charcoal with a white one on the dark map. Only the chosen pin (and the one a card lights) wears its category colour, the same
@@ -5115,6 +5160,26 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 @keyframes mv2-pp-in {
   from {
     transform: translateY(100%);
+  }
+}
+/* A hint that the lowered carousel pulls up: two small tugs, a rest, a few times (it stops on any touch, key or wheel,
+   once the panel is raised, and never runs with reduced motion). `translate` is its own property, so it composes with
+   the panel's transform (phone and desktop) without restating either. */
+@keyframes mv2-pp-tug {
+  0%, 32%, 100% { translate: 0 0; }
+  8%, 24% { translate: 0 calc(var(--pp-tug-lift) * -1); }
+  16% { translate: 0 0; }
+}
+[data-mv2='pinpeek'][data-hint]:not([data-raised]) {
+  animation: mv2-pp-in var(--dur-base) var(--ease-enter) both,
+    mv2-pp-tug var(--pp-tug-dur) var(--ease-enter) var(--pp-tug-delay) var(--pp-tug-cycles);
+}
+[data-mv2='home']:not([data-narrow]) [data-mv2='pinpeek'][data-hint]:not([data-raised]) {
+  animation: mv2-pp-tug var(--pp-tug-dur) var(--ease-enter) var(--pp-tug-delay) var(--pp-tug-cycles);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-mv2='pinpeek'][data-hint] {
+    animation: none;
   }
 }
 [data-mv2='pinpeek'][hidden] {

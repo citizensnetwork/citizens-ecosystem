@@ -19,6 +19,9 @@ type Pins = {
   comparePriority: (a: Item, b: Item) => number;
   overlapGroups: (items: Item[], minDist: number) => { head: Item; count: number }[];
   hiddenLabels: (labels: Label[], pad: number) => string[];
+  FOCUS_CIRCLE: number;
+  focusRadius: (w: number, h: number, frac?: number) => number;
+  isDot: (x: number, y: number, cx: number, cy: number, r: number, keep?: boolean) => boolean;
 };
 
 let P: Pins;
@@ -130,5 +133,32 @@ describe("label collisions", () => {
   it("never hides the selected pin's label", () => {
     expect(P.hiddenLabels([lab("a", 0, { nextEventAt: 1 }), lab("sel", 30, { selected: true })], 2)).toEqual(["a"]);
     expect(P.hiddenLabels([lab("sel", 0, { selected: true }), lab("b", 30, { nextEventAt: 1 })], 2)).toEqual(["b"]);
+  });
+});
+
+describe("focus circle: a pin outside it is a dot (founder, 2026-12-16)", () => {
+  it("the circle fills 1/6 of the SHORTER side of the map", () => {
+    expect(P.FOCUS_CIRCLE).toBeCloseTo(1 / 6, 10);
+    expect(P.focusRadius(390, 844)).toBeCloseTo(65, 5);
+    expect(P.focusRadius(1440, 900)).toBeCloseTo(150, 5);
+    expect(P.focusRadius(844, 390)).toBeCloseTo(65, 5);
+  });
+
+  it("a bad size or share never gives a negative or NaN radius", () => {
+    expect(P.focusRadius(0, 800)).toBe(0);
+    expect(P.focusRadius(NaN, 800)).toBe(0);
+    expect(P.focusRadius(300, 300, -1)).toBeCloseTo(50, 5);
+  });
+
+  it("inside the circle is a full pin, outside is a dot, and the edge itself stays full", () => {
+    const r = P.focusRadius(390, 844);
+    expect(P.isDot(195, 422, 195, 422, r)).toBe(false);
+    expect(P.isDot(195 + r, 422, 195, 422, r)).toBe(false);
+    expect(P.isDot(195 + r + 1, 422, 195, 422, r)).toBe(true);
+    expect(P.isDot(195 + r * 0.8, 422 + r * 0.8, 195, 422, r)).toBe(true);
+  });
+
+  it("a pin that is kept (chosen or lit) is never a dot", () => {
+    expect(P.isDot(5000, 5000, 195, 422, 65, true)).toBe(false);
   });
 });
