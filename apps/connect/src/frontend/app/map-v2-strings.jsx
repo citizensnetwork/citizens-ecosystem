@@ -303,6 +303,7 @@
         label: 'Nearby on the map',
         detailsBadge: 'Open details',
         detailsCue: 'Open details',
+        hoursPeek: 'Opening hours', // row under the card; tap raises the same panel
         // compact distance on the preview card (no "away")
         dist: {
           under: '< 100 m',

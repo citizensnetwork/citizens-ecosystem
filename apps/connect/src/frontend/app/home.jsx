@@ -70,9 +70,8 @@
   }
 
   const CARD_ZOOM = 14;     // a card never lands on a map zoomed out further than this: the pin has to be seen
-  // Where to… (founder, 2026-11-25) keeps its distance, so every option stays in view: a first tap on a card or a pin only
-  // chooses it, a second zooms all the way in to that pin (its name and photo show from 15), a third opens it.
-  const WHERE_TO_ZOOM = 16.5;
+  // Where to…: first tap chooses (+ quick details under the row); second opens the shared raised pull-up
+  // with full details (founder, 2026-12-09 — no intermediate zoom).
   // A Where to… tile or a row in focus shows its town, not its province (founder, 2026-11-17): every pin is drawn from 9.5.
   const TOWN_ZOOM = 11;
   // Pins kept for a Where-to / section focus: metro-scale around the camera town (founder, 2026-11-23).
@@ -444,29 +443,18 @@
       setSheet({ id, type: t, view }); if (t === 'event') trackImpression(id);
     };
     const closeSheet = () => setSheet(null);
-    // The first tap on a card CHOOSES it: it keeps its place in the panel (outlined, "Tap again to open"), and the map
-    // eases to its pin, clear of the search bar above and the panel below. The second tap on the chosen card opens the
-    // full listing; closing that returns to this very panel and map (the map never moved for it).
+    // Two-tap for every preview (founder, 2026-12-09): 1st centres the map icon; 2nd raises the shared
+    // pull-up with details under the card (no separate Where-to duplicate card).
     chosen.current = { id: selected, type: selType };
-    // A card's first tap chooses it and lifts the pin; the second tap opens the shared raised pinpeek drawer
-    // (same chrome as a map-icon 2nd tap — founder, 2026-11-22). View Full still reaches the profile page.
     const whereTo = !!(focus && focus.kind === 'tile');
-    const zoomedTo = useRef('');   // the Where to… card or pin a second tap zoomed in to
-    const zoomInTo = (id) => {
-      zoomedTo.current = id;
-      if (mapApi.current && mapApi.current.focusLifted) mapApi.current.focusLifted(WHERE_TO_ZOOM, id);
-    };
     const tapCard = (id, t) => {
       if (t === 'idea') { setSheet(null); setSelected(id); setSelType(t); return; }
       if (selected === id) {
-        if (whereTo && zoomedTo.current !== id) { zoomInTo(id); return; }
         openPeek(id, t, false, { raised: true });
         return;
       }
       chosen.current = { id, type: t };
-      zoomedTo.current = '';
       setSelected(id); setSelType(t); setLitId(id);
-      if (whereTo) return;
       if (mapApi.current && mapApi.current.focusLifted) mapApi.current.focusLifted(CARD_ZOOM, id);
     };
     // The filter chip: what is on, in its colour, and a clear button. A tile takes the colour of its group.
@@ -583,13 +571,11 @@
             // founder, 2026-11-18: a pin opens the pin carousel (level 2), unless the panel already holds a row of cards (a
             // focus, or every row), where the pin chooses its card in that row as before
             if (exploreMode !== 'focus' && exploreMode !== 'open') { openPeek(id, t, byKey); return; }
-            // Where to…: the chosen pin's second tap zooms in to it, its third opens it, like its card (founder, 2026-11-25)
+            // Where to…: chosen pin's second tap opens the shared raised pull-up (founder, 2026-12-09).
             if (whereTo && selected === id) {
-              if (zoomedTo.current !== id) zoomInTo(id);
-              else openPeek(id, t, byKey, { raised: true });
+              openPeek(id, t, byKey, { raised: true });
               return;
             }
-            zoomedTo.current = '';
             // A pin chooses itself. The keyboard follows into the sheet; a finger tap leaves the sheet where it is.
             setSheet(null); setSelected(id); setSelType(t); setLitId(null); setReveal((r) => ({ id, focus: byKey, n: (r ? r.n : 0) + 1 }));
           },
@@ -693,7 +679,12 @@
         // the inline sheet only calls onClose right after it navigated away (a link to the full page): nothing to undo here
         details: (m) => React.createElement(window.MapV2Sheet, {
           id: m.id, type: m.type, inline: true, view: peek.view, nearby: markers,
-          onClose: () => {}, onPick: (id, t) => openSheet(id, t, peek.view),
+          // Places/events stay on the map-as-panel pinpeek; Contributors (no pin) need the full sheet
+          // (owner-line / openListing e2e — openPeek early-returns when byId misses).
+          onClose: () => {}, onPick: (id, t) => {
+            if (t === 'contributor' || !byId.get(id)) openSheet(id, t, peek.view);
+            else openPeek(id, t, false, { raised: true });
+          },
           nest: {
             markers: rowMarkers, sources, selectedId: selected, focus,
             origin: peek.view ? (peek.view.user || peek.view.centre) : null,
