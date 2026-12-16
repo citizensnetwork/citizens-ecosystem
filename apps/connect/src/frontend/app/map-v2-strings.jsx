@@ -322,16 +322,11 @@
       chooseCategory: 'Categories',
       backToListings: 'Back',
       categoriesLabel: 'Categories',
-      // C40: the list's own switch. "Where to…" is the intent view of the same rows.
-      listLabel: 'Browse',
-      categoriesTab: 'Categories',
-      intentsTab: 'Where to…',
-      intentsLabel: 'Where to',
-      whereTo: (word) => 'Where to ' + word,
-      emptyIntent: (word) => 'Nothing nearby for ' + word + '.',
-      intents: {
-        coffee: 'coffee', learn: 'learn', worship: 'worship', run: 'run', reset: 'reset',
-        heal: 'heal', parent: 'parent', chill: 'chill', shop: 'shop', serve: 'serve',
+      // Where to…: an activity language (Stephen, 2026-12-17). One verb per tile, read as "Where to coffee", "Where to heal".
+      // Keep each to one short word that is something a person DOES; never who a listing is for (kids, men, members...).
+      tiles: {
+        coffee: 'Coffee', worship: 'Worship', pray: 'Pray', gather: 'Gather', run: 'Run', learn: 'Learn',
+        serve: 'Serve', heal: 'Heal', create: 'Create', shop: 'Shop', listen: 'Listen', ideas: 'Dream',
       },
       lower: 'Show more map',
       raise: 'Raise panel',

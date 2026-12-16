@@ -33,7 +33,8 @@ const rect = (page: Page, sel: string) => page.locator(sel).first().evaluate((el
 test.describe("preview cards (phone)", () => {
   test("Where-to carousel card: whole card a hairline above the foot, same layout as a pin's card, no Tap again", async ({ page }) => {
     await openShop(page, true);
-    const card = panel(page).locator("[data-row='tile'] [data-mv2='xcard']").nth(1);
+    // a place's card (Shop also holds Markets & Expos events, which carry no photo in these fixtures)
+    const card = panel(page).locator("[data-row='tile'] [data-mv2='xcard'][data-explore-id^='d0000000']").nth(1);
     await card.click();
     await expect(card).toHaveAttribute("data-selected", "");
     await expect(panel(page).getByText("Tap again")).toHaveCount(0);

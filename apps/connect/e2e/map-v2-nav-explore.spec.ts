@@ -156,7 +156,7 @@ test.describe("the map home on a phone", () => {
     await expect(page.locator(".mv2-pin[data-match]").first()).toBeAttached();
 
     // other tabs and card taps never move the panel
-    await page.getByRole("tab", { name: "Market" }).click();
+    await page.getByRole("tab", { name: "Shop" }).click();
     expect(await settled(page)).toBe(height);
     await page.getByRole("tab", { name: "Worship" }).click();
     expect(await settled(page)).toBe(height);
@@ -174,7 +174,7 @@ test.describe("the map home on a phone", () => {
   test("Where to…: 1st tap chooses + centres (no zoom); 2nd zooms in and opens the minimized pull-up; a third raises it (no xdetails)", async ({ page }) => {
     await open(page);
     await nudge(page).click();
-    await page.getByRole("button", { name: "Market", exact: true }).click();
+    await page.getByRole("button", { name: "Shop", exact: true }).click();
     await settled(page);
     await mapIdle(page);
     const card = page.locator("[data-row='tile'] [data-mv2='xcard']").first();
@@ -436,17 +436,22 @@ test.describe("Where to… on a phone: centred, coloured cards and the panel und
     const tinted = await row(page).locator("[data-mv2='xcard'][data-selected]").evaluate((e) => getComputedStyle(e).backgroundColor);
     expect(tinted).not.toBe(plain);
     const chosenId = (await row(page).locator("[data-mv2='xcard'][data-selected]").getAttribute("data-explore-id"))!;
-    // and the map's pins are neutral (cream, outlined in black on the light map) until chosen: only the chosen card's pin
-    // wears its colour (founder, 2026-11-25)
+    // and the map's pins are neutral until chosen: only the chosen card's pin wears its colour (founder, 2026-11-25). Shop holds
+    // places (a filled circle, cream with a black outline) and Markets & Expos events (a disc), so read whichever the card is.
     const pins = await page.evaluate((cid) => {
-      const look = (el: Element | null) => (el ? { fill: getComputedStyle(el).fill, stroke: getComputedStyle(el).stroke } : null);
-      const chosen = look(document.querySelector(`.maplibregl-marker[data-cc-id="${cid}"] [data-mv2='shape']`));
-      const other = [...document.querySelectorAll(".maplibregl-marker[data-cc-id] [data-mv2='shape']")]
-        .find((el) => !el.closest(`[data-cc-id="${cid}"]`));
-      return { chosen, other: look(other || null) };
+      const paint = (el: Element | null) => {
+        if (!el) return null;
+        const c = getComputedStyle(el);
+        return el.getAttribute("data-mv2") === "disc" ? { fill: c.backgroundColor, stroke: c.borderTopColor } : { fill: c.fill, stroke: c.stroke };
+      };
+      const own = document.querySelector(`.maplibregl-marker[data-cc-id="${cid}"]`);
+      const sel = own && own.querySelector("[data-mv2='disc']") ? "[data-mv2='disc']" : "[data-mv2='shape']";
+      const chosen = paint(own && own.querySelector(sel));
+      const other = [...document.querySelectorAll(`.maplibregl-marker[data-cc-id] ${sel}`)].find((el) => !el.closest(`[data-cc-id="${cid}"]`));
+      return { chosen, other: paint(other || null) };
     }, chosenId);
-    expect(pins.other).toEqual({ fill: "rgb(247, 246, 241)", stroke: "rgb(36, 38, 36)" });
-    expect(pins.chosen!.fill).not.toBe("rgb(247, 246, 241)");
+    expect(pins.other).not.toBeNull();
+    expect(pins.chosen!.fill).not.toBe(pins.other!.fill);
   });
 
   test("the focus row takes a finger like the rest of the panel: up raises, down lowers, sideways scrolls the cards", async ({ page }) => {

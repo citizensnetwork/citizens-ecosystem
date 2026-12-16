@@ -35,14 +35,14 @@ test.describe("only populated categories (phone)", () => {
     await openPanel(page, sparse());
     await nudge(page).click();
     await expect(panel(page)).toHaveAttribute("data-mode", "strip");
-    expect(await tileIds(page)).toEqual(["church", "pray"]);
+    expect(await tileIds(page)).toEqual(["worship", "pray"]);
     await expect(page.locator("[data-mv2='where-block'] [data-skeleton]")).toHaveCount(0);
     await page.getByRole("button", { name: "Show all rows" }).click();
     const order = await page.locator("section[data-mv2='xsec']").evaluateAll((els) => els.map((e) => e.getAttribute("data-sec")));
     expect(order[0]).toBe("around");
-    expect(order.filter((id) => id!.startsWith("cat-"))).toEqual(["cat-church", "cat-pray"]);
-    expect(await catIds(page)).toEqual(["cat-church", "cat-pray"]);
-    for (const word of ["Coffee", "Men", "Women", "Shop", "Kids", "Members"]) {
+    expect(order.filter((id) => id!.startsWith("cat-"))).toEqual(["cat-worship", "cat-pray"]);
+    expect(await catIds(page)).toEqual(["cat-worship", "cat-pray"]);
+    for (const word of ["Coffee", "Heal", "Shop", "Gather", "Listen", "Dream"]) {
       await expect(page.locator(`[data-mv2='where-block'] button[data-tile]`, { hasText: word })).toHaveCount(0);
     }
   });
@@ -52,10 +52,14 @@ test.describe("only populated categories (phone)", () => {
     await nudge(page).click();
     const tiles = await tileIds(page);
     expect(tiles).toEqual([
-      "coffee", "church", "worship", "market", "run", "social", "relax", "learn", "serve", "pray", "create", "kids",
-      "family", "care", "men", "women", "shop", "media", "members",
+      "coffee", "worship", "pray", "gather", "run", "learn", "serve", "heal", "create", "shop", "listen",
     ]);
     expect(ALL_EVENT_CATS.length + ALL_PLACE_CATS.length).toBe(27);
+    // Where to… is a language of activities: the audience categories (kids, men, women, family, youth, members) have listings but no tile
+    for (const word of ["Kids", "Family", "Men", "Women", "Youth", "Members", "Contributors"]) {
+      await expect(page.locator("[data-mv2='where-block'] button[data-tile]", { hasText: new RegExp(`^${word}$`) })).toHaveCount(0);
+    }
+    await expect(page.locator("[data-mv2='where-block'] button[data-tile='heal']")).toHaveText("Heal");
     await page.getByRole("button", { name: "Show all rows" }).click();
     expect(await catIds(page)).toEqual(tiles.map((t) => "cat-" + t));
     const order = await page.locator("section[data-mv2='xsec']").evaluateAll((els) => els.map((e) => e.getAttribute("data-sec")));
@@ -69,7 +73,27 @@ test.describe("only populated categories (phone)", () => {
     }
     sizes.push(run);
     expect(sizes).toEqual([0, 3, 3, 3, tiles.length - 9]);
-    expect(order.slice(0, 5)).toEqual(["around", "weekend", "cat-coffee", "cat-church", "cat-worship"]);
+    expect(order.slice(0, 5)).toEqual(["around", "weekend", "cat-coffee", "cat-worship", "cat-pray"]);
+  });
+
+  test("Heal appears with a care, health or safe-space listing, and with nothing for it the tile and its carousel are gone", async ({ page }) => {
+    const heal = makeSeed({ contributors: 4, places: 4, events: 4, now: FIXED_NOW, spread: 0.02, seed: 23, eventCats: ["care-recovery"], placeCats: ["health-wellness", "safe-spaces"] }) as unknown as Seed;
+    await openPanel(page, heal);
+    await nudge(page).click();
+    expect(await tileIds(page)).toEqual(["heal"]);
+    await page.getByRole("button", { name: "Show all rows" }).click();
+    expect(await catIds(page)).toEqual(["cat-heal"]);
+    await page.locator("[data-sec='cat-heal'] [data-mv2='xsec-go']").click();
+    await expect(page.locator("[data-mv2='filter-chip']")).toContainText("Heal");
+    await expect(page.getByRole("tab", { name: "Heal" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  test("no Heal tile and no Heal carousel while nothing in care, health, safe spaces, retreats or clinics is listed", async ({ page }) => {
+    await openPanel(page, sparse());
+    await nudge(page).click();
+    await expect(page.locator("[data-mv2='where-block'] button[data-tile='heal']")).toHaveCount(0);
+    await page.getByRole("button", { name: "Show all rows" }).click();
+    await expect(page.locator("section[data-sec='cat-heal']")).toHaveCount(0);
   });
 
   test("an empty category does not use up one of the three places: the next populated one fills in", async ({ page }) => {
