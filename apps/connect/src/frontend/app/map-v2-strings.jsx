@@ -76,7 +76,7 @@
       withHosts: (names) => 'With ' + names,
       // P2-07: the Events tab shows what is coming first; "Recent" is what already happened, newest first
       eventsSort: { label: 'Which events to show', upcoming: 'Upcoming', recent: 'Recent', noneUpcoming: 'Nothing is coming up.', noneRecent: 'No recent events.' },
-      // P2-08: shown only at 100 or more (MapV2.countBucket); never a low number
+      // shown only at 1,000 or more, abbreviated (MapV2.countBucket: 1.1k, 12k, 1.2M); never a low number
       followers: (bucket) => bucket + ' followers',
       // The full profile page, the one page every "View Full Profile" opens.
       cp: {
@@ -84,7 +84,7 @@
         tabsLabel: 'Profile sections',
         tabs: { about: 'About', places: 'Places', events: 'Events', gallery: 'Gallery', blog: 'Blog' },
         verified: 'Verified',
-        verifiedWhy: 'Approved by the Citizens team',
+        verifiedWhy: 'Checked and approved by our team',
         follow: 'Follow',
         following: 'Following',
         message: 'Message',
@@ -102,6 +102,8 @@
         website: 'Website',
         email: 'Email',
         location: 'Location',
+        momentRing: 'Posted a note today',
+        today: 'Today',
         online: 'Online',
         onlineOnly: 'Online, no fixed location',
         contributions: 'Contributions',

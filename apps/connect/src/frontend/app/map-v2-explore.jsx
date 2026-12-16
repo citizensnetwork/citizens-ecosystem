@@ -28,6 +28,7 @@
   const { useState, useEffect, useLayoutEffect, useRef, useMemo } = React;
 
   const ROW_CAP = 20;                // cards in the row: the nearest twenty (plus the selected one, wherever it is)
+  const LIST_CAP = 100;              // rows in an Events or Places list of the full panel (nearest first)
   const SETTLE_MS = 150;             // rank again only once the map has been still this long (a programmatic pan ends a move every frame)
   const REDUCED_MQ = '(prefers-reduced-motion: reduce)';
   const NARROW_MQ = '(max-width: 767px)';
@@ -590,6 +591,10 @@
     const [rail, setRail] = useState(true);
     const [me, setMe] = useState('');          // '' | 'rail' | 'dock': where the account menu is open
     const [door, setDoor] = useState(false);
+    // The kind switch in the pulled-up panel (All, Events, Places, Contributors), its category choice and the category it set.
+    const [kind, setKind] = useState('all');
+    const [filterOpen, setFilterOpen] = useState(false);
+    const [lcat, setLcat] = useState('');
     const [view, setView] = useState(() => (api && api.current ? api.current.view() : { centre: null, user: null }));
     const host = useRef(null);
     const root = useRef(null);
@@ -601,6 +606,7 @@
     const focus = props.focus || null;
     const tile = focus && focus.kind === 'tile' ? focus.id : '';
     const sec = focus && focus.kind === 'sec' ? focus.id : '';
+    const contrib = focus && focus.kind === 'contrib' ? focus.id : '';
     // A wide screen has no crown-only rest (its crown heads the nav beside the search bar).
     // While the pin carousel is up (`peek`, founder 2026-11-18) the panel rests: the carousel has the foot of the map, and the
     // crown rides on its top edge. The panel's own look comes back exactly as it was when the carousel closes.
@@ -635,10 +641,11 @@
     useEffect(() => { if (props.onMode) props.onMode(mode); }, [mode]);
     useEffect(() => {
       if (!open || props.hidden) return undefined;
-      const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); setStage('strip'); } };
+      const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); if (filterOpen) setFilterOpen(false); else setStage('strip'); } };
       document.addEventListener('keydown', onKey, true);
       return () => document.removeEventListener('keydown', onKey, true);
-    }, [open, props.hidden]);
+    }, [open, props.hidden, filterOpen]);
+    useEffect(() => { if (!open) setFilterOpen(false); }, [open]);
     // Leaving the full panel puts its rows back at the top, so the strip and the focus always show their own head.
     useEffect(() => { if (!open && scrollRef.current) scrollRef.current.scrollTop = 0; }, [open]);
     // How much of the map the panel covers, for the map's corner and controls: read from the CSS (one source of truth).
@@ -693,6 +700,11 @@
     }, [tabKey, mode]);
 
     const byKey = useMemo(() => indexSources(props.sources), [props.sources]);
+    const SWX = window.MapV2Switch;
+    const owners = useMemo(() => {
+      const src = props.sources || {};
+      return SWX.ownerIndex(src.events, src.places, Date.now(), (e) => window.DATA.isPastEvent(e));
+    }, [props.sources]);
     // The rows rank from where the map looks, but a focus holds its first origin until it ends: the map moves for the
     // focus itself (to the town, to a chosen card), and re-ranking then would reorder the cards under the person's finger.
     // Where-to tiles and Explore section filters rank from the current town view (centre), not GPS — founder 2026-11-22.
@@ -1159,7 +1171,26 @@
     }, SEC_IDS.filter((id) => (rows[id] || []).length || id === sec).map((id) => tab(id, rowTitle(id), null, sec === id, () => chooseRow(id), { 'data-sec': id }))));
     // The focus: Back + Close on the corners (subtle), tabs, and the row's cards — same drawer chrome language
     // as pinpeek (founder, 2026-11-22: no "Live and nearby" / "Close" labels).
+    // A Contributor chosen in the list (first tap): only their places and events are lit on the map; the second tap opens the profile.
+    const contribFocusView = () => {
+      const sw = str.sw;
+      const row = SWX.contributorRows((props.sources || {}).contributors, owners, origin, window.MapV2Nearby).rows.find((r) => r.c.id === contrib);
+      return h('div', { 'data-mv2': 'xfocus', 'data-focus': 'contrib' },
+        h('div', { 'data-mv2': 'xfocus-chrome' },
+          h('button', {
+            type: 'button', 'data-mv2': 'xfocus-back', 'aria-label': P.closeRow || P.allTypes,
+            onClick: () => { setFocus(null); setStage('open'); },
+          }, Icon ? h(Icon, { name: 'ChevronLeft', size: 18 }) : null),
+          h('button', {
+            type: 'button', 'data-mv2': 'xfocus-close', 'aria-label': P.lower,
+            onClick: () => { setFocus(null); setStage(desk ? 'strip' : 'rest'); },
+          }, Icon ? h(Icon, { name: 'X', size: 18 }) : null)),
+        row ? h('ul', { 'data-mv2': 'xlist-rows', role: 'list' }, h(SWX.ContributorRow, {
+          row: row, words: cardDist, expanded: true, onTap: (id) => { if (props.onGo) props.onGo('profile', { id: id }); },
+        })) : h('p', { 'data-mv2': 'explore-empty' }, sw.none.contributors));
+    };
     const focusView = () => {
+      if (contrib) return contribFocusView();
       const list = tile ? tileItems : (rows[sec] || []);
       return h('div', { 'data-mv2': 'xfocus', 'data-focus': tile ? 'tile' : 'sec' },
         h('div', { 'data-mv2': 'xfocus-chrome' },
@@ -1182,7 +1213,54 @@
         rowHint(id) ? h('small', null, rowHint(id)) : null),
       // a category's cards are drawn once its row nears the screen: up to twenty rows of twelve cards are not all needed at once
       isCatRow(id) ? h(LazyBlock, { rows: (rows[id] || []).length }, () => cards(id, rows[id])) : cards(id, rows[id])) : null);
-    const openView = () => [
+    // The sticky bar at the head of the full panel: the kind switch with the round Filter button at its right, always in view.
+    // The button swaps the switch for the category choice (and back with its X); a choice in All takes that category over as the
+    // Where to… tile does, in the other kinds it narrows the list.
+    const filterRow = useRef(null);
+    const toggleFilter = () => {
+      if (filterOpen) { setFilterOpen(false); return; }
+      if (scrollRef.current) scrollRef.current.scrollTop = 0;
+      setFilterOpen(true);
+    };
+    const pickCat = (id) => {
+      setFilterOpen(false);
+      if (kind === 'all') { if (id) { if (tile !== id) chooseTile(id); } else if (tile) setFocus(null); return; }
+      setLcat(id);
+    };
+    const xbar = () => h('div', { key: 'xbar', 'data-mv2': 'xbar', 'data-filter': filterOpen ? '' : undefined },
+      filterOpen
+        ? h(SWX.FilterRow, { tiles: shownTiles, active: kind === 'all' ? tile : lcat, onPick: pickCat, rowRef: filterRow })
+        : h(SWX.KindSwitch, { value: kind, onChange: (k) => { setKind(k); setLcat(''); } }),
+      h(SWX.FilterButton, { open: filterOpen, onClick: toggleFilter }));
+    const listNote = (text) => h('p', { key: 'note', 'data-mv2': 'xlist-note' }, text);
+    const kindList = () => {
+      const sw = str.sw;
+      if (kind === 'contributors') {
+        const pick = ((props.sources || {}).contributors || []).filter((c) => !lcat || tileMatches(lcat, { category: c.category }));
+        const res = SWX.contributorRows(pick, owners, origin, window.MapV2Nearby);
+        return [
+          listNote(res.measured ? (view.user ? sw.nearest : (str.labelCentre || sw.nearest)) : sw.alphabetical),
+          res.rows.length ? h('ul', { key: 'rows', 'data-mv2': 'xlist-rows', role: 'list' }, res.rows.map((r) => h(SWX.ContributorRow, {
+            key: r.c.id, row: r, words: cardDist, expanded: false,
+            onTap: (id) => { setFocus({ kind: 'contrib', id: id }); setStage('strip'); },
+          }))) : h('p', { key: 'none', 'data-mv2': 'explore-empty' }, sw.none.contributors),
+        ];
+      }
+      const type = kind === 'events' ? 'event' : 'place';
+      const list = rank(origin, pool.filter((m) => m.type === type && (!lcat || tileMatches(lcat, m))), props.selectedId, LIST_CAP);
+      return [
+        listNote(sw.nearest),
+        list.length ? h('ul', { key: 'rows', 'data-mv2': 'xlist-rows', role: 'list' }, list.map((r) => h(SWX.ListRow, {
+          key: r.m.id, m: r.m, meters: r.meters, rec: byKey.get(r.m.type + ':' + r.m.id), words: cardDist,
+          selected: props.selectedId === r.m.id, cue: (str.peek && (str.peek.detailsCue || str.peek.detailsBadge)) || '',
+          onOpen: (id, t) => { setStage('strip'); if (props.onOpen) props.onOpen(id, t, measuredFrom); },
+        }))) : h('p', { key: 'none', 'data-mv2': 'explore-empty' }, sw.none[kind]),
+      ];
+    };
+    const openView = () => [xbar()].concat(kind !== 'all' ? [h('div', {
+      key: 'klist', 'data-mv2': 'xlist', 'data-kind': kind, role: 'tabpanel', 'aria-labelledby': 'xswitch-' + kind,
+    }, kindList())] : allView());
+    const allView = () => [
       h('div', { key: 'tiles' }, tile ? tileTabs() : tilesBig()),
       current ? h('div', { key: 'tile', 'data-mv2': 'xsec' },
         h('div', { 'data-mv2': 'xsec-h' },

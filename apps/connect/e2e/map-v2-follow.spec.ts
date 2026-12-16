@@ -109,9 +109,9 @@ test.describe("P2-04 Follow on the Contributor sheet", () => {
     // control: the shared helper maps 0, 99 and nothing to "nothing", and 137 to the bucket
     const mapped = await page.evaluate(() => {
       const f = (window as unknown as { UI: { followerBucket: (n: unknown) => string } }).UI.followerBucket;
-      return [f(0), f(99), f(undefined), f(null), f("x"), f(137), f(26_000)];
+      return [f(0), f(99), f(undefined), f(null), f("x"), f(137), f(1250), f(26_000)];
     });
-    expect(mapped).toEqual(["", "", "", "", "", "100+", "25,000+"]);
+    expect(mapped).toEqual(["", "", "", "", "", "", "1.2k", "26k"]);
 
     // the Place page and a Contributor's page (opened from its sheet). At half the button is below the screen's edge:
     // the keyboard reaching it raises the sheet to full, so what has focus is in view

@@ -6,8 +6,8 @@
 //
 //  Layout (cover with the logo over it; name with a verified tick; kind, category and area; followers, places, upcoming events;
 //  Follow / Message / Share; then the sections as tabs). A section with nothing in it has no tab and no heading.
-//    About     social logos first, the bio, services, photos and videos from their social accounts (a sideways strip),
-//              contact, who they collaborate with, then Contributions (what the listing earns, derived from its own data)
+//    About     social logos first, today's notes (a live Moment), the bio, services, photos and videos from their social accounts (a sideways strip),
+//              contact, who they collaborate with, then Contributions (what the listing has done, derived from its own data, shown as quiet icon and text rows: nothing to press)
 //    Places    each with whether it is open now
 //    Events    coming up, then past
 //    Gallery   their photos
@@ -32,6 +32,7 @@
 
   const S = () => window.MapV2Strings.sheet.cp;
   const T = () => window.MapV2Time;
+  const Words = () => window.MapV2Strings.sheet;
   const GALLERY_CAP = 24;
   const SERVICES_CAP = 24;
   const SOCIAL_PLATFORMS = ['youtube', 'instagram', 'facebook'];
@@ -49,13 +50,6 @@
       return p.protocol === 'https:' && p.hostname && !p.username && !p.password ? p.href : '';
     } catch (e) { return ''; }
   }
-  /** A picture address: https, or a path on this site (never a protocol-relative one). */
-  function imageUrl(u) {
-    const t = String(u == null ? '' : u).trim();
-    if (/^\/(?!\/)/.test(t) && !/[\s\\]/.test(t)) return t;
-    return httpsUrl(t);
-  }
-
   /**
    * The logos for About: every handle the listing stores, in the table's order, then a connected account (PR #453) whose platform
    * is not stored yet. { key, label, icon, href, text }. A value whose link cannot be made safe is dropped.
@@ -81,25 +75,24 @@
   }
 
   /**
-   * The photos and videos of the connected accounts as one list: live now first, then newest. Each { id, platform, kind, title,
-   * url, thumb, at } with a safe link and a safe (or no) picture. At most GALLERY_CAP. [] for anything that is not the expected shape.
+   * The photos and videos of the connected accounts (PR #453's `social`) as one list: live now first, then newest. Each item is
+   * the sheet's own shape ({ id, kind, title, url, thumbnail, published_at, starts_at }) plus `platform`. The sheet's reader
+   * (MapV2Sheet.videos.socialsOf) drops an item with no usable link; this keeps only https links and https pictures on top of that.
+   * At most GALLERY_CAP. [] for anything that is not the expected shape, and while the connected accounts are not on this build.
    */
   function socialGalleryFrom(social) {
-    if (!social || typeof social !== 'object') return [];
+    const V = window.MapV2Sheet && window.MapV2Sheet.videos;
+    if (!V || !social || typeof social !== 'object') return [];
     const out = [];
-    SOCIAL_PLATFORMS.forEach((platform) => {
-      const a = social[platform];
-      const items = a && typeof a === 'object' && Array.isArray(a.items) ? a.items : [];
-      items.forEach((v) => {
-        if (!v || typeof v.id !== 'string' || typeof v.title !== 'string') return;
+    V.socialsOf(social).forEach((acc) => {
+      acc.items.forEach((v) => {
         const url = httpsUrl(v.url);
         if (!url) return;
-        const kind = KINDS.indexOf(v.kind) !== -1 ? v.kind : 'post';
-        const at = Date.parse(v.published_at || v.starts_at || '') || 0;
-        out.push({ id: platform + ':' + v.id, platform, kind, title: v.title, url, thumb: imageUrl(v.thumbnail), at });
+        out.push(Object.assign({}, v, { id: acc.platform + ':' + v.id, platform: acc.platform, url, thumbnail: httpsUrl(v.thumbnail) || null }));
       });
     });
-    out.sort((a, b) => (b.kind === 'live_now') - (a.kind === 'live_now') || b.at - a.at);
+    const at = (v) => Date.parse(v.published_at || v.starts_at || '') || 0;
+    out.sort((a, b) => (b.kind === 'live_now') - (a.kind === 'live_now') || at(b) - at(a));
     return out.slice(0, GALLERY_CAP);
   }
 
@@ -130,11 +123,11 @@
   function badgesFor(facts) {
     const B = S().badges;
     const out = [];
-    if (facts.openToCollaborate) out.push({ id: 'collaborate', label: B.collaborate });
-    if (facts.events > 0) out.push({ id: 'hostsEvents', label: B.hostsEvents });
-    if (facts.onMap) out.push({ id: 'onMap', label: B.onMap });
+    if (facts.openToCollaborate) out.push({ id: 'collaborate', icon: 'Handshake', label: B.collaborate });
+    if (facts.events > 0) out.push({ id: 'hostsEvents', icon: 'CalendarDays', label: B.hostsEvents });
+    if (facts.onMap) out.push({ id: 'onMap', icon: 'MapPin', label: B.onMap });
     const year = new Date(facts.createdAt || '').getUTCFullYear();
-    if (Number.isFinite(year) && year > 2000) out.push({ id: 'since', label: B.since(year) });
+    if (Number.isFinite(year) && year > 2000) out.push({ id: 'since', icon: 'Sprout', label: B.since(year) });
     return out;
   }
 
@@ -165,6 +158,7 @@
           const data = {
             followers: counts.followers == null || !Number.isFinite(Number(counts.followers)) ? null : Number(counts.followers),
             services: servicesFrom(d.services),
+            moments: Array.isArray(d.moments) ? d.moments : [],
             social: d.social && typeof d.social === 'object' ? d.social : null,
           };
           DETAIL.set(slug, data);
@@ -200,32 +194,19 @@
         }, h(Icon, { name: l.icon, size: 20 })))));
   }
 
-  /** One photo or video of a connected account: a link to the platform's own page, never an embed. */
-  function PostTile({ item }) {
-    const Icon = window.Icon;
-    const Str = S();
-    const [bad, setBad] = useState(false);
-    useEffect(() => setBad(false), [item.thumb]);
-    const P = window.DATA.getSocialPlatform(item.platform);
-    const video = item.kind === 'video' || item.kind === 'live_now' || item.kind === 'live_upcoming';
-    return h('a', {
-      href: item.url, target: '_blank', rel: 'noopener noreferrer', 'data-mv2': 'cp-post', 'data-platform': item.platform, 'data-kind': item.kind,
-      'aria-label': Str.openPost(item.title) + ' · ' + P.label,
-    },
-    item.thumb && !bad
-      ? h('img', { src: item.thumb, alt: '', loading: 'lazy', decoding: 'async', referrerPolicy: 'no-referrer', onError: () => setBad(true) })
-      : h('span', { 'data-mv2': 'cp-post-blank', 'aria-hidden': 'true' }, h(Icon, { name: P.icon, size: 28 })),
-    video ? h('span', { 'data-mv2': 'cp-play', 'aria-hidden': 'true' }, h(Icon, { name: 'Play', size: 14 })) : null,
-    item.kind === 'live_now' ? h('span', { 'data-mv2': 'cp-live' }, Str.live) : null,
-    h('span', { 'data-mv2': 'cp-post-mark', 'aria-hidden': 'true' }, h(Icon, { name: P.icon, size: 14 })));
-  }
-
+  /** The photos and videos of the connected accounts, one sideways row of the sheet's own video cards (each links out, never embeds). */
   function SocialStrip({ items }) {
     const Str = S();
-    if (!items.length) return null;
+    const V = window.MapV2Sheet && window.MapV2Sheet.videos;
+    if (!items.length || !V || !window.MapV2Row) return null;
+    const XP = (window.MapV2Strings.explore && window.MapV2Strings.explore.panel) || {};
+    const now = Date.now();
     return h(Section, { id: 'social-posts', title: Str.socialPosts },
-      h('div', { 'data-mv2': 'cp-strip', role: 'group', 'aria-label': Str.socialPostsLabel, tabIndex: 0 },
-        items.map((it) => h(PostTile, { key: it.id, item: it }))));
+      h(window.MapV2Row.Row, {
+        items, idPrefix: 'cp-social', nav: 'float', keyOf: (v) => v.id,
+        strings: { label: Str.socialPostsLabel, scrollLeft: XP.scrollLeft || '', scrollRight: XP.scrollRight || '' },
+        render: (v) => V.card(v, now, 'cp-social-' + v.platform.charAt(0) + '-', Words().socials[v.platform].source),
+      }));
   }
 
   function Row({ icon, label, children }) {
@@ -288,12 +269,13 @@
     const stripItems = useMemo(() => socialGalleryFrom(connected), [connected]);
     const links = useMemo(() => (c ? socialLinks(c.socials, connected) : []), [c, connected]);
     const services = d.services || [];
+    const moments = useMemo(() => (window.CCMoments ? window.CCMoments.live(d.moments, Date.now()) : []), [d.moments]);
     const tabs = tabsFor({ places: cPlaces.length, events: cEvents.length, gallery: photos.length, posts: cNews.length });
     const active = tabs.indexOf(tab) !== -1 ? tab : 'about';
 
     if (!c) return app.entityStatus('profile', id) === 'loading' ? h(Parts.Loading) : h(window.UI.Empty, { icon: 'UserX', title: window.WORLD.term('partner', 'One') + ' not found' });
 
-    const Words = window.MapV2Strings.sheet;
+    const W = window.MapV2Strings.sheet;
     const isFollowing = followedOrgs.has(id);
     const cat = window.DATA.getItemCategory({ type: 'contributor', category: c.category });
     const kindWord = window.MapV2Strings.pin.kind[c.kind] || '';
@@ -320,13 +302,24 @@
     };
 
     const facts = [
-      bucket ? h('span', { key: 'f', 'data-mv2': 'followers' }, Words.followers(bucket)) : null,
+      bucket ? h('span', { key: 'f', 'data-mv2': 'followers' }, W.followers(bucket)) : null,
       cPlaces.length ? h('span', { key: 'p' }, Str.facts.places(cPlaces.length)) : null,
       upcoming.length ? h('span', { key: 'u' }, Str.facts.upcoming(upcoming.length)) : null,
     ].filter(Boolean);
 
     const about = [
       links.length ? h(SocialLogos, { key: 'logos', links }) : null,
+      moments.length ? h(Section, { key: 'today', id: 'today', title: Str.today },
+        h('ul', { 'data-mv2': 'cp-notes', role: 'list' }, moments.map((m) => {
+          const ago = T() ? T().postedAgo(m.created_at, now) : '';
+          const img = m.image_url ? httpsUrl(m.image_url) : '';
+          return h('li', { key: m.id, 'data-mv2': 'post', 'data-moment': '' },
+            img && h('img', { src: img, alt: '', loading: 'lazy', decoding: 'async', referrerPolicy: 'no-referrer', 'data-mv2': 'post-img' }),
+            h('span', { 'data-mv2': 'post-body' }, m.body),
+            h('div', { 'data-mv2': 'moment-foot' },
+              ago && h('span', { 'data-mv2': 'row-meta' }, ago),
+              window.CCReport && h(window.CCReport.Action, { variant: 'moment', targetType: 'moment', targetId: m.id, ownerId: c.id, strings: window.MapV2Strings.report })));
+        }))) : null,
       c.bio ? h('p', { key: 'bio', 'data-mv2': 'cp-bio' }, c.bio) : null,
       services.length ? h(Section, { key: 'svc', id: 'services', title: Str.services },
         h('ul', { 'data-mv2': 'cp-chips', role: 'list' }, services.map((s) => h('li', { key: s }, s)))) : null,
@@ -343,7 +336,8 @@
       c.members && c.members.length ? h(Section, { key: 'team', id: 'team', title: Str.team },
         h('ul', { 'data-mv2': 'cp-chips', role: 'list' }, c.members.map((m, i) => h('li', { key: i }, m)))) : null,
       badges.length ? h(Section, { key: 'contrib', id: 'contributions', title: Str.contributions },
-        h('ul', { 'data-mv2': 'cp-badges', role: 'list' }, badges.map((b) => h('li', { key: b.id, 'data-badge': b.id }, b.label)))) : null,
+        h('ul', { 'data-mv2': 'cp-badges', role: 'list' }, badges.map((b) => h('li', { key: b.id, 'data-badge': b.id },
+          h(window.Icon, { name: b.icon, size: 16, 'aria-hidden': true }), h('span', null, b.label))))) : null,
     ];
 
     const eventGrid = (list) => h('div', { 'data-mv2': 'cp-grid' }, list.map((e) => h(EventTile, { key: e.id, e, go })));
@@ -377,7 +371,8 @@
               h('div', { 'data-mv2': 'cp-scrim', 'aria-hidden': 'true' }),
               h('button', { type: 'button', 'data-mv2': 'cp-back', 'aria-label': Str.back, onClick: () => go('home') }, h(Icon, { name: 'ArrowLeft', size: 18 }))),
             h('div', { 'data-mv2': 'cp-logo' },
-              h(window.UI.Avatar, { src: c.profilePhoto, name: c.name, size: 88, rounded: 'xl', fit: window.UI.logoFit(c.kind) }))),
+              h(window.MapV2Switch.Ring, { on: c.hasMoment === true || moments.length > 0 },
+                h(window.UI.Avatar, { src: c.profilePhoto, name: c.name, size: 88, rounded: 'xl', fit: window.UI.logoFit(c.kind) })))),
           h('div', { 'data-mv2': 'cp-head' },
             h('div', { 'data-mv2': 'cp-title' }, h('h1', null, c.name), h(Verified)),
             h('p', { 'data-mv2': 'cp-meta' },
@@ -385,7 +380,7 @@
               cat ? h('span', { 'data-mv2': 'cp-cat' }, cat.name) : null,
               area ? h('span', { 'data-mv2': 'cp-area' }, area) : null),
             facts.length ? h('p', { 'data-mv2': 'cp-facts' }, facts) : null,
-            c.openToCollaborate ? h('span', { 'data-mv2': 'collab-chip' }, h(Icon, { name: 'Handshake', size: 14, 'aria-hidden': true }), Words.collaborate) : null,
+            c.openToCollaborate ? h('span', { 'data-mv2': 'collab-chip' }, h(Icon, { name: 'Handshake', size: 14, 'aria-hidden': true }), W.collaborate) : null,
             h('div', { 'data-mv2': 'cp-actions' },
               h('button', { type: 'button', 'data-mv2': 'cp-follow', 'data-primary': '', 'aria-pressed': isFollowing ? 'true' : 'false', onClick: () => toggleFollow(id, c.name) },
                 h(Icon, { name: 'Heart', size: 16, fill: isFollowing ? 'currentColor' : 'none' }), isFollowing ? Str.following : Str.follow),
@@ -407,5 +402,5 @@
           window.CCReport && h('div', { 'data-mv2': 'cp-report' }, h(window.CCReport.Action, { targetType: 'user', targetId: c.id, ownerId: c.id })))));
   }
 
-  window.ContributorProfile = { Page, httpsUrl, imageUrl, socialLinks, socialGalleryFrom, servicesFrom, areaOf, badgesFor, tabsFor };
+  window.ContributorProfile = { Page, httpsUrl, socialLinks, socialGalleryFrom, servicesFrom, areaOf, badgesFor, tabsFor };
 })();

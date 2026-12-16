@@ -103,6 +103,15 @@
       }, words[k])));
   }
 
+  /**
+   * A thin gold ring round an avatar while its Contributor has a note (Moment) that is still live. Quiet by design (the attention
+   * test, tracker Q4): the same ring all day, no "unseen" state, no count, no timer, no animation. `on` false returns the child as it is.
+   */
+  function Ring(props) {
+    if (!props.on) return props.children;
+    return h('span', { 'data-mv2': 'moment-ring' }, props.children, h('span', { 'data-mv2': 'sr' }, window.MapV2Strings.sheet.cp.momentRing));
+  }
+
   /** The quiet round button at the top right of the pulled-up panel; open = the X that closes the category choice. */
   function FilterButton(props) {
     const Icon = window.Icon;
@@ -170,7 +179,8 @@
         'aria-label': props.expanded ? sw.chosen(c.name) : undefined,
         onClick: () => props.onTap(c.id),
       },
-      h(window.UI.Avatar, { src: c.profilePhoto, name: c.name, size: 48, rounded: 'xl', fit: window.UI.logoFit(c.kind) }),
+      h(Ring, { on: c.hasMoment === true },
+        h(window.UI.Avatar, { src: c.profilePhoto, name: c.name, size: 48, rounded: 'xl', fit: window.UI.logoFit(c.kind) })),
       h('span', { 'data-mv2': 'xcrow-body' },
         h('b', null, c.name),
         h('small', null, [kind, cat ? cat.name : ''].filter(Boolean).join(' · ')),
@@ -183,5 +193,5 @@
       Icon && !props.expanded ? h(Icon, { name: 'ChevronRight', size: 16, 'aria-hidden': true }) : null));
   }
 
-  window.MapV2Switch = { KINDS, ownerIndex, contributorRows, KindSwitch, FilterButton, FilterRow, ListRow, ContributorRow };
+  window.MapV2Switch = { KINDS, ownerIndex, contributorRows, Ring, KindSwitch, FilterButton, FilterRow, ListRow, ContributorRow };
 })();

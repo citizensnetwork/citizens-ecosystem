@@ -448,6 +448,8 @@
       openToCollaborate: r.open_to_collaborate === true,
       // The public bucket the API sends (0 under 100): UI.followerBucket shows it from 100 and never a low number.
       followerCount: Number(r.followers) > 0 ? Number(r.followers) : 0,
+      // A note (Moment) of theirs is live right now: a quiet ring on their avatar. Never a count, never "unseen".
+      hasMoment: r.has_moment === true,
       dominantNiche: '',
       socials,
       gallery: r.gallery_urls || [],

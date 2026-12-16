@@ -11,7 +11,8 @@
  * Response envelope:
  *   { data: { profile, upcoming_events, past_events, places, services (names), moments, social: { youtube, instagram, facebook },
  *             counts: { followers, events_total, places_total } },
- *   `counts.followers` is a bucket: 0 below 100, otherwise rounded down to 100, 250, 500, 1000, ...
+ *   `counts.followers` is the public number from follower_count_public: 0 below 1,000 (migration 211; until it is applied,
+ *   the older bucket 0 / 100 / 250 ...). The app abbreviates it and never prints the digits.
  *     meta: { generated_at } }
  *   404 when slug does not resolve to an approved contributor.
  */
@@ -137,7 +138,7 @@ export async function GET(
       .eq("created_by", profileRow.id)
       .order("name", { ascending: true })
       .limit(PLACES_CAP),
-    // S13: the public number is a bucket (0 under 100, otherwise rounded down) and comes from a function:
+    // S13: the public number comes from a function (0 under 1,000, see migration 211):
     // the `follows` table itself is readable only by the person who follows, never by the public key.
     supabase.rpc("follower_count_public", { p_followee: profileRow.id }),
     // P2-05 (migration 188): the notes (Moments) that are still live, newest first. The database refuses anyone else's

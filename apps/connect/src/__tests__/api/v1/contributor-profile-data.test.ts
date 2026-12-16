@@ -63,6 +63,25 @@ describe("GET /api/v1/contributors: followers", () => {
     expect(calls.filter((c) => c.table === "follows" || c.table === "place_follows")).toHaveLength(0);
   });
 
+  it("marks the rows whose Contributor has a live Moment, with one read for the page", async () => {
+    tableRows.profiles = [{ id: A, full_name: "Alpha" }, { id: B, full_name: "Beta" }];
+    tableRows.moments = [{ contributor_id: B }];
+    const json = await (await getList()).json();
+    expect(json.data.map((r: { id: string; has_moment: boolean }) => [r.id, r.has_moment])).toEqual([[A, false], [B, true]]);
+    const reads = calls.filter((c) => c.table === "moments");
+    expect(reads).toHaveLength(1);
+    expect(reads[0].ops).toContainEqual(["in", ["contributor_id", [A, B]]]);
+    expect(reads[0].ops.find((o) => o[0] === "select")?.[1]).toEqual(["contributor_id"]);
+  });
+
+  it("a failed Moments read means no rings, never a failed list", async () => {
+    tableRows.profiles = [{ id: A, full_name: "Alpha" }];
+    tableErrors.moments = { message: "boom" };
+    const res = await getList();
+    expect(res.status).toBe(200);
+    expect((await res.json()).data[0].has_moment).toBe(false);
+  });
+
   it("a failed count leaves that row at 0 and the list still comes back", async () => {
     tableRows.profiles = [{ id: A, full_name: "Alpha" }];
     rpcAnswers.follower_count_public = { data: null, error: { message: "boom" } };

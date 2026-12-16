@@ -14,7 +14,7 @@
  *
  * Response envelope:
  *   { data: Contributor[], meta: { count, limit, offset } }
- *   Each row carries `followers`: the public bucket (0 below 100, otherwise rounded down to 100, 250, 500, 1000, ...).
+ *   Each row carries `has_moment` (a note of theirs is live now) and `followers`: the public number from follower_count_public (0 below 1,000; see migration 211).
  *
  * RLS on `profiles` already permits public SELECT; this endpoint is
  * intentionally unauthenticated. Rate-limited by IP to prevent abuse.
@@ -109,7 +109,7 @@ export async function GET(request: Request) {
     );
   }
 
-  // The public follower number is a bucket (0 under 100, then 100, 250, 500, ...): the `follows` table is readable only by
+  // The public follower number (0 under 1,000, migration 211): the `follows` table is readable only by
   // the person who follows, so each row asks the same function the detail route uses. A failed read leaves that row at 0,
   // which the app shows as nothing, never as a low number.
   const rows = (data ?? []) as unknown as { id: string }[];
@@ -120,9 +120,17 @@ export async function GET(request: Request) {
     }),
   );
 
+  // Who has a live Moment right now (one read for the whole page, never one per row): the app draws a quiet ring on their
+  // avatar. Only the owner's id is read, so nothing of the note leaves here. A failed read means no rings.
+  const live = new Set<string>();
+  if (rows.length) {
+    const res = await supabase.from("moments").select("contributor_id").in("contributor_id", rows.map((r) => r.id)).gt("expires_at", new Date().toISOString());
+    if (!res.error) for (const m of (res.data ?? []) as { contributor_id: string }[]) live.add(m.contributor_id);
+  }
+
   return NextResponse.json(
     {
-      data: rows.map((r, i) => ({ ...r, followers: followers[i] })),
+      data: rows.map((r, i) => ({ ...r, followers: followers[i], has_moment: live.has(r.id) })),
       meta: {
         count: count ?? 0,
         limit,
