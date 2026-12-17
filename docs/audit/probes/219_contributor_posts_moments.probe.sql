@@ -114,10 +114,11 @@ begin
         insert into public.news_post_media (post_id, url, alt)
           values (post, 'https://evil.example/x.jpg', 'bad');
         res := array_append(res, 'FAIL non-profile-media url was accepted');
-      exception when check_violation then
-        res := array_append(res, 'PASS non-profile-media url refused');
-      exception when others then
-        res := array_append(res, 'PASS non-profile-media url refused (' || sqlerrm || ')');
+      exception
+        when check_violation then
+          res := array_append(res, 'PASS non-profile-media url refused');
+        when others then
+          res := array_append(res, 'PASS non-profile-media url refused (' || sqlerrm || ')');
       end;
 
       -- Moment linked to own post
@@ -136,10 +137,11 @@ begin
         insert into public.moments (contributor_id, body, image_url)
           values (u, 'Bad image url', 'https://evil.example/x.jpg');
         res := array_append(res, 'FAIL moment image_url without profile-media accepted');
-      exception when check_violation then
-        res := array_append(res, 'PASS moment image_url without profile-media refused');
-      exception when others then
-        res := array_append(res, 'PASS moment image_url refused (' || sqlerrm || ')');
+      exception
+        when check_violation then
+          res := array_append(res, 'PASS moment image_url without profile-media refused');
+        when others then
+          res := array_append(res, 'PASS moment image_url refused (' || sqlerrm || ')');
       end;
     end if;
   end if;
