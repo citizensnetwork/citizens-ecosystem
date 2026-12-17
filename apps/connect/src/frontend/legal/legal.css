@@ -1,0 +1,67 @@
+/* Citizens Connect — the plain legal pages (privacy, terms, data deletion). No JavaScript needed to read them.
+   Colours and radii are the app's own tokens (assets/map-v2.css: --surface-0, --text-1, --text-2, --accent,
+   --divider, --radius-card), light and dark, so the pages read as part of Connect. The app's self-hosted fonts are
+   build-hashed, so these pages name them first and fall back to the system face. */
+:root {
+  color-scheme: light dark;
+  --surface-0: #f7f4ee;
+  --surface-1: #ffffff;
+  --text-1: #0a0908;
+  --text-2: #5c5444;
+  --accent: #f2bd22;
+  --divider: rgba(10, 9, 8, 0.12);
+  --ok: #16a34a;
+  --radius-card: 24px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface-0: #0a0908;
+    --surface-1: #1a1714;
+    --text-1: #f7f4ee;
+    --text-2: #b9ae9a;
+    --divider: rgba(247, 244, 238, 0.14);
+    --ok: #4ade80;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--text-1);
+  background: var(--surface-0);
+}
+main { max-width: 44rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+h1, h2 { font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif; letter-spacing: -0.02em; }
+h1 { font-size: 1.75rem; line-height: 1.25; margin: 0 0 0.25rem; font-weight: 700; }
+h2 { font-size: 1.15rem; margin: 2rem 0 0.5rem; font-weight: 600; }
+p, li { margin: 0 0 0.75rem; }
+ul { padding-left: 1.25rem; }
+a {
+  color: var(--text-1);
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+.updated { color: var(--text-2); font-size: 0.9rem; margin-bottom: 1.5rem; }
+.draft,
+.received {
+  border-radius: var(--radius-card);
+  padding: 0.875rem 1.125rem;
+  margin: 0 0 1.5rem;
+}
+.draft {
+  border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface-0));
+  font-weight: 600;
+}
+.received {
+  border: 1px solid var(--ok);
+  background: color-mix(in srgb, var(--ok) 10%, var(--surface-1));
+}
+.received code { font-size: 1rem; word-break: break-all; }
+nav.legal { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--divider); font-size: 0.9rem; color: var(--text-2); }
+[hidden] { display: none !important; }

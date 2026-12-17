@@ -121,7 +121,8 @@ describe("next.config.ts basePath", () => {
     // Under the prefix the same screens are followed by the one old-address rewrite (/api/*), nothing else.
     expect(prefixed.slice(0, plain.length)).toEqual(plain);
     expect(prefixed).toHaveLength(plain.length + 1);
-    for (const r of plain) expect(r.destination, r.source).toBe("/index.html");
+    // Every rewrite is to the app's index.html, or to one of the static legal pages (public/legal/).
+    for (const r of plain) expect(r.destination, r.source).toMatch(/^\/(index\.html|legal\/[a-z-]+\.html)$/);
   });
 });
 
@@ -131,7 +132,7 @@ describe("old addresses (next.config.ts)", () => {
       const config = await load(raw);
       expect("redirects" in config, JSON.stringify(raw)).toBe(false);
       for (const r of await config.rewrites!()) {
-        expect(r.destination, r.source).toBe("/index.html");
+        expect(r.destination, r.source).toMatch(/^\/(index\.html|legal\/[a-z-]+\.html)$/);
         expect(r, r.source).not.toHaveProperty("basePath");
       }
     }

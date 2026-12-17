@@ -71,13 +71,15 @@
       h('span', { 'data-mv2': 'card-chip-label' }, label));
   }
 
-  function Picture({ src, attr, onFail }) {
+  // `noReferrer`: a picture from another site (a YouTube thumbnail) is fetched without telling that site which page asked.
+  function Picture({ src, attr, onFail, noReferrer }) {
     const [bad, setBad] = useState(false);
     useEffect(() => setBad(false), [src]);
     const url = safe(src);
     if (!url || bad) return null;
     return h('img', {
       src: url, alt: '', loading: 'lazy', decoding: 'async', 'data-mv2': attr,
+      referrerPolicy: noReferrer ? 'no-referrer' : undefined,
       onError: () => { setBad(true); if (onFail) onFail(); },
     });
   }
@@ -106,7 +108,7 @@
     if (!poster) return tileSlot(props);
     const Icon = window.Icon;
     return h('span', { 'data-mv2': 'card-media' },
-      h(Picture, { src: poster, attr: 'card-photo', onFail: () => setFailed(true) }),
+      h(Picture, { src: poster, attr: 'card-photo', onFail: () => setFailed(true), noReferrer: !!props.media.noReferrer }),
       variant === 'video' && linked ? h('span', { 'data-mv2': 'card-play', 'aria-hidden': 'true' },
         Icon ? h(Icon, { name: 'Play', size: 20 }) : null) : null,
       variant === 'video' && props.duration ? h('span', { 'data-mv2': 'card-duration' }, props.duration) : null);
@@ -205,6 +207,7 @@
     const markers = {
       'data-variant': variant,
       'data-news': props['data-news'],
+      'data-video': props['data-video'],
       'data-near': props['data-near'],
       'aria-haspopup': props['aria-haspopup'],
       'aria-current': props['aria-current'],

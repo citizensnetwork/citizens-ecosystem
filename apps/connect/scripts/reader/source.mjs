@@ -5,8 +5,10 @@
 //   (b) the calendars and feeds the page itself advertises with <link rel="alternate">
 //       (iCalendar gives events, RSS or Atom gives news), at most three, never a comment feed;
 //   (c) a calendar or feed address given directly as the source is read the same way.
-// YouTube is not read in this version: youtube.com's robots.txt disallows its video feeds for every
-// crawler, and the Reader honours robots.txt. A YouTube source gets an honest status instead.
+// YouTube is never fetched here: youtube.com's robots.txt disallows its video feeds for every crawler,
+// and the Reader honours robots.txt. Instead Connect reads a listing's CONNECTED channel with its own
+// YouTube Data API key (migration 209) and hands its upcoming livestreams over with the source
+// (`youtube_live`); they become event suggestions. No connected channel gets an honest status.
 //
 // Items use exactly the payload shapes of src/lib/automation/suggestions.ts. The server re-validates
 // and scrubs every item (it is the one validator), so this module only has to be correct and
@@ -39,7 +41,7 @@ export const LIMITS = {
 export const READABLE_KINDS = new Set(["website", "youtube", "calendar"]);
 
 export const STATUS = {
-  youtube: "YouTube is not read yet",
+  youtubeNotConnected: "connect the YouTube channel under Connected accounts first",
   notReadable: "not a source the Reader reads",
   commentFeed: "comment feeds are not read",
   unreadable: "could not be read",
@@ -150,6 +152,41 @@ export function newsItem(n, fallbackUrl) {
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
+/** A YouTube video address Connect sent, or null. Only the exact shape Connect stores is accepted. */
+const YT_WATCH = /^https:\/\/www\.youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}$/;
+
+/**
+ * One upcoming livestream of a connected channel as an event suggestion: online (no location, so it is
+ * listed but never pinned), starting at the scheduled time, linking to the stream. The server validates
+ * it like every other item; a start that is not in the future is left out here already.
+ */
+export function livestreamItem(l, channelUrl, nowMs) {
+  if (!l || typeof l !== "object") return null;
+  const startMs = Date.parse(l.start);
+  if (!Number.isFinite(startMs) || startMs <= nowMs || startMs > nowMs + LIMITS.singleDays * DAY) return null;
+  const url = typeof l.url === "string" && YT_WATCH.test(l.url) ? l.url : null;
+  if (!url) return null;
+  const title = cut(l.title, 120);
+  if (title.length < 3) return null;
+  return {
+    kind: "event",
+    source_url: sourceUrlFor(channelUrl, url),
+    payload: {
+      title,
+      description: `Livestream on YouTube: ${url}`,
+      start: new Date(startMs).toISOString(),
+      end: null,
+      location: "",
+      website_url: url,
+    },
+  };
+}
+
+/** The status line for a connected channel. Fixed phrases and numbers only. */
+export function livestreamStatus(n) {
+  return n ? `${plural(n, "upcoming livestream", "upcoming livestreams")} found` : "no upcoming livestreams found";
+}
+
 /** The one-line status for the owner's dashboard and the public log. Fixed phrases and numbers only. */
 export function statusLine(eventCount, postCount, acc) {
   const found = [];
@@ -181,7 +218,16 @@ export async function readSource(source, ctx) {
   });
   try {
     if (!READABLE_KINDS.has(source.kind)) return done([], STATUS.notReadable, "skipped");
-    if (source.kind === "youtube" || isYoutubeHost(source.url)) return done([], STATUS.youtube, "skipped");
+    if (source.kind === "youtube") {
+      if (!Array.isArray(source.youtube_live)) return done([], STATUS.youtubeNotConnected, "skipped");
+      const items = source.youtube_live
+        .map((l) => livestreamItem(l, source.url, ctx.nowMs))
+        .filter(Boolean)
+        .slice(0, LIMITS.maxItems);
+      return done(items, livestreamStatus(items.length), "read");
+    }
+    // A YouTube address given as a website or calendar: never fetched (robots.txt), see above.
+    if (isYoutubeHost(source.url)) return done([], STATUS.youtubeNotConnected, "skipped");
 
     const acc = newAccumulator();
     const page = await ctx.fetcher.get(source.url, { accept: PAGE_ACCEPT });

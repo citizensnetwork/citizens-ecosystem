@@ -134,6 +134,20 @@ they created; a pending or declined invitation is never exposed.
     "past_events":     [ ... ],
     "places":          [ { "id": "…", "name": "…", "latitude": -25.…, ... } ],
     "moments":         [ { "id": "…", "body": "…", "image_url": null, "created_at": "…", "expires_at": "…" } ],
+    "social": {
+      "youtube": {
+        "title": "…", "handle": "@…", "url": "https://www.youtube.com/@…", "verified": false,
+        "items": [ { "id": "…", "kind": "live_upcoming", "title": "…", "url": "https://www.youtube.com/watch?v=…",
+                     "thumbnail": "https://i.ytimg.com/…", "published_at": "…", "starts_at": "…" } ]
+      },
+      "instagram": null,
+      "facebook": {
+        "title": "…", "handle": null, "url": "https://www.facebook.com/…", "verified": true,
+        "items": [ { "id": "…", "kind": "post", "title": "…", "url": "https://www.facebook.com/…",
+                     "thumbnail": "https://scontent.xx.fbcdn.net/…", "published_at": "…", "starts_at": null } ]
+      },
+      "tiktok": null
+    },
     "counts": {
       "followers": 100,
       "events_total": 12,
@@ -147,6 +161,12 @@ they created; a pending or declined invitation is never exposed.
 404 when the slug does not resolve to an approved contributor.
 
 `counts.followers` is a **bucket**: `0` below 100, otherwise rounded down to 100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000 or 100000. The exact number is never public (migration 185). `moments` are the short notes the contributor posted that have **not yet ended** (they clear themselves after a day), newest first, at most 5; a failed read of them never fails the profile.
+
+`social.youtube` is the YouTube channel the contributor connected under **Connected accounts** (migration 209), or `null` when none is connected. `items` are read from the channel once a day by Connect's server (the API key never leaves Connect), at most 12: a stream that is `live_now` first, then `live_upcoming` streams soonest first (`starts_at` is set for both), then recent `video`s newest first. `thumbnail` is `null` or an `https://i.ytimg.com/` image. A failed read of them never fails the profile; every entry of `social` is then `null`.
+
+`social.facebook` and `social.instagram` (migration 210) are the Facebook Page the owner connected by logging in with Facebook, and the Instagram professional account linked to that Page, or `null`. Their `items` are recent public posts (`kind: "post"`), newest first, at most 10, read once a day; `title` is the first line of the post's text; `thumbnail` is `null` or an image on Meta's image hosts (`*.fbcdn.net`, `*.cdninstagram.com`). `verified` is `true` only for an account whose owner proved it is theirs by logging in (Facebook and Instagram); a YouTube channel connected by pasting its link stays `false`. Each account carries only its own items.
+
+`social.tiktok` is the TikTok account the owner connected by logging in with TikTok, or `null`. Its `items` are recent public videos (`kind: "video"`), newest first, at most 10, read once a day; `title` is the video's title or the first line of its description; `url` is `https://www.tiktok.com/@<handle>/video/<id>`. `thumbnail` is always `null`: TikTok's picture links expire within hours, so Connect does not keep them. `verified` is `true` (the owner logged in).
 
 ### Fan-out caps
 

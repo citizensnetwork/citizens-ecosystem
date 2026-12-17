@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { LIMITS, STATUS, classify, readSource, statusLine } from "../../../scripts/reader/source.mjs";
+import { LIMITS, STATUS, classify, livestreamItem, livestreamStatus, readSource, statusLine } from "../../../scripts/reader/source.mjs";
 import { REASONS } from "../../../scripts/reader/net.mjs";
 import { validateSuggestion } from "@/lib/automation/suggestions";
 import { NOW, fakeFetcher, fixture } from "./helpers";
@@ -70,10 +70,10 @@ describe("readSource: a website with JSON-LD, a feed and a calendar", () => {
 });
 
 describe("readSource: what it will not read", () => {
-  it("a YouTube source, or a website source that points at YouTube, is not fetched at all", async () => {
-    for (const s of [src({ kind: "youtube", url: "https://www.youtube.com/@GraceFellowshipExample" }), src({ url: "https://youtu.be/abc" })]) {
+  it("a YouTube source with no connected channel, or a website source that points at YouTube, is not fetched at all", async () => {
+    for (const s of [src({ kind: "youtube", url: "https://www.youtube.com/@ChurchExample" }), src({ url: "https://youtu.be/abc" })]) {
       const c = ctx({});
-      expect(await readSource(s, c)).toEqual({ items: [], status: STATUS.youtube, events: 0, posts: 0, outcome: "skipped" });
+      expect(await readSource(s, c)).toEqual({ items: [], status: STATUS.youtubeNotConnected, events: 0, posts: 0, outcome: "skipped" });
       expect(c.fetcher.requested).toEqual([]);
     }
   });
@@ -146,5 +146,63 @@ describe("readSource: limits", () => {
     expect(r.status).toBe("1 event found");
     const long = statusLine(1, 1, { skippedNoTime: 99999, skippedUnsupported: 99999, skippedPrivate: 99999, refusedComments: true, partial: true, feedProblem: null });
     expect(long.length).toBeLessThanOrEqual(190);
+  });
+});
+
+describe("readSource: a connected YouTube channel (Connect hands over its upcoming livestreams)", () => {
+  const CHANNEL = "https://www.youtube.com/@ChurchExample";
+  const hour = 3_600_000;
+  const live = (over: Record<string, unknown> = {}) => ({
+    title: "Sunday service live",
+    url: "https://www.youtube.com/watch?v=abcdefghijk",
+    start: new Date(NOW + 26 * hour).toISOString(),
+    ...over,
+  });
+  const yt = (youtube_live: unknown) => ({ ...src({ kind: "youtube", url: CHANNEL }), youtube_live });
+
+  it("turns each upcoming livestream into an online event the server accepts, and never fetches YouTube", async () => {
+    const c = ctx({});
+    const r = await readSource(yt([live(), live({ title: "Prayer night", url: "https://www.youtube.com/watch?v=ABCDEFGHIJ_", start: new Date(NOW + 50 * hour).toISOString() })]), c);
+    expect(c.fetcher.requested).toEqual([]);
+    expect(r).toMatchObject({ outcome: "read", events: 2, posts: 0, status: "2 upcoming livestreams found" });
+    expect(r.items[0]).toEqual({
+      kind: "event",
+      source_url: CHANNEL,
+      payload: {
+        title: "Sunday service live",
+        description: "Livestream on YouTube: https://www.youtube.com/watch?v=abcdefghijk",
+        start: new Date(NOW + 26 * hour).toISOString(),
+        end: null,
+        location: "",
+        website_url: "https://www.youtube.com/watch?v=abcdefghijk",
+      },
+    });
+    for (const item of r.items) {
+      const checked = validateSuggestion(item.kind, item.payload, item.source_url, new Date(NOW));
+      expect(checked.ok).toBe(true);
+      if (checked.ok) expect(checked.warnings).toEqual([]);
+    }
+  });
+
+  it("a connected channel with nothing upcoming says so, and is a read, not a skip", async () => {
+    expect(await readSource(yt([]), ctx({}))).toEqual({ items: [], status: "no upcoming livestreams found", events: 0, posts: 0, outcome: "read" });
+  });
+
+  it("leaves out anything that is not exactly an upcoming YouTube stream", () => {
+    expect(livestreamItem(live({ start: new Date(NOW - hour).toISOString() }), CHANNEL, NOW)).toBeNull();
+    expect(livestreamItem(live({ start: "not a date" }), CHANNEL, NOW)).toBeNull();
+    expect(livestreamItem(live({ start: new Date(NOW + 400 * 24 * hour).toISOString() }), CHANNEL, NOW)).toBeNull();
+    expect(livestreamItem(live({ url: "https://evil.example/watch?v=abcdefghijk" }), CHANNEL, NOW)).toBeNull();
+    expect(livestreamItem(live({ url: "javascript:alert(1)" }), CHANNEL, NOW)).toBeNull();
+    expect(livestreamItem(live({ title: "  " }), CHANNEL, NOW)).toBeNull();
+    expect(livestreamItem(null, CHANNEL, NOW)).toBeNull();
+    expect(livestreamItem(live({ title: "x".repeat(300) }), CHANNEL, NOW)!.payload.title).toHaveLength(120);
+  });
+
+  it("caps a run at the per-source limit and says how many it found", async () => {
+    const many = Array.from({ length: 30 }, (_, i) => live({ title: `Stream ${i + 1}`, start: new Date(NOW + (i + 2) * hour).toISOString() }));
+    const r = await readSource(yt(many), ctx({}));
+    expect(r.items).toHaveLength(LIMITS.maxItems);
+    expect(livestreamStatus(1)).toBe("1 upcoming livestream found");
   });
 });

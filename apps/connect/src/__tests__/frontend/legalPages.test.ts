@@ -1,0 +1,69 @@
+/**
+ * The plain legal pages (src/frontend/legal/, served at /privacy, /terms and /data-deletion; Connected accounts, Phase 2).
+ * Meta's review reads them, so they are static HTML that needs no JavaScript. What this pins down: they stay marked as
+ * drafts until the founder approves them, carry no inline script (the CSP allows none) and no real address (the repository
+ * is public), link only to their siblings with relative links (so the base path works), and the data-deletion page shows
+ * a confirmation code only as text, only when it has the expected shape.
+ */
+import { describe, it, expect, beforeEach } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const dir = join(process.cwd(), "src/frontend/legal");
+const read = (f: string) => readFileSync(join(dir, f), "utf8");
+const PAGES = ["privacy.html", "terms.html", "data-deletion.html"];
+
+describe("the legal pages", () => {
+  it.each(PAGES)("%s is a marked draft, with no inline script or style and no email address", (file) => {
+    const html = read(file);
+    expect(html).toMatch(/^<!DOCTYPE html>/);
+    expect(html).toContain('class="draft"');
+    expect(html).toContain("not legal advice");
+    expect(html).toContain('<link rel="stylesheet" href="legal/legal.css">');
+    expect(html).not.toMatch(/<script(?![^>]*\ssrc="legal\/legal\.js")/);
+    expect(html).not.toMatch(/\sstyle=|<style|\son[a-z]+=/i);
+    expect(html).not.toMatch(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,}/);
+    for (const [, href] of html.matchAll(/href="([^"]+)"/g)) expect(href, href).toMatch(/^(\.\/|privacy|terms|data-deletion|legal\/legal\.css|icons\/icon-192\.png)$/);
+  });
+
+  it("the privacy policy says what is read from connected accounts, that it is encrypted, and how to delete it", () => {
+    const html = read("privacy.html");
+    expect(html).toMatch(/encrypted/);
+    expect(html).toMatch(/never post for you/);
+    expect(html).toContain('href="data-deletion"');
+    expect(html).toMatch(/Information Regulator/);
+  });
+
+  it("TikTok is covered too: the privacy policy, the deletion page (with TikTok's own way to remove us) and the terms", () => {
+    expect(read("privacy.html")).toMatch(/<strong>TikTok:<\/strong> you log in at TikTok/);
+    expect(read("privacy.html")).toMatch(/We do not keep pictures from TikTok/);
+    expect(read("data-deletion.html")).toContain("<h2>TikTok</h2>");
+    expect(read("data-deletion.html")).toMatch(/Apps and services permissions/);
+    expect(read("terms.html")).toMatch(/Instagram and TikTok have their own terms/);
+  });
+});
+
+describe("the confirmation code on /data-deletion", () => {
+  const run = (search: string) => {
+    document.body.innerHTML = read("data-deletion.html").replace(/^[\s\S]*<body>|<\/body>[\s\S]*$/g, "");
+    window.history.replaceState(null, "", `/data-deletion${search}`);
+    new Function(read("legal.js"))();
+    return { box: document.getElementById("received")!, code: document.getElementById("code")! };
+  };
+  beforeEach(() => window.history.replaceState(null, "", "/"));
+
+  it("shows a well-formed code, as text", () => {
+    const { box, code } = run("?code=AbC_12-x");
+    expect(box.hidden).toBe(false);
+    expect(code.textContent).toBe("AbC_12-x");
+  });
+
+  it("shows nothing for a missing or odd code (never markup)", () => {
+    for (const q of ["", "?code=", "?code=%3Cimg%20src%3Dx%3E", `?code=${"a".repeat(40)}`]) {
+      const { box, code } = run(q);
+      expect(box.hidden, q).toBe(true);
+      expect(code.textContent, q).toBe("");
+      expect(document.querySelector("#received img")).toBeNull();
+    }
+  });
+});

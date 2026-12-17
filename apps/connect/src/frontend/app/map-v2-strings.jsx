@@ -50,7 +50,29 @@
       viewFull: 'View Full Profile',
       retry: 'Try again',
       tabsLabel: 'More about this listing',
-      tabs: { events: 'Events', news: 'News', posts: 'Posts', today: 'Today', gallery: 'Gallery' },
+      tabs: { events: 'Events', news: 'News', posts: 'Posts', today: 'Today', gallery: 'Gallery', socials: 'Socials' },
+      // Connected accounts (migration 209): the listing's YouTube channel, read once a day by Connect's server. A video opens on YouTube.
+      videos: {
+        source: 'YouTube',
+        livestream: 'Livestream',
+        liveNow: 'Live now on YouTube',
+        row: {
+          label: 'Latest videos',
+          count: (shown, total) => 'Newest ' + shown + ' of ' + total,
+          all: (total) => 'All ' + total + ' videos',
+          seeAll: (total) => 'See all ' + total,
+          showFewer: 'Show fewer',
+        },
+      },
+      // Connected accounts, Phase 2 (migration 210): the Socials tab lists every connected account; a post opens on its platform.
+      socials: {
+        verified: 'Verified',
+        verifiedWhy: 'The listing\'s owner logged in to prove this account is theirs.',
+        youtube: { name: 'YouTube', row: 'Latest videos', source: 'YouTube', open: 'Open the channel on YouTube' },
+        instagram: { name: 'Instagram', row: 'On Instagram', source: 'Instagram', open: 'Open on Instagram' },
+        facebook: { name: 'Facebook', row: 'On Facebook', source: 'Facebook', open: 'Open on Facebook' },
+        tiktok: { name: 'TikTok', row: 'On TikTok', source: 'TikTok', open: 'Open on TikTok' },
+      },
       // P2-09: an event two Contributors run together lists the OTHER host(s) under its title
       withHosts: (names) => 'With ' + names,
       // P2-07: the Events tab shows what is coming first; "Recent" is what already happened, newest first
