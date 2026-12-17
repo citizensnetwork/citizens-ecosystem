@@ -393,9 +393,10 @@ describe("where the button is wired", () => {
     expect(sheet).toContain("variant: 'sheet'");
     expect(sheet).toContain("variant: 'moment'");
     expect(sheet).toContain("targetType: 'moment'");
+    const listings = read("src/frontend/app/listing-pages.jsx");
+    expect(listings).toContain("targetType: 'event'");
+    expect(listings).toContain("targetType: 'place'");
     const profiles = read("src/frontend/app/profiles.jsx");
-    expect(profiles).toContain("targetType: 'event'");
-    expect(profiles).toContain("targetType: 'place'");
     expect(profiles).toContain("targetType: 'user'");
     const messages = read("src/frontend/app/messages.jsx");
     expect(messages).toContain("variant: 'overflow'");

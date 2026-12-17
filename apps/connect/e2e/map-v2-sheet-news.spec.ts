@@ -245,7 +245,7 @@ test.describe("the same reader on the profile page", () => {
     await page.goto(`/c/${c.contributor_slug}?map=v2`);
     const profile = page.locator("[data-screen='profile']");
     await expect(profile.getByRole("heading", { level: 1, name: c.full_name })).toBeVisible({ timeout: 15_000 });
-    await profile.getByRole("tab", { name: "Blog" }).click();
+    await profile.getByRole("tab", { name: "Socials" }).click();
     const button = profile.getByRole("button", { name: /Fresh update/ });
     await expect(button).toBeVisible();
     await expect(button.locator("p").last()).toHaveClass(/line-clamp-3/);

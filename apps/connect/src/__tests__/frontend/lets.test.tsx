@@ -239,7 +239,7 @@ describe("the page", () => {
     expect(shell).toMatch(/RAIL_DO = \[\s*\{ page: 'lets'[^}]*\},\s*\{ page: 'community', label: 'Kingdom Projects' \}/);
     expect(shell).toContain("case 'lets'");
     expect(shell).toContain("case 'community'");
-    const profiles = read("src/frontend/app/profiles.jsx");
+    const profiles = read("src/frontend/app/listing-pages.jsx");
     expect(profiles).toContain("targetType: 'event'");
     expect(profiles).not.toContain("letsStarter");
   });

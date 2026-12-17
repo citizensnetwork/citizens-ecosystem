@@ -1,0 +1,106 @@
+/**
+ * The Place and Event pages (`src/frontend/app/listing-pages.jsx`): the pure helpers behind them (safe links, which events belong
+ * to a place, the date line) and the circular link row the pull-up and the pages share (`MapV2Sheet.circleLinks`).
+ */
+import React from 'react';
+import { describe, it, expect, beforeAll } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+type Api = {
+  webHref: (u: unknown) => string;
+  telHref: (p: unknown) => string;
+  mailHref: (e: unknown) => string;
+  eventsHere: (
+    place: unknown,
+    events: unknown,
+    isPast: (e: { date?: string }) => boolean,
+  ) => { upcoming: { id: string }[]; past: { id: string }[] };
+  placeOfEvent: (ev: unknown, places: unknown) => { id: string } | null;
+  whenLine: (ev: unknown) => string;
+};
+
+const read = (rel: string) => readFileSync(join(process.cwd(), rel), 'utf8');
+const load = (file: string) =>
+  new Function('window', 'React', 'document', read('src/frontend/app/' + file))(
+    window,
+    React,
+    document,
+  );
+const w = window as unknown as Record<string, unknown>;
+let L: Api;
+
+beforeAll(() => {
+  w.UI = {
+    safeUrl: (u: unknown) => (/^https:\/\//i.test(String(u || '').trim()) ? String(u).trim() : ''),
+  };
+  w.ContributorProfile = {
+    httpsUrl: (u: unknown) => (/^https:\/\//i.test(String(u || '').trim()) ? String(u).trim() : ''),
+  };
+  w.Icon = function Icon() {
+    return null;
+  };
+  w.MapV2Strings = { sheet: { lp: {} } };
+  load('listing-pages.jsx');
+  L = w.ListingPages as Api;
+});
+
+describe('links', () => {
+  it('webHref adds https and refuses other schemes', () => {
+    expect(L.webHref('example.org/x')).toBe('https://example.org/x');
+    expect(L.webHref('http://example.org')).toBe('https://example.org');
+    expect(L.webHref('javascript:alert(1)')).toBe('');
+    expect(L.webHref('')).toBe('');
+    expect(L.webHref(null)).toBe('');
+  });
+
+  it('telHref and mailHref accept only real numbers and addresses', () => {
+    expect(L.telHref('+27 12 555-0100')).toBe('tel:+27125550100');
+    expect(L.telHref('call me')).toBe('');
+    expect(L.mailHref('hi@example.org')).toBe('mailto:hi@example.org');
+    expect(L.mailHref('hi@example.org?bcc=x@y.z')).toBe('');
+    expect(L.mailHref('nope')).toBe('');
+  });
+});
+
+describe('events and places', () => {
+  const past = (e: { date?: string }) => Date.parse(e.date || '') < Date.parse('2026-10-10');
+  const events = [
+    { id: 'a', date: '2026-11-01' },
+    { id: 'b', date: '2026-10-20' },
+    { id: 'c', date: '2026-09-01' },
+    { id: 'd', date: '2026-08-01' },
+    { id: 'x', date: '2026-10-30', status: 'cancelled' },
+    { id: 'z', date: '2026-10-30' },
+  ];
+
+  it("eventsHere splits a place's events, soonest upcoming first and newest past first, and drops cancelled ones", () => {
+    const r = L.eventsHere({ associatedEventIds: ['a', 'b', 'c', 'd', 'x'] }, events, past);
+    expect(r.upcoming.map((e) => e.id)).toEqual(['b', 'a']);
+    expect(r.past.map((e) => e.id)).toEqual(['c', 'd']);
+  });
+
+  it('eventsHere is empty for a place with no events', () => {
+    expect(L.eventsHere({}, events, past)).toEqual({ upcoming: [], past: [] });
+    expect(L.eventsHere(null, null, past)).toEqual({ upcoming: [], past: [] });
+  });
+
+  it('placeOfEvent names the place only when exactly one lists the event', () => {
+    const places = [
+      { id: 'p1', associatedEventIds: ['a'] },
+      { id: 'p2', associatedEventIds: ['a', 'b'] },
+      { id: 'p3' },
+    ];
+    expect(L.placeOfEvent({ id: 'b' }, places)?.id).toBe('p2');
+    expect(L.placeOfEvent({ id: 'a' }, places)).toBeNull();
+    expect(L.placeOfEvent({ id: 'q' }, places)).toBeNull();
+  });
+
+  it('whenLine joins the day and the time range', () => {
+    expect(L.whenLine({ date: '2026-10-10T10:00:00Z', time: '10:00', endTime: '12:00' })).toBe(
+      'Saturday 10 October \u00b7 10:00 \u2013 12:00',
+    );
+    expect(L.whenLine({ date: '2026-10-10T10:00:00Z' })).toBe('Saturday 10 October');
+    expect(L.whenLine({})).toBe('');
+  });
+});

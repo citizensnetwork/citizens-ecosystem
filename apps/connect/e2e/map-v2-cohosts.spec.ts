@@ -83,11 +83,7 @@ test.describe("P2-09 an accepted co-host shows on both Contributors, the card an
     const seed = withCoHost();
     await openMapWith(page, seed);
     await pickEvent(page, seed.events[0]);
-    // View Full Profile opens the organiser's page; the event's own page is one tap further, from their Events tab
     await page.getByRole("button", { name: "View Full Profile" }).first().click();
-    await expect(page).toHaveURL(new RegExp(`/c/${seed.contributors[0].contributor_slug}$`));
-    await page.locator("[data-screen='profile']").getByRole("tab", { name: "Events" }).click();
-    await page.locator("[data-mv2='cp-tile'][data-kind='event']").first().click();
     await expect(page.locator("[data-screen='event']")).toBeVisible();
     const row = page.locator(`[data-cohost-row='${seed.contributors[2].id}']`);
     await expect(row).toContainText("Fixture Fellowship 3");

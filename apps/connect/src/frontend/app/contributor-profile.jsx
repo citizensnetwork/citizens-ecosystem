@@ -4,14 +4,16 @@
 //  THE page every "View Full Profile" opens (the map sheet, the Explore preview and list, a card, a shared /c/<slug> link):
 //  profiles.jsx's ContributorProfilePage hands over to Page below, so there is one profile and no second layout to drift.
 //
-//  Layout (cover with the logo over it; name with a verified tick; kind, category and area; followers, places, upcoming events;
-//  Follow / Message / Share; then the sections as tabs). A section with nothing in it has no tab and no heading.
-//    About     social logos first, today's notes (a live Moment), the bio, services, photos and videos from their social accounts (a sideways strip),
-//              contact, who they collaborate with, then Contributions (what the listing has done, derived from its own data, shown as quiet icon and text rows: nothing to press)
-//    Places    each with whether it is open now
-//    Events    coming up, then past
-//    Gallery   their photos
-//    Blog      their posts (the shared news reader)
+//  Layout (founder spec, 2026-12-17: "as if the Contributor page is its own web page. Spacious, using fades, light."): the
+//  cover photo is the page's backdrop and fades out from the top to the middle of the page, with the logo, the name and its
+//  verified tick, kind / category / area, the numbers, the description and the actions (Connect, Message, Volunteer, Share)
+//  over it. Under it an Atmosphere switch picks what the page shows: Profile or Socials. A section with nothing in it is not
+//  drawn, and the switch itself is not drawn when there is nothing to put under Socials.
+//    Profile   social logos first, the places and events they own, services, who they collaborate with, the team, activity in
+//              the community (derived from the listing's own data: quiet rows, nothing to press), where you can serve (places
+//              and events that are open to volunteers), contact, photos
+//    Socials   today's notes (a live Moment), their posts on Connect (the shared news reader), and the photos and videos of their
+//              connected accounts, one sideways strip for each platform
 //
 //  DATA. The listing, its events, places and posts come from the app store. What the store does not carry (the follower bucket,
 //  the services, the connected social accounts) comes from GET /api/v1/contributors/<slug>, once per session, behind the page:
@@ -23,7 +25,7 @@
 //  never a user name in the address). Pictures are https or a path on this site. No embed (no iframe, no script from a platform):
 //  a tile is a link to the platform's own page. Text from a platform is rendered as text.
 //
-//  Pure helpers (httpsUrl, socialLinks, socialGalleryFrom, badgesFor, servicesFrom, areaOf, tabsFor) are unit-tested in
+//  Pure helpers (httpsUrl, socialLinks, socialGalleryFrom, badgesFor, servicesFrom, areaOf, atmospheresFor, serveFrom) are unit-tested in
 //  contributorProfile.test.tsx. Text: MapV2Strings.sheet.cp. Styles: assets/map-v2.css, "Contributor profile page".
 // ════════════════════════════════════════════════════════════════════
 (function () {
@@ -131,14 +133,22 @@
     return out;
   }
 
-  /** The tabs that have something to show, About always, in order. */
-  function tabsFor(counts) {
-    const tabs = ['about'];
-    if (counts.places > 0) tabs.push('places');
-    if (counts.events > 0) tabs.push('events');
-    if (counts.gallery > 0) tabs.push('gallery');
-    if (counts.posts > 0) tabs.push('blog');
-    return tabs;
+  /** The atmospheres to offer: Profile always, Socials only when it holds something (notes, posts or a connected account). */
+  function atmospheresFor(counts) {
+    const out = ['profile'];
+    if (counts.notes > 0 || counts.posts > 0 || counts.accounts > 0) out.push('socials');
+    return out;
+  }
+
+  /**
+   * Where a person can serve with this Contributor: their places and upcoming events that are open to volunteers, soonest events
+   * after places. Cancelled or past ones never appear. Returns [{ type, id, name }].
+   */
+  function serveFrom(places, events) {
+    const out = [];
+    (Array.isArray(places) ? places : []).forEach((p) => { if (p && p.volunteeringEnabled && p.status !== 'cancelled') out.push({ type: 'place', id: p.id, name: p.name }); });
+    (Array.isArray(events) ? events : []).forEach((e) => { if (e && e.volunteeringEnabled && e.status !== 'cancelled') out.push({ type: 'event', id: e.id, name: e.title }); });
+    return out;
   }
 
   // ── what the store does not carry ─────────────────────────────────
@@ -194,18 +204,27 @@
         }, h(Icon, { name: l.icon, size: 20 })))));
   }
 
-  /** The photos and videos of the connected accounts, one sideways row of the sheet's own video cards (each links out, never embeds). */
+  /**
+   * The photos and videos of the connected accounts: one sideways row of the sheet's own video cards for each platform, under one
+   * heading (each card links out, never embeds). `items` is socialGalleryFrom's list.
+   */
   function SocialStrip({ items }) {
     const Str = S();
     const V = window.MapV2Sheet && window.MapV2Sheet.videos;
     if (!items.length || !V || !window.MapV2Row) return null;
     const XP = (window.MapV2Strings.explore && window.MapV2Strings.explore.panel) || {};
     const now = Date.now();
+    const platforms = SOCIAL_PLATFORMS.filter((p) => items.some((v) => v.platform === p));
     return h(Section, { id: 'social-posts', title: Str.socialPosts },
-      h(window.MapV2Row.Row, {
-        items, idPrefix: 'cp-social', nav: 'float', keyOf: (v) => v.id,
-        strings: { label: Str.socialPostsLabel, scrollLeft: XP.scrollLeft || '', scrollRight: XP.scrollRight || '' },
-        render: (v) => V.card(v, now, 'cp-social-' + v.platform.charAt(0) + '-', Words().socials[v.platform].source),
+      platforms.map((p) => {
+        const label = Words().socials[p].source;
+        return h('div', { key: p, 'data-mv2': 'cp-strip', 'data-platform': p },
+          platforms.length > 1 ? h('h3', { 'data-mv2': 'cp-strip-h' }, label) : null,
+          h(window.MapV2Row.Row, {
+            items: items.filter((v) => v.platform === p), idPrefix: 'cp-social-' + p, nav: 'float', keyOf: (v) => v.id,
+            strings: { label: Str.accountsLabel(label), scrollLeft: XP.scrollLeft || '', scrollRight: XP.scrollRight || '' },
+            render: (v) => V.card(v, now, 'cp-social-' + v.platform.charAt(0) + '-', label),
+          }));
       }));
   }
 
@@ -239,13 +258,22 @@
 
   // ── the page ──────────────────────────────────────────────────────
 
+  function ServeRow({ s, go, onApply }) {
+    const Icon = window.Icon;
+    const Str = S();
+    return h('div', { 'data-mv2': 'cp-serve' },
+      h('button', { type: 'button', 'data-mv2': 'cp-serve-name', onClick: () => go(s.type, { id: s.id }) }, s.name),
+      h('button', { type: 'button', 'data-mv2': 'cp-serve-apply', 'aria-label': Str.serveAt(s.name), onClick: () => onApply(s) },
+        h(Icon, { name: 'HandHeart', size: 16, 'aria-hidden': true }), Str.volunteer));
+  }
+
   function Page({ id }) {
     const app = window.useApp();
     const { contributors, events, places, newsPosts, followedOrgs, toggleFollow, go, startConversationWith } = app;
     const Icon = window.Icon;
     const Str = S();
     const Parts = window.ProfileParts;
-    const [tab, setTab] = useState('about');
+    const [atmo, setAtmo] = useState('profile');
     const [reading, setReading] = useState(null);
     const tabRefs = useRef({});
     const c = contributors.find((x) => x.id === id);
@@ -270,13 +298,15 @@
     const links = useMemo(() => (c ? socialLinks(c.socials, connected) : []), [c, connected]);
     const services = d.services || [];
     const moments = useMemo(() => (window.CCMoments ? window.CCMoments.live(d.moments, Date.now()) : []), [d.moments]);
-    const tabs = tabsFor({ places: cPlaces.length, events: cEvents.length, gallery: photos.length, posts: cNews.length });
-    const active = tabs.indexOf(tab) !== -1 ? tab : 'about';
+    const serve = useMemo(() => serveFrom(cPlaces, upcoming), [cPlaces, upcoming]);
+    const atmos = atmospheresFor({ notes: moments.length, posts: cNews.length, accounts: stripItems.length });
+    const active = atmos.indexOf(atmo) !== -1 ? atmo : 'profile';
 
     if (!c) return app.entityStatus('profile', id) === 'loading' ? h(Parts.Loading) : h(window.UI.Empty, { icon: 'UserX', title: window.WORLD.term('partner', 'One') + ' not found' });
 
     const W = window.MapV2Strings.sheet;
     const isFollowing = followedOrgs.has(id);
+    const isMe = !!(app.realUser && app.realUser.id === c.id);
     const cat = window.DATA.getItemCategory({ type: 'contributor', category: c.category });
     const kindWord = window.MapV2Strings.pin.kind[c.kind] || '';
     const area = c.noFixedLocation ? Str.online : areaOf(c.location);
@@ -289,16 +319,23 @@
     const website = httpsUrl(c.website);
 
     const onTabKey = (e) => {
-      const i = tabs.indexOf(active);
+      const i = atmos.indexOf(active);
       let n = -1;
-      if (e.key === 'ArrowRight') n = (i + 1) % tabs.length;
-      else if (e.key === 'ArrowLeft') n = (i - 1 + tabs.length) % tabs.length;
+      if (e.key === 'ArrowRight') n = (i + 1) % atmos.length;
+      else if (e.key === 'ArrowLeft') n = (i - 1 + atmos.length) % atmos.length;
       else if (e.key === 'Home') n = 0;
-      else if (e.key === 'End') n = tabs.length - 1;
+      else if (e.key === 'End') n = atmos.length - 1;
       if (n < 0) return;
       e.preventDefault();
-      setTab(tabs[n]);
-      if (tabRefs.current[tabs[n]]) tabRefs.current[tabs[n]].focus();
+      setAtmo(atmos[n]);
+      if (tabRefs.current[atmos[n]]) tabRefs.current[atmos[n]].focus();
+    };
+    const toServe = () => {
+      setAtmo('profile');
+      window.requestAnimationFrame(() => {
+        const el = document.querySelector("[data-section='serve']");
+        if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      });
     };
 
     const facts = [
@@ -307,9 +344,38 @@
       upcoming.length ? h('span', { key: 'u' }, Str.facts.upcoming(upcoming.length)) : null,
     ].filter(Boolean);
 
-    const about = [
+    const eventGrid = (list) => h('div', { 'data-mv2': 'cp-grid' }, list.map((e) => h(EventTile, { key: e.id, e, go })));
+    const profile = [
       links.length ? h(SocialLogos, { key: 'logos', links }) : null,
-      moments.length ? h(Section, { key: 'today', id: 'today', title: Str.today },
+      cPlaces.length ? h(Section, { key: 'places', id: 'places', title: Str.placesTitle(cPlaces.length) },
+        h('div', { 'data-mv2': 'cp-list' }, cPlaces.map((p) => h(PlaceRow, { key: p.id, p, go, now })))) : null,
+      upcoming.length ? h(Section, { key: 'up', id: 'upcoming', title: Str.upcomingEvents(upcoming.length) }, eventGrid(upcoming)) : null,
+      past.length ? h(Section, { key: 'past', id: 'past', title: Str.pastEvents(past.length) }, eventGrid(past)) : null,
+      services.length ? h(Section, { key: 'svc', id: 'services', title: Str.services },
+        h('ul', { 'data-mv2': 'cp-chips', role: 'list' }, services.map((s) => h('li', { key: s }, s)))) : null,
+      collabs.length ? h(Section, { key: 'collab', id: 'collaborates', title: Str.collaboratesWith },
+        h('div', { 'data-mv2': 'cp-people' }, collabs.map((cc) => h('button', { key: cc.id, type: 'button', onClick: () => go('profile', { id: cc.id }) },
+          h(window.UI.Avatar, { src: cc.profilePhoto, name: cc.name, size: 28, rounded: 'full', fit: window.UI.logoFit(cc.kind) }), h('span', null, cc.name))))) : null,
+      c.members && c.members.length ? h(Section, { key: 'team', id: 'team', title: Str.team },
+        h('ul', { 'data-mv2': 'cp-chips', role: 'list' }, c.members.map((m, i) => h('li', { key: i }, m)))) : null,
+      badges.length ? h(Section, { key: 'contrib', id: 'contributions', title: Str.activity },
+        h('ul', { 'data-mv2': 'cp-badges', role: 'list' }, badges.map((b) => h('li', { key: b.id, 'data-badge': b.id },
+          h(window.Icon, { name: b.icon, size: 16, 'aria-hidden': true }), h('span', null, b.label))))) : null,
+      serve.length && !isMe ? h(Section, { key: 'serve', id: 'serve', title: Str.serveWhere },
+        h('div', { 'data-mv2': 'cp-serves' }, serve.map((sv) => h(ServeRow, { key: sv.type + sv.id, s: sv, go, onApply: (x) => app.applyToVolunteer(x.type, x.id, c.slug) })))) : null,
+      (website || email || c.noFixedLocation || c.location) ? h(Section, { key: 'contact', id: 'contact', title: Str.contact },
+        h('div', { 'data-mv2': 'cp-card' },
+          website ? h(Row, { icon: 'Globe', label: Str.website }, h('a', { href: website, target: '_blank', rel: 'noopener noreferrer' }, website.replace(/^https:\/\//, '').replace(/\/$/, ''))) : null,
+          email ? h(Row, { icon: 'Mail', label: Str.email }, h('a', { href: 'mailto:' + encodeURI(email) }, email)) : null,
+          c.noFixedLocation ? h(Row, { icon: 'Globe', label: Str.location }, Str.onlineOnly)
+            : (c.location ? h(Row, { icon: 'MapPin', label: Str.location }, c.location) : null))) : null,
+      photos.length ? h(Section, { key: 'gallery', id: 'gallery', title: Str.photos },
+        h('div', { 'data-mv2': 'cp-photos', role: 'list', 'aria-label': Str.galleryLabel },
+          photos.map((src, i) => h('div', { key: i, role: 'listitem' }, h('img', { src, alt: '', loading: 'lazy', decoding: 'async' }))))) : null,
+    ];
+
+    const socials = [
+      moments.length ? h(Section, { key: 'today', id: 'today', title: Str.notes },
         h('ul', { 'data-mv2': 'cp-notes', role: 'list' }, moments.map((m) => {
           const ago = T() ? T().postedAgo(m.created_at, now) : '';
           const img = m.image_url ? httpsUrl(m.image_url) : '';
@@ -320,56 +386,27 @@
               ago && h('span', { 'data-mv2': 'row-meta' }, ago),
               window.CCReport && h(window.CCReport.Action, { variant: 'moment', targetType: 'moment', targetId: m.id, ownerId: c.id, strings: window.MapV2Strings.report })));
         }))) : null,
-      c.bio ? h('p', { key: 'bio', 'data-mv2': 'cp-bio' }, c.bio) : null,
-      services.length ? h(Section, { key: 'svc', id: 'services', title: Str.services },
-        h('ul', { 'data-mv2': 'cp-chips', role: 'list' }, services.map((s) => h('li', { key: s }, s)))) : null,
+      cNews.length ? h(Section, { key: 'blog', id: 'blog', title: Str.posts },
+        h('div', { 'data-mv2': 'cp-posts' }, cNews.map((n) => h('button', {
+          key: n.id, type: 'button', 'aria-haspopup': 'dialog', 'data-mv2': 'cp-post-card',
+          onClick: (e) => setReading({ id: n.id, from: e.currentTarget }),
+        }, [
+          h('div', { key: 'h', 'data-mv2': 'cp-post-head' },
+            h('p', { 'data-mv2': 'cp-post-title' }, n.title),
+            h('span', null, n.date ? new Date(n.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '')),
+          n.image ? h('img', { key: 'i', src: n.image, alt: '', loading: 'lazy' }) : null,
+          h('p', { key: 'b', 'data-mv2': 'cp-post-body', className: 'whitespace-pre-line line-clamp-3' }, n.body),
+        ])))) : null,
       h(SocialStrip, { key: 'strip', items: stripItems }),
-      (website || email || c.noFixedLocation || c.location) ? h(Section, { key: 'contact', id: 'contact', title: Str.contact },
-        h('div', { 'data-mv2': 'cp-card' },
-          website ? h(Row, { icon: 'Globe', label: Str.website }, h('a', { href: website, target: '_blank', rel: 'noopener noreferrer' }, website.replace(/^https:\/\//, '').replace(/\/$/, ''))) : null,
-          email ? h(Row, { icon: 'Mail', label: Str.email }, h('a', { href: 'mailto:' + encodeURI(email) }, email)) : null,
-          c.noFixedLocation ? h(Row, { icon: 'Globe', label: Str.location }, Str.onlineOnly)
-            : (c.location ? h(Row, { icon: 'MapPin', label: Str.location }, c.location) : null))) : null,
-      collabs.length ? h(Section, { key: 'collab', id: 'collaborates', title: Str.collaboratesWith },
-        h('div', { 'data-mv2': 'cp-people' }, collabs.map((cc) => h('button', { key: cc.id, type: 'button', onClick: () => go('profile', { id: cc.id }) },
-          h(window.UI.Avatar, { src: cc.profilePhoto, name: cc.name, size: 28, rounded: 'full', fit: window.UI.logoFit(cc.kind) }), h('span', null, cc.name))))) : null,
-      c.members && c.members.length ? h(Section, { key: 'team', id: 'team', title: Str.team },
-        h('ul', { 'data-mv2': 'cp-chips', role: 'list' }, c.members.map((m, i) => h('li', { key: i }, m)))) : null,
-      badges.length ? h(Section, { key: 'contrib', id: 'contributions', title: Str.contributions },
-        h('ul', { 'data-mv2': 'cp-badges', role: 'list' }, badges.map((b) => h('li', { key: b.id, 'data-badge': b.id },
-          h(window.Icon, { name: b.icon, size: 16, 'aria-hidden': true }), h('span', null, b.label))))) : null,
     ];
-
-    const eventGrid = (list) => h('div', { 'data-mv2': 'cp-grid' }, list.map((e) => h(EventTile, { key: e.id, e, go })));
-    const panels = {
-      about,
-      places: h('div', { 'data-mv2': 'cp-list' }, cPlaces.map((p) => h(PlaceRow, { key: p.id, p, go, now }))),
-      events: [
-        upcoming.length ? h(Section, { key: 'up', id: 'upcoming', title: Str.upcomingEvents(upcoming.length) }, eventGrid(upcoming)) : null,
-        past.length ? h(Section, { key: 'past', id: 'past', title: Str.pastEvents(past.length) }, eventGrid(past)) : null,
-      ],
-      gallery: h('div', { 'data-mv2': 'cp-photos', role: 'list', 'aria-label': Str.galleryLabel },
-        photos.map((src, i) => h('div', { key: i, role: 'listitem' }, h('img', { src, alt: '', loading: 'lazy', decoding: 'async' })))),
-      blog: h('div', { 'data-mv2': 'cp-posts' }, cNews.map((n) => h('button', {
-        key: n.id, type: 'button', 'aria-haspopup': 'dialog', 'data-mv2': 'cp-post-card',
-        onClick: (e) => setReading({ id: n.id, from: e.currentTarget }),
-      }, [
-        h('div', { key: 'h', 'data-mv2': 'cp-post-head' },
-          h('p', { 'data-mv2': 'cp-post-title' }, n.title),
-          h('span', null, n.date ? new Date(n.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '')),
-        n.image ? h('img', { key: 'i', src: n.image, alt: '', loading: 'lazy' }) : null,
-        h('p', { key: 'b', 'data-mv2': 'cp-post-body', className: 'whitespace-pre-line line-clamp-3' }, n.body),
-      ]))),
-    };
 
     return h('div', { className: 'flex-1 flex flex-col min-h-0', 'data-screen': 'profile', 'data-mv2': 'cp-screen' },
       h(Parts.Scroll, null,
-        h('article', { 'data-mv2': 'cp' },
+        h('article', { 'data-mv2': 'cp', 'data-atmosphere': active },
+          h('div', { 'data-mv2': 'cp-bg', 'aria-hidden': 'true' },
+            h(window.UI.SmartImage, { src: c.coverPhoto, cat, alt: '', className: 'w-full h-full' })),
+          h('button', { type: 'button', 'data-mv2': 'cp-back', 'aria-label': Str.back, onClick: () => go('home') }, h(Icon, { name: 'ArrowLeft', size: 18 })),
           h('header', { 'data-mv2': 'cp-hero' },
-            h('div', { 'data-mv2': 'cp-cover' },
-              h(window.UI.SmartImage, { src: c.coverPhoto, cat, alt: c.name, className: 'w-full h-full' }),
-              h('div', { 'data-mv2': 'cp-scrim', 'aria-hidden': 'true' }),
-              h('button', { type: 'button', 'data-mv2': 'cp-back', 'aria-label': Str.back, onClick: () => go('home') }, h(Icon, { name: 'ArrowLeft', size: 18 }))),
             h('div', { 'data-mv2': 'cp-logo' },
               h(window.MapV2Switch.Ring, { on: c.hasMoment === true || moments.length > 0 },
                 h(window.UI.Avatar, { src: c.profilePhoto, name: c.name, size: 88, rounded: 'xl', fit: window.UI.logoFit(c.kind) })))),
@@ -381,20 +418,23 @@
               area ? h('span', { 'data-mv2': 'cp-area' }, area) : null),
             facts.length ? h('p', { 'data-mv2': 'cp-facts' }, facts) : null,
             c.openToCollaborate ? h('span', { 'data-mv2': 'collab-chip' }, h(Icon, { name: 'Handshake', size: 14, 'aria-hidden': true }), W.collaborate) : null,
+            c.bio ? h('p', { 'data-mv2': 'cp-bio' }, c.bio) : null,
             h('div', { 'data-mv2': 'cp-actions' },
-              h('button', { type: 'button', 'data-mv2': 'cp-follow', 'data-primary': '', 'aria-pressed': isFollowing ? 'true' : 'false', onClick: () => toggleFollow(id, c.name) },
-                h(Icon, { name: 'Heart', size: 16, fill: isFollowing ? 'currentColor' : 'none' }), isFollowing ? Str.following : Str.follow),
-              h('button', { type: 'button', 'data-mv2': 'cp-message', onClick: () => startConversationWith(c.name, c.profilePhoto, true, c.id) },
+              isMe ? null : h('button', { type: 'button', 'data-mv2': 'cp-follow', 'data-primary': '', 'aria-pressed': isFollowing ? 'true' : 'false', onClick: () => toggleFollow(id, c.name) },
+                h(Icon, { name: 'Heart', size: 16, fill: isFollowing ? 'currentColor' : 'none' }), isFollowing ? Str.connected : Str.connect),
+              isMe ? null : h('button', { type: 'button', 'data-mv2': 'cp-message', onClick: () => startConversationWith(c.name, c.profilePhoto, true, c.id) },
                 h(Icon, { name: 'MessageCircle', size: 16 }), Str.message),
+              serve.length && !isMe ? h('button', { type: 'button', 'data-mv2': 'cp-volunteer', onClick: toServe },
+                h(Icon, { name: 'HandHeart', size: 16 }), Str.volunteer) : null,
               h('button', { type: 'button', 'data-mv2': 'cp-share', 'aria-label': Str.share, title: Str.share, onClick: () => app.shareLink({ page: 'profile', params: { id } }) },
                 h(Icon, { name: 'Share2', size: 16 })))),
-          tabs.length > 1 ? h('div', { 'data-mv2': 'cp-tabs', role: 'tablist', 'aria-label': Str.tabsLabel, onKeyDown: onTabKey },
-            tabs.map((t) => h('button', {
+          atmos.length > 1 ? h('div', { 'data-mv2': 'cp-tabs', role: 'tablist', 'aria-label': Str.atmosphere.label, onKeyDown: onTabKey },
+            atmos.map((t) => h('button', {
               key: t, type: 'button', role: 'tab', id: 'cp-tab-' + t, 'aria-selected': t === active ? 'true' : 'false', 'aria-controls': 'cp-panel',
-              tabIndex: t === active ? 0 : -1, ref: (el) => { tabRefs.current[t] = el; }, onClick: () => setTab(t),
-            }, Str.tabs[t]))) : null,
-          h('div', { 'data-mv2': 'cp-panel', id: 'cp-panel', role: tabs.length > 1 ? 'tabpanel' : undefined, 'aria-labelledby': tabs.length > 1 ? 'cp-tab-' + active : undefined, 'data-tab': active },
-            panels[active]),
+              tabIndex: t === active ? 0 : -1, ref: (el) => { tabRefs.current[t] = el; }, onClick: () => setAtmo(t),
+            }, Str.atmosphere[t]))) : null,
+          h('div', { 'data-mv2': 'cp-panel', id: 'cp-panel', key: active, role: atmos.length > 1 ? 'tabpanel' : undefined, 'aria-labelledby': atmos.length > 1 ? 'cp-tab-' + active : undefined, 'data-tab': active },
+            active === 'socials' ? socials : profile),
           reading && cNews.some((n) => n.id === reading.id) && ReactDOM.createPortal(h(window.MapV2News.Reader, {
             post: cNews.find((n) => n.id === reading.id), sourceName: c.name,
             strings: window.MapV2Strings.sheet.news, returnFocus: reading.from, onClose: () => setReading(null),
@@ -402,5 +442,5 @@
           window.CCReport && h('div', { 'data-mv2': 'cp-report' }, h(window.CCReport.Action, { targetType: 'user', targetId: c.id, ownerId: c.id })))));
   }
 
-  window.ContributorProfile = { Page, httpsUrl, socialLinks, socialGalleryFrom, servicesFrom, areaOf, badgesFor, tabsFor };
+  window.ContributorProfile = { Page, useDetail, Section, EventTile, SocialLogos, SocialStrip, httpsUrl, socialLinks, socialGalleryFrom, servicesFrom, areaOf, badgesFor, atmospheresFor, serveFrom };
 })();
