@@ -55,3 +55,38 @@ describe("GET /api/admin/reports: a reported moment", () => {
     expect(tables).not.toContain("moments");
   });
 });
+
+describe("GET /api/admin/reports: a reported comment (migration 214)", () => {
+  it("is named by its author and first words, in one batched lookup", async () => {
+    answers.reports = {
+      data: [
+        { id: "r1", reporter_id: ADMIN, target_type: "comment", target_id: M1, reason: "harassment", body: null, status: "open", resolved_at: null, resolution_notes: null, created_at: "2026-10-17T10:00:00Z", reporter: null },
+        { id: "r2", reporter_id: ADMIN, target_type: "comment", target_id: M2, reason: "spam", body: null, status: "open", resolved_at: null, resolution_notes: null, created_at: "2026-10-17T09:00:00Z", reporter: null },
+      ],
+      error: null,
+    };
+    answers.content_comments = { data: [{ id: M1, body: "y".repeat(300), author_name: "Sam" }], error: null };
+    const res = await GET(new NextRequest("http://localhost/api/admin/reports"));
+    const j = await res.json();
+    expect(j.reports[0].target_name).toBe("Comment by Sam: " + "y".repeat(120));
+    expect(j.reports[1].target_name).toBe("A comment");
+    expect(tables.filter((t) => t === "content_comments")).toHaveLength(1);
+  });
+
+  it("still lists the report when the comments table is missing (before the migration)", async () => {
+    answers.reports = {
+      data: [{ id: "r1", reporter_id: ADMIN, target_type: "comment", target_id: M1, reason: "spam", body: null, status: "open", resolved_at: null, resolution_notes: null, created_at: "2026-10-17T10:00:00Z", reporter: null }],
+      error: null,
+    };
+    answers.content_comments = { data: null, error: { code: "42P01" } };
+    const res = await GET(new NextRequest("http://localhost/api/admin/reports"));
+    expect(res.status).toBe(200);
+    expect((await res.json()).reports[0].target_name).toBe("A comment");
+  });
+
+  it("makes no comment lookup when no report is about a comment", async () => {
+    answers.reports = { data: [], error: null };
+    await GET(new NextRequest("http://localhost/api/admin/reports"));
+    expect(tables).not.toContain("content_comments");
+  });
+});

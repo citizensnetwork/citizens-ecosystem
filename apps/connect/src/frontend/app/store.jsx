@@ -1347,6 +1347,28 @@
       })();
     }, [reports, realUser, toast]);
 
+    // Delete the comment a report is about (admin only, after the page's confirm step). The server deletes the comment, resolves
+    // the report and logs it; the card changes only once the server has said yes, so the screen never claims a deletion that failed.
+    const removeReportedComment = useCallback(async (id) => {
+      const prevRow = reports.find((r) => r.id === id);
+      if (!prevRow) return false;
+      const done = () => {
+        setReports((prev) => prev.map((r) => (r.id === id ? { ...r, status: 'removed', resolution: 'Comment deleted for violating guidelines.', reviewedAt: today() } : r)));
+        toast('Comment deleted.', 'green');
+        return true;
+      };
+      if (!realUser || !isRealId(id)) return done();
+      try {
+        const res = await authedFetch('/api/admin/reports/' + id + '/remove-comment', { method: 'POST' });
+        if (res.status === 409) { toast('Someone already resolved this report.', 'red'); return false; }
+        if (!res.ok) throw new Error('remove comment ' + res.status);
+        return done();
+      } catch (e) {
+        toast('Could not delete the comment. Please try again.', 'red');
+        return false;
+      }
+    }, [reports, realUser, toast]);
+
     // Broadcast: optimistic local bubble; for a real contributor on a real
     // entity it writes through to the broadcasts API (which fans out
     // notifications + creates the 24h map bubble via DB trigger).
@@ -3566,7 +3588,7 @@
       contributors, applications, conversations, notifications,
       ideas, toggleIdeaVote, submitIdea, scheduleKingdomProject, confirmIdea,
       citizens: DATA.citizens,
-      volunteerApps, reviewVolunteer, applyToVolunteer, cityReach, reports, resolveReport,
+      volunteerApps, reviewVolunteer, applyToVolunteer, cityReach, reports, resolveReport, removeReportedComment,
       assistMode, assistLoginAs, exitAssist,
       myApplication, myContributor, contributorDash,
       contributorStatus, setContributorStatus, updateMyApplication,

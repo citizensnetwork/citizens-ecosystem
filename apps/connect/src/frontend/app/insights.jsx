@@ -358,10 +358,18 @@
   const RICON = { event: 'Calendar', place: 'MapPin', user: 'User', message: 'MessageCircle', broadcast: 'Radio' };
   const RSTATUS = { open: { c: '#D97706', bg: '#FEF3C7', l: 'Open' }, resolved: { c: '#16A34A', bg: '#DCFCE7', l: 'Resolved' }, removed: { c: '#DC2626', bg: '#FEE2E2', l: 'Removed' }, dismissed: { c: '#5D6D7E', bg: '#EDE8DC', l: 'Dismissed' } };
 
-  function ReportCard({ r, onResolve }) {
+  function ReportCard({ r, onResolve, onRemoveComment }) {
+    const [confirming, setConfirming] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const isComment = r.targetType === 'comment' && !!onRemoveComment;
+    const removeComment = async () => {
+      setBusy(true);
+      const ok = await onRemoveComment(r.id);
+      if (!ok) { setBusy(false); setConfirming(false); }
+    };
     const sev = RSEV[r.severity] || RSEV.low;
     const st = RSTATUS[r.status] || RSTATUS.open;
-    return h('div', { className: 'bg-card rounded-2xl border border-border overflow-hidden' },
+    return h('div', { className: 'bg-card rounded-2xl border border-border overflow-hidden', 'data-report-card': r.id },
       h('div', { className: 'p-4' },
         h('div', { className: 'flex items-start gap-3' },
           h('div', { className: 'w-10 h-10 rounded-xl flex items-center justify-center shrink-0', style: { background: sev.c + '18', color: sev.c } }, h(Icon, { name: RICON[r.targetType] || 'Flag', size: 17 })),
@@ -380,15 +388,22 @@
           h('span', null, '· ' + new Date(r.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))),
         r.resolution && r.status !== 'open' && h('div', { className: 'mt-3 p-2.5 bg-muted/60 rounded-xl' },
           h('p', { className: 'text-[10px] font-bold text-muted-foreground uppercase tracking-wide mb-0.5' }, 'Resolution'), h('p', { className: 'text-xs text-foreground' }, r.resolution))),
-      r.status === 'open' && h('div', { className: 'border-t border-border p-3 flex gap-2' },
+      r.status === 'open' && isComment && confirming && h('div', { className: 'border-t border-border p-3 space-y-2', 'data-confirm': 'delete-comment', role: 'alertdialog', 'aria-label': 'Confirm deleting this comment' },
+        h('p', { className: 'text-xs text-foreground leading-relaxed' }, 'Delete this comment for everyone? It cannot be undone. The report is marked resolved and the action is logged.'),
+        h('div', { className: 'flex gap-2' },
+          h(Button, { variant: 'danger', size: 'sm', className: 'flex-1', icon: 'Trash2', disabled: busy, onClick: removeComment }, busy ? 'Deleting…' : 'Delete comment'),
+          h(Button, { variant: 'outline', size: 'sm', disabled: busy, onClick: () => setConfirming(false) }, 'Keep it'))),
+      r.status === 'open' && !(isComment && confirming) && h('div', { className: 'border-t border-border p-3 flex gap-2' },
         h(Button, { variant: 'success', size: 'sm', className: 'flex-1', icon: 'Check', onClick: () => onResolve(r.id, 'resolved', 'Reviewed and actioned.') }, 'Resolve'),
-        h(Button, { variant: 'danger', size: 'sm', className: 'flex-1', icon: 'Trash2', onClick: () => onResolve(r.id, 'removed', 'Content removed for violating guidelines.') }, 'Remove'),
+        isComment
+          ? h(Button, { variant: 'danger', size: 'sm', className: 'flex-1', icon: 'Trash2', onClick: () => setConfirming(true) }, 'Delete comment')
+          : h(Button, { variant: 'danger', size: 'sm', className: 'flex-1', icon: 'Trash2', onClick: () => onResolve(r.id, 'removed', 'Content removed for violating guidelines.') }, 'Remove'),
         h(Button, { variant: 'outline', size: 'sm', icon: 'X', onClick: () => onResolve(r.id, 'dismissed', 'Reviewed — no action needed.') }, 'Dismiss')));
   }
 
   function AdminReports() {
     const app = window.useApp();
-    const { reports, resolveReport } = app;
+    const { reports, resolveReport, removeReportedComment } = app;
     const [filter, setFilter] = useState('open');
     const open = reports.filter((r) => r.status === 'open').length;
     const list = reports.filter((r) => filter === 'all' || (filter === 'open' ? r.status === 'open' : r.status !== 'open'));
@@ -403,7 +418,7 @@
           h('span', { className: 'font-bold text-foreground' }, n), h('span', { className: 'text-muted-foreground capitalize' }, reason))))),
       h(Segmented, { options: [{ value: 'open', label: 'Open (' + open + ')' }, { value: 'closed', label: 'Closed' }, { value: 'all', label: 'All' }], value: filter, onChange: setFilter }),
       list.length === 0 ? h(Empty, { icon: 'ShieldCheck', title: 'All clear', sub: 'No reports match this filter.' })
-        : h('div', { className: 'space-y-3' }, list.map((r) => h(ReportCard, { key: r.id, r, onResolve: resolveReport }))));
+        : h('div', { className: 'space-y-3' }, list.map((r) => h(ReportCard, { key: r.id, r, onResolve: resolveReport, onRemoveComment: removeReportedComment }))));
   }
 
   window.VolunteerManager = VolunteerManager;

@@ -62,7 +62,7 @@ describe("signPayload / verifySigned", () => {
     const [body, mac] = v.split(".");
     const other = Buffer.from(JSON.stringify({ c: B, exp: NOW + 60_000 })).toString("base64url");
     expect(verifySigned(`${other}.${mac}`, KEY, NOW)).toBeNull();
-    expect(verifySigned(`${body}.${mac.slice(0, -1)}x`, KEY, NOW)).toBeNull();
+    expect(verifySigned(`${body}.${mac.slice(0, -1)}${mac.endsWith("x") ? "y" : "x"}`, KEY, NOW)).toBeNull();
     expect(verifySigned(v, randomBytes(32), NOW)).toBeNull();
     for (const bad of [null, "", "abc", "a.b.c", ".x", "x".repeat(3000)]) expect(verifySigned(bad, KEY, NOW)).toBeNull();
   });
