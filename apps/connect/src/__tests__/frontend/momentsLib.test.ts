@@ -17,6 +17,9 @@ type Api = {
   size: (t: unknown) => number;
   check: (t: unknown) => "ok" | "empty" | "too_long";
   live: (list: unknown, now?: number) => Moment[];
+  KEEP_DAYS: number;
+  ended: (list: unknown, now?: number, days?: number) => Moment[];
+  listEarlier: (sb: unknown, uid: string, nowIso?: string) => Promise<Moment[]>;
   listMine: (sb: unknown, uid: string, nowIso?: string) => Promise<Moment[]>;
   post: (sb: unknown, uid: string, text: string, image?: string) => Promise<{ status: string; moment?: Moment }>;
   takeDown: (sb: unknown, id: string) => Promise<void>;
@@ -28,11 +31,11 @@ beforeAll(() => {
 
 /** A stand-in for the supabase-js query builder that records every call and answers with what the test says. */
 function fake(answer: { data?: unknown; error?: Err } = {}) {
-  const calls: { table?: string; op?: string; payload?: unknown; select?: string; eq: [string, unknown][]; gt: [string, unknown][]; order?: [string, unknown] }[] = [];
+  const calls: { table?: string; op?: string; payload?: unknown; select?: string; eq: [string, unknown][]; gt: [string, unknown][]; lte: [string, unknown][]; limit?: number; order?: [string, unknown] }[] = [];
   const result = () => ({ data: answer.data ?? null, error: answer.error ?? null });
   const sb = {
     from(table: string) {
-      const call: (typeof calls)[number] = { table, eq: [], gt: [] };
+      const call: (typeof calls)[number] = { table, eq: [], gt: [], lte: [] };
       calls.push(call);
       const chain: Record<string, unknown> = {
         select(cols: string) { call.select = cols; if (!call.op) call.op = "select"; return chain; },
@@ -40,6 +43,8 @@ function fake(answer: { data?: unknown; error?: Err } = {}) {
         delete() { call.op = "delete"; return chain; },
         eq(col: string, val: unknown) { call.eq.push([col, val]); return chain; },
         gt(col: string, val: unknown) { call.gt.push([col, val]); return chain; },
+        lte(col: string, val: unknown) { call.lte.push([col, val]); return chain; },
+        limit(n: number) { call.limit = n; return chain; },
         order(col: string, o: unknown) { call.order = [col, o]; return chain; },
         single() { return Promise.resolve(result()); },
         then(res: (v: unknown) => unknown) { return Promise.resolve(result()).then(res); },
@@ -158,5 +163,41 @@ describe("takeDown", () => {
   });
   it("throws when the call fails", async () => {
     await expect(M.takeDown(fake({ error: { message: "nope" } }).sb, "m9")).rejects.toEqual({ message: "nope" });
+  });
+});
+
+describe("earlier notes (the author's own, ended within the keep window)", () => {
+  const m = (id: string, endedHoursAgo: number, ageHours = 30) => ({
+    id, body: "note " + id, image_url: null,
+    created_at: iso(NOW - ageHours * 3_600_000), expires_at: iso(NOW - endedHoursAgo * 3_600_000),
+  });
+
+  it("keeps a week of history, matching the cleanup", () => {
+    expect(M.KEEP_DAYS).toBe(7);
+  });
+
+  it("ended() keeps only ended notes inside the window, newest first", () => {
+    const list = [m("a", 2, 50), m("b", 5, 20), { ...m("live", -3), expires_at: iso(NOW + 3 * 3_600_000) }, m("gone", 24 * 8, 24 * 9), m("blank", 1), null, { id: "x", body: "" }];
+    list[4] = { ...m("blank", 1), body: "" };
+    expect(M.ended(list, NOW).map((x) => x.id)).toEqual(["b", "a"]);
+    expect(M.ended(list, NOW, 30).map((x) => x.id)).toEqual(["b", "a", "gone"]);
+    expect(M.ended("nope", NOW)).toEqual([]);
+  });
+
+  it("listEarlier asks only for the author's own ended rows inside the window, with a ceiling", async () => {
+    const { sb, calls } = fake({ data: [m("a", 2), m("live", -1)] });
+    const out = await M.listEarlier(sb, "user-1", iso(NOW));
+    expect(calls).toHaveLength(1);
+    expect(calls[0].table).toBe("moments");
+    expect(calls[0].eq).toEqual([["contributor_id", "user-1"]]);
+    expect(calls[0].lte).toEqual([["expires_at", iso(NOW)]]);
+    expect(calls[0].gt).toEqual([["expires_at", iso(NOW - 7 * 86_400_000)]]);
+    expect(calls[0].limit).toBe(30);
+    expect(out.map((x) => x.id)).toEqual(["a"]);
+  });
+
+  it("listEarlier throws when the read fails", async () => {
+    const { sb } = fake({ error: { code: "XX000", message: "boom" } });
+    await expect(M.listEarlier(sb, "user-1", iso(NOW))).rejects.toMatchObject({ message: "boom" });
   });
 });

@@ -7533,6 +7533,15 @@ main[data-mv2='xs-wrap'] {
   flex-direction: column;
   gap: var(--space-2);
 }
+[data-mv2='cp-earlier-hint'] {
+  margin: 0 0 var(--space-2);
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  color: var(--text-2);
+}
+[data-moment='earlier'] [data-mv2='post-body'] {
+  color: var(--text-2);
+}
 [data-mv2='cp-card'] {
   display: flex;
   flex-direction: column;
