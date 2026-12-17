@@ -242,6 +242,10 @@
     "211_follower_count_public_from_1000.sql": {
       "verdict": "not-yet",
       "reason": "Connect: follower_count_public returns the exact count from 1,000 and 0 below (founder 2026-12-17). The engine twin (0003_functions) keeps the 185 bucket until the founder confirms the rule for the other apps."
+    },
+    "215_citizens_builder_contributor.sql": {
+      "verdict": "citizens-only",
+      "reason": "Connect data fix: one no-login Citizens Builder Contributor owns the seeded places and events that an admin account owned (founder 2026-12-17). Data only, no schema; ships its logo and cover as Connect assets. No engine twin."
     }
   }
 }
