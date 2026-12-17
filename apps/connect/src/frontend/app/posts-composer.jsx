@@ -113,7 +113,7 @@
               h('div', { className: 'flex gap-1' },
                 h('button', { type: 'button', className: 'text-[10px] font-bold px-2 py-1 rounded-lg border border-border', disabled: i === 0, onClick: () => move(p.id, -1) }, 'Up'),
                 h('button', { type: 'button', className: 'text-[10px] font-bold px-2 py-1 rounded-lg border border-border', disabled: i === photos.length - 1, onClick: () => move(p.id, 1) }, 'Down'),
-                h('button', { type: 'button', className: 'text-[10px] font-bold px-2 py-1 rounded-lg border border-border text-red-600', onClick: () => remove(p.id) }, 'Remove')))))),
+                h('button', { type: 'button', className: 'text-[10px] font-bold px-2 py-1 rounded-lg border border-border text-red-600', onClick: () => remove(p.id) }, 'Remove'))))))),
       !editing && h(Toggle, {
         checked: !!f.asMoment,
         onChange: (v) => up('asMoment', v),

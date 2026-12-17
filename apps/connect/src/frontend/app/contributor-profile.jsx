@@ -400,7 +400,7 @@
         h('div', { key: 'h', 'data-mv2': 'cp-post-head' },
           h('p', { 'data-mv2': 'cp-post-title' }, n.title),
           h('span', null, n.date ? new Date(n.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '')),
-        n.momentLive ? h('span', { key: 'ml', 'data-moment-live': '', className: 'text-[10px] font-bold' }, 'Moment live') : null,
+        n.momentLive ? h('span', { key: 'ml', 'data-moment-live': '', className: 'text-[10px] font-bold' }, Str.momentLive) : null,
         media.length === 1 ? h('img', { key: 'i', src: media[0].url, alt: media[0].alt || '', loading: 'lazy' }) : null,
         media.length > 1 ? h('div', { key: 'g', 'data-mv2': 'cp-post-grid' }, media.slice(0, 4).map((m, i) =>
           h('img', { key: i, src: m.url, alt: m.alt || '', loading: 'lazy' }))) : null,
