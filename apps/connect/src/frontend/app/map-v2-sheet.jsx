@@ -479,8 +479,9 @@
     const app = window.useApp();
     const { go, shareLink, contributors, events, places, newsPosts, followedOrgs, toggleFollow, savedContributors, savedPlaces, toggleSave, realUser } = app;
     // Place and Event actions (#210, founder 2026-10-30): the same pills as a Contributor's, so the sheet speaks one way
-    const { followedPlaces, togglePlaceFollow, connected, toggleConnect, considering, toggleConsider, startConversationWith } = app;
+    const { followedPlaces, togglePlaceFollow, connected, considering, toggleConsider, startConversationWith } = app;
     const Str = S();
+    const connectFlow = window.ContactConnect.useConnect();
     // INLINE (founder, 2026-11-18): the details under the map home's pin carousel (map-v2-explore.jsx PinCarousel). The
     // same header facts, actions and body, laid out in the carousel's own raised panel: no box of its own, no drag, no
     // grab bar or cover (the card above already shows them), and no history entry or Escape key (the carousel's level owns both).
@@ -879,7 +880,7 @@
     }
     if (type === 'event') {
       const on = connected.has(item.id);
-      actions.push(h(Action, { key: 'connect', icon: on ? 'Check' : 'CalendarCheck', label: on ? Str.connected : Str.connect, on, onClick: () => toggleConnect(item.id) }));
+      actions.push(h(Action, { key: 'connect', icon: on ? 'Check' : 'CalendarCheck', label: on ? Str.connected : Str.connect, on, onClick: () => connectFlow.connect(item) }));
     }
     // P2-04: Save, a PRIVATE bookmark for a Contributor (not you) or a Place; an Event keeps its Consider bookmark. Never counted,
     // never shown to the listing: the only trace is the person's own list in Settings.
@@ -941,11 +942,11 @@
       const p = v && window.DATA && window.DATA.getSocialPlatform ? window.DATA.getSocialPlatform('whatsapp') : null;
       return v && p ? window.UI.safeUrl(p.urlFor(v)) : '';
     })();
-    const contactChoices = type === 'place' ? [
-      telUrl(item.phone) ? { key: 'call', icon: 'Phone', label: L.call, href: telUrl(item.phone) } : null,
-      mailUrl(org && org.contactEmail) ? { key: 'mail', icon: 'Mail', label: L.email, href: mailUrl(org.contactEmail) } : null,
-      waHref ? { key: 'wa', icon: 'MessageCircle', label: L.whatsapp, href: waHref } : null,
-    ].filter(Boolean) : [];
+    const contactChoices = type === 'place'
+      ? window.ContactConnect.contactChoices({ tel: telUrl(item.phone), mail: mailUrl(org && org.contactEmail), wa: waHref, canMessage: !!org }, L)
+      : [];
+    const contactMode = window.ContactConnect.contactMode(contactChoices);
+    const messageOwner = () => startConversationWith(org.name, org.profilePhoto, true, org.id);
     const volunteerOn = !!item.volunteeringEnabled && (type === 'place' || type === 'event');
     const doVolunteer = () => app.applyToVolunteer(type, item.id, org && org.slug);
     const heroActions = [];
@@ -953,7 +954,7 @@
       const push = (a) => heroActions.push(a);
       const connectEvent = () => {
         const on = connected.has(item.id);
-        return h(Action, { key: 'connect', icon: on ? 'Check' : 'CalendarCheck', label: on ? L.connected : L.connect, on, primary: true, onClick: () => toggleConnect(item.id) });
+        return h(Action, { key: 'connect', icon: on ? 'Check' : 'CalendarCheck', label: on ? L.connected : L.connect, on, primary: true, onClick: () => connectFlow.connect(item) });
       };
       const dirAction = dir ? h(Action, { key: 'dir', icon: 'Navigation', label: L.directions, href: dir, external: true }) : null;
       const shareAction = h(Action, { key: 'share', icon: 'Share2', label: L.share, onClick: () => shareLink({ page: navTarget(type), params: { id } }) });
@@ -962,8 +963,8 @@
         const on = followedPlaces.has(item.id);
         push(h(Action, { key: 'connect', icon: 'Heart', label: on ? L.connected : L.connect, on, primary: true, onClick: () => togglePlaceFollow(item.id, name) }));
         if (dirAction) push(dirAction);
-        if (contactChoices.length === 1) push(h(Action, { key: 'contact', icon: contactChoices[0].icon, label: L.contact, href: contactChoices[0].href }));
-        else if (contactChoices.length > 1) push(h(Action, { key: 'contact', icon: 'Phone', label: L.contact, expanded: contactOpen, onClick: () => setContactOpen((v) => !v) }));
+        if (contactMode === 'direct') push(h(Action, { key: 'contact', icon: contactChoices[0].icon, label: L.contact, href: contactChoices[0].href, external: contactChoices[0].external }));
+        else if (contactMode === 'list') push(h(Action, { key: 'contact', icon: 'Phone', label: L.contact, expanded: contactOpen, onClick: () => setContactOpen((v) => !v) }));
         if (msgAction) push(msgAction);
         push(shareAction);
         const saved = savedPlaces.has(item.id);
@@ -979,9 +980,11 @@
         if (msgAction) push(msgAction);
       }
     }
-    const contactList = heroOn && contactOpen && contactChoices.length > 1
+    const contactList = heroOn && contactOpen && contactMode === 'list'
       ? h('ul', { 'data-mv2': 'contact-list', role: 'list', 'aria-label': L.contactLabel },
-        contactChoices.map((c) => h('li', { key: c.key }, h(Action, { icon: c.icon, label: c.label, href: c.href, external: c.key === 'wa' }))))
+        contactChoices.map((c) => h('li', { key: c.key }, c.kind === 'message'
+          ? h(Action, { icon: c.icon, label: c.label, onClick: messageOwner })
+          : h(Action, { icon: c.icon, label: c.label, href: c.href, external: c.external }))))
       : null;
     const placeVolunteer = heroOn && type === 'place' && volunteerOn
       ? h('div', { 'data-mv2': 'volunteer-row' }, h(Action, { icon: 'HandHeart', label: L.volunteer, onClick: doVolunteer }))
@@ -1278,6 +1281,7 @@
         leadBody,
         h('div', { 'data-mv2': 'actions' }, heroOn ? heroActions : actions),
         contactList,
+        connectFlow.dialog,
         body,
         inline ? h(ProfileCarousels, {
           item: item, type: type, org: isContributor ? item : org, events: events, newsPosts: newsPosts, onPick: onPick,

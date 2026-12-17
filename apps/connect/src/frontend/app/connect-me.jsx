@@ -547,6 +547,7 @@
     const [pref, setPref] = useState(themeNow());
     const oneHand = useOneHand();
     const quiet = useQuiet();
+    const [connectPref, setConnectPref] = window.ContactConnect.usePrefs();
     const [local, setLocal] = useState({});
     const [detail, setDetail] = useState('');
     const [visibility, setVisibility] = useState(
@@ -630,6 +631,7 @@
     const saved = savedPlaces.concat(savedPeople);
     const legalHref = (path) => (window.ConnectedAccountsCard && window.ConnectedAccountsCard.legalHref ? window.ConnectedAccountsCard.legalHref(path) : path);
     const row = (title, sub, control) => h('div', { className: 'ps-row cn-glass' }, h('span', null, h('b', null, title), sub ? h('small', null, sub) : null), control);
+    const CC = window.MapV2Strings.sheet.cc;
     const applyLabel = (window.WORLD && window.WORLD.t && window.WORLD.t('screen.apply.invite')) || 'Apply to become a Contributor';
     return h('div', { className: 'ps-settings' },
       app.isPendingApplicant ? h('section', { className: 'ps-section' },
@@ -655,6 +657,13 @@
         }, h('span', null, h('b', null, 'Connected accounts'), h('small', null, 'Show your latest videos, livestreams and posts from YouTube, Facebook, Instagram and TikTok on your listing.'))) : null),
       h('section', { className: 'ps-section' }, h('h2', null, 'Notifications'),
         NOTIF_ROWS.map((r) => row(r[1], r[2], h(Switch, { on: on(r[0]), label: r[1], onClick: () => flip(r[0]) })))),
+      h('section', { className: 'ps-section', 'data-setting': 'connect-default' }, h('h2', null, CC.settingsTitle),
+        h('p', { className: 'ps-note' }, CC.settingsSub),
+        row(CC.askEach, CC.askEachDesc, h(Switch, { on: connectPref.ask, label: CC.askEach, onClick: () => setConnectPref({ ask: !connectPref.ask }) })),
+        row(CC.defNotify, '', h(Switch, { on: connectPref.notify, label: CC.defNotify, onClick: () => setConnectPref({ notify: !connectPref.notify }) })),
+        row(CC.defCalendar, '', h(Switch, { on: connectPref.calendar, label: CC.defCalendar, onClick: () => setConnectPref({ calendar: !connectPref.calendar }) })),
+        row(CC.defReminder, '', h('select', { 'data-setting': 'connect-reminder', 'aria-label': CC.defReminder, value: connectPref.reminder, onChange: (e) => setConnectPref({ reminder: e.target.value }) },
+          window.ContactConnect.REMINDERS.map((r) => h('option', { key: r, value: r }, CC.reminders[r]))))),
       h('section', { className: 'ps-section' }, h('h2', null, 'Privacy'),
         row(
           'People attending',
