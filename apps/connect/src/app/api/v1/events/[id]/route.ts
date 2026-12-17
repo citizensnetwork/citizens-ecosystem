@@ -14,6 +14,7 @@ import { gateV1 } from "@/lib/v1Gate";
 import { isValidUUID } from "@/lib/validation";
 import { attachCoHostIds } from "@/lib/events/cohosts";
 import { missingLetsColumn } from "@/lib/events/letsColumn";
+import { EVENT_PLACE_COLUMNS, missingEventPlaceColumns } from "@/lib/events/placeColumns";
 import { attachGalleryUrls } from "@/lib/listingGallery";
 
 export const runtime = "nodejs";
@@ -36,62 +37,38 @@ export async function GET(
 
   const supabase = await createClient();
 
-  let { data: event, error } = await supabase
-    .from("events")
-    .select(
-      [
-        "id",
-        "title",
-        "description",
-        "date",
-        "end_time",
-        "location",
-        "category",
-        "image_url",
-        "website_url",
-        "instagram_url",
-        "facebook_url",
-        "tiktok_url",
-        "youtube_url",
-        "x_url",
-        "linkedin_url",
-        "whatsapp_url",
-        // `contact_email` and `contact_phone` are intentionally omitted
-        // from the public v1 surface to prevent PII harvesting by
-        // scrapers. Viewers who open the event page in the app can see
-        // the creator's profile and message them instead. (Architect
-        // audit H1.)
-        "max_attendees",
-        "latitude",
-        "longitude",
-        "created_by",
-        "created_at",
-        "community_contributor",
-        "lets_starter",
-      ].join(","),
-    )
-    .eq("id", id)
-    .eq("status", "published")
-    .eq("visibility", "public")
-    .maybeSingle();
-
-  if (error && missingLetsColumn(error)) {
-    const retry = await supabase
+  // Asked for in layers so the page keeps working until the founder applies the migrations that add columns:
+  // place_id, purpose, bring_items (212), then lets_starter (202).
+  const select = (withNew: boolean, withLets: boolean) =>
+    supabase
       .from("events")
       .select(
         [
           "id", "title", "description", "date", "end_time", "location", "category", "image_url",
           "website_url", "instagram_url", "facebook_url", "tiktok_url", "youtube_url", "x_url",
-          "linkedin_url", "whatsapp_url", "max_attendees", "latitude", "longitude", "created_by",
-          "created_at", "community_contributor",
+          "linkedin_url", "whatsapp_url",
+          // `contact_email` and `contact_phone` are intentionally omitted from the public v1 surface to prevent PII
+          // harvesting by scrapers. Viewers who open the event page in the app can see the creator's profile and message
+          // them instead. (Architect audit H1.)
+          "max_attendees", "latitude", "longitude", "created_by", "created_at", "community_contributor",
+          ...(withNew ? EVENT_PLACE_COLUMNS : []),
+          ...(withLets ? ["lets_starter"] : []),
         ].join(","),
       )
       .eq("id", id)
       .eq("status", "published")
       .eq("visibility", "public")
       .maybeSingle();
-    event = retry.data;
-    error = retry.error;
+
+  let withNew = true;
+  let { data: event, error } = await select(withNew, true);
+  if (error && missingEventPlaceColumns(error)) {
+    withNew = false;
+    ({ data: event, error } = await select(withNew, true));
+  }
+  if (error && missingLetsColumn(error)) {
+    ({ data: event, error } = await select(withNew, false));
+    if (error && missingEventPlaceColumns(error)) ({ data: event, error } = await select(false, false));
   }
 
   if (error) {

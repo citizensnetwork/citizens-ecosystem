@@ -31,6 +31,7 @@ import { gateV1 } from "@/lib/v1Gate";
 import { isValidUUID } from "@/lib/validation";
 import { acceptedCohostEventIds, attachCoHostIds, createdByOrIn } from "@/lib/events/cohosts";
 import { missingLetsColumn } from "@/lib/events/letsColumn";
+import { EVENT_PLACE_COLUMNS, missingEventPlaceColumns } from "@/lib/events/placeColumns";
 import { attachGalleryUrls } from "@/lib/listingGallery";
 
 export const runtime = "nodejs";
@@ -41,6 +42,33 @@ const DEFAULT_LIMIT = 50;
 const MAX_RADIUS_KM = 500;
 const DEFAULT_RADIUS_KM = 25;
 const CATEGORY_RE = /^[a-z0-9\-]{1,40}$/;
+
+const FEED_COLUMNS = [
+  "id",
+  "title",
+  "description",
+  "date",
+  "end_time",
+  "location",
+  "category",
+  "image_url",
+  "website_url",
+  // Socials were collected on the create form and stored on the row, but never selected here, so no consumer of this API
+  // (the map preview, the Kingdom Exploration card, the full profile) could ever show a single one of them. See migration 172.
+  "instagram_url",
+  "facebook_url",
+  "tiktok_url",
+  "youtube_url",
+  "x_url",
+  "linkedin_url",
+  "whatsapp_url",
+  "latitude",
+  "longitude",
+  "created_by",
+  "created_at",
+  "community_contributor",
+  "volunteer_openings",
+];
 
 function clampInt(raw: string | null, def: number, min: number, max: number) {
   if (!raw) return def;
@@ -138,65 +166,42 @@ export async function GET(request: Request) {
     : limit;
   const preFetchOffset = hasProximity ? 0 : effectiveOffset;
 
-  let query = supabase
-    .from("events")
-    .select(
-      [
-        "id",
-        "title",
-        "description",
-        "date",
-        "end_time",
-        "location",
-        "category",
-        "image_url",
-        "website_url",
-        // Socials were collected on the create form and stored on the row, but
-        // never selected here — so no consumer of this API (the map preview,
-        // the Kingdom Exploration card, the full profile) could ever show a
-        // single one of them. See migration 172.
-        "instagram_url",
-        "facebook_url",
-        "tiktok_url",
-        "youtube_url",
-        "x_url",
-        "linkedin_url",
-        "whatsapp_url",
-        "latitude",
-        "longitude",
-        "created_by",
-        "created_at",
-        "community_contributor",
-        "volunteer_openings",
-        // Issue #313. Omitted on the retry below when migration 202 is not applied yet.
-        "lets_starter",
-      ].join(","),
-      // `count: 'exact'` dropped on the public listing to stop scanning
-      // the full filtered set on every poll. Consumers use page advance
-      // instead of jumping to arbitrary offsets. (Architect audit M1/M2.)
-    )
-    .eq("status", "published")
-    .eq("visibility", "public");
-
   const letsOnly = url.searchParams.get("lets") === "1";
-  if (category) query = query.eq("category", category);
-  if (from) query = query.gte("date", from);
-  if (to) query = query.lte("date", to);
-  if (createdBy) query = query.or(createdByOrIn(createdBy, cohostedIds));
-  if (letsOnly) query = query.not("lets_starter", "is", null);
-  if (hasProximity) {
-    query = query
-      .not("latitude", "is", null)
-      .not("longitude", "is", null);
+  // Columns a later migration adds are asked for first and dropped when the database does not have them yet, so the feed
+  // keeps working until the founder applies that file: place_id, purpose, bring_items (212), then lets_starter (202).
+  const build = (withNew: boolean, withLets: boolean) => {
+    let q = supabase
+      .from("events")
+      .select(
+        [
+          ...FEED_COLUMNS,
+          ...(withNew ? EVENT_PLACE_COLUMNS : []),
+          ...(withLets ? ["lets_starter"] : []),
+        ].join(","),
+        // `count: 'exact'` dropped on the public listing to stop scanning
+        // the full filtered set on every poll. Consumers use page advance
+        // instead of jumping to arbitrary offsets. (Architect audit M1/M2.)
+      )
+      .eq("status", "published")
+      .eq("visibility", "public");
+    if (category) q = q.eq("category", category);
+    if (from) q = q.gte("date", from);
+    if (to) q = q.lte("date", to);
+    if (createdBy) q = q.or(createdByOrIn(createdBy, cohostedIds));
+    if (letsOnly && withLets) q = q.not("lets_starter", "is", null);
+    if (hasProximity) q = q.not("latitude", "is", null).not("longitude", "is", null);
+    return q.order("date", { ascending: true }).range(preFetchOffset, preFetchOffset + preFetchLimit - 1);
+  };
+
+  let withNew = true;
+  let withLets = true;
+  let { data, error } = await build(withNew, withLets);
+  if (error && missingEventPlaceColumns(error)) {
+    withNew = false;
+    ({ data, error } = await build(withNew, withLets));
   }
-
-  let { data, error } = await query
-    .order("date", { ascending: true })
-    .range(preFetchOffset, preFetchOffset + preFetchLimit - 1);
-
-  // Migration 202 is not applied yet. A Let's-only request is empty (there
-  // is nothing to list). The ordinary feed retries without the new column
-  // so the map keeps working.
+  // Migration 202 is not applied yet. A Let's-only request is empty (there is nothing to list). The ordinary feed
+  // retries without the column so the map keeps working.
   if (error && missingLetsColumn(error)) {
     if (letsOnly) {
       return NextResponse.json(
@@ -207,28 +212,9 @@ export async function GET(request: Request) {
         { headers: { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=120" } },
       );
     }
-    let again = supabase
-      .from("events")
-      .select(
-        [
-          "id", "title", "description", "date", "end_time", "location", "category", "image_url",
-          "website_url", "instagram_url", "facebook_url", "tiktok_url", "youtube_url", "x_url",
-          "linkedin_url", "whatsapp_url", "latitude", "longitude", "created_by", "created_at",
-          "community_contributor", "volunteer_openings",
-        ].join(","),
-      )
-      .eq("status", "published")
-      .eq("visibility", "public");
-    if (category) again = again.eq("category", category);
-    if (from) again = again.gte("date", from);
-    if (to) again = again.lte("date", to);
-    if (createdBy) again = again.or(createdByOrIn(createdBy, cohostedIds));
-    if (hasProximity) again = again.not("latitude", "is", null).not("longitude", "is", null);
-    const retry = await again
-      .order("date", { ascending: true })
-      .range(preFetchOffset, preFetchOffset + preFetchLimit - 1);
-    data = retry.data;
-    error = retry.error;
+    withLets = false;
+    ({ data, error } = await build(withNew, withLets));
+    if (error && missingEventPlaceColumns(error)) ({ data, error } = await build(false, withLets));
   }
 
   if (error) {

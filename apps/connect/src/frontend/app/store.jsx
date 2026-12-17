@@ -363,6 +363,8 @@
       isLive: !!(validDt && validEnd && validDt <= now && now <= validEnd),
       isBusy: false, connectCount: 0, considerCount: 0,
       volunteeringEnabled: !!r.volunteer_openings,
+      // Where it happens, what it is for, what to bring (migration 212; empty until it is applied)
+      ...window.EventExtras.fromRow(r),
       attendeesVisible: ['public', 'authenticated', 'count_only'].includes(r.attendees_visible)
         ? r.attendees_visible : 'authenticated',
       coverPhoto: r.image_url || '',
@@ -1388,6 +1390,7 @@
           organizerName: activeContributor.name, organizerId: activeContributorId,
           isLive: false, isBusy: false, connectCount: 0, considerCount: 0,
           volunteeringEnabled: !!form.volunteeringEnabled,
+          placeId: form.placeId || '', purpose: window.EventExtras.cleanPurpose(form.purpose), bringItems: window.EventExtras.cleanBring(form.bring),
           attendeesVisible: ['public', 'authenticated', 'count_only'].includes(form.attendeesVisible)
             ? form.attendeesVisible : 'authenticated',
           coverPhoto: form.coverPhoto || '',
@@ -1431,6 +1434,7 @@
             ...window.DATA.socialsToRow(socials, 'event'),
           };
           if (window.LETS && window.LETS.starterById(form.letsStarter)) row.lets_starter = form.letsStarter;
+          Object.assign(row, window.EventExtras.rowFor(form));
           const { data, error } = await window.CC_SUPABASE.from('events').insert(row).select('*').single();
           if (error) throw error;
           const gallery = await syncListingGallery(window.CC_SUPABASE, 'event', data.id, form.gallery, realUser.id);
@@ -1466,6 +1470,7 @@
           date: form.date, time: form.time, endTime: form.endTime, location: form.location, address: form.address,
           coverPhoto: form.coverPhoto || e.coverPhoto, socials: form.socials || {},
           volunteeringEnabled: !!form.volunteeringEnabled,
+          placeId: form.placeId || '', purpose: window.EventExtras.cleanPurpose(form.purpose), bringItems: window.EventExtras.cleanBring(form.bring),
           attendeesVisible: ['public', 'authenticated', 'count_only'].includes(form.attendeesVisible)
             ? form.attendeesVisible : 'authenticated',
           gallery: Array.isArray(form.gallery) ? form.gallery : (e.gallery || []),
@@ -1504,6 +1509,7 @@
             ...window.DATA.socialsToRow(socials, 'event'),
           };
           if (picker ? pinChanged : locationChanged) { row.latitude = geo ? geo.lat : null; row.longitude = geo ? geo.lng : null; }
+          Object.assign(row, window.EventExtras.rowFor(form, existing));
           const { data, error } = await window.CC_SUPABASE.from('events').update(row).eq('id', id).select('*').single();
           if (error) throw error;
           const gallery = await syncListingGallery(window.CC_SUPABASE, 'event', id, form.gallery, realUser.id);
