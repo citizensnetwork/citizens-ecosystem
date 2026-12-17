@@ -131,6 +131,8 @@
         photos: 'Photos',
         posts: 'Posts shared here',
         notes: 'Notes from today',
+        earlier: 'Earlier notes',
+        earlierHint: 'Only you can see these. They clear a week after ending.',
         accountsLabel: (name) => name + ', recent posts, scroll sideways',
       },
       // The Connect pop-up on an event, and its Settings entry (founder, 2026-12-17).

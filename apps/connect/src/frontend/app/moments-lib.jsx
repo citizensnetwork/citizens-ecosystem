@@ -10,7 +10,10 @@
 //  What a Moment is NOT (tracker Q4, the attention test): no unseen ring, no countdown, no view count, no notification.
 //  Nothing in this file records who has seen a note.
 //
-//  Public surface: window.CCMoments = { MAX_CHARS, MAX_LIVE, clean, size, check, live, listMine, post, takeDown }.
+//  Earlier notes: an ended note stays readable by its author (and an admin) only, until cleanup removes it a week after it ended, so
+//  the owner's "Earlier notes" list is that window and nothing more. There is no public history and no other place a note is kept.
+//
+//  Public surface: window.CCMoments = { MAX_CHARS, MAX_LIVE, KEEP_DAYS, clean, size, check, live, ended, listMine, listEarlier, post, takeDown }.
 // ════════════════════════════════════════════════════════════════════
 (function () {
   const TABLE = 'moments';
@@ -18,6 +21,8 @@
   const MAX_CHARS = 280;     // the database check (char_length between 1 and 280)
   const MAX_LIVE = 5;        // the database trigger moments_cap
   const MAX_URL = 500;       // the database check on image_url
+  const KEEP_DAYS = 7;       // cleanup deletes a note this long after it ended
+  const EARLIER_LIMIT = 30;
 
   /** Line breaks kept, other control characters turned into spaces, the ends trimmed. */
   function clean(text) {
@@ -42,6 +47,14 @@
       .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
       .slice(0, MAX_LIVE);
   }
+  /** The notes that have ended within the last `days` days, newest first. Pure: a page or a cached read can hold either kind. */
+  function ended(list, nowMs, days) {
+    const now = typeof nowMs === 'number' ? nowMs : Date.now();
+    const since = now - (typeof days === 'number' ? days : KEEP_DAYS) * 86400000;
+    return (Array.isArray(list) ? list : [])
+      .filter((m) => m && m.id && typeof m.body === 'string' && m.body && Date.parse(m.expires_at) <= now && Date.parse(m.expires_at) > since)
+      .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+  }
 
   /** The signed-in Contributor's own live notes, newest first. Throws when the read fails. */
   async function listMine(sb, userId, nowIso) {
@@ -49,6 +62,17 @@
       .gt('expires_at', nowIso || new Date().toISOString()).order('created_at', { ascending: false });
     if (error) throw error;
     return data || [];
+  }
+
+  /** The signed-in person's own ended notes still inside the keep window, newest first. Row-level security hides others'. Throws on failure. */
+  async function listEarlier(sb, userId, nowIso) {
+    const nowMs = nowIso ? Date.parse(nowIso) : Date.now();
+    const { data, error } = await sb.from(TABLE).select(COLS).eq('contributor_id', userId)
+      .lte('expires_at', new Date(nowMs).toISOString())
+      .gt('expires_at', new Date(nowMs - KEEP_DAYS * 86400000).toISOString())
+      .order('created_at', { ascending: false }).limit(EARLIER_LIMIT);
+    if (error) throw error;
+    return ended(data, nowMs);
   }
 
   /**
@@ -73,5 +97,5 @@
     if (error) throw error;
   }
 
-  window.CCMoments = { MAX_CHARS, MAX_LIVE, clean, size, check, live, listMine, post, takeDown };
+  window.CCMoments = { MAX_CHARS, MAX_LIVE, KEEP_DAYS, clean, size, check, live, ended, listMine, listEarlier, post, takeDown };
 })();

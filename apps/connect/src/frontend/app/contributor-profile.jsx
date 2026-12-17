@@ -278,6 +278,16 @@
     const tabRefs = useRef({});
     const c = contributors.find((x) => x.id === id);
     const detail = useDetail(c && c.slug);
+    const ownId = app.realUser ? app.realUser.id : null;
+    const ownPage = !!(c && ownId && c.id === ownId);
+    const [earlier, setEarlier] = useState([]);
+    useEffect(() => {
+      const sb = window.CC_SUPABASE;
+      if (!ownPage || !sb || !window.CCMoments) { setEarlier([]); return undefined; }
+      let live = true;
+      window.CCMoments.listEarlier(sb, ownId).then((rows) => { if (live) setEarlier(rows); }).catch(() => { if (live) setEarlier([]); });
+      return () => { live = false; };
+    }, [ownPage, ownId]);
 
     useEffect(() => {
       if (!reading) return undefined;
@@ -299,7 +309,7 @@
     const services = d.services || [];
     const moments = useMemo(() => (window.CCMoments ? window.CCMoments.live(d.moments, Date.now()) : []), [d.moments]);
     const serve = useMemo(() => serveFrom(cPlaces, upcoming), [cPlaces, upcoming]);
-    const atmos = atmospheresFor({ notes: moments.length, posts: cNews.length, accounts: stripItems.length });
+    const atmos = atmospheresFor({ notes: moments.length + earlier.length, posts: cNews.length, accounts: stripItems.length });
     const active = atmos.indexOf(atmo) !== -1 ? atmo : 'profile';
 
     if (!c) return app.entityStatus('profile', id) === 'loading' ? h(Parts.Loading) : h(window.UI.Empty, { icon: 'UserX', title: window.WORLD.term('partner', 'One') + ' not found' });
@@ -386,6 +396,16 @@
             h('div', { 'data-mv2': 'moment-foot' },
               ago && h('span', { 'data-mv2': 'row-meta' }, ago),
               window.CCReport && h(window.CCReport.Action, { variant: 'moment', targetType: 'moment', targetId: m.id, ownerId: c.id, strings: window.MapV2Strings.report })));
+        }))) : null,
+      earlier.length ? h(Section, { key: 'earlier', id: 'earlier', title: Str.earlier },
+        h('p', { 'data-mv2': 'cp-earlier-hint' }, Str.earlierHint),
+        h('ul', { 'data-mv2': 'cp-notes', 'data-earlier': '', role: 'list' }, earlier.map((m) => {
+          const ago = T() ? T().postedAgo(m.created_at, now) : '';
+          const img = m.image_url ? httpsUrl(m.image_url) : '';
+          return h('li', { key: m.id, 'data-mv2': 'post', 'data-moment': 'earlier' },
+            img && h('img', { src: img, alt: '', loading: 'lazy', decoding: 'async', referrerPolicy: 'no-referrer', 'data-mv2': 'post-img' }),
+            h('span', { 'data-mv2': 'post-body' }, m.body),
+            ago && h('div', { 'data-mv2': 'moment-foot' }, h('span', { 'data-mv2': 'row-meta' }, ago)));
         }))) : null,
       cNews.length ? h(Section, { key: 'blog', id: 'blog', title: Str.posts },
         h('div', { 'data-mv2': 'cp-posts' }, cNews.map((n) => h('button', {
