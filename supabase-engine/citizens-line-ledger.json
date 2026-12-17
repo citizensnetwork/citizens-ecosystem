@@ -246,6 +246,10 @@
     "212_event_place_purpose_bring.sql": {
       "verdict": "citizens-only",
       "reason": "Connect: events.place_id (organiser's own place), purpose and bring_items for the Event page. No engine twin yet."
+    },
+    "213_social_post_show_in_explore.sql": {
+      "verdict": "citizens-only",
+      "reason": "Connect: contributor_social_posts.show_in_explore, the owner's choice of which connected-account items show in the Explore pull-up. No engine twin yet."
     }
   }
 }

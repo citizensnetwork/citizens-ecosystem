@@ -190,6 +190,52 @@ const page = {
 };
 const insta = { ...page, title: '@probe', handle: '@probe', url: 'https://www.instagram.com/probe/', last_status: '2 recent posts' };
 
+describe('Connected accounts card: what shows on the map (migration 213)', () => {
+  const item = (id: string, title: string, in_explore?: boolean) => ({ id, kind: 'video', title, url: 'https://www.youtube.com/watch?v=' + id, thumbnail: null, published_at: null, starts_at: null, ...(in_explore === undefined ? {} : { in_explore }) });
+  const withItems = (items: unknown[]) => state({ youtube: { ...channel, items } });
+
+  it('lists the items with a tick each; a tick PATCHes only the platform, the item and the choice', async () => {
+    answer({ body: withItems([item('aaaaaaaaaaa', 'Sunday sermon', true), item('bbbbbbbbbbb', 'Carols', false)]) }, { body: withItems([item('aaaaaaaaaaa', 'Sunday sermon', false), item('bbbbbbbbbbb', 'Carols', false)]) });
+    mount();
+    expect(await screen.findByText('Choose what shows on the map (1 of 2)')).toBeTruthy();
+    const sermon = screen.getByRole('checkbox', { name: 'Sunday sermon' }) as HTMLInputElement;
+    expect(sermon.checked).toBe(true);
+    expect((screen.getByRole('checkbox', { name: 'Carols' }) as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(sermon);
+    await screen.findByText('Choose what shows on the map (0 of 2)');
+    expect(calls[1].opts?.method).toBe('PATCH');
+    expect(sent(1)).toEqual({ platform: 'youtube', item: 'aaaaaaaaaaa', show_in_explore: false });
+  });
+
+  it('is not offered before the migration is applied (the server sends no choice), or with no items', async () => {
+    answer({ body: withItems([item('aaaaaaaaaaa', 'Sunday sermon')]) });
+    mount();
+    await screen.findByText('Probe Church');
+    expect(document.querySelector('[data-explore-choice]')).toBeNull();
+    cleanup();
+    answer({ body: withItems([]) });
+    mount();
+    await screen.findByText('Probe Church');
+    expect(document.querySelector('[data-explore-choice]')).toBeNull();
+  });
+
+  it('an editor or viewer is not offered the choice', async () => {
+    answer({ body: { ...withItems([item('aaaaaaaaaaa', 'Sunday sermon', true)]), can_manage: false } });
+    mount();
+    await screen.findByText('Probe Church');
+    expect(document.querySelector('[data-explore-choice]')).toBeNull();
+  });
+
+  it('a Facebook item gets its own choice, sent with its own platform', async () => {
+    const fb = { title: 'Probe Page', handle: null, url: 'https://www.facebook.com/probe', verified: true, status: 'active', last_status: '1 recent post', last_synced_at: '2026-12-16T03:41:00Z', items: [{ ...item('1001_1', 'Carols tonight', true), kind: 'post' }] };
+    answer({ body: state({ meta_configured: true, facebook: fb }) }, { body: state({ meta_configured: true, facebook: fb }) });
+    mount();
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Carols tonight' }));
+    await waitFor(() => expect(calls.length).toBe(2));
+    expect(sent(1)).toEqual({ platform: 'facebook', item: '1001_1', show_in_explore: false });
+  });
+});
+
 describe('Connected accounts card: Facebook and Instagram', () => {
   it('stays "Coming soon" until Meta is set up on the server', async () => {
     answer({ body: state({ meta_configured: false }) });

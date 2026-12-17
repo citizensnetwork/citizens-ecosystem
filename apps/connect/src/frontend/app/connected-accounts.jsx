@@ -19,6 +19,9 @@
 //  enforces it (GET /api/contributor/<slug>/social-accounts says can_manage); this file only hides what would be refused.
 //  Nothing here is HTML from YouTube, Meta or TikTok: titles render as text and links go through window.UI.safeUrl.
 //
+//  Each account also lists its latest items with a tick for "shows on the map" (migration 213): the owner decides what the
+//  Explore pull-up shows; the page and the Socials tab keep all of them.
+//
 //  Public surface: window.ConnectedAccountsCard({ slug, auto, onChanged }).
 // ════════════════════════════════════════════════════════════════════
 (function () {
@@ -221,6 +224,8 @@
           h(Button, { variant: 'danger', size: 'sm', disabled: busy, onClick: async () => { if (await act({ method: 'DELETE' }, 'YouTube is disconnected.', 'youtube')) setConfirmOff(false); } }, 'Disconnect'),
           h(Button, { variant: 'outline', size: 'sm', onClick: () => setConfirmOff(false) }, 'Keep it'))),
 
+      yt && h(ExploreChoice, { platform: 'youtube', account: yt, manage, busy, act }),
+
       // Owner: livestreams as suggested events (needs Automatic updates on; the server checks it again)
       manage && yt && h(Toggle, {
         checked: !!yt.livestreams,
@@ -265,6 +270,28 @@
       link('/privacy', 'Privacy'), ' · ', link('/terms', 'Terms'), ' · ', link('/data-deletion', 'Deleting your data'));
   }
 
+  /**
+   * The owner's choice of which items show in the Explore pull-up (migration 213). The page and the Socials tab always show
+   * them all. Hidden for anyone who cannot change the card, and before the migration is applied (the server then sends no choice).
+   */
+  function ExploreChoice({ platform, account, manage, busy, act }) {
+    const items = account && Array.isArray(account.items) ? account.items : [];
+    if (!manage || !items.length || !items.some((i) => typeof i.in_explore === 'boolean')) return null;
+    const shown = items.filter((i) => i.in_explore !== false).length;
+    return h('details', { className: 'rounded-xl border border-border bg-card px-3 py-2', 'data-explore-choice': platform },
+      h('summary', { className: 'cursor-pointer text-xs font-semibold text-foreground' }, 'Choose what shows on the map (' + shown + ' of ' + items.length + ')'),
+      h('p', { className: 'text-[11px] text-muted-foreground leading-relaxed mt-2' },
+        'Ticked items show when someone opens your listing on the map. Your own page always shows all of them.'),
+      h('ul', { className: 'mt-2 space-y-1.5' },
+        items.map((i) => h('li', { key: i.id },
+          h('label', { className: 'flex items-start gap-2 text-xs text-foreground cursor-pointer' },
+            h('input', {
+              type: 'checkbox', checked: i.in_explore !== false, disabled: busy, className: 'mt-0.5',
+              onChange: (e) => act({ method: 'PATCH', body: JSON.stringify({ platform, item: i.id, show_in_explore: e.target.checked }) }, null),
+            }),
+            h('span', { className: 'min-w-0 break-words' }, i.title))))));
+  }
+
   /** One connected Meta account (a Facebook Page or an Instagram account), with its own Disconnect. */
   function MetaAccountRow({ platform, account, manage, busy, act }) {
     const [confirmOff, setConfirmOff] = useState(false);
@@ -282,6 +309,7 @@
         chip(account.status === 'needs_attention')),
       h('p', { className: 'text-[11px] text-muted-foreground' },
         window.CC_AUTOMATION_HELPERS.timeAgo(account.last_synced_at) + (account.last_status ? ' · ' + account.last_status : '')),
+      h(ExploreChoice, { platform, account, manage, busy, act }),
       manage && !confirmOff && h(Button, { variant: 'ghost', size: 'sm', icon: 'Unlink', disabled: busy, onClick: () => setConfirmOff(true) }, 'Disconnect ' + (platform === 'facebook' ? 'Facebook' : 'Instagram')),
       manage && confirmOff && h('div', { className: 'p-3 rounded-xl border border-border bg-card space-y-2' },
         h('p', { className: 'text-xs text-foreground leading-relaxed' }, 'Disconnecting removes these posts from your listing and deletes the permission Citizens kept for it. Disconnect?'),
@@ -362,6 +390,7 @@
         tt && chip(attention)),
       tt && h('p', { className: 'text-[11px] text-muted-foreground' },
         window.CC_AUTOMATION_HELPERS.timeAgo(tt.last_synced_at) + (tt.last_status ? ' · ' + tt.last_status : '')),
+      tt && h(ExploreChoice, { platform: 'tiktok', account: tt, manage, busy, act }),
       attention && h('p', { className: 'text-[11px] text-[#DC2626] leading-relaxed' },
         'TikTok stopped letting Citizens read this. Connect again to keep your videos up to date.'),
       manage && !tt && h('p', { className: 'text-[11px] text-muted-foreground leading-relaxed' },
