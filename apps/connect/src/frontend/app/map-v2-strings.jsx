@@ -71,6 +71,7 @@
         youtube: { name: 'YouTube', row: 'Latest videos', source: 'YouTube', open: 'Open the channel on YouTube' },
         instagram: { name: 'Instagram', row: 'On Instagram', source: 'Instagram', open: 'Open on Instagram' },
         facebook: { name: 'Facebook', row: 'On Facebook', source: 'Facebook', open: 'Open on Facebook' },
+        tiktok: { name: 'TikTok', row: 'On TikTok', source: 'TikTok', open: 'Open on TikTok' },
       },
       // P2-09: an event two Contributors run together lists the OTHER host(s) under its title
       withHosts: (names) => 'With ' + names,

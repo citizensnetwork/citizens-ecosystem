@@ -105,9 +105,10 @@
   const initialsOf = (name) => String(name || '').trim().split(/\s+/).slice(0, 2).map((w) => w.charAt(0)).join('').toUpperCase();
 
   // Connected accounts (migrations 209, 210): each account the listing connected, with only the items that carry a safe
-  // link. `verified` is true only when the owner proved the account is theirs (they logged in to Facebook for it).
-  const SOCIAL_PLATFORMS = ['youtube', 'instagram', 'facebook'];
-  const SOCIAL_ICONS = { youtube: 'BrandYouTube', instagram: 'BrandInstagram', facebook: 'BrandFacebook' };
+  // link. `verified` is true only when the owner proved the account is theirs (they logged in to Facebook or TikTok for
+  // it). TikTok's videos come without pictures (TikTok's picture links expire within hours), so they show as text cards.
+  const SOCIAL_PLATFORMS = ['youtube', 'instagram', 'facebook', 'tiktok'];
+  const SOCIAL_ICONS = { youtube: 'BrandYouTube', instagram: 'BrandInstagram', facebook: 'BrandFacebook', tiktok: 'BrandTikTok' };
   function accountOf(social, platform) {
     const a = social && social[platform];
     if (!a || typeof a !== 'object') return null;

@@ -107,9 +107,10 @@ describe("the connected channel on the listing", () => {
       facebook: { title: "Probe Page", url: "https://www.facebook.com/probe", verified: true, items: [] },
       youtube: { title: "Probe", url: "https://www.youtube.com/@probe", verified: false, items: [v({})] },
       instagram: { title: "@probe", url: "javascript:alert(1)", verified: "yes", items: [] },
-      tiktok: { title: "not shown yet", url: "https://www.tiktok.com/@probe", items: [] },
+      tiktok: { title: "@probe", url: "https://www.tiktok.com/@probe", verified: true, items: [] },
+      x: { title: "never shown", url: "https://x.com/probe", items: [] },
     };
-    expect(videos.socialsOf(social).map((a) => [a.platform, a.verified])).toEqual([["youtube", false], ["instagram", false], ["facebook", true]]);
+    expect(videos.socialsOf(social).map((a) => [a.platform, a.verified])).toEqual([["youtube", false], ["instagram", false], ["facebook", true], ["tiktok", true]]);
     expect(videos.accountOf(social, "instagram")!.url).toBe("");
     expect(videos.socialsOf(null)).toEqual([]);
   });
@@ -129,5 +130,13 @@ describe("the connected channel on the listing", () => {
     expect(c.textContent).toContain("Yesterday");
     expect(c.textContent).toContain("Facebook");
     expect(c.textContent).not.toContain("YouTube");
+  });
+
+  it("a TikTok video has no picture (TikTok's picture links expire), so it is a text card that still opens on TikTok", () => {
+    const c = mount2(v({ id: "7300000000000000001", kind: "video", url: "https://www.tiktok.com/@probe/video/7300000000000000001", thumbnail: null }), "TikTok");
+    const a = c.querySelector("a[data-mv2='card2']")!;
+    expect(a.getAttribute("href")).toBe("https://www.tiktok.com/@probe/video/7300000000000000001");
+    expect(c.querySelector("img")).toBeNull();
+    expect(c.textContent).toContain("TikTok");
   });
 });

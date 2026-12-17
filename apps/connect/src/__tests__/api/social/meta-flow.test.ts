@@ -233,7 +233,7 @@ describe("the card", () => {
     await send(accountsRoute.DELETE, "DELETE", undefined, "?platform=pending");
     expect(ops.some((o) => o.table === "contributor_social_pending" && o.op === "delete")).toBe(true);
     expect(ops.some((o) => o.table === "contributor_social_accounts" && o.op === "delete")).toBe(false);
-    expect((await send(accountsRoute.DELETE, "DELETE", undefined, "?platform=tiktok")).status).toBe(400);
+    expect((await send(accountsRoute.DELETE, "DELETE", undefined, "?platform=x")).status).toBe(400);
   });
 });
 

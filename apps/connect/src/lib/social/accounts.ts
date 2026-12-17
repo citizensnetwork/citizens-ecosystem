@@ -1,12 +1,12 @@
 /**
  * Connected accounts (migrations 209 and 210): storing what was read, for the owner's route
- * (/api/contributor/[handle]/social-accounts), the Meta login callback (/api/social/meta/*) and the daily
- * refresh (/api/cron/social-sync).
+ * (/api/contributor/[handle]/social-accounts), the Meta and TikTok login callbacks (/api/social/meta/*,
+ * /api/social/tiktok/*) and the daily refresh (/api/cron/social-sync).
  *
  * The tables are written ONLY here, with the service-role client, and only after the caller has been
- * checked (the listing's owner, the cron secret, or Meta's signed callback). Nothing a client sends is
- * stored: accounts and their items always come from the platform's own API. A Meta token is stored only
- * sealed (crypto.ts) and is never returned by any function here.
+ * checked (the listing's owner, the cron secret, or Meta's or TikTok's signed callback). Nothing a client
+ * sends is stored: accounts and their items always come from the platform's own API. A Meta or TikTok token
+ * is stored only sealed (crypto.ts) and is never returned by any function here.
  *
  * Status lines shown on the owner's card are fixed phrases and numbers, never platform text.
  */
@@ -32,6 +32,22 @@ import {
   type MetaItem,
   type MetaPage,
 } from "@/lib/social/meta";
+import {
+  REFRESH_MARGIN_MS,
+  TikTokError,
+  bundleOf,
+  latestVideos,
+  readBundle,
+  refreshTokens,
+  tiktokProfileUrl,
+  userInfo,
+  type TikTokConfig,
+  type TikTokErrorCode,
+  type TikTokItem,
+  type TikTokTokens,
+  type TikTokUser,
+  type TokenBundle,
+} from "@/lib/social/tiktok";
 import { openToken, sealToken } from "@/lib/social/crypto";
 
 type Admin = ReturnType<typeof createAdminClient>;
@@ -44,8 +60,8 @@ export type SocialPlatform = (typeof SOCIAL_PLATFORMS)[number];
 export const ACCOUNT_COLUMNS =
   "id, contributor_id, platform, external_id, handle, display_name, profile_url, method, verified, status, last_synced_at, last_status";
 export const POST_COLUMNS = "account_id, external_id, kind, title, url, thumbnail_url, published_at, starts_at";
-/** The platforms a listing shows today (TikTok is still "Coming soon"). */
-export const SHOWN_PLATFORMS = ["youtube", "instagram", "facebook"] as const;
+/** The platforms a listing shows (all four since Phase 3). */
+export const SHOWN_PLATFORMS = ["youtube", "instagram", "facebook", "tiktok"] as const;
 export type ShownPlatform = (typeof SHOWN_PLATFORMS)[number];
 
 export type AccountRow = {
@@ -75,7 +91,7 @@ export type PostRow = {
   starts_at: string | null;
 };
 
-export type SyncFailure = YouTubeErrorCode | MetaErrorCode | "store_failed" | "token_missing";
+export type SyncFailure = YouTubeErrorCode | MetaErrorCode | TikTokErrorCode | "store_failed" | "token_missing";
 export type SyncResult = { ok: true; account: AccountRow; posts: PostRow[] } | { ok: false; code: SyncFailure };
 
 /** The server's YouTube key, or null when it is not set (the feature then says "not available yet"). */
@@ -136,6 +152,7 @@ type AccountRecord = {
 type StoreItem = Pick<YouTubeItem, "externalId" | "title" | "url" | "thumbnailUrl" | "publishedAt" | "startsAt"> & { kind: PostRow["kind"] };
 
 const fromMeta = (i: MetaItem): StoreItem => ({ ...i, kind: "post", startsAt: null });
+const fromTikTok = (i: TikTokItem): StoreItem => ({ ...i, kind: "video", startsAt: null });
 
 /** Write the account and replace its cached items. The account row is upserted first, so a refresh never empties a listing. */
 async function store(
@@ -178,7 +195,7 @@ async function store(
     }
   }
   // Drop what is no longer among the latest (or everything, for an account with nothing public).
-  // Ids are [A-Za-z0-9_-] only (youtube.ts, meta.ts META_ID), so the list needs no quoting.
+  // Ids are [A-Za-z0-9_-] only (youtube.ts, meta.ts META_ID, tiktok.ts: digits), so the list needs no quoting.
   let stale = admin.from("contributor_social_posts").delete().eq("account_id", row.id);
   if (items.length) stale = stale.not("external_id", "in", `(${items.map((i) => i.externalId).join(",")})`);
   const { error: staleErr } = await stale;
@@ -301,6 +318,11 @@ export function postsStatusLine(n: number): string {
   return n ? plural(n, "recent post", "recent posts") : "no public posts yet";
 }
 
+/** The owner card's line after a TikTok read. */
+export function videosStatusLine(n: number): string {
+  return n ? plural(n, "recent video", "recent videos") : "no public videos yet";
+}
+
 /** What a failed Meta read says on the owner's card. */
 export const META_FAILURE_STATUS: Record<MetaErrorCode | "token_missing", string> = {
   token_invalid: "Facebook asks you to connect again (the permission was removed or has expired).",
@@ -318,6 +340,9 @@ async function storeToken(
   sealed: string,
   providerUserId: string,
   now: Date,
+  // A Page token from a long-lived Meta login does not expire (Meta's errors say when it stops working); a TikTok
+  // entry records when its refresh token runs out.
+  expiresAt: string | null = null,
 ): Promise<boolean> {
   const at = now.toISOString();
   const { error } = await admin.from("contributor_social_tokens").upsert(
@@ -326,7 +351,7 @@ async function storeToken(
       contributor_id: account.contributor_id,
       provider_user_id: providerUserId,
       token_ciphertext: sealed,
-      expires_at: null, // a Page token from a long-lived login does not expire; Meta's errors say when it stops working
+      expires_at: expiresAt,
       updated_at: at,
     },
     { onConflict: "account_id" },
@@ -500,4 +525,141 @@ export async function deleteMetaUser(admin: Admin, providerUserId: string): Prom
     return { ok: false, removed };
   }
   return { ok: true, removed };
+}
+
+// ── TikTok (Login Kit + Display API), Phase 3 ─────────────────────────────────────────────────────────
+
+/** What a failed TikTok read says on the owner's card. */
+export const TIKTOK_FAILURE_STATUS: Record<TikTokErrorCode | "token_missing", string> = {
+  token_invalid: "TikTok asks you to connect again (the permission was removed or has expired).",
+  token_missing: "Connect again to keep this up to date.",
+  permission: "TikTok did not give Citizens permission to read your videos. Connect again and allow it.",
+  rate_limited: "TikTok is busy today. We will try again tomorrow.",
+  unavailable: "TikTok could not be reached. We will try again tomorrow.",
+};
+
+const tiktokFail = (e: unknown): { ok: false; code: SyncFailure } => {
+  if (e instanceof TikTokError) return { ok: false, code: e.code };
+  console.error("[social] tiktok", e instanceof Error ? e.name : "error");
+  return { ok: false, code: "unavailable" };
+};
+
+const tiktokRecord = (user: TikTokUser): AccountRecord => ({
+  platform: "tiktok",
+  external_id: user.openId,
+  handle: `@${user.username}`,
+  display_name: user.displayName,
+  profile_url: tiktokProfileUrl(user.username),
+  method: "oauth",
+  verified: true,
+});
+
+/**
+ * The owner came back from TikTok's login: read the account and its latest public videos, store it as verified (the
+ * owner proved it is theirs by logging in) and keep both tokens sealed. Replaces any earlier TikTok connection.
+ */
+export async function connectTikTok(
+  admin: Admin,
+  key: Buffer,
+  contributorId: string,
+  tokens: TikTokTokens,
+  opts: { fetcher?: Fetcher; now?: Date } = {},
+): Promise<SyncResult> {
+  const now = opts.now ?? new Date();
+  let user: TikTokUser;
+  let items: TikTokItem[];
+  try {
+    user = await userInfo(tokens.access, opts.fetcher);
+    if (user.openId !== tokens.openId) return { ok: false, code: "unavailable" };
+    items = await latestVideos(tokens.access, user.username, opts.fetcher);
+  } catch (e) {
+    return tiktokFail(e);
+  }
+  const result = await store(admin, contributorId, tiktokRecord(user), items.map(fromTikTok), videosStatusLine(items.length), now);
+  if (!result.ok) return result;
+  const sealed = sealToken(JSON.stringify(bundleOf(tokens)), contributorId, key);
+  if (!(await storeToken(admin, result.account, sealed, tokens.openId, now, tokens.refreshExpiresAt))) return { ok: false, code: "store_failed" };
+  return result;
+}
+
+/** Read and open one account's sealed TikTok tokens (null when missing or unreadable). */
+export async function readTikTokTokens(admin: Admin, key: Buffer, account: Pick<AccountRow, "id" | "contributor_id">): Promise<TokenBundle | null | "error"> {
+  const { data, error } = await admin.from("contributor_social_tokens").select("token_ciphertext").eq("account_id", account.id).maybeSingle();
+  if (error) {
+    console.error("[social] token read", error.code);
+    return "error";
+  }
+  return readBundle(openToken((data as { token_ciphertext?: string } | null)?.token_ciphertext, account.contributor_id, key));
+}
+
+/**
+ * The daily refresh of one TikTok account. The access token lasts about a day, so it is renewed first when it is
+ * close to expiry (TikTok may hand back a new refresh token too: both are sealed again at once, before anything else
+ * can fail). A failure leaves the last items and says why on the owner's card; a token TikTok no longer accepts marks
+ * the account "needs attention" so the card offers Connect again. last_synced_at only moves on success.
+ */
+export async function refreshTikTok(
+  admin: Admin,
+  cfg: TikTokConfig,
+  key: Buffer,
+  account: Pick<AccountRow, "id" | "contributor_id" | "external_id">,
+  opts: { fetcher?: Fetcher; now?: Date } = {},
+): Promise<SyncResult> {
+  const now = opts.now ?? new Date();
+  const fail = async (code: TikTokErrorCode | "token_missing"): Promise<SyncResult> => {
+    const attention = code === "token_invalid" || code === "token_missing" || code === "permission";
+    const { error } = await admin
+      .from("contributor_social_accounts")
+      .update({ last_status: TIKTOK_FAILURE_STATUS[code], ...(attention ? { status: "needs_attention" } : {}), updated_at: now.toISOString() })
+      .eq("id", account.id);
+    if (error) console.error("[social] tiktok refresh status", error.code);
+    return { ok: false, code };
+  };
+
+  const bundle = await readTikTokTokens(admin, key, account);
+  if (bundle === "error") return { ok: false, code: "store_failed" };
+  if (!bundle) return fail("token_missing");
+
+  let access = bundle.a;
+  try {
+    if (Date.parse(bundle.ae) - now.getTime() < REFRESH_MARGIN_MS) {
+      const fresh = await refreshTokens(cfg, bundle.r, opts.fetcher, now.getTime());
+      if (fresh.openId !== account.external_id) return fail("token_invalid");
+      const sealed = sealToken(JSON.stringify(bundleOf(fresh)), account.contributor_id, key);
+      if (!(await storeToken(admin, account, sealed, fresh.openId, now, fresh.refreshExpiresAt))) return { ok: false, code: "store_failed" };
+      access = fresh.access;
+    }
+    const user = await userInfo(access, opts.fetcher);
+    if (user.openId !== account.external_id) return fail("token_invalid");
+    const items = await latestVideos(access, user.username, opts.fetcher);
+    return await store(admin, account.contributor_id, tiktokRecord(user), items.map(fromTikTok), videosStatusLine(items.length), now);
+  } catch (e) {
+    const r = tiktokFail(e);
+    if (r.code === "store_failed") return r;
+    return fail(r.code as TikTokErrorCode);
+  }
+}
+
+/**
+ * TikTok's authorization.removed webhook for one person: delete every TikTok account they connected (their cached
+ * videos and sealed tokens go with them, on delete cascade). Returns how many accounts were removed.
+ */
+export async function deleteTikTokUser(admin: Admin, openId: string): Promise<{ ok: boolean; removed: number }> {
+  const { data: tokens, error } = await admin.from("contributor_social_tokens").select("account_id").eq("provider_user_id", openId);
+  if (error) {
+    console.error("[social] tiktok deletion lookup", error.code);
+    return { ok: false, removed: 0 };
+  }
+  const ids = ((tokens ?? []) as { account_id: string }[]).map((t) => t.account_id);
+  if (!ids.length) return { ok: true, removed: 0 };
+  const { error: delErr, count } = await admin
+    .from("contributor_social_accounts")
+    .delete({ count: "exact" })
+    .in("id", ids)
+    .eq("platform", "tiktok");
+  if (delErr) {
+    console.error("[social] tiktok deletion accounts", delErr.code);
+    return { ok: false, removed: 0 };
+  }
+  return { ok: true, removed: count ?? ids.length };
 }

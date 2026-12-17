@@ -1,5 +1,5 @@
 /**
- * /api/contributor/[handle]/social-accounts — a listing's "Connected accounts" (migrations 209, 210).
+ * /api/contributor/[handle]/social-accounts — a listing's "Connected accounts" (migrations 209, 210; TikTok, Phase 3).
  *
  *   GET     anyone with dashboard access (owner, editor, viewer, admin with a grant): what is
  *           connected, its status line and latest items, and whether the caller may change it.
@@ -7,8 +7,11 @@
  *   POST    { platform: "youtube", input }  connect (or replace) the channel the pasted link names.
  *           { platform: "meta", action: "start" }  begin "Connect with Facebook" (lib/social/metaFlow.ts).
  *           { platform: "facebook", page_id }  connect the chosen Page and its linked Instagram account.
+ *           { platform: "tiktok", action: "start" }  begin "Connect with TikTok" (lib/social/tiktokFlow.ts); TikTok's
+ *           callback connects the account itself (there is nothing to choose).
  *   PATCH   { platform: "youtube", livestreams: boolean }  suggest upcoming livestreams as events.
- *   DELETE  ?platform=youtube|facebook|instagram  disconnect: the account, its items (and its token) go.
+ *   DELETE  ?platform=youtube|facebook|instagram|tiktok  disconnect: the account, its items (and its token) go;
+ *           a TikTok permission is also handed back to TikTok (best effort).
  *           ?platform=pending  drop the Pages still waiting for a choice.
  *
  * Changing anything is for the listing's OWNER (or an admin with an approved access grant):
@@ -17,8 +20,8 @@
  * (YOUTUBE_API_KEY); without it the card says the feature is not available yet (503).
  *
  * Writes use the service-role client on purpose, after checkDashboardAccess: these tables have no
- * client write path, so what is stored always comes from YouTube or Meta, never from the request.
- * Meta tokens are only ever handled sealed (lib/social/crypto.ts) and never leave the server.
+ * client write path, so what is stored always comes from YouTube, Meta or TikTok, never from the request.
+ * Meta and TikTok tokens are only ever handled sealed (lib/social/crypto.ts) and never leave the server.
  * Livestream suggestions reuse Listing Automation: a `youtube` listing source, which needs the
  * owner's automatic-updates consent (level not 'off').
  */
@@ -37,6 +40,7 @@ import {
   connectMetaPage,
   connectYouTube,
   publicSocial,
+  readTikTokTokens,
   youtubeApiKey,
   type AccountRow,
   type PostRow,
@@ -44,6 +48,8 @@ import {
 } from "@/lib/social/accounts";
 import { nonce, openToken, signPayload } from "@/lib/social/crypto";
 import { dialogUrl, listPages, MetaError } from "@/lib/social/meta";
+import { authorizeUrl, revokeToken } from "@/lib/social/tiktok";
+import { TIKTOK_NONCE_COOKIE, TIKTOK_STATE_TTL_MS, tiktokCallbackPath, tiktokReady, tiktokRedirectUri } from "@/lib/social/tiktokFlow";
 import {
   META_NONCE_COOKIE,
   META_STATE_TTL_MS,
@@ -151,6 +157,8 @@ async function cardState(admin: ReturnType<typeof createAdminClient>, contributo
     meta_configured: metaReady() !== null,
     facebook: withStatus("facebook"),
     instagram: withStatus("instagram"),
+    tiktok_configured: tiktokReady() !== null,
+    tiktok: withStatus("tiktok"),
     ...(canManage ? { automation_on: !!level && level !== "off" } : {}),
     ...(canManage && pending && pending.user_id === userId
       ? { meta_pending: { pages: readPendingPages(pending.pages), expires_at: pending.expires_at ?? null } }
@@ -181,6 +189,7 @@ export async function POST(request: NextRequest, { params }: Params) {
   if (!body) return json({ error: "Invalid request body" }, 400);
   if (body.platform === "meta" && body.action === "start") return startMeta(request, contributorId, auth.userId);
   if (body.platform === "facebook") return finishMeta(contributorId, auth.userId, body.page_id);
+  if (body.platform === "tiktok" && body.action === "start") return startTikTok(request, contributorId, auth.userId);
   if (body.platform !== "youtube") return json({ error: "Invalid platform" }, 400);
   const ref = parseYouTubeInput(body.input);
   if (!ref) {
@@ -232,6 +241,23 @@ function startMeta(request: NextRequest, contributorId: string, userId: string) 
     sameSite: "lax", // sent on Facebook's top-level redirect back, never on a cross-site sub-request
     path: metaCallbackPath(),
     maxAge: META_STATE_TTL_MS / 1000,
+  });
+  return res;
+}
+
+/** Begin "Connect with TikTok": TikTok's login address, with a signed state bound to this browser by a cookie. */
+function startTikTok(request: NextRequest, contributorId: string, userId: string) {
+  const ready = tiktokReady();
+  if (!ready) return json({ error: "Connecting TikTok is not available yet." }, 503);
+  const n = nonce();
+  const state = signPayload({ k: "tiktok", c: contributorId, u: userId, n, exp: Date.now() + TIKTOK_STATE_TTL_MS }, ready.key);
+  const res = json({ url: authorizeUrl(ready.cfg, tiktokRedirectUri(request), state) });
+  res.cookies.set(TIKTOK_NONCE_COOKIE, n, {
+    httpOnly: true,
+    secure: true,
+    sameSite: "lax", // sent on TikTok's top-level redirect back, never on a cross-site sub-request
+    path: tiktokCallbackPath(),
+    maxAge: TIKTOK_STATE_TTL_MS / 1000,
   });
   return res;
 }
@@ -331,7 +357,7 @@ export async function DELETE(request: NextRequest, { params }: Params) {
   if ("deny" in auth) return auth.deny;
   const contributorId = auth.access.contributorId;
   const platform = new URL(request.url).searchParams.get("platform");
-  if (platform !== "youtube" && platform !== "facebook" && platform !== "instagram" && platform !== "pending") {
+  if (platform !== "youtube" && platform !== "facebook" && platform !== "instagram" && platform !== "tiktok" && platform !== "pending") {
     return json({ error: "Invalid platform" }, 400);
   }
   const limited = await rateLimited(`social-connect:${auth.userId}`, RATE_LIMITS.mutation);
@@ -354,10 +380,26 @@ export async function DELETE(request: NextRequest, { params }: Params) {
       if (url) await admin.from("listing_sources").delete().eq("contributor_id", contributorId).eq("kind", "youtube").eq("url", url);
       await admin.from("listing_sources").update({ enabled: false }).eq("contributor_id", contributorId).eq("kind", "youtube");
     }
-    // The posts (and a Meta account's sealed token) go with it: on delete cascade.
+    if (platform === "tiktok") await handBackTikTok(admin, contributorId);
+    // The posts (and a Meta or TikTok account's sealed token) go with it: on delete cascade.
     const { error } = await admin.from("contributor_social_accounts").delete().eq("contributor_id", contributorId).eq("platform", platform);
     if (error) return json({ error: "Failed to disconnect" }, 500);
   }
   const state = await cardState(admin, contributorId, true, auth.userId);
   return state ? json(state) : json({ error: "Done, but the card could not be loaded. Refresh the page." }, 500);
+}
+
+/** Tell TikTok Citizens no longer holds this listing's permission. Best effort: the disconnect goes ahead regardless. */
+async function handBackTikTok(admin: ReturnType<typeof createAdminClient>, contributorId: string) {
+  const ready = tiktokReady();
+  if (!ready) return;
+  const { data: account } = await admin
+    .from("contributor_social_accounts")
+    .select("id, contributor_id")
+    .eq("contributor_id", contributorId)
+    .eq("platform", "tiktok")
+    .maybeSingle();
+  if (!account) return;
+  const tokens = await readTikTokTokens(admin, ready.key, account as { id: string; contributor_id: string });
+  if (tokens && tokens !== "error") await revokeToken(ready.cfg, tokens.a);
 }

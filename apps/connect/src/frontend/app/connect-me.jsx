@@ -652,7 +652,7 @@
             try { sessionStorage.setItem('cc-focus', 'connected-accounts'); } catch (e) { /* private mode: it still opens the tab */ }
             app.go('dashboard', { tab: 'profile' });
           },
-        }, h('span', null, h('b', null, 'Connected accounts'), h('small', null, 'Show your latest videos, livestreams and posts from YouTube, Facebook and Instagram on your listing.'))) : null),
+        }, h('span', null, h('b', null, 'Connected accounts'), h('small', null, 'Show your latest videos, livestreams and posts from YouTube, Facebook, Instagram and TikTok on your listing.'))) : null),
       h('section', { className: 'ps-section' }, h('h2', null, 'Notifications'),
         NOTIF_ROWS.map((r) => row(r[1], r[2], h(Switch, { on: on(r[0]), label: r[1], onClick: () => flip(r[0]) })))),
       h('section', { className: 'ps-section' }, h('h2', null, 'Privacy'),
