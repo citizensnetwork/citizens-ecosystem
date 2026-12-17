@@ -8,22 +8,25 @@
 //  Public READ comes with GET /api/v1/contributors/<slug> -> data.moments and GET /api/citizens/<handle> -> data.moments.
 //
 //  Attention test (tracker Q4, D19 superseded 2026-12-17): no countdown, no public view count, no notification, no urgency ranking.
-//  Unread gold ring lives on the Contributor avatar only (Explore / profile / card) — not in this lib. Seen state is private
-//  (signed-in moment_views / guest device-local); this file still does not record views.
+//  Unread gold ring lives on the Contributor avatar only (Explore / profile / card). Seen state is private:
+//    signed-in → moment_views (RLS own-rows-only, mig 219); guests → device-local storage (SEEN_KEY).
 //
 //  Earlier notes: an ended note stays readable by its author (and an admin) only, until cleanup removes it a week after it ended, so
 //  the owner's "Earlier notes" list is that window and nothing more. There is no public history and no other place a note is kept.
 //
-//  Public surface: window.CCMoments = { MAX_CHARS, MAX_LIVE, KEEP_DAYS, clean, size, check, live, ended, listMine, listEarlier, post, takeDown }.
+//  Public surface: window.CCMoments = { MAX_CHARS, MAX_LIVE, KEEP_DAYS, SEEN_KEY, clean, size, check, live, ended,
+//    listMine, listEarlier, post, takeDown, listViewed, markViewed, guestSeenIds, markGuestSeen }.
 // ════════════════════════════════════════════════════════════════════
 (function () {
   const TABLE = 'moments';
-  const COLS = 'id,body,image_url,created_at,expires_at';
+  const VIEWS = 'moment_views';
+  const COLS = 'id,body,image_url,created_at,expires_at,news_post_id';
   const MAX_CHARS = 280;     // the database check (char_length between 1 and 280)
   const MAX_LIVE = 5;        // the database trigger moments_cap
   const MAX_URL = 500;       // the database check on image_url
   const KEEP_DAYS = 7;       // cleanup deletes a note this long after it ended
   const EARLIER_LIMIT = 30;
+  const SEEN_KEY = 'cc_moment_seen_v1';
 
   /** Line breaks kept, other control characters turned into spaces, the ends trimmed. */
   function clean(text) {
@@ -98,5 +101,55 @@
     if (error) throw error;
   }
 
-  window.CCMoments = { MAX_CHARS, MAX_LIVE, KEEP_DAYS, clean, size, check, live, ended, listMine, listEarlier, post, takeDown };
+  /**
+   * Signed-in viewer's private seen Moment ids (mig 219 moment_views). Returns a Set of moment id strings.
+   * Throws when the read fails.
+   */
+  async function listViewed(sb, viewerId) {
+    const { data, error } = await sb.from(VIEWS).select('moment_id').eq('viewer_id', viewerId);
+    if (error) throw error;
+    return new Set((data || []).map((r) => r && r.moment_id).filter(Boolean));
+  }
+
+  /**
+   * Mark Moments as read for the signed-in viewer (upsert-ish: ignore unique conflicts).
+   * ids: string | string[]. Resolves when done; throws on unexpected failure.
+   */
+  async function markViewed(sb, viewerId, ids) {
+    const list = (Array.isArray(ids) ? ids : [ids]).filter((id) => typeof id === 'string' && id);
+    if (!list.length || !viewerId) return;
+    const rows = list.map((moment_id) => ({ viewer_id: viewerId, moment_id }));
+    const { error } = await sb.from(VIEWS).upsert(rows, { onConflict: 'viewer_id,moment_id', ignoreDuplicates: true });
+    if (error) throw error;
+  }
+
+  /** Guest device-local seen Moment ids. Never talks to the server. */
+  function guestSeenIds() {
+    try {
+      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(SEEN_KEY) : null;
+      const arr = raw ? JSON.parse(raw) : [];
+      return new Set(Array.isArray(arr) ? arr.filter((id) => typeof id === 'string') : []);
+    } catch (e) {
+      return new Set();
+    }
+  }
+
+  /** Record guest seen Moment ids in localStorage. Caps at 200 ids (oldest dropped). */
+  function markGuestSeen(ids) {
+    const list = (Array.isArray(ids) ? ids : [ids]).filter((id) => typeof id === 'string' && id);
+    if (!list.length) return guestSeenIds();
+    const next = guestSeenIds();
+    for (let i = 0; i < list.length; i++) next.add(list[i]);
+    const arr = Array.from(next).slice(-200);
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem(SEEN_KEY, JSON.stringify(arr));
+    } catch (e) { /* quota / private mode */ }
+    return new Set(arr);
+  }
+
+  window.CCMoments = {
+    MAX_CHARS, MAX_LIVE, KEEP_DAYS, SEEN_KEY,
+    clean, size, check, live, ended, listMine, listEarlier, post, takeDown,
+    listViewed, markViewed, guestSeenIds, markGuestSeen,
+  };
 })();
