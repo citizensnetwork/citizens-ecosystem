@@ -7245,11 +7245,11 @@ main[data-mv2='xs-wrap'] {
 }
 .mv2-pin [data-mv2='pin-moment-ring'] {
   position: absolute;
-  inset: -3px;
+  inset: calc(var(--pin-ring-w) * -1);
   border: var(--focus-w) solid var(--accent-ink);
   border-radius: var(--radius-full);
   pointer-events: none;
-  z-index: 1;
+  z-index: var(--z-sticky);
 }
 
 /* ── 4o. Contributor profile page (app/contributor-profile.jsx): the one page behind every "View full profile" ── */
