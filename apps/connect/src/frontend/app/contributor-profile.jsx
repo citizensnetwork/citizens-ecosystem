@@ -317,6 +317,16 @@
       accounts: stripItems.length,
     });
     const active = atmos.indexOf(atmo) !== -1 ? atmo : 'profile';
+    // Opening Socials with live notes marks them read for this viewer (quiets the avatar ring).
+    useEffect(() => {
+      if (active !== 'socials' || !moments.length || !c || !window.CCMoments || !window.CCMoments.markContributorSeen) return undefined;
+      window.CCMoments.markContributorSeen(c.id, {
+        ids: moments.map((m) => m && m.id).filter(Boolean),
+        sb: window.CC_SUPABASE,
+        viewerId: app.realUser && app.realUser.id,
+      });
+      return undefined;
+    }, [active, moments.length, c && c.id, app.realUser && app.realUser.id]);
 
     if (!c) return app.entityStatus('profile', id) === 'loading' ? h(Parts.Loading) : h(window.UI.Empty, { icon: 'UserX', title: window.WORLD.term('partner', 'One') + ' not found' });
 
@@ -462,7 +472,7 @@
           h('button', { type: 'button', 'data-mv2': 'cp-back', 'aria-label': Str.back, onClick: () => go('home') }, h(Icon, { name: 'ArrowLeft', size: 18 })),
           h('header', { 'data-mv2': 'cp-hero' },
             h('div', { 'data-mv2': 'cp-logo' },
-              h(window.MapV2Switch.Ring, { on: c.hasMoment === true || moments.length > 0 },
+              h(window.MapV2Switch.Ring, { on: c.hasMoment === true },
                 h(window.UI.Avatar, { src: c.profilePhoto, name: c.name, size: 88, rounded: 'xl', fit: window.UI.logoFit(c.kind) })))),
           h('div', { 'data-mv2': 'cp-head' },
             h('div', { 'data-mv2': 'cp-title' }, h('h1', null, c.name), h(Verified)),

@@ -13,6 +13,7 @@ type Moment = { id: string; body: string; image_url: string | null; created_at: 
 type Api = {
   MAX_CHARS: number;
   MAX_LIVE: number;
+  SEEN_KEY: string;
   clean: (t: unknown) => string;
   size: (t: unknown) => number;
   check: (t: unknown) => "ok" | "empty" | "too_long";
@@ -23,6 +24,15 @@ type Api = {
   listMine: (sb: unknown, uid: string, nowIso?: string) => Promise<Moment[]>;
   post: (sb: unknown, uid: string, text: string, image?: string) => Promise<{ status: string; moment?: Moment }>;
   takeDown: (sb: unknown, id: string) => Promise<void>;
+  listViewed: (sb: unknown, viewerId: string) => Promise<Set<string>>;
+  markViewed: (sb: unknown, viewerId: string, ids: string | string[]) => Promise<void>;
+  guestSeenIds: () => Set<string>;
+  markGuestSeen: (ids: string | string[]) => Set<string>;
+  hasUnread: (contributorId: string) => boolean;
+  liveIdsFor: (contributorId: string) => string[];
+  markContributorSeen: (contributorId: string, opts?: { ids?: string[]; sb?: unknown; viewerId?: string }) => Promise<void>;
+  refreshLive: (opts?: { baseUrl?: string; sb?: unknown; viewerId?: string }) => Promise<{ id: string; contributor_id: string }[]>;
+  onChange: (fn: () => void) => () => void;
 };
 let M: Api;
 beforeAll(() => {
@@ -31,7 +41,7 @@ beforeAll(() => {
 
 /** A stand-in for the supabase-js query builder that records every call and answers with what the test says. */
 function fake(answer: { data?: unknown; error?: Err } = {}) {
-  const calls: { table?: string; op?: string; payload?: unknown; select?: string; eq: [string, unknown][]; gt: [string, unknown][]; lte: [string, unknown][]; limit?: number; order?: [string, unknown] }[] = [];
+  const calls: { table?: string; op?: string; payload?: unknown; select?: string; eq: [string, unknown][]; gt: [string, unknown][]; lte: [string, unknown][]; limit?: number; order?: [string, unknown]; upsertOpts?: unknown }[] = [];
   const result = () => ({ data: answer.data ?? null, error: answer.error ?? null });
   const sb = {
     from(table: string) {
@@ -40,6 +50,7 @@ function fake(answer: { data?: unknown; error?: Err } = {}) {
       const chain: Record<string, unknown> = {
         select(cols: string) { call.select = cols; if (!call.op) call.op = "select"; return chain; },
         insert(row: unknown) { call.op = "insert"; call.payload = row; return chain; },
+        upsert(row: unknown, opts?: unknown) { call.op = "upsert"; call.payload = row; call.upsertOpts = opts; return chain; },
         delete() { call.op = "delete"; return chain; },
         eq(col: string, val: unknown) { call.eq.push([col, val]); return chain; },
         gt(col: string, val: unknown) { call.gt.push([col, val]); return chain; },
@@ -199,5 +210,63 @@ describe("earlier notes (the author's own, ended within the keep window)", () =>
   it("listEarlier throws when the read fails", async () => {
     const { sb } = fake({ error: { code: "XX000", message: "boom" } });
     await expect(M.listEarlier(sb, "user-1", iso(NOW))).rejects.toMatchObject({ message: "boom" });
+  });
+});
+
+describe("seen state (unread avatar ring, mig 219)", () => {
+  beforeAll(() => {
+    // Fresh guest storage between suites that touch localStorage.
+    try { localStorage.removeItem(M.SEEN_KEY); } catch { /* */ }
+  });
+
+  it("listViewed reads moment_views for this viewer only", async () => {
+    const { sb, calls } = fake({ data: [{ moment_id: "m1" }, { moment_id: "m2" }] });
+    const set = await M.listViewed(sb, "viewer-1");
+    expect([...set].sort()).toEqual(["m1", "m2"]);
+    expect(calls[0]).toMatchObject({ table: "moment_views", op: "select", eq: [["viewer_id", "viewer-1"]] });
+  });
+
+  it("markViewed upserts viewer_id + moment_id and ignores duplicates", async () => {
+    const { sb, calls } = fake();
+    await M.markViewed(sb, "viewer-1", ["m1", "m2"]);
+    expect(calls[0].table).toBe("moment_views");
+    expect(calls[0].op).toBe("upsert");
+    expect(calls[0].payload).toEqual([
+      { viewer_id: "viewer-1", moment_id: "m1" },
+      { viewer_id: "viewer-1", moment_id: "m2" },
+    ]);
+    expect(calls[0].upsertOpts).toEqual({ onConflict: "viewer_id,moment_id", ignoreDuplicates: true });
+  });
+
+  it("guest seen ids round-trip through localStorage", () => {
+    try { localStorage.removeItem(M.SEEN_KEY); } catch { /* */ }
+    expect(M.guestSeenIds().size).toBe(0);
+    M.markGuestSeen(["g1", "g2"]);
+    expect([...M.guestSeenIds()].sort()).toEqual(["g1", "g2"]);
+  });
+
+  it("hasUnread is true only for live Moment ids not yet seen; markContributorSeen quiets them", async () => {
+    try { localStorage.removeItem(M.SEEN_KEY); } catch { /* */ }
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = (async () => ({
+      ok: true,
+      json: async () => ({ data: { moments: [
+        { id: "m-a", contributor_id: "c1" },
+        { id: "m-b", contributor_id: "c2" },
+      ] } }),
+    })) as typeof fetch;
+    try {
+      await M.refreshLive({ baseUrl: "" });
+      expect(M.hasUnread("c1")).toBe(true);
+      expect(M.hasUnread("c2")).toBe(true);
+      expect(M.hasUnread("c-none")).toBe(false);
+      expect(M.liveIdsFor("c1")).toEqual(["m-a"]);
+      await M.markContributorSeen("c1", { ids: ["m-a"] });
+      expect(M.hasUnread("c1")).toBe(false);
+      expect(M.hasUnread("c2")).toBe(true);
+      expect(M.guestSeenIds().has("m-a")).toBe(true);
+    } finally {
+      globalThis.fetch = origFetch;
+    }
   });
 });

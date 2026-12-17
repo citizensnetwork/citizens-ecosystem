@@ -155,6 +155,19 @@
     // its own round badge, and a square logo stretched into a banner looks
     // like a mistake.
     const bandH = photo ? 'h-32 sm:h-36' : 'h-14';
+    // Owner avatar: unread Moment gold ring outside overflow-hidden so the stroke is not clipped.
+    const ownerUnread = (isContributor ? item.hasMoment : (org && org.hasMoment)) === true;
+    const ownerFace = (logo || orgName)
+      ? h('div', { className: 'rounded-full ring-2 ring-white shadow-md overflow-hidden bg-white' },
+        h(Avatar, { src: logo, name: orgName, size: 36, rounded: 'full', fit: logoFit(logoKind) }))
+      : h('span', {
+          className: 'flex items-center justify-center rounded-full ring-2 ring-white shadow-md',
+          style: { width: 36, height: 36, background: hex + '24', color: ink },
+          'aria-label': cat ? cat.name : (kind ? kind.label : 'Listing'),
+        }, h(Icon, { name: bandIcon, size: 17 }));
+    const Ring = window.MapV2Switch && window.MapV2Switch.Ring;
+    const ownerBadge = h('div', { className: 'absolute -bottom-4 left-3' },
+      Ring ? h(Ring, { on: ownerUnread }, ownerFace) : ownerFace);
     const band = h('div', {
       className: cx('relative shrink-0', bandH),
       style: photo ? undefined : { background: `linear-gradient(110deg, ${hex}2e, ${hex}10 62%, ${hex}24)` },
@@ -183,16 +196,7 @@
       h('div', { className: 'absolute top-2 right-2 flex items-center gap-1.5' },
         item.isLive && h('span', { className: 'inline-flex items-center gap-1 bg-red-500 px-2 py-0.5 rounded-full text-[9px] font-bold text-white shadow' },
           h('span', { className: 'w-1.5 h-1.5 bg-white rounded-full', style: { animation: 'pinPulse 1.4s infinite' } }), 'LIVE')),
-      // The organisation behind this listing — its logo when it has one, its
-      // own initials when it doesn't, the category glyph when we don't know.
-      h('div', { className: 'absolute -bottom-4 left-3 rounded-full ring-2 ring-white shadow-md overflow-hidden bg-white' },
-        (logo || orgName)
-          ? h(Avatar, { src: logo, name: orgName, size: 36, rounded: 'full', fit: logoFit(logoKind) })
-          : h('span', {
-              className: 'flex items-center justify-center rounded-full',
-              style: { width: 36, height: 36, background: hex + '24', color: ink },
-              'aria-label': cat ? cat.name : (kind ? kind.label : 'Listing'),
-            }, h(Icon, { name: bandIcon, size: 17 }))));
+      ownerBadge);
 
     // ── meta ──────────────────────────────────────────────────────────
     const metaItem = (key, icon, text) => h('span', { key, className: 'flex items-center gap-1 min-w-0 max-w-full' },

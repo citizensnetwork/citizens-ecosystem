@@ -15,7 +15,8 @@
 //  the owner's "Earlier notes" list is that window and nothing more. There is no public history and no other place a note is kept.
 //
 //  Public surface: window.CCMoments = { MAX_CHARS, MAX_LIVE, KEEP_DAYS, SEEN_KEY, clean, size, check, live, ended,
-//    listMine, listEarlier, post, takeDown, listViewed, markViewed, guestSeenIds, markGuestSeen }.
+//    listMine, listEarlier, post, takeDown, listViewed, markViewed, guestSeenIds, markGuestSeen,
+//    hasUnread, liveIdsFor, refreshLive, markContributorSeen, onChange }.
 // ════════════════════════════════════════════════════════════════════
 (function () {
   const TABLE = 'moments';
@@ -147,9 +148,81 @@
     return new Set(arr);
   }
 
+  // ── Live + unread (avatar ring) ──────────────────────────────────
+  // liveRows: [{ id, contributor_id }] from GET /api/v1/moments/live
+  // seenIds: private Set (signed-in moment_views ∪ guest localStorage)
+  let liveRows = [];
+  let seenIds = new Set();
+  const listeners = [];
+
+  function notify() { for (let i = 0; i < listeners.length; i++) { try { listeners[i](); } catch (e) { /* */ } } }
+  function onChange(fn) {
+    if (typeof fn !== 'function') return function () {};
+    listeners.push(fn);
+    return function () {
+      const i = listeners.indexOf(fn);
+      if (i >= 0) listeners.splice(i, 1);
+    };
+  }
+
+  function hasUnread(contributorId) {
+    if (!contributorId) return false;
+    for (let i = 0; i < liveRows.length; i++) {
+      const m = liveRows[i];
+      if (m && m.contributor_id === contributorId && !seenIds.has(m.id)) return true;
+    }
+    return false;
+  }
+
+  function liveIdsFor(contributorId) {
+    return liveRows.filter((m) => m && m.contributor_id === contributorId).map((m) => m.id);
+  }
+
+  /** Merge guest + optional signed-in views, then fetch /api/v1/moments/live. */
+  async function refreshLive(opts) {
+    opts = opts || {};
+    seenIds = guestSeenIds();
+    if (opts.sb && opts.viewerId) {
+      try {
+        const server = await listViewed(opts.sb, opts.viewerId);
+        server.forEach((id) => seenIds.add(id));
+      } catch (e) { /* keep guest set */ }
+    }
+    const base = (opts.baseUrl != null ? opts.baseUrl : ((typeof window !== 'undefined' && window.__CC_ENV && window.__CC_ENV.API_BASE_URL) || ''));
+    try {
+      const res = await fetch(base + '/api/v1/moments/live');
+      if (!res.ok) { liveRows = []; notify(); return liveRows; }
+      const json = await res.json();
+      const rows = json && json.data && Array.isArray(json.data.moments) ? json.data.moments : [];
+      liveRows = rows.filter((m) => m && typeof m.id === 'string' && typeof m.contributor_id === 'string');
+    } catch (e) {
+      liveRows = [];
+    }
+    notify();
+    return liveRows;
+  }
+
+  /**
+   * Mark this Contributor's live Moments as read for this viewer.
+   * Prefer opts.ids (Moment ids on the screen); else every live id we know for contributorId.
+   */
+  async function markContributorSeen(contributorId, opts) {
+    opts = opts || {};
+    const fromOpts = Array.isArray(opts.ids) ? opts.ids.filter((id) => typeof id === 'string' && id) : [];
+    const ids = fromOpts.length ? fromOpts : liveIdsFor(contributorId);
+    if (!ids.length) return;
+    if (opts.sb && opts.viewerId) {
+      try { await markViewed(opts.sb, opts.viewerId, ids); } catch (e) { /* guest fallback below */ }
+    }
+    markGuestSeen(ids);
+    for (let i = 0; i < ids.length; i++) seenIds.add(ids[i]);
+    notify();
+  }
+
   window.CCMoments = {
     MAX_CHARS, MAX_LIVE, KEEP_DAYS, SEEN_KEY,
     clean, size, check, live, ended, listMine, listEarlier, post, takeDown,
     listViewed, markViewed, guestSeenIds, markGuestSeen,
+    hasUnread, liveIdsFor, refreshLive, markContributorSeen, onChange,
   };
 })();
