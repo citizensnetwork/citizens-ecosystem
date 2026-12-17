@@ -160,6 +160,28 @@
         defCalendar: 'Add to my calendar',
         defReminder: 'Reminder time',
       },
+      // Apply to join a Contributor's team (founder spec, 2026-12-17; migration 217).
+      apply: {
+        apply: 'Apply',
+        title: 'Apply to join the team',
+        lead: 'Say a little about you and how you could help.',
+        placeholder: 'Optional',
+        send: 'Send application',
+        cancel: 'Cancel',
+        applied: 'Application sent',
+        approved: 'Application approved',
+        declined: 'Not accepted this time',
+        withdrawn: 'Application withdrawn',
+        withdrawTitle: 'Withdraw your application?',
+        withdraw: 'Withdraw',
+        keep: 'Keep it',
+        sent: 'Your application is on its way.',
+        already: 'You have already applied here.',
+        onTeam: 'You are already part of this team.',
+        failed: 'We could not send that. Try again.',
+        signIn: 'Sign in to apply.',
+        withdrew: 'Application withdrawn.',
+      },
       // The full Place and Event pages and the Explore pull-up's shared parts (founder spec, 2026-12-17).
       lp: {
         // The About sections of a Contributor page and a Place page (migration 216).

@@ -258,6 +258,10 @@
     "216_listing_about.sql": {
       "verdict": "citizens-only",
       "reason": "Connect: listing_about, the optional History, Beliefs, Involved, Vision and Schedules sections of a Contributor page and each Place page. No engine twin yet."
+    },
+    "217_volunteer_applications_team_apply.sql": {
+      "verdict": "citizens-only",
+      "reason": "Connect: volunteer_applications also takes team applications (Apply to join a Contributor's team) and its writes are tightened (pending-only inserts, withdraw-only for the applicant, reviewer-only status changes). No engine twin yet."
     }
   }
 }

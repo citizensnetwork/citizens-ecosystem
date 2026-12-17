@@ -427,6 +427,7 @@
                 h(Icon, { name: 'MessageCircle', size: 16 }), Str.message),
               serve.length && !isMe ? h('button', { type: 'button', 'data-mv2': 'cp-volunteer', onClick: toServe },
                 h(Icon, { name: 'HandHeart', size: 16 }), Str.volunteer) : null,
+              isMe || !window.ApplyTeam ? null : h(window.ApplyTeam.Button, { contributor: { id: c.id, name: c.name, slug: c.slug } }),
               h('button', { type: 'button', 'data-mv2': 'cp-share', 'aria-label': Str.share, title: Str.share, onClick: () => app.shareLink({ page: 'profile', params: { id } }) },
                 h(Icon, { name: 'Share2', size: 16 })))),
           atmos.length > 1 ? h('div', { 'data-mv2': 'cp-tabs', role: 'tablist', 'aria-label': Str.atmosphere.label, onKeyDown: onTabKey },
