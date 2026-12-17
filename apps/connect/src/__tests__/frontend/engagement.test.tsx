@@ -42,7 +42,7 @@ function fakeClient() {
         if (call.op === 'insert') return { data: t().inserted ?? null, error: t().insertError ?? null };
         return { data: null, error: t().error ?? null };
       };
-      chain.select = (_cols: string) => chain;
+      chain.select = () => chain;
       chain.insert = (payload: unknown) => { call.op = 'insert'; call.payload = payload; return chain; };
       chain.update = (payload: unknown) => { call.op = 'update'; call.payload = payload; return chain; };
       chain.delete = () => { call.op = 'delete'; return chain; };

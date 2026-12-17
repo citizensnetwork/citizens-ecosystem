@@ -51,7 +51,7 @@ async function install(page: Page, signedIn: boolean, event: Record<string, unkn
   await rest("content_reaction_counts", (r) => json(r, state.counts));
   await rest("content_reactions", (r, method, body) => {
     if (method === "GET") {
-      return state.mine ? json(r, { emoji: state.mine }) : json(r, { code: "PGRST116", details: "The result contains 0 rows", hint: null, message: "x" }, 406);
+      return json(r, state.mine ? [{ emoji: state.mine }] : []);
     }
     if (method === "POST") {
       const b = body as { emoji: string };
