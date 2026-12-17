@@ -7364,6 +7364,7 @@ main[data-mv2='xs-wrap'] {
 [data-mv2='cp-follow'],
 [data-mv2='cp-message'],
 [data-mv2='cp-volunteer'],
+[data-mv2='cp-apply'],
 [data-mv2='cp-share'] {
   display: inline-flex;
   align-items: center;
@@ -7396,6 +7397,7 @@ main[data-mv2='xs-wrap'] {
 [data-mv2='cp-follow']:focus-visible,
 [data-mv2='cp-message']:focus-visible,
 [data-mv2='cp-volunteer']:focus-visible,
+[data-mv2='cp-apply']:focus-visible,
 [data-mv2='cp-serve-name']:focus-visible,
 [data-mv2='cp-serve-apply']:focus-visible,
 [data-mv2='cp-share']:focus-visible,
@@ -8395,6 +8397,45 @@ button[data-lp='by'] {
   outline: var(--focus-w) solid var(--focus-ring);
   outline-offset: var(--focus-offset);
 }
+/* ── 4s. Apply to join a team (apply-team.jsx; reuses the pop-up shell above) ── */
+[data-apply='field'] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--fs-2);
+  color: var(--text-2);
+}
+[data-apply='msg'] {
+  width: 100%;
+  min-height: calc(var(--hit) * 2);
+  padding: var(--space-3);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-card);
+  background: var(--surface-1);
+  color: var(--text-1);
+  font: inherit;
+  font-size: var(--fs-3);
+  resize: vertical;
+}
+[data-apply='msg']:focus-visible {
+  outline: var(--focus-w) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+[data-apply='count'] {
+  align-self: flex-end;
+  font-size: var(--fs-1);
+  color: var(--text-2);
+}
+[data-apply='send']:disabled,
+[data-apply='withdraw-yes']:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+[data-mv2='cp-apply'][aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.75;
+}
+
 [data-setting='connect-reminder'] {
   min-height: var(--hit);
   padding: 0 var(--space-3);
