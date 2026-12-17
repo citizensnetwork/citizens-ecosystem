@@ -9,10 +9,11 @@
  * second round-trip.
  *
  * Response envelope:
- *   { data: { profile, upcoming_events, past_events, places, services (names), moments, social: { youtube, instagram, facebook },
+ *   { data: { profile, upcoming_events, past_events, places, services (names), moments, posts, social: { youtube, instagram, facebook },
  *             counts: { followers, events_total, places_total } },
  *   `counts.followers` is the public number from follower_count_public: 0 below 1,000 (migration 211; until it is applied,
  *   the older bucket 0 / 100 / 250 ...). The app abbreviates it and never prints the digits.
+ *   `posts` (migration 219): up to 20 news_posts with media[], newest by post_date; moment_live when a linked Moment is live.
  *     meta: { generated_at } }
  *   404 when slug does not resolve to an approved contributor.
  */
@@ -32,6 +33,8 @@ const EVENTS_CAP = 100;
 const PLACES_CAP = 100;
 /** The database allows at most 5 live notes per Contributor (trigger moments_cap). */
 const MOMENTS_CAP = 5;
+/** Permanent profile posts (news_posts + news_post_media, migration 219). */
+const POSTS_CAP = 20;
 /** Rows read, and distinct services returned, from specialised_services. */
 const SERVICES_READ_CAP = 200;
 const SERVICES_CAP = 24;
@@ -111,7 +114,7 @@ export async function GET(
   // P2-09: the events they created PLUS the ones they co-host (an accepted invitation), in the same lists.
   const hostFilter = createdByOrIn(profileRow.id, await acceptedCohostEventIds(supabase, profileRow.id));
 
-  const [upcomingRes, pastRes, placesRes, followersRes, momentsRes, servicesRes, socialRes, socialPostsRes] = await Promise.all([
+  const [upcomingRes, pastRes, placesRes, followersRes, momentsRes, postsRes, servicesRes, socialRes, socialPostsRes] = await Promise.all([
     supabase
       .from("events")
       .select("id,title,date,end_time,location,category,image_url,visibility,status")
@@ -145,11 +148,18 @@ export async function GET(
     // ended notes to the public key; the filter is also here so a signed-in author never sees their own ended one.
     supabase
       .from("moments")
-      .select("id,body,image_url,created_at,expires_at")
+      .select("id,body,image_url,created_at,expires_at,news_post_id")
       .eq("contributor_id", profileRow.id)
       .gt("expires_at", now)
       .order("created_at", { ascending: false })
       .limit(MOMENTS_CAP),
+    // Migration 219: permanent posts on the profile (media loaded below).
+    supabase
+      .from("news_posts")
+      .select("id,title,body,image_url,post_date,created_at")
+      .eq("contributor_id", profileRow.id)
+      .order("post_date", { ascending: false })
+      .limit(POSTS_CAP),
     // The services their places list (specialised_services is public to read, one row per place and service).
     supabase.from("specialised_services").select("service").eq("contributor_id", profileRow.id).order("service", { ascending: true }).limit(SERVICES_READ_CAP),
     // Migrations 209/210: public while the listing is public (RLS). One account per platform.
@@ -160,6 +170,8 @@ export async function GET(
       .in("platform", [...SHOWN_PLATFORMS]),
     readPosts(supabase, profileRow.id, SOCIAL_POSTS_CAP),
   ]);
+
+  const posts = postsRes.error ? [] : await attachPostMedia(supabase, postsRes.data ?? [], momentsRes.error ? [] : (momentsRes.data ?? []), now);
 
   return NextResponse.json(
     {
@@ -172,6 +184,8 @@ export async function GET(
         services: servicesRes.error ? [] : distinctServices(servicesRes.data),
         // A failed read of the notes never fails the profile: it just has none to show.
         moments: momentsRes.error ? [] : (momentsRes.data ?? []),
+        // Likewise for posts (migration 219).
+        posts,
         // Likewise: a failed read of the connected accounts shows none.
         social: publicSocial(
           socialRes.error || socialPostsRes.error ? [] : ((socialRes.data ?? []) as AccountRow[]),
@@ -192,6 +206,70 @@ export async function GET(
       },
     },
   );
+}
+
+type NewsPostRow = {
+  id: string;
+  title: string;
+  body: string;
+  image_url: string | null;
+  post_date: string;
+  created_at: string;
+};
+type MediaRow = { post_id: string; url: string; alt: string | null; sort_order: number };
+type MomentRow = { id: string; news_post_id?: string | null; expires_at: string };
+
+/** Load news_post_media for the posts and flag which have a live linked Moment. Never throws. */
+async function attachPostMedia(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  posts: NewsPostRow[],
+  moments: MomentRow[],
+  nowIso: string,
+): Promise<
+  {
+    id: string;
+    title: string;
+    body: string;
+    post_date: string;
+    media: { url: string; alt: string }[];
+    moment_live: boolean;
+  }[]
+> {
+  if (!posts.length) return [];
+  const livePostIds = new Set(
+    moments
+      .filter((m) => m.news_post_id && Date.parse(m.expires_at) > Date.parse(nowIso))
+      .map((m) => m.news_post_id as string),
+  );
+  const ids = posts.map((p) => p.id);
+  const mediaRes = await supabase
+    .from("news_post_media")
+    .select("post_id,url,alt,sort_order")
+    .in("post_id", ids)
+    .order("sort_order", { ascending: true });
+  const byPost = new Map<string, { url: string; alt: string }[]>();
+  if (!mediaRes.error) {
+    for (const row of (mediaRes.data ?? []) as MediaRow[]) {
+      const list = byPost.get(row.post_id) ?? [];
+      list.push({ url: row.url, alt: typeof row.alt === "string" ? row.alt : "" });
+      byPost.set(row.post_id, list);
+    }
+  }
+  return posts.map((p) => {
+    let media = byPost.get(p.id) ?? [];
+    // Legacy single image_url on the post when no media rows yet.
+    if (!media.length && typeof p.image_url === "string" && p.image_url) {
+      media = [{ url: p.image_url, alt: "" }];
+    }
+    return {
+      id: p.id,
+      title: p.title,
+      body: p.body,
+      post_date: p.post_date,
+      media,
+      moment_live: livePostIds.has(p.id),
+    };
+  });
 }
 
 /** The service names, each once (ignoring case), A to Z, at most SERVICES_CAP. */

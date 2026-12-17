@@ -20,11 +20,11 @@
  *     scopes (which the bucket allowlist alone can't distinguish).
  *
  * Body: JSON
- *   - scope:       "event-cover" | "place-cover" | "event-gallery" | "place-gallery" (required)
+ *   - scope:       "event-cover" | "place-cover" | "event-gallery" | "place-gallery" | "profile-post" (required)
  *   - filename:    original file name — used only to derive a safe extension (required)
  *   - contentType: the file's MIME type (required)
  *   - size:        the file's size in bytes (required)
- *   - entityId:    UUID — required for the *-gallery scopes (groups media per entity)
+ *   - entityId:    UUID — required for *-gallery and profile-post (post id for profile-post)
  *
  * Returns: { bucket, path, token, publicUrl, kind: "image" | "video" }
  */
@@ -39,27 +39,69 @@ import {
   safeMediaExtension,
   isValidUUID,
 } from "@/lib/validation";
+import { isApprovedContributor } from "@/lib/profiles/capabilities";
 
-type Scope = "event-cover" | "place-cover" | "event-gallery" | "place-gallery";
+type Scope =
+  | "event-cover"
+  | "place-cover"
+  | "event-gallery"
+  | "place-gallery"
+  | "profile-post";
+
+const PROFILE_POST_MAX_BYTES = 5 * 1024 * 1024;
+const PROFILE_POST_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 const SCOPE_CONFIG: Record<
   Scope,
   {
-    bucket: "event-images" | "place-images";
+    bucket: "event-images" | "place-images" | "profile-media";
     needsEntity: boolean;
     allowsVideo: boolean;
+    requiresApprovedContributor: boolean;
     folder: (entityId: string) => string;
   }
 > = {
-  "event-cover": { bucket: "event-images", needsEntity: false, allowsVideo: false, folder: () => "" },
-  "place-cover": { bucket: "place-images", needsEntity: false, allowsVideo: false, folder: () => "covers" },
-  "event-gallery": { bucket: "event-images", needsEntity: true, allowsVideo: true, folder: (id) => `gallery/events/${id}` },
-  "place-gallery": { bucket: "place-images", needsEntity: true, allowsVideo: true, folder: (id) => `gallery/places/${id}` },
+  "event-cover": {
+    bucket: "event-images",
+    needsEntity: false,
+    allowsVideo: false,
+    requiresApprovedContributor: false,
+    folder: () => "",
+  },
+  "place-cover": {
+    bucket: "place-images",
+    needsEntity: false,
+    allowsVideo: false,
+    requiresApprovedContributor: false,
+    folder: () => "covers",
+  },
+  "event-gallery": {
+    bucket: "event-images",
+    needsEntity: true,
+    allowsVideo: true,
+    requiresApprovedContributor: false,
+    folder: (id) => `gallery/events/${id}`,
+  },
+  "place-gallery": {
+    bucket: "place-images",
+    needsEntity: true,
+    allowsVideo: true,
+    requiresApprovedContributor: false,
+    folder: (id) => `gallery/places/${id}`,
+  },
+  // Migration 219: post images under {uid}/posts/{post_id}/…
+  "profile-post": {
+    bucket: "profile-media",
+    needsEntity: true,
+    allowsVideo: false,
+    requiresApprovedContributor: true,
+    folder: (id) => `posts/${id}`,
+  },
 };
 
 export async function POST(request: Request) {
   // 1. Auth — Bearer (cross-origin static/Capacitor frontend) OR cookie (same-origin).
-  const { user } = await getRouteAuth(request);
+  const { user, supabase } = await getRouteAuth(request);
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -100,15 +142,47 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Missing or invalid entityId" }, { status: 400 });
   }
 
+  if (config.requiresApprovedContributor) {
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("role, contributor_status")
+      .eq("id", user.id)
+      .maybeSingle();
+    if (!isApprovedContributor(profile) && profile?.role !== "admin") {
+      return NextResponse.json({ error: "Only an approved Contributor can upload here." }, { status: 403 });
+    }
+    // profile-post entityId is the news_posts.id; must belong to the caller.
+    if (scope === "profile-post" && entityId) {
+      const { data: post } = await supabase
+        .from("news_posts")
+        .select("id")
+        .eq("id", entityId)
+        .eq("contributor_id", user.id)
+        .maybeSingle();
+      if (!post) {
+        return NextResponse.json({ error: "Post not found." }, { status: 404 });
+      }
+    }
+  }
+
   // 5. Validate claimed metadata (size cap + supported type). The bucket-level
   //    limits enforce these for real even if the client lies; this is the early,
   //    friendly rejection and the kind we tag the row with.
   if (!Number.isFinite(size) || size <= 0) {
     return NextResponse.json({ error: "No file provided" }, { status: 400 });
   }
-  const metaError = validateMediaMeta(contentType, size);
-  if (metaError) {
-    return NextResponse.json({ error: metaError }, { status: 400 });
+  if (scope === "profile-post") {
+    if (!PROFILE_POST_TYPES.has(contentType)) {
+      return NextResponse.json({ error: "Only JPEG, PNG, or WebP images are allowed." }, { status: 400 });
+    }
+    if (size > PROFILE_POST_MAX_BYTES) {
+      return NextResponse.json({ error: "Images must be smaller than 5 MB." }, { status: 400 });
+    }
+  } else {
+    const metaError = validateMediaMeta(contentType, size);
+    if (metaError) {
+      return NextResponse.json({ error: metaError }, { status: 400 });
+    }
   }
   const kind = detectMediaKindByType(contentType);
   if (!kind) {

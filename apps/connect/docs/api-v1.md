@@ -133,7 +133,10 @@ they created; a pending or declined invitation is never exposed.
     "upcoming_events": [ { "id": "…", "title": "…", "date": "…", ... } ],
     "past_events":     [ ... ],
     "places":          [ { "id": "…", "name": "…", "latitude": -25.…, ... } ],
-    "moments":         [ { "id": "…", "body": "…", "image_url": null, "created_at": "…", "expires_at": "…" } ],
+    "moments":         [ { "id": "…", "body": "…", "image_url": null, "created_at": "…", "expires_at": "…", "news_post_id": null } ],
+    "posts":           [ { "id": "…", "title": "…", "body": "…", "post_date": "2026-12-17",
+                           "media": [ { "url": "https://….supabase.co/storage/v1/object/public/profile-media/…", "alt": "…" } ],
+                           "moment_live": false } ],
     "social": {
       "youtube": {
         "title": "…", "handle": "@…", "url": "https://www.youtube.com/@…", "verified": false,
@@ -161,6 +164,27 @@ they created; a pending or declined invitation is never exposed.
 404 when the slug does not resolve to an approved contributor.
 
 `counts.followers` is a **bucket**: `0` below 100, otherwise rounded down to 100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000 or 100000. The exact number is never public (migration 185). `moments` are the short notes the contributor posted that have **not yet ended** (they clear themselves after a day), newest first, at most 5; a failed read of them never fails the profile.
+
+`posts` (migration 219) are permanent profile updates (`news_posts`), newest by `post_date`, at most 20. Each carries `media` from `news_post_media` (or the legacy single `image_url` when no media rows exist) and `moment_live: true` when a linked Moment is still live. A failed posts/media read never fails the profile.
+
+---
+
+## GET /api/v1/moments/live
+
+Ids of live Moments whose author is an **approved, visible Contributor** (citizens' notes are omitted — no ring). Used by the map/Explore client to decide which Contributor avatars show an unread gold ring. No bodies, no view counts.
+
+```json
+{
+  "data": {
+    "moments": [
+      { "id": "…", "contributor_id": "…" }
+    ]
+  },
+  "meta": { "generated_at": "2026-…" }
+}
+```
+
+Cache: `s-maxage=60`. Seen/unread is private per viewer (signed-in `moment_views` or guest device-local storage) and is never returned here.
 
 `social.youtube` is the YouTube channel the contributor connected under **Connected accounts** (migration 209), or `null` when none is connected. `items` are read from the channel once a day by Connect's server (the API key never leaves Connect), at most 12: a stream that is `live_now` first, then `live_upcoming` streams soonest first (`starts_at` is set for both), then recent `video`s newest first. `thumbnail` is `null` or an `https://i.ytimg.com/` image. A failed read of them never fails the profile; every entry of `social` is then `null`.
 
