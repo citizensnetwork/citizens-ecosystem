@@ -254,6 +254,10 @@
     "214_content_reactions_comments.sql": {
       "verdict": "citizens-only",
       "reason": "Connect: content_reactions, content_reaction_counts and content_comments, reactions and comments on news posts and event bring lists. No engine twin yet."
+    },
+    "216_listing_about.sql": {
+      "verdict": "citizens-only",
+      "reason": "Connect: listing_about, the optional History, Beliefs, Involved, Vision and Schedules sections of a Contributor page and each Place page. No engine twin yet."
     }
   }
 }

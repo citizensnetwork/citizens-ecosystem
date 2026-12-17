@@ -311,6 +311,7 @@
         h('button', { type: 'button', 'data-lp': 'collapse', 'aria-expanded': String(stripOpen), 'aria-controls': 'lp-strip', onClick: () => setStripOpen((v) => !v) },
           h(window.Icon, { name: stripOpen ? 'ChevronUp' : 'ChevronDown', size: 16, 'aria-hidden': true }), stripOpen ? Str.accountsHide : Str.accountsShow),
         stripOpen ? h('div', { id: 'lp-strip' }, h(CP.SocialStrip, { items: stripItems })) : null) : null,
+      window.AboutSections ? h(window.AboutSections.View, { contributorId: pl.organizerId, placeId: id, Wrap: Block }) : null,
       posts.length ? h(Block, { id: 'posts', title: Str.posts }, h(PostCards, { posts, onRead: (pid, from) => setReading({ id: pid, from }) })) : null,
       here.upcoming.length ? h(Block, { id: 'events-here', title: Str.upcoming }, eventCards(here.upcoming)) : null,
       here.past.length ? h(Block, { id: 'events-past', title: Str.past }, eventCards(here.past)) : null,

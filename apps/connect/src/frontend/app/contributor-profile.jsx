@@ -361,6 +361,7 @@
       badges.length ? h(Section, { key: 'contrib', id: 'contributions', title: Str.activity },
         h('ul', { 'data-mv2': 'cp-badges', role: 'list' }, badges.map((b) => h('li', { key: b.id, 'data-badge': b.id },
           h(window.Icon, { name: b.icon, size: 16, 'aria-hidden': true }), h('span', null, b.label))))) : null,
+      window.AboutSections ? h(window.AboutSections.View, { key: 'about', contributorId: c.id, Wrap: Section }) : null,
       serve.length && !isMe ? h(Section, { key: 'serve', id: 'serve', title: Str.serveWhere },
         h('div', { 'data-mv2': 'cp-serves' }, serve.map((sv) => h(ServeRow, { key: sv.type + sv.id, s: sv, go, onApply: (x) => app.applyToVolunteer(x.type, x.id, c.slug) })))) : null,
       (website || email || c.noFixedLocation || c.location) ? h(Section, { key: 'contact', id: 'contact', title: Str.contact },
