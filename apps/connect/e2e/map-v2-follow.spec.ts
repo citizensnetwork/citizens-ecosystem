@@ -119,9 +119,7 @@ test.describe("P2-04 Follow on the Contributor sheet", () => {
     await viewFull.focus();
     await expect(sheet(page)).toHaveAttribute("data-snap", "full");
     await viewFull.click();
-    await expect(page.locator('[data-screen="profile"]')).toBeVisible();
-    await expect(page.locator("body")).not.toContainText("0 followers");
-    await page.evaluate((id) => (window as unknown as { __cc: { go: (p: string, q: object) => void } }).__cc.go("place", { id }), seed.places[0].id);
+    await expect(page.locator('[data-screen="place"]')).toBeVisible();
     await expect(page.getByText(seed.places[0].name).first()).toBeVisible();
     await expect(page.locator("body")).not.toContainText("0 followers");
     expect(t.id).toBeTruthy();

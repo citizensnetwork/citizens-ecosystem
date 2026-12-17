@@ -264,12 +264,8 @@ test.describe("One card, both surfaces", () => {
     await expect(page.locator("[data-mv2='view-full']")).toBeVisible();
     await expect(page.locator("[data-map-sheet-header]")).toContainText("Hatfield Sunday Celebration");
 
-    // View Full Profile opens the organiser's Contributor page (the one profile), not a second event layout.
+    // View Full Profile opens the event's own page (the same one a card opens).
     await page.locator("[data-mv2='view-full']").click();
-    await expect(page.locator('[data-screen="profile"]')).toBeVisible({ timeout: 10_000 });
-    await expect(page.locator('[data-screen="event"]')).toHaveCount(0);
-    // The event's own page (the same one a card opens) is a separate screen.
-    await page.evaluate((id) => window.__cc.go("event", { id }), EVENT.id);
     await expect(page.locator('[data-screen="event"]')).toBeVisible({ timeout: 10_000 });
     // The full profile lists every handle, with its brand mark. The chip shows
     // the handle as text, so its accessible name is "<Platform> — <handle>"
@@ -306,9 +302,8 @@ test.describe("Every pin opens the same small card", () => {
     await expect(page.locator("[data-mv2='view-full']")).toBeVisible();
 
     await page.locator("[data-mv2='view-full']").click();
-    await expect(page.locator('[data-screen="profile"]')).toBeVisible({ timeout: 10_000 });
-    await expect(page.locator('[data-screen="place"]')).toHaveCount(0);
-    await expect(page.getByRole("heading", { name: "Anchor Community Church" })).toBeVisible();
+    await expect(page.locator('[data-screen="place"]')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("heading", { name: "Brooklyn Anchor Campus" })).toBeVisible();
   });
 });
 
