@@ -635,22 +635,51 @@ export type NotificationSourceMute = {
 
 /**
  * Per-type notification toggles stored in `profiles.notification_prefs`
- * (jsonb). All keys are optional — missing keys default to `true` (opt-out
+ * (jsonb). All keys are optional — missing notification keys default to `true` (opt-out
  * model). See migration 049. Cancellation notices are never gated.
- * `share_considering` is the one key that is not a notification: `false` hides a person's "considering" from their mutual friends
+ * `share_considering` is not a notification: `false` hides a person's "considering" from their mutual friends
  * (Convince, FEAT-04); a missing key means shown.
+ * `connect_*` is the event Connect default (PR #459, mig 218): follows the account; guests keep localStorage.
+ * Missing connect_ask/connect_notify → true; missing connect_calendar → false; missing connect_reminder → '1h'.
  */
+export type ConnectReminderPref = "none" | "15m" | "1h" | "1d";
+
 export type NotificationPrefKey =
   | "friends_activity"
   | "event_reminders"
   | "contributor_updates"
   | "announcements"
   | "weekly_digest"
-  | "share_considering";
+  | "share_considering"
+  | "connect_ask"
+  | "connect_notify"
+  | "connect_calendar"
+  | "connect_reminder";
 
-export type NotificationPrefs = Partial<Record<NotificationPrefKey, boolean>>;
+export type NotificationPrefs = Partial<{
+  friends_activity: boolean;
+  event_reminders: boolean;
+  contributor_updates: boolean;
+  announcements: boolean;
+  weekly_digest: boolean;
+  share_considering: boolean;
+  connect_ask: boolean;
+  connect_notify: boolean;
+  connect_calendar: boolean;
+  connect_reminder: ConnectReminderPref;
+}>;
 
-export const NOTIFICATION_PREF_DEFAULTS: Required<NotificationPrefs> = {
+export const NOTIFICATION_PREF_DEFAULTS: Required<
+  Pick<
+    NotificationPrefs,
+    | "friends_activity"
+    | "event_reminders"
+    | "contributor_updates"
+    | "announcements"
+    | "weekly_digest"
+    | "share_considering"
+  >
+> = {
   friends_activity: true,
   event_reminders: true,
   contributor_updates: true,
