@@ -250,6 +250,10 @@
     "213_social_post_show_in_explore.sql": {
       "verdict": "citizens-only",
       "reason": "Connect: contributor_social_posts.show_in_explore, the owner's choice of which connected-account items show in the Explore pull-up. No engine twin yet."
+    },
+    "214_content_reactions_comments.sql": {
+      "verdict": "citizens-only",
+      "reason": "Connect: content_reactions, content_reaction_counts and content_comments, reactions and comments on news posts and event bring lists. No engine twin yet."
     }
   }
 }
