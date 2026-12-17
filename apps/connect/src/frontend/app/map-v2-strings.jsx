@@ -155,7 +155,7 @@
         didCalendar: 'Calendar file ready',
         noDate: 'This event has no date yet.',
         settingsTitle: 'Connecting to events',
-        settingsSub: 'What happens when you connect to an event. Saved on this device.',
+        settingsSub: 'Saved to your account when signed in; else this device.',
         askEach: 'Ask me each time',
         askEachDesc: 'Off: your choices below apply at once.',
         defNotify: 'Tell me about changes',

@@ -7,7 +7,8 @@
 //
 //  CONNECT (events). Pressing Connect on an event opens a small glass pop-up that asks what to do: attend, be notified, add to
 //  the calendar (with a reminder time). OK sits bottom-left. A default can be set in Settings so Connect skips the pop-up or
-//  pre-fills it. The default lives on this device (localStorage): it needs no database change. Disconnecting is one tap.
+//  pre-fills it. Signed-in: the default lives on the account (notification_prefs.connect_*, mig 218). Guests: this device
+//  (localStorage). Disconnecting is one tap.
 //
 //  Everything here is pure or self-contained: `ContactConnect.contactChoices`, `buildIcs`, `readPrefs` and `ConnectDialog`.
 // ════════════════════════════════════════════════════════════════════
@@ -18,6 +19,7 @@
   const PREF_KEY = 'cc_connect_pref_v1';
   const REMINDERS = ['none', '15m', '1h', '1d'];
   const DEFAULT_PREFS = { ask: true, notify: true, calendar: false, reminder: '1h' };
+  const ACCOUNT_KEYS = { ask: 'connect_ask', notify: 'connect_notify', calendar: 'connect_calendar', reminder: 'connect_reminder' };
 
   const T = () => window.MapV2Strings.sheet.cc;
 
@@ -42,34 +44,96 @@
     return choices.length === 1 && choices[0].kind === 'link' ? 'direct' : 'list';
   }
 
-  // ── Preferences (this device) ───────────────────────────────────
+  // ── Preferences (account when signed in; this device for guests) ─
 
-  function readPrefs() {
+  function normalizePrefs(raw) {
+    if (!raw || typeof raw !== 'object') return Object.assign({}, DEFAULT_PREFS);
+    return {
+      ask: raw.ask !== false,
+      notify: raw.notify !== false,
+      calendar: raw.calendar === true,
+      reminder: REMINDERS.indexOf(raw.reminder) !== -1 ? raw.reminder : DEFAULT_PREFS.reminder,
+    };
+  }
+
+  function readLocalPrefs() {
     try {
-      const raw = JSON.parse(window.localStorage.getItem(PREF_KEY) || 'null');
-      if (!raw || typeof raw !== 'object') return Object.assign({}, DEFAULT_PREFS);
-      return {
-        ask: raw.ask !== false,
-        notify: raw.notify !== false,
-        calendar: raw.calendar === true,
-        reminder: REMINDERS.indexOf(raw.reminder) !== -1 ? raw.reminder : DEFAULT_PREFS.reminder,
-      };
+      return normalizePrefs(JSON.parse(window.localStorage.getItem(PREF_KEY) || 'null'));
     } catch (e) { return Object.assign({}, DEFAULT_PREFS); }
   }
 
+  /** Map profiles.notification_prefs.connect_* → the Connect default shape. null when the account has never set one. */
+  function prefsFromAccount(np) {
+    if (!np || typeof np !== 'object') return null;
+    const has = 'connect_ask' in np || 'connect_notify' in np || 'connect_calendar' in np || 'connect_reminder' in np;
+    if (!has) return null;
+    return normalizePrefs({
+      ask: np.connect_ask,
+      notify: np.connect_notify,
+      calendar: np.connect_calendar,
+      reminder: np.connect_reminder,
+    });
+  }
+
+  /** Effective default: account wins when signed in and set; otherwise this device. */
+  function readPrefs(accountNp) {
+    return prefsFromAccount(accountNp) || readLocalPrefs();
+  }
+
   const listeners = new Set();
-  function writePrefs(patch) {
-    const next = Object.assign(readPrefs(), patch);
+
+  function writeLocalPrefs(next) {
     try { window.localStorage.setItem(PREF_KEY, JSON.stringify(next)); } catch (e) { /* private mode: the choice lasts until reload */ }
+  }
+
+  /**
+   * Persist a patch. Always mirrors to localStorage (guest path + signed-in cache). When `app` is a signed-in session,
+   * also writes connect_* through saveNotificationPref so the account follows across devices.
+   */
+  function writePrefs(patch, app) {
+    const base = (app && app.realUser)
+      ? (prefsFromAccount(app.myProfileMeta && app.myProfileMeta.notificationPrefs) || readLocalPrefs())
+      : readLocalPrefs();
+    const next = normalizePrefs(Object.assign({}, base, patch));
+    writeLocalPrefs(next);
+    if (app && app.realUser && app.saveNotificationPref) {
+      if ('ask' in patch) app.saveNotificationPref(ACCOUNT_KEYS.ask, next.ask);
+      if ('notify' in patch) app.saveNotificationPref(ACCOUNT_KEYS.notify, next.notify);
+      if ('calendar' in patch) app.saveNotificationPref(ACCOUNT_KEYS.calendar, next.calendar);
+      if ('reminder' in patch) app.saveNotificationPref(ACCOUNT_KEYS.reminder, next.reminder);
+    }
     listeners.forEach((fn) => fn(next));
     return next;
   }
 
-  /** The device's Connect default, live: re-renders when Settings changes it. */
+  /** Seed the account from this device once, when signed in and the account has never stored a Connect default. */
+  function hydrateAccountFromLocal(app) {
+    if (!app || !app.realUser || !app.saveNotificationPref) return;
+    const np = app.myProfileMeta && app.myProfileMeta.notificationPrefs;
+    if (prefsFromAccount(np)) return;
+    const local = readLocalPrefs();
+    const unchanged = local.ask === DEFAULT_PREFS.ask && local.notify === DEFAULT_PREFS.notify
+      && local.calendar === DEFAULT_PREFS.calendar && local.reminder === DEFAULT_PREFS.reminder;
+    if (unchanged) return;
+    app.saveNotificationPref(ACCOUNT_KEYS.ask, local.ask);
+    app.saveNotificationPref(ACCOUNT_KEYS.notify, local.notify);
+    app.saveNotificationPref(ACCOUNT_KEYS.calendar, local.calendar);
+    app.saveNotificationPref(ACCOUNT_KEYS.reminder, local.reminder);
+  }
+
+  /** The Connect default, live: re-renders when Settings or the account prefs change. */
   function usePrefs() {
-    const [prefs, setPrefs] = useState(readPrefs);
-    useEffect(() => { listeners.add(setPrefs); return () => { listeners.delete(setPrefs); }; }, []);
-    return [prefs, writePrefs];
+    const app = window.useApp ? window.useApp() : null;
+    const account = prefsFromAccount(app && app.myProfileMeta && app.myProfileMeta.notificationPrefs);
+    const [local, setLocal] = useState(readLocalPrefs);
+    useEffect(() => { listeners.add(setLocal); return () => { listeners.delete(setLocal); }; }, []);
+    useEffect(() => { hydrateAccountFromLocal(app); }, [app && app.realUser, app && app.myProfileMeta]);
+    useEffect(() => {
+      if (account) writeLocalPrefs(account);
+    }, [account && account.ask, account && account.notify, account && account.calendar, account && account.reminder]);
+    const prefs = account || local;
+    const setPrefs = useCallback((patch) => writePrefs(patch, app), [app]);
+    return [prefs, setPrefs];
   }
 
   // ── Add to calendar (.ics) ──────────────────────────────────────
@@ -216,29 +280,33 @@
     const connect = useCallback((ev) => {
       if (!ev) return;
       if (app.connected.has(ev.id) || !app.realUser) { app.toggleConnect(ev.id); return; }
-      const prefs = readPrefs();
+      const prefs = readPrefs(app.myProfileMeta && app.myProfileMeta.notificationPrefs);
       if (!prefs.ask) { run(ev, { attend: true, notify: prefs.notify, calendar: prefs.calendar && !!(ev.startsAt || ev.date), reminder: prefs.reminder }); return; }
       setPending(ev);
     }, [app, run]);
+    const np = app.myProfileMeta && app.myProfileMeta.notificationPrefs;
     const dialog = pending ? h(ConnectDialog, {
-      ev: pending, initial: readPrefs(),
+      ev: pending, initial: readPrefs(np),
       onCancel: () => setPending(null),
       onOk: (c, remember) => {
         const ev = pending;
         setPending(null);
-        if (remember) writePrefs({ ask: false, notify: c.notify, calendar: c.calendar, reminder: c.reminder });
+        if (remember) writePrefs({ ask: false, notify: c.notify, calendar: c.calendar, reminder: c.reminder }, app);
         run(ev, c);
       },
     }) : null;
     return { connect, dialog };
   }
 
-  /** The one-tap "Add to calendar" for an event page: downloads with the device's reminder default. */
-  function addToCalendar(ev, toast) {
-    const ok = downloadIcs(ev, { reminder: readPrefs().reminder });
+  /** The one-tap "Add to calendar" for an event page: downloads with the reminder default. */
+  function addToCalendar(ev, toast, accountNp) {
+    const ok = downloadIcs(ev, { reminder: readPrefs(accountNp).reminder });
     if (toast) toast(ok ? T().didCalendar : T().noDate, ok ? 'gold' : 'red');
     return ok;
   }
 
-  window.ContactConnect = { contactChoices, contactMode, readPrefs, writePrefs, usePrefs, buildIcs, downloadIcs, addToCalendar, useConnect, ConnectDialog, REMINDERS };
+  window.ContactConnect = {
+    contactChoices, contactMode, readPrefs, readLocalPrefs, prefsFromAccount, writePrefs, usePrefs,
+    buildIcs, downloadIcs, addToCalendar, useConnect, ConnectDialog, REMINDERS, DEFAULT_PREFS, ACCOUNT_KEYS,
+  };
 })();
