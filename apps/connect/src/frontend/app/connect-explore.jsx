@@ -332,7 +332,10 @@
     const openFull = () => {
       onClose();
       if (item.type === 'idea') app.go('community');
-      else app.go(item.type === 'contributor' ? 'profile' : item.type, { id: item.id });
+      else {
+        const t = window.EntityCardUtils.profileTarget(item, app.contributors);
+        app.go(t.page, t.params);
+      }
     };
     return h('dialog', {
       ref, 'data-mv2': 'xs-preview', 'data-group': item.group || undefined, 'aria-labelledby': 'xs-preview-title',

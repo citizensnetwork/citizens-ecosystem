@@ -112,31 +112,32 @@
     return h('span', { 'data-mv2': 'moment-ring' }, props.children, h('span', { 'data-mv2': 'sr' }, window.MapV2Strings.sheet.cp.momentRing));
   }
 
-  /** The quiet round button at the top right of the pulled-up panel; open = the X that closes the category choice. */
+  /** The quiet round button at the right of the panel's bar; open = the X that closes the category choice; on = a category is chosen. */
   function FilterButton(props) {
     const Icon = window.Icon;
     const words = FL();
     return h('button', {
-      type: 'button', 'data-mv2': 'xfilter-btn', 'data-open': props.open ? '' : undefined,
+      type: 'button', 'data-mv2': 'xfilter-btn', 'data-open': props.open ? '' : undefined, 'data-on': props.on ? '' : undefined,
       'aria-expanded': props.open ? 'true' : 'false', 'aria-label': props.open ? words.close : words.open,
       onClick: props.onClick,
     }, Icon ? h(Icon, { name: props.open ? 'X' : 'SlidersHorizontal', size: 18 }) : null);
   }
 
   /**
-   * The category choice that takes the switch's place: All categories, then each category that has something, in one sideways row.
-   * props: tiles ([{ id, word, icon }]), active (tile id or ''), onPick(id | ''), rowRef.
+   * The category choice that takes the switch's place: All categories, then the formal category groups, in one sideways row.
+   * The groups are the SAME list the map's search bar offers (MapV2Explore.GroupChips: one source, so the two never differ).
+   * Choosing one narrows only this panel's lists and cards. props: value (group id or ''), onPick(id | ''), rowRef.
    */
   function FilterRow(props) {
     const Icon = window.Icon;
     const words = FL();
-    const chip = (id, word, icon, on) => h('button', {
-      key: id || 'all', type: 'button', 'data-mv2': 'xfilter-chip', 'data-tile': id || 'all', 'aria-pressed': on ? 'true' : 'false',
-      'aria-label': id ? words.pick(word) : undefined, onClick: () => props.onPick(id),
-    }, icon && Icon ? h(Icon, { name: icon, size: 16 }) : null, h('span', null, word));
+    const X = window.MapV2Explore;
     return h('div', { 'data-mv2': 'xfilter-row', ref: props.rowRef, role: 'group', 'aria-label': words.title },
-      chip('', words.all, 'LayoutGrid', !props.active),
-      (props.tiles || []).map((t) => chip(t.id, t.word, t.icon, props.active === t.id)));
+      h('button', {
+        type: 'button', 'data-mv2': 'xfilter-chip', 'data-group': 'all', 'aria-pressed': props.value ? 'false' : 'true',
+        onClick: () => props.onPick(''),
+      }, Icon ? h(Icon, { name: 'LayoutGrid', size: 16 }) : null, h('span', null, words.all)),
+      X.GroupChips({ value: props.value, onPick: props.onPick, hook: 'xfilter-chip' }));
   }
 
   /** One event or place in a vertical list. props: m (marker), rec (full record), meters, words (distance), selected, cue, onOpen(id, type). */

@@ -20,8 +20,8 @@ type Api = {
   contributorRows: (cs: unknown[], owners: Map<string, Owner>, origin: { lat: number; lng: number } | null, near: unknown) => { rows: Row[]; measured: boolean };
   Ring: React.ComponentType<{ on: boolean; children?: React.ReactNode }>;
   KindSwitch: React.ComponentType<{ value: string; onChange: (k: string) => void }>;
-  FilterButton: React.ComponentType<{ open: boolean; onClick: () => void }>;
-  FilterRow: React.ComponentType<{ tiles: { id: string; word: string; icon: string }[]; active: string; onPick: (id: string) => void }>;
+  FilterButton: React.ComponentType<{ open: boolean; on?: boolean; onClick: () => void }>;
+  FilterRow: React.ComponentType<{ value: string; onPick: (id: string) => void }>;
   ContributorRow: React.ComponentType<{ row: Row; words: unknown; expanded: boolean; onTap: (id: string) => void }>;
 };
 
@@ -44,6 +44,7 @@ beforeAll(() => {
   load("map-v2-lib.jsx");
   load("map-v2-nearby.jsx");
   load("map-v2-switch.jsx");
+  load("map-v2-explore.jsx");
   X = w.MapV2Switch as Api;
   near = w.MapV2Nearby as typeof near;
 });
@@ -156,16 +157,27 @@ describe("the pieces", () => {
     expect(open.container.querySelector("[data-icon='X']")).not.toBeNull();
   });
 
-  it("the category choice leads with All categories and marks the active one", () => {
+  it("the category choice leads with All categories, then the formal category groups, and marks the chosen one", () => {
     const onPick = vi.fn();
-    const { container } = render(React.createElement(X.FilterRow, { tiles: [{ id: "worship", word: "Worship", icon: "Church" }, { id: "eat", word: "Eat", icon: "Utensils" }], active: "eat", onPick }));
+    const E = w.MapV2Explore as { GROUPS: string[]; categoryChoices: () => { id: string; name: string }[] };
+    const { container } = render(React.createElement(X.FilterRow, { value: "serve", onPick }));
     const chips = Array.from(container.querySelectorAll("[data-mv2='xfilter-chip']"));
-    expect(chips.map((c) => c.getAttribute("data-tile"))).toEqual(["all", "worship", "eat"]);
-    expect(chips.map((c) => c.getAttribute("aria-pressed"))).toEqual(["false", "false", "true"]);
+    expect(chips.map((c) => c.getAttribute("data-group"))).toEqual(["all", ...E.GROUPS]);
+    expect(chips.map((c) => c.getAttribute("aria-pressed"))).toEqual(["false", ...E.GROUPS.map((g) => (g === "serve" ? "true" : "false"))]);
+    // the words are the groups' own (the same the map's search bar shows)
+    const names = (w.MapV2Strings as { explore: { groups: Record<string, string> } }).explore.groups;
+    expect(chips.slice(1).map((c) => c.textContent)).toEqual(E.GROUPS.map((g) => names[g]));
     fireEvent.click(chips[1]);
     expect(onPick).toHaveBeenCalledWith("worship");
+    fireEvent.click(chips[2]);
+    expect(onPick).toHaveBeenLastCalledWith("");
     fireEvent.click(chips[0]);
     expect(onPick).toHaveBeenLastCalledWith("");
+  });
+
+  it("the Filter shows a dot-ready state when a category is chosen", () => {
+    const { container } = render(React.createElement(X.FilterButton, { open: false, on: true, onClick: () => {} }));
+    expect(container.querySelector("button")!.hasAttribute("data-on")).toBe(true);
   });
 
   const row = (over: Partial<Row["c"]> = {}, o: Partial<Owner> = {}): Row => ({
@@ -224,6 +236,26 @@ describe("wired into the panel", () => {
     expect(src).toContain("'data-mv2': 'xsbar'");
     const css = read("src/frontend/assets/map-v2.css");
     expect(css).toMatch(/\[data-mv2='xsbar'\]\s*\{[^}]*position:\s*sticky;[^}]*top:\s*0;/);
+  });
+
+  it("the bar sits directly under Where to…, and the panel's Filter is its own feature (no Where to… tiles, no map, no Where to… state)", () => {
+    expect(src).toMatch(/\[whereBlock\(\), xsbar\(\), filterNote\(\)\]/);
+    const start = src.indexOf("const pickGroup");
+    const end = src.indexOf("const listNote");
+    const filter = src.slice(start, end);
+    expect(filter).not.toMatch(/TILES|shownTiles|chooseTile|setFocus|tileMatches|props\.on(Focus|Section)/);
+    const kinds = src.slice(src.indexOf("const kindList"), src.indexOf("const whereBlock"));
+    expect(kinds).not.toMatch(/tileMatches|chooseTile|setFocus\(\{ kind: '(tile|sec)'/);
+    const sw = read("src/frontend/app/map-v2-switch.jsx");
+    expect(sw.slice(sw.indexOf("function FilterRow"), sw.indexOf("function ListRow"))).not.toMatch(/tiles|TILES|tileMatches/);
+  });
+
+  it("the map's search bar and the panel's Filter draw the same category list from one component", () => {
+    const home = read("src/frontend/app/home.jsx");
+    expect(home).toContain("X.GroupChips({ value: group");
+    expect(home).not.toMatch(/\(X\.GROUPS \|\| \[\]\)\.map/);
+    expect(read("src/frontend/app/map-v2-switch.jsx")).toContain("X.GroupChips({ value: props.value");
+    expect(src.match(/function GroupChips/g)).toHaveLength(1);
   });
 
   it("the Contributors list is never a carousel, and a Contributor is a profile state, not a pin", () => {

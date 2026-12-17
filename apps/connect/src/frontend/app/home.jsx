@@ -657,11 +657,8 @@
             ref: filtersRef, 'data-mv2': 'home-filters', role: 'radiogroup', 'aria-label': XS.chipsLabel,
             onScroll: measureFilters,
           },
-            (X.GROUPS || []).map((id) => React.createElement('button', {
-              key: id, type: 'button', role: 'radio', 'data-mv2': 'filter-row', 'aria-checked': group === id ? 'true' : 'false',
-              style: { '--chip': 'var(--grp-' + id + ')' },
-              onClick: () => setGroup((cur) => (cur === id ? '' : id)),
-            }, React.createElement('span', { 'data-mv2': 'filter-dot', 'aria-hidden': 'true' }), (XS.groups && XS.groups[id]) || id))),
+            // the one category list, shared with the pulled-up panel's Filter (MapV2Explore.GroupChips)
+            X.GroupChips({ value: group, onPick: setGroup, hook: 'filter-row', radio: true })),
           filterEdges.r ? React.createElement('button', {
             type: 'button', 'data-mv2': 'home-filters-arrow', 'data-dir': 'next',
             'aria-label': (XS.panel && XS.panel.scrollRight) || '',

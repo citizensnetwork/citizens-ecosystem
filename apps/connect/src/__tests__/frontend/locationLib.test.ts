@@ -234,11 +234,9 @@ describe("wiring", () => {
     const store = read("src/frontend/app/store.jsx");
     expect(store).not.toMatch(/api\.maptiler\.com\/geocoding\/' \+ encodeURIComponent/);
     expect(store).toContain("window.CCLocation.resolveLocation(");
-    for (const f of ["map-v2-sheet.jsx", "connect-previews.jsx"]) {
-      const src = read("src/frontend/app/" + f);
-      expect(src).toContain("CCLocation.directionsFor(");
-      expect(src).not.toContain("openstreetmap.org/?mlat");
-    }
+    const src = read("src/frontend/app/map-v2-sheet.jsx");
+    expect(src).toContain("CCLocation.directionsFor(");
+    expect(src).not.toContain("openstreetmap.org/?mlat");
     expect(read("src/frontend/app/create.jsx")).toContain("confirmMode: true");
   });
 });

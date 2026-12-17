@@ -356,13 +356,17 @@
         chosen: (name) => name + ' chosen. Tap again to open the profile.',
         online: 'Online, no fixed place',
       },
-      // The quiet round button that opens the category choice (top right of the pulled-up panel).
+      // The quiet round button that opens the category choice (right of the bar under Where to…). The choices are the category groups
+      // (explore.groups), the same list the map's search bar shows.
       filter: {
         open: 'Choose a category',
         close: 'Close the category choice',
         title: 'Categories',
         all: 'All categories',
         pick: (name) => 'Show ' + name,
+        note: (name) => 'Showing ' + name + ' in this list',
+        clear: 'Show all categories',
+        none: (name) => 'Nothing in ' + name + ' here yet.',
       },
       seeAll: 'See all',
       seeAllLabel: 'See all listings',

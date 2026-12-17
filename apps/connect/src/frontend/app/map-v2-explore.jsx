@@ -67,6 +67,32 @@
     return (item && Object.prototype.hasOwnProperty.call(GROUP_OF, item.category) && GROUP_OF[item.category]) || '';
   }
 
+  /**
+   * THE category list (founder, 2026-12-17): the formal category groups, one source for every place that offers a category
+   * choice. The map's search bar and the pulled-up panel's Filter both draw it with GroupChips, so they always list the same
+   * groups, in the same order, with the same words and colours. Each group's categories are GROUP_OF above.
+   * Returns [{ id, name, colour }] ; the colour is the --grp-<id> token.
+   */
+  function categoryChoices() {
+    const names = S().groups || {};
+    return GROUPS.map((id) => ({ id: id, name: names[id] || id, colour: 'var(--grp-' + id + ')' }));
+  }
+
+  /**
+   * The group choices as buttons. props: value (group id or ''), onPick(id) (the same id again clears: the caller decides),
+   * hook (the data-mv2 value its stylesheet rule hangs on), radio (the map search's radiogroup semantics, else pressed buttons).
+   */
+  function GroupChips(props) {
+    return categoryChoices().map((g) => {
+      const on = props.value === g.id;
+      const a = props.radio ? { role: 'radio', 'aria-checked': on ? 'true' : 'false' } : { 'aria-pressed': on ? 'true' : 'false' };
+      return h('button', Object.assign({
+        key: g.id, type: 'button', 'data-mv2': props.hook, 'data-group': g.id, style: { '--chip': g.colour },
+        onClick: () => props.onPick(on ? '' : g.id),
+      }, a), h('span', { 'data-mv2': 'filter-dot', 'aria-hidden': 'true' }), props.hook === 'xfilter-chip' ? h('span', null, g.name) : g.name);
+    });
+  }
+
   /** Does a marker pass the chosen pill? 'all' (or nothing) passes everything. */
   function pillMatches(pill, m) {
     if (!pill || pill === 'all') return true;
@@ -594,7 +620,7 @@
     // The kind switch in the pulled-up panel (All, Events, Places, Contributors), its category choice and the category it set.
     const [kind, setKind] = useState('all');
     const [filterOpen, setFilterOpen] = useState(false);
-    const [lcat, setLcat] = useState('');
+    const [lgroup, setLgroup] = useState('');   // the panel's own category choice (a group id); never the map's, never Where to…'s
     const [view, setView] = useState(() => (api && api.current ? api.current.view() : { centre: null, user: null }));
     const host = useRef(null);
     const root = useRef(null);
@@ -1221,67 +1247,75 @@
           : h('p', { 'data-mv2': 'explore-empty' }, tile ? (P.emptyTile ? P.emptyTile(current ? current.word : '') : '') : (P.emptyRow || '')));
       // No separate quick-details card under the carousel (founder, 2026-12-09): 2nd tap fills the shared pull-up.
     };
-    const section = (id) => ((rows[id] || []).length ? h('section', { key: id, 'data-mv2': 'xsec', 'data-sec': id, 'aria-label': rowTitle(id) },
+    // The panel's own category choice narrows each row's cards (an emptied row is not drawn); the rows' focus and the map never see it.
+    const rowList = (id) => (rows[id] || []).filter((r) => inGroup(r.m));
+    const section = (id) => (rowList(id).length ? h('section', { key: id, 'data-mv2': 'xsec', 'data-sec': id, 'aria-label': rowTitle(id) },
       h('div', { 'data-mv2': 'xsec-h' },
         h('h3', null, h('button', { type: 'button', 'data-mv2': 'xsec-go', onClick: () => chooseRow(id) }, rowTitle(id))),
         rowHint(id) ? h('small', null, rowHint(id)) : null),
       // a category's cards are drawn once its row nears the screen: up to twenty rows of twelve cards are not all needed at once
-      isCatRow(id) ? h(LazyBlock, { rows: (rows[id] || []).length }, () => cards(id, rows[id])) : cards(id, rows[id])) : null);
-    // The sticky bar at the head of the full panel: the kind switch with the round Filter button at its right, always in view.
-    // The button swaps the switch for the category choice (and back with its X); a choice in All takes that category over as the
-    // Where to… tile does, in the other kinds it narrows the list.
+      isCatRow(id) ? h(LazyBlock, { rows: rowList(id).length }, () => cards(id, rowList(id))) : cards(id, rowList(id))) : null);
+    // The bar under the Where to… strip: the kind switch with the round Filter button at its right, in view while the lists scroll
+    // under it. The Filter swaps the switch for the category choice (and back with its X). The choice is the panel's own: it
+    // narrows the cards and lists in this panel and nothing else (not the map's pins, not Where to…, which it never reads).
     const filterRow = useRef(null);
     const toggleFilter = () => {
       if (filterOpen) { setFilterOpen(false); return; }
       if (scrollRef.current) scrollRef.current.scrollTop = 0;
       setFilterOpen(true);
     };
-    const pickCat = (id) => {
-      setFilterOpen(false);
-      if (kind === 'all') { if (id) { if (tile !== id) chooseTile(id); } else if (tile) setFocus(null); return; }
-      setLcat(id);
-    };
+    const pickGroup = (id) => { setFilterOpen(false); setLgroup(id); };
+    const inGroup = (m) => !lgroup || groupOf(m) === lgroup;
+    const groupName = lgroup ? ((S().groups || {})[lgroup] || lgroup) : '';
     const xsbar = () => h('div', { key: 'xsbar', 'data-mv2': 'xsbar', 'data-filter': filterOpen ? '' : undefined },
       filterOpen
-        ? h(SWX.FilterRow, { tiles: shownTiles, active: kind === 'all' ? tile : lcat, onPick: pickCat, rowRef: filterRow })
-        : h(SWX.KindSwitch, { value: kind, onChange: (k) => { setKind(k); setLcat(''); } }),
-      h(SWX.FilterButton, { open: filterOpen, onClick: toggleFilter }));
+        ? h(SWX.FilterRow, { value: lgroup, onPick: pickGroup, rowRef: filterRow })
+        : h(SWX.KindSwitch, { value: kind, onChange: (k) => setKind(k) }),
+      h(SWX.FilterButton, { open: filterOpen, on: !!lgroup, onClick: toggleFilter }));
+    const filterNote = () => (lgroup ? h('p', { key: 'fnote', 'data-mv2': 'xfilter-note', role: 'status' },
+      h('span', null, str.filter.note(groupName)),
+      h('button', { type: 'button', onClick: () => setLgroup('') }, str.filter.clear)) : null);
     const listNote = (text) => h('p', { key: 'note', 'data-mv2': 'xlist-note' }, text);
     const kindList = () => {
       const sw = str.sw;
       if (kind === 'contributors') {
-        const pick = ((props.sources || {}).contributors || []).filter((c) => !lcat || tileMatches(lcat, { category: c.category }));
+        const pick = ((props.sources || {}).contributors || []).filter((c) => inGroup({ category: c.category }));
         const res = SWX.contributorRows(pick, owners, origin, window.MapV2Nearby);
         return [
           listNote(res.measured ? (view.user ? sw.nearest : (str.labelCentre || sw.nearest)) : sw.alphabetical),
           res.rows.length ? h('ul', { key: 'rows', 'data-mv2': 'xlist-rows', role: 'list' }, res.rows.map((r) => h(SWX.ContributorRow, {
             key: r.c.id, row: r, words: cardDist, expanded: false,
             onTap: (id) => { setFocus({ kind: 'contrib', id: id }); setStage('strip'); },
-          }))) : h('p', { key: 'none', 'data-mv2': 'explore-empty' }, sw.none.contributors),
+          }))) : h('p', { key: 'none', 'data-mv2': 'explore-empty' }, lgroup ? str.filter.none(groupName) : sw.none.contributors),
         ];
       }
       const type = kind === 'events' ? 'event' : 'place';
-      const list = rank(origin, pool.filter((m) => m.type === type && (!lcat || tileMatches(lcat, m))), props.selectedId, LIST_CAP);
+      const list = rank(origin, pool.filter((m) => m.type === type && inGroup(m)), props.selectedId, LIST_CAP);
       return [
         listNote(sw.nearest),
         list.length ? h('ul', { key: 'rows', 'data-mv2': 'xlist-rows', role: 'list' }, list.map((r) => h(SWX.ListRow, {
           key: r.m.id, m: r.m, meters: r.meters, rec: byKey.get(r.m.type + ':' + r.m.id), words: cardDist,
           selected: props.selectedId === r.m.id, cue: (str.peek && (str.peek.detailsCue || str.peek.detailsBadge)) || '',
           onOpen: (id, t) => { setStage('strip'); if (props.onOpen) props.onOpen(id, t, measuredFrom); },
-        }))) : h('p', { key: 'none', 'data-mv2': 'explore-empty' }, sw.none[kind]),
+        }))) : h('p', { key: 'none', 'data-mv2': 'explore-empty' }, lgroup ? str.filter.none(groupName) : sw.none[kind]),
       ];
     };
-    const openView = () => [xsbar()].concat(kind !== 'all' ? [h('div', {
+    // The pulled-up panel, top to bottom: Where to… (it filters the MAP), then the bar (kind switch + the panel's own Filter), then
+    // what the bar shows. The Filter sits directly under Where to… and is a separate feature: it never reads or sets Where to….
+    const whereBlock = () => h('div', { key: 'tiles' }, tile ? tileTabs() : tilesBig());
+    const openView = () => [whereBlock(), xsbar(), filterNote()].concat(kind !== 'all' ? [h('div', {
       key: 'klist', 'data-mv2': 'xlist', 'data-kind': kind, role: 'tabpanel', 'aria-labelledby': 'xswitch-' + kind,
     }, kindList())] : allView());
-    const allView = () => [
-      h('div', { key: 'tiles' }, tile ? tileTabs() : tilesBig()),
-      current ? h('div', { key: 'tile', 'data-mv2': 'xsec' },
-        h('div', { 'data-mv2': 'xsec-h' },
-          h('h3', null, current.word),
-          h('small', null, P.matches ? P.matches(tileItems.length, kindWord) : '')),
-        tileItems.length ? cards('tile', tileItems) : h('p', { 'data-mv2': 'explore-empty' }, P.emptyTile ? P.emptyTile(current.word) : '')) : null,
-    ].concat(SEC_IDS.map(section));
+    const allView = () => {
+      const secs = SEC_IDS.map(section);
+      return [
+        current ? h('div', { key: 'tile', 'data-mv2': 'xsec' },
+          h('div', { 'data-mv2': 'xsec-h' },
+            h('h3', null, current.word),
+            h('small', null, P.matches ? P.matches(tileItems.length, kindWord) : '')),
+          tileItems.length ? cards('tile', tileItems) : h('p', { 'data-mv2': 'explore-empty' }, P.emptyTile ? P.emptyTile(current.word) : '')) : null,
+      ].concat(secs, [lgroup && !secs.some(Boolean) ? h('p', { key: 'none', 'data-mv2': 'explore-empty' }, str.filter.none(groupName)) : null]);
+    };
 
     // Me: the account menu, beside the desktop nav or above the sticky nav.
     const meItem = (where, item, attrs, lead) => h('div', { key: item.id, 'data-mv2': 'me-wrap' },
@@ -2037,7 +2071,7 @@
   }
 
   window.MapV2Explore = {
-    ROW_CAP, SETTLE_MS, GROUPS, GROUP_OF, PILLS, INTENTS, TILES, groupOf, pillMatches, intentOf, intentMatches, matchesFilter, tileOf, tileMatches, tileFor, catTile, tileCounts, PANEL_ORDER, orderRows, rank, useNarrow, indexSources, cardFor, Pills, Categories, Intents, Explore, SECTIONS,
+    ROW_CAP, SETTLE_MS, GROUPS, GROUP_OF, categoryChoices, GroupChips, PILLS, INTENTS, TILES, groupOf, pillMatches, intentOf, intentMatches, matchesFilter, tileOf, tileMatches, tileFor, catTile, tileCounts, PANEL_ORDER, orderRows, rank, useNarrow, indexSources, cardFor, Pills, Categories, Intents, Explore, SECTIONS,
     peekOrder, nearestIndex, PinCarousel, PeekExplore,
     placeWhereLine, eventDateLine, cardMetaLine, looksStreet,
     lastView: () => lastView,

@@ -933,7 +933,11 @@
         strings: window.MapV2Strings.report,
       })
       : null;
-    const openProfile = () => { go(navTarget(type), { id }); onClose(); };
+    const openProfile = () => {
+      const t = window.EntityCardUtils.profileTarget(Object.assign({}, item, { type }), contributors);
+      go(t.page, t.params);
+      onClose();
+    };
 
     // ── body ────────────────────────────────────────────────────────
     // Inline profile (raised pin peek): wording/explanations sit above the action pills (founder, 2026-11-22).

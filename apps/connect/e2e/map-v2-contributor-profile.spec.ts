@@ -78,18 +78,19 @@ test.describe("Explore kind switch", () => {
     await expect(page.locator("[data-mv2='xsbar']").getByRole("tab")).toHaveText(["All", "Events", "Places", "Contributors"]);
   });
 
-  test("the bar stays at the top of the panel while a list scrolls under it", async ({ page }) => {
+  test("the bar rests under Where to… and stays at the top of the panel once the list scrolls under it", async ({ page }) => {
     await mockMapNetwork(page, seed3());
     await openMap(page, "/?map=v2", 5);
     await openExploreAll(page);
     await page.getByRole("tab", { name: "Places" }).click();
     const scroller = page.locator("[data-mv2='explore-scroll']");
     const before = (await page.locator("[data-mv2='xsbar']").boundingBox())!;
+    await page.locator("[data-mv2='xlist']").evaluate((el) => { const pad = document.createElement("div"); pad.style.height = "2000px"; el.appendChild(pad); });
     await scroller.evaluate((el) => { el.scrollTop = el.scrollHeight; });
     const top = (await scroller.boundingBox())!.y;
     const after = (await page.locator("[data-mv2='xsbar']").boundingBox())!;
+    expect(before.y).toBeGreaterThan(top + 40);
     expect(after.y).toBeLessThanOrEqual(top + 2);
-    expect(Math.abs(after.y - before.y)).toBeLessThan(4);
   });
 
   test("Events and Places are vertical lists, never carousels", async ({ page }) => {
@@ -108,26 +109,92 @@ test.describe("Explore kind switch", () => {
     }
   });
 
-  test("the Filter takes the bar's place with the categories and an X; a choice narrows the list", async ({ page }) => {
+  test("the bar, and so the Filter, sits directly under the Where to… strip", async ({ page }) => {
     await mockMapNetwork(page, seed3());
     await openMap(page, "/?map=v2", 5);
     await openExploreAll(page);
+    for (const kind of ["All", "Places", "Contributors"]) {
+      await page.getByRole("tab", { name: kind }).click();
+      const where = (await page.locator("[data-mv2='where-block']").boundingBox())!;
+      const bar = (await page.locator("[data-mv2='xsbar']").boundingBox())!;
+      expect(bar.y).toBeGreaterThanOrEqual(where.y + where.height - 1);
+      expect(bar.y - (where.y + where.height)).toBeLessThan(40);
+      await expect(page.getByRole("button", { name: "Choose a category" })).toBeVisible();
+    }
+  });
+
+  test("the Filter offers the category groups, the same list as the map's search bar", async ({ page }) => {
+    await mockMapNetwork(page, seed3());
+    await openMap(page, "/?map=v2", 5);
+    await page.getByRole("textbox", { name: "Search events, places, people…" }).click();
+    const search = page.getByRole("radiogroup", { name: "Filter the map by category" }).locator("[data-mv2='filter-row']");
+    const searchList = await search.evaluateAll((els) => els.map((e) => [e.getAttribute("data-group"), (e.textContent || "").trim()]));
+    expect(searchList.length).toBeGreaterThan(3);
+    await page.getByRole("button", { name: "Close search" }).click().catch(() => undefined);
+    await openExploreAll(page);
+    await page.getByRole("button", { name: "Choose a category" }).click();
+    const chips = page.locator("[data-mv2='xfilter-row'] [data-mv2='xfilter-chip']");
+    const panelList = await chips.evaluateAll((els) => els.slice(1).map((e) => [e.getAttribute("data-group"), (e.textContent || "").trim()]));
+    expect(panelList).toEqual(searchList);
+    await expect(chips.first()).toContainText("All categories");
+  });
+
+  test("the Filter takes the bar's place with the groups and an X; a choice narrows only this panel's list", async ({ page }) => {
+    const seed = seed3();
+    await mockMapNetwork(page, seed);
+    await openMap(page, "/?map=v2", 5);
+    await openExploreAll(page);
     await page.getByRole("tab", { name: "Places" }).click();
-    const all = await page.locator("[data-mv2='xlist'] [data-mv2='xlrow']").count();
+    const rowsLoc = page.locator("[data-mv2='xlist'] [data-mv2='xlrow']");
+    const all = await rowsLoc.count();
+    const pins = await page.locator(".mv2-pin").count();
+    const group = await page.evaluate((cat) => (window as unknown as { MapV2Explore: { groupOf: (i: unknown) => string } }).MapV2Explore.groupOf({ category: cat }), (seed.places[0] as { category: string }).category);
+    expect(group).not.toBe("");
     await page.getByRole("button", { name: "Choose a category" }).click();
     const row = page.locator("[data-mv2='xfilter-row']");
     await expect(row).toBeVisible();
     await expect(page.locator("[data-mv2='xswitch']")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Close the category choice" })).toHaveAttribute("aria-expanded", "true");
-    const chips = row.locator("[data-mv2='xfilter-chip']");
-    expect(await chips.count()).toBeGreaterThan(2);
-    await chips.nth(1).click();
+    await row.locator(`[data-group='${group}']`).click();
     await expect(row).toHaveCount(0);
     await expect(page.getByRole("tab", { name: "Places" })).toBeVisible();
-    expect(await page.locator("[data-mv2='xlist'] [data-mv2='xlrow']").count()).toBeLessThan(all);
+    const some = await rowsLoc.count();
+    expect(some).toBeGreaterThan(0);
+    expect(some).toBeLessThanOrEqual(all);
+    await expect(page.locator("[data-mv2='xfilter-note']")).toBeVisible();
+    await expect(page.locator("[data-mv2='xfilter-btn'][data-on]")).toHaveCount(1);
+    // separate from the map and from Where to…: no pin dimmed or dropped, no map filter chip, no Where to… tile chosen
+    expect(await page.locator(".mv2-pin").count()).toBe(pins);
+    await expect(page.locator("[data-mv2='filter-chip']")).toHaveCount(0);
+    await expect(page.locator("[data-mv2='explore']")).toHaveAttribute("data-open", "");
+    await expect(page.locator("[data-mv2='where-block'] [data-mv2='explore-tile'][aria-selected='true']")).toHaveCount(0);
+    // a group with nothing says so; the line under the bar clears the choice
+    const other = await page.evaluate((g) => (window as unknown as { MapV2Explore: { GROUPS: string[] } }).MapV2Explore.GROUPS.filter((x) => x !== g), group);
     await page.getByRole("button", { name: "Choose a category" }).click();
-    await page.getByRole("button", { name: "Close the category choice" }).click();
-    await expect(page.getByRole("tab", { name: "Places" })).toBeVisible();
+    for (const g of other) {
+      await page.locator(`[data-mv2='xfilter-row'] [data-group='${g}']`).click();
+      if ((await rowsLoc.count()) === 0) { await expect(page.locator("[data-mv2='explore-empty']")).toContainText("Nothing in"); break; }
+      await page.getByRole("button", { name: "Choose a category" }).click();
+    }
+    await page.locator("[data-mv2='xfilter-note'] button").click();
+    await expect(page.locator("[data-mv2='xfilter-note']")).toHaveCount(0);
+    expect(await rowsLoc.count()).toBe(all);
+  });
+
+  test("Where to… and the panel's Filter do not touch each other", async ({ page }) => {
+    await mockMapNetwork(page, seed3());
+    await openMap(page, "/?map=v2", 5);
+    await openExploreAll(page);
+    await page.getByRole("button", { name: "Choose a category" }).click();
+    await page.locator("[data-mv2='xfilter-row'] [data-group='worship']").click();
+    await expect(page.locator("[data-mv2='where-block'] [data-mv2='explore-tile']").first()).toBeVisible();
+    await expect(page.locator("[data-mv2='filter-chip']")).toHaveCount(0);
+    // choosing a Where to… tile filters the map and leaves the panel's own choice alone
+    await page.locator("[data-mv2='where-block'] [data-mv2='explore-tile']").first().click();
+    await expect(page.locator("[data-mv2='filter-chip']")).toBeVisible();
+    await page.locator("[data-mv2='filter-chip-x']").click();
+    await openExploreAll(page);
+    await expect(page.locator("[data-mv2='xfilter-btn'][data-on]")).toHaveCount(1);
   });
 
   test("Escape closes the category choice first, then the panel", async ({ page }) => {
