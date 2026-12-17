@@ -684,6 +684,20 @@
         window.removeEventListener('cc-crown-home', min);
       };
     }, [desk]);
+    // The nav's Explore, from any screen: the fully raised panel on the map (founder, 2026-12-17). Off the map the shell
+    // leaves a flag and goes home; the panel takes it on mount, or at once by event when it is already there.
+    useEffect(() => {
+      const take = () => {
+        let flag = '';
+        try { flag = sessionStorage.getItem('cc_explore_raise') || ''; } catch (e) { flag = ''; }
+        if (!flag) return;
+        try { sessionStorage.removeItem('cc_explore_raise'); } catch (e) { /* private mode */ }
+        setFocus(null); setMe(''); setStage('open');
+      };
+      take();
+      window.addEventListener('cc-explore-raise', take);
+      return () => window.removeEventListener('cc-explore-raise', take);
+    }, []);
     // The Do menu folds whenever the panel changes its look.
     useEffect(() => { setDoor(false); }, [mode]);
 
@@ -1378,6 +1392,7 @@
                 setStage(desk ? 'strip' : 'rest');
                 return;
               }
+              if (item.id === 'explore' && phone) { raise(); return; }
               if (item.page && props.onGo) props.onGo(item.page, {});
             },
           }, lead, h('small', null, (P.nav && P.nav[item.id]) || item.id));

@@ -457,9 +457,10 @@ test.describe("One profile entry point", () => {
     expect(me!.y).toBeGreaterThanOrEqual(0);
     expect(me!.height).toBeGreaterThan(200);
     expect(me!.y + 40).toBeLessThanOrEqual(vp.height);
-    // a phone has no rail (founder, 2026-11-25): Explore is in the floating nav
+    // a phone has no rail (founder, 2026-11-25): Explore is in the floating nav, and it raises the map's pull-up (2026-12-17)
     await page.locator("[data-mv2='explore-nav'][data-nav='explore']").click();
-    await expect(page.locator('[data-screen="explore"]')).toBeVisible();
+    await expect(page.locator("[data-mv2='explore']")).toHaveAttribute("data-open", "");
+    await expect(page.locator("[data-mv2='xswitch']")).toBeVisible();
   });
 
   test("the map's top bar is search only, and the categories are inside the Explore panel", async ({ page }) => {

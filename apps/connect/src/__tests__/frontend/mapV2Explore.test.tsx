@@ -412,6 +412,24 @@ describe("Explore panel (founder, 2026-11-17: rest, strip, focus, open)", () => 
       expect(onGo).toHaveBeenLastCalledWith("profile", {});
     });
 
+    it("Explore in the nav raises the pull-up on the map instead of going to the Explore page (founder, 2026-12-17)", () => {
+      const onGo = vi.fn();
+      render(React.createElement(Harness, { onGo }));
+      expect(mode()).toBe("rest");
+      fireEvent.click(document.querySelector("[data-mv2='explore-dock'] [data-nav='explore']")!);
+      expect(mode()).toBe("open");
+      expect(onGo).not.toHaveBeenCalled();
+    });
+
+    it("a raise asked for from another screen (flag + event) opens the panel", () => {
+      render(React.createElement(Harness));
+      expect(mode()).toBe("rest");
+      sessionStorage.setItem("cc_explore_raise", "1");
+      act(() => { window.dispatchEvent(new Event("cc-explore-raise")); });
+      expect(mode()).toBe("open");
+      expect(sessionStorage.getItem("cc_explore_raise")).toBeNull();
+    });
+
     it("the top-left crown's signal folds every panel back to rest", () => {
       render(React.createElement(Harness));
       fireEvent.click(screen.getByRole("button", { name: (P() as unknown as { nudge: string }).nudge }));
