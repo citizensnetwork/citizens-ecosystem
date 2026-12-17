@@ -222,12 +222,13 @@ describe("the page", () => {
 
   it("draws a ring and the Today notes only for a live Moment", async () => {
     const live = { id: "m1", body: "Open air service tonight", created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 3600_000).toISOString(), image_url: null };
-    const on = await mountPage({}, { moments: [live] });
+    // Ring is unread-state (hasMoment on the contributor), not merely "a Moment row exists".
+    const on = await mountPage({ hasMoment: true }, { moments: [live] });
     expect(on.container.querySelector("[data-mv2='cp-logo'] [data-mv2='moment-ring']")).not.toBeNull();
     await act(async () => { (on.container.querySelector("#cp-tab-socials") as HTMLElement).click(); });
     expect(within(on.container.querySelector("[data-section='today']") as HTMLElement).getByText("Open air service tonight")).toBeTruthy();
     cleanup();
-    const off = await mountPage({}, { moments: [] });
+    const off = await mountPage({ hasMoment: false }, { moments: [] });
     expect(off.container.querySelector("[data-mv2='moment-ring']")).toBeNull();
     expect(off.container.querySelector("[data-section='today']")).toBeNull();
   });
