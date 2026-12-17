@@ -246,6 +246,10 @@
     "212_event_place_purpose_bring.sql": {
       "verdict": "citizens-only",
       "reason": "Connect: events.place_id (organiser's own place), purpose and bring_items for the Event page. No engine twin yet."
+    },
+    "215_citizens_builder_contributor.sql": {
+      "verdict": "citizens-only",
+      "reason": "Connect data fix: one no-login Citizens Builder Contributor owns the seeded places and events that an admin account owned (founder 2026-12-17). Data only, no schema; ships its logo and cover as Connect assets. No engine twin."
     }
   }
 }
