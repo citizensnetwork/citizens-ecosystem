@@ -98,11 +98,27 @@ export async function mockMapNetwork(
       route.fulfill({ json: { data: rows, meta: { count: rows.length, limit: 100, offset: 0 } } }),
     );
   }
+  // Unread ring (mig 219/220): seed.has_moment → a live id for that Contributor. Catch-all **/api/** would
+  // otherwise empty this and wipe hasMoment after refreshLive.
+  await page.route("**/api/v1/moments/live**", (route: Route) => {
+    const moments = (seed.contributors as { id: string; has_moment?: boolean }[])
+      .filter((c) => c && c.has_moment)
+      .map((c) => ({
+        id: "m-live-" + c.id,
+        contributor_id: c.id,
+        about_place_id: null,
+        about_event_id: null,
+      }));
+    route.fulfill({
+      json: { data: { moments }, meta: { generated_at: new Date(FIXED_NOW).toISOString() } },
+    });
+  });
   if (extra) await extra(page);
   await page.addInitScript(() => {
     localStorage.setItem("cc_session_v1", JSON.stringify({ authed: true, role: "citizen" }));
     // the lowered carousel's pull-up hint tugs the panel for a few seconds: off, except in the spec that is about it
     localStorage.setItem("cc_pp_hint", "9");
+    try { localStorage.removeItem("cc_moment_seen_v1"); } catch { /* */ }
   });
 }
 
