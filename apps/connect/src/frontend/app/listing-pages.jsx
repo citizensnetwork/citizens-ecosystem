@@ -262,11 +262,10 @@
     const waRaw = pl.socials && pl.socials.whatsapp;
     const waPlat = waRaw && window.DATA.getSocialPlatform ? window.DATA.getSocialPlatform('whatsapp') : null;
     const wa = waRaw && waPlat ? CP.httpsUrl(waPlat.urlFor(waRaw)) : '';
-    const choices = [
-      tel ? { key: 'call', icon: 'Phone', label: Str.call, href: tel } : null,
-      mail ? { key: 'mail', icon: 'Mail', label: Str.email, href: mail } : null,
-      wa ? { key: 'wa', icon: 'MessageCircle', label: Str.whatsapp, href: wa, external: true } : null,
-    ].filter(Boolean);
+    const CC = window.ContactConnect;
+    const choices = CC.contactChoices({ tel, mail, wa, canMessage: !!org }, Str);
+    const contactMode = CC.contactMode(choices);
+    const messageOwner = () => startConversationWith(org.name, org.profilePhoto, true, org.id);
     const site = webHref(pl.website);
     const following = followedPlaces.has(id);
     const saved = savedPlaces.has(id);
@@ -292,13 +291,15 @@
       h('div', { 'data-lp': 'actions' },
         h(Btn, { icon: 'Heart', label: following ? Str.connected : Str.connect, primary: true, toggle: true, on: following, onClick: () => togglePlaceFollow(id, pl.name) }),
         dir ? h(Btn, { icon: 'Navigation', label: Str.directions, href: dir, external: true }) : null,
-        choices.length === 1 ? h(Btn, { icon: choices[0].icon, label: Str.contact, href: choices[0].href, external: choices[0].external }) : null,
-        choices.length > 1 ? h(Btn, { icon: 'Phone', label: Str.contact, expanded: contactOpen, onClick: () => setContactOpen((v) => !v) }) : null,
-        org ? h(Btn, { icon: 'MessageCircle', label: Str.message, onClick: () => startConversationWith(org.name, org.profilePhoto, true, org.id) }) : null,
+        contactMode === 'direct' ? h(Btn, { icon: choices[0].icon, label: Str.contact, href: choices[0].href, external: choices[0].external }) : null,
+        contactMode === 'list' ? h(Btn, { icon: 'Phone', label: Str.contact, expanded: contactOpen, onClick: () => setContactOpen((v) => !v) }) : null,
+        org ? h(Btn, { icon: 'MessageCircle', label: Str.message, onClick: messageOwner }) : null,
         h(Btn, { icon: 'Share2', label: Str.share, onClick: () => app.shareLink({ page: 'place', params: { id } }) }),
         h(Btn, { icon: 'Bookmark', label: saved ? Strs.saved : Strs.save, toggle: true, on: saved, onClick: () => toggleSave('place', id, pl.name) })),
-      contactOpen && choices.length > 1 ? h('ul', { 'data-lp': 'contact-list', role: 'list', 'aria-label': Str.contactLabel },
-        choices.map((c) => h('li', { key: c.key }, h(Btn, { icon: c.icon, label: c.label, href: c.href, external: c.external })))) : null,
+      contactOpen && contactMode === 'list' ? h('ul', { 'data-lp': 'contact-list', role: 'list', 'aria-label': Str.contactLabel },
+        choices.map((c) => h('li', { key: c.key }, c.kind === 'message'
+          ? h(Btn, { icon: c.icon, label: c.label, onClick: messageOwner })
+          : h(Btn, { icon: c.icon, label: c.label, href: c.href, external: c.external })))) : null,
       stripItems.length ? h('div', { 'data-lp': 'collapsible' },
         h('button', { type: 'button', 'data-lp': 'collapse', 'aria-expanded': String(stripOpen), 'aria-controls': 'lp-strip', onClick: () => setStripOpen((v) => !v) },
           h(window.Icon, { name: stripOpen ? 'ChevronUp' : 'ChevronDown', size: 16, 'aria-hidden': true }), stripOpen ? Str.accountsHide : Str.accountsShow),
@@ -315,7 +316,7 @@
 
   function EventBody({ id, ev, go }) {
     const app = window.useApp();
-    const { contributors, places, connected, considering, toggleConnect, toggleConsider, startConversationWith, realUser, myProfileMeta, user, toast } = app;
+    const { contributors, places, connected, considering, toggleConsider, startConversationWith, realUser, myProfileMeta, user, toast } = app;
     const Str = L();
     const org = contributors.find((c) => c.id === ev.organizerId) || null;
     const orgName = (org && org.name) || ev.organizerName || '';
@@ -324,6 +325,7 @@
     const isCo = considering.has(id);
     const nudgeable = !!realUser && window.CCConvince.eligibleEvent(ev);
     const sharesConsidering = !(myProfileMeta && myProfileMeta.notificationPrefs && myProfileMeta.notificationPrefs.share_considering === false);
+    const connect = window.ContactConnect.useConnect();
     const place = placeOfEvent(ev, places);
     const dir = window.CCLocation ? window.CCLocation.directionsFor(ev).url : '';
     const site = webHref(ev.website);
@@ -342,13 +344,15 @@
             : placeText,
           ev.address && ev.address !== placeText ? h('small', { 'data-lp': 'sub' }, ev.address) : null) : null) : null,
       cancelled ? null : h('div', { 'data-lp': 'actions' },
-        h(Btn, { icon: isC ? 'Check' : 'CalendarCheck', label: isC ? Str.connected : Str.connect, primary: true, toggle: true, on: isC, onClick: () => toggleConnect(id) }),
+        h(Btn, { icon: isC ? 'Check' : 'CalendarCheck', label: isC ? Str.connected : Str.connect, primary: true, toggle: true, on: isC, onClick: () => connect.connect(ev) }),
         h(Btn, { icon: 'Star', label: isCo ? Str.considering : Str.consider, toggle: true, on: isCo, onClick: () => toggleConsider(id) }),
         h(Btn, { icon: 'Share2', label: Str.share, onClick: () => app.shareLink({ page: 'event', params: { id } }) }),
         site ? h(Btn, { icon: 'Globe', label: Str.website, href: site, external: true }) : null,
         dir ? h(Btn, { icon: 'Navigation', label: Str.directions, href: dir, external: true }) : null,
+        ev.startsAt || ev.date ? h(Btn, { icon: 'CalendarPlus', label: Str.addToCalendar, onClick: () => window.ContactConnect.addToCalendar(ev, toast) }) : null,
         ev.volunteeringEnabled ? h(Btn, { icon: 'HandHeart', label: Str.volunteer, onClick: () => app.applyToVolunteer('event', id, org && org.slug) }) : null,
         (org || ev.organizerId) ? h(Btn, { icon: 'MessageCircle', label: Str.message, onClick: () => startConversationWith(orgName || Str.organiser, org ? org.profilePhoto : '', true, (org && org.id) || ev.organizerId) }) : null),
+      connect.dialog,
       h(window.UI.SocialLinks, { socials: ev.socials, label: Str.followEvent }),
       nudgeable ? h(window.ConsiderNote, { shared: sharesConsidering, onOpenSettings: () => go('settings') }) : null,
       h('p', { 'data-lp': 'counts' }, Str.counts(ev.connectCount || 0, ev.considerCount || 0)),

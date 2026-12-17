@@ -8310,3 +8310,130 @@ button[data-lp='by'] {
     animation: cp-rise var(--dur-slow) var(--ease-enter) both;
   }
 }
+
+/* ── 4r. The Connect pop-up on an event (contact-connect.jsx; founder, 2026-12-17) ── */
+[data-cc='veil'] {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-viewer);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  background: color-mix(in srgb, var(--scrim) 70%, transparent);
+  -webkit-backdrop-filter: blur(var(--scrim-blur));
+  backdrop-filter: blur(var(--scrim-blur));
+}
+[data-cc='dialog'] {
+  width: 100%;
+  max-width: var(--lp-popup-w);
+  max-height: 100%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-card);
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  backdrop-filter: blur(var(--glass-blur));
+  box-shadow: var(--reader-elev);
+  color: var(--text-1);
+  outline: none;
+}
+[data-cc='dialog'] h2 {
+  margin: 0;
+  font-size: var(--fs-4);
+  font-weight: var(--fw-semibold);
+}
+[data-cc='sub'] {
+  margin: 0;
+  font-size: var(--fs-2);
+  color: var(--text-2);
+}
+[data-cc='opts'] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+[data-cc='opt'] {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-height: var(--hit);
+  cursor: pointer;
+}
+[data-cc='opt'] input {
+  margin-top: var(--space-1);
+  accent-color: var(--accent);
+  inline-size: var(--space-5);
+  block-size: var(--space-5);
+}
+[data-cc='opt'] span {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--fs-3);
+}
+[data-cc='opt'] small {
+  font-size: var(--fs-2);
+  color: var(--text-2);
+}
+[data-cc='reminder'] {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-left: calc(var(--space-5) + var(--space-3));
+  font-size: var(--fs-2);
+}
+[data-cc='reminder'] select {
+  min-height: var(--hit);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-full);
+  background: var(--surface-1);
+  color: var(--text-1);
+  font: inherit;
+}
+[data-cc='buttons'] {
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+[data-cc='ok'],
+[data-cc='cancel'] {
+  min-height: var(--hit);
+  padding: 0 var(--space-5);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-full);
+  background: var(--surface-1);
+  color: var(--text-1);
+  font-family: inherit;
+  font-size: var(--fs-2);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+}
+[data-cc='ok'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+[data-cc='ok']:focus-visible,
+[data-cc='cancel']:focus-visible,
+[data-cc='opt'] input:focus-visible,
+[data-cc='reminder'] select:focus-visible {
+  outline: var(--focus-w) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+[data-setting='connect-reminder'] {
+  min-height: var(--hit);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-full);
+  background: var(--surface-1);
+  color: var(--text-1);
+  font: inherit;
+  font-size: var(--fs-2);
+}
