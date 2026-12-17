@@ -264,9 +264,10 @@ describe("where the reader is wired", () => {
     expect(html.indexOf("app/map-v2-news.jsx")).toBeLessThan(html.indexOf("app/map-v2-sheet.jsx"));
     expect(build.indexOf("'map-v2-gallery.jsx'")).toBeLessThan(build.indexOf("'map-v2-news.jsx'"));
     expect(build.indexOf("'map-v2-news.jsx'")).toBeLessThan(build.indexOf("'map-v2-sheet.jsx'"));
-    expect(html).toContain("app/map-v2-news.jsx?v=20261122m");
-    expect(html).toContain("app/profiles.jsx?v=20261207a");
-    expect(html).toContain("app/map-v2-strings.jsx?v=20261217b");
+    expect(html).toContain("app/map-v2-news.jsx?v=20261217h");
+    expect(html).toContain("app/profiles.jsx?v=20261217c");
+    expect(html).toContain("app/contributor-profile.jsx?v=20261217i");
+    expect(html).toContain("app/map-v2-strings.jsx?v=20261217i");
   });
 
   it("adds only the scrim blur and the reading width, and the card motion follows the duration token", () => {
@@ -285,7 +286,7 @@ describe("where the reader is wired", () => {
   });
 
   it("the profile news card is always the reader's button, with preserved line breaks", () => {
-    const src = read("src/frontend/app/profiles.jsx");
+    const src = read("src/frontend/app/contributor-profile.jsx");
     expect(src).toContain("whitespace-pre-line");
     expect(src).toContain("line-clamp-3");
     expect(src).not.toContain("isMapV2");
@@ -307,5 +308,19 @@ describe("where the reader is wired", () => {
       /Array\.isArray\(newsPosts\)[\s\S]*some\(\(p\) => p && p\.id === reading\.id\)/,
     );
     expect(sheet).not.toMatch(/if \(reading && !posts\.some/);
+  });
+
+  it("puts reactions and comments under the post for its id and owner, and nothing when the module is absent", () => {
+    const w = window as unknown as { CCEngagement?: unknown };
+    const seen: Array<Record<string, unknown>> = [];
+    w.CCEngagement = { Engagement: (props: Record<string, unknown>) => { seen.push(props); return React.createElement("section", { "data-engage": "root" }); } };
+    const UUID = "11111111-1111-4111-8111-111111111111";
+    const { unmount } = render(React.createElement(Host, { post: { ...post, id: UUID, contributorId: "owner-1" } as ReaderProps["post"] }));
+    expect(document.querySelector("[data-mv2='news-scroll'] [data-engage='root']")).not.toBeNull();
+    expect(seen[0]).toMatchObject({ type: "news_post", id: UUID, ownerId: "owner-1" });
+    unmount();
+    delete w.CCEngagement;
+    render(React.createElement(Host, {}));
+    expect(document.querySelector("[data-engage='root']")).toBeNull();
   });
 });

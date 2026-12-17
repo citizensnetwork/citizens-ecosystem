@@ -264,7 +264,7 @@ test.describe("One card, both surfaces", () => {
     await expect(page.locator("[data-mv2='view-full']")).toBeVisible();
     await expect(page.locator("[data-map-sheet-header]")).toContainText("Hatfield Sunday Celebration");
 
-    // And it opens the same screen a card does.
+    // View Full Profile opens the event's own page (the same one a card opens).
     await page.locator("[data-mv2='view-full']").click();
     await expect(page.locator('[data-screen="event"]')).toBeVisible({ timeout: 10_000 });
     // The full profile lists every handle, with its brand mark. The chip shows
@@ -327,6 +327,7 @@ test.describe("Finished events", () => {
     // The organiser's own profile keeps it, under its own heading.
     await page.evaluate((id) => window.__cc.go("profile", { id }), ORG_ID);
     const profile = page.locator('[data-screen="profile"]');
+    await expect(profile.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 10_000 });
     await expect(profile.getByText("Events (1)", { exact: true })).toBeVisible({ timeout: 10_000 });
     await expect(profile.getByText("Past events (1)", { exact: true })).toBeVisible();
     await expect(profile.getByText("Last Summer's Beach Camp")).toBeVisible();
@@ -455,9 +456,10 @@ test.describe("One profile entry point", () => {
     expect(me!.y).toBeGreaterThanOrEqual(0);
     expect(me!.height).toBeGreaterThan(200);
     expect(me!.y + 40).toBeLessThanOrEqual(vp.height);
-    // a phone has no rail (founder, 2026-11-25): Explore is in the floating nav
+    // a phone has no rail (founder, 2026-11-25): Explore is in the floating nav, and it raises the map's pull-up (2026-12-17)
     await page.locator("[data-mv2='explore-nav'][data-nav='explore']").click();
-    await expect(page.locator('[data-screen="explore"]')).toBeVisible();
+    await expect(page.locator("[data-mv2='explore']")).toHaveAttribute("data-open", "");
+    await expect(page.locator("[data-mv2='xswitch']")).toBeVisible();
   });
 
   test("the map's top bar is search only, and the categories are inside the Explore panel", async ({ page }) => {

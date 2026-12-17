@@ -215,35 +215,37 @@ describe("the fixed tilt (tracker R8, founder decision D17)", () => {
   });
 });
 
-describe("count buckets (tracker P2-08): shown only from 100, rounded down, never below", () => {
+describe("public follower labels (founder, 2026-12-17): shown only from 1,000, abbreviated, rounded down", () => {
   const bucket = () => boot().api as unknown as { countBucket: (n: unknown) => string };
 
-  it("shows nothing below 100, however small the number or odd the input", () => {
+  it("shows nothing below 1,000, however small the number or odd the input", () => {
     const { countBucket } = bucket();
-    for (const n of [0, 1, 7, 42, 99, 99.9, -5, "12", null, undefined, NaN, Infinity, "", "abc", {}]) expect(countBucket(n), String(n)).toBe("");
+    for (const n of [0, 1, 7, 42, 99, 100, 250, 999, 999.9, -5, "12", null, undefined, NaN, Infinity, "", "abc", {}]) expect(countBucket(n), String(n)).toBe("");
   });
 
-  it("rounds down to the step: 100+, 250+, 500+, 1,000+, 2,500+, 5,000+, 10,000+ and up", () => {
+  it("abbreviates: 1k, 1.1k, 9.9k, 12k, 999k, 1.2M", () => {
     const { countBucket } = bucket();
     const cases: [number, string][] = [
-      [100, "100+"], [101, "100+"], [249, "100+"], [250, "250+"], [499, "250+"], [500, "500+"], [999, "500+"],
-      [1000, "1,000+"], [2499, "1,000+"], [2500, "2,500+"], [4999, "2,500+"], [5000, "5,000+"], [9999, "5,000+"],
-      [10000, "10,000+"], [24999, "10,000+"], [25000, "25,000+"], [50000, "50,000+"], [100000, "100,000+"], [5_000_000, "100,000+"],
+      [1000, "1k"], [1099, "1k"], [1100, "1.1k"], [1199, "1.1k"], [1200, "1.2k"], [2500, "2.5k"], [9999, "9.9k"],
+      [10000, "10k"], [12345, "12k"], [99999, "99k"], [100000, "100k"], [999999, "999k"],
+      [1_000_000, "1M"], [1_234_567, "1.2M"], [12_345_678, "12.3M"], [999_999_999, "999.9M"], [1_000_000_000, "1B"],
     ];
     for (const [n, want] of cases) expect(countBucket(n), String(n)).toBe(want);
   });
 
   it("never prints a number higher than the real one (it only rounds down)", () => {
     const { countBucket } = bucket();
-    for (let n = 100; n <= 120_000; n += 37) {
-      const shown = Number(countBucket(n).replace(/[^\d]/g, ""));
-      expect(shown, String(n)).toBeLessThanOrEqual(n);
-      expect(shown, String(n)).toBeGreaterThanOrEqual(100);
+    const unit: Record<string, number> = { k: 1e3, M: 1e6, B: 1e9 };
+    for (let n = 1000; n <= 3_000_000; n += 997) {
+      const label = countBucket(n);
+      const shown = parseFloat(label) * unit[label.slice(-1)];
+      expect(shown, `${n} ${label}`).toBeLessThanOrEqual(n + 1e-6);
+      expect(shown, `${n} ${label}`).toBeGreaterThan(n * 0.9);
     }
   });
 
   it("accepts a numeric string from the API", () => {
-    expect(bucket().countBucket("1234")).toBe("1,000+");
+    expect(bucket().countBucket("1234")).toBe("1.2k");
   });
 });
 

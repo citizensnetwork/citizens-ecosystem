@@ -73,6 +73,7 @@
         location: editing.location || '', address: '',
         coverPhoto: editing.coverPhoto || '', gallery: editing.gallery || [],
         socials: editing.socials || {}, volunteeringEnabled: !!editing.volunteeringEnabled,
+        placeId: editing.placeId || '', purpose: editing.purpose || '', bring: (editing.bringItems || []).join('\n'),
         attendeesVisible: ['public', 'authenticated', 'count_only'].includes(editing.attendeesVisible)
           ? editing.attendeesVisible : 'authenticated',
         letsStarter: (window.LETS && window.LETS.starterById(editing.letsStarter)) ? editing.letsStarter : '',
@@ -86,7 +87,7 @@
         socials: editing.socials || {}, volunteeringEnabled: !!editing.volunteeringEnabled,
       };
       return isEvent
-        ? { title: '', category: presetStarter ? presetStarter.category : '', description: '', date: '', time: '', endTime: '', location: '', address: '', lat: null, lng: null, needsConfirm: false, coverPhoto: '', gallery: [], socials: {}, volunteeringEnabled: false, attendeesVisible: 'authenticated', letsStarter: presetStarter ? presetStarter.id : '', upcomingDates: [], launchBroadcast: '' }
+        ? { title: '', category: presetStarter ? presetStarter.category : '', description: '', date: '', time: '', endTime: '', location: '', address: '', lat: null, lng: null, needsConfirm: false, coverPhoto: '', gallery: [], socials: {}, volunteeringEnabled: false, placeId: '', purpose: '', bring: '', attendeesVisible: 'authenticated', letsStarter: presetStarter ? presetStarter.id : '', upcomingDates: [], launchBroadcast: '' }
         : { name: '', category: '', description: '', address: '', lat: null, lng: null, needsConfirm: false, openHours: '', coverPhoto: '', gallery: [], socials: {}, volunteeringEnabled: false };
     });
     // The picker reports the pin and whether it is settled. Its reverse-geocoded address is not used: the owner's own
@@ -136,12 +137,21 @@
           h(Icon, { name: s.icon, size: 16 }),
           h('span', null, s.label)))),
       h('p', { 'data-mv2': 'lets-pick-hint' }, f.letsStarter ? letsCopy.cap : letsCopy.preset)) : null;
+    const myPlaces = isEvent ? (app.ownPlaces || []).filter((p) => p.status !== 'cancelled') : [];
     const Basics = h(F, null,
       starterPick,
       lockedStarter ? h('p', { 'data-mv2': 'lets-locked' }, lockedStarter.label) : null,
       h(Field, { label: isEvent ? 'Event title' : 'Place name', required: true }, h(Input, { value: isEvent ? f.title : f.name, onChange: (e) => up(isEvent ? 'title' : 'name', e.target.value), placeholder: isEvent ? 'e.g. Sunday Glory Service' : 'e.g. Grace City Café' })),
       h(Field, { label: 'Category', required: true, hint: lockedStarter ? letsCopy.locked : 'Sets your colour & icon on the map.' }, h(CatGrid, { list: isEvent ? window.DATA.EVENT_CATEGORIES : window.DATA.PLACE_CATEGORIES, value: f.category, onChange: (v) => { if (lockedStarter) return; if (isEvent) pickCategory(v); else up('category', v); } })),
-      h(Field, { label: 'Description' }, h(Textarea, { value: f.description, rows: 3, onChange: (e) => up('description', e.target.value), placeholder: 'Tell citizens what to expect…' })));
+      h(Field, { label: 'Description' }, h(Textarea, { value: f.description, rows: 3, onChange: (e) => up('description', e.target.value), placeholder: 'Tell citizens what to expect…' })),
+      isEvent && h(Field, { label: 'What is it for?', hint: 'One short line. Up to ' + window.EventExtras.PURPOSE_MAX + ' characters.' },
+        h(Input, { 'aria-label': 'What is it for?', value: f.purpose, maxLength: window.EventExtras.PURPOSE_MAX, onChange: (e) => up('purpose', e.target.value), placeholder: 'e.g. To pray for our city together' })),
+      isEvent && myPlaces.length ? h(Field, { label: 'Which of your places is it at?', hint: 'Optional. Links this event to the place page.' },
+        h('select', { 'aria-label': 'Which of your places is it at?', value: f.placeId || '', onChange: (e) => up('placeId', e.target.value), className: window.UI.inputCls },
+          h('option', { value: '' }, 'Not at one of my places'),
+          myPlaces.map((p) => h('option', { key: p.id, value: p.id }, p.name)))) : null,
+      isEvent && h(Field, { label: 'What to bring or prepare', hint: 'One item per line. Up to ' + window.EventExtras.BRING_MAX + ' items.' },
+        h(Textarea, { 'aria-label': 'What to bring or prepare', value: f.bring, rows: 3, onChange: (e) => up('bring', e.target.value), placeholder: 'e.g. A Bible\nWater to share' })));
 
     const When = h(F, null,
       isEvent && h('div', { className: 'grid grid-cols-3 gap-2' },

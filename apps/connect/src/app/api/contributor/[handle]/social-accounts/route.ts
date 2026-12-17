@@ -10,6 +10,7 @@
  *           { platform: "tiktok", action: "start" }  begin "Connect with TikTok" (lib/social/tiktokFlow.ts); TikTok's
  *           callback connects the account itself (there is nothing to choose).
  *   PATCH   { platform: "youtube", livestreams: boolean }  suggest upcoming livestreams as events.
+ *           { platform, item, show_in_explore: boolean }  show or hide one item in the Explore pull-up (migration 213).
  *   DELETE  ?platform=youtube|facebook|instagram|tiktok  disconnect: the account, its items (and its token) go;
  *           a TikTok permission is also handed back to TikTok (best effort).
  *           ?platform=pending  drop the Pages still waiting for a choice.
@@ -35,15 +36,15 @@ import { checkRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 import { parseYouTubeInput } from "@/lib/social/youtube";
 import {
   ACCOUNT_COLUMNS,
-  POST_COLUMNS,
   SHOWN_PLATFORMS,
   connectMetaPage,
   connectYouTube,
+  missingExploreColumn,
   publicSocial,
+  readPosts,
   readTikTokTokens,
   youtubeApiKey,
   type AccountRow,
-  type PostRow,
   type ShownPlatform,
 } from "@/lib/social/accounts";
 import { nonce, openToken, signPayload } from "@/lib/social/crypto";
@@ -91,6 +92,8 @@ const META_ERRORS: Record<string, { status: number; message: string }> = {
   store_failed: { status: 500, message: "Something went wrong while saving. Please try again." },
 };
 const PAGE_ID = /^\d{1,32}$/;
+/** A platform item id: YouTube, Meta (digits and an underscore) and TikTok ids are all letters, digits, - and _. */
+const ITEM_ID = /^[A-Za-z0-9_-]{1,128}$/;
 
 async function authorise(request: NextRequest, handle: string, manage: boolean) {
   const access = await checkDashboardAccess(handle, request);
@@ -121,7 +124,7 @@ async function readBody(request: NextRequest): Promise<Record<string, unknown> |
 async function cardState(admin: ReturnType<typeof createAdminClient>, contributorId: string, canManage: boolean, userId: string) {
   const [accountsRes, postsRes, sourcesRes, levelRes, pendingRes] = await Promise.all([
     admin.from("contributor_social_accounts").select(ACCOUNT_COLUMNS).eq("contributor_id", contributorId).in("platform", [...SHOWN_PLATFORMS]),
-    admin.from("contributor_social_posts").select(POST_COLUMNS).eq("contributor_id", contributorId).limit(12 * SHOWN_PLATFORMS.length),
+    readPosts(admin, contributorId, 12 * SHOWN_PLATFORMS.length),
     admin.from("listing_sources").select("id, enabled").eq("contributor_id", contributorId).eq("kind", "youtube"),
     // The consent level is private: only the people who may change the card learn whether it is on.
     canManage
@@ -140,7 +143,7 @@ async function cardState(admin: ReturnType<typeof createAdminClient>, contributo
   ]);
   if (accountsRes.error || postsRes.error || sourcesRes.error) return null;
   const accounts = (accountsRes.data ?? []) as AccountRow[];
-  const social = publicSocial(accounts, (postsRes.data ?? []) as PostRow[]);
+  const social = publicSocial(accounts, (postsRes.data ?? []));
   const withStatus = (platform: ShownPlatform) => {
     const shown = social[platform];
     const account = accounts.find((a) => a.platform === platform);
@@ -316,6 +319,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   if (limited) return limited;
 
   const body = await readBody(request);
+  if (body && typeof body.show_in_explore === "boolean") return setShowInExplore(auth.access.contributorId, auth.userId, body);
   if (!body || body.platform !== "youtube" || typeof body.livestreams !== "boolean") {
     return json({ error: "Invalid request body" }, 400);
   }
@@ -348,6 +352,43 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     }
   }
   const state = await cardState(admin, contributorId, true, auth.userId);
+  return state ? json(state) : json({ error: "Saved, but the card could not be loaded. Refresh the page." }, 500);
+}
+
+/**
+ * { platform, item, show_in_explore }: the owner chooses whether one cached item shows in the Explore pull-up (migration 213).
+ * The row is found by this listing's own account and the item's platform id, so a request can only ever change an item of the
+ * listing the caller owns; the flag is the only thing written.
+ */
+async function setShowInExplore(contributorId: string, userId: string, body: Record<string, unknown>) {
+  const platform = SHOWN_PLATFORMS.find((p) => p === body.platform);
+  const item = typeof body.item === "string" ? body.item : "";
+  if (!platform || !ITEM_ID.test(item)) return json({ error: "Invalid request body" }, 400);
+
+  const admin = createAdminClient();
+  const { data: account, error: accountErr } = await admin
+    .from("contributor_social_accounts")
+    .select("id")
+    .eq("contributor_id", contributorId)
+    .eq("platform", platform)
+    .maybeSingle();
+  if (accountErr) return json({ error: "Failed to save" }, 500);
+  if (!account) return json({ error: "That account is not connected." }, 404);
+
+  const { data, error } = await admin
+    .from("contributor_social_posts")
+    .update({ show_in_explore: body.show_in_explore })
+    .eq("account_id", (account as { id: string }).id)
+    .eq("contributor_id", contributorId)
+    .eq("external_id", item)
+    .select("external_id");
+  if (error) {
+    if (missingExploreColumn(error)) return json({ error: "Choosing what shows on the map is not available yet." }, 503);
+    return json({ error: "Failed to save" }, 500);
+  }
+  if (!data || data.length === 0) return json({ error: "That item is no longer among the latest. Refresh the page." }, 404);
+
+  const state = await cardState(admin, contributorId, true, userId);
   return state ? json(state) : json({ error: "Saved, but the card could not be loaded. Refresh the page." }, 500);
 }
 

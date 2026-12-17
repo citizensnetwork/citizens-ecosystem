@@ -14,7 +14,7 @@ const ALLOWED_STATUSES = ["pending", "approved", "declined", "withdrawn"] as con
 type VolunteerStatus = (typeof ALLOWED_STATUSES)[number];
 
 function sanitize(str: string): string {
-  return str.replace(/[\x00-\x1F\x7F]/g, " ").trim().slice(0, 500);
+  return str.replace(/[\x00-\x1F\x7F]/g, " ").replace(/[\u202A-\u202E\u2066-\u2069]/g, "").trim().slice(0, 500);
 }
 
 export async function GET(
@@ -44,7 +44,7 @@ export async function GET(
     .order("created_at", { ascending: false })
     .limit(100);
 
-  if (entityType && ["event", "place"].includes(entityType)) {
+  if (entityType && ["event", "place", "team"].includes(entityType)) {
     query = query.eq("entity_type", entityType);
   }
   if (entityId && isValidUUID(entityId)) {
@@ -80,23 +80,51 @@ export async function POST(
   const { action } = body as Record<string, unknown>;
 
   if (action === "apply") {
-    // Citizens apply to volunteer at an event/place
+    // Citizens apply to volunteer at an event/place, or to join a Contributor's team (entity_id is then the Contributor).
     const { entity_type, entity_id, message } = body as Record<string, unknown>;
-    if (!entity_type || !["event", "place"].includes(String(entity_type))) {
-      return NextResponse.json({ error: "entity_type must be event or place" }, { status: 400 });
+    if (!entity_type || !["event", "place", "team"].includes(String(entity_type))) {
+      return NextResponse.json({ error: "entity_type must be event, place or team" }, { status: 400 });
     }
     if (!entity_id || !isValidUUID(String(entity_id))) {
       return NextResponse.json({ error: "Invalid entity_id" }, { status: 400 });
     }
+    const type = String(entity_type);
 
-    // Resolve contributor for this entity
-    const entityTable = String(entity_type) === "event" ? "events" : "places";
-    const { data: entity } = await supabase
-      .from(entityTable)
-      .select("created_by")
-      .eq("id", String(entity_id))
-      .maybeSingle();
-    if (!entity) return NextResponse.json({ error: "Entity not found" }, { status: 404 });
+    // Resolve the Contributor this application is for. Row-level security re-checks all of it on insert.
+    let contributorId: string | null = null;
+    if (type === "team") {
+      if (String(entity_id) === user.id) {
+        return NextResponse.json({ error: "You cannot apply to your own team" }, { status: 400 });
+      }
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("id")
+        .eq("id", String(entity_id))
+        .eq("role", "contributor")
+        .eq("contributor_status", "approved")
+        .maybeSingle<{ id: string }>();
+      contributorId = profile?.id ?? null;
+      if (contributorId) {
+        const { data: member } = await supabase
+          .from("team_memberships")
+          .select("id")
+          .eq("contributor_id", contributorId)
+          .eq("member_id", user.id)
+          .in("status", ["active", "pending"])
+          .maybeSingle<{ id: string }>();
+        if (member) {
+          return NextResponse.json({ error: "You are already part of this team" }, { status: 409 });
+        }
+      }
+    } else {
+      const { data: entity } = await supabase
+        .from(type === "event" ? "events" : "places")
+        .select("created_by")
+        .eq("id", String(entity_id))
+        .maybeSingle<{ created_by: string }>();
+      contributorId = entity?.created_by ?? null;
+    }
+    if (!contributorId) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
     const sanitizedMsg = message ? sanitize(String(message)) : null;
 
@@ -104,8 +132,8 @@ export async function POST(
       .from("volunteer_applications")
       .insert({
         applicant_id: user.id,
-        contributor_id: entity.created_by,
-        entity_type: String(entity_type),
+        contributor_id: contributorId,
+        entity_type: type,
         entity_id: String(entity_id),
         message: sanitizedMsg,
         status: "pending",
@@ -117,6 +145,9 @@ export async function POST(
       if (insertErr.code === "23505") {
         return NextResponse.json({ error: "You have already applied for this opportunity" }, { status: 409 });
       }
+      if (insertErr.code === "42501") {
+        return NextResponse.json({ error: "This is not open for applications" }, { status: 403 });
+      }
       return NextResponse.json({ error: "Failed to submit application" }, { status: 500 });
     }
 
@@ -124,13 +155,16 @@ export async function POST(
     try {
       const admin = createAdminClient();
       await admin.from("notifications").insert({
-        user_id: entity.created_by,
+        user_id: contributorId,
         type: "volunteer_application",
-        title: "New volunteer application",
-        body: "Someone has applied to volunteer at one of your events.",
+        title: type === "team" ? "New request to join your team" : "New volunteer application",
+        body:
+          type === "team"
+            ? "Someone has asked to be part of your team."
+            : `Someone has applied to volunteer at one of your ${type === "event" ? "events" : "places"}.`,
         data: {
           application_id: inserted.id,
-          entity_type: String(entity_type),
+          entity_type: type,
           entity_id: String(entity_id),
           url: `/c/${handle}/dashboard/team`,
         },
@@ -160,7 +194,7 @@ export async function POST(
     // Verify application belongs to this contributor
     const { data: existing } = await supabase
       .from("volunteer_applications")
-      .select("id, applicant_id")
+      .select("id, applicant_id, entity_type")
       .eq("id", String(application_id))
       .eq("contributor_id", access.contributorId)
       .maybeSingle();
@@ -178,7 +212,38 @@ export async function POST(
         ...(responseMessage !== null ? { response_message: responseMessage } : {}),
       })
       .eq("id", String(application_id));
-    if (updateErr) return NextResponse.json({ error: "Failed to update status" }, { status: 500 });
+    if (updateErr) {
+      if (updateErr.code === "42501") {
+        return NextResponse.json({ error: "This application can no longer be changed" }, { status: 409 });
+      }
+      return NextResponse.json({ error: "Failed to update status" }, { status: 500 });
+    }
+
+    // Approving a request to join the team sends the person a (pending) team invite, which they accept or decline.
+    // Only the Contributor themselves can create team rows (team_memberships policy); for anyone else it stays a plain approval.
+    let invited = false;
+    if (newStatus === "approved" && existing.entity_type === "team" && user.id === access.contributorId) {
+      const { data: row } = await supabase
+        .from("team_memberships")
+        .select("id, status")
+        .eq("contributor_id", access.contributorId)
+        .eq("member_id", existing.applicant_id)
+        .maybeSingle<{ id: string; status: string }>();
+      if (!row || row.status === "declined" || row.status === "removed") {
+        const { error: inviteErr } = await supabase.from("team_memberships").upsert(
+          {
+            contributor_id: access.contributorId,
+            member_id: existing.applicant_id,
+            role: "viewer",
+            status: "pending",
+            invited_by: user.id,
+            responded_at: null,
+          },
+          { onConflict: "contributor_id,member_id" },
+        );
+        invited = !inviteErr;
+      }
+    }
 
     await recordContributorMutation(supabase, {
       handle,
@@ -187,15 +252,22 @@ export async function POST(
       action: `volunteer_${newStatus}`,
       entityType: "volunteer_application",
       entityId: String(application_id),
-      metadata: { applicant_id: existing.applicant_id },
+      metadata: { applicant_id: existing.applicant_id, entity_type: existing.entity_type, invited },
     });
 
     // Notify applicant (service role — notifications insert RLS is admin-only).
+    const isTeam = existing.entity_type === "team";
     const notifBody =
       newStatus === "approved"
-        ? "Your volunteer application has been approved!"
+        ? isTeam
+          ? invited
+            ? "Your request to join the team was approved. Accept the invitation to join."
+            : "Your request to join the team was approved."
+          : "Your volunteer application has been approved!"
         : newStatus === "declined"
-        ? "Your volunteer application was not accepted this time."
+        ? isTeam
+          ? "Your request to join the team was not accepted this time."
+          : "Your volunteer application was not accepted this time."
         : null;
     if (notifBody) {
       try {
@@ -208,7 +280,7 @@ export async function POST(
           data: {
             application_id: String(application_id),
             status: newStatus,
-            url: `/c/${handle}`,
+            url: invited ? "/account/team-invites" : `/c/${handle}`,
           },
         });
       } catch (notifErr) {
@@ -216,7 +288,7 @@ export async function POST(
       }
     }
 
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, invited });
   }
 
   if (action === "withdraw") {

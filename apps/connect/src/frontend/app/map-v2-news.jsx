@@ -168,7 +168,8 @@
           }),
           h('h2', { id: 'mv2-news-title', ref: titleRef, tabIndex: -1, 'data-mv2': 'news-title' }, post.title || ''),
           ago && h('p', { 'data-mv2': 'news-meta' }, h('time', { dateTime: post.date || undefined }, ago)),
-          body && h('div', { 'data-mv2': 'news-body' }, linkify(body)))));
+          body && h('div', { 'data-mv2': 'news-body' }, linkify(body)),
+          window.CCEngagement && h(window.CCEngagement.Engagement, { type: 'news_post', id: post.id, ownerId: post.contributorId }))));
   }
 
   window.MapV2News = { Reader, linkify };

@@ -58,6 +58,14 @@
   // their own page key. One mapping, so a card and a map pin can never open
   // different screens for the same listing.
   const navTarget = (type) => (type === 'contributor' ? 'profile' : type);
+  /**
+   * Where "View Full Profile" goes (founder spec, 2026-12-17): a Contributor opens their own page (contributor-profile.jsx); a Place
+   * and an Event open their own full page (listing-pages.jsx), whose cover carries the owner's picture and name as a link to the
+   * Contributor's page. Returns { page, params } for app.go.
+   */
+  const profileTarget = (item) => (item.type === 'contributor'
+    ? { page: 'profile', params: { id: item.id } }
+    : { page: navTarget(item.type), params: { id: item.id } });
 
   function EntityCard({ item, myLoc }) {
     const app = window.useApp();
@@ -276,8 +284,9 @@
          h('span', { className: 'truncate' }, primaryLabel)),
       secondaryBtns);
 
+    const openProfile = () => { const t = profileTarget(item); go(t.page, t.params); };
     const viewBtn = h('button', {
-      type: 'button', onClick: stop(open),
+      type: 'button', onClick: stop(openProfile),
       className: 'w-full rounded-full font-bold flex items-center justify-center gap-2 transition-opacity hover:opacity-90 h-8 text-[11px]',
       style: { background: soft, color: softInk },
     }, h(Icon, { name: 'Eye', size: 12 }), 'View Full Profile');
@@ -306,5 +315,5 @@
   }
 
   window.EntityCard = EntityCard;
-  window.EntityCardUtils = { distanceKm, fmtDistance, fmtDate, navTarget, KINDS, TYPE_ICON };
+  window.EntityCardUtils = { distanceKm, fmtDistance, fmtDate, navTarget, profileTarget, KINDS, TYPE_ICON };
 })();

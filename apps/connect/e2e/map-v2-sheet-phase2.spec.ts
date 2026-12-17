@@ -94,10 +94,10 @@ test.describe("P2-07 Upcoming | Recent", () => {
   });
 });
 
-test.describe("P2-08 count buckets: shown only from 100, never below", () => {
+test.describe("follower labels (founder, 2026-12-17): shown only from 1,000, abbreviated, never above the truth", () => {
   const cases: [number | undefined, string | null][] = [
-    [undefined, null], [0, null], [1, null], [42, null], [99, null],
-    [100, "100+ followers"], [249, "100+ followers"], [250, "250+ followers"], [999, "500+ followers"], [1234, "1,000+ followers"], [26_000, "25,000+ followers"],
+    [undefined, null], [0, null], [1, null], [42, null], [99, null], [100, null], [250, null], [999, null],
+    [1000, "1k followers"], [1234, "1.2k followers"], [26_000, "26k followers"],
   ];
   for (const [n, want] of cases) {
     test(`followers ${n === undefined ? "missing" : n} -> ${want ?? "nothing shown"}`, async ({ page }) => {
@@ -107,8 +107,7 @@ test.describe("P2-08 count buckets: shown only from 100, never below", () => {
       if (want) await expect(header).toContainText(want);
       else await expect(header).not.toContainText("followers");
       // the exact figure is never printed anywhere on the page
-      // (a bucket that equals the figure, like "100+" for 100, is the one place the digits may appear: followed by "+")
-      if (n !== undefined && n >= 100) expect(await page.locator("body").innerText()).not.toMatch(new RegExp(String.raw`(^|[^\d,])${n}(?![\d,+])`));
+      if (n !== undefined && n >= 1000) expect(await page.locator("body").innerText()).not.toMatch(new RegExp(String.raw`(^|[^\d,])${n}(?![\d,+])`));
     });
   }
 

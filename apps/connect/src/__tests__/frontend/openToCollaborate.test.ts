@@ -29,9 +29,9 @@ describe("open to collaborate", () => {
     expect(sheet).toContain("(expanded || inline) && collabChip");
     expect(sheet).not.toMatch(/collab-chip'[^)]*<button/);
 
-    const profile = read("src/frontend/app/profiles.jsx");
-    expect(profile).toContain("c.openToCollaborate && h('span', { 'data-mv2': 'collab-chip' }");
-    expect(profile).toContain("window.MapV2Strings.sheet.collaborate");
+    const profile = read("src/frontend/app/contributor-profile.jsx");
+    expect(profile).toContain("c.openToCollaborate ? h('span', { 'data-mv2': 'collab-chip' }");
+    expect(profile).toContain("W.collaborate");
   });
 
   it("puts a disabled-for-viewers switch on the edit form and sends a boolean", () => {

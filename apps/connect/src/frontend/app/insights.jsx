@@ -104,6 +104,21 @@
           : apps.slice().sort((a, b) => (a.status === 'pending' ? -1 : 1) - (b.status === 'pending' ? -1 : 1)).map((v) => h(VolunteerRow, { key: v.id, v, hex: c, onReview, onMessage }))));
   }
 
+  function TeamRequests({ apps, hex, onReview, onMessage }) {
+    const pending = apps.filter((a) => a.status === 'pending').length;
+    const [open, setOpen] = useState(true);
+    return h('div', { 'data-vm': 'team-requests', className: 'bg-card rounded-2xl border border-border overflow-hidden' },
+      h('button', { type: 'button', onClick: () => setOpen((o) => !o), className: 'w-full flex items-center gap-3 p-3 text-left' },
+        h('div', { className: 'w-12 h-12 rounded-xl flex items-center justify-center shrink-0', style: { background: '#7C3AED18', color: '#7C3AED' } }, h(Icon, { name: 'Users', size: 20 })),
+        h('div', { className: 'flex-1 min-w-0' },
+          h('p', { className: 'text-sm font-bold text-foreground truncate' }, 'Requests to join your team'),
+          h('p', { className: 'text-[11px] text-muted-foreground' }, 'Approving sends them an invite to accept.')),
+        pending > 0 && h('span', { className: 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FEF3C7] text-[#D97706] shrink-0' }, pending),
+        h(Icon, { name: open ? 'ChevronUp' : 'ChevronDown', size: 16, className: 'text-muted-foreground shrink-0' })),
+      open && h('div', { className: 'px-3 pb-3 space-y-2' },
+        apps.slice().sort((a, b) => (a.status === 'pending' ? -1 : 1) - (b.status === 'pending' ? -1 : 1)).map((v) => h(VolunteerRow, { key: v.id, v, hex, onReview, onMessage }))));
+  }
+
   function VolunteerManager() {
     const app = window.useApp();
     const { activeContributor, activeContributorId, events, volunteerApps, reviewVolunteer, startConversationWith } = app;
@@ -111,19 +126,21 @@
     const myEvents = events.filter((e) => e.organizerId === activeContributorId);
     const evs = myEvents.filter((e) => e.volunteeringEnabled || volunteerApps.some((v) => v.eventId === e.id));
     const mine = volunteerApps.filter((v) => myEvents.some((e) => e.id === v.eventId));
+    const teamApps = volunteerApps.filter((v) => v.isTeam);
     const pendingTotal = mine.filter((v) => v.status === 'pending').length;
     const approvedTotal = mine.filter((v) => v.status === 'approved').length;
     const onMessage = (v) => startConversationWith(v.name, v.photo, false, v.userId);
 
-    if (evs.length === 0) return h('div', { className: 'fade-in' }, h(Empty, { icon: 'HandHeart', title: 'No volunteer roles yet', sub: 'Enable volunteering on an event to start receiving applications to serve.' }));
+    if (evs.length === 0 && teamApps.length === 0) return h('div', { className: 'fade-in' }, h(Empty, { icon: 'HandHeart', title: 'No volunteer roles yet', sub: 'Enable volunteering on an event to start receiving applications to serve.' }));
 
     return h('div', { className: 'space-y-4 fade-in' },
-      h('div', { className: 'flex items-center gap-3 p-4 rounded-2xl bg-gradient-to-br from-[#DCFCE7] to-[#bbf7d0]/40 border border-[#16A34A]/20' },
+      evs.length ? h('div', { className: 'flex items-center gap-3 p-4 rounded-2xl bg-gradient-to-br from-[#DCFCE7] to-[#bbf7d0]/40 border border-[#16A34A]/20' },
         h('div', { className: 'w-10 h-10 rounded-xl bg-[#16A34A] flex items-center justify-center shrink-0' }, h(Icon, { name: 'HandHeart', size: 18, className: 'text-white' })),
         h('div', { className: 'flex-1' },
           h('p', { className: 'text-sm font-bold text-[#15803d]' }, pendingTotal + ' volunteer' + (pendingTotal === 1 ? '' : 's') + ' awaiting review'),
           h('p', { className: 'text-xs text-[#15803d]/80' }, approvedTotal + ' already serving across ' + evs.length + ' event' + (evs.length === 1 ? '' : 's'))),
-        h('span', { className: 'text-2xl font-bold text-[#16A34A]' }, pendingTotal)),
+        h('span', { className: 'text-2xl font-bold text-[#16A34A]' }, pendingTotal)) : null,
+      teamApps.length ? h(TeamRequests, { apps: teamApps, hex, onReview: reviewVolunteer, onMessage }) : null,
       evs.map((ev) => h(EventVolunteers, { key: ev.id, ev, apps: volunteerApps.filter((v) => v.eventId === ev.id), hex, onReview: reviewVolunteer, onMessage })));
   }
 
@@ -358,10 +375,18 @@
   const RICON = { event: 'Calendar', place: 'MapPin', user: 'User', message: 'MessageCircle', broadcast: 'Radio' };
   const RSTATUS = { open: { c: '#D97706', bg: '#FEF3C7', l: 'Open' }, resolved: { c: '#16A34A', bg: '#DCFCE7', l: 'Resolved' }, removed: { c: '#DC2626', bg: '#FEE2E2', l: 'Removed' }, dismissed: { c: '#5D6D7E', bg: '#EDE8DC', l: 'Dismissed' } };
 
-  function ReportCard({ r, onResolve }) {
+  function ReportCard({ r, onResolve, onRemoveComment }) {
+    const [confirming, setConfirming] = useState(false);
+    const [busy, setBusy] = useState(false);
+    const isComment = r.targetType === 'comment' && !!onRemoveComment;
+    const removeComment = async () => {
+      setBusy(true);
+      const ok = await onRemoveComment(r.id);
+      if (!ok) { setBusy(false); setConfirming(false); }
+    };
     const sev = RSEV[r.severity] || RSEV.low;
     const st = RSTATUS[r.status] || RSTATUS.open;
-    return h('div', { className: 'bg-card rounded-2xl border border-border overflow-hidden' },
+    return h('div', { className: 'bg-card rounded-2xl border border-border overflow-hidden', 'data-report-card': r.id },
       h('div', { className: 'p-4' },
         h('div', { className: 'flex items-start gap-3' },
           h('div', { className: 'w-10 h-10 rounded-xl flex items-center justify-center shrink-0', style: { background: sev.c + '18', color: sev.c } }, h(Icon, { name: RICON[r.targetType] || 'Flag', size: 17 })),
@@ -380,15 +405,22 @@
           h('span', null, '· ' + new Date(r.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))),
         r.resolution && r.status !== 'open' && h('div', { className: 'mt-3 p-2.5 bg-muted/60 rounded-xl' },
           h('p', { className: 'text-[10px] font-bold text-muted-foreground uppercase tracking-wide mb-0.5' }, 'Resolution'), h('p', { className: 'text-xs text-foreground' }, r.resolution))),
-      r.status === 'open' && h('div', { className: 'border-t border-border p-3 flex gap-2' },
+      r.status === 'open' && isComment && confirming && h('div', { className: 'border-t border-border p-3 space-y-2', 'data-confirm': 'delete-comment', role: 'alertdialog', 'aria-label': 'Confirm deleting this comment' },
+        h('p', { className: 'text-xs text-foreground leading-relaxed' }, 'Delete this comment for everyone? It cannot be undone. The report is marked resolved and the action is logged.'),
+        h('div', { className: 'flex gap-2' },
+          h(Button, { variant: 'danger', size: 'sm', className: 'flex-1', icon: 'Trash2', disabled: busy, onClick: removeComment }, busy ? 'Deleting…' : 'Delete comment'),
+          h(Button, { variant: 'outline', size: 'sm', disabled: busy, onClick: () => setConfirming(false) }, 'Keep it'))),
+      r.status === 'open' && !(isComment && confirming) && h('div', { className: 'border-t border-border p-3 flex gap-2' },
         h(Button, { variant: 'success', size: 'sm', className: 'flex-1', icon: 'Check', onClick: () => onResolve(r.id, 'resolved', 'Reviewed and actioned.') }, 'Resolve'),
-        h(Button, { variant: 'danger', size: 'sm', className: 'flex-1', icon: 'Trash2', onClick: () => onResolve(r.id, 'removed', 'Content removed for violating guidelines.') }, 'Remove'),
+        isComment
+          ? h(Button, { variant: 'danger', size: 'sm', className: 'flex-1', icon: 'Trash2', onClick: () => setConfirming(true) }, 'Delete comment')
+          : h(Button, { variant: 'danger', size: 'sm', className: 'flex-1', icon: 'Trash2', onClick: () => onResolve(r.id, 'removed', 'Content removed for violating guidelines.') }, 'Remove'),
         h(Button, { variant: 'outline', size: 'sm', icon: 'X', onClick: () => onResolve(r.id, 'dismissed', 'Reviewed — no action needed.') }, 'Dismiss')));
   }
 
   function AdminReports() {
     const app = window.useApp();
-    const { reports, resolveReport } = app;
+    const { reports, resolveReport, removeReportedComment } = app;
     const [filter, setFilter] = useState('open');
     const open = reports.filter((r) => r.status === 'open').length;
     const list = reports.filter((r) => filter === 'all' || (filter === 'open' ? r.status === 'open' : r.status !== 'open'));
@@ -403,7 +435,7 @@
           h('span', { className: 'font-bold text-foreground' }, n), h('span', { className: 'text-muted-foreground capitalize' }, reason))))),
       h(Segmented, { options: [{ value: 'open', label: 'Open (' + open + ')' }, { value: 'closed', label: 'Closed' }, { value: 'all', label: 'All' }], value: filter, onChange: setFilter }),
       list.length === 0 ? h(Empty, { icon: 'ShieldCheck', title: 'All clear', sub: 'No reports match this filter.' })
-        : h('div', { className: 'space-y-3' }, list.map((r) => h(ReportCard, { key: r.id, r, onResolve: resolveReport }))));
+        : h('div', { className: 'space-y-3' }, list.map((r) => h(ReportCard, { key: r.id, r, onResolve: resolveReport, onRemoveComment: removeReportedComment }))));
   }
 
   window.VolunteerManager = VolunteerManager;

@@ -239,9 +239,33 @@
       "verdict": "citizens-only",
       "reason": "Connect: Connected accounts Phase 2 (Facebook + Instagram via Facebook Login): encrypted token and pending-connection tables, server only; Meta image hosts for post pictures. No engine twin."
     },
+    "211_follower_count_public_from_1000.sql": {
+      "verdict": "not-yet",
+      "reason": "Connect: follower_count_public returns the exact count from 1,000 and 0 below (founder 2026-12-17). The engine twin (0003_functions) keeps the 185 bucket until the founder confirms the rule for the other apps."
+    },
+    "212_event_place_purpose_bring.sql": {
+      "verdict": "citizens-only",
+      "reason": "Connect: events.place_id (organiser's own place), purpose and bring_items for the Event page. No engine twin yet."
+    },
+    "213_social_post_show_in_explore.sql": {
+      "verdict": "citizens-only",
+      "reason": "Connect: contributor_social_posts.show_in_explore, the owner's choice of which connected-account items show in the Explore pull-up. No engine twin yet."
+    },
+    "214_content_reactions_comments.sql": {
+      "verdict": "citizens-only",
+      "reason": "Connect: content_reactions, content_reaction_counts and content_comments, reactions and comments on news posts and event bring lists. No engine twin yet."
+    },
     "215_citizens_builder_contributor.sql": {
       "verdict": "citizens-only",
       "reason": "Connect data fix: one no-login Citizens Builder Contributor owns the seeded places and events that an admin account owned (founder 2026-12-17). Data only, no schema; ships its logo and cover as Connect assets. No engine twin."
+    },
+    "216_listing_about.sql": {
+      "verdict": "citizens-only",
+      "reason": "Connect: listing_about, the optional History, Beliefs, Involved, Vision and Schedules sections of a Contributor page and each Place page. No engine twin yet."
+    },
+    "217_volunteer_applications_team_apply.sql": {
+      "verdict": "citizens-only",
+      "reason": "Connect: volunteer_applications also takes team applications (Apply to join a Contributor's team) and its writes are tightened (pending-only inserts, withdraw-only for the applicant, reviewer-only status changes). No engine twin yet."
     }
   }
 }

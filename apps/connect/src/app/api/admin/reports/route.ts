@@ -46,9 +46,9 @@ export async function GET(request: NextRequest) {
   // profiles). Conversations and unknown types keep a generic label.
   const idsBy = (t: string) =>
     [...new Set(rows.filter((r) => r.target_type === t).map((r) => r.target_id))];
-  const [eventIds, placeIds, userIds, momentIds] = [idsBy("event"), idsBy("place"), idsBy("user"), idsBy("moment")];
+  const [eventIds, placeIds, userIds, momentIds, commentIds] = [idsBy("event"), idsBy("place"), idsBy("user"), idsBy("moment"), idsBy("comment")];
 
-  const [eventsRes, placesRes, usersRes, momentsRes] = await Promise.all([
+  const [eventsRes, placesRes, usersRes, momentsRes, commentsRes] = await Promise.all([
     eventIds.length
       ? supabase.from("events").select("id, title").in("id", eventIds)
       : Promise.resolve({ data: [] as { id: string; title: string }[] }),
@@ -62,6 +62,10 @@ export async function GET(request: NextRequest) {
     momentIds.length
       ? supabase.from("moments").select("id, body").in("id", momentIds)
       : Promise.resolve({ data: [] as { id: string; body: string }[] }),
+    // A reported comment (migration 214) is shown by its words and its author's first name, so the admin sees what they delete.
+    commentIds.length
+      ? supabase.from("content_comments").select("id, body, author_name").in("id", commentIds)
+      : Promise.resolve({ data: [] as { id: string; body: string; author_name: string }[] }),
   ]);
 
   const nameMap = new Map<string, string>();
@@ -69,6 +73,10 @@ export async function GET(request: NextRequest) {
   for (const p of placesRes.data ?? []) nameMap.set(`place:${p.id}`, p.name);
   for (const u of usersRes.data ?? []) nameMap.set(`user:${u.id}`, u.full_name ?? "A citizen");
   for (const m of momentsRes.data ?? []) nameMap.set(`moment:${m.id}`, `Note: ${String(m.body ?? "").slice(0, 80)}`);
+
+  for (const c of commentsRes.data ?? []) {
+    nameMap.set(`comment:${c.id}`, `Comment by ${c.author_name}: ${String(c.body ?? "").slice(0, 120)}`);
+  }
 
   const reports = rows.map((r) => {
     const rep = (Array.isArray(r.reporter) ? r.reporter[0] : r.reporter) as ProfileLite;

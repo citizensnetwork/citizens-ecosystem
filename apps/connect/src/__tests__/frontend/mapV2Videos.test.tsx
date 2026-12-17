@@ -12,12 +12,14 @@ import { render, cleanup } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-type V = { id: string; kind: string; title: string; url: string; thumbnail: string | null; published_at: string | null; starts_at: string | null };
+type V = { in_explore?: boolean; id: string; kind: string; title: string; url: string; thumbnail: string | null; published_at: string | null; starts_at: string | null };
 type Videos = {
   youTubeOf: (social: unknown) => { title: string; url: string; items: V[] } | null;
   isLiveNow: (v: V, now: number) => boolean;
   accountOf: (social: unknown, platform: string) => { platform: string; title: string; url: string; verified: boolean; items: V[] } | null;
   socialsOf: (social: unknown) => { platform: string; verified: boolean }[];
+  exploreItems: (acc: { items: V[] } | null) => V[];
+  chosenItems: (acc: { items: V[] } | null) => V[];
   card: (v: V, now: number, prefix: string, source?: string) => React.ReactElement;
   LIVE_FRESH_MS: number;
 };
@@ -50,6 +52,32 @@ const v = (over: Partial<V>): V => ({
 });
 const mount = (item: V) => render(videos.card(item, NOW, "t-")).container;
 const mount2 = (item: V, source: string) => render(videos.card(item, NOW, "t-", source)).container;
+
+describe("what the Explore pull-up shows of a connected account (migration 213)", () => {
+  const items = ["a", "b", "c", "d"].map((id, i) => v({ id, in_explore: i === 1 ? false : i === 3 ? undefined : true }));
+
+  it("leaves out the items the owner turned off, and keeps those with no choice (from before the migration)", () => {
+    expect(videos.exploreItems({ items }).map((i) => i.id)).toEqual(["a", "c", "d"]);
+  });
+
+  it("shows at most eight, and nothing for no account", () => {
+    const many = Array.from({ length: 12 }, (_, i) => v({ id: "i" + i }));
+    expect(videos.exploreItems({ items: many })).toHaveLength(8);
+    expect(videos.exploreItems(null)).toEqual([]);
+  });
+
+  it("the Socials tab uses the same choice with no cap of eight", () => {
+    const many = Array.from({ length: 12 }, (_, i) => v({ id: "i" + i, in_explore: i !== 2 }));
+    expect(videos.chosenItems({ items: many })).toHaveLength(11);
+  });
+
+  it("accountOf keeps the choice, so the Socials tab can still list everything", () => {
+    const acc = videos.accountOf({ youtube: { title: "P", url: "https://www.youtube.com/@p", items: [v({ in_explore: false })] } }, "youtube")!;
+    expect(acc.items).toHaveLength(1);
+    expect(acc.items[0].in_explore).toBe(false);
+    expect(videos.exploreItems(acc)).toEqual([]);
+  });
+});
 
 describe("the connected channel on the listing", () => {
   it("keeps only items with a safe link, and nothing at all without a channel", () => {

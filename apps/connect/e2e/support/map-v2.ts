@@ -335,13 +335,14 @@ const fixtureSvg = (n: number) =>
 export async function mockContributorDetail(
   page: Page,
   seed: MapSeed,
-  o: { gallery?: number; delayMs?: number; failFirst?: number; covers?: number; past?: number; followers?: number; moments?: Record<string, unknown>[] } = {},
+  o: { gallery?: number; delayMs?: number; failFirst?: number; covers?: number; past?: number; followers?: number; moments?: Record<string, unknown>[]; social?: Record<string, unknown> | null; services?: string[] } = {},
 ) {
   let calls = 0;
   await page.route("**/fixture-img/*.svg", (route: Route) => {
     const n = Number(/(\d+)\.svg/.exec(route.request().url())?.[1] ?? 0);
     return route.fulfill({ contentType: "image/svg+xml", body: fixtureSvg(n) });
   });
+  await page.route("**/i.ytimg.com/**", (route: Route) => route.fulfill({ contentType: "image/svg+xml", body: fixtureSvg(7) }));
   await page.route("**/api/v1/contributors/*", async (route: Route) => {
     const slug = decodeURIComponent(new URL(route.request().url()).pathname.split("/").pop() ?? "");
     const profile = (seed.contributors as { contributor_slug: string }[]).find((c) => c.contributor_slug === slug);
@@ -365,6 +366,8 @@ export async function mockContributorDetail(
           })),
           places: [],
           moments: o.moments ?? [],
+          services: o.services ?? [],
+          social: o.social ?? null,
           counts: o.followers === undefined ? {} : { followers: o.followers },
         },
       },

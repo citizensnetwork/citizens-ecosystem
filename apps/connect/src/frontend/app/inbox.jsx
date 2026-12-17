@@ -46,7 +46,7 @@
       [events, activeContributorId],
     );
     const myVolunteers = useMemo(
-      () => (volunteerApps || []).filter((v) => myEvents.some((e) => e.id === v.eventId)),
+      () => (volunteerApps || []).filter((v) => v.isTeam || myEvents.some((e) => e.id === v.eventId)),
       [volunteerApps, myEvents],
     );
     const pendingVolunteers = myVolunteers.filter((v) => v.status === 'pending');
@@ -122,7 +122,7 @@
             h(Avatar, { src: v.photo, name: v.name, size: 40, rounded: 'xl' }),
             h('div', { className: 'flex-1 min-w-0' },
               h('p', { className: 'text-sm font-bold text-foreground truncate' }, v.name),
-              h('p', { className: 'text-xs text-muted-foreground truncate' }, (ev && ev.title) || 'Volunteer application')),
+              h('p', { className: 'text-xs text-muted-foreground truncate' }, (ev && ev.title) || (v.isTeam ? 'Wants to join your team' : 'Volunteer application'))),
             h('div', { className: 'flex gap-1.5 shrink-0' },
               h('button', {
                 type: 'button', className: 'px-2.5 py-1.5 rounded-full text-[11px] font-bold border border-border',

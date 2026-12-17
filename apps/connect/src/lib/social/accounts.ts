@@ -11,6 +11,7 @@
  * Status lines shown on the owner's card are fixed phrases and numbers, never platform text.
  */
 
+import type { SupabaseClient } from "@supabase/supabase-js";
 import type { createAdminClient } from "@/lib/supabase/admin";
 import {
   YouTubeError,
@@ -60,6 +61,31 @@ export type SocialPlatform = (typeof SOCIAL_PLATFORMS)[number];
 export const ACCOUNT_COLUMNS =
   "id, contributor_id, platform, external_id, handle, display_name, profile_url, method, verified, status, last_synced_at, last_status";
 export const POST_COLUMNS = "account_id, external_id, kind, title, url, thumbnail_url, published_at, starts_at";
+/** Migration 213 adds the owner's choice of which items show in the Explore pull-up. */
+export const POST_COLUMNS_EXPLORE = `${POST_COLUMNS}, show_in_explore`;
+
+/** True when a read failed only because the database does not have `show_in_explore` yet (migration 213 not applied). */
+export function missingExploreColumn(error: { code?: string; message?: string } | null | undefined): boolean {
+  if (!error) return false;
+  const message = error.message || "";
+  if (!/show_in_explore/i.test(message)) return false;
+  return error.code === "42703" || error.code === "PGRST204" || /does not exist|schema cache/i.test(message);
+}
+
+/**
+ * A Contributor's cached items, with the Explore choice when the database has it. Before migration 213 is applied the read
+ * asks again without the column, so connected accounts keep working; every item then shows in Explore (the default).
+ */
+export async function readPosts(
+  client: Pick<SupabaseClient, "from">,
+  contributorId: string,
+  limit: number,
+): Promise<{ data: PostRow[] | null; error: { code?: string; message?: string } | null }> {
+  const read = (columns: string) => client.from("contributor_social_posts").select(columns).eq("contributor_id", contributorId).limit(limit);
+  const first = await read(POST_COLUMNS_EXPLORE);
+  const res = missingExploreColumn(first.error) ? await read(POST_COLUMNS) : first;
+  return { data: res.data as unknown as PostRow[] | null, error: res.error };
+}
 /** The platforms a listing shows (all four since Phase 3). */
 export const SHOWN_PLATFORMS = ["youtube", "instagram", "facebook", "tiktok"] as const;
 export type ShownPlatform = (typeof SHOWN_PLATFORMS)[number];
@@ -89,6 +115,8 @@ export type PostRow = {
   thumbnail_url: string | null;
   published_at: string | null;
   starts_at: string | null;
+  /** Migration 213. Absent before it is applied; absent or true means the item shows in Explore. */
+  show_in_explore?: boolean;
 };
 
 export type SyncFailure = YouTubeErrorCode | MetaErrorCode | TikTokErrorCode | "store_failed" | "token_missing";
@@ -287,6 +315,7 @@ export function publicAccount(account: AccountRow | null | undefined, posts: rea
       thumbnail: p.thumbnail_url,
       published_at: p.published_at,
       starts_at: p.starts_at,
+      ...(typeof p.show_in_explore === "boolean" ? { in_explore: p.show_in_explore } : {}),
     })),
   };
 }

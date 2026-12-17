@@ -301,7 +301,7 @@
       React.createElement('div', { className: 'connect-frame' }, node));
   }
 
-  // The map, Explore and Me share ONE stage (founder's design, 2026-11-26): Explore is pulled in over the live map from the
+  // The map, Explore, Me and (wide) an Event pop-up share ONE stage (founder's design, 2026-11-26): Explore is pulled in over the live map from the
   // right and Me from the left, so the map stays mounted underneath (same element type in the same place for all three, so
   // React keeps it). Under either screen the map is shown as one small stretched snapshot (ConnectExplore.MapSnapshot), the
   // cheap blur. On the map, a pill on each edge pulls its screen in (a swipe or flick, a tap or Enter); the left one is for
@@ -319,7 +319,7 @@
       React.createElement('div', { 'data-mv2': 'me-veil', 'aria-hidden': 'true' }),
       placed(wide, React.createElement(window.ConnectMe.Page)));
   }
-  function MapStage({ over, wide }) {
+  function MapStage({ over, wide, eventId }) {
     const app = window.useApp();
     const X = window.ConnectExplore;
     // Focus comes back where the screen came from (INNOV-01, 2026-11-28). The edge handle that opened Explore or Me is not
@@ -330,7 +330,8 @@
     useEffect(() => {
       const gone = was.current;
       was.current = over;
-      if (!gone || over) return undefined;
+      // the Event pop-up puts focus back itself, to the card that opened it
+      if (!gone || over || gone === 'event') return undefined;
       const frame = window.requestAnimationFrame(() => {
         const at = document.activeElement;
         if (at && at !== document.body && at.isConnected) return;
@@ -346,6 +347,7 @@
         React.createElement(window.HomePage, { under: !!over }),
         over ? React.createElement(X.MapSnapshot) : null),
       over === 'explore' ? React.createElement(X.Page)
+        : over === 'event' ? React.createElement(window.ListingPages.EventPopup, { id: eventId })
         : over === 'me' ? React.createElement(MeOver, { wide })
           : React.createElement(React.Fragment, null,
             wide ? null : React.createElement(X.EdgeHandle, { side: 'left', onOpen: () => app.go('profile', {}) }),
@@ -369,8 +371,11 @@
       case 'intake-upgrade': return React.createElement(window.IntakeUpgradePage);
       case 'apply': return React.createElement(window.ApplyPage);
       case 'onboarding': return React.createElement(window.OnboardingPage);
-      case 'event': return React.createElement(window.EventProfilePage, { id: nav.params.id });
-      case 'place': return React.createElement(window.PlaceProfilePage, { id: nav.params.id });
+      // An Event is a block pop-up over the blurred map on a wide window, and a screen of its own on a phone (founder spec, 2026-12-17).
+      case 'event': return wide
+        ? React.createElement(MapStage, { over: 'event', wide, eventId: nav.params.id })
+        : React.createElement(window.ListingPages.EventPage, { id: nav.params.id });
+      case 'place': return React.createElement(window.ListingPages.PlacePage, { id: nav.params.id });
       case 'profile':
         if (nav.params.handle) return React.createElement(window.CitizenProfilePage, { handle: nav.params.handle });
         if (nav.params.id || nav.params.slug) return React.createElement(window.ContributorProfilePage, { id: nav.params.id });
@@ -492,7 +497,12 @@
       if (id === 'do') { setDoor((v) => !v); return; }
       setDoor(false);
       if (id === 'map') { app.go('home', {}); return; }
-      if (id === 'explore') { app.go('explore'); return; }
+      if (id === 'explore') {
+        try { sessionStorage.setItem('cc_explore_raise', '1'); } catch (e) { /* private mode */ }
+        app.go('home', {});
+        window.dispatchEvent(new Event('cc-explore-raise'));
+        return;
+      }
       if (id === 'me') app.go('profile', {});
     };
     return React.createElement(React.Fragment, null,
