@@ -267,6 +267,10 @@
       "verdict": "citizens-only",
       "reason": "Connect: volunteer_applications also takes team applications (Apply to join a Contributor's team) and its writes are tightened (pending-only inserts, withdraw-only for the applicant, reviewer-only status changes). No engine twin yet."
     },
+    "218_connect_default_prefs.sql": {
+      "verdict": "citizens-only",
+      "reason": "Connect: event Connect default (ask/notify/calendar/reminder) on profiles.notification_prefs via update_notification_prefs allow-list. No engine twin."
+    },
     "219_contributor_posts_moments.sql": {
       "verdict": "citizens-only",
       "reason": "Connect: news_post_media, moments.news_post_id, private moment_views, profile-media bucket, moments.image_url prefix check (D19 superseded 2026-12-17). No engine twin yet."
