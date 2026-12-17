@@ -105,19 +105,20 @@ describe("category groups (one muted colour per group, founder 2026-10-26)", () 
   });
 });
 
-describe("Where to… is an activity language: one config of verb tiles mapped onto existing categories", () => {
+describe("Where to… is an activity language: one config of tiles mapped onto existing categories", () => {
   const MAP: Record<string, string[]> = {
     coffee: ["hospitality-cafes"],
-    worship: ["church-services", "churches-ministries"],
+    church: ["churches-ministries"],
+    worship: ["church-services", "conferences-summits"],
     pray: ["worship-prayer"],
-    gather: ["social-gatherings", "conferences-summits"],
+    market: ["markets-expos"],
+    social: ["social-gatherings", "media-broadcasting"],
     run: ["sport-recreation", "recreation-sport"],
     learn: ["education-equipping", "education-training"],
     serve: ["outreach-missions", "community-upliftment"],
     heal: ["care-recovery", "health-wellness", "safe-spaces", "retreat-healing", "clinic", "rehab-development"],
     create: ["arts-culture", "arts-creative"],
-    shop: ["retail-shopping", "christian-businesses", "markets-expos"],
-    listen: ["media-broadcasting"],
+    shop: ["retail-shopping", "christian-businesses"],
     ideas: [],
   };
   const AUDIENCE = ["marriage-family", "mens-community", "womens-community", "youth-students", "kids", "members-only"];
@@ -127,7 +128,7 @@ describe("Where to… is an activity language: one config of verb tiles mapped o
     return d.FILTER_CATEGORIES.map((c) => c.id);
   };
 
-  it("has the twelve tiles in the strip's order, each mapped to existing category slugs", () => {
+  it("has the thirteen tiles in the strip's order, each mapped to existing category slugs", () => {
     expect(X.TILES.map((t) => t.id)).toEqual(Object.keys(MAP));
     const known = new Set(allSlugs());
     for (const t of X.TILES) {
@@ -150,13 +151,23 @@ describe("Where to… is an activity language: one config of verb tiles mapped o
     const tiled = new Set(X.TILES.flatMap((t) => t.categories));
     for (const c of AUDIENCE) expect(tiled.has(c), c).toBe(false);
     for (const word of Object.values(tiles())) expect(word).not.toMatch(/kids?|famil|\bmen\b|women|members?|youth|students?|contributors?/i);
-    for (const id of X.TILES.map((t) => t.id)) expect(["kids", "family", "men", "women", "members", "contributors", "church", "market", "social", "care", "relax", "media"]).not.toContain(id);
+    for (const id of X.TILES.map((t) => t.id)) expect(["kids", "family", "men", "women", "members", "contributors", "care", "relax", "media", "listen", "gather"]).not.toContain(id);
   });
 
   it("covers every live category: on a tile, or an audience word that keeps only its Explore filter", () => {
     const tiled = new Set(X.TILES.flatMap((t) => t.categories));
     for (const slug of allSlugs()) expect(tiled.has(slug) || AUDIENCE.includes(slug), slug).toBe(true);
     for (const slug of Object.keys(X.GROUP_OF)) expect(tiled.has(slug) || AUDIENCE.includes(slug), slug).toBe(true);
+  });
+
+  it("folds what Listen searched for into Social: there is no Listen tile, and radio and broadcasts are Social", () => {
+    expect(X.TILES.map((t) => t.id)).not.toContain("listen");
+    expect(tiles()).not.toHaveProperty("listen");
+    const radio = mk("radio", 1, { type: "place", category: "media-broadcasting" });
+    expect(X.tileMatches("social", radio)).toBe(true);
+    expect(X.tileFor(radio)!.id).toBe("social");
+    const market = mk("mkt", 1, { type: "event", category: "markets-expos" });
+    expect(X.tileFor(market)!.id).toBe("market");
   });
 
   it("matches a listing by its category, and never an audience listing, a Contributor kind word or an unknown id", () => {
@@ -179,7 +190,7 @@ describe("Where to… is an activity language: one config of verb tiles mapped o
     expect(X.tileOf("nope")).toBeNull();
   });
 
-  it("reads each label from the strings file: one short verb per tile, and 'Where to <verb>' stays a short line", () => {
+  it("reads each label from the strings file: one short word per tile", () => {
     expect(Object.keys(tiles())).toEqual(Object.keys(MAP));
     for (const t of X.TILES) {
       expect(t.word, t.id).toBe(tiles()[t.id]);
@@ -1026,18 +1037,18 @@ describe("Where to… and the category carousels draw only what the pool holds (
     const api = X as unknown as { tileCounts: (pool: Marker[]) => Record<string, number> };
     const c = api.tileCounts(markers);
     expect(c.coffee).toBe(1);
-    expect(c.worship).toBe(1);
+    expect(c.church).toBe(1);
     expect(c.heal).toBe(1);
     expect(c.pray).toBe(0);
-    expect(c.listen).toBe(0);
+    expect(c.social).toBe(0);
     expect(Object.values(c).reduce((a, b) => a + b, 0)).toBe(3);
   });
 
   it("shows only the Where to… tiles that hold something, and none of the empty ones", () => {
     render(React.createElement(Harness));
     fireEvent.click(screen.getByRole("button", { name: P().open }));
-    for (const word of ["Coffee", "Worship", "Heal"]) expect(screen.getByRole("button", { name: word })).toBeTruthy();
-    for (const word of ["Pray", "Gather", "Shop", "Listen", "Dream"]) expect(screen.queryByRole("button", { name: word })).toBeNull();
+    for (const word of ["Coffee", "Church", "Heal"]) expect(screen.getByRole("button", { name: word })).toBeTruthy();
+    for (const word of ["Pray", "Social", "Market", "Shop", "Dream"]) expect(screen.queryByRole("button", { name: word })).toBeNull();
     expect(document.querySelector("[data-skeleton]")).toBeNull();
   });
 
@@ -1058,7 +1069,7 @@ describe("Where to… and the category carousels draw only what the pool holds (
     fireEvent.click(screen.getByRole("button", { name: P().open }));
     const group = screen.getByRole("group", { name: P().where });
     const tiles = [...group.querySelectorAll("button[data-tile]")] as HTMLElement[];
-    expect(tiles.map((t) => t.getAttribute("data-tile"))).toEqual(["coffee", "worship", "heal"]);
+    expect(tiles.map((t) => t.getAttribute("data-tile"))).toEqual(["coffee", "church", "heal"]);
     for (const t of tiles) {
       expect(t.textContent).toMatch(/^[A-Z][a-z]+$/);
       expect(t.querySelector("svg")).toBeTruthy();
@@ -1090,7 +1101,7 @@ describe("Where to… and the category carousels draw only what the pool holds (
     open();
     const order = [...document.querySelectorAll("section[data-mv2='xsec']")].map((e) => e.getAttribute("data-sec"));
     expect(order[0]).toBe("around");
-    expect(order.filter((id) => id!.startsWith("cat-"))).toEqual(["cat-coffee", "cat-worship", "cat-heal"]);
+    expect(order.filter((id) => id!.startsWith("cat-"))).toEqual(["cat-coffee", "cat-church", "cat-heal"]);
     expect(order).not.toContain("cat-men");
     expect(order.filter((id) => id!.startsWith("cat-")).length).toBe(3);
     const coffee = document.querySelector("[data-sec='cat-coffee']")!;
@@ -1103,9 +1114,9 @@ describe("Where to… and the category carousels draw only what the pool holds (
     const onOpen = vi.fn();
     render(React.createElement(Harness, { onOpen }));
     open();
-    fireEvent.click(document.querySelector("[data-sec='cat-worship'] [data-mv2='xsec-go']")!);
+    fireEvent.click(document.querySelector("[data-sec='cat-church'] [data-mv2='xsec-go']")!);
     expect(mode()).toBe("focus");
-    expect(screen.getByRole("tab", { name: "Worship" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tab", { name: "Church" }).getAttribute("aria-selected")).toBe("true");
     expect(screen.queryByRole("tab", { name: "Pray" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: P().closeRow }));
     expect(mode()).toBe("strip");

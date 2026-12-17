@@ -17,7 +17,7 @@ async function openShop(page: Page) {
   await mockMapNetwork(page, makeSeed({ contributors: 10, places: 40, events: 20, now: FIXED_NOW, spread: 0.02, seed: 23 }) as unknown as Seed);
   await openMap(page, "/", 5);
   await page.locator("[data-mv2='explore-nudge']").click();
-  await page.getByRole("button", { name: "Worship", exact: true }).click();
+  await page.getByRole("button", { name: "Church", exact: true }).click();
   await expect(panel(page)).toHaveAttribute("data-mode", "focus");
   await page.waitForTimeout(600);
 }

@@ -195,23 +195,26 @@
 
   // "Where to…" (Stephen, 2026-12-17): an activity language, "Where to coffee", "Where to pray". THE one config for the strip, the
   // pull-up's category carousels (row id 'cat-' + tile id), the chip, the map's pin glyphs and Explore's "Things to do".
-  // A tile is an activity (a verb), mapped onto the existing category slugs; its label is MapV2Strings.explore.tiles[id].
+  // A tile is something a person does or goes to, mapped onto existing category slugs; its label is MapV2Strings.explore.tiles[id].
+  // The founder brought Church, Market and Social back (2026-12-17) and folded Listen into Social.
   // The order is the strip's order. A tile with nothing in the loaded pool is not drawn (and has no carousel).
   // Audience and identity words are never activities, so they never get a tile (NO_TILE): their listings stay in the app
   // and in Explore's category filters. Contributors get no tile either: a Contributor is a who, not a thing to do.
   const TILES = [
     { id: 'coffee', icon: 'Coffee', categories: ['hospitality-cafes'] },
-    { id: 'worship', icon: 'Church', categories: ['church-services', 'churches-ministries'] },
+    { id: 'church', icon: 'Church', categories: ['churches-ministries'] },
+    { id: 'worship', icon: 'Music', categories: ['church-services', 'conferences-summits'] },
     { id: 'pray', icon: 'HeartHandshake', categories: ['worship-prayer'] },
-    { id: 'gather', icon: 'Users', categories: ['social-gatherings', 'conferences-summits'] },
+    { id: 'market', icon: 'Store', categories: ['markets-expos'] },
+    // Social: gatherings, plus what used to be Listen (radio, broadcasts, listening sessions and music are social things)
+    { id: 'social', icon: 'Users', categories: ['social-gatherings', 'media-broadcasting'] },
     { id: 'run', icon: 'Footprints', categories: ['sport-recreation', 'recreation-sport'] },
     { id: 'learn', icon: 'BookOpen', categories: ['education-equipping', 'education-training'] },
     { id: 'serve', icon: 'HandHelping', categories: ['outreach-missions', 'community-upliftment'] },
     // Heal: receiving restoration (care, counselling, recovery, rest). Ways to give care stay under Serve.
     { id: 'heal', icon: 'HeartPulse', categories: ['care-recovery', 'health-wellness', 'safe-spaces', 'retreat-healing', 'clinic', 'rehab-development'] },
     { id: 'create', icon: 'Palette', categories: ['arts-culture', 'arts-creative'] },
-    { id: 'shop', icon: 'ShoppingBag', categories: ['retail-shopping', 'christian-businesses', 'markets-expos'] },
-    { id: 'listen', icon: 'Radio', categories: ['media-broadcasting'] },
+    { id: 'shop', icon: 'ShoppingBag', categories: ['retail-shopping', 'christian-businesses'] },
     { id: 'ideas', icon: 'Lightbulb', categories: [], ideas: true },
   ];
   /** Categories that name WHO a listing is for, not something to do: no Where to… tile (they keep their Explore filters). */

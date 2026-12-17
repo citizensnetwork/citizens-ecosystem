@@ -323,10 +323,10 @@
       backToListings: 'Back',
       categoriesLabel: 'Categories',
       // Where to…: an activity language (Stephen, 2026-12-17). One verb per tile, read as "Where to coffee", "Where to heal".
-      // Keep each to one short word that is something a person DOES; never who a listing is for (kids, men, members...).
+      // One short word each: something a person does or goes to; never who a listing is for (kids, men, members...).
       tiles: {
-        coffee: 'Coffee', worship: 'Worship', pray: 'Pray', gather: 'Gather', run: 'Run', learn: 'Learn',
-        serve: 'Serve', heal: 'Heal', create: 'Create', shop: 'Shop', listen: 'Listen', ideas: 'Dream',
+        coffee: 'Coffee', church: 'Church', worship: 'Worship', pray: 'Pray', market: 'Market', social: 'Social', run: 'Run',
+        learn: 'Learn', serve: 'Serve', heal: 'Heal', create: 'Create', shop: 'Shop', ideas: 'Dream',
       },
       lower: 'Show more map',
       raise: 'Raise panel',
