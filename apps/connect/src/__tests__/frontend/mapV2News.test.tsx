@@ -266,7 +266,7 @@ describe("where the reader is wired", () => {
     expect(build.indexOf("'map-v2-news.jsx'")).toBeLessThan(build.indexOf("'map-v2-sheet.jsx'"));
     expect(html).toContain("app/map-v2-news.jsx?v=20261217h");
     expect(html).toContain("app/profiles.jsx?v=20261217c");
-    expect(html).toContain("app/contributor-profile.jsx?v=20261217j");
+    expect(html).toContain("app/contributor-profile.jsx?v=20261217k");
     expect(html).toContain("app/map-v2-strings.jsx?v=20261217l");
   });
 
