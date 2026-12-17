@@ -274,6 +274,10 @@
     "219_contributor_posts_moments.sql": {
       "verdict": "citizens-only",
       "reason": "Connect: news_post_media, moments.news_post_id, private moment_views, profile-media bucket, moments.image_url prefix check (D19 superseded 2026-12-17). No engine twin yet."
+    },
+    "220_moment_about_listing.sql": {
+      "verdict": "citizens-only",
+      "reason": "Connect: moments.about_place_id / about_event_id narrow unread ring to that listing pin (Moments PR6). No engine twin yet."
     }
   }
 }

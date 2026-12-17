@@ -362,6 +362,8 @@
       coHostIds: Array.isArray(r.co_host_ids) ? r.co_host_ids.filter((x) => typeof x === 'string') : [],
       isLive: !!(validDt && validEnd && validDt <= now && now <= validEnd),
       isBusy: false, connectCount: 0, considerCount: 0,
+      // Unread Moment narrowed to this Event (mig 220); default false until refreshLive.
+      hasMoment: false,
       volunteeringEnabled: !!r.volunteer_openings,
       // Where it happens, what it is for, what to bring (migration 212; empty until it is applied)
       ...window.EventExtras.fromRow(r),
@@ -525,6 +527,8 @@
       volunteeringEnabled: !!r.volunteer_openings,
       followerCount: 0,
       verified: !!r.verified,
+      // Unread Moment narrowed to this Place (mig 220); default false until refreshLive.
+      hasMoment: false,
       // No event↔place FK exists (events carry free-text location + created_by,
       // not a place_id), so we cannot honestly list "events at this place" yet.
       associatedEventIds: [],
@@ -2006,11 +2010,15 @@
           if (form.asMoment && window.CCMoments) {
             const momentBody = (form.title || form.body || '').slice(0, 280);
             const momentImage = (media[0] && media[0].url) || null;
+            const aboutPlace = form.aboutPlaceId && typeof form.aboutPlaceId === 'string' ? form.aboutPlaceId : null;
+            const aboutEvent = !aboutPlace && form.aboutEventId && typeof form.aboutEventId === 'string' ? form.aboutEventId : null;
             const { data: momentRow, error: momentErr } = await window.CC_SUPABASE.from('moments').insert({
               contributor_id: authorId,
               body: momentBody || 'Update',
               image_url: momentImage,
               news_post_id: data.id,
+              about_place_id: aboutPlace,
+              about_event_id: aboutEvent,
             }).select('id').single();
             if (momentErr) {
               // Cap or RLS: post still stands; tell the author.
@@ -3117,8 +3125,9 @@
       return () => { active = false; };
     }, []);
 
-    // Unread Moment rings on Contributor avatars (D19 superseded 2026-12-17 / mig 219).
+    // Unread Moment rings (D19 superseded 2026-12-17 / mig 219–220).
     // Live ids from /api/v1/moments/live; seen = moment_views (signed-in) ∪ localStorage (guest).
+    // Default ring on Contributor avatar; about_place_id / about_event_id narrows to that pin.
     useEffect(() => {
       const M = window.CCMoments;
       if (!M || !M.refreshLive) return undefined;
@@ -3129,6 +3138,16 @@
           const next = M.hasUnread(c.id);
           return c.hasMoment === next ? c : Object.assign({}, c, { hasMoment: next });
         }));
+        if (M.hasUnreadListing) {
+          setPlaces((prev) => prev.map((p) => {
+            const next = M.hasUnreadListing(p.id);
+            return p.hasMoment === next ? p : Object.assign({}, p, { hasMoment: next });
+          }));
+          setEvents((prev) => prev.map((e) => {
+            const next = M.hasUnreadListing(e.id);
+            return e.hasMoment === next ? e : Object.assign({}, e, { hasMoment: next });
+          }));
+        }
       };
       const run = () => {
         const viewerId = realUser && realUser.id;

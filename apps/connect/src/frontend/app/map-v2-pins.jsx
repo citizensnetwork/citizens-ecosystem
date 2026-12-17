@@ -250,6 +250,15 @@
       root.appendChild(dot);
     }
 
+    // Unread Moment narrowed to this listing (mig 220): quiet gold outline on the pin, no pulse.
+    if (m.hasMoment === true && (m.type === 'place' || m.type === 'event')) {
+      root.setAttribute('data-moment-unread', '');
+      const ring = document.createElement('span');
+      ring.setAttribute('data-mv2', 'pin-moment-ring');
+      ring.setAttribute('aria-hidden', 'true');
+      root.appendChild(ring);
+    }
+
     if (m.broadcast && m.broadcast.message) {
       const b = document.createElement('div');
       b.setAttribute('data-mv2', 'bubble');

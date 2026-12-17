@@ -14,11 +14,12 @@
   /**
    * props:
    *   initial   optional { title, body, date, asMoment }
-   *   onSave(form, done)  form: { title, body, date, photos:[{file,alt,preview}], asMoment }
+   *   listings  optional { places:[{id,name}], events:[{id,title}] } for Moment "about" (mig 220)
+   *   onSave(form, done)  form: { title, body, date, photos:[{file,alt,preview}], asMoment, aboutPlaceId?, aboutEventId? }
    *   onCancel()
    *   editing   when true, hides the Moment toggle (Moments are immutable / insert-only)
    */
-  function Form({ initial, onSave, onCancel, editing }) {
+  function Form({ initial, listings, onSave, onCancel, editing }) {
     const { Field, Input, Textarea, Button, Toggle } = window.UI;
     const Icon = window.Icon;
     const [f, setF] = useState({
@@ -26,6 +27,7 @@
       body: (initial && initial.body) || '',
       date: (initial && initial.date) || new Date().toISOString().slice(0, 10),
       asMoment: false,
+      aboutKey: '', // '' | 'place:<id>' | 'event:<id>'
     });
     const [photos, setPhotos] = useState([]); // { id, file, alt, preview }
     const [saving, setSaving] = useState(false);
@@ -33,6 +35,9 @@
     const fileRef = useRef(null);
     const up = (k, v) => setF((s) => ({ ...s, [k]: v }));
     const canSave = f.title.trim() && f.body.trim() && !saving;
+    const placeOpts = (listings && Array.isArray(listings.places) ? listings.places : []).filter((p) => p && p.id);
+    const eventOpts = (listings && Array.isArray(listings.events) ? listings.events : []).filter((e) => e && e.id);
+    const hasAboutOpts = placeOpts.length > 0 || eventOpts.length > 0;
 
     const addFiles = (list) => {
       const incoming = Array.from(list || []).filter((file) => ACCEPT.split(',').indexOf(file.type) !== -1);
@@ -71,12 +76,20 @@
       if (photos.length && missingAlt) { setErr('Add a short description for each photo.'); return; }
       setSaving(true);
       setErr('');
+      let aboutPlaceId = null;
+      let aboutEventId = null;
+      if (!editing && f.asMoment && f.aboutKey) {
+        if (f.aboutKey.indexOf('place:') === 0) aboutPlaceId = f.aboutKey.slice(6) || null;
+        else if (f.aboutKey.indexOf('event:') === 0) aboutEventId = f.aboutKey.slice(6) || null;
+      }
       onSave({
         title: f.title.trim(),
         body: f.body.trim(),
         date: f.date,
         photos: photos.map((p) => ({ file: p.file, alt: String(p.alt || '').trim(), preview: p.preview })),
         asMoment: !editing && !!f.asMoment,
+        aboutPlaceId,
+        aboutEventId,
       }, (ok) => {
         setSaving(false);
         if (!ok) setErr('Could not publish. Please try again.');
@@ -116,10 +129,26 @@
                 h('button', { type: 'button', className: 'text-[10px] font-bold px-2 py-1 rounded-lg border border-border text-red-600', onClick: () => remove(p.id) }, 'Remove'))))))),
       !editing && h(Toggle, {
         checked: !!f.asMoment,
-        onChange: (v) => up('asMoment', v),
+        onChange: (v) => { up('asMoment', v); if (!v) up('aboutKey', ''); },
         label: 'Also show as a Moment today',
-        desc: 'Clears itself after a day. Your avatar shows a quiet unread ring until someone opens it.',
+        desc: 'Clears itself after a day. By default your avatar shows a quiet unread ring; you can narrow it to one place or event.',
       }),
+      !editing && f.asMoment && hasAboutOpts && h(Field, {
+        label: 'About (optional)',
+        hint: 'Narrow the unread ring to one of your places or events on the map.',
+      },
+        h('select', {
+          className: window.UI.inputCls,
+          value: f.aboutKey,
+          'aria-label': 'Moment about place or event',
+          'data-posts-about': '',
+          onChange: (e) => up('aboutKey', e.target.value),
+        },
+          h('option', { value: '' }, 'My avatar (default)'),
+          placeOpts.length ? h('optgroup', { label: 'Places' },
+            placeOpts.map((p) => h('option', { key: 'p-' + p.id, value: 'place:' + p.id }, p.name || 'Place'))) : null,
+          eventOpts.length ? h('optgroup', { label: 'Events' },
+            eventOpts.map((e) => h('option', { key: 'e-' + e.id, value: 'event:' + e.id }, e.title || 'Event'))) : null)),
       err && h('p', { role: 'alert', className: 'text-xs text-red-600 font-semibold flex items-center gap-1' },
         Icon ? h(Icon, { name: 'AlertCircle', size: 12 }) : null, err),
       h('div', { className: 'flex gap-2' },

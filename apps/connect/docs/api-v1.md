@@ -171,13 +171,18 @@ they created; a pending or declined invitation is never exposed.
 
 ## GET /api/v1/moments/live
 
-Ids of live Moments whose author is an **approved, visible Contributor** (citizens' notes are omitted — no ring). Used by the map/Explore client to decide which Contributor avatars show an unread gold ring. No bodies, no view counts.
+Ids of live Moments whose author is an **approved, visible Contributor** (citizens' notes are omitted — no ring). Used by the map/Explore client to decide unread gold rings. No bodies, no view counts. Optional `about_place_id` / `about_event_id` (migration 220) narrow the ring to that listing pin instead of the Contributor avatar.
 
 ```json
 {
   "data": {
     "moments": [
-      { "id": "…", "contributor_id": "…" }
+      {
+        "id": "…",
+        "contributor_id": "…",
+        "about_place_id": null,
+        "about_event_id": null
+      }
     ]
   },
   "meta": { "generated_at": "2026-…" }

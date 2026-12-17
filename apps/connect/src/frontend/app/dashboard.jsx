@@ -286,10 +286,10 @@
   // Distinct from the Broadcast tool above: broadcasts are a 24h map bubble
   // tied to one event/place; news posts are persistent stories/updates on the
   // contributor's own page, dated by the contributor (not just "now").
-  function NewsPostForm({ initial, onSave, onCancel, editing }) {
-    // Migration 219: multi-photo + optional Moment via PostsComposer.
+  function NewsPostForm({ initial, onSave, onCancel, editing, listings }) {
+    // Migration 219/220: multi-photo + optional Moment (+ optional about place/event) via PostsComposer.
     if (window.PostsComposer) {
-      return h(window.PostsComposer.Form, { initial, onSave, onCancel, editing: !!editing });
+      return h(window.PostsComposer.Form, { initial, listings, onSave, onCancel, editing: !!editing });
     }
     const [f, setF] = useState({
       title: (initial && initial.title) || '',
@@ -463,6 +463,10 @@
               ? h(NewsPostForm, {
                   initial: newsEditing,
                   editing: !!newsEditing,
+                  listings: {
+                    places: (ownPlaces || []).map((p) => ({ id: p.id, name: p.name })),
+                    events: (ownEvents || []).filter((e) => e.status !== 'cancelled').map((e) => ({ id: e.id, title: e.title })),
+                  },
                   onCancel: () => { setNewsComposing(false); setNewsEditing(null); },
                   onSave: (form, cb) => {
                     const done = (ok) => { cb(ok); if (ok) { setNewsComposing(false); setNewsEditing(null); if (window.MapV2Sheet && window.MapV2Sheet.forgetDetail && activeContributor.slug) window.MapV2Sheet.forgetDetail(activeContributor.slug); } };
