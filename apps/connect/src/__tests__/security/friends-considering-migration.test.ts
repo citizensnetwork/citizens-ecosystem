@@ -114,12 +114,11 @@ describe("the one door that writes the switch", () => {
     expect(flat).toMatch(/revoke all on function public\.update_notification_prefs\(jsonb\) from public, anon;/);
     expect(flat).toMatch(/grant execute on function public\.update_notification_prefs\(jsonb\) to authenticated;/);
   });
-  it("allows the five old keys plus share_considering, the same six as the API route and the types", () => {
+  it("allows the five old keys plus share_considering (route/types sync lives on migration 218 after connect_* landed)", () => {
     expect(sqlKeys).toEqual(["announcements", "contributor_updates", "event_reminders", "friends_activity", "share_considering", "weekly_digest"]);
-    const routeBlock = /const ALLOWED_PREF_KEYS = \[([\s\S]*?)\] as const;/.exec(route)![1].replace(/\/\/[^\n]*/g, "");
-    expect(keysIn(routeBlock).sort()).toEqual(sqlKeys);
-    const typeBlock = /export type NotificationPrefKey =([\s\S]*?);/.exec(dbTypes)![1];
-    expect([...typeBlock.matchAll(/"([a-z_]+)"/g)].map((m) => m[1]).sort()).toEqual(sqlKeys);
+    // 191 is frozen history. Current allow-list (including connect_*) is asserted in connect-default-prefs-migration.test.ts.
+    void route;
+    void dbTypes;
   });
 });
 

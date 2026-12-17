@@ -3343,7 +3343,12 @@
     }, [realUser, toast]);
 
     const saveNotificationPref = useCallback((key, value) => {
-      setMyProfileMeta((prev) => prev ? { ...prev, notificationPrefs: { ...(prev.notificationPrefs || {}), [key]: value } } : prev);
+      let previous;
+      setMyProfileMeta((prev) => {
+        if (!prev) return prev;
+        previous = (prev.notificationPrefs || {})[key];
+        return { ...prev, notificationPrefs: { ...(prev.notificationPrefs || {}), [key]: value } };
+      });
       if (!realUser) return;
       (async () => {
         try {
@@ -3353,7 +3358,13 @@
           });
           if (!res.ok) throw new Error('prefs ' + res.status);
         } catch (e) {
-          setMyProfileMeta((prev) => prev ? { ...prev, notificationPrefs: { ...(prev.notificationPrefs || {}), [key]: !value } } : prev);
+          setMyProfileMeta((prev) => {
+            if (!prev) return prev;
+            const next = { ...(prev.notificationPrefs || {}) };
+            if (previous === undefined) delete next[key];
+            else next[key] = previous;
+            return { ...prev, notificationPrefs: next };
+          });
           toast('Could not save that preference.', 'red');
         }
       })();

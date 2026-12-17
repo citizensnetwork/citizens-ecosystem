@@ -23,8 +23,16 @@ type Api = {
     labels: Record<string, string>,
   ) => Choice[];
   contactMode: (c: Choice[]) => string;
-  readPrefs: () => { ask: boolean; notify: boolean; calendar: boolean; reminder: string };
-  writePrefs: (p: Record<string, unknown>) => unknown;
+  readPrefs: (accountNp?: Record<string, unknown> | null) => {
+    ask: boolean;
+    notify: boolean;
+    calendar: boolean;
+    reminder: string;
+  };
+  prefsFromAccount: (
+    np: Record<string, unknown> | null | undefined,
+  ) => { ask: boolean; notify: boolean; calendar: boolean; reminder: string } | null;
+  writePrefs: (p: Record<string, unknown>, app?: Record<string, unknown>) => unknown;
   buildIcs: (ev: Record<string, unknown>, opts?: Record<string, unknown>, now?: number) => string;
   ConnectDialog: React.ComponentType<{
     ev: Record<string, unknown>;
@@ -79,7 +87,7 @@ describe('contact choices', () => {
   });
 });
 
-describe('the device default for Connect', () => {
+describe('the Connect default (device + account)', () => {
   it('asks each time until told otherwise, and ignores bad stored values', () => {
     expect(C.readPrefs()).toEqual({ ask: true, notify: true, calendar: false, reminder: '1h' });
     C.writePrefs({ ask: false, calendar: true, reminder: '1d' });
@@ -91,6 +99,44 @@ describe('the device default for Connect', () => {
     expect(C.readPrefs().reminder).toBe('1h');
     window.localStorage.setItem('cc_connect_pref_v1', '{not json');
     expect(C.readPrefs().ask).toBe(true);
+  });
+
+  it('prefers account connect_* over localStorage when present', () => {
+    C.writePrefs({ ask: true, calendar: false, reminder: '1h' });
+    const fromAccount = C.prefsFromAccount({
+      connect_ask: false,
+      connect_notify: false,
+      connect_calendar: true,
+      connect_reminder: '15m',
+    });
+    expect(fromAccount).toEqual({ ask: false, notify: false, calendar: true, reminder: '15m' });
+    expect(C.readPrefs({ connect_ask: false, connect_reminder: '1d' })).toEqual({
+      ask: false,
+      notify: true,
+      calendar: false,
+      reminder: '1d',
+    });
+    expect(C.prefsFromAccount({})).toBeNull();
+    expect(C.prefsFromAccount(null)).toBeNull();
+  });
+
+  it('writes connect_* through saveNotificationPref when signed in', () => {
+    const saved: Array<[string, unknown]> = [];
+    const app = {
+      realUser: { id: 'u1' },
+      myProfileMeta: { notificationPrefs: {} },
+      saveNotificationPref: (k: string, v: unknown) => {
+        saved.push([k, v]);
+      },
+    };
+    C.writePrefs({ ask: false, notify: true, calendar: true, reminder: '1d' }, app);
+    expect(saved).toEqual([
+      ['connect_ask', false],
+      ['connect_notify', true],
+      ['connect_calendar', true],
+      ['connect_reminder', '1d'],
+    ]);
+    expect(JSON.parse(window.localStorage.getItem('cc_connect_pref_v1') || '{}').ask).toBe(false);
   });
 });
 
