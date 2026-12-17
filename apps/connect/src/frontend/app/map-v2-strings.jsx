@@ -247,6 +247,26 @@
         hint: 'Everything they have shared is on their full profile.',
       },
       // Issue #216: the centred reader a news card opens. The post itself is data.
+      // Reactions and comments on a news post and on an event's bring list (migration 214).
+      engage: {
+        reactions: 'Reactions',
+        emoji: { '🙏': 'Pray', '❤️': 'Love', '🎉': 'Celebrate', '🙌': 'Praise', '🔥': 'Fire' },
+        reactLabel: (name, count) => name + (count > 0 ? ', ' + count : ''),
+        signInToReact: 'Sign in to react.',
+        signInToComment: 'Sign in to comment.',
+        comments: 'Comments',
+        commentCount: (n) => (n === 1 ? '1 comment' : n + ' comments'),
+        none: 'No comments yet.',
+        compose: 'Add a comment',
+        post: 'Post',
+        posting: 'Posting',
+        left: (n) => n + ' left',
+        remove: 'Delete',
+        removeLabel: (name) => 'Delete the comment by ' + name,
+        loadError: 'We could not load comments.',
+        saveError: 'We could not save that. Try again.',
+        slowDown: 'Too many comments. Try again later.',
+      },
       news: {
         readMore: 'Read more',
         close: 'Close news post',
