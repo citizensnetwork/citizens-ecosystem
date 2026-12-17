@@ -162,6 +162,18 @@
       },
       // The full Place and Event pages and the Explore pull-up's shared parts (founder spec, 2026-12-17).
       lp: {
+        // The About sections of a Contributor page and a Place page (migration 216).
+        about: {
+          title: 'About',
+          kinds: { history: 'History', beliefs: 'Beliefs', involved: 'How to get involved', vision: 'Vision', schedules: 'Schedules' },
+          hints: {
+            history: 'How it began, and the story so far.',
+            beliefs: 'What you hold to, in your own words.',
+            involved: 'How someone can join in or serve.',
+            vision: 'Where you believe you are being led.',
+            schedules: 'Regular times, for example Sun 9:00.',
+          },
+        },
         back: 'Back',
         close: 'Close',
         by: 'by',

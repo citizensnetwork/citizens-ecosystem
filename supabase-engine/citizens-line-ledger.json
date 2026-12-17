@@ -258,6 +258,10 @@
     "215_citizens_builder_contributor.sql": {
       "verdict": "citizens-only",
       "reason": "Connect data fix: one no-login Citizens Builder Contributor owns the seeded places and events that an admin account owned (founder 2026-12-17). Data only, no schema; ships its logo and cover as Connect assets. No engine twin."
+    },
+    "216_listing_about.sql": {
+      "verdict": "citizens-only",
+      "reason": "Connect: listing_about, the optional History, Beliefs, Involved, Vision and Schedules sections of a Contributor page and each Place page. No engine twin yet."
     }
   }
 }

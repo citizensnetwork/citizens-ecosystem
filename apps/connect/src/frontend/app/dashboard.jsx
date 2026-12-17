@@ -474,6 +474,7 @@
               slug: activeContributor.slug, auto,
               onChanged: () => { if (window.MapV2Sheet && window.MapV2Sheet.forgetDetail) window.MapV2Sheet.forgetDetail(activeContributor.slug); },
             }),
+            window.AboutSections && h(window.AboutSections.Card, { key: 'about', contributorId: activeContributorId, places: app.ownPlaces, canEdit }),
             listingRole !== 'viewer' && h(window.AutomaticUpdatesCard, { auto })),
 
           isOwnerUi && tab === 'messages' && (window.InboxTab
