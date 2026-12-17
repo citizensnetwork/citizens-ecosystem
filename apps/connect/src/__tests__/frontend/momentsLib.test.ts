@@ -254,7 +254,7 @@ describe("seen state (unread avatar ring, mig 219)", () => {
         { id: "m-a", contributor_id: "c1" },
         { id: "m-b", contributor_id: "c2" },
       ] } }),
-    })) as typeof fetch;
+    })) as unknown as typeof fetch;
     try {
       await M.refreshLive({ baseUrl: "" });
       expect(M.hasUnread("c1")).toBe(true);
