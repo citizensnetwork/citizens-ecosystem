@@ -14,7 +14,7 @@ import { render, screen, fireEvent, cleanup, act } from "@testing-library/react"
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-type Marker = { id: string; type: string; title: string; category?: string; lat?: number; lng?: number; kind?: string; ownerName?: string };
+type Marker = { id: string; type: string; title: string; category?: string; volunteering?: boolean; lat?: number; lng?: number; kind?: string; ownerName?: string };
 type Ranked = { m: Marker; meters: number };
 type ExploreApi = {
   ROW_CAP: number;
@@ -22,8 +22,9 @@ type ExploreApi = {
   GROUP_OF: Record<string, string>;
   PILLS: { id: string; group?: boolean; icon?: string }[];
   groupOf: (m: unknown) => string;
-  TILES: { id: string; icon: string; word: string; categories: string[]; ideas?: boolean }[];
+  TILES: { id: string; icon: string; word: string; categories: string[]; ideas?: boolean; volunteerPlaces?: boolean }[];
   NO_TILE: string[];
+  NO_TILE_FOR_NOW: string[];
   tileOf: (id: string | null) => { id: string; word: string; categories: string[] } | null;
   tileMatches: (id: string, m: unknown) => boolean;
   tileFor: (m: unknown) => { id: string } | null;
@@ -109,26 +110,28 @@ describe("Where to… is an activity language: one config of tiles mapped onto e
   const MAP: Record<string, string[]> = {
     coffee: ["hospitality-cafes"],
     church: ["churches-ministries"],
-    worship: ["church-services", "conferences-summits"],
+    worship: ["church-services"],
     pray: ["worship-prayer"],
+    gather: ["conferences-summits"],
     market: ["markets-expos"],
     social: ["social-gatherings", "media-broadcasting"],
+    bond: ["marriage-family"],
     run: ["sport-recreation", "recreation-sport"],
     learn: ["education-equipping", "education-training"],
-    serve: ["outreach-missions", "community-upliftment"],
+    serve: [],
     heal: ["care-recovery", "health-wellness", "safe-spaces", "retreat-healing", "clinic", "rehab-development"],
     create: ["arts-culture", "arts-creative"],
     shop: ["retail-shopping", "christian-businesses"],
     ideas: [],
   };
-  const AUDIENCE = ["marriage-family", "mens-community", "womens-community", "youth-students", "kids", "members-only"];
+  const AUDIENCE = ["mens-community", "womens-community", "youth-students", "kids", "members-only"];
   const tiles = () => S.explore.tiles as Record<string, string>;
   const allSlugs = () => {
     const d = (window as unknown as { DATA: { FILTER_CATEGORIES: { id: string }[] } }).DATA;
     return d.FILTER_CATEGORIES.map((c) => c.id);
   };
 
-  it("has the thirteen tiles in the strip's order, each mapped to existing category slugs", () => {
+  it("has the fifteen tiles in the strip's order, each mapped to existing category slugs", () => {
     expect(X.TILES.map((t) => t.id)).toEqual(Object.keys(MAP));
     const known = new Set(allSlugs());
     for (const t of X.TILES) {
@@ -151,13 +154,40 @@ describe("Where to… is an activity language: one config of tiles mapped onto e
     const tiled = new Set(X.TILES.flatMap((t) => t.categories));
     for (const c of AUDIENCE) expect(tiled.has(c), c).toBe(false);
     for (const word of Object.values(tiles())) expect(word).not.toMatch(/kids?|famil|\bmen\b|women|members?|youth|students?|contributors?/i);
-    for (const id of X.TILES.map((t) => t.id)) expect(["kids", "family", "men", "women", "members", "contributors", "care", "relax", "media", "listen", "gather"]).not.toContain(id);
+    for (const id of X.TILES.map((t) => t.id)) expect(["kids", "family", "men", "women", "members", "contributors", "care", "relax", "media", "listen", "dream"]).not.toContain(id);
   });
 
-  it("covers every live category: on a tile, or an audience word that keeps only its Explore filter", () => {
+  it("covers every live category: on a tile, an audience word, or one of the two Serve gave up (Explore filters only)", () => {
     const tiled = new Set(X.TILES.flatMap((t) => t.categories));
-    for (const slug of allSlugs()) expect(tiled.has(slug) || AUDIENCE.includes(slug), slug).toBe(true);
-    for (const slug of Object.keys(X.GROUP_OF)) expect(tiled.has(slug) || AUDIENCE.includes(slug), slug).toBe(true);
+    const kept = [...AUDIENCE, ...X.NO_TILE_FOR_NOW];
+    expect(X.NO_TILE_FOR_NOW).toEqual(["outreach-missions", "community-upliftment"]);
+    for (const c of X.NO_TILE_FOR_NOW) expect(tiled.has(c), c).toBe(false);
+    for (const slug of allSlugs()) expect(tiled.has(slug) || kept.includes(slug), slug).toBe(true);
+    for (const slug of Object.keys(X.GROUP_OF)) expect(tiled.has(slug) || kept.includes(slug), slug).toBe(true);
+  });
+
+  it("Serve is places open to volunteers, in any category, and nothing else", () => {
+    const open = mk("o", 1, { type: "place", category: "hospitality-cafes", volunteering: true });
+    const openChurch = mk("oc", 1, { type: "place", category: "outreach-missions", volunteering: true });
+    const closed = mk("c", 1, { type: "place", category: "outreach-missions", volunteering: false });
+    const unset = mk("u", 1, { type: "place", category: "community-upliftment" });
+    const event = mk("e", 1, { type: "event", category: "outreach-missions", volunteering: true });
+    expect(X.TILES.find((t) => t.id === "serve")!.volunteerPlaces).toBe(true);
+    for (const m of [open, openChurch]) expect(X.tileMatches("serve", m), m.id).toBe(true);
+    for (const m of [closed, unset, event]) expect(X.tileMatches("serve", m), m.id).toBe(false);
+    expect(X.tileFor(openChurch)!.id).toBe("serve");
+    expect(X.tileFor(open)!.id).toBe("coffee");
+    expect(X.tileFor(closed)).toBeNull();
+  });
+
+  it("puts Gather on conferences only, Worship on church services only, and family listings on Bond", () => {
+    expect(X.tileOf("gather")!.categories).toEqual(["conferences-summits"]);
+    expect(X.tileOf("worship")!.categories).toEqual(["church-services"]);
+    expect(X.tileFor(mk("conf", 1, { type: "event", category: "conferences-summits" }))!.id).toBe("gather");
+    expect(X.tileFor(mk("svc", 1, { type: "event", category: "church-services" }))!.id).toBe("worship");
+    expect(X.tileFor(mk("fam", 1, { type: "event", category: "marriage-family" }))!.id).toBe("bond");
+    expect(tiles().bond).toBe("Bond");
+    expect(tiles().ideas).toBe("Projects");
   });
 
   it("folds what Listen searched for into Social: there is no Listen tile, and radio and broadcasts are Social", () => {
@@ -1048,7 +1078,7 @@ describe("Where to… and the category carousels draw only what the pool holds (
     render(React.createElement(Harness));
     fireEvent.click(screen.getByRole("button", { name: P().open }));
     for (const word of ["Coffee", "Church", "Heal"]) expect(screen.getByRole("button", { name: word })).toBeTruthy();
-    for (const word of ["Pray", "Social", "Market", "Shop", "Dream"]) expect(screen.queryByRole("button", { name: word })).toBeNull();
+    for (const word of ["Pray", "Social", "Market", "Shop", "Projects", "Gather", "Bond", "Serve"]) expect(screen.queryByRole("button", { name: word })).toBeNull();
     expect(document.querySelector("[data-skeleton]")).toBeNull();
   });
 

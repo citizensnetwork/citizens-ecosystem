@@ -196,29 +196,39 @@
   // "Where to…" (Stephen, 2026-12-17): an activity language, "Where to coffee", "Where to pray". THE one config for the strip, the
   // pull-up's category carousels (row id 'cat-' + tile id), the chip, the map's pin glyphs and Explore's "Things to do".
   // A tile is something a person does or goes to, mapped onto existing category slugs; its label is MapV2Strings.explore.tiles[id].
-  // The founder brought Church, Market and Social back (2026-12-17) and folded Listen into Social.
   // The order is the strip's order. A tile with nothing in the loaded pool is not drawn (and has no carousel).
-  // Audience and identity words are never activities, so they never get a tile (NO_TILE): their listings stay in the app
-  // and in Explore's category filters. Contributors get no tile either: a Contributor is a who, not a thing to do.
+  // Audience and identity words are never activities, so they get no tile (NO_TILE): their listings stay in the app and in
+  // Explore's category filters. Contributors get no tile either: a Contributor is a who, not a thing to do.
+  // Founder decisions (2026-12-17): Church, Market and Social are back (Listen is folded into Social); Gather (conferences only) is
+  // PROVISIONAL while the founder decides where conferences belong; Bond is family bonding; Serve is places open to volunteers.
   const TILES = [
     { id: 'coffee', icon: 'Coffee', categories: ['hospitality-cafes'] },
     { id: 'church', icon: 'Church', categories: ['churches-ministries'] },
-    { id: 'worship', icon: 'Music', categories: ['church-services', 'conferences-summits'] },
+    { id: 'worship', icon: 'Music', categories: ['church-services'] },
     { id: 'pray', icon: 'HeartHandshake', categories: ['worship-prayer'] },
+    { id: 'gather', icon: 'Mic', categories: ['conferences-summits'] },
     { id: 'market', icon: 'Store', categories: ['markets-expos'] },
     // Social: gatherings, plus what used to be Listen (radio, broadcasts, listening sessions and music are social things)
     { id: 'social', icon: 'Users', categories: ['social-gatherings', 'media-broadcasting'] },
+    { id: 'bond', icon: 'House', categories: ['marriage-family'] },
     { id: 'run', icon: 'Footprints', categories: ['sport-recreation', 'recreation-sport'] },
     { id: 'learn', icon: 'BookOpen', categories: ['education-equipping', 'education-training'] },
-    { id: 'serve', icon: 'HandHelping', categories: ['outreach-missions', 'community-upliftment'] },
-    // Heal: receiving restoration (care, counselling, recovery, rest). Ways to give care stay under Serve.
+    // Serve is not a category: it is every PLACE that has switched on "volunteer applications" (places.volunteer_openings,
+    // migration 103; the marker's `volunteering`), whatever its category. A place that is not open to volunteers is not Serve.
+    { id: 'serve', icon: 'HandHelping', categories: [], group: 'serve', volunteerPlaces: true },
+    // Heal: receiving restoration (care, counselling, recovery, rest). Ways to give care are what Serve is for.
     { id: 'heal', icon: 'HeartPulse', categories: ['care-recovery', 'health-wellness', 'safe-spaces', 'retreat-healing', 'clinic', 'rehab-development'] },
     { id: 'create', icon: 'Palette', categories: ['arts-culture', 'arts-creative'] },
     { id: 'shop', icon: 'ShoppingBag', categories: ['retail-shopping', 'christian-businesses'] },
     { id: 'ideas', icon: 'Lightbulb', categories: [], ideas: true },
   ];
   /** Categories that name WHO a listing is for, not something to do: no Where to… tile (they keep their Explore filters). */
-  const NO_TILE = ['marriage-family', 'mens-community', 'womens-community', 'youth-students', 'kids', 'members-only'];
+  const NO_TILE = ['mens-community', 'womens-community', 'youth-students', 'kids', 'members-only'];
+  /**
+   * Categories Serve used to hold (it is volunteer-open places only now), so no tile holds them for the moment: they keep their
+   * Explore filters, their pins and the rows that are not per-category. Put them on a tile here when the founder decides.
+   */
+  const NO_TILE_FOR_NOW = ['outreach-missions', 'community-upliftment'];
   // A tile's label comes from the strings file, read when it is used (the strings load before the first render, not before this file).
   TILES.forEach((t) => {
     Object.defineProperty(t, 'word', { enumerable: true, get: () => ((S().tiles || {})[t.id]) || t.id });
@@ -238,6 +248,7 @@
     const set = id && Object.prototype.hasOwnProperty.call(TILE_OF, id) ? TILE_OF[id] : null;
     if (!tile || !set || !m) return false;
     if (tile.ideas) return m.type === 'idea';
+    if (tile.volunteerPlaces) return m.type === 'place' && m.volunteering === true;
     return typeof m.category === 'string' && Object.prototype.hasOwnProperty.call(set, m.category) && set[m.category] === true;
   }
   function tileFor(m) {
@@ -1879,7 +1890,7 @@
   }
 
   window.MapV2Explore = {
-    ROW_CAP, SETTLE_MS, GROUPS, GROUP_OF, PILLS, TILES, NO_TILE, groupOf, pillMatches, tileOf, tileMatches, tileFor, catTile, tileCounts, PANEL_ORDER, orderRows, rank, useNarrow, indexSources, cardFor, Pills, Categories, Explore, SECTIONS,
+    ROW_CAP, SETTLE_MS, GROUPS, GROUP_OF, PILLS, TILES, NO_TILE, NO_TILE_FOR_NOW, groupOf, pillMatches, tileOf, tileMatches, tileFor, catTile, tileCounts, PANEL_ORDER, orderRows, rank, useNarrow, indexSources, cardFor, Pills, Categories, Explore, SECTIONS,
     peekOrder, nearestIndex, PinCarousel, PeekExplore,
     placeWhereLine, eventDateLine, cardMetaLine, looksStreet,
     lastView: () => lastView,

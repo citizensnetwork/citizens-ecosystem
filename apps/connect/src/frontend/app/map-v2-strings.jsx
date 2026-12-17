@@ -325,8 +325,8 @@
       // Where to…: an activity language (Stephen, 2026-12-17). One verb per tile, read as "Where to coffee", "Where to heal".
       // One short word each: something a person does or goes to; never who a listing is for (kids, men, members...).
       tiles: {
-        coffee: 'Coffee', church: 'Church', worship: 'Worship', pray: 'Pray', market: 'Market', social: 'Social', run: 'Run',
-        learn: 'Learn', serve: 'Serve', heal: 'Heal', create: 'Create', shop: 'Shop', ideas: 'Dream',
+        coffee: 'Coffee', church: 'Church', worship: 'Worship', pray: 'Pray', gather: 'Gather', market: 'Market', social: 'Social',
+        bond: 'Bond', run: 'Run', learn: 'Learn', serve: 'Serve', heal: 'Heal', create: 'Create', shop: 'Shop', ideas: 'Projects',
       },
       lower: 'Show more map',
       raise: 'Raise panel',
