@@ -6,9 +6,10 @@ const KEY = "AIzaTEST_key_0000000000000000000000";
 type Row = { id: string; contributor_id: string; platform: string; external_id: string; handle: string | null; display_name: string; profile_url: string; profiles?: unknown };
 let rows: Row[] = [];
 let metaRows: Row[] = [];
+let tiktokRows: Row[] = [];
 let readError: { code: string } | null = null;
 const calls: unknown[][] = [];
-/** Answers the YouTube read with `rows` and the Facebook/Instagram read with `metaRows`. */
+/** Answers the YouTube read with `rows`, the Facebook/Instagram read with `metaRows` and the TikTok read with `tiktokRows`. */
 function from(table: string) {
   const chain: Record<string, unknown> = {};
   let platforms: string[] = [];
@@ -20,15 +21,16 @@ function from(table: string) {
     };
   }
   chain.then = (res: (v: unknown) => unknown) =>
-    Promise.resolve({ data: readError ? null : platforms.includes("youtube") ? rows : metaRows, error: readError }).then(res);
+    Promise.resolve({ data: readError ? null : platforms.includes("youtube") ? rows : platforms.includes("tiktok") ? tiktokRows : metaRows, error: readError }).then(res);
   return chain;
 }
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => ({ from })) }));
 const refreshYouTube = vi.fn();
 const refreshMeta = vi.fn();
+const refreshTikTok = vi.fn();
 vi.mock("@/lib/social/accounts", async () => {
   const actual = await vi.importActual<typeof import("@/lib/social/accounts")>("@/lib/social/accounts");
-  return { ...actual, refreshYouTube: (...a: unknown[]) => refreshYouTube(...a), refreshMeta: (...a: unknown[]) => refreshMeta(...a) };
+  return { ...actual, refreshYouTube: (...a: unknown[]) => refreshYouTube(...a), refreshMeta: (...a: unknown[]) => refreshMeta(...a), refreshTikTok: (...a: unknown[]) => refreshTikTok(...a) };
 });
 
 const { GET } = await import("@/app/api/cron/social-sync/route");
@@ -50,14 +52,19 @@ beforeEach(() => {
   vi.stubEnv("META_APP_ID", "");
   vi.stubEnv("META_APP_SECRET", "");
   vi.stubEnv("SOCIAL_TOKEN_KEY", "");
+  vi.stubEnv("TIKTOK_CLIENT_KEY", "");
+  vi.stubEnv("TIKTOK_CLIENT_SECRET", "");
   rows = [row(1), row(2), row(3)];
   metaRows = [];
+  tiktokRows = [];
   readError = null;
   calls.length = 0;
   refreshYouTube.mockReset();
   refreshYouTube.mockResolvedValue({ ok: true });
   refreshMeta.mockReset();
   refreshMeta.mockResolvedValue({ ok: true });
+  refreshTikTok.mockReset();
+  refreshTikTok.mockResolvedValue({ ok: true });
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -71,7 +78,7 @@ describe("GET /api/cron/social-sync", () => {
     expect(calls).toEqual([]);
   });
 
-  it("reads no accounts when neither YouTube nor Meta is set up (it still clears unfinished logins)", async () => {
+  it("reads no accounts when none of YouTube, Meta and TikTok is set up (it still clears unfinished logins)", async () => {
     vi.stubEnv("YOUTUBE_API_KEY", "");
     expect(await (await GET(req(`Bearer ${SECRET}`))).json()).toEqual({ skipped: "not_configured" });
     expect(calls.every((c) => c[0] === "contributor_social_pending")).toBe(true);
@@ -80,7 +87,7 @@ describe("GET /api/cron/social-sync", () => {
 
   it("reads only stale YouTube channels of public listings, oldest first, and refreshes each by id (never passing the join)", async () => {
     const body = await (await GET(req(`Bearer ${SECRET}`))).json();
-    expect(body).toEqual({ youtube: { due: 3, refreshed: 3, failed: 0, not_found: 0, left: 0, stopped: null }, meta: "not_configured" });
+    expect(body).toEqual({ youtube: { due: 3, refreshed: 3, failed: 0, not_found: 0, left: 0, stopped: null }, meta: "not_configured", tiktok: "not_configured" });
     const q = calls.map((c) => c.slice(1));
     expect(q).toContainEqual(["in", "platform", ["youtube"]]);
     expect(q).toContainEqual(["eq", "profiles.role", "contributor"]);
@@ -113,6 +120,24 @@ describe("GET /api/cron/social-sync", () => {
     const body = await (await GET(req(`Bearer ${SECRET}`))).json();
     expect(body.meta.stopped).toBe("rate_limited");
     expect(body.youtube).toMatchObject({ refreshed: 3, stopped: null });
+  });
+
+  it("with TikTok set up, refreshes TikTok accounts with TikTok's settings and the token key; TikTok being busy stops only its queue", async () => {
+    vi.stubEnv("TIKTOK_CLIENT_KEY", "awabcdef12345678");
+    vi.stubEnv("TIKTOK_CLIENT_SECRET", "secret_0123456789abcdef");
+    vi.stubEnv("SOCIAL_TOKEN_KEY", Buffer.alloc(32, 7).toString("base64"));
+    const tt = (i: number): Row => ({ ...row(i), id: `tt-${i}`, platform: "tiktok", external_id: `open_${i}`, profile_url: "https://www.tiktok.com/@x" });
+    tiktokRows = [tt(1), tt(2)];
+    const body = await (await GET(req(`Bearer ${SECRET}`))).json();
+    expect(body.tiktok).toMatchObject({ due: 2, refreshed: 2, stopped: null });
+    expect(body.meta).toBe("not_configured");
+    expect(calls.map((c) => c.slice(1))).toContainEqual(["in", "platform", ["tiktok"]]);
+    expect(refreshTikTok).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ clientKey: "awabcdef12345678" }), expect.any(Buffer), stripped(tt(1)));
+    tiktokRows = Array.from({ length: 20 }, (_, i) => tt(i));
+    refreshTikTok.mockResolvedValue({ ok: false, code: "rate_limited" });
+    const busy = await (await GET(req(`Bearer ${SECRET}`))).json();
+    expect(busy.tiktok.stopped).toBe("rate_limited");
+    expect(busy.youtube).toMatchObject({ stopped: null });
   });
 
   it("a quota refusal stops the run; the rest is left for tomorrow", async () => {

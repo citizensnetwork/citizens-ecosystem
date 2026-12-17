@@ -283,3 +283,75 @@ describe('Connected accounts card: Facebook and Instagram', () => {
     window.history.replaceState(null, '', '/');
   });
 });
+
+const tiktok = {
+  title: 'Probe Church', handle: '@probe', url: 'https://www.tiktok.com/@probe', verified: true, items: [],
+  status: 'active', last_status: '3 recent videos', last_synced_at: '2026-12-16T03:41:00Z',
+};
+
+describe('Connected accounts card: TikTok', () => {
+  it('stays "Coming soon" until TikTok is set up on the server', async () => {
+    answer({ body: state({ meta_configured: true, tiktok_configured: false }) });
+    mount();
+    await screen.findByLabelText('Your YouTube channel');
+    expect(screen.queryByRole('button', { name: 'Connect with TikTok' })).toBeNull();
+    expect(screen.getByText('TikTok · coming soon')).toBeTruthy();
+    expect(screen.queryByText('Facebook · coming soon')).toBeNull();
+  });
+
+  it('once everything is set up, nothing says "coming soon"', async () => {
+    answer({ body: state({ meta_configured: true, tiktok_configured: true }) });
+    mount();
+    await screen.findByRole('button', { name: 'Connect with TikTok' });
+    expect(screen.queryByLabelText('Coming soon')).toBeNull();
+  });
+
+  it('Connect with TikTok asks the server to start, and refuses to go anywhere but TikTok', async () => {
+    answer({ body: state({ tiktok_configured: true }) }, { body: { url: 'https://www.tiktok.com.evil.example/v2/auth/authorize/' } });
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect with TikTok' }));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('Connecting TikTok did not work. Please try again.', 'red'));
+    expect(calls[1].opts?.method).toBe('POST');
+    expect(sent(1)).toEqual({ platform: 'tiktok', action: 'start' });
+  });
+
+  it('a connected account shows its handle and Verified mark, and disconnects after a confirm', async () => {
+    answer({ body: state({ tiktok_configured: true, tiktok }) }, { body: state({ tiktok_configured: true }) });
+    mount();
+    expect(await screen.findByText('@probe')).toBeTruthy();
+    expect(screen.getByLabelText('Verified')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Connect with TikTok' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Disconnect TikTok' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
+    await waitFor(() => expect(calls).toHaveLength(2));
+    expect(calls[1].path).toBe('/api/contributor/probe-church/social-accounts?platform=tiktok');
+    expect(calls[1].opts?.method).toBe('DELETE');
+    expect(await screen.findByRole('button', { name: 'Connect with TikTok' })).toBeTruthy();
+    expect(toast).toHaveBeenCalledWith('TikTok is disconnected.', 'green');
+  });
+
+  it('an expired permission says so and offers Connect again; an editor sees the status only', async () => {
+    answer({ body: state({ tiktok_configured: true, tiktok: { ...tiktok, status: 'needs_attention' } }) });
+    mount();
+    expect(await screen.findByRole('button', { name: 'Connect again' })).toBeTruthy();
+    expect(screen.getByText(/TikTok stopped letting Citizens read this/)).toBeTruthy();
+    cleanup();
+    answer({ body: state({ can_manage: false, tiktok_configured: true, tiktok, automation_on: undefined }) });
+    mount();
+    await screen.findByText('@probe');
+    expect(screen.queryByRole('button', { name: /TikTok|Disconnect|Connect again/ })).toBeNull();
+  });
+
+  it("TikTok's return trip is said once, in TikTok's words", async () => {
+    window.history.replaceState(null, '', '/dashboard/profile?social=tiktok-scopes');
+    const src = readFileSync(join(process.cwd(), 'src/frontend/app/connected-accounts.jsx'), 'utf8');
+    new Function('window', 'React', 'document', src)(window, React, document);
+    const Fresh = (window as unknown as Record<string, Card>).ConnectedAccountsCard;
+    expect(window.location.search).toBe('');
+    Element.prototype.scrollIntoView = vi.fn();
+    answer({ body: state({ tiktok_configured: true }) });
+    render(React.createElement(Fresh, { slug: 'probe-church' }));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringMatching(/needs every permission TikTok asked about/), 'red'));
+    window.history.replaceState(null, '', '/');
+  });
+});
