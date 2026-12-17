@@ -283,7 +283,7 @@ describe("seen state (unread avatar ring, mig 219)", () => {
         { id: "m-place", contributor_id: "c1", about_place_id: "place-9", about_event_id: null },
         { id: "m-event", contributor_id: "c2", about_place_id: null, about_event_id: "event-3" },
       ] } }),
-    })) as typeof fetch;
+    })) as unknown as typeof fetch;
     try {
       await M.refreshLive({ baseUrl: "" });
       // Avatar ring ignores narrowed Moments.
