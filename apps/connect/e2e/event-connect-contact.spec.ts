@@ -118,6 +118,16 @@ test.describe("Connect on an event", () => {
   test("'Do this every time' skips the pop-up next time, and Settings can turn the question back on", async ({ page }) => {
     await open(page, place({}));
     await page.route("**/api/rsvp", (r: Route) => r.fulfill({ json: { success: true } }));
+    const prefPatches: unknown[] = [];
+    await page.route("**/api/notifications/preferences", async (r: Route) => {
+      if (r.request().method() === "PATCH") {
+        prefPatches.push(r.request().postDataJSON());
+        return r.fulfill({
+          json: { success: true, updated: { notification_prefs: r.request().postDataJSON()?.notification_prefs || {} } },
+        });
+      }
+      return r.fulfill({ json: { success: true } });
+    });
     await page.goto(`/e/${EVENT_ID}`);
     const screen = page.locator('[data-screen="event"]');
     await expect(screen).toBeVisible({ timeout: 15_000 });
@@ -125,6 +135,8 @@ test.describe("Connect on an event", () => {
     await page.getByLabel(/Do this every time/).check();
     await page.getByRole("button", { name: "OK" }).click();
     await expect(screen.getByRole("button", { name: "Connected" })).toBeVisible();
+    await expect.poll(() => prefPatches.length).toBeGreaterThan(0);
+    expect(prefPatches.some((p) => (p as { notification_prefs?: { connect_ask?: boolean } }).notification_prefs?.connect_ask === false)).toBe(true);
     await screen.getByRole("button", { name: "Connected" }).click();
     await expect(screen.getByRole("button", { name: "Connect", exact: true })).toBeVisible();
     await screen.getByRole("button", { name: "Connect", exact: true }).click();
@@ -136,6 +148,9 @@ test.describe("Connect on an event", () => {
     await expect(row).toBeVisible();
     await row.getByRole("switch", { name: "Ask me each time" }).click();
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem("cc_connect_pref_v1") || "{}").ask)).toBe(true);
+    await expect.poll(() =>
+      prefPatches.some((p) => (p as { notification_prefs?: { connect_ask?: boolean } }).notification_prefs?.connect_ask === true),
+    ).toBe(true);
   });
 
   test("Add to calendar on the event page is one tap", async ({ page }) => {

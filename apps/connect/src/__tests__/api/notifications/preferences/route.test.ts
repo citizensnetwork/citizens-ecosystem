@@ -175,6 +175,48 @@ describe("PATCH /api/notifications/preferences", () => {
     expect(mockClient.rpc).not.toHaveBeenCalled();
   });
 
+  it("accepts connect_* event Connect defaults (booleans + reminder enum)", async () => {
+    authed();
+    mockClient.rpc.mockResolvedValueOnce({
+      data: {
+        connect_ask: false,
+        connect_notify: true,
+        connect_calendar: true,
+        connect_reminder: "1d",
+      },
+      error: null,
+    });
+    const response = await PATCH(
+      makeRequest({
+        notification_prefs: {
+          connect_ask: false,
+          connect_notify: true,
+          connect_calendar: true,
+          connect_reminder: "1d",
+        },
+      }),
+    );
+    expect(response.status).toBe(200);
+    expect(mockClient.rpc).toHaveBeenCalledWith("update_notification_prefs", {
+      delta: {
+        connect_ask: false,
+        connect_notify: true,
+        connect_calendar: true,
+        connect_reminder: "1d",
+      },
+    });
+  });
+
+  it("rejects a bad connect_reminder before it reaches the database", async () => {
+    authed();
+    const response = await PATCH(
+      makeRequest({ notification_prefs: { connect_reminder: "weekly" } }),
+    );
+    expect(response.status).toBe(400);
+    expect((await response.json()).error).toMatch(/connect_reminder/);
+    expect(mockClient.rpc).not.toHaveBeenCalled();
+  });
+
   it("accepts digest and prefs simultaneously", async () => {
     authed();
     mockClient.rpc.mockResolvedValueOnce({
