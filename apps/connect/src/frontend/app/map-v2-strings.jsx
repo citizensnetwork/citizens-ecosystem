@@ -99,6 +99,7 @@
         email: 'Email',
         location: 'Location',
         momentRing: 'Unread note today',
+        momentLive: 'Moment live',
         today: 'Today',
         online: 'Online',
         onlineOnly: 'Online, no fixed location',
