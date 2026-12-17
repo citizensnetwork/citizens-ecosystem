@@ -14,7 +14,7 @@ import { render, screen, fireEvent, cleanup, act } from "@testing-library/react"
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-type Marker = { id: string; type: string; title: string; category?: string; lat?: number; lng?: number; kind?: string; ownerName?: string };
+type Marker = { id: string; type: string; title: string; category?: string; volunteering?: boolean; lat?: number; lng?: number; kind?: string; ownerName?: string };
 type Ranked = { m: Marker; meters: number };
 type ExploreApi = {
   ROW_CAP: number;
@@ -22,15 +22,15 @@ type ExploreApi = {
   GROUP_OF: Record<string, string>;
   PILLS: { id: string; group?: boolean; icon?: string }[];
   groupOf: (m: unknown) => string;
-  INTENTS: { id: string; icon: string; categories: string[] }[];
-  intentOf: (id: string | null) => { id: string; categories: string[] } | null;
-  intentMatches: (id: string, m: unknown) => boolean;
-  matchesFilter: (pill: string | null, intent: string | null, m: unknown) => boolean;
+  TILES: { id: string; icon: string; word: string; categories: string[]; ideas?: boolean; volunteerPlaces?: boolean }[];
+  NO_TILE: string[];
+  tileOf: (id: string | null) => { id: string; word: string; categories: string[] } | null;
+  tileMatches: (id: string, m: unknown) => boolean;
+  tileFor: (m: unknown) => { id: string } | null;
   pillMatches: (pill: string, m: unknown) => boolean;
   rank: (origin: { lat: number; lng: number } | null, markers: Marker[], selectedId: string | null, cap?: number) => Ranked[];
   Pills: React.ComponentType<{ value: string; onChange: (id: string) => void; ideas: boolean; onIdeas: () => void }>;
   Categories: React.ComponentType<{ value: string; ideas: boolean; onPick: (id: string) => void; onIdeas: () => void }>;
-  Intents: React.ComponentType<{ value: string | null; onPick: (id: string) => void }>;
   Explore: React.ComponentType<Record<string, unknown>>;
 };
 type NavLib = {
@@ -105,73 +105,127 @@ describe("category groups (one muted colour per group, founder 2026-10-26)", () 
   });
 });
 
-describe("Where to… (C40): each intent is a saved set of existing categories", () => {
+describe("Where to… is an activity language: one config of tiles mapped onto existing categories", () => {
   const MAP: Record<string, string[]> = {
     coffee: ["hospitality-cafes"],
-    learn: ["education-equipping", "education-training"],
-    worship: ["worship-prayer", "church-services", "conferences-summits", "churches-ministries"],
+    church: ["churches-ministries"],
+    worship: ["church-services"],
+    pray: ["worship-prayer"],
+    gather: ["conferences-summits"],
+    market: ["markets-expos"],
+    social: ["social-gatherings", "media-broadcasting"],
+    bond: ["marriage-family"],
     run: ["sport-recreation", "recreation-sport"],
-    reset: ["retreat-healing", "safe-spaces"],
-    heal: ["health-wellness", "care-recovery", "clinic", "rehab-development"],
-    parent: ["marriage-family", "kids"],
-    chill: ["social-gatherings", "arts-culture", "arts-creative"],
-    shop: ["retail-shopping", "markets-expos"],
+    learn: ["education-equipping", "education-training"],
     serve: ["outreach-missions", "community-upliftment"],
+    heal: ["care-recovery", "health-wellness", "safe-spaces", "retreat-healing", "clinic", "rehab-development"],
+    create: ["arts-culture", "arts-creative"],
+    shop: ["retail-shopping", "christian-businesses"],
+    ideas: [],
   };
-  const wordsOf = (s: string) => s.trim().split(/\s+/).filter(Boolean).length;
-  const intents = () => S.explore.intents as Record<string, string>;
-  const whereTo = (word: string) => (S.explore.whereTo as (w: string) => string)(word);
-  const emptyIntent = (word: string) => (S.explore.emptyIntent as (w: string) => string)(word);
+  const AUDIENCE = ["mens-community", "womens-community", "youth-students", "kids", "members-only"];
+  const tiles = () => S.explore.tiles as Record<string, string>;
+  const allSlugs = () => {
+    const d = (window as unknown as { DATA: { FILTER_CATEGORIES: { id: string }[] } }).DATA;
+    return d.FILTER_CATEGORIES.map((c) => c.id);
+  };
 
-  it("maps the ten intents onto existing categories, with no category in two intents", () => {
-    expect(X.INTENTS.map((intent) => intent.id)).toEqual(Object.keys(MAP));
+  it("has the fifteen tiles in the strip's order, each mapped to existing category slugs", () => {
+    expect(X.TILES.map((t) => t.id)).toEqual(Object.keys(MAP));
+    const known = new Set(allSlugs());
+    for (const t of X.TILES) {
+      expect(t.categories, t.id).toEqual(MAP[t.id]);
+      for (const c of t.categories) expect(known.has(c), t.id + " " + c).toBe(true);
+    }
+    expect(X.TILES.find((t) => t.id === "ideas")!.ideas).toBe(true);
+  });
+
+  it("puts every category on at most one tile, and none on a second", () => {
     const seen = new Set<string>();
-    for (const intent of X.INTENTS) {
-      expect(intent.categories, intent.id).toEqual(MAP[intent.id]);
-      expect(intent.categories.length, intent.id).toBeGreaterThan(0);
-      for (const id of intent.categories) {
-        expect(X.GROUP_OF[id], intent.id + " " + id).toBeTruthy();
-        expect(seen.has(id), id).toBe(false);
-        seen.add(id);
-      }
+    for (const t of X.TILES) for (const c of t.categories) {
+      expect(seen.has(c), c).toBe(false);
+      seen.add(c);
     }
-    // the spec's two examples, spelled out
-    expect(MAP.coffee).toEqual(["hospitality-cafes"]);
-    expect(MAP.heal).toEqual(expect.arrayContaining(["health-wellness", "care-recovery"]));
-    // serve is not the whole Serve & care group (heal and reset stay separate) and is not disabled
-    expect(MAP.serve).not.toEqual(expect.arrayContaining(["health-wellness", "retreat-healing"]));
   });
 
-  it("filters a marker by its category, and an intent wins over a pill", () => {
+  it("gives no tile to who a listing is for: audience words and Members have none, and each is named in NO_TILE", () => {
+    expect(X.NO_TILE).toEqual(AUDIENCE);
+    const tiled = new Set(X.TILES.flatMap((t) => t.categories));
+    for (const c of AUDIENCE) expect(tiled.has(c), c).toBe(false);
+    for (const word of Object.values(tiles())) expect(word).not.toMatch(/kids?|famil|\bmen\b|women|members?|youth|students?|contributors?/i);
+    for (const id of X.TILES.map((t) => t.id)) expect(["kids", "family", "men", "women", "members", "contributors", "care", "relax", "media", "listen", "dream"]).not.toContain(id);
+  });
+
+  it("covers every live category: on a tile, or an audience word that keeps only its Explore filter", () => {
+    const tiled = new Set(X.TILES.flatMap((t) => t.categories));
+    for (const slug of allSlugs()) expect(tiled.has(slug) || AUDIENCE.includes(slug), slug).toBe(true);
+    for (const slug of Object.keys(X.GROUP_OF)) expect(tiled.has(slug) || AUDIENCE.includes(slug), slug).toBe(true);
+  });
+
+  it("Serve is outreach and upliftment listings, or any place open to volunteers, and nothing else", () => {
+    const openCafe = mk("o", 1, { type: "place", category: "hospitality-cafes", volunteering: true });
+    const outreachPlace = mk("op", 1, { type: "place", category: "outreach-missions", volunteering: false });
+    const upliftEvent = mk("ue", 1, { type: "event", category: "community-upliftment" });
+    const closedCafe = mk("c", 1, { type: "place", category: "hospitality-cafes", volunteering: false });
+    const unset = mk("u", 1, { type: "place", category: "churches-ministries" });
+    const volunteerEvent = mk("ve", 1, { type: "event", category: "social-gatherings", volunteering: true });
+    const serve = X.TILES.find((t) => t.id === "serve")!;
+    expect(serve.volunteerPlaces).toBe(true);
+    expect(serve.categories).toEqual(["outreach-missions", "community-upliftment"]);
+    for (const m of [openCafe, outreachPlace, upliftEvent]) expect(X.tileMatches("serve", m), m.id).toBe(true);
+    for (const m of [closedCafe, unset, volunteerEvent]) expect(X.tileMatches("serve", m), m.id).toBe(false);
+    expect(X.tileFor(upliftEvent)!.id).toBe("serve");
+    expect(X.tileFor(openCafe)!.id).toBe("coffee");
+    expect(X.tileFor(closedCafe)!.id).toBe("coffee");
+  });
+
+  it("puts Gather on conferences only, Worship on church services only, and family listings on Bond", () => {
+    expect(X.tileOf("gather")!.categories).toEqual(["conferences-summits"]);
+    expect(X.tileOf("worship")!.categories).toEqual(["church-services"]);
+    expect(X.tileFor(mk("conf", 1, { type: "event", category: "conferences-summits" }))!.id).toBe("gather");
+    expect(X.tileFor(mk("svc", 1, { type: "event", category: "church-services" }))!.id).toBe("worship");
+    expect(X.tileFor(mk("fam", 1, { type: "event", category: "marriage-family" }))!.id).toBe("bond");
+    expect(tiles().bond).toBe("Bond");
+    expect(tiles().ideas).toBe("Projects");
+  });
+
+  it("folds what Listen searched for into Social: there is no Listen tile, and radio and broadcasts are Social", () => {
+    expect(X.TILES.map((t) => t.id)).not.toContain("listen");
+    expect(tiles()).not.toHaveProperty("listen");
+    const radio = mk("radio", 1, { type: "place", category: "media-broadcasting" });
+    expect(X.tileMatches("social", radio)).toBe(true);
+    expect(X.tileFor(radio)!.id).toBe("social");
+    const market = mk("mkt", 1, { type: "event", category: "markets-expos" });
+    expect(X.tileFor(market)!.id).toBe("market");
+  });
+
+  it("matches a listing by its category, and never an audience listing, a Contributor kind word or an unknown id", () => {
     const cafe = mk("cafe", 1, { type: "place", category: "hospitality-cafes" });
-    const church = mk("church", 1);
     const clinic = mk("clinic", 1, { category: "clinic" });
-    const outreach = mk("out", 1, { type: "event", category: "outreach-missions" });
-    expect(X.intentMatches("coffee", cafe)).toBe(true);
-    expect(X.intentMatches("coffee", church)).toBe(false);
-    expect(X.intentMatches("heal", clinic)).toBe(true);
-    expect(X.intentMatches("heal", cafe)).toBe(false);
-    expect(X.intentMatches("serve", outreach)).toBe(true);
-    expect(X.intentMatches("serve", clinic)).toBe(false);
-    expect(X.intentMatches("nope", cafe)).toBe(false);
-    expect(X.intentMatches("coffee", null)).toBe(false);
-    expect(X.intentMatches("coffee", { category: "constructor" })).toBe(false);
-    expect(X.intentOf("coffee")!.categories).toEqual(["hospitality-cafes"]);
-    expect(X.intentOf("nope")).toBeNull();
-    expect(X.matchesFilter("worship", "coffee", cafe)).toBe(true);
-    expect(X.matchesFilter("worship", "coffee", church)).toBe(false);
-    expect(X.matchesFilter("worship", null, church)).toBe(true);
-    expect(X.matchesFilter("events", "nope", mk("ev", 1, { type: "event", category: "kids" }))).toBe(true);
+    const care = mk("care", 1, { type: "event", category: "care-recovery" });
+    const safe = mk("safe", 1, { type: "place", category: "safe-spaces" });
+    const kids = mk("kids", 1, { type: "event", category: "kids" });
+    expect(X.tileMatches("coffee", cafe)).toBe(true);
+    expect(X.tileMatches("coffee", clinic)).toBe(false);
+    for (const m of [clinic, care, safe]) expect(X.tileMatches("heal", m), m.id).toBe(true);
+    expect(X.tileMatches("serve", care)).toBe(false);
+    expect(X.tileFor(care)!.id).toBe("heal");
+    expect(X.tileFor(kids)).toBeNull();
+    expect(X.tileMatches("ideas", mk("i", 1, { type: "idea" }))).toBe(true);
+    expect(X.tileMatches("nope", cafe)).toBe(false);
+    expect(X.tileMatches("coffee", null)).toBe(false);
+    expect(X.tileMatches("coffee", { category: "constructor" })).toBe(false);
+    expect(X.tileOf("coffee")!.categories).toEqual(["hospitality-cafes"]);
+    expect(X.tileOf("nope")).toBeNull();
   });
 
-  it("names each intent in twelve words or fewer, including the empty line", () => {
-    for (const intent of X.INTENTS) {
-      const word = intents()[intent.id];
-      expect(word, intent.id).toBeTruthy();
-      expect(wordsOf(whereTo(word)), intent.id).toBeLessThanOrEqual(12);
-      expect(wordsOf(emptyIntent(word)), intent.id).toBeLessThanOrEqual(12);
-      expect(emptyIntent(word)).toBe("Nothing nearby for " + word + ".");
+  it("reads each label from the strings file: one short word per tile", () => {
+    expect(Object.keys(tiles())).toEqual(Object.keys(MAP));
+    for (const t of X.TILES) {
+      expect(t.word, t.id).toBe(tiles()[t.id]);
+      expect(t.word, t.id).toMatch(/^[A-Z][a-z]+$/);
     }
+    expect(tiles().heal).toBe("Heal");
   });
 });
 
@@ -217,7 +271,7 @@ describe("Pills", () => {
 describe("Explore panel (founder, 2026-11-17: rest, strip, focus, open)", () => {
   const view = { centre: ORIGIN, user: null as null | { lat: number; lng: number } };
   const apiRef = { current: { view: () => view, onView: () => () => {} } };
-  const markers = [mk("one", 1, { title: "First church" }), mk("two", 3, { title: "Second café", category: "hospitality-cafes", type: "place", ownerName: "Anchor Community Church" }), mk("three", 6, { title: "Third", type: "event", category: "kids" })];
+  const markers = [mk("one", 1, { title: "First church" }), mk("two", 3, { title: "Second café", category: "hospitality-cafes", type: "place", ownerName: "Anchor Community Church" }), mk("three", 6, { title: "Third", type: "event", category: "care-recovery" })];
   const sources = { contributors: [{ id: "one", coverPhoto: "https://img.test/one.jpg" }], places: [], events: [] };
   const P = () => (S.explore as unknown as { panel: Record<string, string> }).panel;
   const mode = () => document.querySelector("[data-mv2='explore']")!.getAttribute("data-mode");
@@ -241,7 +295,7 @@ describe("Explore panel (founder, 2026-11-17: rest, strip, focus, open)", () => 
     expect(mode()).toBe("strip");
     expect(document.querySelector("[data-mv2='explore']")!.hasAttribute("inert")).toBe(false);
     expect(screen.getByRole("button", { name: "Coffee" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Kids" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Heal" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Contributors" })).toBeNull();
     // strip lead above the tiles (founder, 2026-11-22); no old "Explore" / count line
     expect(screen.getByRole("heading", { name: P().whereLead })).toBeTruthy();
@@ -264,7 +318,7 @@ describe("Explore panel (founder, 2026-11-17: rest, strip, focus, open)", () => 
     expect(document.querySelector("[data-row='tile'] [data-explore-id='two'] [data-mv2='xcard-by']")!.textContent).toBe("by Anchor Community Church");
     expect(document.querySelector("[data-row='tile'] [data-explore-id='one']")).toBeNull();
     // another tab keeps the focus (and so the panel's height): only the row changes
-    fireEvent.click(screen.getByRole("tab", { name: "Kids" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Heal" }));
     expect(mode()).toBe("focus");
     expect(document.querySelector("[data-row='tile'] [data-explore-id='three']")).toBeTruthy();
     const back = screen.getByRole("button", { name: P().closeRow });
@@ -421,19 +475,6 @@ describe("Explore panel (founder, 2026-11-17: rest, strip, focus, open)", () => 
       expect(mode()).toBe("rest");
     });
   });
-
-  it("puts every live category on exactly one tile", () => {
-    const seen = new Set<string>();
-    for (const t of (X as unknown as { TILES: { id: string; categories: string[] }[] }).TILES) {
-      for (const c of t.categories) {
-        expect(seen.has(c), c).toBe(false);
-        seen.add(c);
-      }
-    }
-    for (const id of new Set(Object.keys(X.GROUP_OF))) {
-      if (!seen.has(id) && id !== "") expect(seen.has(id), id).toBe(true);
-    }
-  });
 });
 
 describe("the folding nav", () => {
@@ -542,9 +583,7 @@ describe("the stylesheet and the wiring", () => {
     for (const sel of ["[data-mv2='pill']", "[data-mv2='home-search']"]) {
       expect(css).toMatch(new RegExp(escapeRe(sel) + " \\{[^}]*min-height: var\\(--hit\\)"));
     }
-    // the category row and the Where to… row share one rule; the list's own tabs are their own
-    expect(css).toMatch(/\[data-mv2='cat'\],\s*\[data-mv2='intent'\] \{[^}]*min-height: var\(--hit\)/);
-    expect(css).toMatch(/\[data-mv2='intent-tab'\] \{[^}]*min-height: var\(--hit\)/);
+    expect(css).toMatch(/\[data-mv2='cat'\] \{[^}]*min-height: var\(--hit\)/);
     // the panel's title line is 36 px (founder, 2026-10-30: more map); each of its two buttons reaches 4 px past its text
     // above and below (the ::after), so a thumb still has 44 px to land on
     expect(light).toMatch(/--explore-head-h: 36px;/);
@@ -999,7 +1038,7 @@ describe("the map home's levels (founder, 2026-11-18): the pin carousel and the 
 describe("Where to… and the category carousels draw only what the pool holds (founder, 2026-12-16)", () => {
   const view = { centre: ORIGIN, user: null as null | { lat: number; lng: number } };
   const apiRef = { current: { view: () => view, onView: () => () => {} } };
-  const markers = [mk("one", 1, { type: "place", title: "First church" }), mk("two", 3, { title: "Second café", category: "hospitality-cafes", type: "place" }), mk("three", 6, { title: "Third", type: "event", category: "kids" })];
+  const markers = [mk("one", 1, { type: "place", title: "First church" }), mk("two", 3, { title: "Second café", category: "hospitality-cafes", type: "place" }), mk("three", 6, { title: "Third", type: "event", category: "care-recovery" })];
   const P = () => (S.explore as unknown as { panel: Record<string, string> }).panel;
   const mode = () => document.querySelector("[data-mv2='explore']")!.getAttribute("data-mode");
   function Harness(props: Record<string, unknown>) {
@@ -1028,18 +1067,42 @@ describe("Where to… and the category carousels draw only what the pool holds (
     const c = api.tileCounts(markers);
     expect(c.coffee).toBe(1);
     expect(c.church).toBe(1);
-    expect(c.kids).toBe(1);
-    expect(c.men).toBe(0);
-    expect(c.members).toBe(0);
+    expect(c.heal).toBe(1);
+    expect(c.pray).toBe(0);
+    expect(c.social).toBe(0);
     expect(Object.values(c).reduce((a, b) => a + b, 0)).toBe(3);
   });
 
   it("shows only the Where to… tiles that hold something, and none of the empty ones", () => {
     render(React.createElement(Harness));
     fireEvent.click(screen.getByRole("button", { name: P().open }));
-    for (const word of ["Coffee", "Church", "Kids"]) expect(screen.getByRole("button", { name: word })).toBeTruthy();
-    for (const word of ["Men", "Women", "Shop", "Members", "Media", "Ideas"]) expect(screen.queryByRole("button", { name: word })).toBeNull();
+    for (const word of ["Coffee", "Church", "Heal"]) expect(screen.getByRole("button", { name: word })).toBeTruthy();
+    for (const word of ["Pray", "Social", "Market", "Shop", "Projects", "Gather", "Bond", "Serve"]) expect(screen.queryByRole("button", { name: word })).toBeNull();
     expect(document.querySelector("[data-skeleton]")).toBeNull();
+  });
+
+  it("shows Heal only while the pool holds a care, health or safe-space listing, and never an audience tile", () => {
+    const { rerender } = render(React.createElement(Harness));
+    fireEvent.click(screen.getByRole("button", { name: P().open }));
+    expect(screen.getByRole("button", { name: "Heal" })).toBeTruthy();
+    rerender(React.createElement(Harness, { markers: markers.filter((m) => m.id !== "three") }));
+    expect(screen.queryByRole("button", { name: "Heal" })).toBeNull();
+    rerender(React.createElement(Harness, { markers: [mk("hw", 2, { type: "place", title: "Wellness", category: "health-wellness" })] }));
+    expect(screen.getByRole("button", { name: "Heal" })).toBeTruthy();
+    rerender(React.createElement(Harness, { markers: [mk("k", 2, { type: "event", title: "Kids club", category: "kids" }), mk("m", 3, { type: "event", title: "Men's night", category: "mens-community" })] }));
+    expect(document.querySelector("[data-mv2='where-block']")).toBeNull();
+  });
+
+  it("is a labelled group of plain buttons, each with a glyph and its one-word verb as the name", () => {
+    render(React.createElement(Harness));
+    fireEvent.click(screen.getByRole("button", { name: P().open }));
+    const group = screen.getByRole("group", { name: P().where });
+    const tiles = [...group.querySelectorAll("button[data-tile]")] as HTMLElement[];
+    expect(tiles.map((t) => t.getAttribute("data-tile"))).toEqual(["coffee", "church", "heal"]);
+    for (const t of tiles) {
+      expect(t.textContent).toMatch(/^[A-Z][a-z]+$/);
+      expect(t.querySelector("svg")).toBeTruthy();
+    }
   });
 
   it("draws no tile and no category row while the feeds are still arriving, only quiet placeholders", () => {
@@ -1067,7 +1130,7 @@ describe("Where to… and the category carousels draw only what the pool holds (
     open();
     const order = [...document.querySelectorAll("section[data-mv2='xsec']")].map((e) => e.getAttribute("data-sec"));
     expect(order[0]).toBe("around");
-    expect(order.filter((id) => id!.startsWith("cat-"))).toEqual(["cat-coffee", "cat-church", "cat-kids"]);
+    expect(order.filter((id) => id!.startsWith("cat-"))).toEqual(["cat-coffee", "cat-church", "cat-heal"]);
     expect(order).not.toContain("cat-men");
     expect(order.filter((id) => id!.startsWith("cat-")).length).toBe(3);
     const coffee = document.querySelector("[data-sec='cat-coffee']")!;
@@ -1083,7 +1146,7 @@ describe("Where to… and the category carousels draw only what the pool holds (
     fireEvent.click(document.querySelector("[data-sec='cat-church'] [data-mv2='xsec-go']")!);
     expect(mode()).toBe("focus");
     expect(screen.getByRole("tab", { name: "Church" }).getAttribute("aria-selected")).toBe("true");
-    expect(screen.queryByRole("tab", { name: "Men" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Pray" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: P().closeRow }));
     expect(mode()).toBe("strip");
     fireEvent.click(screen.getByRole("button", { name: P().raise }));

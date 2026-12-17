@@ -15,12 +15,11 @@
 //  chosen, the map eases to its pin, and the SECOND tap on the chosen card opens the full listing (home.jsx).
 //  The panel also holds the category choice (founder, 2026-10-30): its title is a switch between the cards and a
 //  compact list of the groups, and a handle lowers it to a title strip so the map's own buttons come back.
-//  That list has a second view, "Where to…" (C40): the same rows, each a saved set of existing categories.
 //  The home screen shows the panel OR the full listing, never both. The row ranks again only when the map settles (moveend),
 //  never per frame, and holds its own state, so a pan never re-renders the map screen. "See all" opens the
 //  Explore page (connect-explore.jsx, pulled in over this map since 2026-11-26).
 //
-//  Pure helpers (groupOf, pillMatches, intentMatches, matchesFilter, rank, PILLS, INTENTS) are unit-tested in mapV2Explore.test.tsx.
+//  Pure helpers (groupOf, pillMatches, rank, PILLS, TILES) are unit-tested in mapV2Explore.test.tsx.
 //  Styles: assets/map-v2.css sections 4j and 4k (tokens only). Text: MapV2Strings.explore.
 // ════════════════════════════════════════════════════════════════════
 (function () {
@@ -72,51 +71,6 @@
     if (!m) return false;
     if (pill === 'events') return m.type === 'event';
     return groupOf(m) === pill;
-  }
-
-  // "Where to…" (C40): each intent is a saved set of category ids that already belong to a group. No new data.
-  // Serve is outreach and community upliftment until C46 (needs and ways to serve need a migration). It is not
-  // the whole Serve & care group: heal and reset keep their own rows.
-  const INTENTS = [
-    { id: 'coffee', icon: 'Coffee', categories: ['hospitality-cafes'] },
-    { id: 'learn', icon: 'BookOpen', categories: ['education-equipping', 'education-training'] },
-    { id: 'worship', icon: 'Church', categories: ['worship-prayer', 'church-services', 'conferences-summits', 'churches-ministries'] },
-    { id: 'run', icon: 'Footprints', categories: ['sport-recreation', 'recreation-sport'] },
-    { id: 'reset', icon: 'Leaf', categories: ['retreat-healing', 'safe-spaces'] },
-    { id: 'heal', icon: 'HeartPulse', categories: ['health-wellness', 'care-recovery', 'clinic', 'rehab-development'] },
-    { id: 'parent', icon: 'Users', categories: ['marriage-family', 'kids'] },
-    { id: 'chill', icon: 'Smile', categories: ['social-gatherings', 'arts-culture', 'arts-creative'] },
-    { id: 'shop', icon: 'ShoppingBag', categories: ['retail-shopping', 'markets-expos'] },
-    { id: 'serve', icon: 'HandHeart', categories: ['outreach-missions', 'community-upliftment'] },
-  ];
-  // id -> null-prototype set, so a category named "constructor" can never match by accident.
-  const INTENT_SETS = Object.create(null);
-  INTENTS.forEach((intent) => {
-    const set = Object.create(null);
-    intent.categories.forEach((id) => { set[id] = true; });
-    INTENT_SETS[intent.id] = set;
-  });
-
-  /** The intent with this id, or null. */
-  function intentOf(id) {
-    for (let i = 0; i < INTENTS.length; i++) if (INTENTS[i].id === id) return INTENTS[i];
-    return null;
-  }
-
-  /** Does a marker's category belong to this intent? Unknown intents and missing categories do not. */
-  function intentMatches(id, m) {
-    const set = id && Object.prototype.hasOwnProperty.call(INTENT_SETS, id) ? INTENT_SETS[id] : null;
-    if (!set || !m || typeof m.category !== 'string') return false;
-    return Object.prototype.hasOwnProperty.call(set, m.category) && set[m.category] === true;
-  }
-
-  /**
-   * What a card or a pin must pass. An intent wins over the pill (the two are never on together; this is the guard).
-   * With neither, everything passes.
-   */
-  function matchesFilter(pill, intent, m) {
-    if (intentOf(intent)) return intentMatches(intent, m);
-    return pillMatches(pill, m);
   }
 
   /**
@@ -239,55 +193,41 @@
       row('ideas', !!props.ideas, props.onIdeas, Icon ? h(Icon, { name: 'Lightbulb', size: 16 }) : null));
   }
 
-  /**
-   * "Where to…" (C40): the same compact rows as the category list, one per saved intent. Choosing one filters to
-   * that intent's categories and leaves the list. A check says which one is on (never the icon colour alone).
-   * Serve stays a normal row: C46 is not built, so it filters to outreach and community upliftment.
-   * props: value (intent id, or null), onPick(id)
-   */
-  function Intents(props) {
-    const words = S().intents || {};
-    const labelOf = S().whereTo;
-    const Icon = window.Icon;
-    return h('ul', { 'data-mv2': 'cats', 'data-list': 'intents', role: 'list', 'aria-label': S().intentsLabel },
-      INTENTS.map((intent) => {
-        const on = props.value === intent.id;
-        const word = words[intent.id] || intent.id;
-        return h('li', { key: intent.id },
-          h('button', {
-            type: 'button', 'data-mv2': 'intent', 'data-intent-id': intent.id,
-            'aria-pressed': on ? 'true' : 'false', onClick: () => props.onPick(intent.id),
-          },
-            Icon ? h(Icon, { name: intent.icon, size: 16 }) : null,
-            h('span', { 'data-mv2': 'cat-name' }, labelOf ? labelOf(word) : word),
-            on && Icon ? h(Icon, { name: 'Check', size: 16 }) : null));
-      }));
-  }
-
-  // Pack 08. Action tiles over the live categories. The founder's twelve come first;
-  // the rest are the categories those twelve do not already cover, so nothing on the map is unsuggested.
+  // "Where to…" (Stephen, 2026-12-17): an activity language, "Where to coffee", "Where to pray". THE one config for the strip, the
+  // pull-up's category carousels (row id 'cat-' + tile id), the chip, the map's pin glyphs and Explore's "Things to do".
+  // A tile is something a person does or goes to, mapped onto existing category slugs; its label is MapV2Strings.explore.tiles[id].
+  // The order is the strip's order. A tile with nothing in the loaded pool is not drawn (and has no carousel).
+  // Audience and identity words are never activities, so they get no tile (NO_TILE): their listings stay in the app and in
+  // Explore's category filters. Contributors get no tile either: a Contributor is a who, not a thing to do.
+  // Founder decisions (2026-12-17): Church, Market and Social are back (Listen is folded into Social); Gather (conferences only) is
+  // PROVISIONAL while the founder decides where conferences belong; Bond is family bonding; Serve is places open to volunteers.
   const TILES = [
-    { id: 'coffee', word: 'Coffee', icon: 'Coffee', categories: ['hospitality-cafes'] },
-    { id: 'church', word: 'Church', icon: 'Church', categories: ['churches-ministries'] },
-    { id: 'worship', word: 'Worship', icon: 'Music', categories: ['church-services', 'conferences-summits'] },
-    { id: 'market', word: 'Market', icon: 'Store', categories: ['markets-expos'] },
-    { id: 'run', word: 'Run', icon: 'Footprints', categories: ['sport-recreation', 'recreation-sport'] },
-    { id: 'social', word: 'Social', icon: 'Users', categories: ['social-gatherings'] },
-    { id: 'relax', word: 'Relax', icon: 'Leaf', categories: ['retreat-healing', 'safe-spaces'] },
-    { id: 'learn', word: 'Learn', icon: 'BookOpen', categories: ['education-equipping', 'education-training'] },
-    { id: 'serve', word: 'Serve', icon: 'HandHeart', categories: ['outreach-missions', 'community-upliftment'] },
-    { id: 'pray', word: 'Pray', icon: 'HeartHandshake', categories: ['worship-prayer'] },
-    { id: 'create', word: 'Create', icon: 'Palette', categories: ['arts-culture', 'arts-creative'] },
-    { id: 'kids', word: 'Kids', icon: 'Candy', categories: ['kids', 'youth-students'] },
-    { id: 'family', word: 'Family', icon: 'Users', categories: ['marriage-family'] },
-    { id: 'care', word: 'Care', icon: 'HeartPulse', categories: ['care-recovery', 'health-wellness', 'clinic', 'rehab-development'] },
-    { id: 'men', word: 'Men', icon: 'User', categories: ['mens-community'] },
-    { id: 'women', word: 'Women', icon: 'UserRound', categories: ['womens-community'] },
-    { id: 'shop', word: 'Shop', icon: 'ShoppingBag', categories: ['retail-shopping', 'christian-businesses'] },
-    { id: 'media', word: 'Media', icon: 'Radio', categories: ['media-broadcasting'] },
-    { id: 'members', word: 'Members', icon: 'KeyRound', categories: ['members-only'] },
-    { id: 'ideas', word: 'Ideas', icon: 'Lightbulb', categories: [], ideas: true },
+    { id: 'coffee', icon: 'Coffee', categories: ['hospitality-cafes'] },
+    { id: 'church', icon: 'Church', categories: ['churches-ministries'] },
+    { id: 'worship', icon: 'Music', categories: ['church-services'] },
+    { id: 'pray', icon: 'HeartHandshake', categories: ['worship-prayer'] },
+    { id: 'gather', icon: 'Mic', categories: ['conferences-summits'] },
+    { id: 'market', icon: 'Store', categories: ['markets-expos'] },
+    // Social: gatherings, plus what used to be Listen (radio, broadcasts, listening sessions and music are social things)
+    { id: 'social', icon: 'Users', categories: ['social-gatherings', 'media-broadcasting'] },
+    { id: 'bond', icon: 'House', categories: ['marriage-family'] },
+    { id: 'run', icon: 'Footprints', categories: ['sport-recreation', 'recreation-sport'] },
+    { id: 'learn', icon: 'BookOpen', categories: ['education-equipping', 'education-training'] },
+    // Serve (founder, 2026-12-17) is a union: the two outreach categories (places AND events), OR any place that has switched on
+    // "volunteer applications" (places.volunteer_openings, migration 103; the marker's `volunteering`), whatever its category.
+    { id: 'serve', icon: 'HandHelping', categories: ['outreach-missions', 'community-upliftment'], volunteerPlaces: true },
+    // Heal: receiving restoration (care, counselling, recovery, rest). Ways to give care are what Serve is for.
+    { id: 'heal', icon: 'HeartPulse', categories: ['care-recovery', 'health-wellness', 'safe-spaces', 'retreat-healing', 'clinic', 'rehab-development'] },
+    { id: 'create', icon: 'Palette', categories: ['arts-culture', 'arts-creative'] },
+    { id: 'shop', icon: 'ShoppingBag', categories: ['retail-shopping', 'christian-businesses'] },
+    { id: 'ideas', icon: 'Lightbulb', categories: [], ideas: true },
   ];
+  /** Categories that name WHO a listing is for, not something to do: no Where to… tile (they keep their Explore filters). */
+  const NO_TILE = ['mens-community', 'womens-community', 'youth-students', 'kids', 'members-only'];
+  // A tile's label comes from the strings file, read when it is used (the strings load before the first render, not before this file).
+  TILES.forEach((t) => {
+    Object.defineProperty(t, 'word', { enumerable: true, get: () => ((S().tiles || {})[t.id]) || t.id });
+  });
   const TILE_OF = Object.create(null);
   TILES.forEach((tile) => {
     const set = Object.create(null);
@@ -303,7 +243,8 @@
     const set = id && Object.prototype.hasOwnProperty.call(TILE_OF, id) ? TILE_OF[id] : null;
     if (!tile || !set || !m) return false;
     if (tile.ideas) return m.type === 'idea';
-    return typeof m.category === 'string' && Object.prototype.hasOwnProperty.call(set, m.category) && set[m.category] === true;
+    if (typeof m.category === 'string' && Object.prototype.hasOwnProperty.call(set, m.category) && set[m.category] === true) return true;
+    return !!tile.volunteerPlaces && m.type === 'place' && m.volunteering === true;
   }
   function tileFor(m) {
     for (let i = 0; i < TILES.length; i++) if (tileMatches(TILES[i].id, m)) return TILES[i];
@@ -1944,7 +1885,7 @@
   }
 
   window.MapV2Explore = {
-    ROW_CAP, SETTLE_MS, GROUPS, GROUP_OF, PILLS, INTENTS, TILES, groupOf, pillMatches, intentOf, intentMatches, matchesFilter, tileOf, tileMatches, tileFor, catTile, tileCounts, PANEL_ORDER, orderRows, rank, useNarrow, indexSources, cardFor, Pills, Categories, Intents, Explore, SECTIONS,
+    ROW_CAP, SETTLE_MS, GROUPS, GROUP_OF, PILLS, TILES, NO_TILE, groupOf, pillMatches, tileOf, tileMatches, tileFor, catTile, tileCounts, PANEL_ORDER, orderRows, rank, useNarrow, indexSources, cardFor, Pills, Categories, Explore, SECTIONS,
     peekOrder, nearestIndex, PinCarousel, PeekExplore,
     placeWhereLine, eventDateLine, cardMetaLine, looksStreet,
     lastView: () => lastView,
