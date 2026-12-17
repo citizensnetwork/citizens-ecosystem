@@ -1,8 +1,8 @@
 -- ════════════════════════════════════════════════════════════════════
---  218_contributor_posts_moments
+--  219_contributor_posts_moments
 --
 --  NOT APPLIED. Needs the founder's yes in chat first (database change). After applying,
---  run docs/audit/probes/218_contributor_posts_moments.probe.sql and the security advisor
+--  run docs/audit/probes/219_contributor_posts_moments.probe.sql and the security advisor
 --  (0 ERROR, 0 unexpected new findings).
 --
 --  Founder decision 2026-12-17 (amends tracker D19):
@@ -35,7 +35,7 @@ create index if not exists news_post_media_post_idx
   on public.news_post_media (post_id, sort_order, created_at);
 
 comment on table public.news_post_media is
-  'Images for a news_posts row (mig 218). Cap 10 per post; urls must be profile-media public storage. Public with the parent post.';
+  'Images for a news_posts row (mig 219). Cap 10 per post; urls must be profile-media public storage. Public with the parent post.';
 
 alter table public.news_post_media enable row level security;
 
@@ -145,7 +145,7 @@ create index if not exists moments_news_post_idx on public.moments (news_post_id
   where news_post_id is not null;
 
 comment on column public.moments.news_post_id is
-  'Optional link to the news_posts row this Moment was published from (mig 218). Same author required (trigger).';
+  'Optional link to the news_posts row this Moment was published from (mig 219). Same author required (trigger).';
 
 -- A Moment may only point at the author's own post.
 create or replace function public.moments_news_post_owner()
@@ -195,7 +195,7 @@ alter table public.moments
 alter table public.moments validate constraint moments_image_url_check;
 
 comment on table public.moments is
-  'Short note (≤280 chars, optional profile-media image) that clears after a day. Any signed-in person posts as themselves (mig 207); at most 5 live; public while live; no UPDATE. Unread gold ring on an approved Contributor avatar only (private moment_views / guest device-local); no countdown; no public view counts (D19 superseded 2026-12-17, mig 218).';
+  'Short note (≤280 chars, optional profile-media image) that clears after a day. Any signed-in person posts as themselves (mig 207); at most 5 live; public while live; no UPDATE. Unread gold ring on an approved Contributor avatar only (private moment_views / guest device-local); no countdown; no public view counts (D19 superseded 2026-12-17, mig 219).';
 
 -- ── 3. moment_views (signed-in private seen state) ───────────────────
 
@@ -208,7 +208,7 @@ create table if not exists public.moment_views (
 create index if not exists moment_views_moment_idx on public.moment_views (moment_id);
 
 comment on table public.moment_views is
-  'Private per-viewer Moment seen state (mig 218). Own rows only under RLS. Never aggregated publicly. Guests use device-local storage instead.';
+  'Private per-viewer Moment seen state (mig 219). Own rows only under RLS. Never aggregated publicly. Guests use device-local storage instead.';
 
 alter table public.moment_views enable row level security;
 

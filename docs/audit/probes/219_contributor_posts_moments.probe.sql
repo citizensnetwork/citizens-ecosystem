@@ -1,4 +1,4 @@
--- POST-APPLY probe for 218_contributor_posts_moments. RAISE EXCEPTION so nothing persists.
+-- POST-APPLY probe for 219_contributor_posts_moments. RAISE EXCEPTION so nothing persists.
 -- Structure and rights from the catalogue; behaviour checks use throw-away rows under the connecting role.
 do $probe$
 declare
@@ -68,7 +68,7 @@ begin
   else
     begin
       insert into public.news_posts (contributor_id, title, body)
-        values (u, 'Probe post 218', 'Body for migration probe.')
+        values (u, 'Probe post 219', 'Body for migration probe.')
         returning id into post;
       res := array_append(res, 'PASS news_posts insert for probe');
     exception when others then
