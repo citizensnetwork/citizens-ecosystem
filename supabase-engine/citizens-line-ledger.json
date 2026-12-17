@@ -254,6 +254,10 @@
     "214_content_reactions_comments.sql": {
       "verdict": "citizens-only",
       "reason": "Connect: content_reactions, content_reaction_counts and content_comments, reactions and comments on news posts and event bring lists. No engine twin yet."
+    },
+    "215_citizens_builder_contributor.sql": {
+      "verdict": "citizens-only",
+      "reason": "Connect data fix: one no-login Citizens Builder Contributor owns the seeded places and events that an admin account owned (founder 2026-12-17). Data only, no schema; ships its logo and cover as Connect assets. No engine twin."
     }
   }
 }
