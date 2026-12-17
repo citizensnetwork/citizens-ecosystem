@@ -236,7 +236,37 @@ test.describe("the map home on a phone", () => {
     await expect(sheet(page)).toHaveAttribute("data-open", "");
     // no "Explore more" button at the foot of the panel any more: the nav's own Explore is one tap away (founder, 2026-12-16)
     await expect(page.locator("[data-mv2='explore-more']")).toHaveCount(0);
+    // the nav's Explore is the raised pull-up on the map itself, not the older Explore page (founder, 2026-12-17)
     await dock(page).locator("[data-nav='explore']").click();
+    await expect(page).not.toHaveURL(/\/explore$/);
+    await expect(sheet(page)).toHaveAttribute("data-open", "");
+    await expect(page.locator("[data-mv2='xsbar']").getByRole("tab")).toHaveText(["All", "Events", "Places", "Contributors"]);
+  });
+
+  test("Explore in the nav raises the pull-up from rest and from Where to…, and from another screen", async ({ page }) => {
+    await open(page);
+    await expect(sheet(page)).toHaveAttribute("data-mode", "rest");
+    await dock(page).locator("[data-nav='explore']").click();
+    await expect(sheet(page)).toHaveAttribute("data-open", "");
+    await expect(page.locator("[data-mv2='xswitch']")).toBeVisible();
+    await expect(page).not.toHaveURL(/\/explore$/);
+    // from Where to…
+    await page.getByRole("button", { name: "Lower panel" }).click();
+    await expect(sheet(page)).toHaveAttribute("data-mode", "strip");
+    await dock(page).locator("[data-nav='explore']").click();
+    await expect(sheet(page)).toHaveAttribute("data-open", "");
+    // from Me: the nav there goes home with the pull-up raised
+    await dock(page).locator("[data-nav='me']").click();
+    await expect(page.locator(".me-page")).toBeVisible();
+    await page.locator(".cn-phone-dock [data-nav='explore']").click();
+    await expect(page).not.toHaveURL(/\/explore$/);
+    await expect(sheet(page)).toHaveAttribute("data-open", "");
+    await expect(page.locator("[data-mv2='xswitch']")).toBeVisible();
+  });
+
+  test("the older Explore page is still one swipe from the map's right edge", async ({ page }) => {
+    await open(page);
+    await page.getByRole("button", { name: "Open Explore" }).click();
     await expect(page).toHaveURL(/\/explore$/);
     await expect(page.locator("[data-screen='explore']")).toBeVisible();
   });

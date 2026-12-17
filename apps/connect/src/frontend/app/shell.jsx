@@ -492,7 +492,12 @@
       if (id === 'do') { setDoor((v) => !v); return; }
       setDoor(false);
       if (id === 'map') { app.go('home', {}); return; }
-      if (id === 'explore') { app.go('explore'); return; }
+      if (id === 'explore') {
+        try { sessionStorage.setItem('cc_explore_raise', '1'); } catch (e) { /* private mode */ }
+        app.go('home', {});
+        window.dispatchEvent(new Event('cc-explore-raise'));
+        return;
+      }
       if (id === 'me') app.go('profile', {});
     };
     return React.createElement(React.Fragment, null,

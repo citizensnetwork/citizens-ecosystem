@@ -317,111 +317,12 @@
   }
 
   // ── Contributor ──
+  // The Contributor's page is one layout (contributor-profile.jsx), whichever "View Full Profile" opened it.
   function ContributorProfilePage({ id }) {
-    const app = window.useApp();
-    const { contributors, events, places, newsPosts, followedOrgs, toggleFollow, go, startConversationWith } = app;
-    const [reading, setReading] = useState(null); // { id, from }: the shared news reader, map v2 only
-    // Honest not-found rather than silently showing the first (wrong) org —
-    // misrepresenting identity would violate the vision's integrity.
-    const c = contributors.find((x) => x.id === id);
-    // Hooks stay above the not-found return. A post that disappears while open closes the reader.
-    useEffect(() => {
-      if (!reading) return undefined;
-      const still = (newsPosts || []).some((n) => n.id === reading.id && c && n.contributorId === c.id);
-      if (!still) setReading(null);
-      return undefined;
-    }, [reading, newsPosts, c]);
-    if (!c) return app.entityStatus('profile', id) === 'loading' ? h(Loading) : h(Empty, { icon: 'UserX', title: window.WORLD.term('partner', 'One') + ' not found' });
-    const isFollowing = followedOrgs.has(id);
-    const cat = window.DATA.getItemCategory({ type: 'contributor', category: c.category });
-    const cEvents = events.filter((e) => e.organizerId === c.id);
-    // Finished events leave the map and the discovery list but stay on the
-    // organiser's own profile, under their own heading.
-    const upcomingEvents = cEvents.filter((e) => !window.DATA.isPastEvent(e));
-    const pastEvents = cEvents.filter((e) => window.DATA.isPastEvent(e));
-    const eventTile = (e) => h('button', { key: e.id, onClick: () => go('event', { id: e.id }), className: 'rounded-2xl overflow-hidden border border-border bg-card text-left' },
-      h('div', { className: 'relative h-20' }, h(SmartImage, { src: e.coverPhoto, cat: catOf(e), alt: e.title, className: 'w-full h-full' }), e.isLive && h('span', { className: 'absolute top-1.5 left-1.5 bg-red-500 text-white text-[8px] font-bold px-1.5 py-0.5 rounded-full' }, 'LIVE')),
-      h('div', { className: 'p-2' }, h('p', { className: 'text-xs font-bold text-foreground truncate' }, e.title), h('p', { className: 'text-[10px] text-muted-foreground' }, new Date(e.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))));
-    const cPlaces = places.filter((p) => p.organizerId === c.id);
-    const cNews = (newsPosts || []).filter((n) => n.contributorId === c.id).sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-    const collabs = (c.collaborators || []).map((cid) => contributors.find((x) => x.id === cid)).filter(Boolean);
-    return h('div', { className: 'flex-1 flex flex-col min-h-0', 'data-screen': 'profile' },
-      h(Scroll, null,
-        h('div', { className: 'relative h-44 sm:h-52' },
-          h(SmartImage, { src: c.coverPhoto, cat, alt: c.name, className: 'w-full h-full' }),
-          h('div', { className: 'absolute inset-0 bg-gradient-to-t from-black/60 to-transparent' }),
-          h(BackBar, { onBack: () => go('home'), floating: true })),
-        h('div', { className: 'px-4 max-w-2xl mx-auto -mt-12 relative' },
-          h(Avatar, { src: c.profilePhoto, name: c.name, size: 84, rounded: 'xl', ring: '#F7F4EE', fit: logoFit(c.kind) }),
-          h('div', { className: 'mt-3 mb-4' },
-            h('div', { className: 'flex items-center gap-2 flex-wrap' },
-              h('h1', { className: 'text-xl text-foreground font-display' }, c.name), h(Icon, { name: 'BadgeCheck', size: 16, className: 'text-gold' })),
-            h('div', { className: 'flex items-center gap-2 mt-1 flex-wrap' },
-              cat && h('span', { className: 'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap', style: { background: cat.hex + '1c', color: cat.hex } }, h(Icon, { name: cat.icon, size: 9 }), cat.name),
-              c.openToCollaborate && h('span', { 'data-mv2': 'collab-chip' },
-                h(Icon, { name: 'Handshake', size: 14, 'aria-hidden': true }),
-                window.MapV2Strings.sheet.collaborate),
-              c.kind && h('span', { className: 'text-[10px] font-bold text-muted-foreground uppercase tracking-wide whitespace-nowrap' }, c.kind),
-              window.UI.followerBucket(c.followerCount) && h('span', { className: 'text-xs text-muted-foreground whitespace-nowrap' }, window.UI.followerBucket(c.followerCount) + ' followers'))),
-          h('div', { className: 'flex gap-2 mb-4' },
-            h(Button, { variant: isFollowing ? 'soft' : 'gold', className: 'flex-1', icon: 'Heart', onClick: () => toggleFollow(id, c.name) }, isFollowing ? 'Following' : 'Follow'),
-            h(Button, { variant: 'outline', className: 'flex-1', icon: 'MessageCircle', onClick: () => startConversationWith(c.name, c.profilePhoto, true, c.id) }, 'Message'),
-            h(Button, { variant: 'outline', icon: 'Share2', onClick: () => app.shareLink({ page: 'profile', params: { id } }) })),
-          h('div', { className: 'space-y-4' },
-            h('p', { className: 'text-sm text-muted-foreground leading-relaxed' }, c.bio),
-            h('div', { className: 'bg-card rounded-2xl border border-border p-4 divide-y divide-border/60' },
-              c.website && h(InfoRow, { icon: 'Globe', label: 'Website', value: c.website }),
-              c.contactEmail && h(InfoRow, { icon: 'Mail', label: 'Email', value: c.contactEmail }),
-              c.noFixedLocation
-                ? h(InfoRow, { icon: 'Globe', label: 'Location', value: 'Online — no fixed location' })
-                : c.location && h(InfoRow, { icon: 'MapPin', label: 'Location', value: c.location })),
-            // Same component, same order, same brand marks as the Event and
-            // Place profiles and both card surfaces — one social row for the
-            // whole app (window.UI.SocialLinks).
-            h(SocialLinks, { socials: c.socials, label: 'Find them online' }),
-            h(Gallery, { imgs: c.gallery }),
-            upcomingEvents.length > 0 && h('div', null,
-              h('p', { className: 'text-sm font-bold text-foreground mb-2' }, 'Events (' + upcomingEvents.length + ')'),
-              h('div', { className: 'grid grid-cols-2 gap-2' }, upcomingEvents.map(eventTile))),
-            pastEvents.length > 0 && h('div', null,
-              h('p', { className: 'text-sm font-bold text-foreground mb-2' }, 'Past events (' + pastEvents.length + ')'),
-              h('div', { className: 'grid grid-cols-2 gap-2' }, pastEvents.map(eventTile))),
-            cPlaces.length > 0 && h('div', null,
-              h('p', { className: 'text-sm font-bold text-foreground mb-2' }, 'Places'),
-              h('div', { className: 'space-y-2' }, cPlaces.map((p) => h('button', { key: p.id, onClick: () => go('place', { id: p.id }), className: 'w-full flex items-center gap-3 p-2.5 bg-card rounded-2xl border border-border text-left' },
-                h(Avatar, { src: p.coverPhoto, name: p.name, size: 44, rounded: 'xl' }), h('div', { className: 'flex-1 min-w-0' }, h('p', { className: 'text-sm font-bold text-foreground truncate' }, p.name), h('p', { className: 'text-xs text-muted-foreground truncate' }, p.address)), h(Icon, { name: 'ChevronRight', size: 15, className: 'text-muted-foreground' }))))),
-            cNews.length > 0 && h('div', null,
-              h('p', { className: 'text-sm font-bold text-foreground mb-2' }, 'News'),
-              h('div', { className: 'space-y-3' }, cNews.map((n) => {
-                // The card opens the news reader (Map v2's dialog, its tokens loaded with the page);
-                // the body keeps its line breaks.
-                return h('button', {
-                  key: n.id, type: 'button', 'aria-haspopup': 'dialog',
-                  className: 'bg-card rounded-2xl border border-border p-3 w-full text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2',
-                  onClick: (e) => setReading({ id: n.id, from: e.currentTarget }),
-                }, [
-                  h('div', { key: 'h', className: 'flex items-start justify-between gap-2 mb-1' },
-                    h('p', { className: 'text-sm font-bold text-foreground' }, n.title),
-                    h('span', { className: 'text-[10px] text-muted-foreground shrink-0' }, n.date ? new Date(n.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '')),
-                  n.image && h('img', { key: 'i', src: n.image, alt: '', className: 'w-full h-32 object-cover rounded-xl mb-2' }),
-                  h('p', { key: 'b', className: 'text-xs text-muted-foreground leading-relaxed whitespace-pre-line line-clamp-3' }, n.body),
-                ]);
-              })),
-              // the same dialog the map sheet opens, over the page
-              reading && cNews.some((n) => n.id === reading.id) && ReactDOM.createPortal(h(window.MapV2News.Reader, {
-                post: cNews.find((n) => n.id === reading.id), sourceName: c.name,
-                strings: window.MapV2Strings.sheet.news, returnFocus: reading.from, onClose: () => setReading(null),
-              }), document.body)),
-            c.members && c.members.length > 0 && h('div', null,
-              h('p', { className: 'text-sm font-bold text-foreground mb-2' }, 'Team'),
-              h('div', { className: 'flex flex-wrap gap-1.5' }, c.members.map((m, i) => h('span', { key: i, className: 'px-3 py-1.5 rounded-full bg-card border border-border text-xs font-semibold text-foreground' }, m)))),
-            collabs.length > 0 && h('div', null,
-              h('p', { className: 'text-sm font-bold text-foreground mb-2' }, 'Collaborates with'),
-              h('div', { className: 'flex gap-2' }, collabs.map((cc) => h('button', { key: cc.id, onClick: () => go('profile', { id: cc.id }), className: 'flex items-center gap-2 p-2 pr-3 bg-card rounded-full border border-border' },
-                h(Avatar, { src: cc.profilePhoto, name: cc.name, size: 28, rounded: 'full', fit: logoFit(cc.kind) }), h('span', { className: 'text-xs font-semibold text-foreground' }, cc.name))))),
-            window.CCReport && h(window.CCReport.Action, { targetType: 'user', targetId: c.id, ownerId: c.id })))));
+    return h(window.ContributorProfile.Page, { id });
   }
 
+  window.ProfileParts = { Loading, Scroll };
   window.EventProfilePage = EventProfilePage;
   window.PlaceProfilePage = PlaceProfilePage;
   window.ContributorProfilePage = ContributorProfilePage;

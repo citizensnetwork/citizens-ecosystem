@@ -18,7 +18,7 @@
 //  (flat to start with, a person may tilt it), as before. It applies to the main map only;
 //  the address picker stays flat.
 //
-//  Also: countBucket(n), the rounded-down public count ("100+") that is never shown below 100
+//  Also: countBucket(n), the rounded-down public follower label ("1.1k", "12k", "1.2M") that is never shown below 1,000
 //  (tracker P2-08: a small ministry is not shown with a low number).
 //
 //  Also: trapFocus(root) and lockBehind(), shared by the QR dialog and the photo
@@ -35,8 +35,8 @@
   // Bump the ?v= whenever assets/map-v2.css changes: the service worker is
   // cache-first for same-origin static files. Root-absolute, plus the path prefix when the app is served under one
   // (/citizens/connect, C39): routes.jsx loads first and owns it.
-  const CSS_HREF = (window.CC_ROUTES ? window.CC_ROUTES.appUrl : (p) => p)('/assets/map-v2.css?v=20261217a');
-  const SHELL_CSS_HREF = (window.CC_ROUTES ? window.CC_ROUTES.appUrl : (p) => p)('/assets/connect-shell.css?v=20261216e');
+  const CSS_HREF = (window.CC_ROUTES ? window.CC_ROUTES.appUrl : (p) => p)('/assets/map-v2.css?v=20261217b');
+  const SHELL_CSS_HREF = (window.CC_ROUTES ? window.CC_ROUTES.appUrl : (p) => p)('/assets/connect-shell.css?v=20261217a');
 
   // Motion tokens (ms). assets/map-v2.css carries the same numbers as
   // --dur-fast / --dur-base / --dur-slow and the two easings.
@@ -57,17 +57,19 @@
   // 60 puts the first pick back.
   const PITCH = 45;
 
-  // ── Count buckets (P2-08) ─────────────────────────────────────────
-  // A public count is shown only from 100 up, rounded DOWN to the nearest step: "100+", "250+", "1,000+". Below 100
-  // (or not a number) it is not shown at all, so no small ministry is put next to a low figure. Returns '' for
-  // "show nothing".
-  const COUNT_STEPS = [100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000];
+  // ── Public follower counts (founder, 2026-12-17; was the P2-08 bucket) ─────────────────────────
+  // Shown only from 1,000, abbreviated and always rounded DOWN, so the label never claims more than the true number:
+  // 1,000 "1k", 1,199 "1.1k", 9,999 "9.9k", 12,345 "12k", 999,999 "999k", 1,234,567 "1.2M". Below 1,000 (or not a number) it is
+  // not shown at all, so no small ministry is put next to a low figure. Returns '' for "show nothing".
+  const FOLLOW_MIN = 1000;
+  const trim = (n) => String(n);
   function countBucket(n) {
     const v = Math.floor(Number(n));
-    if (!Number.isFinite(v) || v < COUNT_STEPS[0]) return '';
-    let step = COUNT_STEPS[0];
-    for (const s of COUNT_STEPS) if (v >= s) step = s;
-    return step.toLocaleString('en-US') + '+';
+    if (!Number.isFinite(v) || v < FOLLOW_MIN) return '';
+    if (v < 10000) return trim(Math.floor(v / 100) / 10) + 'k';
+    if (v < 1000000) return Math.floor(v / 1000) + 'k';
+    if (v < 1000000000) return trim(Math.floor(v / 100000) / 10) + 'M';
+    return trim(Math.floor(v / 100000000) / 10) + 'B';
   }
 
   // ── The globe ─────────────────────────────────────────────────────

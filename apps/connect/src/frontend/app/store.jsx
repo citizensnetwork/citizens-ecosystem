@@ -446,7 +446,10 @@
       // (lat/lng stay null above, which home.jsx already filters out).
       noFixedLocation: !!r.no_fixed_location,
       openToCollaborate: r.open_to_collaborate === true,
-      followerCount: 0,
+      // The public bucket the API sends (0 under 100): UI.followerBucket shows it from 100 and never a low number.
+      followerCount: Number(r.followers) > 0 ? Number(r.followers) : 0,
+      // A note (Moment) of theirs is live right now: a quiet ring on their avatar. Never a count, never "unseen".
+      hasMoment: r.has_moment === true,
       dominantNiche: '',
       socials,
       gallery: r.gallery_urls || [],

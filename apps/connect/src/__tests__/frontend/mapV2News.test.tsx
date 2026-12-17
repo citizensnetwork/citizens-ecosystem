@@ -265,8 +265,9 @@ describe("where the reader is wired", () => {
     expect(build.indexOf("'map-v2-gallery.jsx'")).toBeLessThan(build.indexOf("'map-v2-news.jsx'"));
     expect(build.indexOf("'map-v2-news.jsx'")).toBeLessThan(build.indexOf("'map-v2-sheet.jsx'"));
     expect(html).toContain("app/map-v2-news.jsx?v=20261122m");
-    expect(html).toContain("app/profiles.jsx?v=20261207a");
-    expect(html).toContain("app/map-v2-strings.jsx?v=20261217b");
+    expect(html).toContain("app/profiles.jsx?v=20261217a");
+    expect(html).toContain("app/contributor-profile.jsx?v=20261217a");
+    expect(html).toContain("app/map-v2-strings.jsx?v=20261217c");
   });
 
   it("adds only the scrim blur and the reading width, and the card motion follows the duration token", () => {
@@ -285,7 +286,7 @@ describe("where the reader is wired", () => {
   });
 
   it("the profile news card is always the reader's button, with preserved line breaks", () => {
-    const src = read("src/frontend/app/profiles.jsx");
+    const src = read("src/frontend/app/contributor-profile.jsx");
     expect(src).toContain("whitespace-pre-line");
     expect(src).toContain("line-clamp-3");
     expect(src).not.toContain("isMapV2");
