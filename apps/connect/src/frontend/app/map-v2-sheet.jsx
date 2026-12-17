@@ -836,6 +836,15 @@
       });
       return undefined;
     }, [active, isContributor, item && item.id, moments.length, realUser && realUser.id]);
+    // Opening a Place/Event sheet marks Moments narrowed to that listing (mig 220).
+    useEffect(() => {
+      if (isContributor || !item || !window.CCMoments || !window.CCMoments.markListingSeen) return undefined;
+      window.CCMoments.markListingSeen(item.id, {
+        sb: window.CC_SUPABASE,
+        viewerId: realUser && realUser.id,
+      });
+      return undefined;
+    }, [isContributor, item && item.id, realUser && realUser.id]);
     const tabAt = (tid) => tabs.findIndex((t) => t.id === tid);
     // A different tab, while the bar is stuck: pull the block back to the top of the scroller before the new
     // panel renders (instant, so a shorter panel cannot leave you looking at what follows). The same tab leaves the scroll.

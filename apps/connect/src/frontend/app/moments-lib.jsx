@@ -16,7 +16,8 @@
 //
 //  Public surface: window.CCMoments = { MAX_CHARS, MAX_LIVE, KEEP_DAYS, SEEN_KEY, clean, size, check, live, ended,
 //    listMine, listEarlier, post, takeDown, listViewed, markViewed, guestSeenIds, markGuestSeen,
-//    hasUnread, liveIdsFor, refreshLive, markContributorSeen, onChange }.
+//    hasUnread, hasUnreadListing, liveIdsFor, liveIdsForListing,
+//    refreshLive, markContributorSeen, markListingSeen, onChange }.
 // ════════════════════════════════════════════════════════════════════
 (function () {
   const TABLE = 'moments';
@@ -148,9 +149,10 @@
     return new Set(arr);
   }
 
-  // ── Live + unread (avatar ring) ──────────────────────────────────
-  // liveRows: [{ id, contributor_id }] from GET /api/v1/moments/live
+  // ── Live + unread (avatar / listing pin ring) ────────────────────
+  // liveRows: [{ id, contributor_id, about_place_id?, about_event_id? }] from GET /api/v1/moments/live
   // seenIds: private Set (signed-in moment_views ∪ guest localStorage)
+  // Default: unread → Contributor avatar. When about_* is set (mig 220), unread → that pin only.
   let liveRows = [];
   let seenIds = new Set();
   const listeners = [];
@@ -165,17 +167,39 @@
     };
   }
 
+  function isNarrowed(m) {
+    return !!(m && (m.about_place_id || m.about_event_id));
+  }
+
+  /** Unread live Moment for this Contributor that is NOT narrowed to a listing. */
   function hasUnread(contributorId) {
     if (!contributorId) return false;
     for (let i = 0; i < liveRows.length; i++) {
       const m = liveRows[i];
-      if (m && m.contributor_id === contributorId && !seenIds.has(m.id)) return true;
+      if (m && m.contributor_id === contributorId && !isNarrowed(m) && !seenIds.has(m.id)) return true;
+    }
+    return false;
+  }
+
+  /** Unread live Moment narrowed to this Place or Event id. */
+  function hasUnreadListing(listingId) {
+    if (!listingId) return false;
+    for (let i = 0; i < liveRows.length; i++) {
+      const m = liveRows[i];
+      if (!m || seenIds.has(m.id)) continue;
+      if (m.about_place_id === listingId || m.about_event_id === listingId) return true;
     }
     return false;
   }
 
   function liveIdsFor(contributorId) {
     return liveRows.filter((m) => m && m.contributor_id === contributorId).map((m) => m.id);
+  }
+
+  function liveIdsForListing(listingId) {
+    return liveRows
+      .filter((m) => m && (m.about_place_id === listingId || m.about_event_id === listingId))
+      .map((m) => m.id);
   }
 
   /** Merge guest + optional signed-in views, then fetch /api/v1/moments/live. */
@@ -194,7 +218,12 @@
       if (!res.ok) { liveRows = []; notify(); return liveRows; }
       const json = await res.json();
       const rows = json && json.data && Array.isArray(json.data.moments) ? json.data.moments : [];
-      liveRows = rows.filter((m) => m && typeof m.id === 'string' && typeof m.contributor_id === 'string');
+      liveRows = rows.filter((m) => m && typeof m.id === 'string' && typeof m.contributor_id === 'string').map((m) => ({
+        id: m.id,
+        contributor_id: m.contributor_id,
+        about_place_id: typeof m.about_place_id === 'string' ? m.about_place_id : null,
+        about_event_id: typeof m.about_event_id === 'string' ? m.about_event_id : null,
+      }));
     } catch (e) {
       liveRows = [];
     }
@@ -219,10 +248,25 @@
     notify();
   }
 
+  /** Mark live Moments narrowed to this Place/Event as read. */
+  async function markListingSeen(listingId, opts) {
+    opts = opts || {};
+    const fromOpts = Array.isArray(opts.ids) ? opts.ids.filter((id) => typeof id === 'string' && id) : [];
+    const ids = fromOpts.length ? fromOpts : liveIdsForListing(listingId);
+    if (!ids.length) return;
+    if (opts.sb && opts.viewerId) {
+      try { await markViewed(opts.sb, opts.viewerId, ids); } catch (e) { /* guest fallback below */ }
+    }
+    markGuestSeen(ids);
+    for (let i = 0; i < ids.length; i++) seenIds.add(ids[i]);
+    notify();
+  }
+
   window.CCMoments = {
     MAX_CHARS, MAX_LIVE, KEEP_DAYS, SEEN_KEY,
     clean, size, check, live, ended, listMine, listEarlier, post, takeDown,
     listViewed, markViewed, guestSeenIds, markGuestSeen,
-    hasUnread, liveIdsFor, refreshLive, markContributorSeen, onChange,
+    hasUnread, hasUnreadListing, liveIdsFor, liveIdsForListing,
+    refreshLive, markContributorSeen, markListingSeen, onChange,
   };
 })();

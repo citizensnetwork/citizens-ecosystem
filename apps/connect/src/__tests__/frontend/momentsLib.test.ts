@@ -29,9 +29,12 @@ type Api = {
   guestSeenIds: () => Set<string>;
   markGuestSeen: (ids: string | string[]) => Set<string>;
   hasUnread: (contributorId: string) => boolean;
+  hasUnreadListing: (listingId: string) => boolean;
   liveIdsFor: (contributorId: string) => string[];
+  liveIdsForListing: (listingId: string) => string[];
   markContributorSeen: (contributorId: string, opts?: { ids?: string[]; sb?: unknown; viewerId?: string }) => Promise<void>;
-  refreshLive: (opts?: { baseUrl?: string; sb?: unknown; viewerId?: string }) => Promise<{ id: string; contributor_id: string }[]>;
+  markListingSeen: (listingId: string, opts?: { ids?: string[]; sb?: unknown; viewerId?: string }) => Promise<void>;
+  refreshLive: (opts?: { baseUrl?: string; sb?: unknown; viewerId?: string }) => Promise<{ id: string; contributor_id: string; about_place_id?: string | null; about_event_id?: string | null }[]>;
   onChange: (fn: () => void) => () => void;
 };
 let M: Api;
@@ -265,6 +268,34 @@ describe("seen state (unread avatar ring, mig 219)", () => {
       expect(M.hasUnread("c1")).toBe(false);
       expect(M.hasUnread("c2")).toBe(true);
       expect(M.guestSeenIds().has("m-a")).toBe(true);
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+  });
+
+  it("about_place_id / about_event_id narrow unread to the listing pin (mig 220)", async () => {
+    try { localStorage.removeItem(M.SEEN_KEY); } catch { /* */ }
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = (async () => ({
+      ok: true,
+      json: async () => ({ data: { moments: [
+        { id: "m-avatar", contributor_id: "c1", about_place_id: null, about_event_id: null },
+        { id: "m-place", contributor_id: "c1", about_place_id: "place-9", about_event_id: null },
+        { id: "m-event", contributor_id: "c2", about_place_id: null, about_event_id: "event-3" },
+      ] } }),
+    })) as typeof fetch;
+    try {
+      await M.refreshLive({ baseUrl: "" });
+      // Avatar ring ignores narrowed Moments.
+      expect(M.hasUnread("c1")).toBe(true); // m-avatar only
+      expect(M.hasUnread("c2")).toBe(false); // only narrowed
+      expect(M.hasUnreadListing("place-9")).toBe(true);
+      expect(M.hasUnreadListing("event-3")).toBe(true);
+      expect(M.hasUnreadListing("other")).toBe(false);
+      expect(M.liveIdsForListing("place-9")).toEqual(["m-place"]);
+      await M.markListingSeen("place-9");
+      expect(M.hasUnreadListing("place-9")).toBe(false);
+      expect(M.hasUnread("c1")).toBe(true); // avatar Moment still unread
     } finally {
       globalThis.fetch = origFetch;
     }

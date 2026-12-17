@@ -43,12 +43,12 @@ beforeEach(() => {
 });
 
 describe("GET /api/v1/moments/live", () => {
-  it("returns live Moment ids for approved Contributors only", async () => {
+  it("returns live Moment ids for approved Contributors only (incl. about_* narrowing)", async () => {
     answers.moments = {
       data: [
-        { id: "m1", contributor_id: A },
-        { id: "m2", contributor_id: B },
-        { id: "m3", contributor_id: C },
+        { id: "m1", contributor_id: A, about_place_id: null, about_event_id: null },
+        { id: "m2", contributor_id: B, about_place_id: null, about_event_id: null },
+        { id: "m3", contributor_id: C, about_place_id: "place-1", about_event_id: null },
       ],
       error: null,
     };
@@ -59,8 +59,8 @@ describe("GET /api/v1/moments/live", () => {
     expect(res.headers.get("Cache-Control")).toContain("s-maxage=60");
     const json = await res.json();
     expect(json.data.moments).toEqual([
-      { id: "m1", contributor_id: A },
-      { id: "m3", contributor_id: C },
+      { id: "m1", contributor_id: A, about_place_id: null, about_event_id: null },
+      { id: "m3", contributor_id: C, about_place_id: "place-1", about_event_id: null },
     ]);
     expect(calls.filter((c) => c.table === "moments")).toHaveLength(1);
     expect(calls.filter((c) => c.table === "profiles")).toHaveLength(1);

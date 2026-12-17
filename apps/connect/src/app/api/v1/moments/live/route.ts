@@ -1,11 +1,12 @@
 /**
  * GET /api/v1/moments/live
  * ----------------------------------------------------------------
- * Cheap public set of live Moments for approved Contributors (migration 219).
+ * Cheap public set of live Moments for approved Contributors (migration 219/220).
  * Returns only ids — no bodies, no view counts — so the client can draw an
- * unread gold ring on Contributor avatars (D19 superseded 2026-12-17).
+ * unread gold ring (D19 superseded 2026-12-17). Optional about_place_id /
+ * about_event_id (mig 220) narrows the ring to that listing pin.
  *
- * Response: { data: { moments: [{ id, contributor_id }] }, meta: { generated_at } }
+ * Response: { data: { moments: [{ id, contributor_id, about_place_id, about_event_id }] }, meta }
  * Cache-Control s-maxage=60. Rate-limited via gateV1.
  */
 
@@ -19,7 +20,12 @@ export const dynamic = "force-dynamic";
 /** Cap so one call cannot return an unbounded list. */
 const LIVE_CAP = 500;
 
-type MomentRow = { id: string; contributor_id: string };
+type MomentRow = {
+  id: string;
+  contributor_id: string;
+  about_place_id: string | null;
+  about_event_id: string | null;
+};
 type ProfileRow = { id: string };
 
 export async function GET(request: Request) {
@@ -35,7 +41,7 @@ export async function GET(request: Request) {
 
   const liveRes = await supabase
     .from("moments")
-    .select("id, contributor_id")
+    .select("id, contributor_id, about_place_id, about_event_id")
     .gt("expires_at", now)
     .order("created_at", { ascending: false })
     .limit(LIVE_CAP);
@@ -67,7 +73,12 @@ export async function GET(request: Request) {
   const allowed = new Set(((profilesRes.data ?? []) as ProfileRow[]).map((p) => p.id));
   const moments = rows
     .filter((r) => allowed.has(r.contributor_id))
-    .map((r) => ({ id: r.id, contributor_id: r.contributor_id }));
+    .map((r) => ({
+      id: r.id,
+      contributor_id: r.contributor_id,
+      about_place_id: r.about_place_id || null,
+      about_event_id: r.about_event_id || null,
+    }));
 
   return NextResponse.json(
     {

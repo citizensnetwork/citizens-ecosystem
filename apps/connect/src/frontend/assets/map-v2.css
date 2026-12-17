@@ -7230,7 +7230,7 @@ main[data-mv2='xs-wrap'] {
 [data-mv2='xcrow'][data-expanded] {
   border-bottom-color: var(--accent-ink);
 }
-/* A thin gold ring while a Contributor has a live note: the same all day, no unseen state, no count, no motion (tracker Q4). */
+/* A thin gold ring while a Contributor has an unread live note (D19 superseded 2026-12-17): no countdown, no count, no motion. */
 [data-mv2='moment-ring'] {
   display: inline-flex;
   flex: none;
@@ -7238,6 +7238,18 @@ main[data-mv2='xs-wrap'] {
   margin: calc((var(--edge-hair) + var(--focus-w)) * -1);
   border: var(--focus-w) solid var(--accent-ink);
   border-radius: var(--radius-lg);
+}
+/* Mig 220: unread Moment narrowed to a Place/Event — quiet gold outline on the pin (no pulse). */
+.mv2-pin[data-moment-unread] {
+  position: relative;
+}
+.mv2-pin [data-mv2='pin-moment-ring'] {
+  position: absolute;
+  inset: -3px;
+  border: var(--focus-w) solid var(--accent-ink);
+  border-radius: var(--radius-full);
+  pointer-events: none;
+  z-index: 1;
 }
 
 /* ── 4o. Contributor profile page (app/contributor-profile.jsx): the one page behind every "View full profile" ── */
