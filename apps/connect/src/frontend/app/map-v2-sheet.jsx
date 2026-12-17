@@ -118,6 +118,10 @@
       .map((v) => Object.assign({}, v, { url: safe(v.url), thumbnail: typeof v.thumbnail === 'string' ? safe(v.thumbnail) || null : null }));
     return { platform: platform, title: String(a.title || ''), url: safe ? safe(a.url) : '', verified: a.verified === true, items: items };
   }
+  /** The items of a connected account this pull-up shows: the owner's choice (migration 213); items from before it all show. */
+  const chosenItems = (acc) => ((acc && acc.items) || []).filter((v) => v.in_explore !== false);
+  /** The same, for the carousel row: at most 8. */
+  const exploreItems = (acc) => chosenItems(acc).slice(0, 8);
   const youTubeOf = (social) => accountOf(social, 'youtube');
   /** Every connected account of a listing, YouTube first, as the Socials tab lists them. */
   const socialsOf = (social) => SOCIAL_PLATFORMS.map((p) => accountOf(social, p)).filter(Boolean);
@@ -461,8 +465,9 @@
         })));
     }
     // One row per connected account that has something to show: "Latest videos", "On Instagram", "On Facebook".
+    // The owner chooses which items show here (migration 213); the Socials tab and the page keep them all.
     (socials || []).forEach((acc) => {
-      const items = acc.items.slice(0, 8);
+      const items = exploreItems(acc);
       if (!items.length || !window.MapV2Row || !window.MapV2Card) return;
       const sStr = Str.socials[acc.platform];
       sections.push(h('section', { key: 'soc-' + acc.platform, 'data-mv2': 'profile-row', 'data-videos': '', 'data-social': acc.platform, 'aria-label': sStr.row },
@@ -1095,8 +1100,8 @@
               window.Icon ? h(window.Icon, { name: SOCIAL_ICONS[acc.platform], size: 16 }) : null,
               h('span', { 'data-mv2': 'social-title' }, acc.title || sStr.name),
               acc.verified && h('span', { 'data-mv2': 'social-verified', title: Str.socials.verifiedWhy }, Str.socials.verified)),
-            acc.items.length > 0 && h(window.MapV2Row.Row, {
-              key: 'row', items: acc.items, idPrefix: 'mv2-s' + acc.platform.charAt(0), strings: Object.assign({}, Str.videos.row, { label: sStr.row }), keyOf: (v) => v.id,
+            chosenItems(acc).length > 0 && h(window.MapV2Row.Row, {
+              key: 'row', items: chosenItems(acc), idPrefix: 'mv2-s' + acc.platform.charAt(0), strings: Object.assign({}, Str.videos.row, { label: sStr.row }), keyOf: (v) => v.id,
               render: (v) => videoCard(v, now, 'mv2-s' + acc.platform.charAt(0) + '-', sStr.source),
             }),
             acc.url && h('a', { href: acc.url, target: '_blank', rel: 'noopener noreferrer', 'data-mv2': 'action', 'data-channel': acc.platform },
@@ -1326,6 +1331,6 @@
   MapV2Sheet.forgetDetail = (slug) => { DETAIL.delete(slug); };
   // The connected channel's pure parts, for the tests (mapV2Videos.test.tsx).
   MapV2Sheet.circleLinks = circleLinks;
-  MapV2Sheet.videos = { youTubeOf, accountOf, socialsOf, isLiveNow, card: videoCard, LIVE_FRESH_MS };
+  MapV2Sheet.videos = { youTubeOf, accountOf, socialsOf, exploreItems, chosenItems, isLiveNow, card: videoCard, LIVE_FRESH_MS };
   window.MapV2Sheet = MapV2Sheet;
 })();

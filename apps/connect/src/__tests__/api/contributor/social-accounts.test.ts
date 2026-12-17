@@ -222,6 +222,79 @@ describe("PATCH: suggest livestreams as events", () => {
   });
 });
 
+describe("PATCH: choose what shows in the Explore pull-up (migration 213)", () => {
+  const choose = (extra: Record<string, unknown> = {}) => ({ platform: "youtube", item: "aaaaaaaaaaa", show_in_explore: false, ...extra });
+  const postUpdates = () => ops.filter((o) => o.table === "contributor_social_posts" && o.op === "update");
+
+  beforeEach(() => {
+    answers["contributor_social_posts.update"] = { data: [{ external_id: "aaaaaaaaaaa" }], error: null };
+  });
+
+  it("owner only: an editor gets 403 and nothing is written", async () => {
+    access = editor;
+    expect((await send(PATCH, "PATCH", choose())).status).toBe(403);
+    expect(writes()).toEqual([]);
+  });
+
+  it("401 without a session", async () => {
+    user = null;
+    expect((await send(PATCH, "PATCH", choose())).status).toBe(401);
+    expect(writes()).toEqual([]);
+  });
+
+  it("writes only the flag, on this listing's own account and the named item", async () => {
+    const res = await send(PATCH, "PATCH", choose());
+    expect(res.status).toBe(200);
+    expect(postUpdates().map((o) => o.args)).toEqual([[{ show_in_explore: false }]]);
+    const eqs = ops.filter((o) => o.table === "contributor_social_posts" && o.op === "eq").map((o) => o.args);
+    expect(eqs).toEqual(expect.arrayContaining([["account_id", account.id], ["contributor_id", ORG], ["external_id", "aaaaaaaaaaa"]]));
+    expect(writes().filter((o) => o.table !== "contributor_social_posts")).toEqual([]);
+  });
+
+  it("never takes the listing, the account or any other column from the body", async () => {
+    await send(PATCH, "PATCH", choose({ contributor_id: "99999999-9999-4999-8999-999999999999", account_id: "x", title: "hijack" }));
+    expect(postUpdates().map((o) => o.args)).toEqual([[{ show_in_explore: false }]]);
+    const eqs = ops.filter((o) => o.op === "eq").map((o) => o.args);
+    expect(eqs).not.toContainEqual(["contributor_id", "99999999-9999-4999-8999-999999999999"]);
+  });
+
+  it("400 for an unknown platform, a missing or odd item id, or a flag that is not a boolean", async () => {
+    for (const body of [choose({ platform: "myspace" }), choose({ item: "" }), choose({ item: "a b" }), choose({ item: "x".repeat(200) }), choose({ item: 5 })]) {
+      expect((await send(PATCH, "PATCH", body)).status).toBe(400);
+    }
+    expect((await send(PATCH, "PATCH", choose({ show_in_explore: "no" }))).status).toBe(400);
+    expect(writes()).toEqual([]);
+  });
+
+  it("404 when that platform is not connected, and when the item is no longer among the latest", async () => {
+    answers["contributor_social_accounts.select"] = { data: null, error: null };
+    expect((await send(PATCH, "PATCH", choose())).status).toBe(404);
+    expect(postUpdates()).toEqual([]);
+    answers["contributor_social_accounts.select"] = { data: account, error: null };
+    answers["contributor_social_posts.update"] = { data: [], error: null };
+    expect((await send(PATCH, "PATCH", choose())).status).toBe(404);
+  });
+
+  it("503 with a fixed phrase before the migration is applied; 500 for any other failure", async () => {
+    answers["contributor_social_posts.update"] = { data: null, error: { code: "42703", message: 'column "show_in_explore" of relation "contributor_social_posts" does not exist' } };
+    const res = await send(PATCH, "PATCH", choose());
+    expect(res.status).toBe(503);
+    expect((await res.json()).error).toBe("Choosing what shows on the map is not available yet.");
+    answers["contributor_social_posts.update"] = { data: null, error: { code: "XX000", message: "boom internals" } };
+    const bad = await send(PATCH, "PATCH", choose());
+    expect(bad.status).toBe(500);
+    expect(JSON.stringify(await bad.json())).not.toContain("boom");
+  });
+
+  it("the card reads the choice, and asks again without the column before the migration", async () => {
+    answers["contributor_social_posts.select"] = { data: [{ account_id: account.id, external_id: "aaaaaaaaaaa", kind: "video", title: "Sermon", url: "https://www.youtube.com/watch?v=aaaaaaaaaaa", thumbnail_url: null, published_at: "2026-12-10T08:00:00Z", starts_at: null, show_in_explore: false }], error: null };
+    const body = await (await send(GET, "GET")).json();
+    expect(body.youtube.items[0]).toMatchObject({ id: "aaaaaaaaaaa", in_explore: false });
+    const selects = ops.filter((o) => o.table === "contributor_social_posts" && o.op === "select").map((o) => String(o.args[0]));
+    expect(selects[0]).toContain("show_in_explore");
+  });
+});
+
 describe("DELETE: disconnect", () => {
   it("owner only, and the platform must be named", async () => {
     access = editor;

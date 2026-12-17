@@ -21,7 +21,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { gateV1 } from "@/lib/v1Gate";
 import { acceptedCohostEventIds, createdByOrIn } from "@/lib/events/cohosts";
-import { ACCOUNT_COLUMNS, POST_COLUMNS, SHOWN_PLATFORMS, publicSocial, type AccountRow, type PostRow } from "@/lib/social/accounts";
+import { ACCOUNT_COLUMNS, SHOWN_PLATFORMS, publicSocial, readPosts, type AccountRow } from "@/lib/social/accounts";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -158,11 +158,7 @@ export async function GET(
       .select(ACCOUNT_COLUMNS)
       .eq("contributor_id", profileRow.id)
       .in("platform", [...SHOWN_PLATFORMS]),
-    supabase
-      .from("contributor_social_posts")
-      .select(POST_COLUMNS)
-      .eq("contributor_id", profileRow.id)
-      .limit(SOCIAL_POSTS_CAP),
+    readPosts(supabase, profileRow.id, SOCIAL_POSTS_CAP),
   ]);
 
   return NextResponse.json(
@@ -179,7 +175,7 @@ export async function GET(
         // Likewise: a failed read of the connected accounts shows none.
         social: publicSocial(
           socialRes.error || socialPostsRes.error ? [] : ((socialRes.data ?? []) as AccountRow[]),
-          socialPostsRes.error ? [] : ((socialPostsRes.data ?? []) as PostRow[]),
+          socialPostsRes.error ? [] : ((socialPostsRes.data ?? [])),
         ),
         counts: {
           followers: Number(followersRes.data ?? 0) || 0,
