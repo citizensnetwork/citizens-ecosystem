@@ -42,7 +42,7 @@ test.describe("only populated categories (phone)", () => {
     expect(order[0]).toBe("around");
     expect(order.filter((id) => id!.startsWith("cat-"))).toEqual(["cat-church", "cat-pray"]);
     expect(await catIds(page)).toEqual(["cat-church", "cat-pray"]);
-    for (const word of ["Coffee", "Men", "Women", "Shop", "Kids", "Members"]) {
+    for (const word of ["Coffee", "Heal", "Shop", "Market", "Social", "Gather", "Bond", "Serve", "Projects"]) {
       await expect(page.locator(`[data-mv2='where-block'] button[data-tile]`, { hasText: word })).toHaveCount(0);
     }
   });
@@ -52,10 +52,14 @@ test.describe("only populated categories (phone)", () => {
     await nudge(page).click();
     const tiles = await tileIds(page);
     expect(tiles).toEqual([
-      "coffee", "church", "worship", "market", "run", "social", "relax", "learn", "serve", "pray", "create", "kids",
-      "family", "care", "men", "women", "shop", "media", "members",
+      "coffee", "church", "worship", "pray", "gather", "market", "social", "bond", "run", "learn", "serve", "heal", "create", "shop",
     ]);
     expect(ALL_EVENT_CATS.length + ALL_PLACE_CATS.length).toBe(27);
+    // Where to… is a language of activities: the audience categories (kids, men, women, youth, members) have listings but no tile
+    for (const word of ["Kids", "Men", "Women", "Youth", "Members", "Contributors"]) {
+      await expect(page.locator("[data-mv2='where-block'] button[data-tile]", { hasText: new RegExp(`^${word}$`) })).toHaveCount(0);
+    }
+    await expect(page.locator("[data-mv2='where-block'] button[data-tile='heal']")).toHaveText("Heal");
     await page.getByRole("button", { name: "Show all rows" }).click();
     expect(await catIds(page)).toEqual(tiles.map((t) => "cat-" + t));
     const order = await page.locator("section[data-mv2='xsec']").evaluateAll((els) => els.map((e) => e.getAttribute("data-sec")));
@@ -70,6 +74,45 @@ test.describe("only populated categories (phone)", () => {
     sizes.push(run);
     expect(sizes).toEqual([0, 3, 3, 3, tiles.length - 9]);
     expect(order.slice(0, 5)).toEqual(["around", "weekend", "cat-coffee", "cat-church", "cat-worship"]);
+  });
+
+  test("Heal appears with a care, health or safe-space listing, and with nothing for it the tile and its carousel are gone", async ({ page }) => {
+    const heal = makeSeed({ contributors: 4, places: 4, events: 4, now: FIXED_NOW, spread: 0.02, seed: 23, eventCats: ["care-recovery"], placeCats: ["health-wellness", "safe-spaces"] }) as unknown as Seed;
+    await openPanel(page, heal);
+    await nudge(page).click();
+    expect(await tileIds(page)).toEqual(["heal"]);
+    await page.getByRole("button", { name: "Show all rows" }).click();
+    expect(await catIds(page)).toEqual(["cat-heal"]);
+    await page.locator("[data-sec='cat-heal'] [data-mv2='xsec-go']").click();
+    await expect(page.locator("[data-mv2='filter-chip']")).toContainText("Heal");
+    await expect(page.getByRole("tab", { name: "Heal" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  test("Serve also takes any place open to volunteers, whatever its category", async ({ page }) => {
+    const seed = makeSeed({ contributors: 4, places: 4, events: 3, now: FIXED_NOW, spread: 0.02, seed: 23, eventCats: ["worship-prayer"], placeCats: ["hospitality-cafes"] }) as unknown as { places: { volunteer_openings: boolean }[] };
+    seed.places[0].volunteer_openings = true;
+    await openPanel(page, seed as unknown as Seed);
+    await nudge(page).click();
+    expect(await tileIds(page)).toEqual(["coffee", "pray", "serve"]);
+    await page.getByRole("button", { name: "Show all rows" }).click();
+    await page.locator("[data-sec='cat-serve'] [data-mv2='xsec-go']").click();
+    await expect(page.locator("[data-mv2='filter-chip']")).toContainText("Serve");
+    await expect(page.getByRole("tab", { name: "Serve" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  test("outreach and upliftment listings bring Serve even when no place is open to volunteers", async ({ page }) => {
+    const seed = makeSeed({ contributors: 4, places: 4, events: 3, now: FIXED_NOW, spread: 0.02, seed: 23, eventCats: ["outreach-missions", "community-upliftment"], placeCats: ["churches-ministries"] }) as unknown as Seed;
+    await openPanel(page, seed);
+    await nudge(page).click();
+    expect(await tileIds(page)).toEqual(["church", "serve"]);
+  });
+
+  test("no Heal tile and no Heal carousel while nothing in care, health, safe spaces, retreats or clinics is listed", async ({ page }) => {
+    await openPanel(page, sparse());
+    await nudge(page).click();
+    await expect(page.locator("[data-mv2='where-block'] button[data-tile='heal']")).toHaveCount(0);
+    await page.getByRole("button", { name: "Show all rows" }).click();
+    await expect(page.locator("section[data-sec='cat-heal']")).toHaveCount(0);
   });
 
   test("an empty category does not use up one of the three places: the next populated one fills in", async ({ page }) => {
