@@ -4,7 +4,8 @@ import { mockMapNetwork, mockContributorDetail, openMap, smallSeed, fixtureImage
 // ════════════════════════════════════════════════════════════════════
 //  Moments on the Contributor sheet (tracker P2-05, ADAPTED; migration 188). Hermetic, clock frozen.
 //  A short note that clears itself after a day shows under a "Today" tab, only while a live note exists.
-//  The attention test (tracker Q4): no ring, no countdown, no time left, no view count: only "Posted 3 h ago".
+//  Attention test (tracker Q4; D19 superseded 2026-12-17): no countdown, no time left, no public view count in the panel.
+//  Unread avatar ring is covered by Explore/profile e2e — this suite still pins no urgency chrome beside Today rows.
 // ════════════════════════════════════════════════════════════════════
 
 type C = { id: string; contributor_slug: string; full_name: string; physical_longitude: number; physical_latitude: number };
@@ -80,14 +81,14 @@ test.describe("Moments: the Today tab", () => {
     await expect(page.locator("[data-mv2='panel'] [data-moment] img")).toHaveAttribute("src", fixtureImageUrl(1));
   });
 
-  test("the attention test: no ring, no countdown, no time left, no seen or view count anywhere in the panel", async ({ page }) => {
+  test("the attention test: no countdown, no time left, no public view count in the Today panel", async ({ page }) => {
     await openContributor(page, 0, { moments: [note("m1", "Short note", { leftH: 2 })] });     // only 2 hours left: still nothing about it
     await sheet(page).getByRole("tab", { name: "Today" }).click();
     const panel = page.locator("[data-mv2='panel']");
     const text = (await panel.innerText()).toLowerCase();
+    // "seen"/"view" urgency copy stays out; avatar unread ring is asserted on Explore/profile, not beside Today rows.
     expect(text).not.toMatch(/left|expire|ends|ending|countdown|remaining|seen|view|watch|hurry|miss|last chance/);
     await expect(panel.locator("[role='progressbar'], progress, time, [data-mv2='ring'], [data-mv2='countdown']")).toHaveCount(0);
-    await expect(page.locator("[data-mv2='avatar']").first()).not.toHaveCSS("box-shadow", /rgb\(.*\) 0px 0px 0px [2-9]px/);   // no story-style ring on the avatar
   });
 
   test("the first tab is still the one that was there before (Today never steals the opening tab)", async ({ page }) => {

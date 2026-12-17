@@ -104,8 +104,8 @@
   }
 
   /**
-   * A thin gold ring round an avatar while its Contributor has a note (Moment) that is still live. Quiet by design (the attention
-   * test, tracker Q4): the same ring all day, no "unseen" state, no count, no timer, no animation. `on` false returns the child as it is.
+   * A thin gold ring round a Contributor avatar when that viewer has an unread live Moment (D19 superseded 2026-12-17).
+   * Avatar only — never place/event map pins. No countdown, no public view count, no timer, no animation. `on` false returns the child as it is.
    */
   function Ring(props) {
     if (!props.on) return props.children;
