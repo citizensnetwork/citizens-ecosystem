@@ -361,7 +361,7 @@
         h(Btn, { icon: 'Share2', label: Str.share, onClick: () => app.shareLink({ page: 'event', params: { id } }) }),
         site ? h(Btn, { icon: 'Globe', label: Str.website, href: site, external: true }) : null,
         dir ? h(Btn, { icon: 'Navigation', label: Str.directions, href: dir, external: true }) : null,
-        ev.startsAt || ev.date ? h(Btn, { icon: 'CalendarPlus', label: Str.addToCalendar, onClick: () => window.ContactConnect.addToCalendar(ev, toast) }) : null,
+        ev.startsAt || ev.date ? h(Btn, { icon: 'CalendarPlus', label: Str.addToCalendar, onClick: () => window.ContactConnect.addToCalendar(ev, toast, app.myProfileMeta && app.myProfileMeta.notificationPrefs) }) : null,
         ev.volunteeringEnabled ? h(Btn, { icon: 'HandHeart', label: Str.volunteer, onClick: () => app.applyToVolunteer('event', id, org && org.slug) }) : null,
         (org || ev.organizerId) ? h(Btn, { icon: 'MessageCircle', label: Str.message, onClick: () => startConversationWith(orgName || Str.organiser, org ? org.profilePhoto : '', true, (org && org.id) || ev.organizerId) }) : null),
       connect.dialog,

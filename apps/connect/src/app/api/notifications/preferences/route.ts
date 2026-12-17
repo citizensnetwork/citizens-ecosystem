@@ -13,15 +13,27 @@ const ALLOWED_PREF_KEYS = [
   "announcements",
   "weekly_digest",
   // Convince (FEAT-04): false hides "considering" from mutual friends. Not a notification: it lives here because this is the one
-  // private, atomically merged, boolean-only own-row store (update_notification_prefs). A missing key means shown.
+  // private, atomically merged own-row store (update_notification_prefs). A missing key means shown.
   "share_considering",
+  // Event Connect default (PR #459 → account sync, mig 218). Booleans plus connect_reminder enum.
+  "connect_ask",
+  "connect_notify",
+  "connect_calendar",
+  "connect_reminder",
 ] as const;
 type PrefKey = (typeof ALLOWED_PREF_KEYS)[number];
+
+const CONNECT_REMINDER_VALUES = ["none", "15m", "1h", "1d"] as const;
+type ConnectReminder = (typeof CONNECT_REMINDER_VALUES)[number];
 
 const DIGEST_VALUES = ["instant", "daily", "off"] as const;
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+function isConnectReminder(v: unknown): v is ConnectReminder {
+  return typeof v === "string" && (CONNECT_REMINDER_VALUES as readonly string[]).includes(v);
 }
 
 export async function PATCH(request: NextRequest) {
@@ -103,13 +115,23 @@ export async function PATCH(request: NextRequest) {
 
     // Client-side validation first so we return predictable 400s instead
     // of relying on the RPC's RAISE EXCEPTION messages leaking through.
-    const sanitized: Record<string, boolean> = {};
+    const sanitized: Record<string, boolean | ConnectReminder> = {};
     for (const [k, v] of Object.entries(raw)) {
       if (!ALLOWED_PREF_KEYS.includes(k as PrefKey)) {
         return NextResponse.json(
           { error: `Unknown preference key: ${k}` },
           { status: 400 },
         );
+      }
+      if (k === "connect_reminder") {
+        if (!isConnectReminder(v)) {
+          return NextResponse.json(
+            { error: "Preference 'connect_reminder' must be one of none, 15m, 1h, 1d" },
+            { status: 400 },
+          );
+        }
+        sanitized[k] = v;
+        continue;
       }
       if (typeof v !== "boolean") {
         return NextResponse.json(
@@ -120,7 +142,7 @@ export async function PATCH(request: NextRequest) {
       sanitized[k] = v;
     }
 
-    // Atomic merge via SQL RPC (see migration 051). This replaces the
+    // Atomic merge via SQL RPC (see migration 051 / 218). This replaces the
     // previous read-then-write which had a TOCTOU race under concurrent
     // toggle flips.
     const { data: merged, error: rpcErr } = await supabase.rpc(
