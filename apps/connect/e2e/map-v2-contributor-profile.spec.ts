@@ -284,7 +284,7 @@ test.describe("Contributor profile page", () => {
     await expect(tick).toHaveText("");
   });
 
-  test("About: social logos first, then the notes, services and the gallery of connected accounts", async ({ page }) => {
+  test("Profile: social logos first, then what they own, services and the photos; Socials holds the notes, posts and connected accounts", async ({ page }) => {
     const profile = await openProfile(page);
     const panel = profile.locator("[data-mv2='cp-panel']");
     await expect(panel.locator("> :first-child")).toHaveAttribute("data-mv2", "cp-socials");
@@ -295,18 +295,21 @@ test.describe("Contributor profile page", () => {
       await expect(a).toHaveAttribute("rel", "noopener noreferrer");
       await expect(a).toHaveAttribute("target", "_blank");
     }
-    await expect(panel.locator("[data-section='today']")).toContainText("Open air service tonight");
     await expect(panel.locator("[data-section='services']")).toContainText("Counselling");
+    await expect(panel.locator("[data-section='today'], [data-section='social-posts']")).toHaveCount(0);
+    const order = await panel.evaluate((el) => Array.from(el.children).map((c) => c.getAttribute("data-section") || c.getAttribute("data-mv2")));
+    expect(order.indexOf("cp-socials")).toBeLessThan(order.indexOf("places"));
+    expect(order.indexOf("places")).toBeLessThan(order.indexOf("services"));
+    await profile.getByRole("tab", { name: "Socials" }).click();
+    await expect(panel.locator("[data-section='today']")).toContainText("Open air service tonight");
     const strip = panel.locator("[data-section='social-posts']");
     await expect(strip).toContainText("Sunday sermon 1");
     await expect(strip.locator("a[href^='https://www.youtube.com/watch']").first()).toHaveAttribute("rel", /noopener/);
     await expect(strip.locator("iframe")).toHaveCount(0);
-    const order = await panel.evaluate((el) => Array.from(el.children).map((c) => c.getAttribute("data-section") || c.getAttribute("data-mv2")));
-    expect(order.indexOf("cp-socials")).toBeLessThan(order.indexOf("today"));
-    expect(order.indexOf("services")).toBeLessThan(order.indexOf("social-posts"));
+    await expect(strip.locator("[data-mv2='cp-strip']")).toHaveCount(2);
   });
 
-  test("the contributions sit in About as quiet rows: nothing to press, no pill", async ({ page }) => {
+  test("the activity sits in the profile as quiet rows: nothing to press, no pill", async ({ page }) => {
     const profile = await openProfile(page);
     const list = profile.locator("[data-section='contributions'] [data-mv2='cp-badges']");
     await expect(list).toBeVisible();
@@ -331,22 +334,19 @@ test.describe("Contributor profile page", () => {
     await expect(profile.locator("[data-mv2='cp-logo'] [data-mv2='moment-ring']")).toBeVisible();
   });
 
-  test("tabs: only those with something; Events shows upcoming and past events apart", async ({ page }) => {
+  test("the Atmosphere switch: Profile and Socials; the page shows the places, events and photos in one flow", async ({ page }) => {
     const profile = await openProfile(page);
-    await expect(profile.getByRole("tab")).toHaveText(["About", "Places", "Events", "Gallery"]);
-    await profile.getByRole("tab", { name: "Events" }).click();
+    await expect(profile.getByRole("tab")).toHaveText(["Profile", "Socials"]);
     await expect(profile.getByRole("heading", { name: /^Events \(\d+\)$/ })).toBeVisible();
-    await profile.getByRole("tab", { name: "Gallery" }).click();
+    await expect(profile.locator("[data-section='places']")).toBeVisible();
     await expect(profile.locator("[data-mv2='cp-photos'] img")).toHaveCount(2);
-    await profile.getByRole("tab", { name: "About" }).click();
+    await profile.getByRole("tab", { name: "Profile" }).focus();
     await page.keyboard.press("ArrowRight");
-    await expect(profile.getByRole("tab", { name: "Places" })).toBeFocused();
+    await expect(profile.getByRole("tab", { name: "Socials" })).toBeFocused();
   });
 
   test("a Contributor with only past events lists them", async ({ page }) => {
     const profile = await openProfile(page, 1);
-    await expect(profile.getByRole("tab")).toContainText(["About", "Events"]);
-    await profile.getByRole("tab", { name: "Events" }).click();
     await expect(profile.getByRole("heading", { name: "Past events (1)" })).toBeVisible();
     await expect(profile.getByRole("heading", { name: /^Events \(/ })).toHaveCount(0);
     await expect(profile).toContainText("Last month's gathering");
@@ -360,7 +360,8 @@ test.describe("Contributor profile page", () => {
     await page.evaluate((id) => (window as unknown as { __cc: { go: (p: string, q: object) => void } }).__cc.go("profile", { id }), (seed.contributors[2] as { id: string }).id);
     const profile = page.locator("[data-screen='profile']");
     await expect(profile.getByRole("heading", { level: 1, name: "Fixture Fellowship 3" })).toBeVisible({ timeout: 15_000 });
-    for (const s of ["services", "today", "social-posts", "team", "collaborates"]) await expect(profile.locator(`[data-section='${s}']`)).toHaveCount(0);
+    for (const s of ["services", "today", "social-posts", "team", "collaborates", "serve"]) await expect(profile.locator(`[data-section='${s}']`)).toHaveCount(0);
+    await expect(profile.getByRole("tab")).toHaveCount(0);
     await expect(profile.locator("[data-mv2='followers']")).toHaveCount(0);
     await expect(profile.locator("[data-mv2='cp-socials']")).toHaveCount(0);
   });

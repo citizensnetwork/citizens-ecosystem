@@ -328,7 +328,6 @@ test.describe("Finished events", () => {
     await page.evaluate((id) => window.__cc.go("profile", { id }), ORG_ID);
     const profile = page.locator('[data-screen="profile"]');
     await expect(profile.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 10_000 });
-    await profile.getByRole("tab", { name: "Events" }).click();
     await expect(profile.getByText("Events (1)", { exact: true })).toBeVisible({ timeout: 10_000 });
     await expect(profile.getByText("Past events (1)", { exact: true })).toBeVisible();
     await expect(profile.getByText("Last Summer's Beach Camp")).toBeVisible();

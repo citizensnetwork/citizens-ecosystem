@@ -333,7 +333,7 @@
       onClose();
       if (item.type === 'idea') app.go('community');
       else {
-        const t = window.EntityCardUtils.profileTarget(item, app.contributors);
+        const t = window.EntityCardUtils.profileTarget(item);
         app.go(t.page, t.params);
       }
     };

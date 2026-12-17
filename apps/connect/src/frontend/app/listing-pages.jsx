@@ -340,7 +340,7 @@
           place
             ? h('button', { type: 'button', 'data-lp': 'place-link', 'data-link': '', onClick: () => go('place', { id: place.id }) }, place.name)
             : placeText,
-          ev.address ? h('small', { 'data-lp': 'sub' }, ev.address) : null) : null) : null,
+          ev.address && ev.address !== placeText ? h('small', { 'data-lp': 'sub' }, ev.address) : null) : null) : null,
       cancelled ? null : h('div', { 'data-lp': 'actions' },
         h(Btn, { icon: isC ? 'Check' : 'CalendarCheck', label: isC ? Str.connected : Str.connect, primary: true, toggle: true, on: isC, onClick: () => toggleConnect(id) }),
         h(Btn, { icon: 'Star', label: isCo ? Str.considering : Str.consider, toggle: true, on: isCo, onClick: () => toggleConsider(id) }),
@@ -349,6 +349,7 @@
         dir ? h(Btn, { icon: 'Navigation', label: Str.directions, href: dir, external: true }) : null,
         ev.volunteeringEnabled ? h(Btn, { icon: 'HandHeart', label: Str.volunteer, onClick: () => app.applyToVolunteer('event', id, org && org.slug) }) : null,
         (org || ev.organizerId) ? h(Btn, { icon: 'MessageCircle', label: Str.message, onClick: () => startConversationWith(orgName || Str.organiser, org ? org.profilePhoto : '', true, (org && org.id) || ev.organizerId) }) : null),
+      h(window.UI.SocialLinks, { socials: ev.socials, label: Str.followEvent }),
       nudgeable ? h(window.ConsiderNote, { shared: sharesConsidering, onOpenSettings: () => go('settings') }) : null,
       h('p', { 'data-lp': 'counts' }, Str.counts(ev.connectCount || 0, ev.considerCount || 0)),
       ev.broadcast ? h('div', { 'data-lp': 'broadcast' },

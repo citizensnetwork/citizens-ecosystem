@@ -59,16 +59,13 @@
   // different screens for the same listing.
   const navTarget = (type) => (type === 'contributor' ? 'profile' : type);
   /**
-   * Where "View Full Profile" goes. A Contributor's page is THE profile (contributor-profile.jsx), so a place or event run by a
-   * Contributor opens that Contributor's page; one with no Contributor behind it (a plain citizen's event, a deleted organiser)
-   * keeps its own event/place page, which is all it has. Returns { page, params } for app.go.
+   * Where "View Full Profile" goes (founder spec, 2026-12-17): a Contributor opens their own page (contributor-profile.jsx); a Place
+   * and an Event open their own full page (listing-pages.jsx), whose cover carries the owner's picture and name as a link to the
+   * Contributor's page. Returns { page, params } for app.go.
    */
-  const profileTarget = (item, contributors) => {
-    if (item.type === 'contributor') return { page: 'profile', params: { id: item.id } };
-    const ownerId = item.organizerId || item.hostId;
-    const owner = ownerId && (contributors || []).find((c) => c.id === ownerId);
-    return owner ? { page: 'profile', params: { id: owner.id } } : { page: navTarget(item.type), params: { id: item.id } };
-  };
+  const profileTarget = (item) => (item.type === 'contributor'
+    ? { page: 'profile', params: { id: item.id } }
+    : { page: navTarget(item.type), params: { id: item.id } });
 
   function EntityCard({ item, myLoc }) {
     const app = window.useApp();
@@ -287,7 +284,7 @@
          h('span', { className: 'truncate' }, primaryLabel)),
       secondaryBtns);
 
-    const openProfile = () => { const t = profileTarget(item, contributors); go(t.page, t.params); };
+    const openProfile = () => { const t = profileTarget(item); go(t.page, t.params); };
     const viewBtn = h('button', {
       type: 'button', onClick: stop(openProfile),
       className: 'w-full rounded-full font-bold flex items-center justify-center gap-2 transition-opacity hover:opacity-90 h-8 text-[11px]',

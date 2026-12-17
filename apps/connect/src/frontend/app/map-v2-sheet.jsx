@@ -270,7 +270,7 @@
     if (where) leadFacts.push({ key: 'loc', icon: 'MapPin', text: where });
     if (isEvent && item.date && U.fmtDate) leadFacts.push({ key: 'date', icon: 'Calendar', text: U.fmtDate(item.date) + (item.time ? ' · ' + item.time : '') });
     // The raised pull-up keeps a Place's address, open hours and Volunteer together in its lead (founder spec, 2026-12-17).
-    if (!isEvent && item.openHours) (part === 'lead' ? leadFacts : tailFacts).push({ key: 'hours', icon: 'Clock', text: item.openHours });
+    if (!isEvent && item.openHours && part !== 'tail') (part === 'lead' ? leadFacts : tailFacts).push({ key: 'hours', icon: 'Clock', text: item.openHours });
     if (isEvent) tailFacts.push({ key: 'counts', icon: 'Users', text: Str.counts((item.connectCount || 0).toLocaleString(), (item.considerCount || 0).toLocaleString()) });
     const bucket = !isEvent && window.UI.followerBucket ? window.UI.followerBucket(item.followerCount) : '';
     if (bucket) tailFacts.push({ key: 'fol', icon: 'Heart', text: Str.followers(bucket) });
@@ -370,7 +370,7 @@
     const Icon = window.Icon;
     const bits = circleLinks(item);
     if (!bits.length) return null;
-    return h('div', { 'data-mv2': 'handle-row', 'aria-label': S().tabsLabel },
+    return h('div', { 'data-mv2': 'handle-row', 'aria-label': S().lp.circlesLabel },
       bits.map((b) => h('a', {
         key: b.key, href: b.href, target: '_blank', rel: 'noopener noreferrer',
         'aria-label': b.label, title: b.label, 'data-mv2': 'handle-chip',
@@ -924,7 +924,7 @@
       })
       : null;
     const openProfile = () => {
-      const t = window.EntityCardUtils.profileTarget(Object.assign({}, item, { type }), contributors);
+      const t = window.EntityCardUtils.profileTarget({ type, id: item.id });
       go(t.page, t.params);
       onClose();
     };

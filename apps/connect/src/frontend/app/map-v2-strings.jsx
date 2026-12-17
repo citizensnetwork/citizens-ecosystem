@@ -181,6 +181,7 @@
         reactions: 'Reactions',
         organiser: 'Organiser',
         coHost: 'Co-host',
+        followEvent: 'Follow this event',
       },
       // C41: a listing that welcomes working with other contributors. Absent when the flag is off.
       collaborate: 'Open to collaborate',
