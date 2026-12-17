@@ -238,6 +238,10 @@
     "210_contributor_social_tokens.sql": {
       "verdict": "citizens-only",
       "reason": "Connect: Connected accounts Phase 2 (Facebook + Instagram via Facebook Login): encrypted token and pending-connection tables, server only; Meta image hosts for post pictures. No engine twin."
+    },
+    "215_citizens_builder_contributor.sql": {
+      "verdict": "citizens-only",
+      "reason": "Connect data fix: one no-login Citizens Builder Contributor owns the seeded places and events that an admin account owned (founder 2026-12-17). Data only, no schema; ships its logo and cover as Connect assets. No engine twin."
     }
   }
 }
