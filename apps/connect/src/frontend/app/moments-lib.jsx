@@ -7,8 +7,9 @@
 //  down, and nobody can edit one. Calls run with the SIGNED-IN client (saved-lib.jsx pattern): no API route in between.
 //  Public READ comes with GET /api/v1/contributors/<slug> -> data.moments and GET /api/citizens/<handle> -> data.moments.
 //
-//  What a Moment is NOT (tracker Q4, the attention test): no unseen ring, no countdown, no view count, no notification.
-//  Nothing in this file records who has seen a note.
+//  Attention test (tracker Q4, D19 superseded 2026-12-17): no countdown, no public view count, no notification, no urgency ranking.
+//  Unread gold ring lives on the Contributor avatar only (Explore / profile / card) — not in this lib. Seen state is private
+//  (signed-in moment_views / guest device-local); this file still does not record views.
 //
 //  Earlier notes: an ended note stays readable by its author (and an admin) only, until cleanup removes it a week after it ended, so
 //  the owner's "Earlier notes" list is that window and nothing more. There is no public history and no other place a note is kept.

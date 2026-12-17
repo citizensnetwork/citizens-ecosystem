@@ -450,7 +450,7 @@
       openToCollaborate: r.open_to_collaborate === true,
       // The public bucket the API sends (0 under 100): UI.followerBucket shows it from 100 and never a low number.
       followerCount: Number(r.followers) > 0 ? Number(r.followers) : 0,
-      // A note (Moment) of theirs is live right now: a quiet ring on their avatar. Never a count, never "unseen".
+      // A note (Moment) of theirs is live right now (list API). Unread ring on their avatar is computed per viewer (PR5).
       hasMoment: r.has_moment === true,
       dominantNiche: '',
       socials,

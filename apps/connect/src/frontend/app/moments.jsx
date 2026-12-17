@@ -5,7 +5,8 @@
 //  it against a stand-in client and Dashboard / Me just places it:
 //    MomentsBox  "Post a note": up to 280 characters and one optional picture, plus the author's own live notes with
 //                "Take down". The ONLY mention of time is "This clears itself after a day."
-//  What it never shows (the attention test, tracker Q4): a countdown, a time left, a ring, who or how many saw a note.
+//  What it never shows (tracker Q4 / D19 superseded 2026-12-17): a countdown, a time left, who or how many saw a note.
+//  The unread avatar ring is drawn elsewhere (Explore / profile / card), not inside this box.
 //  Every call goes through window.CCMoments (moments-lib.jsx), whose rules the database enforces again.
 //  Any signed-in person may post as themselves (mig 207); Contributors keep the same box on the News tab.
 //

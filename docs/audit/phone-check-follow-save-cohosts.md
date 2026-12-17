@@ -88,7 +88,7 @@ Today the card keeps every two-finger gesture, so the page does **not** zoom und
 | G4  | Type 281 characters                                          | "1 too many" and Post is off                                                                                       |      |
 | G5  | Post 5 notes, then try a sixth                               | The box is replaced by "You have 5 notes up. Take one down to post another."                                       |      |
 | G6  | Tap Take down                                                | The note leaves the list and the Today tab (reload the map to be sure)                                             |      |
-| G7  | View another Contributor with a live note                    | The Today tab shows their note; no ring on their avatar, no countdown, no view number                              |      |
+| G7  | View another Contributor with a live note                    | The Today tab shows their note; unread gold ring on their avatar only (quiet after view); no countdown, no view number |      |
 | G8  | Check four tabs on your phone (Events, News, Today, Gallery) | All four fit on one row without scrolling sideways                                                                 |      |
 
 ## H. Pinch zoom in the full card (your yes of 2026-10-17)

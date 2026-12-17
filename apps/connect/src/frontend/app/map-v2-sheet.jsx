@@ -577,7 +577,8 @@
       });
     }, [item, nearby, id, type, isContributor, orgEvents]);
     // P2-05 Moments: the short notes that are still live (a cached page can be a few minutes old, so the end time is
-    // checked again here). Shown under "Today", with "Posted 3 h ago" and nothing else about time: no countdown, no ring.
+    // checked again here). Shown under "Today", with "Posted 3 h ago" and nothing else about time: no countdown.
+    // Unread avatar ring (D19 superseded 2026-12-17) is on the Contributor avatar, not beside these rows.
     const moments = useMemo(
       () => (isContributor && detail.data && window.CCMoments ? window.CCMoments.live(detail.data.moments, Date.now()) : []),
       [detail.data, isContributor],
