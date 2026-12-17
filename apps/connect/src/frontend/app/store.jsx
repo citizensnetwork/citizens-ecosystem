@@ -539,12 +539,18 @@
   // bubble tied to one event/place). post_date is contributor-editable and is
   // what the feed sorts by, separate from created_at.
   function adaptNewsPost(r) {
+    const media = Array.isArray(r.media)
+      ? r.media.map((m) => ({ url: m.url || m, alt: (m && m.alt) || '' })).filter((m) => m.url)
+      : [];
+    const image = r.image_url || r.image || (media[0] && media[0].url) || '';
     return {
-      id: r.id, contributorId: r.contributor_id,
+      id: r.id, contributorId: r.contributor_id || r.contributorId,
       title: r.title || '', body: r.body || '',
-      image: r.image_url || '',
-      date: r.post_date || (r.created_at ? r.created_at.slice(0, 10) : ''),
-      createdAt: r.created_at || '',
+      image,
+      media,
+      momentLive: r.moment_live === true || r.momentLive === true,
+      date: r.post_date || r.date || (r.created_at ? String(r.created_at).slice(0, 10) : ''),
+      createdAt: r.created_at || r.createdAt || '',
     };
   }
 
@@ -1955,19 +1961,69 @@
     const createNewsPost = useCallback((form, done) => {
       const finish = (ok, row) => { if (done) done(ok, row); };
       if (realUser && listingRole === 'viewer') { toast('You can view this listing, not change it.', 'gold'); finish(false); return; }
+      const photos = Array.isArray(form.photos) ? form.photos : [];
+      const firstImage = (photos[0] && photos[0].preview) || form.image || '';
       if (!realUser || !window.CC_SUPABASE) {
-        setNewsPosts((prev) => [{ id: uid('n'), contributorId: activeContributorId, title: form.title, body: form.body, image: form.image || '', date: form.date || today(), createdAt: new Date().toISOString() }, ...prev]);
-        toast('News post published.', 'green');
+        setNewsPosts((prev) => [{
+          id: uid('n'), contributorId: activeContributorId, title: form.title, body: form.body,
+          image: firstImage, media: photos.map((p) => ({ url: p.preview || '', alt: p.alt || '' })),
+          momentLive: !!form.asMoment, date: form.date || today(), createdAt: new Date().toISOString(),
+        }, ...prev]);
+        toast(form.asMoment ? 'Post published, and a Moment is up for today.' : 'News post published.', 'green');
         finish(true);
         return;
       }
       (async () => {
         try {
-          const row = { contributor_id: listingRole === 'editor' ? activeContributorId : realUser.id, title: form.title, body: form.body, image_url: form.image || null, post_date: form.date || today() };
+          const authorId = listingRole === 'editor' ? activeContributorId : realUser.id;
+          const row = {
+            contributor_id: authorId,
+            title: form.title,
+            body: form.body,
+            image_url: form.image || null,
+            post_date: form.date || today(),
+          };
           const { data, error } = await window.CC_SUPABASE.from('news_posts').insert(row).select('*').single();
           if (error) throw error;
-          setNewsPosts((prev) => [adaptNewsPost(data), ...prev]);
-          toast('News post published.', 'green');
+          const media = [];
+          for (let i = 0; i < photos.length; i++) {
+            const p = photos[i];
+            if (!p || !p.file) continue;
+            const url = await uploadImage(p.file, { scope: 'profile-post', entityId: data.id });
+            const alt = String(p.alt || '').trim().slice(0, 300);
+            const { error: mediaErr } = await window.CC_SUPABASE.from('news_post_media').insert({
+              post_id: data.id, url, kind: 'image', alt, sort_order: i,
+            });
+            if (mediaErr) throw mediaErr;
+            media.push({ url, alt });
+          }
+          if (media.length) {
+            const { error: imgErr } = await window.CC_SUPABASE.from('news_posts').update({ image_url: media[0].url }).eq('id', data.id);
+            if (imgErr) console.warn('[createNewsPost] image_url', imgErr);
+            data.image_url = media[0].url;
+          }
+          let momentLive = false;
+          if (form.asMoment && window.CCMoments) {
+            const momentBody = (form.title || form.body || '').slice(0, 280);
+            const momentImage = (media[0] && media[0].url) || null;
+            const { data: momentRow, error: momentErr } = await window.CC_SUPABASE.from('moments').insert({
+              contributor_id: authorId,
+              body: momentBody || 'Update',
+              image_url: momentImage,
+              news_post_id: data.id,
+            }).select('id').single();
+            if (momentErr) {
+              // Cap or RLS: post still stands; tell the author.
+              console.warn('[createNewsPost] moment', momentErr);
+              toast('Post published, but the Moment could not be added.', 'gold');
+            } else {
+              momentLive = !!momentRow;
+            }
+          }
+          const adapted = adaptNewsPost(Object.assign({}, data, { media, moment_live: momentLive }));
+          setNewsPosts((prev) => [adapted, ...prev]);
+          if (momentLive) toast('Post published, and a Moment is up for today.', 'green');
+          else if (!form.asMoment) toast('News post published.', 'green');
           finish(true, data);
         } catch (e) {
           console.warn('[createNewsPost]', e);

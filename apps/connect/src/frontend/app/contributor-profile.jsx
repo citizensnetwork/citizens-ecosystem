@@ -269,12 +269,13 @@
 
   function Page({ id }) {
     const app = window.useApp();
-    const { contributors, events, places, newsPosts, followedOrgs, toggleFollow, go, startConversationWith } = app;
+    const { contributors, events, places, newsPosts, createNewsPost, followedOrgs, toggleFollow, go, startConversationWith } = app;
     const Icon = window.Icon;
     const Str = S();
     const Parts = window.ProfileParts;
     const [atmo, setAtmo] = useState('profile');
     const [reading, setReading] = useState(null);
+    const [composing, setComposing] = useState(false);
     const tabRefs = useRef({});
     const c = contributors.find((x) => x.id === id);
     const detail = useDetail(c && c.slug);
@@ -309,7 +310,12 @@
     const services = d.services || [];
     const moments = useMemo(() => (window.CCMoments ? window.CCMoments.live(d.moments, Date.now()) : []), [d.moments]);
     const serve = useMemo(() => serveFrom(cPlaces, upcoming), [cPlaces, upcoming]);
-    const atmos = atmospheresFor({ notes: moments.length + earlier.length, posts: cNews.length, accounts: stripItems.length });
+    // Owner always gets Socials so they can open the Posts composer even with an empty feed.
+    const atmos = atmospheresFor({
+      notes: moments.length + earlier.length,
+      posts: cNews.length + (ownPage ? 1 : 0),
+      accounts: stripItems.length,
+    });
     const active = atmos.indexOf(atmo) !== -1 ? atmo : 'profile';
 
     if (!c) return app.entityStatus('profile', id) === 'loading' ? h(Parts.Loading) : h(window.UI.Empty, { icon: 'UserX', title: window.WORLD.term('partner', 'One') + ' not found' });
@@ -385,7 +391,43 @@
           photos.map((src, i) => h('div', { key: i, role: 'listitem' }, h('img', { src, alt: '', loading: 'lazy', decoding: 'async' }))))) : null,
     ];
 
+    const postCard = (n) => {
+      const media = Array.isArray(n.media) && n.media.length ? n.media : (n.image ? [{ url: n.image, alt: '' }] : []);
+      return h('button', {
+        key: n.id, type: 'button', 'aria-haspopup': 'dialog', 'data-mv2': 'cp-post-card',
+        onClick: (e) => setReading({ id: n.id, from: e.currentTarget }),
+      }, [
+        h('div', { key: 'h', 'data-mv2': 'cp-post-head' },
+          h('p', { 'data-mv2': 'cp-post-title' }, n.title),
+          h('span', null, n.date ? new Date(n.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '')),
+        n.momentLive ? h('span', { key: 'ml', 'data-moment-live': '', className: 'text-[10px] font-bold' }, 'Moment live') : null,
+        media.length === 1 ? h('img', { key: 'i', src: media[0].url, alt: media[0].alt || '', loading: 'lazy' }) : null,
+        media.length > 1 ? h('div', { key: 'g', 'data-mv2': 'cp-post-grid' }, media.slice(0, 4).map((m, i) =>
+          h('img', { key: i, src: m.url, alt: m.alt || '', loading: 'lazy' }))) : null,
+        h('p', { key: 'b', 'data-mv2': 'cp-post-body', className: 'whitespace-pre-line line-clamp-3' }, n.body),
+      ]);
+    };
+
     const socials = [
+      ownPage && window.PostsComposer ? h(Section, { key: 'compose', id: 'compose', title: Str.posts },
+        composing
+          ? h(window.PostsComposer.Form, {
+              onCancel: () => setComposing(false),
+              onSave: (form, cb) => {
+                if (!createNewsPost) { cb(false); return; }
+                createNewsPost(form, (ok) => {
+                  cb(ok);
+                  if (ok) {
+                    setComposing(false);
+                    if (window.MapV2Sheet && window.MapV2Sheet.forgetDetail && c.slug) window.MapV2Sheet.forgetDetail(c.slug);
+                  }
+                });
+              },
+            })
+          : h('button', {
+              type: 'button', 'data-mv2': 'cp-compose', className: 'w-full min-h-[44px] rounded-xl border border-border text-sm font-bold',
+              onClick: () => setComposing(true),
+            }, '+ Post an update')) : null,
       moments.length ? h(Section, { key: 'today', id: 'today', title: Str.notes },
         h('ul', { 'data-mv2': 'cp-notes', role: 'list' }, moments.map((m) => {
           const ago = T() ? T().postedAgo(m.created_at, now) : '';
@@ -408,16 +450,7 @@
             ago && h('div', { 'data-mv2': 'moment-foot' }, h('span', { 'data-mv2': 'row-meta' }, ago)));
         }))) : null,
       cNews.length ? h(Section, { key: 'blog', id: 'blog', title: Str.posts },
-        h('div', { 'data-mv2': 'cp-posts' }, cNews.map((n) => h('button', {
-          key: n.id, type: 'button', 'aria-haspopup': 'dialog', 'data-mv2': 'cp-post-card',
-          onClick: (e) => setReading({ id: n.id, from: e.currentTarget }),
-        }, [
-          h('div', { key: 'h', 'data-mv2': 'cp-post-head' },
-            h('p', { 'data-mv2': 'cp-post-title' }, n.title),
-            h('span', null, n.date ? new Date(n.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '')),
-          n.image ? h('img', { key: 'i', src: n.image, alt: '', loading: 'lazy' }) : null,
-          h('p', { key: 'b', 'data-mv2': 'cp-post-body', className: 'whitespace-pre-line line-clamp-3' }, n.body),
-        ])))) : null,
+        h('div', { 'data-mv2': 'cp-posts' }, cNews.map(postCard))) : null,
       h(SocialStrip, { key: 'strip', items: stripItems }),
     ];
 

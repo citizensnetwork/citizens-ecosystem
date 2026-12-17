@@ -286,7 +286,11 @@
   // Distinct from the Broadcast tool above: broadcasts are a 24h map bubble
   // tied to one event/place; news posts are persistent stories/updates on the
   // contributor's own page, dated by the contributor (not just "now").
-  function NewsPostForm({ initial, onSave, onCancel }) {
+  function NewsPostForm({ initial, onSave, onCancel, editing }) {
+    // Migration 219: multi-photo + optional Moment via PostsComposer.
+    if (window.PostsComposer) {
+      return h(window.PostsComposer.Form, { initial, onSave, onCancel, editing: !!editing });
+    }
     const [f, setF] = useState({
       title: (initial && initial.title) || '',
       body: (initial && initial.body) || '',
@@ -308,11 +312,17 @@
   }
 
   function NewsPostRow({ post, onEdit, onDelete, canEdit = true }) {
-    return h('div', { className: 'bg-card rounded-2xl border border-border p-4' },
+    const media = Array.isArray(post.media) && post.media.length
+      ? post.media
+      : (post.image ? [{ url: post.image, alt: '' }] : []);
+    return h('div', { className: 'bg-card rounded-2xl border border-border p-4', 'data-posts-row': '' },
       h('div', { className: 'flex items-start justify-between gap-2 mb-1' },
         h('p', { className: 'text-sm font-bold text-foreground' }, post.title),
         h('span', { className: 'text-[10px] text-muted-foreground shrink-0' }, post.date ? new Date(post.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '')),
-      post.image && h('img', { src: post.image, className: 'w-full h-32 object-cover rounded-xl my-2' }),
+      post.momentLive && h('p', { className: 'text-[10px] font-bold text-gold-dark mb-1', 'data-moment-live': '' }, 'Moment live'),
+      media.length === 1 && h('img', { src: media[0].url, alt: media[0].alt || '', className: 'w-full h-32 object-cover rounded-xl my-2' }),
+      media.length > 1 && h('div', { className: 'grid grid-cols-3 gap-1 my-2' }, media.map((m, i) =>
+        h('img', { key: i, src: m.url, alt: m.alt || '', className: 'w-full h-20 object-cover rounded-lg' }))),
       h('p', { className: 'text-xs text-muted-foreground leading-relaxed mb-3 line-clamp-3' }, post.body),
       canEdit && h('div', { className: 'flex gap-2' },
         h(Button, { variant: 'outline', size: 'sm', className: 'flex-1', icon: 'Pencil', onClick: onEdit }, 'Edit'),
@@ -452,9 +462,10 @@
             newsComposing
               ? h(NewsPostForm, {
                   initial: newsEditing,
+                  editing: !!newsEditing,
                   onCancel: () => { setNewsComposing(false); setNewsEditing(null); },
                   onSave: (form, cb) => {
-                    const done = (ok) => { cb(); if (ok) { setNewsComposing(false); setNewsEditing(null); } };
+                    const done = (ok) => { cb(ok); if (ok) { setNewsComposing(false); setNewsEditing(null); if (window.MapV2Sheet && window.MapV2Sheet.forgetDetail && activeContributor.slug) window.MapV2Sheet.forgetDetail(activeContributor.slug); } };
                     if (newsEditing) updateNewsPost(newsEditing.id, form, done); else createNewsPost(form, done);
                   },
                 })
