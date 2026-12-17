@@ -24,7 +24,6 @@ type ExploreApi = {
   groupOf: (m: unknown) => string;
   TILES: { id: string; icon: string; word: string; categories: string[]; ideas?: boolean; volunteerPlaces?: boolean }[];
   NO_TILE: string[];
-  NO_TILE_FOR_NOW: string[];
   tileOf: (id: string | null) => { id: string; word: string; categories: string[] } | null;
   tileMatches: (id: string, m: unknown) => boolean;
   tileFor: (m: unknown) => { id: string } | null;
@@ -118,7 +117,7 @@ describe("Where to… is an activity language: one config of tiles mapped onto e
     bond: ["marriage-family"],
     run: ["sport-recreation", "recreation-sport"],
     learn: ["education-equipping", "education-training"],
-    serve: [],
+    serve: ["outreach-missions", "community-upliftment"],
     heal: ["care-recovery", "health-wellness", "safe-spaces", "retreat-healing", "clinic", "rehab-development"],
     create: ["arts-culture", "arts-creative"],
     shop: ["retail-shopping", "christian-businesses"],
@@ -157,27 +156,27 @@ describe("Where to… is an activity language: one config of tiles mapped onto e
     for (const id of X.TILES.map((t) => t.id)) expect(["kids", "family", "men", "women", "members", "contributors", "care", "relax", "media", "listen", "dream"]).not.toContain(id);
   });
 
-  it("covers every live category: on a tile, an audience word, or one of the two Serve gave up (Explore filters only)", () => {
+  it("covers every live category: on a tile, or an audience word that keeps only its Explore filter", () => {
     const tiled = new Set(X.TILES.flatMap((t) => t.categories));
-    const kept = [...AUDIENCE, ...X.NO_TILE_FOR_NOW];
-    expect(X.NO_TILE_FOR_NOW).toEqual(["outreach-missions", "community-upliftment"]);
-    for (const c of X.NO_TILE_FOR_NOW) expect(tiled.has(c), c).toBe(false);
-    for (const slug of allSlugs()) expect(tiled.has(slug) || kept.includes(slug), slug).toBe(true);
-    for (const slug of Object.keys(X.GROUP_OF)) expect(tiled.has(slug) || kept.includes(slug), slug).toBe(true);
+    for (const slug of allSlugs()) expect(tiled.has(slug) || AUDIENCE.includes(slug), slug).toBe(true);
+    for (const slug of Object.keys(X.GROUP_OF)) expect(tiled.has(slug) || AUDIENCE.includes(slug), slug).toBe(true);
   });
 
-  it("Serve is places open to volunteers, in any category, and nothing else", () => {
-    const open = mk("o", 1, { type: "place", category: "hospitality-cafes", volunteering: true });
-    const openChurch = mk("oc", 1, { type: "place", category: "outreach-missions", volunteering: true });
-    const closed = mk("c", 1, { type: "place", category: "outreach-missions", volunteering: false });
-    const unset = mk("u", 1, { type: "place", category: "community-upliftment" });
-    const event = mk("e", 1, { type: "event", category: "outreach-missions", volunteering: true });
-    expect(X.TILES.find((t) => t.id === "serve")!.volunteerPlaces).toBe(true);
-    for (const m of [open, openChurch]) expect(X.tileMatches("serve", m), m.id).toBe(true);
-    for (const m of [closed, unset, event]) expect(X.tileMatches("serve", m), m.id).toBe(false);
-    expect(X.tileFor(openChurch)!.id).toBe("serve");
-    expect(X.tileFor(open)!.id).toBe("coffee");
-    expect(X.tileFor(closed)).toBeNull();
+  it("Serve is outreach and upliftment listings, or any place open to volunteers, and nothing else", () => {
+    const openCafe = mk("o", 1, { type: "place", category: "hospitality-cafes", volunteering: true });
+    const outreachPlace = mk("op", 1, { type: "place", category: "outreach-missions", volunteering: false });
+    const upliftEvent = mk("ue", 1, { type: "event", category: "community-upliftment" });
+    const closedCafe = mk("c", 1, { type: "place", category: "hospitality-cafes", volunteering: false });
+    const unset = mk("u", 1, { type: "place", category: "churches-ministries" });
+    const volunteerEvent = mk("ve", 1, { type: "event", category: "social-gatherings", volunteering: true });
+    const serve = X.TILES.find((t) => t.id === "serve")!;
+    expect(serve.volunteerPlaces).toBe(true);
+    expect(serve.categories).toEqual(["outreach-missions", "community-upliftment"]);
+    for (const m of [openCafe, outreachPlace, upliftEvent]) expect(X.tileMatches("serve", m), m.id).toBe(true);
+    for (const m of [closedCafe, unset, volunteerEvent]) expect(X.tileMatches("serve", m), m.id).toBe(false);
+    expect(X.tileFor(upliftEvent)!.id).toBe("serve");
+    expect(X.tileFor(openCafe)!.id).toBe("coffee");
+    expect(X.tileFor(closedCafe)!.id).toBe("coffee");
   });
 
   it("puts Gather on conferences only, Worship on church services only, and family listings on Bond", () => {

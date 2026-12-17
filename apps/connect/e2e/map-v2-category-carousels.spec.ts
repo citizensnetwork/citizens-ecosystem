@@ -88,7 +88,7 @@ test.describe("only populated categories (phone)", () => {
     await expect(page.getByRole("tab", { name: "Heal" })).toHaveAttribute("aria-selected", "true");
   });
 
-  test("Serve is the volunteer flag, not a category: only a place open to volunteers brings it, in any category", async ({ page }) => {
+  test("Serve also takes any place open to volunteers, whatever its category", async ({ page }) => {
     const seed = makeSeed({ contributors: 4, places: 4, events: 3, now: FIXED_NOW, spread: 0.02, seed: 23, eventCats: ["worship-prayer"], placeCats: ["hospitality-cafes"] }) as unknown as { places: { volunteer_openings: boolean }[] };
     seed.places[0].volunteer_openings = true;
     await openPanel(page, seed as unknown as Seed);
@@ -100,11 +100,11 @@ test.describe("only populated categories (phone)", () => {
     await expect(page.getByRole("tab", { name: "Serve" })).toHaveAttribute("aria-selected", "true");
   });
 
-  test("outreach and upliftment places that are not open to volunteers bring no Serve tile", async ({ page }) => {
+  test("outreach and upliftment listings bring Serve even when no place is open to volunteers", async ({ page }) => {
     const seed = makeSeed({ contributors: 4, places: 4, events: 3, now: FIXED_NOW, spread: 0.02, seed: 23, eventCats: ["outreach-missions", "community-upliftment"], placeCats: ["churches-ministries"] }) as unknown as Seed;
     await openPanel(page, seed);
     await nudge(page).click();
-    expect(await tileIds(page)).toEqual(["church"]);
+    expect(await tileIds(page)).toEqual(["church", "serve"]);
   });
 
   test("no Heal tile and no Heal carousel while nothing in care, health, safe spaces, retreats or clinics is listed", async ({ page }) => {

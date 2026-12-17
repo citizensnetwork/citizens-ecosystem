@@ -213,9 +213,9 @@
     { id: 'bond', icon: 'House', categories: ['marriage-family'] },
     { id: 'run', icon: 'Footprints', categories: ['sport-recreation', 'recreation-sport'] },
     { id: 'learn', icon: 'BookOpen', categories: ['education-equipping', 'education-training'] },
-    // Serve is not a category: it is every PLACE that has switched on "volunteer applications" (places.volunteer_openings,
-    // migration 103; the marker's `volunteering`), whatever its category. A place that is not open to volunteers is not Serve.
-    { id: 'serve', icon: 'HandHelping', categories: [], group: 'serve', volunteerPlaces: true },
+    // Serve (founder, 2026-12-17) is a union: the two outreach categories (places AND events), OR any place that has switched on
+    // "volunteer applications" (places.volunteer_openings, migration 103; the marker's `volunteering`), whatever its category.
+    { id: 'serve', icon: 'HandHelping', categories: ['outreach-missions', 'community-upliftment'], volunteerPlaces: true },
     // Heal: receiving restoration (care, counselling, recovery, rest). Ways to give care are what Serve is for.
     { id: 'heal', icon: 'HeartPulse', categories: ['care-recovery', 'health-wellness', 'safe-spaces', 'retreat-healing', 'clinic', 'rehab-development'] },
     { id: 'create', icon: 'Palette', categories: ['arts-culture', 'arts-creative'] },
@@ -224,11 +224,6 @@
   ];
   /** Categories that name WHO a listing is for, not something to do: no Where to… tile (they keep their Explore filters). */
   const NO_TILE = ['mens-community', 'womens-community', 'youth-students', 'kids', 'members-only'];
-  /**
-   * Categories Serve used to hold (it is volunteer-open places only now), so no tile holds them for the moment: they keep their
-   * Explore filters, their pins and the rows that are not per-category. Put them on a tile here when the founder decides.
-   */
-  const NO_TILE_FOR_NOW = ['outreach-missions', 'community-upliftment'];
   // A tile's label comes from the strings file, read when it is used (the strings load before the first render, not before this file).
   TILES.forEach((t) => {
     Object.defineProperty(t, 'word', { enumerable: true, get: () => ((S().tiles || {})[t.id]) || t.id });
@@ -248,8 +243,8 @@
     const set = id && Object.prototype.hasOwnProperty.call(TILE_OF, id) ? TILE_OF[id] : null;
     if (!tile || !set || !m) return false;
     if (tile.ideas) return m.type === 'idea';
-    if (tile.volunteerPlaces) return m.type === 'place' && m.volunteering === true;
-    return typeof m.category === 'string' && Object.prototype.hasOwnProperty.call(set, m.category) && set[m.category] === true;
+    if (typeof m.category === 'string' && Object.prototype.hasOwnProperty.call(set, m.category) && set[m.category] === true) return true;
+    return !!tile.volunteerPlaces && m.type === 'place' && m.volunteering === true;
   }
   function tileFor(m) {
     for (let i = 0; i < TILES.length; i++) if (tileMatches(TILES[i].id, m)) return TILES[i];
@@ -1890,7 +1885,7 @@
   }
 
   window.MapV2Explore = {
-    ROW_CAP, SETTLE_MS, GROUPS, GROUP_OF, PILLS, TILES, NO_TILE, NO_TILE_FOR_NOW, groupOf, pillMatches, tileOf, tileMatches, tileFor, catTile, tileCounts, PANEL_ORDER, orderRows, rank, useNarrow, indexSources, cardFor, Pills, Categories, Explore, SECTIONS,
+    ROW_CAP, SETTLE_MS, GROUPS, GROUP_OF, PILLS, TILES, NO_TILE, groupOf, pillMatches, tileOf, tileMatches, tileFor, catTile, tileCounts, PANEL_ORDER, orderRows, rank, useNarrow, indexSources, cardFor, Pills, Categories, Explore, SECTIONS,
     peekOrder, nearestIndex, PinCarousel, PeekExplore,
     placeWhereLine, eventDateLine, cardMetaLine, looksStreet,
     lastView: () => lastView,
