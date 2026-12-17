@@ -34,7 +34,7 @@
       gallery: e.gallery || e.photos || [],
     }));
     (app.places || []).forEach((p) => rows.push({
-      id: p.id, type: 'place', title: p.name, category: p.category, detail: p.description || p.about || '',
+      id: p.id, type: 'place', title: p.name, category: p.category, volunteering: !!p.volunteeringEnabled, detail: p.description || p.about || '',
       location: p.address || p.location || '', when: p.hours || '', image: p.coverPhoto || '',
       host: p.organizerName || '', hostId: p.organizerId, lat: p.lat, lng: p.lng, website: p.website || '', phone: p.phone || '',
       email: p.email || '', openToCollaborate: !!p.openToCollaborate, gallery: p.gallery || p.photos || [],

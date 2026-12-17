@@ -158,6 +158,8 @@ export function makeCoverageSeed(now, extra = {}) {
   });
   // two online gatherings, so the Online row has something to show between the category carousels
   seed.events.slice(0, 2).forEach((e) => { e.location = 'Online (Zoom)'; });
+  // one place open to volunteers (a café, on purpose: Serve also takes volunteer-open places of any category)
+  seed.places[1].volunteer_openings = true;
   return seed;
 }
 
