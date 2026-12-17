@@ -29,11 +29,15 @@ begin
      and not has_function_privilege('public', 'public.update_notification_prefs(jsonb)'::regprocedure, 'execute')
     then 'PASS' else 'FAIL' end) || ' update_notification_prefs: authenticated execute only');
 
+  -- Postgres stores SET search_path TO '' as proconfig entry search_path="" (quoted empty), not search_path=.
   select exists (
     select 1 from pg_proc
     where oid = 'public.update_notification_prefs(jsonb)'::regprocedure
       and prosecdef
-      and 'search_path=' = any (coalesce(proconfig, '{}'::text[]))
+      and (
+        'search_path=""' = any (coalesce(proconfig, '{}'::text[]))
+        or 'search_path=' = any (coalesce(proconfig, '{}'::text[]))
+      )
   ) into ok;
   res := array_append(res, (case when ok then 'PASS' else 'FAIL' end)
     || ' SECURITY DEFINER with empty search_path');
