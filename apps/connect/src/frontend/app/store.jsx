@@ -450,7 +450,7 @@
       openToCollaborate: r.open_to_collaborate === true,
       // The public bucket the API sends (0 under 100): UI.followerBucket shows it from 100 and never a low number.
       followerCount: Number(r.followers) > 0 ? Number(r.followers) : 0,
-      // A note (Moment) of theirs is live right now (list API). Unread ring on their avatar is computed per viewer (PR5).
+      // Unread live Moment for this viewer (gold avatar ring). Seeded from list has_moment; refined by CCMoments.refreshLive.
       hasMoment: r.has_moment === true,
       dominantNiche: '',
       socials,
@@ -3116,6 +3116,34 @@
 
       return () => { active = false; };
     }, []);
+
+    // Unread Moment rings on Contributor avatars (D19 superseded 2026-12-17 / mig 219).
+    // Live ids from /api/v1/moments/live; seen = moment_views (signed-in) ∪ localStorage (guest).
+    useEffect(() => {
+      const M = window.CCMoments;
+      if (!M || !M.refreshLive) return undefined;
+      let alive = true;
+      const apply = () => {
+        if (!alive) return;
+        setContributors((prev) => prev.map((c) => {
+          const next = M.hasUnread(c.id);
+          return c.hasMoment === next ? c : Object.assign({}, c, { hasMoment: next });
+        }));
+      };
+      const run = () => {
+        const viewerId = realUser && realUser.id;
+        const base = (window.__CC_ENV && window.__CC_ENV.API_BASE_URL) || '';
+        M.refreshLive({
+          baseUrl: base,
+          sb: viewerId ? window.CC_SUPABASE : null,
+          viewerId: viewerId || null,
+        }).then(apply).catch(apply);
+      };
+      run();
+      const unsub = M.onChange(apply);
+      const tick = setInterval(run, 5 * 60 * 1000);
+      return () => { alive = false; unsub(); clearInterval(tick); };
+    }, [realUser]);
 
     // ── The owner's own events + places, every status (C1 / C1b) ─────────
     //  /api/v1/* is the PUBLIC feed: published rows only, so a cancelled event or

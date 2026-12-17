@@ -826,6 +826,16 @@
     if (moments.length) tabs.push({ id: 'today', label: Str.tabs.today });
     const loadingMore = isContributor && detail.status === 'loading';
     const active = tabs.some((t) => t.id === tab) ? tab : (tabs[0] && tabs[0].id);
+    // Viewing Today marks this Contributor's live Moments read for this viewer (quiets the avatar ring).
+    useEffect(() => {
+      if (active !== 'today' || !isContributor || !item || !moments.length || !window.CCMoments || !window.CCMoments.markContributorSeen) return undefined;
+      window.CCMoments.markContributorSeen(item.id, {
+        ids: moments.map((m) => m && m.id).filter(Boolean),
+        sb: window.CC_SUPABASE,
+        viewerId: realUser && realUser.id,
+      });
+      return undefined;
+    }, [active, isContributor, item && item.id, moments.length, realUser && realUser.id]);
     const tabAt = (tid) => tabs.findIndex((t) => t.id === tid);
     // A different tab, while the bar is stuck: pull the block back to the top of the scroller before the new
     // panel renders (instant, so a shorter panel cannot leave you looking at what follows). The same tab leaves the scroll.
@@ -1177,7 +1187,10 @@
           type: 'button', 'data-mv2': 'handle', 'aria-label': snap === 'full' ? Str.collapse : Str.expand, onClick: cycle,
         }, h('span', { 'data-mv2': 'handle-bar', 'aria-hidden': 'true' })),
         h('div', { 'data-mv2': 'head', 'data-map-sheet-header': '' },
-          h(Avatar, { src: avatarSrc, name: avatarName, hex, size: peek ? 'peek' : 'half', glyph: h(Icon, { name: (cat && cat.icon) || 'MapPin', size: peek ? 18 : 24 }) }),
+          (window.MapV2Switch && window.MapV2Switch.Ring
+            ? h(window.MapV2Switch.Ring, { on: isContributor && item.hasMoment === true },
+              h(Avatar, { src: avatarSrc, name: avatarName, hex, size: peek ? 'peek' : 'half', glyph: h(Icon, { name: (cat && cat.icon) || 'MapPin', size: peek ? 18 : 24 }) }))
+            : h(Avatar, { src: avatarSrc, name: avatarName, hex, size: peek ? 'peek' : 'half', glyph: h(Icon, { name: (cat && cat.icon) || 'MapPin', size: peek ? 18 : 24 }) })),
           h('div', { 'data-mv2': 'titles' },
             h('h2', { 'data-mv2': 'name', tabIndex: -1, ref: title }, name),
             h('p', { 'data-mv2': 'sub' }, catLabel, sub)),

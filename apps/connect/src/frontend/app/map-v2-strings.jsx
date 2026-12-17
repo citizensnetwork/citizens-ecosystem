@@ -98,7 +98,7 @@
         website: 'Website',
         email: 'Email',
         location: 'Location',
-        momentRing: 'Posted a note today',
+        momentRing: 'Unread note today',
         momentLive: 'Moment live',
         today: 'Today',
         online: 'Online',
