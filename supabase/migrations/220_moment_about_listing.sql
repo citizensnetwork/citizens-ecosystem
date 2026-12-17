@@ -1,9 +1,8 @@
 -- ════════════════════════════════════════════════════════════════════
 --  220_moment_about_listing
 --
---  NOT APPLIED. Needs the founder's yes in chat first (database change). After applying,
---  run docs/audit/probes/220_moment_about_listing.probe.sql and the security advisor
---  (0 ERROR, 0 unexpected new findings).
+--  APPLIED live 2026-12-17 (founder yes in chat). Probe 220_moment_about_listing.probe.sql
+--  + security advisor run after apply (0 ERROR / 0 unexpected new findings).
 --
 --  Founder decision 2026-12-17 (PR6 of Moments stack):
 --    A Moment may optionally be "about" one Place or one Event the author owns (or
@@ -30,12 +29,14 @@ alter table public.moments
   add constraint moments_about_one
   check (about_place_id is null or about_event_id is null);
 
+-- Partial `expires_at > now()` is not IMMUTABLE (same trap as mig 129). Index the
+-- about_* FK and let the live query filter expiry; matches moments_contributor_live_idx.
 create index if not exists moments_about_place_live_idx
-  on public.moments (about_place_id)
-  where about_place_id is not null and expires_at > now();
+  on public.moments (about_place_id, expires_at desc)
+  where about_place_id is not null;
 create index if not exists moments_about_event_live_idx
-  on public.moments (about_event_id)
-  where about_event_id is not null and expires_at > now();
+  on public.moments (about_event_id, expires_at desc)
+  where about_event_id is not null;
 
 -- ── 2. Ownership trigger ─────────────────────────────────────────────
 -- Place must be created_by = contributor; Event must be organiser or accepted co-host.
