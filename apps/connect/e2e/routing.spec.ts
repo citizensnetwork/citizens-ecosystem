@@ -490,8 +490,8 @@ test.describe("Back is built from taps only (Chrome's history-manipulation inter
 
     // "View Full Profile" clears the peek (guards drop) and moves on: no extra push
     await page.locator("[data-mv2='view-full']").click();
-    await expect(page.locator('[data-screen="event"]')).toBeVisible();
-    expect(path(page)).toBe(`/e/${EVENT_ID}`);
+    await expect(page.locator('[data-screen="profile"]')).toBeVisible();
+    expect(path(page)).toMatch(/^\/c\//);
 
     // one Back = the map again with the card closed; a second leaves Connect
     await page.goBack();
