@@ -62,6 +62,22 @@ test.describe("Explore kind switch", () => {
     expect(Math.abs(bt.width - bt.height)).toBeLessThan(1);
   });
 
+  test("on a phone the switch is in the fully raised pull-up: the gold chevron twice (rest, Where to…, switch)", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await mockMapNetwork(page, seed3());
+    await openMap(page, "/?map=v2", 5);
+    const host = page.locator("[data-mv2='explore-host']");
+    const nudge = page.locator("[data-mv2='explore-nudge']");
+    await expect(host).toHaveAttribute("data-mode", "rest");
+    await expect(page.locator("[data-mv2='xswitch']")).toHaveCount(0);
+    await nudge.click();
+    await expect(host).toHaveAttribute("data-mode", "strip");
+    await expect(page.locator("[data-mv2='xswitch']")).toHaveCount(0);
+    await nudge.click();
+    await expect(host).toHaveAttribute("data-mode", "open");
+    await expect(page.locator("[data-mv2='xsbar']").getByRole("tab")).toHaveText(["All", "Events", "Places", "Contributors"]);
+  });
+
   test("the bar stays at the top of the panel while a list scrolls under it", async ({ page }) => {
     await mockMapNetwork(page, seed3());
     await openMap(page, "/?map=v2", 5);
