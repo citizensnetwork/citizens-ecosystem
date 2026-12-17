@@ -61,15 +61,22 @@
   function eventsHere(place, events, isPast) {
     const ids = new Set(Array.isArray(place && place.associatedEventIds) ? place.associatedEventIds : []);
     const at = (e) => Date.parse(e.startsAt || e.date || '') || 0;
-    const mine = (Array.isArray(events) ? events : []).filter((e) => e && ids.has(e.id) && e.status !== 'cancelled');
+    const mine = (Array.isArray(events) ? events : []).filter((e) => e && (ids.has(e.id) || (place && e.placeId && e.placeId === place.id)) && e.status !== 'cancelled');
     return {
       upcoming: mine.filter((e) => !isPast(e)).sort((a, b) => at(a) - at(b)).slice(0, EVENTS_CAP),
       past: mine.filter((e) => isPast(e)).sort((a, b) => at(b) - at(a)).slice(0, EVENTS_CAP),
     };
   }
 
-  /** The place an event happens at, when exactly one of its owner's places lists it. null otherwise (there is no event-to-place link yet). */
+  /**
+   * The place an event happens at: the one its organiser chose (placeId, migration 212) when it is on the list; else, for an
+   * event saved before that, the single place of its owner that lists it. null otherwise.
+   */
   function placeOfEvent(ev, places) {
+    if (ev && ev.placeId) {
+      const chosen = (Array.isArray(places) ? places : []).find((p) => p && p.id === ev.placeId);
+      if (chosen) return chosen;
+    }
     const hits = (Array.isArray(places) ? places : []).filter((p) => p && Array.isArray(p.associatedEventIds) && p.associatedEventIds.indexOf(ev && ev.id) !== -1);
     return hits.length === 1 ? hits[0] : null;
   }
@@ -336,13 +343,16 @@
     return h(React.Fragment, null,
       cancelled ? h(Cancelled, { text: Str.cancelledEvent }) : null,
       ev.description ? h('p', { 'data-lp': 'desc' }, ev.description) : null,
-      (when || placeText || ev.address) ? h('div', { 'data-lp': 'facts' },
+      (when || placeText || ev.address || ev.purpose) ? h('div', { 'data-lp': 'facts' },
         when ? h(Fact, { icon: 'Calendar', label: Str.when }, when) : null,
         (placeText || ev.address) ? h(Fact, { icon: ev.isMobile ? 'Route' : 'MapPin', label: ev.isMobile ? Str.route : Str.where },
           place
             ? h('button', { type: 'button', 'data-lp': 'place-link', 'data-link': '', onClick: () => go('place', { id: place.id }) }, place.name)
             : placeText,
-          ev.address && ev.address !== placeText ? h('small', { 'data-lp': 'sub' }, ev.address) : null) : null) : null,
+          ev.address && ev.address !== placeText ? h('small', { 'data-lp': 'sub' }, ev.address) : null) : null,
+        ev.purpose ? h(Fact, { icon: 'Target', label: Str.purposeLabel }, ev.purpose) : null) : null,
+      Array.isArray(ev.bringItems) && ev.bringItems.length ? h(Block, { id: 'bring', title: Str.bringTitle },
+        h('ul', { 'data-lp': 'bring' }, ev.bringItems.map((b, i) => h('li', { key: i }, b)))) : null,
       cancelled ? null : h('div', { 'data-lp': 'actions' },
         h(Btn, { icon: isC ? 'Check' : 'CalendarCheck', label: isC ? Str.connected : Str.connect, primary: true, toggle: true, on: isC, onClick: () => connect.connect(ev) }),
         h(Btn, { icon: 'Star', label: isCo ? Str.considering : Str.consider, toggle: true, on: isCo, onClick: () => toggleConsider(id) }),

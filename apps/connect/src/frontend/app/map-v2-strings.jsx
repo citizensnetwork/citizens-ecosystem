@@ -211,6 +211,8 @@
         coHost: 'Co-host',
         followEvent: 'Follow this event',
         messageInApp: 'Message in the app',
+        purposeLabel: 'Purpose',
+        bringTitle: 'Bring or prepare',
         addToCalendar: 'Add to calendar',
       },
       // C41: a listing that welcomes working with other contributors. Absent when the flag is off.

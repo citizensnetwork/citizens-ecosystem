@@ -96,6 +96,22 @@ describe('events and places', () => {
     expect(L.placeOfEvent({ id: 'q' }, places)).toBeNull();
   });
 
+  it("placeOfEvent prefers the place the organiser chose, and falls back to the old guess when that place is not listed", () => {
+    const places = [
+      { id: 'p1', associatedEventIds: ['a'] },
+      { id: 'p2', associatedEventIds: ['a', 'b'] },
+    ];
+    expect(L.placeOfEvent({ id: 'a', placeId: 'p1' }, places)?.id).toBe('p1');
+    expect(L.placeOfEvent({ id: 'b', placeId: 'gone' }, places)?.id).toBe('p2');
+    expect(L.placeOfEvent({ id: 'a', placeId: 'gone' }, places)).toBeNull();
+  });
+
+  it("eventsHere includes events that chose the place by placeId, once, with no duplicate", () => {
+    const withIds = [...events, { id: 'e', date: '2026-12-01', placeId: 'p9' }, { id: 'f', date: '2026-12-02', placeId: 'other' }];
+    const r = L.eventsHere({ id: 'p9', associatedEventIds: ['e', 'a'] }, withIds, past);
+    expect(r.upcoming.map((e) => e.id)).toEqual(['a', 'e']);
+  });
+
   it('whenLine joins the day and the time range', () => {
     expect(L.whenLine({ date: '2026-10-10T10:00:00Z', time: '10:00', endTime: '12:00' })).toBe(
       'Saturday 10 October \u00b7 10:00 \u2013 12:00',
