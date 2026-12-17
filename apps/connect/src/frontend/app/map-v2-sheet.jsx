@@ -215,10 +215,10 @@
       Icon ? h(Icon, { name: icon || 'MapPin', size: 40 }) : null);
   }
 
-  function Action({ icon, label, href, onClick, external, primary, on }) {
+  function Action({ icon, label, href, onClick, external, primary, on, expanded }) {
     const Icon = window.Icon;
     const kids = [h(Icon, { key: 'i', name: icon, size: 16, fill: on ? 'currentColor' : 'none' }), h('span', { key: 't' }, label)];
-    const common = { 'data-mv2': 'action', 'data-primary': primary ? '' : undefined, 'data-on': on ? '' : undefined };
+    const common = { 'data-mv2': 'action', 'data-primary': primary ? '' : undefined, 'data-on': on ? '' : undefined, 'aria-expanded': expanded === undefined ? undefined : String(expanded) };
     return href
       ? h('a', Object.assign({ href, target: external ? '_blank' : undefined, rel: external ? 'noopener noreferrer' : undefined }, common), kids)
       : h('button', Object.assign({ type: 'button', onClick }, common), kids);
@@ -255,7 +255,7 @@
   //  and the co-hosts are links to their own profiles; the socials, the counts and, for an upcoming event, the Convince
   //  note follow. `data-card` and `data-entity-card` keep the hooks the card had.
   // part: 'lead' (description + where, above actions) | 'tail' (hours, organiser, socials) | omit = all
-  function ListingBody({ item, type, org, go, onClose, onPick, part }) {
+  function ListingBody({ item, type, org, go, onClose, onPick, part, volunteer }) {
     const { realUser, myProfileMeta, user, toast, contributors, startConversationWith } = window.useApp();
     const Str = S();
     const Icon = window.Icon;
@@ -269,7 +269,8 @@
     const where = isEvent ? item.location : item.address;
     if (where) leadFacts.push({ key: 'loc', icon: 'MapPin', text: where });
     if (isEvent && item.date && U.fmtDate) leadFacts.push({ key: 'date', icon: 'Calendar', text: U.fmtDate(item.date) + (item.time ? ' · ' + item.time : '') });
-    if (!isEvent && item.openHours) tailFacts.push({ key: 'hours', icon: 'Clock', text: item.openHours });
+    // The raised pull-up keeps a Place's address, open hours and Volunteer together in its lead (founder spec, 2026-12-17).
+    if (!isEvent && item.openHours) (part === 'lead' ? leadFacts : tailFacts).push({ key: 'hours', icon: 'Clock', text: item.openHours });
     if (isEvent) tailFacts.push({ key: 'counts', icon: 'Users', text: Str.counts((item.connectCount || 0).toLocaleString(), (item.considerCount || 0).toLocaleString()) });
     const bucket = !isEvent && window.UI.followerBucket ? window.UI.followerBucket(item.followerCount) : '';
     if (bucket) tailFacts.push({ key: 'fol', icon: 'Heart', text: Str.followers(bucket) });
@@ -314,7 +315,8 @@
       // One data-entity-card hook for the listing (lead only): the tail is the rest of the same body.
       return h('div', { 'data-mv2': 'card', 'data-entity-card': type, 'data-part': 'lead' },
         bio,
-        leadRows.length ? h('ul', { 'data-mv2': 'facts', role: 'list' }, leadRows) : null);
+        leadRows.length ? h('ul', { 'data-mv2': 'facts', role: 'list' }, leadRows) : null,
+        volunteer || null);
     }
     if (part === 'tail') {
       return h('div', { 'data-mv2': 'card', 'data-part': 'tail' },
@@ -331,63 +333,46 @@
       convince);
   }
 
-  /** Circular Call / Web / social handles under the category (only when a value exists; demo fakes a few when empty). */
-  function HandleRow({ item }) {
-    const Icon = window.Icon;
+  // The order of the circular buttons under a cover (founder spec, 2026-12-17): WhatsApp, X, LinkedIn and the website first,
+  // then every other platform the listing has, so a small listing's Instagram or Facebook link is never lost.
+  const CIRCLE_ORDER = ['whatsapp', 'x', 'linkedin'];
+
+  /**
+   * The circular buttons under a cover: the listing's WhatsApp, X, LinkedIn, then its website, then its other platforms.
+   * Only what the listing actually has; a listing with none draws nothing. Every link is https and opens in a new tab.
+   * Returns [{ key, href, icon, label }].
+   */
+  function circleLinks(item) {
     const D = window.DATA;
-    const U = window.UI || {};
-    const safe = U.safeUrl || ((u) => (/^https?:\/\//i.test(u) ? u : ''));
-    const raw = Object.assign({}, (item && item.socials) || {});
-    const tel = item && (item.phone || item.whatsapp) ? String(item.phone || item.whatsapp).trim() : '';
+    const safe = (window.UI && window.UI.safeUrl) || ((u) => (/^https?:\/\//i.test(u) ? u : ''));
+    const raw = (item && item.socials) || {};
     const web = item && item.website ? String(item.website).trim() : '';
-    // Demo polish: when a listing has no handles yet, show a few placeholders so the row's shape is reviewable.
-    const empty = !tel && !web && !Object.keys(raw).some((k) => raw[k]);
-    if (empty) {
-      raw.instagram = 'citizensconnect';
-      raw.facebook = 'https://facebook.com/citizensconnect';
-      raw.youtube = '@citizensconnect';
-      raw.whatsapp = '+27821234567';
-      raw.x = 'citizensconnect';
-      raw.discord = 'https://discord.gg/citizensconnect';
-    }
-    const bits = [];
-    if (tel) {
-      const href = 'tel:' + tel.replace(/[^\d+]/g, '');
-      bits.push({ key: 'call', href: href, icon: 'Phone', label: S().call });
-    }
-    if (web) {
-      const href = safe(web.indexOf('http') === 0 ? web : 'https://' + web);
-      if (href) bits.push({ key: 'web', href: href, icon: 'Globe', label: S().website });
-    }
-    // Core platforms (DB-backed) plus invite-style links Discord / Slack when present on the listing.
-    const platforms = (D && D.SOCIAL_PLATFORMS ? D.SOCIAL_PLATFORMS.slice() : []).concat([
-      { key: 'discord', label: 'Discord', icon: 'BrandDiscord', urlFor: (v) => {
-        const t = String(v || '').trim();
-        if (!t) return '';
-        if (/^https?:\/\//i.test(t)) return t;
-        return 'https://discord.gg/' + t.replace(/^@/, '');
-      } },
-      { key: 'slack', label: 'Slack', icon: 'BrandSlack', urlFor: (v) => {
-        const t = String(v || '').trim();
-        if (!t) return '';
-        if (/^https?:\/\//i.test(t)) return t;
-        return 'https://' + t.replace(/^(https?:\/\/)?/i, '');
-      } },
-    ]);
-    const seen = Object.create(null);
+    const platforms = D && D.SOCIAL_PLATFORMS ? D.SOCIAL_PLATFORMS : [];
+    const by = {};
     platforms.forEach((p) => {
-      if (seen[p.key]) return;
-      seen[p.key] = true;
       const v = raw[p.key];
       if (!v) return;
       const href = safe(p.urlFor(v));
-      if (href) bits.push({ key: p.key, href: href, icon: p.icon, label: p.label });
+      if (href) by[p.key] = { key: p.key, href, icon: p.icon, label: p.label };
     });
+    const out = [];
+    CIRCLE_ORDER.forEach((k) => { if (by[k]) out.push(by[k]); });
+    if (web) {
+      const href = safe(web.indexOf('http') === 0 ? web : 'https://' + web);
+      if (href) out.push({ key: 'web', href, icon: 'Globe', label: S().website });
+    }
+    Object.keys(by).forEach((k) => { if (CIRCLE_ORDER.indexOf(k) === -1) out.push(by[k]); });
+    return out;
+  }
+
+  /** The circular buttons (circleLinks) as one row under the category. */
+  function HandleRow({ item }) {
+    const Icon = window.Icon;
+    const bits = circleLinks(item);
     if (!bits.length) return null;
     return h('div', { 'data-mv2': 'handle-row', 'aria-label': S().tabsLabel },
       bits.map((b) => h('a', {
-        key: b.key, href: b.href, target: b.key === 'call' ? undefined : '_blank',
-        rel: b.key === 'call' ? undefined : 'noopener noreferrer',
+        key: b.key, href: b.href, target: '_blank', rel: 'noopener noreferrer',
         'aria-label': b.label, title: b.label, 'data-mv2': 'handle-chip',
       }, Icon ? h(Icon, { name: b.icon, size: 14 }) : null)));
   }
@@ -511,6 +496,7 @@
     const [evSort, setEvSort] = useState(null);     // 'upcoming' | 'recent' | null (null = Upcoming when there is any, else Recent)
     const [qr, setQr] = useState(null);             // { from }: the QR code dialog (partner listings only)
     const [reading, setReading] = useState(null);   // { id, from }: the news reader (one post, one dialog)
+    const [contactOpen, setContactOpen] = useState(false);   // the Contact choices on the raised pull-up (Call, Email, WhatsApp)
     const [announce, setAnnounce] = useState(Str.snapMessage[opensAt]);
     const dragState = useRef(null);
     const swipeState = useRef(null);
@@ -530,7 +516,11 @@
     const now = Date.now();
     // Contributor content: events and news from memory, photos from the directory + one detail fetch.
     // (Hooks stay above the early return below, so their order never changes between renders.)
-    const [detail, retry] = useDetail(isContributor && item ? item.slug : null, isContributor);
+    // On the raised pin pull-up a Place or an Event also shows its owner's connected social accounts (founder spec, 2026-12-17),
+    // which come from the owner's one detail fetch (cached for the session).
+    const ownerOf = inline && !isContributor && item && item.organizerId ? contributors.find((c) => c.id === item.organizerId) : null;
+    const detailSlug = isContributor && item ? item.slug : (ownerOf && ownerOf.slug) || null;
+    const [detail, retry] = useDetail(detailSlug, isContributor || !!detailSlug);
     // P2-09: an event this Contributor organised OR co-hosts (an accepted invitation) is on their page; "With X" names the others.
     const isHost = (e, id) => (window.CCCohosts ? window.CCCohosts.isHostOf(e, id) : e.organizerId === id);
     const hostLine = (e) => {
@@ -622,7 +612,7 @@
     useEffect(() => {
       if (lastId.current === id) return;
       lastId.current = id;
-      setSnap(opensAt); setTab(null); setEnter(null); setViewer(null); setEvSort(null); setQr(null); setReading(null);
+      setSnap(opensAt); setTab(null); setEnter(null); setViewer(null); setEvSort(null); setQr(null); setReading(null); setContactOpen(false);
       if (scroller.current) scroller.current.scrollTop = 0;
     }, [id]);
 
@@ -939,6 +929,63 @@
       onClose();
     };
 
+    // ── the raised pull-up's hero buttons (founder spec, 2026-12-17) ─────────────────────────────
+    //  Place: Connect, Directions, Contact, Message, Share (then Save). Event: Connect, Consider, Share, Visit website,
+    //  Directions, Volunteer, Message. A button with nothing behind it is left out. "Connect" on a Place is the same
+    //  toggle as its Follow (the half sheet still says Follow). The Contact button opens its choices in place.
+    const L = Str.lp;
+    const heroOn = inline && !isContributor;
+    const waHref = (() => {
+      const v = item.socials && item.socials.whatsapp;
+      const p = v && window.DATA && window.DATA.getSocialPlatform ? window.DATA.getSocialPlatform('whatsapp') : null;
+      return v && p ? window.UI.safeUrl(p.urlFor(v)) : '';
+    })();
+    const contactChoices = type === 'place' ? [
+      telUrl(item.phone) ? { key: 'call', icon: 'Phone', label: L.call, href: telUrl(item.phone) } : null,
+      mailUrl(org && org.contactEmail) ? { key: 'mail', icon: 'Mail', label: L.email, href: mailUrl(org.contactEmail) } : null,
+      waHref ? { key: 'wa', icon: 'MessageCircle', label: L.whatsapp, href: waHref } : null,
+    ].filter(Boolean) : [];
+    const volunteerOn = !!item.volunteeringEnabled && (type === 'place' || type === 'event');
+    const doVolunteer = () => app.applyToVolunteer(type, item.id, org && org.slug);
+    const heroActions = [];
+    if (heroOn) {
+      const push = (a) => heroActions.push(a);
+      const connectEvent = () => {
+        const on = connected.has(item.id);
+        return h(Action, { key: 'connect', icon: on ? 'Check' : 'CalendarCheck', label: on ? L.connected : L.connect, on, primary: true, onClick: () => toggleConnect(item.id) });
+      };
+      const dirAction = dir ? h(Action, { key: 'dir', icon: 'Navigation', label: L.directions, href: dir, external: true }) : null;
+      const shareAction = h(Action, { key: 'share', icon: 'Share2', label: L.share, onClick: () => shareLink({ page: navTarget(type), params: { id } }) });
+      const msgAction = org ? h(Action, { key: 'msg', icon: 'MessageCircle', label: L.message, onClick: () => startConversationWith(org.name, org.profilePhoto, true, org.id) }) : null;
+      if (type === 'place') {
+        const on = followedPlaces.has(item.id);
+        push(h(Action, { key: 'connect', icon: 'Heart', label: on ? L.connected : L.connect, on, primary: true, onClick: () => togglePlaceFollow(item.id, name) }));
+        if (dirAction) push(dirAction);
+        if (contactChoices.length === 1) push(h(Action, { key: 'contact', icon: contactChoices[0].icon, label: L.contact, href: contactChoices[0].href }));
+        else if (contactChoices.length > 1) push(h(Action, { key: 'contact', icon: 'Phone', label: L.contact, expanded: contactOpen, onClick: () => setContactOpen((v) => !v) }));
+        if (msgAction) push(msgAction);
+        push(shareAction);
+        const saved = savedPlaces.has(item.id);
+        push(h(Action, { key: 'save', icon: 'Bookmark', label: saved ? Str.saved : Str.save, on: saved, onClick: () => toggleSave('place', item.id, name) }));
+      } else {
+        push(connectEvent());
+        const on = considering.has(item.id);
+        push(h(Action, { key: 'consider', icon: 'Star', label: on ? L.considering : L.consider, on, onClick: () => toggleConsider(item.id) }));
+        push(shareAction);
+        if (site) push(h(Action, { key: 'web', icon: 'Globe', label: L.website, href: site, external: true }));
+        if (dirAction) push(dirAction);
+        if (volunteerOn) push(h(Action, { key: 'volunteer', icon: 'HandHeart', label: L.volunteer, onClick: doVolunteer }));
+        if (msgAction) push(msgAction);
+      }
+    }
+    const contactList = heroOn && contactOpen && contactChoices.length > 1
+      ? h('ul', { 'data-mv2': 'contact-list', role: 'list', 'aria-label': L.contactLabel },
+        contactChoices.map((c) => h('li', { key: c.key }, h(Action, { icon: c.icon, label: c.label, href: c.href, external: c.key === 'wa' }))))
+      : null;
+    const placeVolunteer = heroOn && type === 'place' && volunteerOn
+      ? h('div', { 'data-mv2': 'volunteer-row' }, h(Action, { icon: 'HandHeart', label: L.volunteer, onClick: doVolunteer }))
+      : null;
+
     // ── body ────────────────────────────────────────────────────────
     // Inline profile (raised pin peek): wording/explanations sit above the action pills (founder, 2026-11-22).
     const splitLead = inline && !isContributor;
@@ -946,7 +993,7 @@
     let leadBody = null;
     if (!isContributor) {
       if (splitLead) {
-        leadBody = h(ListingBody, { item, type, org, go, onClose, onPick, part: 'lead' });
+        leadBody = h(ListingBody, { item, type, org, go, onClose, onPick, part: 'lead', volunteer: placeVolunteer });
         body = h(ListingBody, { item, type, org, go, onClose, onPick, part: 'tail' });
       } else {
         body = h(ListingBody, { item, type, org, go, onClose, onPick });
@@ -1156,7 +1203,11 @@
       h('span', { 'data-mv2': 'card-chip' },
         h('span', { 'data-mv2': 'card-dot', 'data-cat': group || undefined, 'data-fallback': group ? undefined : '', 'aria-hidden': 'true' }),
         h('span', { 'data-mv2': 'card-chip-label' }, catLabel)),
-      ownerBy ? h('span', { 'data-mv2': 'cover-by' }, ownerBy) : null);
+      ownerBy
+        ? (org && inline
+          ? h('button', { type: 'button', 'data-mv2': 'cover-by', 'data-link': '', 'aria-label': Str.lp.openOwner(org.name), onClick: () => { go('profile', { id: org.id }); onClose(); } }, ownerBy)
+          : h('span', { 'data-mv2': 'cover-by' }, ownerBy))
+        : null);
     const coverRail = (distance || eventWhen)
       ? h('div', { 'data-mv2': 'cover-rail' },
         distance
@@ -1177,11 +1228,17 @@
           h(Cover, { src: coverSrc, blank: true }),
           h('div', { 'data-mv2': 'cover-scrim', 'aria-hidden': 'true' }),
           h('div', { 'data-mv2': 'cover-foot' },
-            h('div', { 'data-mv2': 'cover-avatar' },
-              h(Avatar, {
-                src: faceSrc, name: avatarName || name, hex, size: 'half',
-                glyph: h(Icon, { name: (cat && cat.icon) || 'MapPin', size: 24 }),
-              })),
+            org
+              ? h('button', { type: 'button', 'data-mv2': 'cover-avatar', 'data-link': '', 'aria-label': Str.lp.openOwner(org.name), onClick: () => { go('profile', { id: org.id }); onClose(); } },
+                h(Avatar, {
+                  src: faceSrc, name: avatarName || name, hex, size: 'half',
+                  glyph: h(Icon, { name: (cat && cat.icon) || 'MapPin', size: 24 }),
+                }))
+              : h('div', { 'data-mv2': 'cover-avatar' },
+                h(Avatar, {
+                  src: faceSrc, name: avatarName || name, hex, size: 'half',
+                  glyph: h(Icon, { name: (cat && cat.icon) || 'MapPin', size: 24 }),
+                })),
             h('div', { 'data-mv2': 'cover-copy' },
               h('h2', { 'data-mv2': 'name', tabIndex: -1, ref: title }, name),
               coverMeta)),
@@ -1218,11 +1275,12 @@
       h('div', { ref: scroller, 'data-mv2': 'scroller' },
         xhead,
         leadBody,
-        h('div', { 'data-mv2': 'actions' }, actions),
+        h('div', { 'data-mv2': 'actions' }, heroOn ? heroActions : actions),
+        contactList,
         body,
         inline ? h(ProfileCarousels, {
           item: item, type: type, org: isContributor ? item : org, events: events, newsPosts: newsPosts, onPick: onPick,
-          socials: isContributor && detail.data ? detail.data.socials : null,
+          socials: detail.data ? detail.data.socials : null,
           onReadPost: (p, from) => setReading({ id: p.id, from: from || null }),
         }) : null,
         // Report (compact) + View Full sit above the slogan divider on raised pinpeek (founder, 2026-11-22).
@@ -1260,6 +1318,7 @@
   // The Dashboard drops the cached copy of a Contributor's page after they post or take down a note, so the map shows it at once.
   MapV2Sheet.forgetDetail = (slug) => { DETAIL.delete(slug); };
   // The connected channel's pure parts, for the tests (mapV2Videos.test.tsx).
+  MapV2Sheet.circleLinks = circleLinks;
   MapV2Sheet.videos = { youTubeOf, accountOf, socialsOf, isLiveNow, card: videoCard, LIVE_FRESH_MS };
   window.MapV2Sheet = MapV2Sheet;
 })();

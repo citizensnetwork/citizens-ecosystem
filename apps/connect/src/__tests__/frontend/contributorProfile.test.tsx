@@ -19,7 +19,8 @@ type Api = {
   servicesFrom: (list: unknown) => string[];
   areaOf: (a: unknown) => string;
   badgesFor: (f: { openToCollaborate: boolean; events: number; onMap: boolean; createdAt?: string }) => { id: string; icon: string; label: string }[];
-  tabsFor: (c: { places: number; events: number; gallery: number; posts: number }) => string[];
+  atmospheresFor: (c: { notes: number; posts: number; accounts: number }) => string[];
+  serveFrom: (places: unknown, events: unknown) => { type: string; id: string; name: string }[];
   Page: React.ComponentType<{ id: string }>;
 };
 
@@ -127,7 +128,7 @@ describe("socialGalleryFrom: photos and videos of the connected accounts", () =>
   });
 });
 
-describe("servicesFrom, areaOf, badgesFor and tabsFor", () => {
+describe("servicesFrom, areaOf, badgesFor, atmospheresFor and serveFrom", () => {
   it("services: trimmed strings, each once in any case, capped, non-strings dropped", () => {
     expect(P.servicesFrom([" Counselling ", "counselling", "", 5, null, "Food parcels", "x".repeat(101)])).toEqual(["Counselling", "Food parcels"]);
     expect(P.servicesFrom(Array.from({ length: 50 }, (_, i) => "s" + i))).toHaveLength(24);
@@ -149,10 +150,18 @@ describe("servicesFrom, areaOf, badgesFor and tabsFor", () => {
     expect(P.badgesFor({ openToCollaborate: false, events: 0, onMap: false, createdAt: "" })).toEqual([]);
   });
 
-  it("tabs: About always, the others only when they hold something", () => {
-    expect(P.tabsFor({ places: 0, events: 0, gallery: 0, posts: 0 })).toEqual(["about"]);
-    expect(P.tabsFor({ places: 1, events: 2, gallery: 3, posts: 4 })).toEqual(["about", "places", "events", "gallery", "blog"]);
-    expect(P.tabsFor({ places: 0, events: 1, gallery: 0, posts: 0 })).toEqual(["about", "events"]);
+  it("atmospheres: Profile always, Socials only when it would hold something", () => {
+    expect(P.atmospheresFor({ notes: 0, posts: 0, accounts: 0 })).toEqual(["profile"]);
+    expect(P.atmospheresFor({ notes: 1, posts: 0, accounts: 0 })).toEqual(["profile", "socials"]);
+    expect(P.atmospheresFor({ notes: 0, posts: 2, accounts: 0 })).toEqual(["profile", "socials"]);
+    expect(P.atmospheresFor({ notes: 0, posts: 0, accounts: 3 })).toEqual(["profile", "socials"]);
+  });
+
+  it("where to serve: open places first, then open events, never a cancelled one", () => {
+    const places = [{ id: "p1", name: "Hall", volunteeringEnabled: true }, { id: "p2", name: "Closed", volunteeringEnabled: false }, { id: "p3", name: "Gone", volunteeringEnabled: true, status: "cancelled" }];
+    const events = [{ id: "e1", title: "Feast", volunteeringEnabled: true }, { id: "e2", title: "Quiet", volunteeringEnabled: false }];
+    expect(P.serveFrom(places, events)).toEqual([{ type: "place", id: "p1", name: "Hall" }, { type: "event", id: "e1", name: "Feast" }]);
+    expect(P.serveFrom(null, undefined)).toEqual([]);
   });
 });
 
@@ -193,7 +202,7 @@ describe("the page", () => {
     expect(container.querySelector("[data-mv2='followers']")).toBeNull();
   });
 
-  it("puts the social logos first in About and the contributions as quiet rows (no list of buttons)", async () => {
+  it("puts the social logos first in the profile and the activity as quiet rows (no list of buttons)", async () => {
     const { container } = await mountPage();
     const panel = container.querySelector("[data-mv2='cp-panel']")!;
     expect(panel.firstElementChild?.getAttribute("data-mv2")).toBe("cp-socials");
@@ -202,11 +211,12 @@ describe("the page", () => {
     expect(badges.querySelectorAll("li svg").length).toBeGreaterThan(0);
     expect(panel.contains(badges)).toBe(true);
     expect(container.querySelector("[data-mv2='cp-hero'] [data-mv2='cp-badges']")).toBeNull();
+    expect(container.querySelector("[data-section='contributions'] h2")?.textContent).toBe("Activity in the community");
   });
 
-  it("hides every empty section: no services, contact, team or places tab when there is nothing", async () => {
+  it("hides every empty section, and the Atmosphere switch, when there is nothing", async () => {
     const { container } = await mountPage({ website: "", contactEmail: "", location: "", socials: {}, bio: "", openToCollaborate: false, createdAt: "", lat: null, lng: null }, { services: [] });
-    for (const id of ["services", "contact", "team", "collaborates", "social-posts", "today", "contributions"]) expect(container.querySelector(`[data-section='${id}']`), id).toBeNull();
+    for (const id of ["services", "contact", "team", "collaborates", "places", "upcoming", "serve", "gallery", "contributions"]) expect(container.querySelector(`[data-section='${id}']`), id).toBeNull();
     expect(container.querySelector("[data-mv2='cp-tabs']")).toBeNull();
   });
 
@@ -214,6 +224,7 @@ describe("the page", () => {
     const live = { id: "m1", body: "Open air service tonight", created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 3600_000).toISOString(), image_url: null };
     const on = await mountPage({}, { moments: [live] });
     expect(on.container.querySelector("[data-mv2='cp-logo'] [data-mv2='moment-ring']")).not.toBeNull();
+    await act(async () => { (on.container.querySelector("#cp-tab-socials") as HTMLElement).click(); });
     expect(within(on.container.querySelector("[data-section='today']") as HTMLElement).getByText("Open air service tonight")).toBeTruthy();
     cleanup();
     const off = await mountPage({}, { moments: [] });
