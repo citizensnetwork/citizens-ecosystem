@@ -48,6 +48,8 @@ type Strs = {
   loadError: string;
   retry: string;
   saved: string;
+  notFindable: string;
+  unsaved: string;
   tickAll: (n: string) => string;
   tick: (n: string) => string;
   tooMany: (n: number) => string;
