@@ -597,6 +597,38 @@ describe('the Dashboard editor', () => {
     await waitFor(() => expect(saveBtn().disabled).toBe(true));
     expect(a.calls.filter((c) => c.init?.method === 'PUT')).toHaveLength(1);
   });
+  it('says plainly when nothing is saved, because the listing is then not findable under the globe', async () => {
+    installIndex();
+    const a = authed({ area_ids: [], radius_km: null, radius_centre_area_id: null, presence: 'online' });
+    render(
+      React.createElement(W.ServingAreas.Editor, { contributorId: null, authedFetch: a.f, toast: vi.fn() }),
+    );
+    await waitFor(() =>
+      expect(document.querySelector('[data-serving-notice="not-findable"]')?.textContent).toBe(S().notFindable),
+    );
+  });
+  it('shows no such notice once an area is saved', async () => {
+    installIndex();
+    const a = authed(SAVED);
+    render(
+      React.createElement(W.ServingAreas.Editor, { contributorId: null, authedFetch: a.f, toast: vi.fn() }),
+    );
+    await waitFor(() => expect(summary()).toBe('Serving: all of Centurion'));
+    expect(document.querySelector('[data-serving-notice="not-findable"]')).toBeNull();
+  });
+  it('says a change is not saved yet until Save areas is pressed, then goes quiet', async () => {
+    installIndex();
+    const a = authed(SAVED);
+    render(
+      React.createElement(W.ServingAreas.Editor, { contributorId: null, authedFetch: a.f, toast: vi.fn() }),
+    );
+    await waitFor(() => expect(rowOf(GP)).not.toBeNull());
+    expect(document.querySelector('[data-serving-notice="unsaved"]')).toBeNull();
+    fireEvent.click(tick(GP));
+    expect(document.querySelector('[data-serving-notice="unsaved"]')?.textContent).toBe(S().unsaved);
+    fireEvent.click(saveBtn());
+    await waitFor(() => expect(document.querySelector('[data-serving-notice="unsaved"]')).toBeNull());
+  });
   it('shows a retry when the saved choice cannot be read, and reads it again on retry', async () => {
     installIndex();
     const bad = authed('fail');

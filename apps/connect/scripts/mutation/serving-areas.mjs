@@ -153,7 +153,7 @@ const MUTANTS = [
   { id: "b-store-saves-without-no-fixed", kind: "unit", tests: T_FUI, edits: [{ file: STORE, find: "if (form.noFixedLocation && form.serving && Array.isArray", replace: "if (form.serving && Array.isArray" }] },
   { id: "b-dashboard-viewer-sees-editor", kind: "unit", tests: T_FUI, edits: [{ file: DASH, find: "!locked && window.CCServing.offersPicker(f)", replace: "window.CCServing.offersPicker(f)" }] },
   { id: "b-pending-demo-mode-editor", kind: "unit", tests: T_FUI, edits: [{ file: PEND, find: "f.noFixedLocation && realUser && h(window.ServingAreas.Editor", replace: "f.noFixedLocation && h(window.ServingAreas.Editor" }] },
-  { id: "b-html-registration-lost", kind: "unit", tests: T_FUI, edits: [{ file: HTML, find: '<script type="text/babel" src="app/serving-areas.jsx?v=20261022a"></script>\n', replace: "" }] },
+  { id: "b-html-registration-lost", kind: "unit", tests: T_FUI, edits: [{ file: HTML, find: '<script type="text/babel" src="app/serving-areas.jsx?v=20261219a"></script>\n', replace: "" }] },
   { id: "b-build-registration-lost", kind: "unit", tests: T_FUI, edits: [{ file: BUILD, find: "'serving-areas.jsx', ", replace: "" }] },
   { id: "b-strings-group-renamed", kind: "unit", tests: T_FSTR, edits: [{ file: STRINGS, find: "    serving: {\n      title:", replace: "    servingx: {\n      title:" }] },
   // ── PR C: the area in view and the list read (serving-areas-lib.jsx)

@@ -250,7 +250,8 @@
   // ── the Dashboard: load, edit, save ──────────────────────────────────
   /**
    * Props: contributorId (a uuid, or null for the signed-in person's own listing), authedFetch (window.authedFetch),
-   * toast ((message, kind) => void). Saving is its own button: areas do not travel with "Save profile".
+   * toast ((message, kind) => void). Saving is its own button: areas do not travel with "Save profile", so the editor says
+   * when a change is not saved yet, and says when nothing is saved at all (the listing is then not findable under the globe).
    */
   function ServingAreasEditor({ contributorId, authedFetch, toast }) {
     const C = Sv();
@@ -276,6 +277,11 @@
     const { index, state, retry, expand, loadingKids } = useAreaIndex(sel ? sel.areaIds : []);
     const normalised = sel ? C.normalise(index, sel) : null;
     const dirty = !!normalised && JSON.stringify(C.payloadOf(normalised)) !== saved;
+    // Nothing saved yet means nobody finds this listing under the globe: say so plainly, so an empty choice is never silent.
+    const savedEmpty = (() => {
+      if (!saved) return false;
+      try { const p = JSON.parse(saved); return !(p.area_ids && p.area_ids.length) && p.radius_km == null; } catch { return false; }
+    })();
 
     const save = async () => {
       if (!normalised || saving) return;
@@ -303,8 +309,10 @@
       return h('p', { 'data-serving-editor': 'loading', role: 'status', className: 'text-xs text-muted-foreground min-h-[44px] flex items-center' }, S.loading);
     }
     return h('div', { 'data-serving-editor': 'ready', className: 'bg-card rounded-2xl border border-border p-4 space-y-4' },
+      savedEmpty && h('p', { 'data-serving-notice': 'not-findable', role: 'status', className: 'rounded-xl bg-accent/40 border border-border p-3 text-xs font-semibold text-foreground' }, S.notFindable),
       h(ServingAreasPicker, { index, state, onRetry: retry, value: sel, onChange: setSel, onExpand: expand, loadingKids }),
       error && h('p', { role: 'alert', className: 'text-xs font-semibold text-destructive' }, error),
+      dirty && !saving && h('p', { 'data-serving-notice': 'unsaved', role: 'status', className: 'text-xs font-semibold text-foreground' }, S.unsaved),
       h(Button, { variant: 'gold', icon: 'Check', 'data-serving-save': '1', disabled: !dirty || saving || state !== 'ready', onClick: save, className: 'w-full min-h-[44px]' }, saving ? S.saving : S.save));
   }
 
