@@ -279,9 +279,9 @@
       "verdict": "citizens-only",
       "reason": "Connect: moments.about_place_id / about_event_id narrow unread ring to that listing pin (Moments PR6). No engine twin yet."
     },
-    "221_service_areas_eastern_cape_coast.sql": {
+    "221_service_areas_more_places.sql": {
       "verdict": "citizens-only",
-      "reason": "Connect data only: six Eastern Cape cities and towns (East London to Gqeberha) as serving areas, founder 2026-12-20. The engine line seeds no service areas."
+      "reason": "Connect data only: 56 more cities and towns (all provinces, incl. East London to Gqeberha) and 21 suburbs (Pretoria, Centurion, Johannesburg) as serving areas, founder 2026-12-20. The engine line seeds no service areas."
     }
   }
 }
