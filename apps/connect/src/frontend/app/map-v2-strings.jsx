@@ -400,6 +400,8 @@
       save: 'Save areas',
       saving: 'Saving…',
       saved: 'Saved. Your areas are updated.',
+      notFindable: 'People cannot find you yet. Choose an area you serve, then save.',
+      unsaved: 'Not saved yet. Save your areas to keep these changes.',
       findableNote: 'Online in this area: people there find you once you are approved.',
       reviewLabel: 'Serving',
       applyFailed: 'Your application is sent. Please add your areas again from your dashboard.',
