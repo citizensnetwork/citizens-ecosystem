@@ -29,7 +29,7 @@ describe("the legal pages", () => {
     expect(html).not.toMatch(/<script(?![^>]*\ssrc="legal\/legal\.js")/);
     expect(html).not.toMatch(/\sstyle=|<style|\son[a-z]+=/i);
     for (const [email] of html.matchAll(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,}/g)) expect(email).toBe(CONTACT);
-    for (const [, href] of html.matchAll(/href="([^"]+)"/g)) expect(href, href).toMatch(new RegExp(`^(\\./|privacy|terms|data-deletion|legal/legal\\.css|icons/icon-192\\.png|mailto:${CONTACT.replace(/\./g, "\\.")})$`));
+    for (const [, href] of html.matchAll(/href="([^"]+)"/g)) expect(href === `mailto:${CONTACT}` || /^(\.\/|privacy|terms|data-deletion|legal\/legal\.css|icons\/icon-192\.png)$/.test(href), href).toBe(true);
   });
 
   it("the privacy policy says what is read from connected accounts, that it is encrypted, and how to delete it", () => {
