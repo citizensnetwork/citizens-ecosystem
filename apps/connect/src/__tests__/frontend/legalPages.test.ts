@@ -14,7 +14,7 @@ const dir = join(process.cwd(), "src/frontend/legal");
 const read = (f: string) => readFileSync(join(dir, f), "utf8");
 const PAGES = ["privacy.html", "terms.html", "data-deletion.html"];
 /** The one contact address the founder chose for the legal pages (2026-12-20). It is public on the site anyway. */
-const CONTACT = "citizensnetworkpbo@gmail.com";
+const CONTACT = "citizensecosystem@gmail.com";
 
 describe("the legal pages", () => {
   it.each(PAGES)("%s is final and indexable, names the contact address, with no inline script or style and no other email address", (file) => {
