@@ -2296,6 +2296,10 @@ a[data-mv2='card2'],
 /* ── 4h. Online in this area (app/map-v2-online.jsx, issue #259): the globe button and its list ──
    The button lives in a MapLibre control group, so it sits with zoom and locate and shares their look and their --hit size. One
    200 ms fade on first appearance (the duration token is 0 under reduced motion); nothing loops. */
+/* MapLibre's own `.maplibregl-ctrl-group button { display: block }` outranks a bare attribute selector, which left the
+   globe sitting on the text baseline, off centre (founder, 2026-12-20). The class is repeated here so the flex centring wins,
+   and the icon is a block so no baseline gap is added under it. */
+.maplibregl-ctrl-group button[data-mv2='globe'],
 [data-mv2='globe'] {
   position: relative;
   display: flex;
@@ -2303,6 +2307,10 @@ a[data-mv2='card2'],
   justify-content: center;
   color: var(--accent-ink);
   animation: mv2-globe-in var(--dur-base) var(--ease-enter) both;
+}
+[data-mv2='globe'] > svg {
+  display: block;
+  flex: none;
 }
 @keyframes mv2-globe-in {
   from {
