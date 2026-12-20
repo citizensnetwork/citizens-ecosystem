@@ -24,7 +24,8 @@ Production address used below: `https://219.co.za/citizens/connect`. Every addre
    - remove the `<meta name="robots" content="noindex">` line.
 
    (A session can do this for you. Tell it the contact address in chat.)
-3. Have a **Meta Business portfolio** (business.facebook.com) for Citizens. You need one for Business Verification in step 7.
+3. Paste each legal page's address into Meta's **Sharing Debugger** (developers.facebook.com/tools/debug) and check that it answers **200**. Meta treats a privacy page its crawler cannot read as broken.
+4. Have a **Meta Business portfolio** (business.facebook.com) for Citizens. You need one for Business Verification in step 7.
 
 ## 1. Create the Meta app
 

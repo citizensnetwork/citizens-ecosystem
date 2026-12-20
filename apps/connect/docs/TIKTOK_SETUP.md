@@ -32,6 +32,9 @@ Production address used below: `https://219.co.za/citizens/connect`. Every addre
 5. **Terms of Service URL** and **Privacy Policy URL**: the two addresses in step 0.
 6. **Platforms**: tick **Web** only. Website URL: `https://219.co.za/citizens/connect`.
 
+   TikTok's review guidelines say the website URL "cannot be a landing page or login page", and that the Privacy Policy and Terms links must be visible on it "without having to open a menu". Connect's front door is its sign-in screen, which now shows **Privacy · Terms** under "Browse as Guest". If the review still calls it a login page, use the Citizens site, `https://219.co.za/citizens`, as the Website URL instead, after adding Privacy and Terms links to its footer (it has none yet).
+7. **Verify the URLs.** TikTok requires every URL in the app's settings (Terms of Service, Privacy Policy and Website) to be verified before you submit for review. Under **URL properties**, choose **Domain** and verify `219.co.za`: one check covers all three, because they share the domain. If you choose **URL prefix** instead, TikTok gives you a signature file to put at that address, which needs a code change: ask a Claude session and send it the file.
+
 ## 2. Products and scopes
 
 Add these two products to the app:

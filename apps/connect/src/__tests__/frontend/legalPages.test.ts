@@ -34,6 +34,20 @@ describe("the legal pages", () => {
     expect(html).toMatch(/Information Regulator/);
   });
 
+  it("the privacy policy covers what Meta asks every policy to disclose: data collected automatically, cookies, who handles it and how long", () => {
+    const html = read("privacy.html");
+    expect(html).toMatch(/<strong>Technical information:<\/strong>/);
+    expect(html).toContain("<h2>Cookies</h2>");
+    expect(html).toContain("<h2>How long we keep it</h2>");
+    for (const provider of ["Supabase", "Vercel", "Upstash", "Resend", "MapTiler"]) expect(html, provider).toContain(`<strong>${provider}:</strong>`);
+  });
+
+  it("the sign-in screen shows Privacy and Terms without opening a menu (TikTok's review looks for them)", () => {
+    const auth = readFileSync(join(process.cwd(), "src/frontend/app/auth.jsx"), "utf8");
+    expect(auth).toContain("legalLink('/privacy', 'Privacy')");
+    expect(auth).toContain("legalLink('/terms', 'Terms')");
+  });
+
   it("TikTok is covered too: the privacy policy, the deletion page (with TikTok's own way to remove us) and the terms", () => {
     expect(read("privacy.html")).toMatch(/<strong>TikTok:<\/strong> you log in at TikTok/);
     expect(read("privacy.html")).toMatch(/We do not keep pictures from TikTok/);
