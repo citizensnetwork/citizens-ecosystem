@@ -20,7 +20,7 @@ Production address used below: `https://219.co.za/citizens/connect`. Every addre
    - `https://219.co.za/citizens/connect/privacy`
    - `https://219.co.za/citizens/connect/terms`
 
-   They must be final (contact address added, the DRAFT line and the `noindex` line removed). A Claude session can do this for you: tell it the contact address in chat.
+   They are final (approved with the contact address on 20 December 2026).
 2. `SOCIAL_TOKEN_KEY` must already be set in Vercel. It is the same key Facebook uses (see `META_SETUP.md`, step 5). If Facebook is not set up yet, make it now with `openssl rand -base64 32`.
 
 ## 1. Create the TikTok app
