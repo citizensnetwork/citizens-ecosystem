@@ -20,7 +20,7 @@ Production address used below: `https://219.co.za/citizens/connect`. Every addre
    - `https://219.co.za/citizens/connect/privacy`
    - `https://219.co.za/citizens/connect/terms`
 
-   They must be final (contact address added, the DRAFT line and the `noindex` line removed). A Claude session can do this for you: tell it the contact address in chat.
+   They are final (approved with the contact address on 20 December 2026).
 2. `SOCIAL_TOKEN_KEY` must already be set in Vercel. It is the same key Facebook uses (see `META_SETUP.md`, step 5). If Facebook is not set up yet, make it now with `openssl rand -base64 32`.
 
 ## 1. Create the TikTok app
@@ -31,6 +31,9 @@ Production address used below: `https://219.co.za/citizens/connect`. Every addre
 4. Icon: the Citizens crown (`apps/connect/public/icons/icon-192.png` at 1024 × 1024 if it asks for a larger one).
 5. **Terms of Service URL** and **Privacy Policy URL**: the two addresses in step 0.
 6. **Platforms**: tick **Web** only. Website URL: `https://219.co.za/citizens/connect`.
+
+   TikTok's review guidelines say the website URL "cannot be a landing page or login page", and that the Privacy Policy and Terms links must be visible on it "without having to open a menu". Connect's front door is its sign-in screen, which now shows **Privacy · Terms** under "Browse as Guest". If the review still calls it a login page, use the Citizens site, `https://219.co.za/citizens`, as the Website URL instead, after adding Privacy and Terms links to its footer (it has none yet).
+7. **Verify the URLs.** TikTok requires every URL in the app's settings (Terms of Service, Privacy Policy and Website) to be verified before you submit for review. Under **URL properties**, choose **Domain** and verify `219.co.za`: one check covers all three, because they share the domain. If you choose **URL prefix** instead, TikTok gives you a signature file to put at that address, which needs a code change: ask a Claude session and send it the file.
 
 ## 2. Products and scopes
 

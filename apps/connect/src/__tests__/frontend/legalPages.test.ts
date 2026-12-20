@@ -1,9 +1,10 @@
 /**
  * The plain legal pages (src/frontend/legal/, served at /privacy, /terms and /data-deletion; Connected accounts, Phase 2).
- * Meta's review reads them, so they are static HTML that needs no JavaScript. What this pins down: they stay marked as
- * drafts until the founder approves them, carry no inline script (the CSP allows none) and no real address (the repository
- * is public), link only to their siblings with relative links (so the base path works), and the data-deletion page shows
- * a confirmation code only as text, only when it has the expected shape.
+ * Meta's and TikTok's reviews read them, so they are static HTML that needs no JavaScript. What this pins down: they are
+ * final (founder approved them and gave the contact address, 2026-12-20: no draft line, no noindex), carry no inline
+ * script (the CSP allows none), name no email address but the one public contact address, link only to their siblings
+ * with relative links (so the base path works) or to that address, and the data-deletion page shows a confirmation code
+ * only as text, only when it has the expected shape.
  */
 import { describe, it, expect, beforeEach } from "vitest";
 import { readFileSync } from "node:fs";
@@ -12,18 +13,23 @@ import { join } from "node:path";
 const dir = join(process.cwd(), "src/frontend/legal");
 const read = (f: string) => readFileSync(join(dir, f), "utf8");
 const PAGES = ["privacy.html", "terms.html", "data-deletion.html"];
+/** The one contact address the founder chose for the legal pages (2026-12-20). It is public on the site anyway. */
+const CONTACT = "citizensecosystem@gmail.com";
 
 describe("the legal pages", () => {
-  it.each(PAGES)("%s is a marked draft, with no inline script or style and no email address", (file) => {
+  it.each(PAGES)("%s is final and indexable, names the contact address, with no inline script or style and no other email address", (file) => {
     const html = read(file);
     expect(html).toMatch(/^<!DOCTYPE html>/);
-    expect(html).toContain('class="draft"');
-    expect(html).toContain("not legal advice");
+    expect(html).not.toContain('class="draft"');
+    expect(html).not.toMatch(/noindex|contact address:|draft of/i);
+    expect(html).toMatch(/last updated \d{1,2} [A-Z][a-z]+ 20\d\d/);
+    expect(html).toContain(`<a href="mailto:${CONTACT}">${CONTACT}</a>`);
+    if (file !== "data-deletion.html") expect(html).toContain("Kingdom Expression"); // who runs Connect, as Meta verifies it
     expect(html).toContain('<link rel="stylesheet" href="legal/legal.css">');
     expect(html).not.toMatch(/<script(?![^>]*\ssrc="legal\/legal\.js")/);
     expect(html).not.toMatch(/\sstyle=|<style|\son[a-z]+=/i);
-    expect(html).not.toMatch(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,}/);
-    for (const [, href] of html.matchAll(/href="([^"]+)"/g)) expect(href, href).toMatch(/^(\.\/|privacy|terms|data-deletion|legal\/legal\.css|icons\/icon-192\.png)$/);
+    for (const [email] of html.matchAll(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,}/g)) expect(email).toBe(CONTACT);
+    for (const [, href] of html.matchAll(/href="([^"]+)"/g)) expect(href === `mailto:${CONTACT}` || /^(\.\/|privacy|terms|data-deletion|legal\/legal\.css|icons\/icon-192\.png)$/.test(href), href).toBe(true);
   });
 
   it("the privacy policy says what is read from connected accounts, that it is encrypted, and how to delete it", () => {
@@ -32,6 +38,20 @@ describe("the legal pages", () => {
     expect(html).toMatch(/never post for you/);
     expect(html).toContain('href="data-deletion"');
     expect(html).toMatch(/Information Regulator/);
+  });
+
+  it("the privacy policy covers what Meta asks every policy to disclose: data collected automatically, cookies, who handles it and how long", () => {
+    const html = read("privacy.html");
+    expect(html).toMatch(/<strong>Technical information:<\/strong>/);
+    expect(html).toContain("<h2>Cookies</h2>");
+    expect(html).toContain("<h2>How long we keep it</h2>");
+    for (const provider of ["Supabase", "Vercel", "Upstash", "Resend", "MapTiler"]) expect(html, provider).toContain(`<strong>${provider}:</strong>`);
+  });
+
+  it("the sign-in screen shows Privacy and Terms without opening a menu (TikTok's review looks for them)", () => {
+    const auth = readFileSync(join(process.cwd(), "src/frontend/app/auth.jsx"), "utf8");
+    expect(auth).toContain("legalLink('/privacy', 'Privacy')");
+    expect(auth).toContain("legalLink('/terms', 'Terms')");
   });
 
   it("TikTok is covered too: the privacy policy, the deletion page (with TikTok's own way to remove us) and the terms", () => {
