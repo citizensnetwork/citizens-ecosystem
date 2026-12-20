@@ -13,18 +13,14 @@ Production address used below: `https://219.co.za/citizens/connect`. Every addre
 ## 0. Before you start (once)
 
 1. **Apply migration 210.** Say yes in a Claude session. It creates the two server-only tables that hold the sealed Facebook permissions.
-2. **Read and approve the three draft legal pages**, which Meta checks:
+2. **The three legal pages are final** (approved with the contact address on 20 December 2026). Meta checks them:
    - `https://219.co.za/citizens/connect/privacy`
    - `https://219.co.za/citizens/connect/terms`
    - `https://219.co.za/citizens/connect/data-deletion`
 
-   They are in `apps/connect/src/frontend/legal/`. To make them final:
-   - add the contact address where each page says "[contact address …]";
-   - remove the `<p class="draft">…</p>` line;
-   - remove the `<meta name="robots" content="noindex">` line.
-
-   (A session can do this for you. Tell it the contact address in chat.)
-3. Have a **Meta Business portfolio** (business.facebook.com) for Citizens. You need one for Business Verification in step 7.
+   They are in `apps/connect/src/frontend/legal/`. If the contact address or who runs Connect ever changes, update all three pages and `legalPages.test.ts`.
+3. Paste each legal page's address into Meta's **Sharing Debugger** (developers.facebook.com/tools/debug) and check that it answers **200**. Meta treats a privacy page its crawler cannot read as broken.
+4. Have a **Meta Business portfolio** (business.facebook.com) for Citizens. You need one for Business Verification in step 7.
 
 ## 1. Create the Meta app
 

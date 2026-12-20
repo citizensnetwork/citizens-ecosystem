@@ -642,10 +642,11 @@ test.describe("The legal pages (Connected accounts, Phase 2) are served under th
       expect(res!.status()).toBe(200);
       expect(res!.headers()["content-security-policy"] ?? "").toContain("script-src 'self'");
       await expect(page.locator("h1")).toBeVisible();
-      await expect(page.locator("p.draft")).toBeVisible();
-      // legal.css applied: the draft banner has its border
-      expect(await page.locator("p.draft").evaluate((el) => getComputedStyle(el).borderTopStyle)).toBe("solid");
+      // legal.css applied: the footer nav has its top border (the pages are final, so there is no draft banner)
+      await expect(page.locator("p.draft")).toHaveCount(0);
+      expect(await page.locator("nav.legal").evaluate((el) => getComputedStyle(el).borderTopStyle)).toBe("solid");
       for (const href of await page.locator("a[href]").evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).href))) {
+        if (href.startsWith("mailto:")) continue; // the contact address
         expect(new URL(href).pathname.startsWith(`${BASE}/`), href).toBe(true);
       }
       seen.expectClean();

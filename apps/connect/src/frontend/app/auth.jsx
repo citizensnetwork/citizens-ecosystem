@@ -231,6 +231,16 @@
   }
 
   // ── Main screen ──
+  // A legal page's link: the same address the Connected accounts card uses (beside the app on the web, the public
+  // site from the phone app, opened outside the app there). It loads after this file, so look it up at render.
+  function legalLink(path, label) {
+    const card = window.ConnectedAccountsCard;
+    const href = card && card.legalHref ? card.legalHref(path) : (window.CC_ROUTES ? window.CC_ROUTES.appUrl(path) : path);
+    const native = !!(window.CapCore && window.CapCore.isNativePlatform && window.CapCore.isNativePlatform());
+    return h('a', Object.assign({ href, className: 'underline decoration-dotted hover:text-foreground' },
+      native ? { target: '_blank', rel: 'noopener noreferrer' } : {}), label);
+  }
+
   function AuthScreen() {
     const { signIn, browseAsGuest } = window.useApp();
     const [loading, setLoading] = useState(false);
@@ -304,7 +314,12 @@
             h('button', {
               type: 'button', onClick: browseAsGuest,
               className: 'font-brand text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors',
-            }, 'Browse as Guest'))
+            }, 'Browse as Guest')),
+
+          // Privacy and Terms, visible without opening a menu: TikTok's app review looks for them on the site's
+          // front door, and anyone should be able to read them before signing in.
+          h('p', { className: 'font-brand text-[11px] text-muted-foreground mt-10', 'data-legal-links': '' },
+            legalLink('/privacy', 'Privacy'), ' · ', legalLink('/terms', 'Terms'))
 
         )));
   }
