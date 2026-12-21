@@ -9,7 +9,12 @@
 //  is as near as a large one (VISION, "the small are honoured"). At most MAX_ROWS rows within MAX_METERS.
 //  Nothing at all is drawn when nothing is near (no empty box).
 //
-//  Pure helpers (metersBetween, rank, distanceText) are unit-tested in src/__tests__/frontend/mapV2Nearby.test.ts.
+//  NEARBY RADIUS (founder, 2026-12-21): one distance, on this device, says what "nearby" means wherever a list is
+//  measured from the person's own location (the Explore rows). 50 km by default; Settings > Map can change it.
+//  A row measured from the middle of the map (before we know where the person is) is not limited by it.
+//
+//  Pure helpers (metersBetween, rank, distanceText, readRadiusKm, setRadiusKm) are unit-tested in
+//  src/__tests__/frontend/mapV2Nearby.test.ts.
 //  The rows live inside the sheet's scroller, which already carries the touch rule for everything in it
 //  (assets/map-v2.css, --mv2-ta). Text: MapV2Strings.sheet.nearby.
 // ════════════════════════════════════════════════════════════════════
@@ -19,6 +24,10 @@
   const EARTH_M = 6371008.8;      // mean earth radius, metres
   const MAX_ROWS = 8;
   const MAX_METERS = 10000;
+  const RADIUS_KM = 50;                         // "nearby" from where the person is, by default (founder, 2026-12-21)
+  const RADIUS_CHOICES = [10, 25, 50, 100, 200];  // what Settings offers; anything else stored reads as the default
+  const RADIUS_KEY = 'cc_nearby_km';
+  const RADIUS_EVENT = 'cc-nearby-km';
   const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
   const rad = (d) => (d * Math.PI) / 180;
 
@@ -63,6 +72,37 @@
     return S.km(Math.round(meters / 1000));
   }
 
+  // ── the nearby radius (this device; survives private mode and foreign values) ─────────────────────
+  const store = () => { try { return window.localStorage || null; } catch (e) { return null; } };
+  /** A stored value as one of RADIUS_CHOICES, else the default. */
+  function cleanKm(v) {
+    const n = Number(v);
+    return RADIUS_CHOICES.indexOf(n) >= 0 ? n : RADIUS_KM;
+  }
+  /** The nearby radius in km. */
+  function readRadiusKm() {
+    try { const s = store(); return cleanKm(s ? s.getItem(RADIUS_KEY) : null); } catch (e) { return RADIUS_KM; }
+  }
+  /** Keep a new radius on this device and tell every open list. Returns what was kept. */
+  function setRadiusKm(km) {
+    const v = cleanKm(km);
+    try { const s = store(); if (s) s.setItem(RADIUS_KEY, String(v)); } catch (e) { /* private mode: it holds for this visit */ }
+    memoKm = v;
+    try { window.dispatchEvent(new Event(RADIUS_EVENT)); } catch (e) { /* no window events */ }
+    return v;
+  }
+  let memoKm = null;
+  /** The radius in km, kept current when Settings changes it. */
+  function useRadiusKm() {
+    const [km, setKm] = React.useState(() => (memoKm == null ? (memoKm = readRadiusKm()) : memoKm));
+    React.useEffect(() => {
+      const sync = () => setKm(memoKm == null ? readRadiusKm() : memoKm);
+      window.addEventListener(RADIUS_EVENT, sync);
+      return () => window.removeEventListener(RADIUS_EVENT, sync);
+    }, []);
+    return km;
+  }
+
   /**
    * The list. `rows` come from the sheet already described:
    * [{ id, type, name, meta, photo, item, kind, openState }]. Each row is a listing card, laid out as one
@@ -96,5 +136,8 @@
       }));
   }
 
-  window.MapV2Nearby = { MAX_ROWS, MAX_METERS, metersBetween, rank, distanceText, List };
+  window.MapV2Nearby = {
+    MAX_ROWS, MAX_METERS, RADIUS_KM, RADIUS_CHOICES, RADIUS_KEY,
+    metersBetween, rank, distanceText, readRadiusKm, setRadiusKm, useRadiusKm, List,
+  };
 })();

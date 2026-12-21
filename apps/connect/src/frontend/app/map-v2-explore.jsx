@@ -32,6 +32,8 @@
   const REDUCED_MQ = '(prefers-reduced-motion: reduce)';
   const NARROW_MQ = '(max-width: 767px)';
   const S = () => (window.MapV2Strings && window.MapV2Strings.explore) || {};
+  // The nearby radius in km (Settings > Map), kept current; 50 when the Nearby module is not loaded.
+  const useNearKm = () => (window.MapV2Nearby && window.MapV2Nearby.useRadiusKm ? window.MapV2Nearby.useRadiusKm() : 50);
   const matches = (q) => !!(window.matchMedia && window.matchMedia(q).matches);
 
   // Category id -> group. Event categories follow their own `group` (data.jsx); places and Contributor
@@ -104,27 +106,36 @@
    * The Explore row's order: listings with a position, nearest to `origin` first (then by name), at most `cap`.
    * The selected listing is always included: when it is further than the cap it is added at the END, so the cards
    * already in the row never move (no reorder, no layout shift under the person's thumb).
+   * `maxMeters` (optional): only listings at most this far from `origin` (the nearby radius); the selected one still
+   * comes last when it is further. Without an origin nothing is measured, so nothing is left out.
    * Returns [{ m, meters }]. Ideas are not listings and never appear.
    */
-  function rank(origin, markers, selectedId, cap) {
+  function rank(origin, markers, selectedId, cap, maxMeters) {
     const near = window.MapV2Nearby;
     const max = Number.isFinite(cap) && cap > 0 ? Math.floor(cap) : ROW_CAP;
-    const list = (Array.isArray(markers) ? markers : [])
+    const all = (Array.isArray(markers) ? markers : [])
       .filter((m) => m && m.type !== 'idea' && typeof m.lat === 'number' && typeof m.lng === 'number')
       .map((m) => ({ m: m, meters: origin && near ? near.metersBetween(origin, m) : NaN }));
+    const limit = Number.isFinite(maxMeters) && maxMeters > 0 ? maxMeters : Infinity;
+    const list = limit === Infinity ? all : all.filter((r) => !Number.isFinite(r.meters) || r.meters <= limit);
     list.sort((a, b) => {
       const da = Number.isFinite(a.meters) ? a.meters : Infinity;
       const db = Number.isFinite(b.meters) ? b.meters : Infinity;
       if (da !== db) return da - db;
       return String(a.m.title || '').localeCompare(String(b.m.title || ''));
     });
-    if (list.length <= max) return list;
-    const head = list.slice(0, max);
+    const head = list.length <= max ? list : list.slice(0, max);
     if (selectedId && !head.some((r) => r.m.id === selectedId)) {
-      const sel = list.find((r) => r.m.id === selectedId);
+      const sel = all.find((r) => r.m.id === selectedId);
       if (sel) head.push(sel);
     }
     return head;
+  }
+
+  /** The nearby radius in metres when the row is measured from the person's own location; otherwise no limit. */
+  function nearbyLimit(origin, user, km) {
+    if (!origin || !user || origin.lat !== user.lat || origin.lng !== user.lng) return Infinity;
+    return Number.isFinite(km) && km > 0 ? km * 1000 : Infinity;
   }
 
   function useMedia(query) {
@@ -551,6 +562,7 @@
    */
   function Explore(props) {
     const api = props.apiRef;
+    const nearKm = useNearKm();
     const desk = useMedia(DESK_MQ);
     const fine = useMedia(FINE_MQ);
     const phone = useMedia(PHONE_MQ);
@@ -704,7 +716,11 @@
     const distWords = view.user ? str : (str.centre || {});
     const current = tileOf(tile);
 
-    const ranked = (list, cap) => rank(origin, list, props.selectedId, cap || 12);
+    // Rows measured from where the person is hold only what is within the nearby radius (founder, 2026-12-21);
+    // Online is "join from anywhere", so distance never leaves anything out of it.
+    const limit = nearbyLimit(origin, view.user, nearKm);
+    const ranked = (list, cap) => rank(origin, list, props.selectedId, cap || 12, limit);
+    const anywhere = (list, cap) => rank(origin, list, props.selectedId, cap || 12);
     const tileItems = current ? ranked(pool.filter((m) => tileMatches(current.id, m)), 12) : [];
     const now = Date.now();
     const soon = (m) => { const t = Date.parse(m.startsAt || ''); return !isNaN(t) && t >= now && t - now <= 6 * HOUR; };
@@ -712,7 +728,7 @@
     const rows = {
       around: ranked(pool.filter((m) => (m.type === 'event' && (m.isLive || soon(m))) || m.type === 'place'), 12),
       weekend: ranked(pool.filter((m) => m.type === 'event' && (() => { const t = Date.parse(m.startsAt || ''); return !isNaN(t) && t >= weekend.start && t <= weekend.end; })()), 12),
-      online: ranked(pool.filter((m) => looksOnline(m, byKey.get(m.type + ':' + m.id))), 12),
+      online: anywhere(pool.filter((m) => looksOnline(m, byKey.get(m.type + ':' + m.id))), 12),
       fresh: ranked(pool.filter((m) => { const t = Date.parse(m.createdAt || ''); return !isNaN(t) && now - t >= 0 && now - t <= NEW_WINDOW; }), 12)
         .sort((a, b) => Date.parse(b.m.createdAt || '') - Date.parse(a.m.createdAt || '')),
       more: ranked(pool.filter((m) => m.type !== 'idea'), 16),
@@ -1871,9 +1887,11 @@
    * Nested Explore inside the raised pin peek (founder, 2026-11-22): the same Where to… tiles, Near & now /
    * New / Nearby rows and Explore button as the default pull-up, below the profile. Choosing a tile or row
    * focuses that block in this panel (and filters the map); clearing focus returns to the browse layout.
-   * props: markers, sources, origin, focus, distWords, selectedId, onFocus, onOpen(id, type), onSeeAll().
+   * props: markers, sources, origin, user (the person's own location, when known: rows measured from it keep to the
+   * nearby radius), focus, distWords, selectedId, onFocus, onOpen(id, type), onSeeAll().
    */
   function PeekExplore(props) {
+    const nearKm = useNearKm();
     const str = S();
     const P = str.panel || {};
     const Icon = window.Icon;
@@ -1884,7 +1902,10 @@
     const origin = props.origin || null;
     const markers = (Array.isArray(props.markers) ? props.markers : []).filter((m) => m && m.type !== 'idea' && m.type !== 'contributor');
     const pool = markers;
-    const ranked = (list, cap) => rank(origin, list, props.selectedId, cap || 12);
+    // the same nearby radius as the main panel, when measured from where the person is
+    const limit = nearbyLimit(origin, props.user, nearKm);
+    const ranked = (list, cap) => rank(origin, list, props.selectedId, cap || 12, limit);
+    const anywhere = (list, cap) => rank(origin, list, props.selectedId, cap || 12);
     const current = tileOf(tile);
     const tileItems = current ? ranked(pool.filter((m) => tileMatches(current.id, m)), 12) : [];
     const now = Date.now();
@@ -1893,7 +1914,7 @@
     const rows = {
       around: ranked(pool.filter((m) => (m.type === 'event' && (m.isLive || soon(m))) || m.type === 'place'), 12),
       weekend: ranked(pool.filter((m) => m.type === 'event' && (() => { const t = Date.parse(m.startsAt || ''); return !isNaN(t) && t >= weekend.start && t <= weekend.end; })()), 12),
-      online: ranked(pool.filter((m) => looksOnline(m, byKey.get(m.type + ':' + m.id))), 12),
+      online: anywhere(pool.filter((m) => looksOnline(m, byKey.get(m.type + ':' + m.id))), 12),
       fresh: ranked(pool.filter((m) => { const t = Date.parse(m.createdAt || ''); return !isNaN(t) && now - t >= 0 && now - t <= NEW_WINDOW; }), 12)
         .sort((a, b) => Date.parse(b.m.createdAt || '') - Date.parse(a.m.createdAt || '')),
       more: ranked(pool.filter((m) => m.type !== 'idea'), 16),
@@ -2012,7 +2033,7 @@
   }
 
   window.MapV2Explore = {
-    ROW_CAP, SETTLE_MS, GROUPS, GROUP_OF, categoryChoices, GroupChips, PILLS, TILES, NO_TILE, groupOf, pillMatches, tileOf, tileMatches, tileFor, catTile, tileCounts, PANEL_ORDER, orderRows, rank, useNarrow, indexSources, cardFor, Pills, Categories, Explore, SECTIONS,
+    ROW_CAP, SETTLE_MS, GROUPS, nearbyLimit, GROUP_OF, categoryChoices, GroupChips, PILLS, TILES, NO_TILE, groupOf, pillMatches, tileOf, tileMatches, tileFor, catTile, tileCounts, PANEL_ORDER, orderRows, rank, useNarrow, indexSources, cardFor, Pills, Categories, Explore, SECTIONS,
     peekOrder, nearestIndex, PinCarousel, PeekExplore,
     placeWhereLine, eventDateLine, cardMetaLine, looksStreet,
     lastView: () => lastView,
