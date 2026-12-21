@@ -543,9 +543,14 @@
   const useQuiet = (window.ConnectQuiet && window.ConnectQuiet.usePref) || (() => QUIET_DEFAULT);
   const setQuiet = (p) => { if (window.ConnectQuiet) window.ConnectQuiet.setPref(p); };
 
+  // The nearby distance (map-v2-nearby.jsx): what counts as near you on the map's Explore rows. 50 km by default.
+  const NEAR = () => window.MapV2Nearby || null;
+  const useNearKm = () => (NEAR() && NEAR().useRadiusKm ? NEAR().useRadiusKm() : 50);
+
   function Settings({ app, onBack }) {
     const [pref, setPref] = useState(themeNow());
     const oneHand = useOneHand();
+    const nearKm = useNearKm();
     const quiet = useQuiet();
     const [connectPref, setConnectPref] = window.ContactConnect.usePrefs();
     const [local, setLocal] = useState({});
@@ -697,7 +702,12 @@
             h('span', null, h('b', { 'data-saved': 'name' }, p.name), p.address ? h('small', null, p.address) : null)),
           h('button', { type: 'button', 'data-saved': 'remove', 'aria-label': 'Remove ' + p.name + ' from your saved list', onClick: () => app.toggleSave && app.toggleSave(p.kind, p.id, p.name) }, '×'))))
           : h('p', { 'data-saved': 'empty' }, 'Nothing saved yet.')),
-      window.MapOneHand || window.ConnectQuiet ? h('section', { className: 'ps-section', 'data-setting': 'map' }, h('h2', null, 'Map'),
+      window.MapOneHand || window.ConnectQuiet || NEAR() ? h('section', { className: 'ps-section', 'data-setting': 'map' }, h('h2', null, 'Map'),
+        NEAR() && NEAR().setRadiusKm ? row('Nearby distance', 'Places and events count as nearby within this distance of where you are. Kept on this device.',
+          h('select', {
+            'data-setting': 'nearby-km', 'aria-label': 'Nearby distance', value: String(nearKm),
+            onChange: (e) => NEAR().setRadiusKm(Number(e.target.value)),
+          }, (NEAR().RADIUS_CHOICES || [50]).map((km) => h('option', { key: km, value: String(km) }, km + ' km')))) : null,
         window.ConnectQuiet ? row('Weekly card on the map', 'Once a week: what is on near you. It folds away by itself.',
           h(Switch, { on: quiet.weekly, label: 'Weekly card on the map', onClick: () => setQuiet({ weekly: !quiet.weekly }) })) : null,
         window.ConnectQuiet ? row('Events starting soon', 'An event near you starting in the next half hour. Uses only a location you already shared on the map, or the city you are looking at.',

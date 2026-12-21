@@ -722,6 +722,8 @@
           nest: {
             markers: rowMarkers, sources, selectedId: selected, focus, loaded: feedsLoaded,
             origin: peek.view ? (peek.view.user || peek.view.centre) : null,
+            // the person's own location: rows measured from it keep to the nearby radius (Settings > Map)
+            user: peek.view ? peek.view.user : null,
             distWords: (XS.peek && XS.peek.dist) || { under: '< 100 m', metres: (n) => n + ' m', km: (n) => n + ' km' },
             onFocus: (next) => { setFocus(next); setLitId(null); },
             onOpen: tapCard,

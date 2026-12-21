@@ -28,7 +28,8 @@ type ExploreApi = {
   tileMatches: (id: string, m: unknown) => boolean;
   tileFor: (m: unknown) => { id: string } | null;
   pillMatches: (pill: string, m: unknown) => boolean;
-  rank: (origin: { lat: number; lng: number } | null, markers: Marker[], selectedId: string | null, cap?: number) => Ranked[];
+  rank: (origin: { lat: number; lng: number } | null, markers: Marker[], selectedId: string | null, cap?: number, maxMeters?: number) => Ranked[];
+  nearbyLimit: (origin: { lat: number; lng: number } | null, user: { lat: number; lng: number } | null, km: number) => number;
   Pills: React.ComponentType<{ value: string; onChange: (id: string) => void; ideas: boolean; onIdeas: () => void }>;
   Categories: React.ComponentType<{ value: string; ideas: boolean; onPick: (id: string) => void; onIdeas: () => void }>;
   Explore: React.ComponentType<Record<string, unknown>>;
@@ -242,6 +243,25 @@ describe("the Explore row's order", () => {
     expect(X.rank(ORIGIN, many, null).length).toBe(X.ROW_CAP);
     const rows = X.rank(ORIGIN, many, "n29", 5);
     expect(rows.map((r) => r.m.id)).toEqual(["n0", "n1", "n2", "n3", "n4", "n29"]);
+  });
+
+  it("keeps to the nearby radius when given one, with the selected listing still added at the end (founder, 2026-12-21)", () => {
+    const pool = [mk("here", 2), mk("edge", 49), mk("travel", 300), mk("far", 60)];
+    expect(X.rank(ORIGIN, pool, null, 12, 50000).map((r) => r.m.id)).toEqual(["here", "edge"]);
+    expect(X.rank(ORIGIN, pool, "travel", 12, 50000).map((r) => r.m.id)).toEqual(["here", "edge", "travel"]);
+    // no limit: everything, nearest first, as before
+    expect(X.rank(ORIGIN, pool, null, 12).map((r) => r.m.id)).toEqual(["here", "edge", "far", "travel"]);
+    // nothing in reach: an empty row, never a far one in its place
+    expect(X.rank(ORIGIN, [mk("travel", 300)], null, 12, 50000)).toEqual([]);
+  });
+
+  it("limits only rows measured from where the person is, not from the middle of the map", () => {
+    const user = { lat: ORIGIN.lat, lng: ORIGIN.lng };
+    expect(X.nearbyLimit(user, user, 50)).toBe(50000);
+    expect(X.nearbyLimit({ ...user }, user, 25)).toBe(25000);
+    expect(X.nearbyLimit({ lat: -29, lng: 25 }, user, 50)).toBe(Infinity);
+    expect(X.nearbyLimit({ lat: -29, lng: 25 }, null, 50)).toBe(Infinity);
+    expect(X.nearbyLimit(null, user, 50)).toBe(Infinity);
   });
 
   it("falls back to name order when there is no origin yet", () => {
@@ -635,7 +655,7 @@ describe("the stylesheet and the wiring", () => {
   it("registers both modules after the sheet and before the home screen, in the page and in the build", () => {
     const html = read("src/frontend/index.html");
     const build = read("scripts/build-frontend.js");
-    for (const [f, v] of [["map-v2-explore.jsx", "20261217b"], ["map-v2-nav.jsx", "20261026c"]]) {
+    for (const [f, v] of [["map-v2-explore.jsx", "20261221n"], ["map-v2-nav.jsx", "20261026c"]]) {
       expect(html).toContain(`src="app/${f}?v=${v}"`);
       expect(html.indexOf("app/map-v2-sheet.jsx")).toBeLessThan(html.indexOf("app/" + f));
       expect(html.indexOf("app/" + f)).toBeLessThan(html.indexOf("app/home.jsx"));

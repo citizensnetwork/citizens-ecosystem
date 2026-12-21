@@ -157,6 +157,44 @@ describe("distanceText", () => {
   });
 });
 
+describe("the nearby radius (founder, 2026-12-21: 50 km by default, changeable in Settings)", () => {
+  type Radius = { RADIUS_KM: number; RADIUS_CHOICES: number[]; RADIUS_KEY: string; readRadiusKm: () => number; setRadiusKm: (km: unknown) => number };
+  const withStore = (initial: Record<string, string> = {}) => {
+    const data: Record<string, string> = { ...initial };
+    const events: string[] = [];
+    const win: Record<string, unknown> = {
+      localStorage: { getItem: (k: string) => (k in data ? data[k] : null), setItem: (k: string, v: string) => { data[k] = String(v); } },
+      dispatchEvent: (e: { type: string }) => { events.push(e.type); return true; },
+    };
+    loadFrontend("map-v2-nearby.jsx", win);
+    return { R: win.MapV2Nearby as Radius, data, events };
+  };
+
+  it("is 50 km when nothing is stored, or when there is no storage at all", () => {
+    expect((N as unknown as Radius).readRadiusKm()).toBe(50);
+    const { R } = withStore();
+    expect(R.RADIUS_KM).toBe(50);
+    expect(R.RADIUS_CHOICES).toContain(50);
+    expect(R.readRadiusKm()).toBe(50);
+  });
+
+  it("keeps a chosen distance on this device and tells open lists", () => {
+    const { R, data, events } = withStore();
+    expect(R.setRadiusKm(25)).toBe(25);
+    expect(data[R.RADIUS_KEY]).toBe("25");
+    expect(R.readRadiusKm()).toBe(25);
+    expect(events).toEqual(["cc-nearby-km"]);
+  });
+
+  it("reads anything that is not one of the choices as the default", () => {
+    for (const bad of ["", "0", "-5", "abc", "300", "50.5"]) {
+      expect(withStore({ cc_nearby_km: bad }).R.readRadiusKm(), bad).toBe(50);
+    }
+    expect(withStore({ cc_nearby_km: "100" }).R.readRadiusKm()).toBe(100);
+    expect(withStore().R.setRadiusKm(9999)).toBe(50);
+  });
+});
+
 describe("the strings and the wiring", () => {
   it("the Nearby strings exist, are short and say 'away'", () => {
     const n = (loadFrontend("map-v2-strings.jsx").MapV2Strings as { sheet: { nearby: Record<string, unknown> } }).sheet.nearby;
@@ -176,6 +214,17 @@ describe("the strings and the wiring", () => {
     const build = read("scripts/build-frontend.js");
     expect(build).toContain("'map-v2-nearby.jsx'");
     expect(build.indexOf("'map-v2-nearby.jsx'")).toBeLessThan(build.indexOf("'map-v2-sheet.jsx'"));
+  });
+
+  it("the Explore panels keep to the nearby radius from the person's location, Online excepted, and Settings can change it", () => {
+    const x = read("src/frontend/app/map-v2-explore.jsx");
+    expect(x).toContain("const limit = nearbyLimit(origin, view.user, nearKm);");
+    expect(x).toContain("const limit = nearbyLimit(origin, props.user, nearKm);");
+    expect(x.match(/online: anywhere\(/g)?.length).toBe(2);
+    expect(read("src/frontend/app/home.jsx")).toContain("user: peek.view ? peek.view.user : null");
+    const me = read("src/frontend/app/connect-me.jsx");
+    expect(me).toContain("'data-setting': 'nearby-km'");
+    expect(me).toContain("NEAR().setRadiusKm(Number(e.target.value))");
   });
 
   it("the sheet shows the list only from the map's own markers, and a pick goes back to the home screen's selection", () => {
