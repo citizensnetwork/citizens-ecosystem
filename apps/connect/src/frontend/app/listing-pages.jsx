@@ -168,6 +168,18 @@
     return h('div', { role: 'status', 'data-lp': 'notice' }, h(window.Icon, { name: 'Ban', size: 16, 'aria-hidden': true }), text);
   }
 
+  // Demo listings: everything owned by the no-login "Citizens Builder" Contributor (migration 215) is demo data that shows
+  // how Connect works (supabase/seeds/002_realistic_demo_pretoria.sql). Its page says so in one line and offers no Message
+  // button, because nobody reads that account's inbox. Pins and cards look like any other listing.
+  const DEMO_OWNER_ID = '5e1f0000-b017-4de2-8c11-000000000001';
+  function isDemo(item) {
+    return !!item && item.organizerId === DEMO_OWNER_ID;
+  }
+
+  function DemoNote({ text }) {
+    return h('p', { role: 'note', 'data-lp': 'notice', 'data-demo': '' }, h(window.Icon, { name: 'Info', size: 16, 'aria-hidden': true }), text);
+  }
+
   /** Reactions on the event's latest broadcast: counts only, no one's identity stored (migration 128). Signed-in taps go through the rate-limited API. */
   function BroadcastReactions({ eventId }) {
     const { realUser, toast } = window.useApp();
@@ -270,7 +282,8 @@
     const waPlat = waRaw && window.DATA.getSocialPlatform ? window.DATA.getSocialPlatform('whatsapp') : null;
     const wa = waRaw && waPlat ? CP.httpsUrl(waPlat.urlFor(waRaw)) : '';
     const CC = window.ContactConnect;
-    const choices = CC.contactChoices({ tel, mail, wa, canMessage: !!org }, Str);
+    const demo = isDemo(pl);
+    const choices = CC.contactChoices({ tel, mail, wa, canMessage: !!org && !demo }, Str);
     const contactMode = CC.contactMode(choices);
     const messageOwner = () => startConversationWith(org.name, org.profilePhoto, true, org.id);
     const site = webHref(pl.website);
@@ -282,6 +295,7 @@
 
     return h(React.Fragment, null,
       pl.status === 'cancelled' ? h(Cancelled, { text: Str.cancelledPlace }) : null,
+      demo ? h(DemoNote, { text: Str.demoPlace }) : null,
       h('div', { 'data-lp': 'under-cover' },
         h(Circles, { item: pl }),
         site ? h('a', { 'data-lp': 'visit', href: site, target: '_blank', rel: 'noopener noreferrer' }, h(window.Icon, { name: 'Globe', size: 14, 'aria-hidden': true }), Str.website) : null),
@@ -300,7 +314,7 @@
         dir ? h(Btn, { icon: 'Navigation', label: Str.directions, href: dir, external: true }) : null,
         contactMode === 'direct' ? h(Btn, { icon: choices[0].icon, label: Str.contact, href: choices[0].href, external: choices[0].external }) : null,
         contactMode === 'list' ? h(Btn, { icon: 'Phone', label: Str.contact, expanded: contactOpen, onClick: () => setContactOpen((v) => !v) }) : null,
-        org ? h(Btn, { icon: 'MessageCircle', label: Str.message, onClick: messageOwner }) : null,
+        org && !demo ? h(Btn, { icon: 'MessageCircle', label: Str.message, onClick: messageOwner }) : null,
         h(Btn, { icon: 'Share2', label: Str.share, onClick: () => app.shareLink({ page: 'place', params: { id } }) }),
         h(Btn, { icon: 'Bookmark', label: saved ? Strs.saved : Strs.save, toggle: true, on: saved, onClick: () => toggleSave('place', id, pl.name) })),
       contactOpen && contactMode === 'list' ? h('ul', { 'data-lp': 'contact-list', role: 'list', 'aria-label': Str.contactLabel },
@@ -338,11 +352,13 @@
     const dir = window.CCLocation ? window.CCLocation.directionsFor(ev).url : '';
     const site = webHref(ev.website);
     const cancelled = ev.status === 'cancelled';
+    const demo = isDemo(ev);
     const when = whenLine(ev);
     const placeText = ev.location || '';
 
     return h(React.Fragment, null,
       cancelled ? h(Cancelled, { text: Str.cancelledEvent }) : null,
+      demo ? h(DemoNote, { text: Str.demoEvent }) : null,
       ev.description ? h('p', { 'data-lp': 'desc' }, ev.description) : null,
       (when || placeText || ev.address || ev.purpose) ? h('div', { 'data-lp': 'facts' },
         when ? h(Fact, { icon: 'Calendar', label: Str.when }, when) : null,
@@ -363,7 +379,7 @@
         dir ? h(Btn, { icon: 'Navigation', label: Str.directions, href: dir, external: true }) : null,
         ev.startsAt || ev.date ? h(Btn, { icon: 'CalendarPlus', label: Str.addToCalendar, onClick: () => window.ContactConnect.addToCalendar(ev, toast, app.myProfileMeta && app.myProfileMeta.notificationPrefs) }) : null,
         ev.volunteeringEnabled ? h(Btn, { icon: 'HandHeart', label: Str.volunteer, onClick: () => app.applyToVolunteer('event', id, org && org.slug) }) : null,
-        (org || ev.organizerId) ? h(Btn, { icon: 'MessageCircle', label: Str.message, onClick: () => startConversationWith(orgName || Str.organiser, org ? org.profilePhoto : '', true, (org && org.id) || ev.organizerId) }) : null),
+        (org || ev.organizerId) && !demo ? h(Btn, { icon: 'MessageCircle', label: Str.message, onClick: () => startConversationWith(orgName || Str.organiser, org ? org.profilePhoto : '', true, (org && org.id) || ev.organizerId) }) : null),
       connect.dialog,
       h(window.UI.SocialLinks, { socials: ev.socials, label: Str.followEvent }),
       nudgeable ? h(window.ConsiderNote, { shared: sharesConsidering, onOpenSettings: () => go('settings') }) : null,
@@ -466,5 +482,5 @@
           h('div', { 'data-lp': 'body' }, h(PlaceBody, { id, pl, go: app.go })))));
   }
 
-  window.ListingPages = { PlacePage, EventPage, EventPopup, webHref, telHref, mailHref, eventsHere, placeOfEvent, whenLine };
+  window.ListingPages = { PlacePage, EventPage, EventPopup, webHref, telHref, mailHref, eventsHere, placeOfEvent, whenLine, isDemo, DEMO_OWNER_ID };
 })();
