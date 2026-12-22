@@ -591,7 +591,7 @@
         connect: { name: 'Connect' },
         wear: {
           name: 'Wear',
-          empty: 'No Christian shops nearby yet.',
+          empty: 'Nothing nearby for Wear yet.',
           endTitle: 'Citizens Wear',
           endLine: 'Shop, save and follow faith-rooted brands.',
           endButton: 'Open Wear',
