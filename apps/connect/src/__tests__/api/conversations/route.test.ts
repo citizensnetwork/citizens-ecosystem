@@ -251,6 +251,23 @@ describe("POST /api/conversations: Contributor to citizen", () => {
     expect(mockClient.rpc).not.toHaveBeenCalledWith("find_or_create_conversation", expect.anything());
   });
 
+  it("lets an organiser write first to a citizen who offers a live service (migration 222)", async () => {
+    arrange({ data: false });
+    mockClient._chain._result = { data: [], error: null, count: 1 }; // no events of theirs; one live offered service
+    mockClient.rpc.mockResolvedValueOnce({ data: CONV_ID, error: null }); // find_or_create_conversation
+
+    const response = await POST(makePostRequest({ recipient_id: RECIPIENT_ID }));
+
+    expect(response.status).toBe(201);
+    expect(mockClient.from).toHaveBeenCalledWith("offered_services");
+    expect(mockClient.rpc).toHaveBeenCalledWith("find_or_create_conversation", {
+      user_a: USER_ID,
+      user_b: RECIPIENT_ID,
+      p_status: "active",
+    });
+    mockClient._chain._result = { data: [], error: null, count: 0 };
+  });
+
   it("refuses with 403 when the follow check itself errors", async () => {
     arrange({ data: null, error: { message: "boom" } });
 

@@ -295,6 +295,8 @@
               h('button', { type: 'button', className: 'me-contrib cn-glass', onClick: () => app.go('apply') },
                 h('span', null, h('b', null, 'Become a Contributor'), h('small', null, 'Put your church, ministry or business on the map'))),
               h('button', { type: 'button', className: 'me-contrib-link cn-text', onClick: () => app.go('dashboard') }, 'Already approved? Open your listing home →')),
+          // Offer services (migration 222): any signed-in person lists what they offer; they stay a citizen
+          app.realUser && window.CCServices ? h(window.CCServices.MyServices, { app }) : null,
           app.isAdmin ? h('button', { type: 'button', className: 'me-contrib-link cn-text', onClick: () => app.go('admin') }, 'Admin Panel') : null,
           app.realUser && !app.isContributor ? h('button', {
             type: 'button', className: 'me-contrib-link cn-text',

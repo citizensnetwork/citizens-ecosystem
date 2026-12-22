@@ -91,6 +91,7 @@
     const [selType, setSelType] = useState('event');
     const [showIdeas, setShowIdeas] = useState(false);
     const [query, setQuery] = useState('');
+    const [finderAt, setFinderAt] = useState('');   // a niche the services finder is open at, '' when closed
     const [searchOpen, setSearchOpen] = useState(false);
     const [group, setGroup] = useState('');
     const [litId, setLitId] = useState(null);
@@ -250,6 +251,8 @@
 
     const rowMarkers = markers.filter((m) => m.type !== 'idea');
     const searchNone = !!q && feedsLoaded && rowMarkers.length === 0;
+    // When the words name a service ("sound hire"), the note offers the people who offer it (migration 222)
+    const searchOffers = searchNone && window.CCServicesLib ? (window.CCServicesLib.matchQuery(q)[0] || '') : '';
     const byId = new Map(rowMarkers.map((m) => [m.id, m]));
     const sources = useMemo(() => ({ events, places, contributors }), [events, places, contributors]);
     // The chosen Contributor's first pin comes to the middle (the zoom stays); with no pin on the map nothing moves.
@@ -673,7 +676,13 @@
           React.createElement('p', null, XS.searchNoneHint),
           React.createElement('div', { 'data-mv2': 'search-none-acts' },
             React.createElement('button', { type: 'button', 'data-mv2': 'search-none-act', onClick: () => setQuery('') }, XS.clearSearch),
-            React.createElement('button', { type: 'button', 'data-mv2': 'search-none-act', 'data-primary': '', onClick: () => app.go('apply') }, XS.searchList)))),
+            searchOffers ? React.createElement('button', { type: 'button', 'data-mv2': 'search-none-act', 'data-primary': '', onClick: () => setFinderAt(searchOffers) }, XS.searchOffers) : null,
+            // List a service: "Offer services" lives in Me (migration 222); a guest signs in first
+            React.createElement('button', { type: 'button', 'data-mv2': 'search-none-act', 'data-primary': searchOffers ? undefined : '', onClick: () => app.go('profile') }, XS.searchList)))),
+      finderAt && window.CCServices && React.createElement(window.CCServices.Finder, {
+        start: finderAt, onClose: () => setFinderAt(''),
+        near: (() => { const v = mapApi.current && mapApi.current.view ? mapApi.current.view() : null; return v ? (v.user || v.centre) : null; })(),
+      }),
 
       // zoom-gate hint + the MapTiler logo, kept above the Explore row (MapTiler's Free plan needs the logo bottom-left)
       React.createElement('div', { 'data-mv2': 'home-corner' },

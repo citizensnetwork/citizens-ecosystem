@@ -530,6 +530,7 @@
       searchNone: (q) => 'Nothing matches \u201c' + q + '\u201d yet.',
       searchNoneHint: 'Offer this yourself? List your service here.',
       searchList: 'List a service',
+      searchOffers: 'See who offers it',
       // the round Search button where the account button was (founder, 2026-11-17); on a phone it opens the bar
       searchButton: 'Search',
       closeSearch: 'Close search',

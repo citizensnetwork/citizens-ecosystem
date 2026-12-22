@@ -538,7 +538,9 @@
           h('span', { 'data-mv2': 'xs-copy' }, h('span', { 'data-mv2': 'xs-title' }, t.word), h('span', { 'data-mv2': 'xs-meta' }, W.things(n))),
           h('span', { 'data-mv2': 'xs-chev' }, I('ChevronRight', 16))))) : null),
         h(Section, { title: W.comingUp, onAll: () => chooseScope('upcoming') }, rows(later, open, T)),
-        h(Section, { title: W.near, onAll: () => chooseScope('near') }, rows(near, open, T)));
+        h(Section, { title: W.near, onAll: () => chooseScope('near') }, rows(near, open, T)),
+        // Planning an event? (founder, 2026-12-22): the people on Connect who offer services for events (migration 222)
+        window.CCServices ? h(window.CCServices.PlanningCard, { near: origin }) : null);
     };
     // ── Things to do ──
     const thingsView = () => {
@@ -610,6 +612,8 @@
             h('button', { type: 'button', 'data-mv2': 'xs-act', onClick: clearAll }, W.clearSearch),
             city && !wide ? h('button', { type: 'button', 'data-mv2': 'xs-act', onClick: () => setWide(true) }, W.widen) : null,
             h('button', { type: 'button', 'data-mv2': 'xs-act', onClick: () => app.go('apply') }, W.addListing))),
+        // words that name a service ("sound hire") point to the people who offer it (migration 222)
+        q && window.CCServices ? h(window.CCServices.SearchHint, { query: q, near: origin }) : null,
         h(SiblingBridges, { query: q }),
         online.length ? h(Section, { title: W.online, cc: 'explore-online' }, rows(sortItems(online, sort, ctx), open, T)) : null);
     };
