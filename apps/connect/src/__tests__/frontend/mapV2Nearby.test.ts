@@ -18,7 +18,9 @@ type Api = {
   metersBetween: (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => number;
   rank: (origin: unknown, pool: unknown, opts?: { max?: number; maxMeters?: number; skip?: (m: Marker) => boolean }) => Row[];
   distanceText: (m: number, S: Record<string, unknown>) => string;
+  nearbyPeople: (origin: unknown, people: unknown, km?: unknown, max?: unknown) => Person[];
 };
+type Person = { id: string; name?: string; lat?: unknown; lng?: unknown; [k: string]: unknown };
 let N: Api;
 let S: { under: string; metres: (n: number) => string; km: (n: number) => string };
 
@@ -195,6 +197,55 @@ describe("the nearby radius (founder, 2026-12-21: 50 km by default, changeable i
   });
 });
 
+describe("nearbyPeople: Contributors nearby under Me > Friends keep to the nearby distance (founder, 2026-12-22)", () => {
+  // 0.1 degrees of latitude is about 11 km
+  const person = (id: string, dLat: number | null, extra: Record<string, unknown> = {}): Person => ({
+    id, name: id, lat: dLat === null ? null : O.lat + dLat, lng: dLat === null ? null : O.lng, ...extra,
+  });
+
+  it("with your location known, keeps only people within the distance, nearest first", () => {
+    const people = [person("far", 0.9), person("near", 0.05), person("mid", 0.3)]; // ~100 km, ~5.5 km, ~33 km
+    expect(N.nearbyPeople(O, people, 50).map((p) => p.id)).toEqual(["near", "mid"]);
+    expect(N.nearbyPeople(O, people, 10).map((p) => p.id)).toEqual(["near"]);
+    expect(N.nearbyPeople(O, people, 200).map((p) => p.id)).toEqual(["near", "mid", "far"]);
+  });
+
+  it("someone 300 km away is not nearby at the default distance", () => {
+    expect(N.nearbyPeople(O, [person("durban", 2.7)], 50)).toEqual([]);
+  });
+
+  it("a missing or odd distance falls back to the default 50 km", () => {
+    const people = [person("in", 0.4), person("out", 0.5)]; // ~44 km, ~56 km
+    expect(N.nearbyPeople(O, people, undefined).map((p) => p.id)).toEqual(["in"]);
+    expect(N.nearbyPeople(O, people, -5).map((p) => p.id)).toEqual(["in"]);
+  });
+
+  it("with your location known, people with no pin are left out", () => {
+    expect(N.nearbyPeople(O, [person("online", null), person("here", 0.01)], 50).map((p) => p.id)).toEqual(["here"]);
+  });
+
+  it("with no location known, nothing is measured: the list keeps its own order and only the cap applies", () => {
+    const people = Array.from({ length: 12 }, (_, i) => person("p" + i, i * 0.5));
+    expect(N.nearbyPeople(null, people, 10, 8).map((p) => p.id)).toEqual(people.slice(0, 8).map((p) => p.id));
+    expect(N.nearbyPeople({ lat: "x", lng: 1 }, [person("online", null)], 10).map((p) => p.id)).toEqual(["online"]);
+  });
+
+  it("ties go by name then id, never by followers or activity, and at most the cap", () => {
+    const people = [
+      person("b", 0.01, { name: "Same", followerCount: 900, hasMoment: true }),
+      person("a", 0.01, { name: "Same", followerCount: 0 }),
+      person("c", 0.01, { name: "Alpha" }),
+    ];
+    expect(N.nearbyPeople(O, people, 50).map((p) => p.id)).toEqual(["c", "a", "b"]);
+    expect(N.nearbyPeople(O, people, 50, 2).map((p) => p.id)).toEqual(["c", "a"]);
+  });
+
+  it("survives junk input", () => {
+    expect(N.nearbyPeople(O, null, 50)).toEqual([]);
+    expect(N.nearbyPeople(O, [null, undefined], 50)).toEqual([]);
+  });
+});
+
 describe("the strings and the wiring", () => {
   it("the Nearby strings exist, are short and say 'away'", () => {
     const n = (loadFrontend("map-v2-strings.jsx").MapV2Strings as { sheet: { nearby: Record<string, unknown> } }).sheet.nearby;
@@ -225,6 +276,13 @@ describe("the strings and the wiring", () => {
     const me = read("src/frontend/app/connect-me.jsx");
     expect(me).toContain("'data-setting': 'nearby-km'");
     expect(me).toContain("NEAR().setRadiusKm(Number(e.target.value))");
+  });
+
+  it("Contributors nearby under Me > Friends use the same distance, measured from where the map last found you", () => {
+    const me = read("src/frontend/app/connect-me.jsx");
+    expect(me).toContain("NEAR().nearbyPeople(here, unfollowed, nearKm, 8)");
+    expect(me).toContain("const v = x && x.lastView ? x.lastView() : null;");
+    expect(read("src/frontend/app/map-v2-explore.jsx")).toContain("lastView: () => lastView,");
   });
 
   it("the sheet shows the list only from the map's own markers, and a pick goes back to the home screen's selection", () => {
