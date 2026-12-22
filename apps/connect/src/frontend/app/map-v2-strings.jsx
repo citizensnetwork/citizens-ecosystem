@@ -230,6 +230,8 @@
         where: 'Place',
         cancelledEvent: 'This event has been cancelled.',
         cancelledPlace: 'This place is not listed on the map right now.',
+        demoPlace: 'Demo listing, not a real organisation. It shows how the app works.',
+        demoEvent: 'Demo event, not really happening. It shows how the app works.',
         latestBroadcast: 'Latest broadcast',
         counts: (connected, considering) => connected + ' connected · ' + considering + ' considering',
         accountsHide: 'Hide social accounts',
@@ -524,6 +526,11 @@
       pillsLabel: 'Show on the map',
       search: 'Search events, places, people…',
       clearSearch: 'Clear search',
+      // search that finds nothing says so (QA review, 2026-12-22), and points to listing what was looked for
+      searchNone: (q) => 'Nothing matches \u201c' + q + '\u201d yet.',
+      searchNoneHint: 'Offer this yourself? List your service here.',
+      searchList: 'List a service',
+      searchOffers: 'See who offers it',
       // the round Search button where the account button was (founder, 2026-11-17); on a phone it opens the bar
       searchButton: 'Search',
       closeSearch: 'Close search',
@@ -578,6 +585,18 @@
         coffee: 'Coffee', church: 'Church', worship: 'Worship', pray: 'Pray', gather: 'Gather', market: 'Market', social: 'Social',
         bond: 'Bond', run: 'Run', learn: 'Learn', serve: 'Serve', heal: 'Heal', create: 'Create', shop: 'Shop', ideas: 'Projects',
       },
+      // The app hero (founder, 2026-12-21): one tab per app of the Citizens Economy. Connect is the map itself.
+      apps: {
+        label: 'Citizens apps',
+        connect: { name: 'Connect' },
+        wear: {
+          name: 'Wear',
+          empty: 'Nothing nearby for Wear yet.',
+          endTitle: 'Citizens Wear',
+          endLine: 'Shop, save and follow faith-rooted brands.',
+          endButton: 'Open Wear',
+        },
+      },
       lower: 'Show more map',
       raise: 'Raise panel',
       under: 'Under 100 m away',
@@ -626,6 +645,8 @@
         lower: 'Lower panel',
         emptyTile: (word) => 'Nothing for ' + word + ' nearby.',
         emptyRow: 'Nothing in this row yet.',
+        // while words are typed in the search, the panel shows one list of what matches, each listing once
+        results: (q) => 'Results for \u201c' + q + '\u201d',
         matches: (n, kind) => n + ' ' + kind,
         kind: { event: 'events', place: 'places', contributor: 'contributors', idea: 'ideas' },
         dock: 'Connect',

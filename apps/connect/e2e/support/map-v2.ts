@@ -423,3 +423,13 @@ export async function stillBox(page: Page, locator: Locator, { samples = 4, gapM
     .toBeLessThan(0.5);
   return (await locator.boundingBox())!;
 }
+
+/**
+ * The map's side arrows are hidden behind one switch (founder, 2026-12-22: the nav's double tap and sideways swipe
+ * replace them; ConnectExplore.edgeArrowsOn). The specs of the arrows themselves turn the switch on before the page loads.
+ */
+export async function showEdgeArrows(page: Page) {
+  await page.addInitScript(() => {
+    (window as Window & { CC_EDGE_ARROWS?: boolean }).CC_EDGE_ARROWS = true;
+  });
+}

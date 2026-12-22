@@ -17,7 +17,10 @@ type Api = {
     isPast: (e: { date?: string }) => boolean,
   ) => { upcoming: { id: string }[]; past: { id: string }[] };
   placeOfEvent: (ev: unknown, places: unknown) => { id: string } | null;
+  ownersOnlyPlace: (place: unknown, places: unknown) => boolean;
   whenLine: (ev: unknown) => string;
+  isDemo: (item: unknown) => boolean;
+  DEMO_OWNER_ID: string;
 };
 
 const read = (rel: string) => readFileSync(join(process.cwd(), rel), 'utf8');
@@ -112,11 +115,37 @@ describe('events and places', () => {
     expect(r.upcoming.map((e) => e.id)).toEqual(['a', 'e']);
   });
 
+  it("ownersOnlyPlace is true only when the place is the one place its owner has (QA review, 2026-12-22)", () => {
+    const pl = { id: 'p1', organizerId: 'o1' };
+    expect(L.ownersOnlyPlace(pl, [pl, { id: 'p2', organizerId: 'o2' }])).toBe(true);
+    expect(L.ownersOnlyPlace(pl, [pl, { id: 'p3', organizerId: 'o1' }])).toBe(false);
+    expect(L.ownersOnlyPlace({ id: 'p4' }, [{ id: 'p4' }])).toBe(false);
+    expect(L.ownersOnlyPlace(null, null)).toBe(false);
+  });
+
   it('whenLine joins the day and the time range', () => {
     expect(L.whenLine({ date: '2026-10-10T10:00:00Z', time: '10:00', endTime: '12:00' })).toBe(
       'Saturday 10 October \u00b7 10:00 \u2013 12:00',
     );
     expect(L.whenLine({ date: '2026-10-10T10:00:00Z' })).toBe('Saturday 10 October');
     expect(L.whenLine({})).toBe('');
+  });
+});
+
+describe('isDemo: listings owned by Citizens Builder are demo listings', () => {
+  it('is true only for the Citizens Builder owner id', () => {
+    expect(L.DEMO_OWNER_ID).toBe('5e1f0000-b017-4de2-8c11-000000000001');
+    expect(L.isDemo({ organizerId: '5e1f0000-b017-4de2-8c11-000000000001' })).toBe(true);
+    expect(L.isDemo({ organizerId: '0c2a658f-0000-4000-8000-000000000000' })).toBe(false);
+    expect(L.isDemo({})).toBe(false);
+    expect(L.isDemo(null)).toBe(false);
+  });
+});
+
+describe('the demo note wording', () => {
+  it('says plainly that demo places and events are not real', () => {
+    const strings = read('src/frontend/app/map-v2-strings.jsx');
+    expect(strings).toContain("demoPlace: 'Demo listing, not a real organisation. It shows how the app works.'");
+    expect(strings).toContain("demoEvent: 'Demo event, not really happening. It shows how the app works.'");
   });
 });

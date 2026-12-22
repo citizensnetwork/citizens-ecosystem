@@ -91,6 +91,7 @@
     const [selType, setSelType] = useState('event');
     const [showIdeas, setShowIdeas] = useState(false);
     const [query, setQuery] = useState('');
+    const [finderAt, setFinderAt] = useState('');   // a niche the services finder is open at, '' when closed
     const [searchOpen, setSearchOpen] = useState(false);
     const [group, setGroup] = useState('');
     const [litId, setLitId] = useState(null);
@@ -144,6 +145,9 @@
     const tileRec = tile && X.tileOf ? X.tileOf(tile) : null;
     const secKey = focus && focus.kind === 'sec' ? secIds.join('|') : '';
     const focusKey = focus ? focus.kind + ':' + focus.id : '';
+    // A Where to… tile, an Explore row or an app hero tab (founder, 2026-12-21): each shows its town and keeps its own pins.
+    const townKind = !!(focus && (focus.kind === 'tile' || focus.kind === 'sec' || focus.kind === 'app'));
+    const appFocus = focus && focus.kind === 'app' ? focus.id : '';
     const focusRef = useRef(focus);
     focusRef.current = focus;
     // Camera town for the active Where-to / section focus. Captured synchronously on focusKey change
@@ -151,7 +155,7 @@
     const townHold = useRef({ key: '', town: null });
     if (townHold.current.key !== focusKey) {
       townHold.current.key = focusKey;
-      if (!focusKey || !(focus && (focus.kind === 'tile' || focus.kind === 'sec'))) {
+      if (!focusKey || !townKind) {
         townHold.current.town = null;
       } else {
         const api = mapApi.current;
@@ -169,10 +173,11 @@
     const contribFocus = focus && focus.kind === 'contrib' ? focus.id : '';
     const focusTest = useMemo(() => {
       if (contribFocus) return (m) => m.ownerId === contribFocus;
+      if (appFocus && X.appMatches) return (m) => X.appMatches(appFocus, m);
       if (tileRec && !tileRec.ideas && X.tileMatches) return (m) => X.tileMatches(tile, m);
       if (secKey) { const set = new Set(secKey.split('|')); return (m) => set.has(m.id); }
       return null;
-    }, [X, tile, tileRec, secKey, contribFocus]);
+    }, [X, tile, tileRec, secKey, contribFocus, appFocus]);
     const pinFilter = useMemo(() => {
       if (!focusTest && !group) return null;
       const near = window.MapV2Nearby;
@@ -183,7 +188,7 @@
       };
       // Town radius only while the live camera is at/above town scale — zooming out to find more
       // matches must not keep the 40 km clamp (founder, 2026-11-23).
-      const focusTown = !!(focus && (focus.kind === 'tile' || focus.kind === 'sec') && town);
+      const focusTown = !!(townKind && town);
       return (m) => {
         if (focusTest && !focusTest(m)) return false;
         if (group && !(X.groupOf && X.groupOf(m) === group)) return false;
@@ -201,7 +206,7 @@
     useEffect(() => {
       setShowIdeas(!!(tileRec && tileRec.ideas));
       if (!focusKey || !town) return;
-      if (!(focus && (focus.kind === 'tile' || focus.kind === 'sec'))) return;
+      if (!townKind) return;
       const api = mapApi.current;
       if (!api || !api.survey) return;
       skipFrame.current = true;
@@ -226,7 +231,9 @@
     }, []);
 
     const q = query.trim().toLowerCase();
-    const matches = (t) => !q || (t.title || t.name || '').toLowerCase().includes(q) || (t.organizerName || '').toLowerCase().includes(q);
+    // A search matches a listing's name, its owner's name, or where it is (a suburb typed finds what is there).
+    const matches = (t) => !q || [t.title || t.name, t.organizerName, t.location, t.address]
+      .some((v) => typeof v === 'string' && v.toLowerCase().includes(q));
     // Owner display name from the contributors already loaded. No new request. Blank when the owner isn't in that list.
     const ownerName = (id, fallback) => {
       const row = id && contributors.find((c) => c.id === id);
@@ -247,6 +254,9 @@
     decorateForV2(markers, events, newsPosts || [], now);
 
     const rowMarkers = markers.filter((m) => m.type !== 'idea');
+    const searchNone = !!q && feedsLoaded && rowMarkers.length === 0;
+    // When the words name a service ("sound hire"), the note offers the people who offer it (migration 222)
+    const searchOffers = searchNone && window.CCServicesLib ? (window.CCServicesLib.matchQuery(q)[0] || '') : '';
     const byId = new Map(rowMarkers.map((m) => [m.id, m]));
     const sources = useMemo(() => ({ events, places, contributors }), [events, places, contributors]);
     // The chosen Contributor's first pin comes to the middle (the zoom stays); with no pin on the map nothing moves.
@@ -467,7 +477,7 @@
     // Two-tap for every preview (founder, 2026-12-09): 1st centres the map icon; 2nd raises the shared
     // pull-up with details under the card (no separate Where-to duplicate card).
     chosen.current = { id: selected, type: selType };
-    const whereTo = !!(focus && focus.kind === 'tile');
+    const whereTo = !!(focus && (focus.kind === 'tile' || focus.kind === 'app'));
     const tapCard = (id, t) => {
       if (t === 'idea') { setSheet(null); setSelected(id); setSelType(t); return; }
       if (selected === id) {
@@ -480,6 +490,18 @@
       setSelected(id); setSelType(t); setLitId(id);
       // Where to…: rotating through the cards only pans (the zoom stays where the person left it); elsewhere a card zooms in.
       if (mapApi.current && mapApi.current.focusLifted) mapApi.current.focusLifted(whereTo ? undefined : CARD_ZOOM, id);
+    };
+    // A Where to… card picked inside the raised details (tapped, or scrolled to in its row) acts as a first touch
+    // (founder, 2026-12-22): the pull-up lowers to the map's own Where to… carousel on that card, the zoom stays where
+    // it is, and the map centres on the card's pin. The Where to… choice (focus) is the same one, so the carousel is
+    // already there under the details.
+    const whereFromDetails = (id, t) => {
+      if (t === 'idea' || !byId.get(id)) { tapCard(id, t); return; }
+      setPeek(null); setSheet(null);
+      chosen.current = { id, type: t };
+      setSelected(id); setSelType(t); setLitId(id);
+      // after the panel has lowered, so the pin is centred in the map the person now sees
+      requestAnimationFrame(() => { if (mapApi.current && mapApi.current.focusLifted) mapApi.current.focusLifted(undefined, id); });
     };
     // The filter chip: what is on, in its colour, and a clear button. A tile takes the colour of its group.
     const chip = (() => {
@@ -494,6 +516,10 @@
           return { label: cat.word, colour: g ? 'var(--grp-' + g + ')' : 'var(--accent)' };
         }
         return { label: (XS.panel && XS.panel[focus.id]) || focus.id, colour: 'var(--accent)' };
+      }
+      if (appFocus) {
+        const words = (XS.apps && XS.apps[appFocus]) || {};
+        return { label: words.name || appFocus, colour: 'var(--grp-business)' };
       }
       if (contribFocus) {
         const who = contributors.find((c) => c.id === contribFocus);
@@ -663,7 +689,20 @@
             type: 'button', 'data-mv2': 'home-filters-arrow', 'data-dir': 'next',
             'aria-label': (XS.panel && XS.panel.scrollRight) || '',
             onClick: () => nudgeFilters(1),
-          }, React.createElement(Icon, { name: 'ChevronRight', size: 16 })) : null)),
+          }, React.createElement(Icon, { name: 'ChevronRight', size: 16 })) : null),
+        // A search that finds nothing says so, with a way out and a pointer to listing it (QA review, 2026-12-22).
+        searchNone && React.createElement('div', { 'data-mv2': 'search-none', role: 'status', 'aria-live': 'polite' },
+          React.createElement('p', null, XS.searchNone(query.trim())),
+          React.createElement('p', null, XS.searchNoneHint),
+          React.createElement('div', { 'data-mv2': 'search-none-acts' },
+            React.createElement('button', { type: 'button', 'data-mv2': 'search-none-act', onClick: () => setQuery('') }, XS.clearSearch),
+            searchOffers ? React.createElement('button', { type: 'button', 'data-mv2': 'search-none-act', 'data-primary': '', onClick: () => setFinderAt(searchOffers) }, XS.searchOffers) : null,
+            // List a service: "Offer services" lives in Me (migration 222); a guest signs in first
+            React.createElement('button', { type: 'button', 'data-mv2': 'search-none-act', 'data-primary': searchOffers ? undefined : '', onClick: () => app.go('profile') }, XS.searchList)))),
+      finderAt && window.CCServices && React.createElement(window.CCServices.Finder, {
+        start: finderAt, onClose: () => setFinderAt(''),
+        near: (() => { const v = mapApi.current && mapApi.current.view ? mapApi.current.view() : null; return v ? (v.user || v.centre) : null; })(),
+      }),
 
       // zoom-gate hint + the MapTiler logo, kept above the Explore row (MapTiler's Free plan needs the logo bottom-left)
       React.createElement('div', { 'data-mv2': 'home-corner' },
@@ -688,7 +727,7 @@
       !clean && !under && React.createElement(X.Explore, {
         hidden: !!sheet,
         markers: rowMarkers, ideas: ideaMarkers, sources, apiRef: mapApi, selectedId: selected, reveal, loaded: feedsLoaded,
-        focus, filtered: !!group || !!q,
+        focus, filtered: !!group || !!q, query: query.trim(),
         peek: !!peek, level: searchOpen || peek ? 1 : 0, onLevelReset: stepLevels, onMode: setExploreMode, restSignal, stripSignal,
         onFocus: (next) => { setFocus(next); setLitId(null); },
         onSectionIds: setSecIds,
@@ -727,6 +766,7 @@
             distWords: (XS.peek && XS.peek.dist) || { under: '< 100 m', metres: (n) => n + ' m', km: (n) => n + ' km' },
             onFocus: (next) => { setFocus(next); setLitId(null); },
             onOpen: tapCard,
+            onWhere: whereFromDetails,
             onSeeAll: () => app.go('explore'),
           },
         }),

@@ -660,6 +660,8 @@
         P.applyMatch(mk.getElement(), mk._ccKeep);
         P.applySelected(mk.getElement(), selected);
         P.applyLit(mk.getElement(), litId === m.id, !!(litId && litId !== m.id));
+        // the chosen, the lit and the filter's own pins are never under a faded one (founder, 2026-12-22)
+        if (P.applyLayer) P.applyLayer(mk.getElement(), P.layerOf(selected, litId === m.id, mk._ccKeep && !dim));
       }
 
       // ── individual pins — show them all ──

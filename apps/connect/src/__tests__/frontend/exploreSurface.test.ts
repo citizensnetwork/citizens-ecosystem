@@ -21,9 +21,12 @@ type Api = {
   ideasFrom: (app: unknown) => Item[];
   matchesQuery: (i: Item, q: string) => boolean;
   swipeOf: (a: Pt3 | null, b: Pt3 | null, distance?: number) => string;
+  edgeArrowsOn: () => boolean;
+  navNext: (current: string, dir: string) => string;
 };
 type Pt3 = { x: number; y: number; t: number };
 let X: Api;
+let W: Record<string, unknown>;
 const T = { dateLine: (iso: string) => "D(" + iso.slice(0, 10) + ")" };
 const L = {
   haversineKm: (a: { lat: number; lng: number }, b: { lat: number; lng: number }) => Math.hypot(a.lat - b.lat, a.lng - b.lng) * 111,
@@ -33,7 +36,8 @@ beforeAll(() => {
   const DATA = {
     getItemCategory: (i: Item) => ({ "worship-prayer": { name: "Worship & Prayer" }, "hospitality-cafes": { name: "Hospitality & Cafés" } } as Record<string, { name: string }>)[String(i.category)] || null,
   };
-  X = loadFrontend("connect-explore.jsx", { DATA }).ConnectExplore as Api;
+  W = loadFrontend("connect-explore.jsx", { DATA });
+  X = W.ConnectExplore as Api;
 });
 
 const ev = (over: Partial<Item> = {}): Item => ({ id: "e1", type: "event", title: "Prayer walk", category: "worship-prayer", location: "1 Main Road, Lynnwood, Pretoria", startsAt: "2026-11-28T07:30:00Z", host: "A host", connectCount: 0, ...over });
@@ -144,5 +148,22 @@ describe("swipes between the map, Explore and Me (founder, 2026-11-26)", () => {
   it("a mostly vertical move (a scroll) is never a swipe", () => {
     expect(X.swipeOf(at(300, 400, 0), at(220, 300, 100), 52)).toBe("");
     expect(X.swipeOf(null, at(0, 0, 0), 52)).toBe("");
+  });
+});
+
+describe("the nav as a second way round the screens (founder, 2026-12-22)", () => {
+  it("hides the map's side arrows unless the one switch is on", () => {
+    expect(X.edgeArrowsOn()).toBe(false);
+    W.CC_EDGE_ARROWS = true;
+    expect(X.edgeArrowsOn()).toBe(true);
+    delete W.CC_EDGE_ARROWS;
+  });
+  it("a swipe left turns to the screen on the right, round a ring of Me, the map and Explore", () => {
+    expect(X.navNext("map", "left")).toBe("explore");
+    expect(X.navNext("map", "right")).toBe("me");
+    expect(X.navNext("explore", "left")).toBe("me");
+    expect(X.navNext("me", "right")).toBe("explore");
+    expect(X.navNext("do", "left")).toBe("");
+    expect(X.navNext("map", "")).toBe("");
   });
 });

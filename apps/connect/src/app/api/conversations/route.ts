@@ -221,14 +221,23 @@ export async function POST(request: NextRequest) {
 
     const hasInteracted = (rsvpResult.count ?? 0) > 0 || followsMeResult.data === true;
 
-    if (!hasInteracted) {
-      return NextResponse.json(
-        { error: "You can only message citizens who have interacted with your events or places" },
-        { status: 403 },
-      );
+    if (hasInteracted) {
+      convStatus = "pending";
+    } else {
+      // A citizen who offers a service (migration 222, "Offer services" in Me) has asked to be contacted about it, so an
+      // organiser may write to them first. Only a LIVE service counts: RLS hides paused ones and those waiting for review.
+      const { count: offered } = await supabase
+        .from("offered_services")
+        .select("id", { count: "exact", head: true })
+        .eq("provider_id", recipient_id)
+        .eq("status", "live");
+      if ((offered ?? 0) < 1) {
+        return NextResponse.json(
+          { error: "You can only message citizens who have interacted with your events or places" },
+          { status: 403 },
+        );
+      }
     }
-
-    convStatus = "pending";
   }
 
   // Create the conversation with the determined status

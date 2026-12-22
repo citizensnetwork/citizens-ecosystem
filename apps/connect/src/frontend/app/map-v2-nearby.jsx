@@ -13,7 +13,7 @@
 //  measured from the person's own location (the Explore rows). 50 km by default; Settings > Map can change it.
 //  A row measured from the middle of the map (before we know where the person is) is not limited by it.
 //
-//  Pure helpers (metersBetween, rank, distanceText, readRadiusKm, setRadiusKm) are unit-tested in
+//  Pure helpers (metersBetween, rank, nearbyPeople, distanceText, readRadiusKm, setRadiusKm) are unit-tested in
 //  src/__tests__/frontend/mapV2Nearby.test.ts.
 //  The rows live inside the sheet's scroller, which already carries the touch rule for everything in it
 //  (assets/map-v2.css, --mv2-ta). Text: MapV2Strings.sheet.nearby.
@@ -61,6 +61,29 @@
       || String(a.marker.title || '').localeCompare(String(b.marker.title || ''))
       || String(a.marker.id).localeCompare(String(b.marker.id)));
     return out.slice(0, max);
+  }
+
+  /**
+   * Contributors nearby (Me > Friends, founder 2026-12-22): the people within `km` of where the person is, nearest first,
+   * then name, then id, at most `max`. Same rule as the Explore rows: the radius applies only when it is measured from the
+   * person's own location. With no `origin` nothing is measured, so the list keeps its own order and only `max` applies.
+   * Once a location is known, someone with no pin (online, no fixed address) cannot be called near, so they are left out.
+   * Never ordered by followers or activity (VISION: the small are honoured).
+   */
+  function nearbyPeople(origin, people, km, max) {
+    const cap = isNum(max) && max > 0 ? Math.floor(max) : MAX_ROWS;
+    const list = (Array.isArray(people) ? people : []).filter(Boolean);
+    if (!origin || !isNum(origin.lat) || !isNum(origin.lng)) return list.slice(0, cap);
+    const limit = (isNum(km) && km > 0 ? km : RADIUS_KM) * 1000;
+    return list
+      .filter((p) => isNum(p.lat) && isNum(p.lng))
+      .map((p) => ({ p, meters: metersBetween(origin, p) }))
+      .filter((r) => r.meters <= limit)
+      .sort((a, b) => a.meters - b.meters
+        || String(a.p.name || '').localeCompare(String(b.p.name || ''))
+        || String(a.p.id).localeCompare(String(b.p.id)))
+      .slice(0, cap)
+      .map((r) => r.p);
   }
 
   /** "Under 100 m", "350 m", "1.2 km", "12 km": rounded so it never claims more precision than a pin has. */
@@ -138,6 +161,6 @@
 
   window.MapV2Nearby = {
     MAX_ROWS, MAX_METERS, RADIUS_KM, RADIUS_CHOICES, RADIUS_KEY,
-    metersBetween, rank, distanceText, readRadiusKm, setRadiusKm, useRadiusKm, List,
+    metersBetween, rank, nearbyPeople, distanceText, readRadiusKm, setRadiusKm, useRadiusKm, List,
   };
 })();

@@ -432,6 +432,26 @@
     const scroller = useRef(null);
     const sentinel = useRef(null);
     const resultsHead = useRef(null);
+    // Focus is never left under the stuck search bar or the nav (WCAG 2.4.11): a card focused there is scrolled clear.
+    // The browser's own focus scroll leaves a card that is half under the bar where it is, so this does it. Not for a
+    // finger or a mouse, though: they focus a card just before its click, and moving it then would pull it from the tap.
+    const pressedAt = useRef(-Infinity);
+    const revealFocus = (e) => {
+      const t = e.target;
+      if (window.performance.now() - pressedAt.current < 600 || !t || !t.closest || !t.closest("[data-mv2='xs-wrap'][data-content]")) return;
+      const clear = () => { if (document.activeElement === t) revealClear(scroller.current, t); };
+      clear();
+      window.requestAnimationFrame(clear);
+    };
+    // The bar grows when it sticks (its top padding clears the crown), which can happen just after the focus moved (the
+    // list was scrolled at once before focus): look again then, for a card that keyboard focus put in the list.
+    useEffect(() => {
+      const t = document.activeElement;
+      const sc = scroller.current;
+      if (!sc || !t || !t.closest || !t.closest("[data-mv2='xs-wrap'][data-content]") || !sc.contains(t)) return;
+      if (window.performance.now() - pressedAt.current < 600) return;
+      revealClear(sc, t);
+    }, [stuck]);   // eslint-disable-line react-hooks/exhaustive-deps
 
     const area = chrome.useArea ? chrome.useArea() : '';
     const wideScreen = chrome.useWide ? chrome.useWide() : false;
@@ -538,7 +558,9 @@
           h('span', { 'data-mv2': 'xs-copy' }, h('span', { 'data-mv2': 'xs-title' }, t.word), h('span', { 'data-mv2': 'xs-meta' }, W.things(n))),
           h('span', { 'data-mv2': 'xs-chev' }, I('ChevronRight', 16))))) : null),
         h(Section, { title: W.comingUp, onAll: () => chooseScope('upcoming') }, rows(later, open, T)),
-        h(Section, { title: W.near, onAll: () => chooseScope('near') }, rows(near, open, T)));
+        h(Section, { title: W.near, onAll: () => chooseScope('near') }, rows(near, open, T)),
+        // Planning an event? (founder, 2026-12-22): the people on Connect who offer services for events (migration 222)
+        window.CCServices ? h(window.CCServices.PlanningCard, { near: origin }) : null);
     };
     // ── Things to do ──
     const thingsView = () => {
@@ -610,6 +632,8 @@
             h('button', { type: 'button', 'data-mv2': 'xs-act', onClick: clearAll }, W.clearSearch),
             city && !wide ? h('button', { type: 'button', 'data-mv2': 'xs-act', onClick: () => setWide(true) }, W.widen) : null,
             h('button', { type: 'button', 'data-mv2': 'xs-act', onClick: () => app.go('apply') }, W.addListing))),
+        // words that name a service ("sound hire") point to the people who offer it (migration 222)
+        q && window.CCServices ? h(window.CCServices.SearchHint, { query: q, near: origin }) : null,
         h(SiblingBridges, { query: q }),
         online.length ? h(Section, { title: W.online, cc: 'explore-online' }, rows(sortItems(online, sort, ctx), open, T)) : null);
     };
@@ -627,7 +651,10 @@
     }, SWIPE_IGNORE);
     return h('div', Object.assign({ ref: rootRef, 'data-screen': 'explore', 'data-mv2': 'xs', 'data-wide': wideScreen ? '' : undefined }, swipes),
       h('div', { 'data-mv2': 'xs-veil', 'aria-hidden': 'true' }),
-      h('div', { 'data-mv2': 'xs-scroll', ref: scroller },
+      h('div', {
+        'data-mv2': 'xs-scroll', ref: scroller, onFocus: revealFocus,
+        onPointerDownCapture: () => { pressedAt.current = window.performance.now(); },
+      },
         h('div', { 'data-mv2': 'xs-wrap' },
           h('header', { 'data-mv2': 'xs-intro' },
             h('h1', null, W.title, h('span', { 'aria-hidden': 'true' }, '.')),
@@ -747,6 +774,37 @@
   // Sideways rows, fields and dialogs keep their own sideways drags.
   const SWIPE_IGNORE = "[data-mv2='xs-pills'], [data-mv2='xs-views'], input, textarea, select, dialog, [data-hscroll], .photo-carousel, [data-mv2='hrow']";
 
+  /** Scroll Explore's list so `el` sits clear of the stuck search bar above and the floating nav below. */
+  function revealClear(scroll, el) {
+    if (!scroll || !el || !el.getBoundingClientRect) return;
+    const box = scroll.getBoundingClientRect();
+    const bar = scroll.querySelector("[data-mv2='xs-controls']");
+    const nav = document.querySelector('.cn-phone-dock');
+    const navBox = nav ? nav.getBoundingClientRect() : null;
+    const gap = 8;
+    const top = (bar ? Math.max(box.top, bar.getBoundingClientRect().bottom) : box.top) + gap;
+    const bottom = (navBox && navBox.height > 0 ? Math.min(box.bottom, navBox.top) : box.bottom) - gap;
+    const r = el.getBoundingClientRect();
+    if (r.top < top) scroll.scrollTop -= top - r.top;
+    else if (r.bottom > bottom) scroll.scrollTop += Math.min(r.bottom - bottom, r.top - top);
+  }
+
+  // ── the nav as a second way round the screens (founder, 2026-12-22) ─────────────────────
+  //  The map's side arrows are hidden: Explore is a second tap of Explore in the nav (the first raises the map's pull-up,
+  //  with no time limit between the two), and a sideways swipe on the nav (or just above it) turns to the screen beside:
+  //  Me, the map and Explore, round in a ring. The arrows' code stays: one
+  //  switch, window.CC_EDGE_ARROWS = true, brings them back (the specs of the arrows themselves set it).
+  const edgeArrowsOn = () => window.CC_EDGE_ARROWS === true;
+  const NAV_RING = ['me', 'map', 'explore'];
+  /** The nav item a swipe turns to: a swipe left brings the screen on the right in (the map's Explore side). */
+  function navNext(current, dir) {
+    const at = NAV_RING.indexOf(current);
+    if (at === -1 || (dir !== 'left' && dir !== 'right')) return '';
+    return NAV_RING[(at + (dir === 'left' ? 1 : NAV_RING.length - 1)) % NAV_RING.length];
+  }
+  /** 'left', 'right' or '' for a press-and-release, at the screens' own swipe distance. */
+  const swipeDir = (start, end) => swipeOf(start, end, swipePx());
+
   // ── an edge of the map: a pill that pulls the screen on that side in ─────────────────────
   //  side 'right' pulls Explore in with a swipe left; side 'left' pulls Me in with a swipe right. A tap, Enter or Space
   //  opens it too; a drag the other way does nothing.
@@ -828,6 +886,6 @@
   }
 
   window.ConnectExplore = {
-    Page, EdgeHandle, MapSnapshot, swipeOf, swipeHandlers, slideAway, SWIPE_IGNORE, matchesQuery, areaOf, kindLabel, metaLine, factsOf, actionsOf, fairTurn, upcoming, sortItems, pillMatches, ideasFrom,
+    Page, EdgeHandle, edgeArrowsOn, navNext, swipeDir, MapSnapshot, swipeOf, swipeHandlers, slideAway, SWIPE_IGNORE, matchesQuery, areaOf, kindLabel, metaLine, factsOf, actionsOf, fairTurn, upcoming, sortItems, pillMatches, ideasFrom,
   };
 })();

@@ -87,8 +87,12 @@
   --fw-regular: 400;
   --fw-semibold: 600;
   /* z-index: the app's real stacking (bottom nav 50, the Impact Idea preview 120, modals 200, toasts 400) */
+  --z-under: -1;             /* a layer under its own box's content: the fade bar's band under the nav's buttons */
   --z-sticky: 1;             /* local lift: a sticky bar paints above the content in its own block */
   --z-pin: 10;
+  --z-pin-kept: 3;           /* where pins overlap: a pin the filter keeps sits over the faded ones (founder, 2026-12-22) */
+  --z-pin-lit: 4;            /* ...the lit pin (a Where to… card's) over those */
+  --z-pin-chosen: 5;         /* ...and the chosen pin over everything */
   --z-controls: 20;
   --z-sheet: 120;
   --z-viewer: 300;
@@ -193,7 +197,8 @@
   --explore-body-min: 160px;                /* the least the panel holds, so the category list always has room */
   --ctrl-btn: 36px;                         /* the map's own zoom and locate buttons */
   --crown: 52px;                            /* the home button: a glass circle on a 1px gold ring */
-  --xp-strip: 152px;                        /* handle + Where Christians… lead + tiles (founder, 2026-11-22) */
+  --xp-strip: 164px;                        /* handle + the app tabs + tiles (founder, 2026-11-22; app tabs 2026-12-22) */
+  --xp-apps-h: 36px;                        /* the app hero's tab row at the head of the strip (it took the 24 px lead's place) */
   --safe-bottom: env(safe-area-inset-bottom, 0px); /* the home-indicator inset; one name so a test can stand in for a notched phone */
   --edge-hair: 2px;                         /* the hairline of air between a foot card and the screen edge (never clipped, never flush) */
   --xcard-ico: 24px;                        /* a preview card's top row: the category glyph and the Details button share this box */
@@ -230,8 +235,8 @@
   --cp-photo: 112px;                        /* a gallery photo */
   --xl-media: 56px;                         /* the picture or glyph at the left of an Events / Places / Contributors list row */
   --xp-arrow-h: 20px;                       /* a phone's pull-up arrow row under the Where to… tiles */
-  /* a phone's lowered Where to… strip: handle band + title + tiles + the arrow row (the safe-area inset is added where it is used) */
-  --xp-strip-phone: calc(var(--space-2) + var(--space-1) + var(--space-1) + var(--lh-3) + var(--space-1) + var(--space-1) + var(--xp-tile-size-phone) + var(--xp-arrow-h));
+  /* a phone's lowered Where to… strip: handle band + the app tabs + tiles + the arrow row (the safe-area inset is added where it is used) */
+  --xp-strip-phone: calc(var(--space-2) + var(--space-1) + var(--space-1) + var(--xp-apps-h) + var(--space-1) + var(--space-1) + var(--xp-tile-size-phone) + var(--xp-arrow-h));
   --xp-dock-h: 64px;                        /* the sticky nav the crown becomes */
   /* lowered strip hugs the cards (handle + square); foot dock sits outside the peek, not as empty band under cards */
   --pp-card-w: 168px;                       /* unified square preview width */
@@ -294,7 +299,12 @@
   --xs-edge-top: 28%;                       /* arrows sit slightly above mid so they clear map chrome */
   --xs-edge-blur: 14px;                     /* cream/charcoal frosted blur over the map */
   --xs-edge-arrow-inset: 0px;               /* arrows flush to the screen edge */
-  --phone-fade-blur: 18px;                  /* bottom cream/charcoal fade under the nav pill */
+  /* One veil (founder, 2026-12-22): the open panel's blur and tint, also at the screen's foot under the nav and behind
+     the Where to… row and every row after it. Lighter than the first fade bar (96% at its foot). */
+  --veil-tint: 56%;                         /* this much of --theme-base (cream, or charcoal in the dark look) */
+  --phone-fade-blur: var(--map-feather-blur); /* the fade bar (the nav) and the foot under it: the panel's own blur */
+  --fade-bar-solid: var(--veil-tint);       /* the fade bar's foot; it is clear at its top edge, where it meets the map */
+  --fade-bar-mask: 50%;                     /* the band is fully drawn up to here from the foot, then feathers out */
   --xs-swipe: 52px;                         /* the swipe that pulls Explore in */
   --xs-dot: 8px;                            /* the ring before a kind label */
   --xs-preview-w: 520px;                    /* the preview on a wide screen */
@@ -402,6 +412,15 @@
   outline: var(--focus-w) solid var(--focus-ring);
   outline-offset: var(--focus-offset);
   border-radius: var(--radius-md);
+}
+.maplibregl-marker[data-layer='kept'] {
+  z-index: var(--z-pin-kept);
+}
+.maplibregl-marker[data-layer='lit'] {
+  z-index: var(--z-pin-lit);
+}
+.maplibregl-marker[data-layer='chosen'] {
+  z-index: var(--z-pin-chosen);
 }
 .mv2-pin {
   position: relative;
@@ -2870,6 +2889,56 @@ button[data-mv2='quiet-main'] {
     animation: none;
   }
 }
+/* the map search found nothing (QA review, 2026-12-22): say so under the bar, with Clear and List a service */
+[data-mv2='search-none'] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0 var(--space-3);
+  align-self: flex-start;
+  max-width: var(--sheet-panel-w);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  backdrop-filter: blur(var(--glass-blur));
+  box-shadow: var(--elev-1);
+  color: var(--text-1);
+  font-size: var(--fs-2);
+  line-height: var(--lh-1);
+  pointer-events: auto;
+}
+[data-mv2='search-none'] p {
+  margin: 0;
+}
+[data-mv2='search-none'] p + p {
+  color: var(--text-2);
+  font-size: var(--fs-1);
+}
+[data-mv2='search-none-acts'] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+[data-mv2='search-none-act'] {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--ctrl-btn);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--float-line);
+  border-radius: var(--radius-full);
+  background: var(--float-solid);
+  color: var(--text-1);
+  font-size: var(--fs-2);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+}
+[data-mv2='search-none-act'][data-primary] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
 [data-mv2='zoom-hint'] {
   display: flex;
   align-items: center;
@@ -3801,24 +3870,23 @@ button[data-mv2='quiet-main'] {
   transform: translateY(calc(100% - var(--xp-vis)));
   transition: transform var(--dur-slow) var(--ease-enter), visibility 0s;
 }
-/* Feather: map softens under the grip + content; children stay crisp above. */
+/* The veil: the map softens under the panel, one blur and tint from its top edge down, so the Where to… row and every
+   row after it sit on the same glass (founder, 2026-12-22; it used to start clear and thicken toward the foot).
+   Children stay crisp above. */
 [data-mv2='explore']::before {
   content: '';
   position: absolute;
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background: linear-gradient(
-    180deg,
-    transparent 0%,
-    color-mix(in srgb, var(--theme-base) 12%, transparent) 18%,
-    color-mix(in srgb, var(--theme-base) 42%, transparent) 48%,
-    color-mix(in srgb, var(--theme-base) 72%, transparent) 100%
-  );
+  background: color-mix(in srgb, var(--theme-base) var(--veil-tint), transparent);
   -webkit-backdrop-filter: blur(var(--map-feather-blur));
   backdrop-filter: blur(var(--map-feather-blur));
-  -webkit-mask-image: linear-gradient(180deg, transparent 0%, black 16%, black 100%);
-  mask-image: linear-gradient(180deg, transparent 0%, black 16%, black 100%);
+}
+/* A wide screen's panel floats over the map: its top edge feathers in, as before */
+[data-mv2='home']:not([data-narrow]) [data-mv2='explore']::before {
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, black var(--space-6), black 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, black var(--space-6), black 100%);
 }
 [data-mv2='explore'] > * {
   position: relative;
@@ -3926,6 +3994,110 @@ button[data-mv2='quiet-main'] {
   font-weight: var(--fw-semibold);
   letter-spacing: -0.01em;
   color: var(--text-1);
+}
+/* The app hero (founder, 2026-12-21): one tab per Citizens app at the head of the strip and of an app's focus. The same
+   frosted plates as the Where to… tabs, one row high (--xp-apps-h), so the strip grew by the difference from the old lead.
+   The row does not scroll (it would clip each tab's --hit): two tabs fit; a later stage with more apps must revisit it. */
+[data-mv2='app-tabs'] {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--xp-apps-h);
+  padding: 0 var(--space-5);
+}
+[data-mv2='xfocus'] [data-mv2='app-tabs'] {
+  margin-bottom: var(--space-2);
+}
+[data-mv2='app-tab'] {
+  position: relative;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--xp-apps-h);
+  padding: 0 var(--space-3) 0 var(--space-2);
+  border: 1px solid var(--xp-tile-line);
+  border-radius: var(--radius-full);
+  background: var(--xp-tile);
+  color: var(--text-1);
+  font-family: var(--font-body);
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  font-weight: var(--fw-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+}
+/* a thumb gets the full --hit, though the plate is one row high */
+[data-mv2='app-tab']::before {
+  content: '';
+  position: absolute;
+  inset: calc((var(--hit) - var(--xp-apps-h)) / -2) 0;
+}
+[data-mv2='app-tab'] svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  color: var(--accent-ink);
+}
+[data-mv2='app-tab'][aria-selected='true'] {
+  background: var(--xp-tile-on);
+  color: var(--xp-tile-ink);
+  border-color: var(--text-1);
+}
+[data-mv2='app-tab']:focus-visible,
+[data-mv2='app-end']:focus-visible {
+  outline: var(--focus-w) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+/* An app's last card: as big as a preview card, in the accent, and the way into the full app. */
+[data-mv2='app-end'] {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: var(--pp-square);
+  height: var(--pp-square);
+  padding: var(--space-3);
+  box-sizing: border-box;
+  border-radius: var(--radius-card);
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-family: var(--font-body);
+  text-decoration: none;
+  scroll-snap-align: start;
+}
+[data-mv2='app-end'] strong {
+  font-size: var(--fs-3);
+  line-height: var(--lh-3);
+  font-weight: var(--fw-semibold);
+}
+[data-mv2='app-end'] span {
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+}
+[data-mv2='app-end'] [data-mv2='app-end-go'] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: var(--hit);
+  border-radius: var(--radius-full);
+  background: var(--surface-0);
+  color: var(--text-1);
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  font-weight: var(--fw-semibold);
+}
+[data-mv2='app-end-go'] svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+}
+/* nothing of the app's nearby yet: the words, then the way into the app all the same */
+[data-mv2='app-empty'] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 0 var(--space-5);
 }
 [data-mv2='explore-scroll'] {
   flex: 1 1 auto;
@@ -4523,6 +4695,10 @@ button[data-mv2='quiet-main'] {
   height: auto;
 }
 /* The sticky nav the crown gives way to while Explore is open: a plain swap, no morph (founder, 2026-11-17). */
+/* the nav's swipe zone exists on a phone only (the fade bar, below) */
+[data-mv2='nav-swipe'] {
+  display: none;
+}
 [data-mv2='explore-dock'] {
   position: absolute;
   left: 50%;
@@ -4574,6 +4750,52 @@ button[data-mv2='quiet-main'] {
   [data-mv2='explore-dock'][data-ride] {
     touch-action: none;
   }
+  /* The fade bar (founder, 2026-12-21: option A's nav). On a phone the nav is a full-width band of --theme-base glass
+     (cream, or charcoal in the dark look) that fades up into the map, in place of the floating pill. It keeps the pill's
+     height and rides exactly where the pill rode (the transforms above), so only its look changed. */
+  [data-mv2='explore-dock'] {
+    width: 100%;
+    padding: 0 var(--space-5);
+    justify-content: space-between;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+    /* the band spans the screen, but only the nav's own buttons and menu take a tap: the rest of the band lets taps
+       through to whatever it fades over (the map, or the last card of a list scrolled to its end) */
+    pointer-events: none;
+  }
+  [data-mv2='explore-dock'] > * {
+    pointer-events: auto;
+  }
+  /* A sideways swipe on the nav, or just above it, turns to the screen beside (founder, 2026-12-22): the browser keeps
+     up-and-down pans, the nav takes sideways ones (the riding nav takes every stroke, below). This zone, under the
+     buttons, catches a swipe that starts between them or a little over the bar's top edge; a tap on it does nothing. */
+  [data-mv2='explore-dock'] {
+    touch-action: pan-y;
+  }
+  [data-mv2='explore-dock'] > [data-mv2='nav-swipe'] {
+    display: block;
+    position: absolute;
+    inset: calc(var(--space-2) * -1) 0 0;
+    z-index: var(--z-under);
+  }
+  /* The band itself is a layer under the buttons: its mask must never reach the nav's own children (the Do menu opens
+     above the bar, and a mask on the bar would hide it and let the map take its taps). */
+  [data-mv2='explore-dock']::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: var(--z-under);
+    pointer-events: none;
+    background: color-mix(in srgb, var(--theme-base) var(--fade-bar-solid), transparent);
+    -webkit-backdrop-filter: blur(var(--phone-fade-blur));
+    backdrop-filter: blur(var(--phone-fade-blur));
+    -webkit-mask-image: linear-gradient(to top, black var(--fade-bar-mask), transparent 100%);
+    mask-image: linear-gradient(to top, black var(--fade-bar-mask), transparent 100%);
+  }
   /* Phone pull-up: from mid nav-pill down. clip-path so blur stays circular (no square wash). */
   [data-mv2='phone-pull'] {
     position: absolute;
@@ -4585,16 +4807,31 @@ button[data-mv2='quiet-main'] {
     pointer-events: auto;
     touch-action: none;
     cursor: ns-resize;
-    background: radial-gradient(
-      ellipse 72% 110% at 50% 100%,
-      color-mix(in srgb, var(--theme-base) 58%, transparent) 0%,
-      color-mix(in srgb, var(--theme-base) 28%, transparent) 42%,
-      transparent 78%
-    );
-    -webkit-backdrop-filter: blur(var(--phone-fade-blur));
-    backdrop-filter: blur(var(--phone-fade-blur));
-    -webkit-clip-path: ellipse(78% 100% at 50% 100%);
-    clip-path: ellipse(78% 100% at 50% 100%);
+    /* only a place to pull: the fade under it is the nav's own band, carried to the screen's edge (founder, 2026-12-22:
+       a second layer here drew a flat block under the nav that broke the fade) */
+    background: transparent;
+  }
+  /* One veil from the nav down (founder, 2026-12-22): one band that fades in a little above the nav and runs, as one
+     layer, to the screen's edge. At rest it reaches past the gold arrow to the foot; off the map (the shell's nav) it
+     reaches the foot too. With the Where to… row up, the nav rides just above the panel: its band reaches down over that
+     gap, so the nav's glass runs straight into the panel's. With the panel open the nav sits on the panel's own veil, so
+     its band steps aside rather than doubling it. */
+  [data-mv2='explore-dock']::before {
+    top: calc(var(--space-6) * -1);
+  }
+  [data-mv2='explore-dock']:not([data-ride])::before {
+    bottom: calc((var(--safe-bottom) + var(--space-1)) * -1);
+  }
+  [data-mv2='explore-dock'][data-ride][data-rest]::before {
+    bottom: calc((var(--safe-bottom) + var(--space-1) + var(--nudge-room) + var(--space-4)) * -1);
+  }
+  [data-mv2='home']:has([data-mv2='explore-host'][data-mode='strip']) [data-mv2='explore-dock'][data-ride]::before {
+    bottom: calc((var(--space-1) + var(--nudge-room)) * -1);
+    -webkit-mask-image: linear-gradient(to top, black calc(var(--fade-bar-mask) + var(--space-2)), transparent 100%);
+    mask-image: linear-gradient(to top, black calc(var(--fade-bar-mask) + var(--space-2)), transparent 100%);
+  }
+  [data-mv2='home']:has([data-mv2='explore'][data-open]) [data-mv2='explore-dock']::before {
+    display: none;
   }
   /* Gold nudge: at rest it sits under the nav; with the Where-to tiles up it moves to the foot, under the tiles, and
      tugs every now and then. It is the panel's only arrow (the handle bar and the arrow above the title are gone). */
@@ -4788,6 +5025,18 @@ button[data-mv2='quiet-main'] {
 /* a category row is drawn once it nears the panel's visible part; this holds its exact height until then */
 [data-mv2='xrow-hold'] {
   height: calc(var(--pp-square) + var(--space-1) + var(--space-3));
+  display: flex;
+  gap: var(--space-2);
+  overflow: hidden;
+}
+/* the outlines of the cards a held row will draw, quiet, so its heading never sits over an empty block */
+[data-mv2='xrow-ghost'] {
+  flex: 0 0 auto;
+  width: var(--pp-square);
+  height: var(--pp-square);
+  border: 1px dashed var(--theme-line);
+  border-radius: var(--radius-card);
+  opacity: 0.55;
 }
 /* Where to… while the feeds arrive: the tiles' own boxes, quiet, so the strip keeps its height and nothing flashes in */
 [data-mv2='explore-tile'][data-skeleton] {
@@ -7023,9 +7272,10 @@ main[data-mv2='xs-wrap'] {
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
-  background: var(--glass-bg);
-  -webkit-backdrop-filter: blur(var(--glass-blur));
-  backdrop-filter: blur(var(--glass-blur));
+  /* no white band of its own (founder, 2026-12-22): the panel's veil shows through; rows that scroll under it blur */
+  background: transparent;
+  -webkit-backdrop-filter: blur(var(--map-feather-blur));
+  backdrop-filter: blur(var(--map-feather-blur));
 }
 [data-mv2='xswitch'],
 [data-mv2='xfilter-row'] {

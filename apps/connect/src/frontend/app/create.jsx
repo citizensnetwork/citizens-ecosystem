@@ -217,6 +217,8 @@
             { value: 'count_only', label: 'Names hidden' },
           ],
         })),
+      // Need help with this event? (founder, 2026-12-22): who on Connect offers sound, food, transport and more near the pin
+      isEvent && window.CCServices ? h(window.CCServices.HelpForEvent, { near: typeof f.lat === 'number' && typeof f.lng === 'number' ? { lat: f.lat, lng: f.lng } : null }) : null,
       isEvent && h(Field, { label: 'Schedule a launch broadcast', hint: 'Optional — sends a speech bubble to the map & notifies followers the moment you publish.' },
         h(Textarea, { value: f.launchBroadcast, rows: 2, onChange: (e) => up('launchBroadcast', e.target.value), placeholder: '🎉 We just launched — come join us!' })),
       h('div', { className: 'flex items-start gap-2 p-3 rounded-xl bg-accent/60 text-gold-dark' },

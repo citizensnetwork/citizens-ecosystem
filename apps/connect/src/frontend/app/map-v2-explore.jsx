@@ -288,6 +288,33 @@
     for (let i = 0; i < TILES.length; i++) if (tileMatches(TILES[i].id, m)) return TILES[i];
     return null;
   }
+
+  // ── The app hero (founder, 2026-12-21: option A, "app hero"; stage 1 on 2026-12-22) ──────────────────
+  // The pull-up's first row is the Citizens Economy's apps, one tab each. Connect is the map itself: its tab shows
+  // today's Where to… tiles and rows. Every other app is a focus of its own ({ kind: 'app', id }): the map keeps only
+  // the Connect listings that app is about, the pull-up shows them as cards, and the row's last card opens the full app.
+  // An app's pins are Connect's own listings (founder lock 2026-12-07: no Connect entities for clothing or courses),
+  // matched through a Where to… tile. Stage 1 is Connect and Wear; the "Coming" apps and Wear's own brands come later.
+  // A tab's words are MapV2Strings.explore.apps[id] (name, empty, endTitle, endLine, endButton).
+  const SIBLING_HUB = 'https://219.co.za/citizens';
+  const APPS = [
+    { id: 'connect', icon: 'MapPin' },
+    { id: 'wear', icon: 'Shirt', tile: 'shop', slug: 'wear' },
+  ];
+  function appOf(id) {
+    for (let i = 0; i < APPS.length; i++) if (APPS[i].id === id) return APPS[i];
+    return null;
+  }
+  /** Whether a listing belongs on the map under an app's tab. Connect has no filter of its own (it is the whole map). */
+  function appMatches(id, m) {
+    const app = appOf(id);
+    return !!(app && app.tile && tileMatches(app.tile, m));
+  }
+  /** Where an app's last card goes: the full app on the Citizens front door. Connect has none (it is this app). */
+  function appUrl(id) {
+    const app = appOf(id);
+    return app && app.slug ? SIBLING_HUB + '/' + app.slug : '';
+  }
   // The map home's nav. Do and Central are hidden until they are built out (founder, 2026-11-17); with them gone the
   // sticky nav keeps Map in the middle (Explore, Map, Me). Me opens the account menu (the top-right person button is a
   // Search button now), so everything that button held is one tap from the nav.
@@ -500,19 +527,49 @@
       io.observe(el);
       return () => io.disconnect();
     }, [on]);
-    return on ? props.children() : h('div', { ref: ref, 'data-mv2': 'xrow-hold', 'aria-hidden': 'true' });
+    // Until it is drawn, the hold shows the row's card outlines (QA review, 2026-12-22: a bare heading over an empty block
+    // read as a category with nothing in it, though the row holds cards).
+    return on ? props.children() : h('div', { ref: ref, 'data-mv2': 'xrow-hold', 'aria-hidden': 'true' },
+      [0, 1, 2].map((i) => h('span', { key: i, 'data-mv2': 'xrow-ghost' })));
   }
 
   function XRow(props) {
     const scroller = useRef(null);
     const [edges, setEdges] = useState({ l: false, r: false });
+    // props.onSettle(id, type): a row the person scrolls themselves reports the card that comes to rest in its middle
+    // (founder, 2026-12-22: the Where to… row inside the raised details). A scroll the row makes itself never counts.
+    const byHand = useRef(false);
+    const rest = useRef(null);
+    useEffect(() => () => clearTimeout(rest.current), []);
+    const settled = () => {
+      const el = scroller.current;
+      if (!el || !props.onSettle || !byHand.current) return;
+      byHand.current = false;
+      const mid = el.getBoundingClientRect();
+      const centre = mid.left + mid.width / 2;
+      let best = null;
+      let gap = Infinity;
+      el.querySelectorAll('[data-explore-id]').forEach((card) => {
+        const b = card.getBoundingClientRect();
+        const d = Math.abs(b.left + b.width / 2 - centre);
+        if (d < gap) { gap = d; best = card.getAttribute('data-explore-id'); }
+      });
+      const hit = best && (props.list || []).find((r) => String(r.m.id) === best);
+      if (hit && hit.m.id !== props.selectedId) props.onSettle(hit.m.id, hit.m.type);
+    };
     const measure = () => {
       const el = scroller.current;
       if (!el) return;
       const l = el.scrollLeft > 4;
       const r = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
       setEdges((p) => (p.l === l && p.r === r ? p : { l: l, r: r }));
+      if (props.onSettle && byHand.current) { clearTimeout(rest.current); rest.current = setTimeout(settled, 180); }
     };
+    const hand = props.onSettle ? {
+      onPointerDown: () => { byHand.current = true; },
+      onTouchStart: () => { byHand.current = true; },
+      onWheel: () => { byHand.current = true; },
+    } : {};
     useEffect(() => {
       measure();
       const t = setTimeout(measure, 80);
@@ -540,9 +597,9 @@
     const showArrows = props.arrows !== false;
     return h('div', { 'data-mv2': 'xrow-wrap' },
       showArrows && edges.l ? h('button', { type: 'button', 'data-mv2': 'xarrow', 'data-dir': 'prev', 'aria-label': P.scrollLeft, onClick: () => nudge(-1) }, Icon ? h(Icon, { name: 'ChevronLeft', size: 16 }) : null) : null,
-      h('div', {
+      h('div', Object.assign({
         'data-mv2': 'xrow', 'data-row': props.id, ref: scroller, onScroll: measure,
-      }, props.children),
+      }, hand), props.children),
       showArrows && edges.r ? h('button', { type: 'button', 'data-mv2': 'xarrow', 'data-dir': 'next', 'aria-label': P.scrollRight, onClick: () => nudge(1) }, Icon ? h(Icon, { name: 'ChevronRight', size: 16 }) : null) : null);
   }
 
@@ -557,7 +614,7 @@
    * The panel moves by transform only (never its height), and the crown and the nav swap without a morph, so a phone
    * does no layout work while it moves. The focus itself (`props.focus`, { kind: 'tile' | 'sec', id }) belongs to the
    * map screen, which filters the pins with it and owns the filter chip that clears it.
-   * props: markers, ideas, sources, apiRef, selectedId, reveal, hidden, focus, filtered, onFocus(next), onReset(),
+   * props: markers, ideas, sources, apiRef, selectedId, reveal, hidden, focus, filtered, query, onFocus(next), onReset(),
    *        onSectionIds(ids), onOpen(id, type), onSeeAll, onHeight(px), onOpenChange(open), onGo(page, params).
    */
   function Explore(props) {
@@ -586,6 +643,7 @@
     const tile = focus && focus.kind === 'tile' ? focus.id : '';
     const sec = focus && focus.kind === 'sec' ? focus.id : '';
     const contrib = focus && focus.kind === 'contrib' ? focus.id : '';
+    const appId = focus && focus.kind === 'app' ? focus.id : '';   // an app's tab (Connect's own tab is no focus)
     // A wide screen has no crown-only rest (its crown heads the nav beside the search bar).
     // While the pin carousel is up (`peek`, founder 2026-11-18) the panel rests: the carousel has the foot of the map, and the
     // crown rides on its top edge. The panel's own look comes back exactly as it was when the carousel closes.
@@ -703,7 +761,7 @@
     // Where-to tiles and Explore section filters rank from the current town view (centre), not GPS — founder 2026-11-22.
     const liveTown = view.centre || view.user;
     const liveElse = view.user || view.centre;
-    const live = (focus && (focus.kind === 'tile' || focus.kind === 'sec')) ? liveTown : liveElse;
+    const live = (focus && (focus.kind === 'tile' || focus.kind === 'sec' || focus.kind === 'app')) ? liveTown : liveElse;
     const held = useRef(null);
     if (!focus) held.current = null;
     else if (!held.current && live) held.current = live;
@@ -715,6 +773,7 @@
     const pool = markers.concat(ideas.filter((m) => m && markers.every((x) => x.id !== m.id)));
     const distWords = view.user ? str : (str.centre || {});
     const current = tileOf(tile);
+    const searchQ = typeof props.query === 'string' ? props.query.trim() : '';
 
     // Rows measured from where the person is hold only what is within the nearby radius (founder, 2026-12-21);
     // Online is "join from anywhere", so distance never leaves anything out of it.
@@ -722,6 +781,7 @@
     const ranked = (list, cap) => rank(origin, list, props.selectedId, cap || 12, limit);
     const anywhere = (list, cap) => rank(origin, list, props.selectedId, cap || 12);
     const tileItems = current ? ranked(pool.filter((m) => tileMatches(current.id, m)), 12) : [];
+    const appItems = appId ? ranked(pool.filter((m) => appMatches(appId, m)), 12) : [];
     const now = Date.now();
     const soon = (m) => { const t = Date.parse(m.startsAt || ''); return !isNaN(t) && t >= now && t - now <= 6 * HOUR; };
     const weekend = weekendBounds(now);
@@ -754,7 +814,9 @@
       const r = props.reveal;
       if (!r || r.id !== props.selectedId || !r.focus) return undefined;
       const m = pool.find((x) => x.id === r.id);
-      const next = m ? tileFor(m) : null;
+      // under an app's tab a pin of that app keeps the tab (its card is in the app's row already)
+      const keepApp = !!(m && appId && appMatches(appId, m));
+      const next = m && !keepApp ? tileFor(m) : null;
       if (next) setFocus({ kind: 'tile', id: next.id });
       setStage((s) => (s === 'rest' ? 'strip' : s));
       pendingFocus.current = r.id;
@@ -771,6 +833,8 @@
     // A tile or a row taken over: the panel settles at its focus height (from the full panel too).
     const chooseTile = (id) => { setFocus(tile === id ? null : { kind: 'tile', id: id }); setStage('strip'); };
     const chooseRow = (id) => { setFocus(sec === id ? null : { kind: 'sec', id: id }); setStage('strip'); };
+    // An app's tab: Connect is the map with no focus; any other app takes the panel over like a Where to… tile.
+    const chooseApp = (id) => { setFocus(id === 'connect' || !appOf(id) ? null : { kind: 'app', id: id }); setStage('strip'); };
     const raise = () => setStage('open');
     const lower = () => {
       if (open) { setStage('strip'); return; }
@@ -1062,15 +1126,28 @@
       if (mode === 'rest') setStage('strip');
       else raise();
     };
+    // On the nav itself a sideways swipe also turns to the screen beside (founder, 2026-12-22): left to Explore, right
+    // to Me (ConnectExplore.navNext). Up and down still step the panel, as before, and only while it is not open.
     const onStrokeDown = (e) => {
-      if (!phone || open || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      if (!phone || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      const onNav = !!(e.currentTarget && e.currentTarget.getAttribute && e.currentTarget.getAttribute('data-mv2') === 'explore-dock');
+      if (open && !onNav) return;
       navSwiped.current = false;
-      const s = { x: e.clientX, y: e.clientY, id: e.pointerId };
+      const s = { x: e.clientX, y: e.clientY, id: e.pointerId, t: e.timeStamp };
       const up = (ev) => {
         if (ev.pointerId !== s.id) return;
         document.removeEventListener('pointerup', up, true);
         document.removeEventListener('pointercancel', up, true);
         if (ev.type !== 'pointerup') return;
+        const X = window.ConnectExplore;
+        const next = onNav && X && X.swipeDir ? X.navNext('map', X.swipeDir(s, { x: ev.clientX, y: ev.clientY, t: ev.timeStamp })) : '';
+        if (next && props.onGo) {
+          navSwiped.current = true;
+          setDoor(false);
+          props.onGo(next === 'explore' ? 'explore' : 'profile', {});
+          return;
+        }
+        if (open) return;
         const dy = ev.clientY - s.y;
         if (Math.abs(dy) < 24 || Math.abs(dy) < Math.abs(ev.clientX - s.x)) return;
         navSwiped.current = true;
@@ -1094,7 +1171,7 @@
     // A card in the full panel takes its row over first; the map screen then chooses it (a second tap opens it).
     const openCard = (row) => (id, type) => {
       if (open) {
-        if (row === 'tile') setStage('strip');
+        if (row === 'tile' || row === 'results' || row === 'app') setStage('strip');
         // (a card never turns its row's focus off, even when that row is the focus already: only its tab toggles)
         else if (SECTIONS.indexOf(row) !== -1 || isCatRow(row)) { setFocus({ kind: 'sec', id: row }); setStage('strip'); }
       }
@@ -1146,13 +1223,13 @@
     const tilesBig = () => {
       if (!loaded) {
         return h('div', { 'data-mv2': 'where-block', 'data-loading': '' },
-          h('h3', { 'data-mv2': 'where-lead' }, P.whereLead || P.where),
+          appTabs(),
           h('div', { 'data-mv2': 'explore-tiles', 'aria-hidden': 'true' },
             [0, 1, 2, 3, 4].map((i) => h('span', { key: i, 'data-mv2': 'explore-tile', 'data-skeleton': '' }))));
       }
       if (!shownTiles.length) return null;
       return h('div', { 'data-mv2': 'where-block' },
-        h('h3', { 'data-mv2': 'where-lead' }, P.whereLead || P.where),
+        appTabs(),
         tilesShell(h('div', {
           ref: tabsRef, 'data-mv2': 'explore-tiles', role: 'group', 'aria-label': P.where, onScroll: measureTiles,
         }, shownTiles.map((t) => h('button', {
@@ -1166,6 +1243,58 @@
     const rowTabs = () => tilesShell(h('div', {
       ref: tabsRef, 'data-mv2': 'explore-tiles', 'data-tabs': '', role: 'tablist', 'aria-label': P.rows, onScroll: measureTiles,
     }, SEC_IDS.filter((id) => (rows[id] || []).length || id === sec).map((id) => tab(id, rowTitle(id), null, sec === id, () => chooseRow(id), { 'data-sec': id }))));
+    // The app hero's tabs (founder, 2026-12-21: option A): one per app of the Citizens Economy, Connect first. They head the
+    // strip (in place of the old "Where Christians…" lead) and an app's own focus, so a tap moves between the apps from either.
+    const A = str.apps || {};
+    const appTabs = () => h('div', {
+      'data-mv2': 'app-tabs', role: 'tablist', 'aria-label': (A.label || ''),
+    }, APPS.map((a) => {
+      const on = (appId || 'connect') === a.id;
+      const words = A[a.id] || {};
+      return h('button', {
+        key: a.id, type: 'button', role: 'tab', 'data-mv2': 'app-tab', 'data-app': a.id,
+        'aria-selected': on ? 'true' : 'false', onClick: () => chooseApp(a.id),
+      }, Icon ? h(Icon, { name: a.icon, size: 16 }) : null, h('span', null, words.name || a.id));
+    }));
+    // The app's last card: what the app is for, and the way into the full app (a new tab: it is a sibling app).
+    const appEnd = (id) => {
+      const words = A[id] || {};
+      const href = appUrl(id);
+      return h('a', {
+        key: 'app-end:' + id, 'data-mv2': 'app-end', 'data-app': id, href: href || undefined,
+        target: '_blank', rel: 'noopener noreferrer',
+      },
+        h('strong', null, words.endTitle || ''),
+        h('span', null, words.endLine || ''),
+        h('span', { 'data-mv2': 'app-end-go' }, words.endButton || '', Icon ? h(Icon, { name: 'ExternalLink', size: 14 }) : null));
+    };
+    // An app's focus: the corners, the app tabs, then its cards and the way into the app (the focus height is shared with
+    // Where to…, so what the app is for lives on the last card, not on a line of its own).
+    const appFocusView = () => {
+      const words = A[appId] || {};
+      return h('div', { 'data-mv2': 'xfocus', 'data-focus': 'app', 'data-app': appId },
+        h('div', { 'data-mv2': 'xfocus-chrome' },
+          h('button', {
+            type: 'button', 'data-mv2': 'xfocus-back', 'aria-label': P.closeRow || P.allTypes,
+            onClick: () => setFocus(null),
+          }, Icon ? h(Icon, { name: 'ChevronLeft', size: 18 }) : null),
+          h('button', {
+            type: 'button', 'data-mv2': 'xfocus-close', 'aria-label': P.lower,
+            onClick: () => { setFocus(null); setStage(desk ? 'strip' : 'rest'); },
+          }, Icon ? h(Icon, { name: 'X', size: 18 }) : null)),
+        appTabs(),
+        appItems.length
+          ? h(XRow, { id: 'app', list: appItems, selectedId: props.selectedId }, appItems.map((r) => h(XCard, {
+            key: 'app:' + r.m.id, m: r.m, meters: r.meters, rec: byKey.get(r.m.type + ':' + r.m.id),
+            groupWords: str.groups, distWords: cardDist,
+            selected: props.selectedId === r.m.id,
+            detailsCue: true, cueLabel: (str.peek && (str.peek.detailsCue || str.peek.detailsBadge)) || '',
+            onOpen: openCard('app'),
+          })).concat([appEnd(appId)]))
+          : h('div', { 'data-mv2': 'app-empty' },
+            h('p', { 'data-mv2': 'explore-empty' }, words.empty || ''),
+            appEnd(appId)));
+    };
     // The focus: Back + Close on the corners (subtle), tabs, and the row's cards — same drawer chrome language
     // as pinpeek (founder, 2026-11-22: no "Live and nearby" / "Close" labels).
     // A Contributor chosen in the list (first tap): only their places and events are lit on the map; the second tap opens the profile.
@@ -1188,6 +1317,7 @@
     };
     const focusView = () => {
       if (contrib) return contribFocusView();
+      if (appId) return appFocusView();
       const list = tile ? tileItems : (rows[sec] || []);
       return h('div', { 'data-mv2': 'xfocus', 'data-focus': tile ? 'tile' : 'sec' },
         h('div', { 'data-mv2': 'xfocus-chrome' },
@@ -1264,6 +1394,14 @@
       key: 'klist', 'data-mv2': 'xlist', 'data-kind': kind, role: 'tabpanel', 'aria-labelledby': 'xswitch-' + kind,
     }, kindList())] : allView());
     const allView = () => {
+      // Words typed in the map's search: one list of what matches, each listing once, nearest first (QA review, 2026-12-22:
+      // the same place showed in Near & now, More nearby and its category row). Nothing at all is said under the search bar.
+      if (searchQ) {
+        const found = anywhere(pool.filter((m) => m.type !== 'idea' && inGroup(m)), 16);
+        return found.length ? [h('section', { key: 'results', 'data-mv2': 'xsec', 'data-sec': 'results', 'aria-label': P.results(searchQ) },
+          h('div', { 'data-mv2': 'xsec-h' }, h('h3', null, P.results(searchQ))),
+          cards('results', found))] : [];
+      }
       const secs = SEC_IDS.map(section);
       return [
         current ? h('div', { key: 'tile', 'data-mv2': 'xsec' },
@@ -1363,6 +1501,7 @@
         'data-rest': phone && mode === 'rest' && !props.peek ? '' : undefined,
         onPointerDown: onStrokeDown, onClickCapture: onStrokeClick,
       },
+        h('span', { 'data-mv2': 'nav-swipe', 'aria-hidden': 'true' }),
         door && h('div', { 'data-mv2': 'dock-door', className: 'cn-glass', role: 'menu', 'aria-label': P.door.label },
           h('button', { type: 'button', role: 'menuitem', onClick: () => { setDoor(false); if (props.onGo) props.onGo('lets', {}); } }, P.door.lets),
           h('button', { type: 'button', role: 'menuitem', onClick: () => { setDoor(false); if (props.onGo) props.onGo('community', {}); } }, P.door.community)),
@@ -1376,6 +1515,9 @@
             'aria-expanded': item.door ? (door ? 'true' : 'false') : undefined,
             onClick: () => {
               setMe('');
+              // Explore's second tap opens the Explore screen (founder, 2026-12-22: no time limit between the taps): the
+              // first raises the pull-up, and a tap while it is open goes on to Explore
+              if (item.id === 'explore' && phone && open && props.onGo) { setDoor(false); props.onGo('explore', {}); return; }
               if (item.door) { setDoor((v) => !v); return; }
               setDoor(false);
               if (item.close) {
@@ -1888,7 +2030,8 @@
    * New / Nearby rows and Explore button as the default pull-up, below the profile. Choosing a tile or row
    * focuses that block in this panel (and filters the map); clearing focus returns to the browse layout.
    * props: markers, sources, origin, user (the person's own location, when known: rows measured from it keep to the
-   * nearby radius), focus, distWords, selectedId, onFocus, onOpen(id, type), onSeeAll().
+   * nearby radius), focus, distWords, selectedId, onFocus, onOpen(id, type), onSeeAll(), onWhere(id, type) (a card of
+   * the Where to… row tapped or scrolled to: the map takes it as a first touch).
    */
   function PeekExplore(props) {
     const nearKm = useNearKm();
@@ -1932,12 +2075,17 @@
     const rowTitle = (id) => (isCatRow(id) ? ((catTile(id) || {}).word || id) : (P[id] || id));
     const rowHint = (id) => (isCatRow(id) ? '' : (P[id + 'Hint'] || ''));
     const distWords = props.distWords || str;
-    const cards = (id, list) => h(XRow, { id: id, fine: true, list: list }, list.map((r) => h(XCard, {
+    // the Where to… row (a tile chosen here): a card the person scrolls to counts as chosen, like a tap (props.onWhere)
+    const settle = (id) => (id === 'tile' && props.onWhere ? (cid, ctype) => props.onWhere(cid, ctype) : undefined);
+    const cards = (id, list) => h(XRow, { id: id, fine: true, list: list, selectedId: props.selectedId, onSettle: settle(id) }, list.map((r) => h(XCard, {
       key: 'nest:' + id + ':' + r.m.id, m: r.m, meters: r.meters, rec: byKey.get(r.m.type + ':' + r.m.id),
       groupWords: str.groups, distWords: distWords,
       selected: props.selectedId === r.m.id,
       detailsCue: true, cueLabel: (str.peek && (str.peek.detailsCue || str.peek.detailsBadge)) || '',
-      onOpen: (cid, ctype) => props.onOpen && props.onOpen(cid, ctype),
+      onOpen: (cid, ctype) => {
+        if (id === 'tile' && props.onWhere) { props.onWhere(cid, ctype); return; }
+        if (props.onOpen) props.onOpen(cid, ctype);
+      },
     })));
     const tab = (id, word, icon, on, onClick, extra) => h('button', Object.assign({
       key: id, type: 'button', 'data-mv2': 'explore-tile', 'data-tab': id,
@@ -2033,7 +2181,7 @@
   }
 
   window.MapV2Explore = {
-    ROW_CAP, SETTLE_MS, GROUPS, nearbyLimit, GROUP_OF, categoryChoices, GroupChips, PILLS, TILES, NO_TILE, groupOf, pillMatches, tileOf, tileMatches, tileFor, catTile, tileCounts, PANEL_ORDER, orderRows, rank, useNarrow, indexSources, cardFor, Pills, Categories, Explore, SECTIONS,
+    APPS, appOf, appMatches, appUrl, ROW_CAP, SETTLE_MS, GROUPS, nearbyLimit, GROUP_OF, categoryChoices, GroupChips, PILLS, TILES, NO_TILE, groupOf, pillMatches, tileOf, tileMatches, tileFor, catTile, tileCounts, PANEL_ORDER, orderRows, rank, useNarrow, indexSources, cardFor, Pills, Categories, Explore, SECTIONS,
     peekOrder, nearestIndex, PinCarousel, PeekExplore,
     placeWhereLine, eventDateLine, cardMetaLine, looksStreet,
     lastView: () => lastView,

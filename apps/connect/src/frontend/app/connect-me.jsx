@@ -295,6 +295,8 @@
               h('button', { type: 'button', className: 'me-contrib cn-glass', onClick: () => app.go('apply') },
                 h('span', null, h('b', null, 'Become a Contributor'), h('small', null, 'Put your church, ministry or business on the map'))),
               h('button', { type: 'button', className: 'me-contrib-link cn-text', onClick: () => app.go('dashboard') }, 'Already approved? Open your listing home →')),
+          // Offer services (migration 222): anyone lists what they offer and stays a citizen; a guest sees it and signs in to use it
+          window.CCServices ? h(window.CCServices.MyServices, { app }) : null,
           app.isAdmin ? h('button', { type: 'button', className: 'me-contrib-link cn-text', onClick: () => app.go('admin') }, 'Admin Panel') : null,
           app.realUser && !app.isContributor ? h('button', {
             type: 'button', className: 'me-contrib-link cn-text',
@@ -546,6 +548,12 @@
   // The nearby distance (map-v2-nearby.jsx): what counts as near you on the map's Explore rows. 50 km by default.
   const NEAR = () => window.MapV2Nearby || null;
   const useNearKm = () => (NEAR() && NEAR().useRadiusKm ? NEAR().useRadiusKm() : 50);
+  // Where the person is, as the map last found it (map-v2-explore.jsx keeps it for the visit); null until they share it.
+  const whereYouAre = () => {
+    const x = window.MapV2Explore;
+    const v = x && x.lastView ? x.lastView() : null;
+    return v && v.user ? v.user : null;
+  };
 
   function Settings({ app, onBack }) {
     const [pref, setPref] = useState(themeNow());
@@ -703,7 +711,7 @@
           h('button', { type: 'button', 'data-saved': 'remove', 'aria-label': 'Remove ' + p.name + ' from your saved list', onClick: () => app.toggleSave && app.toggleSave(p.kind, p.id, p.name) }, '×'))))
           : h('p', { 'data-saved': 'empty' }, 'Nothing saved yet.')),
       window.MapOneHand || window.ConnectQuiet || NEAR() ? h('section', { className: 'ps-section', 'data-setting': 'map' }, h('h2', null, 'Map'),
-        NEAR() && NEAR().setRadiusKm ? row('Nearby distance', 'Places and events count as nearby within this distance of where you are. Kept on this device.',
+        NEAR() && NEAR().setRadiusKm ? row('Nearby distance', 'Places, events and Contributors count as nearby within this distance of where you are. Kept on this device.',
           h('select', {
             'data-setting': 'nearby-km', 'aria-label': 'Nearby distance', value: String(nearKm),
             onChange: (e) => NEAR().setRadiusKm(Number(e.target.value)),
@@ -779,7 +787,12 @@
     const followed = app.followedOrgs || new Set();
     const contributors = (app.contributors || []).filter((c) => c && c.name && c.id);
     const following = contributors.filter((c) => followed.has && followed.has(c.id));
-    const nearby = contributors.filter((c) => !(followed.has && followed.has(c.id))).slice(0, 8);
+    // Contributors nearby keep to the nearby distance (Settings > Map), measured from where the map last found you.
+    // With no location known nothing is measured and the list is as before (the same rule as the map's Explore rows).
+    const nearKm = useNearKm();
+    const here = whereYouAre();
+    const unfollowed = contributors.filter((c) => !(followed.has && followed.has(c.id)));
+    const nearby = NEAR() && NEAR().nearbyPeople ? NEAR().nearbyPeople(here, unfollowed, nearKm, 8) : unfollowed.slice(0, 8);
     const saved = (app.places || []).filter((p) => app.savedPlaces && app.savedPlaces.has && app.savedPlaces.has(p.id));
     // Mutual citizen friends (list_my_friends). Never label followed Contributors as friends.
     const friends = Array.isArray(app.citizenFriends) ? app.citizenFriends : [];
@@ -801,7 +814,8 @@
         'Mutual friends appear here when you and another citizen both follow each other. Discover people through events you both join.',
       ),
       block('Contributors you follow', following.map((p) => personRow(p, true, app)), 'You are not following a Contributor yet.'),
-      block('Contributors nearby', nearby.map((p) => personRow(p, false, app)), 'No one new nearby yet.'),
+      block('Contributors nearby', nearby.map((p) => personRow(p, false, app)),
+        here && NEAR() && NEAR().nearbyPeople ? 'No one new within ' + nearKm + ' km of you yet.' : 'No one new nearby yet.'),
       block('Saved for later', saved.map((p) => h('div', { key: p.id, className: 'ps-row ps-saved' },
         h('i', { style: { background: '#687d20' } }),
         h('span', null, h('b', null, p.name)))), 'Nothing saved yet.'),
