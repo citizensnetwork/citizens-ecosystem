@@ -230,6 +230,8 @@
         where: 'Place',
         cancelledEvent: 'This event has been cancelled.',
         cancelledPlace: 'This place is not listed on the map right now.',
+        demoPlace: 'Demo listing, not a real organisation. It shows how the app works.',
+        demoEvent: 'Demo event, not really happening. It shows how the app works.',
         latestBroadcast: 'Latest broadcast',
         counts: (connected, considering) => connected + ' connected · ' + considering + ' considering',
         accountsHide: 'Hide social accounts',
