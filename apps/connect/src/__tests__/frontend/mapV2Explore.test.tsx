@@ -1156,6 +1156,17 @@ describe("Where to… and the category carousels draw only what the pool holds (
     expect(document.querySelector("[data-sec='cat-coffee']")).toBeTruthy();
   });
 
+  it("shows one list of results while the map's search has words, each listing once (QA review, 2026-12-22)", () => {
+    render(React.createElement(Harness, { query: "church" }));
+    open();
+    const secs = [...document.querySelectorAll("[data-mv2='xsec']")].map((s) => s.getAttribute("data-sec"));
+    expect(secs).toEqual(["results"]);
+    expect(screen.getByRole("heading", { name: (P() as unknown as { results: (q: string) => string }).results("church") })).toBeTruthy();
+    const ids = [...document.querySelectorAll("[data-sec='results'] [data-explore-id]")].map((c) => c.getAttribute("data-explore-id"));
+    expect(new Set(ids).size).toBe(ids.length);
+    expect([...ids].sort()).toEqual(["one", "three", "two"]);
+  });
+
   it("hides the whole Where to… block when the loaded pool is empty", () => {
     render(React.createElement(Harness, { markers: [] }));
     fireEvent.click(screen.getByRole("button", { name: P().open }));

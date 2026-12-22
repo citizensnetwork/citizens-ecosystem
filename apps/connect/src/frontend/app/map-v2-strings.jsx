@@ -524,6 +524,10 @@
       pillsLabel: 'Show on the map',
       search: 'Search events, places, people…',
       clearSearch: 'Clear search',
+      // search that finds nothing says so (QA review, 2026-12-22), and points to listing what was looked for
+      searchNone: (q) => 'Nothing matches \u201c' + q + '\u201d yet.',
+      searchNoneHint: 'Offer this yourself? List your service here.',
+      searchList: 'List a service',
       // the round Search button where the account button was (founder, 2026-11-17); on a phone it opens the bar
       searchButton: 'Search',
       closeSearch: 'Close search',
@@ -626,6 +630,8 @@
         lower: 'Lower panel',
         emptyTile: (word) => 'Nothing for ' + word + ' nearby.',
         emptyRow: 'Nothing in this row yet.',
+        // while words are typed in the search, the panel shows one list of what matches, each listing once
+        results: (q) => 'Results for \u201c' + q + '\u201d',
         matches: (n, kind) => n + ' ' + kind,
         kind: { event: 'events', place: 'places', contributor: 'contributors', idea: 'ideas' },
         dock: 'Connect',

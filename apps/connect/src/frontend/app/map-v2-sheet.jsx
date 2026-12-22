@@ -384,8 +384,34 @@
       }, Icon ? h(Icon, { name: b.icon, size: 14 }) : null)));
   }
 
+  /**
+   * The events and posts a listing's raised pull-up shows as its own (QA review, 2026-12-22: a Place showed every event its
+   * owner runs, so a trust in Atteridgeville seemed to run a dinner in Waterkloof).
+   *   Place: only the events that chose this place (placeId, migration 212). A post has no place of its own (news_posts
+   *          carries contributor_id only), so the owner's posts show only when this is the owner's one and only place.
+   *   Event: the organiser's other upcoming events and posts, as before. Contributor: theirs.
+   * Upcoming events only, soonest first, at most 8 of each. Pure, for the tests.
+   */
+  function ownRows(item, type, orgId, events, newsPosts, places, now) {
+    if (!item) return { events: [], posts: [] };
+    const oid = orgId != null ? String(orgId) : '';
+    const isPlace = type === 'place';
+    const evOk = isPlace ? (e) => e.placeId === item.id : (e) => !!oid && String(e.organizerId || '') === oid;
+    const evList = (Array.isArray(events) ? events : [])
+      .filter((e) => e && e.id !== item.id && e.status !== 'cancelled' && !window.DATA.isPastEvent(e, now) && evOk(e))
+      .sort((a, b) => Date.parse(a.startsAt || 0) - Date.parse(b.startsAt || 0))
+      .slice(0, 8);
+    const ownerPlaces = isPlace && oid ? (Array.isArray(places) ? places : []).filter((p) => p && String(p.organizerId || '') === oid).length : 0;
+    const postsOk = !!oid && (!isPlace || ownerPlaces === 1);
+    const posts = (postsOk && Array.isArray(newsPosts))
+      ? newsPosts.filter((n) => n && String(n.contributorId || n.contributor_id || '') === oid)
+        .sort((a, b) => String(b.date || b.createdAt || '').localeCompare(String(a.date || a.createdAt || ''))).slice(0, 8)
+      : [];
+    return { events: evList, posts };
+  }
+
   /** Gallery / Events / Posts sideways rows for the raised pinpeek (hidden when empty). */
-  function ProfileCarousels({ item, type, org, events, newsPosts, socials, onPick, onReadPost }) {
+  function ProfileCarousels({ item, type, org, events, newsPosts, places, socials, onPick, onReadPost }) {
     const Str = S();
     const time = T();
     const now = Date.now();
@@ -395,15 +421,9 @@
     if (item.coverPhoto) push(item.coverPhoto);
     (item.gallery || []).forEach(push);
     if (!gallery.length && item.profilePhoto) push(item.profilePhoto);
-    const evList = (Array.isArray(events) ? events : [])
-      .filter((e) => e && e.id !== item.id && !window.DATA.isPastEvent(e, now) && (orgId ? e.organizerId === orgId : false))
-      .sort((a, b) => Date.parse(a.startsAt || 0) - Date.parse(b.startsAt || 0))
-      .slice(0, 8);
-    const oid = orgId != null ? String(orgId) : '';
-    const posts = (Array.isArray(newsPosts) && oid)
-      ? newsPosts.filter((n) => n && String(n.contributorId || n.contributor_id || '') === oid)
-        .sort((a, b) => String(b.date || b.createdAt || '').localeCompare(String(a.date || a.createdAt || ''))).slice(0, 8)
-      : [];
+    const own = ownRows(item, type, orgId, events, newsPosts, places, now);
+    const evList = own.events;
+    const posts = own.posts;
     const sections = [];
     const XP = (window.MapV2Strings && window.MapV2Strings.explore && window.MapV2Strings.explore.panel) || {};
     const rowStr = {
@@ -1314,7 +1334,7 @@
         connectFlow.dialog,
         body,
         inline ? h(ProfileCarousels, {
-          item: item, type: type, org: isContributor ? item : org, events: events, newsPosts: newsPosts, onPick: onPick,
+          item: item, type: type, org: isContributor ? item : org, events: events, newsPosts: newsPosts, places: places, onPick: onPick,
           socials: detail.data ? detail.data.socials : null,
           onReadPost: (p, from) => setReading({ id: p.id, from: from || null }),
         }) : null,
@@ -1354,6 +1374,7 @@
   MapV2Sheet.forgetDetail = (slug) => { DETAIL.delete(slug); };
   // The connected channel's pure parts, for the tests (mapV2Videos.test.tsx).
   MapV2Sheet.circleLinks = circleLinks;
+  MapV2Sheet.ownRows = ownRows;
   MapV2Sheet.videos = { youTubeOf, accountOf, socialsOf, exploreItems, chosenItems, isLiveNow, card: videoCard, LIVE_FRESH_MS };
   window.MapV2Sheet = MapV2Sheet;
 })();

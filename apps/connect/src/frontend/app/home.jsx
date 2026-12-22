@@ -226,7 +226,9 @@
     }, []);
 
     const q = query.trim().toLowerCase();
-    const matches = (t) => !q || (t.title || t.name || '').toLowerCase().includes(q) || (t.organizerName || '').toLowerCase().includes(q);
+    // A search matches a listing's name, its owner's name, or where it is (a suburb typed finds what is there).
+    const matches = (t) => !q || [t.title || t.name, t.organizerName, t.location, t.address]
+      .some((v) => typeof v === 'string' && v.toLowerCase().includes(q));
     // Owner display name from the contributors already loaded. No new request. Blank when the owner isn't in that list.
     const ownerName = (id, fallback) => {
       const row = id && contributors.find((c) => c.id === id);
@@ -247,6 +249,7 @@
     decorateForV2(markers, events, newsPosts || [], now);
 
     const rowMarkers = markers.filter((m) => m.type !== 'idea');
+    const searchNone = !!q && feedsLoaded && rowMarkers.length === 0;
     const byId = new Map(rowMarkers.map((m) => [m.id, m]));
     const sources = useMemo(() => ({ events, places, contributors }), [events, places, contributors]);
     // The chosen Contributor's first pin comes to the middle (the zoom stays); with no pin on the map nothing moves.
@@ -663,7 +666,14 @@
             type: 'button', 'data-mv2': 'home-filters-arrow', 'data-dir': 'next',
             'aria-label': (XS.panel && XS.panel.scrollRight) || '',
             onClick: () => nudgeFilters(1),
-          }, React.createElement(Icon, { name: 'ChevronRight', size: 16 })) : null)),
+          }, React.createElement(Icon, { name: 'ChevronRight', size: 16 })) : null),
+        // A search that finds nothing says so, with a way out and a pointer to listing it (QA review, 2026-12-22).
+        searchNone && React.createElement('div', { 'data-mv2': 'search-none', role: 'status', 'aria-live': 'polite' },
+          React.createElement('p', null, XS.searchNone(query.trim())),
+          React.createElement('p', null, XS.searchNoneHint),
+          React.createElement('div', { 'data-mv2': 'search-none-acts' },
+            React.createElement('button', { type: 'button', 'data-mv2': 'search-none-act', onClick: () => setQuery('') }, XS.clearSearch),
+            React.createElement('button', { type: 'button', 'data-mv2': 'search-none-act', 'data-primary': '', onClick: () => app.go('apply') }, XS.searchList)))),
 
       // zoom-gate hint + the MapTiler logo, kept above the Explore row (MapTiler's Free plan needs the logo bottom-left)
       React.createElement('div', { 'data-mv2': 'home-corner' },
@@ -688,7 +698,7 @@
       !clean && !under && React.createElement(X.Explore, {
         hidden: !!sheet,
         markers: rowMarkers, ideas: ideaMarkers, sources, apiRef: mapApi, selectedId: selected, reveal, loaded: feedsLoaded,
-        focus, filtered: !!group || !!q,
+        focus, filtered: !!group || !!q, query: query.trim(),
         peek: !!peek, level: searchOpen || peek ? 1 : 0, onLevelReset: stepLevels, onMode: setExploreMode, restSignal, stripSignal,
         onFocus: (next) => { setFocus(next); setLitId(null); },
         onSectionIds: setSecIds,

@@ -500,7 +500,10 @@
       io.observe(el);
       return () => io.disconnect();
     }, [on]);
-    return on ? props.children() : h('div', { ref: ref, 'data-mv2': 'xrow-hold', 'aria-hidden': 'true' });
+    // Until it is drawn, the hold shows the row's card outlines (QA review, 2026-12-22: a bare heading over an empty block
+    // read as a category with nothing in it, though the row holds cards).
+    return on ? props.children() : h('div', { ref: ref, 'data-mv2': 'xrow-hold', 'aria-hidden': 'true' },
+      [0, 1, 2].map((i) => h('span', { key: i, 'data-mv2': 'xrow-ghost' })));
   }
 
   function XRow(props) {
@@ -557,7 +560,7 @@
    * The panel moves by transform only (never its height), and the crown and the nav swap without a morph, so a phone
    * does no layout work while it moves. The focus itself (`props.focus`, { kind: 'tile' | 'sec', id }) belongs to the
    * map screen, which filters the pins with it and owns the filter chip that clears it.
-   * props: markers, ideas, sources, apiRef, selectedId, reveal, hidden, focus, filtered, onFocus(next), onReset(),
+   * props: markers, ideas, sources, apiRef, selectedId, reveal, hidden, focus, filtered, query, onFocus(next), onReset(),
    *        onSectionIds(ids), onOpen(id, type), onSeeAll, onHeight(px), onOpenChange(open), onGo(page, params).
    */
   function Explore(props) {
@@ -715,6 +718,7 @@
     const pool = markers.concat(ideas.filter((m) => m && markers.every((x) => x.id !== m.id)));
     const distWords = view.user ? str : (str.centre || {});
     const current = tileOf(tile);
+    const searchQ = typeof props.query === 'string' ? props.query.trim() : '';
 
     // Rows measured from where the person is hold only what is within the nearby radius (founder, 2026-12-21);
     // Online is "join from anywhere", so distance never leaves anything out of it.
@@ -1094,7 +1098,7 @@
     // A card in the full panel takes its row over first; the map screen then chooses it (a second tap opens it).
     const openCard = (row) => (id, type) => {
       if (open) {
-        if (row === 'tile') setStage('strip');
+        if (row === 'tile' || row === 'results') setStage('strip');
         // (a card never turns its row's focus off, even when that row is the focus already: only its tab toggles)
         else if (SECTIONS.indexOf(row) !== -1 || isCatRow(row)) { setFocus({ kind: 'sec', id: row }); setStage('strip'); }
       }
@@ -1264,6 +1268,14 @@
       key: 'klist', 'data-mv2': 'xlist', 'data-kind': kind, role: 'tabpanel', 'aria-labelledby': 'xswitch-' + kind,
     }, kindList())] : allView());
     const allView = () => {
+      // Words typed in the map's search: one list of what matches, each listing once, nearest first (QA review, 2026-12-22:
+      // the same place showed in Near & now, More nearby and its category row). Nothing at all is said under the search bar.
+      if (searchQ) {
+        const found = anywhere(pool.filter((m) => m.type !== 'idea' && inGroup(m)), 16);
+        return found.length ? [h('section', { key: 'results', 'data-mv2': 'xsec', 'data-sec': 'results', 'aria-label': P.results(searchQ) },
+          h('div', { 'data-mv2': 'xsec-h' }, h('h3', null, P.results(searchQ))),
+          cards('results', found))] : [];
+      }
       const secs = SEC_IDS.map(section);
       return [
         current ? h('div', { key: 'tile', 'data-mv2': 'xsec' },

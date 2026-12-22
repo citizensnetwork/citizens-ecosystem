@@ -2870,6 +2870,56 @@ button[data-mv2='quiet-main'] {
     animation: none;
   }
 }
+/* the map search found nothing (QA review, 2026-12-22): say so under the bar, with Clear and List a service */
+[data-mv2='search-none'] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0 var(--space-3);
+  align-self: flex-start;
+  max-width: var(--sheet-panel-w);
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  backdrop-filter: blur(var(--glass-blur));
+  box-shadow: var(--elev-1);
+  color: var(--text-1);
+  font-size: var(--fs-2);
+  line-height: var(--lh-1);
+  pointer-events: auto;
+}
+[data-mv2='search-none'] p {
+  margin: 0;
+}
+[data-mv2='search-none'] p + p {
+  color: var(--text-2);
+  font-size: var(--fs-1);
+}
+[data-mv2='search-none-acts'] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+[data-mv2='search-none-act'] {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--ctrl-btn);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--float-line);
+  border-radius: var(--radius-full);
+  background: var(--float-solid);
+  color: var(--text-1);
+  font-size: var(--fs-2);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+}
+[data-mv2='search-none-act'][data-primary] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
 [data-mv2='zoom-hint'] {
   display: flex;
   align-items: center;
@@ -4788,6 +4838,18 @@ button[data-mv2='quiet-main'] {
 /* a category row is drawn once it nears the panel's visible part; this holds its exact height until then */
 [data-mv2='xrow-hold'] {
   height: calc(var(--pp-square) + var(--space-1) + var(--space-3));
+  display: flex;
+  gap: var(--space-2);
+  overflow: hidden;
+}
+/* the outlines of the cards a held row will draw, quiet, so its heading never sits over an empty block */
+[data-mv2='xrow-ghost'] {
+  flex: 0 0 auto;
+  width: var(--pp-square);
+  height: var(--pp-square);
+  border: 1px dashed var(--theme-line);
+  border-radius: var(--radius-card);
+  opacity: 0.55;
 }
 /* Where to… while the feeds arrive: the tiles' own boxes, quiet, so the strip keeps its height and nothing flashes in */
 [data-mv2='explore-tile'][data-skeleton] {

@@ -68,6 +68,13 @@
     };
   }
 
+  /** Is this Place the only one its owner has? (Then the owner's posts are, in effect, this place's posts.) */
+  function ownersOnlyPlace(place, places) {
+    const owner = place && place.organizerId;
+    if (!owner) return false;
+    return (Array.isArray(places) ? places : []).filter((p) => p && p.organizerId === owner).length === 1;
+  }
+
   /**
    * The place an event happens at: the one its organiser chose (placeId, migration 212) when it is on the list; else, for an
    * event saved before that, the single place of its owner that lists it. null otherwise.
@@ -247,7 +254,7 @@
 
   function PlaceBody({ id, pl, go }) {
     const app = window.useApp();
-    const { events, contributors, newsPosts, followedPlaces, togglePlaceFollow, savedPlaces, toggleSave, startConversationWith } = app;
+    const { events, places, contributors, newsPosts, followedPlaces, togglePlaceFollow, savedPlaces, toggleSave, startConversationWith } = app;
     const Str = L();
     const Strs = window.MapV2Strings.sheet;
     const [contactOpen, setContactOpen] = useState(false);
@@ -258,9 +265,11 @@
     const CP = window.ContributorProfile;
     const detail = CP.useDetail(org && org.slug);
     const cat = window.DATA.getCategory(pl.category);
-    const posts = useMemo(() => (org
+    // A post belongs to its owner, not to one of their places (news_posts has no place_id), so a Place shows its owner's
+    // posts only when it is the owner's one place; otherwise they stay on the owner's own page (QA review, 2026-12-22).
+    const posts = useMemo(() => (org && ownersOnlyPlace(pl, places)
       ? (newsPosts || []).filter((n) => n && n.contributorId === org.id).sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))).slice(0, 12)
-      : []), [newsPosts, org]);
+      : []), [newsPosts, org, pl, places]);
     const stripItems = useMemo(() => CP.socialGalleryFrom(detail.data && detail.data.social), [detail.data]);
     const here = eventsHere(pl, events, window.DATA.isPastEvent);
     const dir = window.CCLocation ? window.CCLocation.directionsFor(pl).url : '';
@@ -466,5 +475,5 @@
           h('div', { 'data-lp': 'body' }, h(PlaceBody, { id, pl, go: app.go })))));
   }
 
-  window.ListingPages = { PlacePage, EventPage, EventPopup, webHref, telHref, mailHref, eventsHere, placeOfEvent, whenLine };
+  window.ListingPages = { PlacePage, EventPage, EventPopup, webHref, telHref, mailHref, eventsHere, placeOfEvent, ownersOnlyPlace, whenLine };
 })();

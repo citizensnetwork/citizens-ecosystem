@@ -17,6 +17,7 @@ type Api = {
     isPast: (e: { date?: string }) => boolean,
   ) => { upcoming: { id: string }[]; past: { id: string }[] };
   placeOfEvent: (ev: unknown, places: unknown) => { id: string } | null;
+  ownersOnlyPlace: (place: unknown, places: unknown) => boolean;
   whenLine: (ev: unknown) => string;
 };
 
@@ -110,6 +111,14 @@ describe('events and places', () => {
     const withIds = [...events, { id: 'e', date: '2026-12-01', placeId: 'p9' }, { id: 'f', date: '2026-12-02', placeId: 'other' }];
     const r = L.eventsHere({ id: 'p9', associatedEventIds: ['e', 'a'] }, withIds, past);
     expect(r.upcoming.map((e) => e.id)).toEqual(['a', 'e']);
+  });
+
+  it("ownersOnlyPlace is true only when the place is the one place its owner has (QA review, 2026-12-22)", () => {
+    const pl = { id: 'p1', organizerId: 'o1' };
+    expect(L.ownersOnlyPlace(pl, [pl, { id: 'p2', organizerId: 'o2' }])).toBe(true);
+    expect(L.ownersOnlyPlace(pl, [pl, { id: 'p3', organizerId: 'o1' }])).toBe(false);
+    expect(L.ownersOnlyPlace({ id: 'p4' }, [{ id: 'p4' }])).toBe(false);
+    expect(L.ownersOnlyPlace(null, null)).toBe(false);
   });
 
   it('whenLine joins the day and the time range', () => {
