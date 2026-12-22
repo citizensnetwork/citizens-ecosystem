@@ -301,7 +301,7 @@
   --veil-tint: 56%;                         /* this much of --theme-base (cream, or charcoal in the dark look) */
   --phone-fade-blur: var(--map-feather-blur); /* the fade bar (the nav) and the foot under it: the panel's own blur */
   --fade-bar-solid: var(--veil-tint);       /* the fade bar's foot; it is clear at its top edge, where it meets the map */
-  --fade-bar-mask: 62%;                     /* the bar is fully drawn up to here from the foot, then feathers out */
+  --fade-bar-mask: 50%;                     /* the band is fully drawn up to here from the foot, then feathers out */
   --xs-swipe: 52px;                         /* the swipe that pulls Explore in */
   --xs-dot: 8px;                            /* the ring before a kind label */
   --xs-preview-w: 520px;                    /* the preview on a wide screen */
@@ -4795,14 +4795,24 @@ button[data-mv2='quiet-main'] {
     pointer-events: auto;
     touch-action: none;
     cursor: ns-resize;
-    /* the fade bar carries on to the screen's foot under the resting nav (one band, not a second round fade) */
-    background: color-mix(in srgb, var(--theme-base) var(--fade-bar-solid), transparent);
-    -webkit-backdrop-filter: blur(var(--phone-fade-blur));
-    backdrop-filter: blur(var(--phone-fade-blur));
+    /* only a place to pull: the fade under it is the nav's own band, carried to the screen's edge (founder, 2026-12-22:
+       a second layer here drew a flat block under the nav that broke the fade) */
+    background: transparent;
   }
-  /* One veil from the nav down (founder, 2026-12-22). With the Where to… row up, the nav rides just above the panel: its
-     band reaches down over that gap, so the nav's glass runs straight into the panel's. With the panel open the nav sits
-     on the panel's own veil, so its band steps aside rather than doubling it. */
+  /* One veil from the nav down (founder, 2026-12-22): one band that fades in a little above the nav and runs, as one
+     layer, to the screen's edge. At rest it reaches past the gold arrow to the foot; off the map (the shell's nav) it
+     reaches the foot too. With the Where to… row up, the nav rides just above the panel: its band reaches down over that
+     gap, so the nav's glass runs straight into the panel's. With the panel open the nav sits on the panel's own veil, so
+     its band steps aside rather than doubling it. */
+  [data-mv2='explore-dock']::before {
+    top: calc(var(--space-6) * -1);
+  }
+  [data-mv2='explore-dock']:not([data-ride])::before {
+    bottom: calc((var(--safe-bottom) + var(--space-1)) * -1);
+  }
+  [data-mv2='explore-dock'][data-ride][data-rest]::before {
+    bottom: calc((var(--safe-bottom) + var(--space-1) + var(--nudge-room) + var(--space-4)) * -1);
+  }
   [data-mv2='home']:has([data-mv2='explore-host'][data-mode='strip']) [data-mv2='explore-dock'][data-ride]::before {
     bottom: calc((var(--space-1) + var(--nudge-room)) * -1);
     -webkit-mask-image: linear-gradient(to top, black calc(var(--fade-bar-mask) + var(--space-2)), transparent 100%);
