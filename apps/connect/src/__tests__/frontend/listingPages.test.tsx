@@ -136,7 +136,7 @@ describe('isDemo: listings owned by Citizens Builder are demo listings', () => {
 describe('the demo note wording', () => {
   it('says plainly that demo places and events are not real', () => {
     const strings = read('src/frontend/app/map-v2-strings.jsx');
-    expect(strings).toContain("demoPlace: 'Demo listing. It shows how Connect works and is not a real organisation.'");
-    expect(strings).toContain("demoEvent: 'Demo event. It shows how Connect works and is not really taking place.'");
+    expect(strings).toContain("demoPlace: 'Demo listing, not a real organisation. It shows how the app works.'");
+    expect(strings).toContain("demoEvent: 'Demo event, not really happening. It shows how the app works.'");
   });
 });
