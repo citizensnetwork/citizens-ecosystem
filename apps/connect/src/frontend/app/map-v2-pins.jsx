@@ -381,10 +381,19 @@
   function applySelected(wrap, selected) {
     const pin = wrap.querySelector('.mv2-pin');
     if (pin) pin.classList.toggle('is-selected', !!selected);
-    wrap.style.zIndex = selected ? '5' : '';
     wrap.setAttribute('aria-expanded', selected ? 'true' : 'false');
     if (selected) ensureLogo(wrap);
   }
+
+  // Which pins sit on top where pins overlap (founder, 2026-12-22): the chosen pin, then the lit one (a Where to… card's),
+  // then every pin a filter keeps; the faded rest below. One attribute on the marker's element; the order is in the
+  // stylesheet (.maplibregl-marker[data-layer], --z-pin-*). A no-op when nothing changes, so a pan touches few nodes.
+  function applyLayer(wrap, layer) {
+    const want = layer || '';
+    if ((wrap.getAttribute('data-layer') || '') === want) return;
+    if (want) wrap.setAttribute('data-layer', want); else wrap.removeAttribute('data-layer');
+  }
+  const layerOf = (selected, lit, kept) => (selected ? 'chosen' : lit ? 'lit' : kept ? 'kept' : '');
 
   // Run when the map goes idle: "+N" badges for overlapping pins, then label collision hiding.
   // markers: Map of id -> { getElement(), _ccType, _ccId, _ccMeta } ; project(lngLat) -> {x,y}.
@@ -429,7 +438,7 @@
 
   window.MapV2Pins = {
     photoShown, glyphColor, ariaLabelFor, comparePriority, overlapGroups, hiddenLabels,
-    build, makeOperable, ensureLogo, applyDim, applyMatch, applySelected, applyLit, layoutOnIdle, OVERLAP_PX,
+    build, makeOperable, ensureLogo, applyDim, applyMatch, applySelected, applyLit, applyLayer, layerOf, layoutOnIdle, OVERLAP_PX,
     FOCUS_CIRCLE, focusRadius, isDot, applyDot,
     MAX_TAB_STOPS, chooseTabStops, applyTabStop,
   };

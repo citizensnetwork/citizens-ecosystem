@@ -536,13 +536,40 @@
   function XRow(props) {
     const scroller = useRef(null);
     const [edges, setEdges] = useState({ l: false, r: false });
+    // props.onSettle(id, type): a row the person scrolls themselves reports the card that comes to rest in its middle
+    // (founder, 2026-12-22: the Where to… row inside the raised details). A scroll the row makes itself never counts.
+    const byHand = useRef(false);
+    const rest = useRef(null);
+    useEffect(() => () => clearTimeout(rest.current), []);
+    const settled = () => {
+      const el = scroller.current;
+      if (!el || !props.onSettle || !byHand.current) return;
+      byHand.current = false;
+      const mid = el.getBoundingClientRect();
+      const centre = mid.left + mid.width / 2;
+      let best = null;
+      let gap = Infinity;
+      el.querySelectorAll('[data-explore-id]').forEach((card) => {
+        const b = card.getBoundingClientRect();
+        const d = Math.abs(b.left + b.width / 2 - centre);
+        if (d < gap) { gap = d; best = card.getAttribute('data-explore-id'); }
+      });
+      const hit = best && (props.list || []).find((r) => String(r.m.id) === best);
+      if (hit && hit.m.id !== props.selectedId) props.onSettle(hit.m.id, hit.m.type);
+    };
     const measure = () => {
       const el = scroller.current;
       if (!el) return;
       const l = el.scrollLeft > 4;
       const r = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
       setEdges((p) => (p.l === l && p.r === r ? p : { l: l, r: r }));
+      if (props.onSettle && byHand.current) { clearTimeout(rest.current); rest.current = setTimeout(settled, 180); }
     };
+    const hand = props.onSettle ? {
+      onPointerDown: () => { byHand.current = true; },
+      onTouchStart: () => { byHand.current = true; },
+      onWheel: () => { byHand.current = true; },
+    } : {};
     useEffect(() => {
       measure();
       const t = setTimeout(measure, 80);
@@ -570,9 +597,9 @@
     const showArrows = props.arrows !== false;
     return h('div', { 'data-mv2': 'xrow-wrap' },
       showArrows && edges.l ? h('button', { type: 'button', 'data-mv2': 'xarrow', 'data-dir': 'prev', 'aria-label': P.scrollLeft, onClick: () => nudge(-1) }, Icon ? h(Icon, { name: 'ChevronLeft', size: 16 }) : null) : null,
-      h('div', {
+      h('div', Object.assign({
         'data-mv2': 'xrow', 'data-row': props.id, ref: scroller, onScroll: measure,
-      }, props.children),
+      }, hand), props.children),
       showArrows && edges.r ? h('button', { type: 'button', 'data-mv2': 'xarrow', 'data-dir': 'next', 'aria-label': P.scrollRight, onClick: () => nudge(1) }, Icon ? h(Icon, { name: 'ChevronRight', size: 16 }) : null) : null);
   }
 
@@ -2003,7 +2030,8 @@
    * New / Nearby rows and Explore button as the default pull-up, below the profile. Choosing a tile or row
    * focuses that block in this panel (and filters the map); clearing focus returns to the browse layout.
    * props: markers, sources, origin, user (the person's own location, when known: rows measured from it keep to the
-   * nearby radius), focus, distWords, selectedId, onFocus, onOpen(id, type), onSeeAll().
+   * nearby radius), focus, distWords, selectedId, onFocus, onOpen(id, type), onSeeAll(), onWhere(id, type) (a card of
+   * the Where to… row tapped or scrolled to: the map takes it as a first touch).
    */
   function PeekExplore(props) {
     const nearKm = useNearKm();
@@ -2047,12 +2075,17 @@
     const rowTitle = (id) => (isCatRow(id) ? ((catTile(id) || {}).word || id) : (P[id] || id));
     const rowHint = (id) => (isCatRow(id) ? '' : (P[id + 'Hint'] || ''));
     const distWords = props.distWords || str;
-    const cards = (id, list) => h(XRow, { id: id, fine: true, list: list }, list.map((r) => h(XCard, {
+    // the Where to… row (a tile chosen here): a card the person scrolls to counts as chosen, like a tap (props.onWhere)
+    const settle = (id) => (id === 'tile' && props.onWhere ? (cid, ctype) => props.onWhere(cid, ctype) : undefined);
+    const cards = (id, list) => h(XRow, { id: id, fine: true, list: list, selectedId: props.selectedId, onSettle: settle(id) }, list.map((r) => h(XCard, {
       key: 'nest:' + id + ':' + r.m.id, m: r.m, meters: r.meters, rec: byKey.get(r.m.type + ':' + r.m.id),
       groupWords: str.groups, distWords: distWords,
       selected: props.selectedId === r.m.id,
       detailsCue: true, cueLabel: (str.peek && (str.peek.detailsCue || str.peek.detailsBadge)) || '',
-      onOpen: (cid, ctype) => props.onOpen && props.onOpen(cid, ctype),
+      onOpen: (cid, ctype) => {
+        if (id === 'tile' && props.onWhere) { props.onWhere(cid, ctype); return; }
+        if (props.onOpen) props.onOpen(cid, ctype);
+      },
     })));
     const tab = (id, word, icon, on, onClick, extra) => h('button', Object.assign({
       key: id, type: 'button', 'data-mv2': 'explore-tile', 'data-tab': id,

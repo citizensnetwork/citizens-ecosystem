@@ -90,6 +90,9 @@
   --z-under: -1;             /* a layer under its own box's content: the fade bar's band under the nav's buttons */
   --z-sticky: 1;             /* local lift: a sticky bar paints above the content in its own block */
   --z-pin: 10;
+  --z-pin-kept: 3;           /* where pins overlap: a pin the filter keeps sits over the faded ones (founder, 2026-12-22) */
+  --z-pin-lit: 4;            /* ...the lit pin (a Where to… card's) over those */
+  --z-pin-chosen: 5;         /* ...and the chosen pin over everything */
   --z-controls: 20;
   --z-sheet: 120;
   --z-viewer: 300;
@@ -409,6 +412,15 @@
   outline: var(--focus-w) solid var(--focus-ring);
   outline-offset: var(--focus-offset);
   border-radius: var(--radius-md);
+}
+.maplibregl-marker[data-layer='kept'] {
+  z-index: var(--z-pin-kept);
+}
+.maplibregl-marker[data-layer='lit'] {
+  z-index: var(--z-pin-lit);
+}
+.maplibregl-marker[data-layer='chosen'] {
+  z-index: var(--z-pin-chosen);
 }
 .mv2-pin {
   position: relative;

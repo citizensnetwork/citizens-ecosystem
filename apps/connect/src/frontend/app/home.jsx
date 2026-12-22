@@ -491,6 +491,18 @@
       // Where to…: rotating through the cards only pans (the zoom stays where the person left it); elsewhere a card zooms in.
       if (mapApi.current && mapApi.current.focusLifted) mapApi.current.focusLifted(whereTo ? undefined : CARD_ZOOM, id);
     };
+    // A Where to… card picked inside the raised details (tapped, or scrolled to in its row) acts as a first touch
+    // (founder, 2026-12-22): the pull-up lowers to the map's own Where to… carousel on that card, the zoom stays where
+    // it is, and the map centres on the card's pin. The Where to… choice (focus) is the same one, so the carousel is
+    // already there under the details.
+    const whereFromDetails = (id, t) => {
+      if (t === 'idea' || !byId.get(id)) { tapCard(id, t); return; }
+      setPeek(null); setSheet(null);
+      chosen.current = { id, type: t };
+      setSelected(id); setSelType(t); setLitId(id);
+      // after the panel has lowered, so the pin is centred in the map the person now sees
+      requestAnimationFrame(() => { if (mapApi.current && mapApi.current.focusLifted) mapApi.current.focusLifted(undefined, id); });
+    };
     // The filter chip: what is on, in its colour, and a clear button. A tile takes the colour of its group.
     const chip = (() => {
       if (tileRec) {
@@ -754,6 +766,7 @@
             distWords: (XS.peek && XS.peek.dist) || { under: '< 100 m', metres: (n) => n + ' m', km: (n) => n + ' km' },
             onFocus: (next) => { setFocus(next); setLitId(null); },
             onOpen: tapCard,
+            onWhere: whereFromDetails,
             onSeeAll: () => app.go('explore'),
           },
         }),
