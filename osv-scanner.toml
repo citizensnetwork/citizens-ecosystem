@@ -65,3 +65,8 @@
 # (`require("plist").parse` and tslib's `__importDefault(...).default.parse`)
 # were checked against plist 5.2.2. Drop the plist override once those packages
 # depend on plist 5 themselves.
+#
+# 2026-12-22: a new High advisory turned the gate red again (first seen on the
+# push of #492; unrelated to that change): es-toolkit 1.49.0 (GHSA-mc5p-3gj7-h877,
+# fixed 1.53.1; pulled by recharts). Fixed with `es-toolkit@<1.53.1` -> ^1.53.1,
+# the same major line recharts declares. Drop it once recharts pulls 1.53.1 or later.
