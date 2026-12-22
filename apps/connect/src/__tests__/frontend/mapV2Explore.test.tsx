@@ -679,7 +679,7 @@ describe("the stylesheet and the wiring", () => {
     // only the buttons and the Do menu take taps: the rest of the full-width band lets them through
     expect(own).toContain("pointer-events: none;");
     expect(bar).toContain("[data-mv2='explore-dock'] > * {\n    pointer-events: auto;");
-    expect(bar).toMatch(/\[data-mv2='explore-dock'\]::before \{[^}]*pointer-events: none;[^}]*z-index: -1;|\[data-mv2='explore-dock'\]::before \{[^}]*z-index: -1;[^}]*pointer-events: none;/);
+    expect(bar).toMatch(/\[data-mv2='explore-dock'\]::before \{[^}]*pointer-events: none;[^}]*z-index: var\(--z-under\);|\[data-mv2='explore-dock'\]::before \{[^}]*z-index: var\(--z-under\);[^}]*pointer-events: none;/);
     // it keeps the pill's height, so it rides exactly where the pill rode
     expect(bar).not.toMatch(/height:/);
     // the app hero's row is one token high, and the phone's strip counts it in place of the old lead

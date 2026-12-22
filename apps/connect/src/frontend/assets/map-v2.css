@@ -87,6 +87,7 @@
   --fw-regular: 400;
   --fw-semibold: 600;
   /* z-index: the app's real stacking (bottom nav 50, the Impact Idea preview 120, modals 200, toasts 400) */
+  --z-under: -1;             /* a layer under its own box's content: the fade bar's band under the nav's buttons */
   --z-sticky: 1;             /* local lift: a sticky bar paints above the content in its own block */
   --z-pin: 10;
   --z-controls: 20;
@@ -4758,7 +4759,7 @@ button[data-mv2='quiet-main'] {
     content: '';
     position: absolute;
     inset: 0;
-    z-index: -1;
+    z-index: var(--z-under);
     pointer-events: none;
     background: linear-gradient(
       to top,
