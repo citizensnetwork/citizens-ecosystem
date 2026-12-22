@@ -25,6 +25,8 @@ Component CSS reads `var(--…)` only. Raw colours and px values live in the tok
 | Category groups   | `--cat-worship`, `--cat-serve`, `--cat-culture`, `--cat-learn`, `--cat-audiences`, `--cat-business`: one muted colour per group (#210), light and dark; read through `[data-cat]` as `--cat-c`                                                                                                        |
 | Glass and nav     | `--glass-bg`, `--glass-blur` (frosted controls over the map), `--nav-dim`, `--accent-soft` (the selected nav item), `--select-w` (gold ring and selection outline), `--nav-btn` 56 px, `--nav-zone`, `--explore-card-w` 280 px (the Discover page's cards)                                            |
 | Map-first sizes   | v4, founder 2026-10-30: `--explore-row-card-w` 236 px and `--explore-cover-ratio` 5 / 2 (the home panel's cards), `--explore-grab-h` 24 px, `--explore-head-h` 36 px, `--explore-body-min`, `--ctrl-btn` 36 px (the map's zoom and locate buttons), `--icon-sm`, `--sheet-half-h` 40dvh, `--card-ink` |
+| Glass look        | December 2026 (founder, 2026-11-26 to 2026-12-21): `--theme-base` (cream `#f7f6f1` light, charcoal `#1b1c18` dark: the map's fade colour), `--theme-line` (frosted rim), `--float-bg` and `--float-blur` 22 px (a frosted panel over the map), `--float-solid` (a card on that panel, the search field), `--float-line`, `--float-glint` (the top highlight line), `--float-shadow`, `--glass-card` and `--glass-card-blur` 18 px (a preview or row card), `--radius-card` 24 px (a card, panel or preview), `--radius-inner` 16 px (a plate inside a card), `--wash` 18 % (a category colour run into a chosen card) |
+| Phone foot        | `--xp-dock-h` 64 px (the nav), `--phone-fade-blur` 18 px (the fade bar and the foot fade under it), `--fade-bar-solid` 96 % and `--fade-bar-mid` 80 % (how much of `--theme-base` the fade bar holds at its foot and halfway up), `--fade-bar-mask` 62 % (drawn solid up to there, then feathered), `--xp-apps-h` 36 px (the app hero's tab row), `--xp-strip` 164 px and `--xp-strip-phone` 152 px plus the safe-area inset (the lowered Explore strip) |
 
 Light is `:root` and dark is `[data-theme='dark']`. Dark is set from the phone's own setting by `app/map-v2-lib.jsx`.
 
@@ -32,7 +34,7 @@ Light is `:root` and dark is `[data-theme='dark']`. Dark is set from the phone's
 
 - **Spacing:** use only the `--space-*` scale. Inside a card, gap `--space-2` and padding `--space-3`. Between sections, `--space-5`. Page side padding is `--space-4`.
 - **Type:** at most three sizes (`--fs-1` to `--fs-3`) and two weights per screen. Titles use `--fs-3` semibold, body `--fs-2`, meta `--fs-1` in `--text-2`.
-- **Radii:** only 8, 12, 20 or full.
+- **Radii:** only 8, 12, 16 (`--radius-inner`), 20, 24 (`--radius-card`) or full.
 - **Icons:** one family (`window.Icon`, `app/icons.jsx`), stroke 2.
 - **Copy:** every Map v2 string goes in `app/map-v2-strings.jsx`. Write South African English in sentence case, 12 words or fewer per label.
 
@@ -96,6 +98,18 @@ The map home's bottom panel (`app/map-v2-explore.jsx`): a handle, then "Explore"
 - **The map's zoom, un-zoom and locate buttons** (`--ctrl-btn`, 36 px) are hidden on a phone while the panel is up and come back when it is lowered; the Map nav (the clean map) and a laptop (room and a mouse) always show them. Only those two groups hide: the "Online in this area" globe is a feature and stays. The credit and the MapTiler logo are never hidden.
 - The panel reports its height as `--explore-h`, so the logo, the credit and the "frame the data" padding stay clear of it.
 - **See all** opens the Discover page (below). The card itself is `MapV2Explore.cardFor`, shared by both: never copy it.
+
+### The app hero and the fade bar (founder, 2026-12-21; stage 1 built 2026-12-22)
+
+The Explore strip opens with one tab per app of the Citizens Economy (`app-tabs`, `role="tablist"`): **Connect**, then **Wear**. More apps join in later stages.
+
+- **Connect** is the map itself. Its tab shows the Where to… tiles and rows exactly as before, with no filter.
+- **Any other app** is a focus of its own (`{ kind: 'app', id }`, like a Where to… tile). The map keeps only the Connect listings that app is about, matched through a Where to… tile (Wear: the Shop tile, `retail-shopping` and `christian-businesses`). The panel shows them as cards, nearest first, and the row's last card (`app-end`, `--pp-square`, an `--accent` fill with its `--accent-contrast` label) opens the full app at `https://219.co.za/citizens/<app>` in a new tab. With nothing nearby, the panel says so and still shows that card.
+- An app's pins are Connect's own listings. No new kind of Connect listing is made for an app (founder lock, 2026-12-07).
+- The tabs are the Where to… tabs' frosted plates (`--xp-tile`, `--xp-tile-on` when chosen), one `--xp-apps-h` row high, with a `--hit` tap area. The row took the place of the old "Where Christians…" lead, so the strip grew by 12 px.
+- Words: `MapV2Strings.explore.apps` (`name`, `empty`, `endTitle`, `endLine`, `endButton`). Code: `APPS`, `appMatches`, `appUrl` in `app/map-v2-explore.jsx`; the map's filter in `app/home.jsx`.
+
+**The fade bar (phone).** The nav (Me, Map, Do, Explore) is a full-width band of `--theme-base` glass, blurred by `--phone-fade-blur`. It is `--fade-bar-solid` at the foot, `--fade-bar-mid` halfway up and clear at the top, where a mask (`--fade-bar-mask`) feathers it into the map. It replaced the floating pill (`--glass-bg`, `--radius-full`) on phones. It keeps the pill's height (`--xp-dock-h`) and rides exactly where the pill rode: at rest above the foot, above the strip's top edge, hidden in a focus and under the pin carousel. Under the resting nav, the foot fade (`phone-pull`) continues the band to the screen's edge. Wide screens keep the pill.
 
 ### The Discover page (#210)
 

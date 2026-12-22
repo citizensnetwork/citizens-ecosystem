@@ -585,6 +585,18 @@
         coffee: 'Coffee', church: 'Church', worship: 'Worship', pray: 'Pray', gather: 'Gather', market: 'Market', social: 'Social',
         bond: 'Bond', run: 'Run', learn: 'Learn', serve: 'Serve', heal: 'Heal', create: 'Create', shop: 'Shop', ideas: 'Projects',
       },
+      // The app hero (founder, 2026-12-21): one tab per app of the Citizens Economy. Connect is the map itself.
+      apps: {
+        label: 'Citizens apps',
+        connect: { name: 'Connect' },
+        wear: {
+          name: 'Wear',
+          empty: 'No Christian shops nearby yet.',
+          endTitle: 'Citizens Wear',
+          endLine: 'Shop, save and follow faith-rooted brands.',
+          endButton: 'Open Wear',
+        },
+      },
       lower: 'Show more map',
       raise: 'Raise panel',
       under: 'Under 100 m away',

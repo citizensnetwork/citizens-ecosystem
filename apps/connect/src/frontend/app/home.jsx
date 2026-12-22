@@ -145,6 +145,9 @@
     const tileRec = tile && X.tileOf ? X.tileOf(tile) : null;
     const secKey = focus && focus.kind === 'sec' ? secIds.join('|') : '';
     const focusKey = focus ? focus.kind + ':' + focus.id : '';
+    // A Where to… tile, an Explore row or an app hero tab (founder, 2026-12-21): each shows its town and keeps its own pins.
+    const townKind = !!(focus && (focus.kind === 'tile' || focus.kind === 'sec' || focus.kind === 'app'));
+    const appFocus = focus && focus.kind === 'app' ? focus.id : '';
     const focusRef = useRef(focus);
     focusRef.current = focus;
     // Camera town for the active Where-to / section focus. Captured synchronously on focusKey change
@@ -152,7 +155,7 @@
     const townHold = useRef({ key: '', town: null });
     if (townHold.current.key !== focusKey) {
       townHold.current.key = focusKey;
-      if (!focusKey || !(focus && (focus.kind === 'tile' || focus.kind === 'sec'))) {
+      if (!focusKey || !townKind) {
         townHold.current.town = null;
       } else {
         const api = mapApi.current;
@@ -170,10 +173,11 @@
     const contribFocus = focus && focus.kind === 'contrib' ? focus.id : '';
     const focusTest = useMemo(() => {
       if (contribFocus) return (m) => m.ownerId === contribFocus;
+      if (appFocus && X.appMatches) return (m) => X.appMatches(appFocus, m);
       if (tileRec && !tileRec.ideas && X.tileMatches) return (m) => X.tileMatches(tile, m);
       if (secKey) { const set = new Set(secKey.split('|')); return (m) => set.has(m.id); }
       return null;
-    }, [X, tile, tileRec, secKey, contribFocus]);
+    }, [X, tile, tileRec, secKey, contribFocus, appFocus]);
     const pinFilter = useMemo(() => {
       if (!focusTest && !group) return null;
       const near = window.MapV2Nearby;
@@ -184,7 +188,7 @@
       };
       // Town radius only while the live camera is at/above town scale — zooming out to find more
       // matches must not keep the 40 km clamp (founder, 2026-11-23).
-      const focusTown = !!(focus && (focus.kind === 'tile' || focus.kind === 'sec') && town);
+      const focusTown = !!(townKind && town);
       return (m) => {
         if (focusTest && !focusTest(m)) return false;
         if (group && !(X.groupOf && X.groupOf(m) === group)) return false;
@@ -202,7 +206,7 @@
     useEffect(() => {
       setShowIdeas(!!(tileRec && tileRec.ideas));
       if (!focusKey || !town) return;
-      if (!(focus && (focus.kind === 'tile' || focus.kind === 'sec'))) return;
+      if (!townKind) return;
       const api = mapApi.current;
       if (!api || !api.survey) return;
       skipFrame.current = true;
@@ -473,7 +477,7 @@
     // Two-tap for every preview (founder, 2026-12-09): 1st centres the map icon; 2nd raises the shared
     // pull-up with details under the card (no separate Where-to duplicate card).
     chosen.current = { id: selected, type: selType };
-    const whereTo = !!(focus && focus.kind === 'tile');
+    const whereTo = !!(focus && (focus.kind === 'tile' || focus.kind === 'app'));
     const tapCard = (id, t) => {
       if (t === 'idea') { setSheet(null); setSelected(id); setSelType(t); return; }
       if (selected === id) {
@@ -500,6 +504,10 @@
           return { label: cat.word, colour: g ? 'var(--grp-' + g + ')' : 'var(--accent)' };
         }
         return { label: (XS.panel && XS.panel[focus.id]) || focus.id, colour: 'var(--accent)' };
+      }
+      if (appFocus) {
+        const words = (XS.apps && XS.apps[appFocus]) || {};
+        return { label: words.name || appFocus, colour: 'var(--grp-business)' };
       }
       if (contribFocus) {
         const who = contributors.find((c) => c.id === contribFocus);

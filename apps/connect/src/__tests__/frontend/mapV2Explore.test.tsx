@@ -294,6 +294,7 @@ describe("Explore panel (founder, 2026-11-17: rest, strip, focus, open)", () => 
   const markers = [mk("one", 1, { title: "First church" }), mk("two", 3, { title: "Second café", category: "hospitality-cafes", type: "place", ownerName: "Anchor Community Church" }), mk("three", 6, { title: "Third", type: "event", category: "care-recovery" })];
   const sources = { contributors: [{ id: "one", coverPhoto: "https://img.test/one.jpg" }], places: [], events: [] };
   const P = () => (S.explore as unknown as { panel: Record<string, string> }).panel;
+  const A = () => (S.explore as unknown as { apps: Record<string, string> & Record<string, Record<string, string>> }).apps;
   const mode = () => document.querySelector("[data-mv2='explore']")!.getAttribute("data-mode");
   // The map screen owns the focus; this stands in for it.
   function Harness(props: Record<string, unknown>) {
@@ -317,8 +318,11 @@ describe("Explore panel (founder, 2026-11-17: rest, strip, focus, open)", () => 
     expect(screen.getByRole("button", { name: "Coffee" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Heal" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Contributors" })).toBeNull();
-    // strip lead above the tiles (founder, 2026-11-22); no old "Explore" / count line
-    expect(screen.getByRole("heading", { name: P().whereLead })).toBeTruthy();
+    // the app hero's tabs head the strip (founder, 2026-12-21; they took the "Where Christians…" lead's place), Connect chosen
+    expect(screen.getByRole("tablist", { name: A().label })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Connect" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tab", { name: "Wear" }).getAttribute("aria-selected")).toBe("false");
+    expect(screen.queryByRole("heading", { name: P().whereLead })).toBeNull();
     expect(document.querySelector("[data-mv2='explore-peek']")).toBeNull();
     expect(document.querySelector("[data-mv2='explore-handle']")).toBeTruthy();
     // no chevron on the handle: the gold nudge under the nav says there is more (founder, 2026-11-25)
@@ -345,7 +349,61 @@ describe("Explore panel (founder, 2026-11-17: rest, strip, focus, open)", () => 
     expect(back.getAttribute("data-mv2")).toBe("xfocus-back");
     fireEvent.click(back);
     expect(mode()).toBe("strip");
-    expect(screen.queryByRole("tab")).toBeNull();
+    // the strip has no Where to… tabs, only the app hero's
+    expect(screen.queryByRole("tab", { name: "Coffee" })).toBeNull();
+    expect(screen.getAllByRole("tab").map((t) => t.getAttribute("data-app"))).toEqual(["connect", "wear"]);
+  });
+
+  describe("the app hero (founder, 2026-12-21: option A, stage 1)", () => {
+    const shop = mk("shop", 2, { title: "Kingdom outfitters", category: "retail-shopping", type: "place" });
+    const biz = mk("biz", 5, { title: "Faith print studio", category: "christian-businesses", type: "place" });
+    const withShops = [...markers, shop, biz];
+
+    it("has Connect and then Wear; only Wear filters, through Connect's Shop listings, and only Wear has a full app to open", () => {
+      const api = X as unknown as { APPS: { id: string }[]; appMatches: (id: string, m: unknown) => boolean; appUrl: (id: string) => string };
+      expect(api.APPS.map((a) => a.id)).toEqual(["connect", "wear"]);
+      expect(api.appMatches("wear", shop)).toBe(true);
+      expect(api.appMatches("wear", biz)).toBe(true);
+      expect(api.appMatches("wear", markers[1])).toBe(false);   // a café is not a shop
+      expect(api.appMatches("connect", shop)).toBe(false);      // Connect is the whole map, not a filter
+      expect(api.appMatches("nope", shop)).toBe(false);
+      expect(api.appUrl("wear")).toBe("https://219.co.za/citizens/wear");
+      expect(api.appUrl("connect")).toBe("");
+    });
+
+    it("Wear takes the panel to its focus: the shops nearest first, then the card that opens Citizens Wear", () => {
+      const onFocus = vi.fn();
+      function Spy(props: Record<string, unknown>) {
+        const [focus, setFocus] = React.useState<unknown>(null);
+        return React.createElement(X.Explore, { markers: withShops, sources, apiRef, selectedId: null, onOpen: vi.fn(), ...props, focus, onFocus: (f: unknown) => { onFocus(f); setFocus(f); } });
+      }
+      render(React.createElement(Spy));
+      fireEvent.click(screen.getByRole("button", { name: P().open }));
+      fireEvent.click(screen.getByRole("tab", { name: "Wear" }));
+      expect(onFocus).toHaveBeenLastCalledWith({ kind: "app", id: "wear" });
+      expect(mode()).toBe("focus");
+      expect(screen.getByRole("tab", { name: "Wear" }).getAttribute("aria-selected")).toBe("true");
+      const ids = [...document.querySelectorAll("[data-row='app'] [data-explore-id]")].map((c) => c.getAttribute("data-explore-id"));
+      expect(ids).toEqual(["shop", "biz"]);
+      const end = document.querySelector("[data-row='app'] [data-mv2='app-end']") as HTMLAnchorElement;
+      expect(end.getAttribute("href")).toBe("https://219.co.za/citizens/wear");
+      expect(end.getAttribute("target")).toBe("_blank");
+      expect(end.getAttribute("rel")).toBe("noopener noreferrer");
+      expect(end.textContent).toContain(A().wear.endButton);
+      // Connect's tab is the map with no focus: back to the strip and its Where to… tiles
+      fireEvent.click(screen.getByRole("tab", { name: "Connect" }));
+      expect(onFocus).toHaveBeenLastCalledWith(null);
+      expect(mode()).toBe("strip");
+      expect(screen.getByRole("button", { name: "Coffee" })).toBeTruthy();
+    });
+
+    it("with no shop nearby, Wear says so and still offers the way into Citizens Wear", () => {
+      render(React.createElement(Harness));
+      fireEvent.click(screen.getByRole("button", { name: P().open }));
+      fireEvent.click(screen.getByRole("tab", { name: "Wear" }));
+      expect(document.querySelector("[data-mv2='app-empty']")!.textContent).toContain(A().wear.empty);
+      expect(document.querySelector("[data-mv2='app-empty'] [data-mv2='app-end']")).toBeTruthy();
+    });
   });
 
   it("a card's cover photo is the whole card's backdrop (never a band), its top row holds glyph and distance, and an unsafe URL draws nothing", () => {
@@ -607,6 +665,20 @@ describe("the stylesheet and the wiring", () => {
   const light = css.slice(css.indexOf(":root {"), css.indexOf("[data-theme='dark'] {"));
   const dark = css.slice(css.indexOf("[data-theme='dark'] {"), css.indexOf("/* ── 3. Reduced motion"));
 
+  it("draws the phone's nav as the fade bar (founder, 2026-12-21): full width, --theme-base glass that feathers into the map", () => {
+    const phone = css.slice(css.indexOf("@media (max-width: 47.9375rem) {\n  [data-mv2='explore-host']"));
+    const bar = phone.slice(phone.indexOf("/* The fade bar"), phone.indexOf("/* Phone pull-up"));
+    expect(bar).toContain("width: 100%;");
+    expect(bar).toContain("border-radius: 0;");
+    expect(bar).toMatch(/color-mix\(in srgb, var\(--theme-base\) var\(--fade-bar-solid\), transparent\)/);
+    expect(bar).toContain("mask-image: linear-gradient(to top, black var(--fade-bar-mask), transparent 100%);");
+    // it keeps the pill's height, so it rides exactly where the pill rode
+    expect(bar).not.toMatch(/height:/);
+    // the app hero's row is one token high, and the phone's strip counts it in place of the old lead
+    expect(light).toMatch(/--xp-apps-h: 36px;/);
+    expect(light).toMatch(/--xp-strip-phone: calc\([^;]*var\(--xp-apps-h\)/);
+  });
+
   it("defines one colour token per group in both looks, and a rule that hands it to [data-cat]", () => {
     for (const g of X.GROUPS) {
       expect(light, g).toMatch(new RegExp(`--cat-${g}: #[0-9a-f]{6};`));
@@ -655,14 +727,14 @@ describe("the stylesheet and the wiring", () => {
   it("registers both modules after the sheet and before the home screen, in the page and in the build", () => {
     const html = read("src/frontend/index.html");
     const build = read("scripts/build-frontend.js");
-    for (const [f, v] of [["map-v2-explore.jsx", "20261222q"], ["map-v2-nav.jsx", "20261026c"]]) {
+    for (const [f, v] of [["map-v2-explore.jsx", "20261222s"], ["map-v2-nav.jsx", "20261026c"]]) {
       expect(html).toContain(`src="app/${f}?v=${v}"`);
       expect(html.indexOf("app/map-v2-sheet.jsx")).toBeLessThan(html.indexOf("app/" + f));
       expect(html.indexOf("app/" + f)).toBeLessThan(html.indexOf("app/home.jsx"));
       expect(build.indexOf("'map-v2-sheet.jsx'")).toBeLessThan(build.indexOf(`'${f}'`));
       expect(build.indexOf(`'${f}'`)).toBeLessThan(build.indexOf("'home.jsx'"));
     }
-    expect(read("src/frontend/app/map-v2-lib.jsx")).toContain("/assets/map-v2.css?v=20261220a");
+    expect(read("src/frontend/app/map-v2-lib.jsx")).toContain("/assets/map-v2.css?v=20261222s");
     const sheetCss = read("src/frontend/assets/map-v2.css");
     expect(sheetCss).toMatch(/\[data-mv2='explore'\] \{[\s\S]*?touch-action: none;/);
     // Where-to category tiles swipe sideways in focus and in the open preview (founder, 2026-11-23)
@@ -1171,7 +1243,7 @@ describe("Where to… and the category carousels draw only what the pool holds (
     render(React.createElement(Harness, { markers: [] }));
     fireEvent.click(screen.getByRole("button", { name: P().open }));
     expect(document.querySelector("[data-mv2='where-block']")).toBeNull();
-    expect(screen.queryByRole("heading", { name: P().whereLead })).toBeNull();
+    expect(document.querySelector("[data-mv2='app-tabs']")).toBeNull();
   });
 
   it("adds one carousel per populated category straight after Near & now, in Where to… order, none for an empty one", () => {

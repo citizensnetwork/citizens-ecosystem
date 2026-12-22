@@ -193,7 +193,8 @@
   --explore-body-min: 160px;                /* the least the panel holds, so the category list always has room */
   --ctrl-btn: 36px;                         /* the map's own zoom and locate buttons */
   --crown: 52px;                            /* the home button: a glass circle on a 1px gold ring */
-  --xp-strip: 152px;                        /* handle + Where Christians… lead + tiles (founder, 2026-11-22) */
+  --xp-strip: 164px;                        /* handle + the app tabs + tiles (founder, 2026-11-22; app tabs 2026-12-22) */
+  --xp-apps-h: 36px;                        /* the app hero's tab row at the head of the strip (it took the 24 px lead's place) */
   --safe-bottom: env(safe-area-inset-bottom, 0px); /* the home-indicator inset; one name so a test can stand in for a notched phone */
   --edge-hair: 2px;                         /* the hairline of air between a foot card and the screen edge (never clipped, never flush) */
   --xcard-ico: 24px;                        /* a preview card's top row: the category glyph and the Details button share this box */
@@ -230,8 +231,8 @@
   --cp-photo: 112px;                        /* a gallery photo */
   --xl-media: 56px;                         /* the picture or glyph at the left of an Events / Places / Contributors list row */
   --xp-arrow-h: 20px;                       /* a phone's pull-up arrow row under the Where to… tiles */
-  /* a phone's lowered Where to… strip: handle band + title + tiles + the arrow row (the safe-area inset is added where it is used) */
-  --xp-strip-phone: calc(var(--space-2) + var(--space-1) + var(--space-1) + var(--lh-3) + var(--space-1) + var(--space-1) + var(--xp-tile-size-phone) + var(--xp-arrow-h));
+  /* a phone's lowered Where to… strip: handle band + the app tabs + tiles + the arrow row (the safe-area inset is added where it is used) */
+  --xp-strip-phone: calc(var(--space-2) + var(--space-1) + var(--space-1) + var(--xp-apps-h) + var(--space-1) + var(--space-1) + var(--xp-tile-size-phone) + var(--xp-arrow-h));
   --xp-dock-h: 64px;                        /* the sticky nav the crown becomes */
   /* lowered strip hugs the cards (handle + square); foot dock sits outside the peek, not as empty band under cards */
   --pp-card-w: 168px;                       /* unified square preview width */
@@ -294,7 +295,10 @@
   --xs-edge-top: 28%;                       /* arrows sit slightly above mid so they clear map chrome */
   --xs-edge-blur: 14px;                     /* cream/charcoal frosted blur over the map */
   --xs-edge-arrow-inset: 0px;               /* arrows flush to the screen edge */
-  --phone-fade-blur: 18px;                  /* bottom cream/charcoal fade under the nav pill */
+  --phone-fade-blur: 18px;                  /* the phone's fade bar (the nav) and the foot fade under it: one blur */
+  --fade-bar-solid: 96%;                    /* the fade bar's foot: this much of --theme-base (cream, or charcoal in the dark look) */
+  --fade-bar-mid: 80%;                      /* ...halfway up; it is clear at its top edge, where it meets the map */
+  --fade-bar-mask: 62%;                     /* the bar is fully drawn up to here from the foot, then feathers out */
   --xs-swipe: 52px;                         /* the swipe that pulls Explore in */
   --xs-dot: 8px;                            /* the ring before a kind label */
   --xs-preview-w: 520px;                    /* the preview on a wide screen */
@@ -3977,6 +3981,110 @@ button[data-mv2='quiet-main'] {
   letter-spacing: -0.01em;
   color: var(--text-1);
 }
+/* The app hero (founder, 2026-12-21): one tab per Citizens app at the head of the strip and of an app's focus. The same
+   frosted plates as the Where to… tabs, one row high (--xp-apps-h), so the strip grew by the difference from the old lead.
+   The row does not scroll (it would clip each tab's --hit): two tabs fit; a later stage with more apps must revisit it. */
+[data-mv2='app-tabs'] {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--xp-apps-h);
+  padding: 0 var(--space-5);
+}
+[data-mv2='xfocus'] [data-mv2='app-tabs'] {
+  margin-bottom: var(--space-2);
+}
+[data-mv2='app-tab'] {
+  position: relative;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--xp-apps-h);
+  padding: 0 var(--space-3) 0 var(--space-2);
+  border: 1px solid var(--xp-tile-line);
+  border-radius: var(--radius-full);
+  background: var(--xp-tile);
+  color: var(--text-1);
+  font-family: var(--font-body);
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  font-weight: var(--fw-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+}
+/* a thumb gets the full --hit, though the plate is one row high */
+[data-mv2='app-tab']::before {
+  content: '';
+  position: absolute;
+  inset: calc((var(--hit) - var(--xp-apps-h)) / -2) 0;
+}
+[data-mv2='app-tab'] svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  color: var(--accent-ink);
+}
+[data-mv2='app-tab'][aria-selected='true'] {
+  background: var(--xp-tile-on);
+  color: var(--xp-tile-ink);
+  border-color: var(--text-1);
+}
+[data-mv2='app-tab']:focus-visible,
+[data-mv2='app-end']:focus-visible {
+  outline: var(--focus-w) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+/* An app's last card: as big as a preview card, in the accent, and the way into the full app. */
+[data-mv2='app-end'] {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: var(--pp-square);
+  height: var(--pp-square);
+  padding: var(--space-3);
+  box-sizing: border-box;
+  border-radius: var(--radius-card);
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-family: var(--font-body);
+  text-decoration: none;
+  scroll-snap-align: start;
+}
+[data-mv2='app-end'] strong {
+  font-size: var(--fs-3);
+  line-height: var(--lh-3);
+  font-weight: var(--fw-semibold);
+}
+[data-mv2='app-end'] span {
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+}
+[data-mv2='app-end'] [data-mv2='app-end-go'] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: var(--hit);
+  border-radius: var(--radius-full);
+  background: var(--surface-0);
+  color: var(--text-1);
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  font-weight: var(--fw-semibold);
+}
+[data-mv2='app-end-go'] svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+}
+/* nothing of the app's nearby yet: the words, then the way into the app all the same */
+[data-mv2='app-empty'] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 0 var(--space-5);
+}
 [data-mv2='explore-scroll'] {
   flex: 1 1 auto;
   min-height: 0;
@@ -4624,6 +4732,27 @@ button[data-mv2='quiet-main'] {
   [data-mv2='explore-dock'][data-ride] {
     touch-action: none;
   }
+  /* The fade bar (founder, 2026-12-21: option A's nav). On a phone the nav is a full-width band of --theme-base glass
+     (cream, or charcoal in the dark look) that fades up into the map, in place of the floating pill. It keeps the pill's
+     height and rides exactly where the pill rode (the transforms above), so only its look changed. */
+  [data-mv2='explore-dock'] {
+    width: 100%;
+    padding: 0 var(--space-5);
+    justify-content: space-between;
+    border: 0;
+    border-radius: 0;
+    background: linear-gradient(
+      to top,
+      color-mix(in srgb, var(--theme-base) var(--fade-bar-solid), transparent) 0%,
+      color-mix(in srgb, var(--theme-base) var(--fade-bar-mid), transparent) 50%,
+      transparent 100%
+    );
+    -webkit-backdrop-filter: blur(var(--phone-fade-blur));
+    backdrop-filter: blur(var(--phone-fade-blur));
+    -webkit-mask-image: linear-gradient(to top, black var(--fade-bar-mask), transparent 100%);
+    mask-image: linear-gradient(to top, black var(--fade-bar-mask), transparent 100%);
+    box-shadow: none;
+  }
   /* Phone pull-up: from mid nav-pill down. clip-path so blur stays circular (no square wash). */
   [data-mv2='phone-pull'] {
     position: absolute;
@@ -4635,16 +4764,10 @@ button[data-mv2='quiet-main'] {
     pointer-events: auto;
     touch-action: none;
     cursor: ns-resize;
-    background: radial-gradient(
-      ellipse 72% 110% at 50% 100%,
-      color-mix(in srgb, var(--theme-base) 58%, transparent) 0%,
-      color-mix(in srgb, var(--theme-base) 28%, transparent) 42%,
-      transparent 78%
-    );
+    /* the fade bar carries on to the screen's foot under the resting nav (one band, not a second round fade) */
+    background: color-mix(in srgb, var(--theme-base) var(--fade-bar-solid), transparent);
     -webkit-backdrop-filter: blur(var(--phone-fade-blur));
     backdrop-filter: blur(var(--phone-fade-blur));
-    -webkit-clip-path: ellipse(78% 100% at 50% 100%);
-    clip-path: ellipse(78% 100% at 50% 100%);
   }
   /* Gold nudge: at rest it sits under the nav; with the Where-to tiles up it moves to the foot, under the tiles, and
      tugs every now and then. It is the panel's only arrow (the handle bar and the arrow above the title are gone). */

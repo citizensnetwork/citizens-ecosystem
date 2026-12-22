@@ -288,6 +288,33 @@
     for (let i = 0; i < TILES.length; i++) if (tileMatches(TILES[i].id, m)) return TILES[i];
     return null;
   }
+
+  // ── The app hero (founder, 2026-12-21: option A, "app hero"; stage 1 on 2026-12-22) ──────────────────
+  // The pull-up's first row is the Citizens Economy's apps, one tab each. Connect is the map itself: its tab shows
+  // today's Where to… tiles and rows. Every other app is a focus of its own ({ kind: 'app', id }): the map keeps only
+  // the Connect listings that app is about, the pull-up shows them as cards, and the row's last card opens the full app.
+  // An app's pins are Connect's own listings (founder lock 2026-12-07: no Connect entities for clothing or courses),
+  // matched through a Where to… tile. Stage 1 is Connect and Wear; the "Coming" apps and Wear's own brands come later.
+  // A tab's words are MapV2Strings.explore.apps[id] (name, empty, endTitle, endLine, endButton).
+  const SIBLING_HUB = 'https://219.co.za/citizens';
+  const APPS = [
+    { id: 'connect', icon: 'MapPin' },
+    { id: 'wear', icon: 'Shirt', tile: 'shop', slug: 'wear' },
+  ];
+  function appOf(id) {
+    for (let i = 0; i < APPS.length; i++) if (APPS[i].id === id) return APPS[i];
+    return null;
+  }
+  /** Whether a listing belongs on the map under an app's tab. Connect has no filter of its own (it is the whole map). */
+  function appMatches(id, m) {
+    const app = appOf(id);
+    return !!(app && app.tile && tileMatches(app.tile, m));
+  }
+  /** Where an app's last card goes: the full app on the Citizens front door. Connect has none (it is this app). */
+  function appUrl(id) {
+    const app = appOf(id);
+    return app && app.slug ? SIBLING_HUB + '/' + app.slug : '';
+  }
   // The map home's nav. Do and Central are hidden until they are built out (founder, 2026-11-17); with them gone the
   // sticky nav keeps Map in the middle (Explore, Map, Me). Me opens the account menu (the top-right person button is a
   // Search button now), so everything that button held is one tap from the nav.
@@ -589,6 +616,7 @@
     const tile = focus && focus.kind === 'tile' ? focus.id : '';
     const sec = focus && focus.kind === 'sec' ? focus.id : '';
     const contrib = focus && focus.kind === 'contrib' ? focus.id : '';
+    const appId = focus && focus.kind === 'app' ? focus.id : '';   // an app's tab (Connect's own tab is no focus)
     // A wide screen has no crown-only rest (its crown heads the nav beside the search bar).
     // While the pin carousel is up (`peek`, founder 2026-11-18) the panel rests: the carousel has the foot of the map, and the
     // crown rides on its top edge. The panel's own look comes back exactly as it was when the carousel closes.
@@ -706,7 +734,7 @@
     // Where-to tiles and Explore section filters rank from the current town view (centre), not GPS — founder 2026-11-22.
     const liveTown = view.centre || view.user;
     const liveElse = view.user || view.centre;
-    const live = (focus && (focus.kind === 'tile' || focus.kind === 'sec')) ? liveTown : liveElse;
+    const live = (focus && (focus.kind === 'tile' || focus.kind === 'sec' || focus.kind === 'app')) ? liveTown : liveElse;
     const held = useRef(null);
     if (!focus) held.current = null;
     else if (!held.current && live) held.current = live;
@@ -726,6 +754,7 @@
     const ranked = (list, cap) => rank(origin, list, props.selectedId, cap || 12, limit);
     const anywhere = (list, cap) => rank(origin, list, props.selectedId, cap || 12);
     const tileItems = current ? ranked(pool.filter((m) => tileMatches(current.id, m)), 12) : [];
+    const appItems = appId ? ranked(pool.filter((m) => appMatches(appId, m)), 12) : [];
     const now = Date.now();
     const soon = (m) => { const t = Date.parse(m.startsAt || ''); return !isNaN(t) && t >= now && t - now <= 6 * HOUR; };
     const weekend = weekendBounds(now);
@@ -758,7 +787,9 @@
       const r = props.reveal;
       if (!r || r.id !== props.selectedId || !r.focus) return undefined;
       const m = pool.find((x) => x.id === r.id);
-      const next = m ? tileFor(m) : null;
+      // under an app's tab a pin of that app keeps the tab (its card is in the app's row already)
+      const keepApp = !!(m && appId && appMatches(appId, m));
+      const next = m && !keepApp ? tileFor(m) : null;
       if (next) setFocus({ kind: 'tile', id: next.id });
       setStage((s) => (s === 'rest' ? 'strip' : s));
       pendingFocus.current = r.id;
@@ -775,6 +806,8 @@
     // A tile or a row taken over: the panel settles at its focus height (from the full panel too).
     const chooseTile = (id) => { setFocus(tile === id ? null : { kind: 'tile', id: id }); setStage('strip'); };
     const chooseRow = (id) => { setFocus(sec === id ? null : { kind: 'sec', id: id }); setStage('strip'); };
+    // An app's tab: Connect is the map with no focus; any other app takes the panel over like a Where to… tile.
+    const chooseApp = (id) => { setFocus(id === 'connect' || !appOf(id) ? null : { kind: 'app', id: id }); setStage('strip'); };
     const raise = () => setStage('open');
     const lower = () => {
       if (open) { setStage('strip'); return; }
@@ -1098,7 +1131,7 @@
     // A card in the full panel takes its row over first; the map screen then chooses it (a second tap opens it).
     const openCard = (row) => (id, type) => {
       if (open) {
-        if (row === 'tile' || row === 'results') setStage('strip');
+        if (row === 'tile' || row === 'results' || row === 'app') setStage('strip');
         // (a card never turns its row's focus off, even when that row is the focus already: only its tab toggles)
         else if (SECTIONS.indexOf(row) !== -1 || isCatRow(row)) { setFocus({ kind: 'sec', id: row }); setStage('strip'); }
       }
@@ -1150,13 +1183,13 @@
     const tilesBig = () => {
       if (!loaded) {
         return h('div', { 'data-mv2': 'where-block', 'data-loading': '' },
-          h('h3', { 'data-mv2': 'where-lead' }, P.whereLead || P.where),
+          appTabs(),
           h('div', { 'data-mv2': 'explore-tiles', 'aria-hidden': 'true' },
             [0, 1, 2, 3, 4].map((i) => h('span', { key: i, 'data-mv2': 'explore-tile', 'data-skeleton': '' }))));
       }
       if (!shownTiles.length) return null;
       return h('div', { 'data-mv2': 'where-block' },
-        h('h3', { 'data-mv2': 'where-lead' }, P.whereLead || P.where),
+        appTabs(),
         tilesShell(h('div', {
           ref: tabsRef, 'data-mv2': 'explore-tiles', role: 'group', 'aria-label': P.where, onScroll: measureTiles,
         }, shownTiles.map((t) => h('button', {
@@ -1170,6 +1203,58 @@
     const rowTabs = () => tilesShell(h('div', {
       ref: tabsRef, 'data-mv2': 'explore-tiles', 'data-tabs': '', role: 'tablist', 'aria-label': P.rows, onScroll: measureTiles,
     }, SEC_IDS.filter((id) => (rows[id] || []).length || id === sec).map((id) => tab(id, rowTitle(id), null, sec === id, () => chooseRow(id), { 'data-sec': id }))));
+    // The app hero's tabs (founder, 2026-12-21: option A): one per app of the Citizens Economy, Connect first. They head the
+    // strip (in place of the old "Where Christians…" lead) and an app's own focus, so a tap moves between the apps from either.
+    const A = str.apps || {};
+    const appTabs = () => h('div', {
+      'data-mv2': 'app-tabs', role: 'tablist', 'aria-label': (A.label || ''),
+    }, APPS.map((a) => {
+      const on = (appId || 'connect') === a.id;
+      const words = A[a.id] || {};
+      return h('button', {
+        key: a.id, type: 'button', role: 'tab', 'data-mv2': 'app-tab', 'data-app': a.id,
+        'aria-selected': on ? 'true' : 'false', onClick: () => chooseApp(a.id),
+      }, Icon ? h(Icon, { name: a.icon, size: 16 }) : null, h('span', null, words.name || a.id));
+    }));
+    // The app's last card: what the app is for, and the way into the full app (a new tab: it is a sibling app).
+    const appEnd = (id) => {
+      const words = A[id] || {};
+      const href = appUrl(id);
+      return h('a', {
+        key: 'app-end:' + id, 'data-mv2': 'app-end', 'data-app': id, href: href || undefined,
+        target: '_blank', rel: 'noopener noreferrer',
+      },
+        h('strong', null, words.endTitle || ''),
+        h('span', null, words.endLine || ''),
+        h('span', { 'data-mv2': 'app-end-go' }, words.endButton || '', Icon ? h(Icon, { name: 'ExternalLink', size: 14 }) : null));
+    };
+    // An app's focus: the corners, the app tabs, then its cards and the way into the app (the focus height is shared with
+    // Where to…, so what the app is for lives on the last card, not on a line of its own).
+    const appFocusView = () => {
+      const words = A[appId] || {};
+      return h('div', { 'data-mv2': 'xfocus', 'data-focus': 'app', 'data-app': appId },
+        h('div', { 'data-mv2': 'xfocus-chrome' },
+          h('button', {
+            type: 'button', 'data-mv2': 'xfocus-back', 'aria-label': P.closeRow || P.allTypes,
+            onClick: () => setFocus(null),
+          }, Icon ? h(Icon, { name: 'ChevronLeft', size: 18 }) : null),
+          h('button', {
+            type: 'button', 'data-mv2': 'xfocus-close', 'aria-label': P.lower,
+            onClick: () => { setFocus(null); setStage(desk ? 'strip' : 'rest'); },
+          }, Icon ? h(Icon, { name: 'X', size: 18 }) : null)),
+        appTabs(),
+        appItems.length
+          ? h(XRow, { id: 'app', list: appItems, selectedId: props.selectedId }, appItems.map((r) => h(XCard, {
+            key: 'app:' + r.m.id, m: r.m, meters: r.meters, rec: byKey.get(r.m.type + ':' + r.m.id),
+            groupWords: str.groups, distWords: cardDist,
+            selected: props.selectedId === r.m.id,
+            detailsCue: true, cueLabel: (str.peek && (str.peek.detailsCue || str.peek.detailsBadge)) || '',
+            onOpen: openCard('app'),
+          })).concat([appEnd(appId)]))
+          : h('div', { 'data-mv2': 'app-empty' },
+            h('p', { 'data-mv2': 'explore-empty' }, words.empty || ''),
+            appEnd(appId)));
+    };
     // The focus: Back + Close on the corners (subtle), tabs, and the row's cards — same drawer chrome language
     // as pinpeek (founder, 2026-11-22: no "Live and nearby" / "Close" labels).
     // A Contributor chosen in the list (first tap): only their places and events are lit on the map; the second tap opens the profile.
@@ -1192,6 +1277,7 @@
     };
     const focusView = () => {
       if (contrib) return contribFocusView();
+      if (appId) return appFocusView();
       const list = tile ? tileItems : (rows[sec] || []);
       return h('div', { 'data-mv2': 'xfocus', 'data-focus': tile ? 'tile' : 'sec' },
         h('div', { 'data-mv2': 'xfocus-chrome' },
@@ -2045,7 +2131,7 @@
   }
 
   window.MapV2Explore = {
-    ROW_CAP, SETTLE_MS, GROUPS, nearbyLimit, GROUP_OF, categoryChoices, GroupChips, PILLS, TILES, NO_TILE, groupOf, pillMatches, tileOf, tileMatches, tileFor, catTile, tileCounts, PANEL_ORDER, orderRows, rank, useNarrow, indexSources, cardFor, Pills, Categories, Explore, SECTIONS,
+    APPS, appOf, appMatches, appUrl, ROW_CAP, SETTLE_MS, GROUPS, nearbyLimit, GROUP_OF, categoryChoices, GroupChips, PILLS, TILES, NO_TILE, groupOf, pillMatches, tileOf, tileMatches, tileFor, catTile, tileCounts, PANEL_ORDER, orderRows, rank, useNarrow, indexSources, cardFor, Pills, Categories, Explore, SECTIONS,
     peekOrder, nearestIndex, PinCarousel, PeekExplore,
     placeWhereLine, eventDateLine, cardMetaLine, looksStreet,
     lastView: () => lastView,

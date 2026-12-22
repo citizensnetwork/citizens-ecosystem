@@ -90,10 +90,12 @@ test.describe("the map home on a phone", () => {
     await open(page);
     await nudge(page).click();
     await expect(sheet(page)).toHaveAttribute("data-mode", "strip");
-    expect(await settled(page)).toBe(140);
+    // 140 until 2026-12-22, when the app hero's tab row (36 px) took the 24 px lead's place
+    expect(await settled(page)).toBe(152);
     await expect(page.getByRole("button", { name: "Coffee", exact: true })).toBeVisible();
-    // strip lead above the tiles (founder, 2026-11-22); no old "Explore" / count / "Near you" line
-    await expect(sheet(page).getByRole("heading", { name: "Where Christians…" })).toBeVisible();
+    // the app hero's tabs above the tiles (founder, 2026-12-21, in the lead's place); no old "Explore" / count / "Near you" line
+    await expect(sheet(page).getByRole("tab", { name: "Connect" })).toHaveAttribute("aria-selected", "true");
+    await expect(sheet(page).getByRole("tab", { name: "Wear" })).toBeVisible();
     await expect(sheet(page).getByText(/near you/i)).toHaveCount(0);
     // no handle bar and no arrow between the nav and the title; the panel's one arrow is under the tiles (founder, 2026-12-16)
     await expect(page.locator("[data-mv2='explore-handle']")).toBeHidden();
@@ -109,7 +111,7 @@ test.describe("the map home on a phone", () => {
     expect(tiles.width).toBeGreaterThanOrEqual(44);
     // the nav rides one --nudge-room (+ the dock's own foot gap) above the panel: the arrow is no longer between them
     expect(n.y - (c.y + c.height)).toBeGreaterThan(100);
-    const lead = (await sheet(page).getByRole("heading", { name: "Where Christians…" }).boundingBox())!;
+    const lead = (await sheet(page).locator("[data-mv2='app-tabs']").boundingBox())!;
     expect(lead.y - (c.y + c.height)).toBeLessThanOrEqual(24);
     // tapping the arrow raises the panel
     await nudge(page).click();
