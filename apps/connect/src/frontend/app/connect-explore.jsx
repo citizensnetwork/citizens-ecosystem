@@ -443,6 +443,15 @@
       clear();
       window.requestAnimationFrame(clear);
     };
+    // The bar grows when it sticks (its top padding clears the crown), which can happen just after the focus moved (the
+    // list was scrolled at once before focus): look again then, for a card that keyboard focus put in the list.
+    useEffect(() => {
+      const t = document.activeElement;
+      const sc = scroller.current;
+      if (!sc || !t || !t.closest || !t.closest("[data-mv2='xs-wrap'][data-content]") || !sc.contains(t)) return;
+      if (window.performance.now() - pressedAt.current < 600) return;
+      revealClear(sc, t);
+    }, [stuck]);   // eslint-disable-line react-hooks/exhaustive-deps
 
     const area = chrome.useArea ? chrome.useArea() : '';
     const wideScreen = chrome.useWide ? chrome.useWide() : false;
