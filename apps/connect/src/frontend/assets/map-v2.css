@@ -4741,6 +4741,25 @@ button[data-mv2='quiet-main'] {
     justify-content: space-between;
     border: 0;
     border-radius: 0;
+    background: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+    /* the band spans the screen, but only the nav's own buttons and menu take a tap: the rest of the band lets taps
+       through to whatever it fades over (the map, or the last card of a list scrolled to its end) */
+    pointer-events: none;
+  }
+  [data-mv2='explore-dock'] > * {
+    pointer-events: auto;
+  }
+  /* The band itself is a layer under the buttons: its mask must never reach the nav's own children (the Do menu opens
+     above the bar, and a mask on the bar would hide it and let the map take its taps). */
+  [data-mv2='explore-dock']::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
     background: linear-gradient(
       to top,
       color-mix(in srgb, var(--theme-base) var(--fade-bar-solid), transparent) 0%,
@@ -4751,7 +4770,6 @@ button[data-mv2='quiet-main'] {
     backdrop-filter: blur(var(--phone-fade-blur));
     -webkit-mask-image: linear-gradient(to top, black var(--fade-bar-mask), transparent 100%);
     mask-image: linear-gradient(to top, black var(--fade-bar-mask), transparent 100%);
-    box-shadow: none;
   }
   /* Phone pull-up: from mid nav-pill down. clip-path so blur stays circular (no square wash). */
   [data-mv2='phone-pull'] {

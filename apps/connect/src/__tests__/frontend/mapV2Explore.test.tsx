@@ -672,6 +672,14 @@ describe("the stylesheet and the wiring", () => {
     expect(bar).toContain("border-radius: 0;");
     expect(bar).toMatch(/color-mix\(in srgb, var\(--theme-base\) var\(--fade-bar-solid\), transparent\)/);
     expect(bar).toContain("mask-image: linear-gradient(to top, black var(--fade-bar-mask), transparent 100%);");
+    // the mask sits on a layer under the buttons, never on the nav itself: the Do menu opens above the bar (a masked nav
+    // hid it, and the map took its taps)
+    const own = bar.slice(bar.indexOf("[data-mv2='explore-dock'] {"), bar.indexOf("[data-mv2='explore-dock']::before {"));
+    expect(own).not.toMatch(/mask-image/);
+    // only the buttons and the Do menu take taps: the rest of the full-width band lets them through
+    expect(own).toContain("pointer-events: none;");
+    expect(bar).toContain("[data-mv2='explore-dock'] > * {\n    pointer-events: auto;");
+    expect(bar).toMatch(/\[data-mv2='explore-dock'\]::before \{[^}]*pointer-events: none;[^}]*z-index: -1;|\[data-mv2='explore-dock'\]::before \{[^}]*z-index: -1;[^}]*pointer-events: none;/);
     // it keeps the pill's height, so it rides exactly where the pill rode
     expect(bar).not.toMatch(/height:/);
     // the app hero's row is one token high, and the phone's strip counts it in place of the old lead
