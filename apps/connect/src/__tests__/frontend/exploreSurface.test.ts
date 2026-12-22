@@ -23,7 +23,6 @@ type Api = {
   swipeOf: (a: Pt3 | null, b: Pt3 | null, distance?: number) => string;
   edgeArrowsOn: () => boolean;
   navNext: (current: string, dir: string) => string;
-  exploreDoubleTap: (e: { timeStamp: number; detail: number }) => boolean;
 };
 type Pt3 = { x: number; y: number; t: number };
 let X: Api;
@@ -166,12 +165,5 @@ describe("the nav as a second way round the screens (founder, 2026-12-22)", () =
     expect(X.navNext("me", "right")).toBe("explore");
     expect(X.navNext("do", "left")).toBe("");
     expect(X.navNext("map", "")).toBe("");
-  });
-  it("a second tap of Explore soon after the first is a double tap; a slow one starts again", () => {
-    expect(X.exploreDoubleTap({ timeStamp: 1000, detail: 1 })).toBe(false);
-    expect(X.exploreDoubleTap({ timeStamp: 1250, detail: 1 })).toBe(true);
-    expect(X.exploreDoubleTap({ timeStamp: 2000, detail: 1 })).toBe(false);
-    expect(X.exploreDoubleTap({ timeStamp: 3000, detail: 1 })).toBe(false);
-    expect(X.exploreDoubleTap({ timeStamp: 3100, detail: 2 })).toBe(true);
   });
 });

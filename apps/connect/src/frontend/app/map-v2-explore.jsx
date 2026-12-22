@@ -1486,11 +1486,11 @@
             'data-emphasis': item.emphasis ? '' : undefined,
             'aria-current': item.id === 'map' ? 'page' : undefined,
             'aria-expanded': item.door ? (door ? 'true' : 'false') : undefined,
-            onClick: (e) => {
+            onClick: () => {
               setMe('');
-              // a double tap of Explore opens the Explore screen (founder, 2026-12-22); one tap raises the pull-up
-              const X = window.ConnectExplore;
-              if (item.id === 'explore' && X && X.exploreDoubleTap && X.exploreDoubleTap(e) && props.onGo) { setDoor(false); props.onGo('explore', {}); return; }
+              // Explore's second tap opens the Explore screen (founder, 2026-12-22: no time limit between the taps): the
+              // first raises the pull-up, and a tap while it is open goes on to Explore
+              if (item.id === 'explore' && phone && open && props.onGo) { setDoor(false); props.onGo('explore', {}); return; }
               if (item.door) { setDoor((v) => !v); return; }
               setDoor(false);
               if (item.close) {

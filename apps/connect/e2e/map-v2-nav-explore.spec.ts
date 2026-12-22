@@ -238,11 +238,10 @@ test.describe("the map home on a phone", () => {
     await expect(sheet(page)).toHaveAttribute("data-open", "");
     // no "Explore more" button at the foot of the panel any more: the nav's own Explore is one tap away (founder, 2026-12-16)
     await expect(page.locator("[data-mv2='explore-more']")).toHaveCount(0);
-    // the nav's Explore is the raised pull-up on the map itself, not the older Explore page (founder, 2026-12-17)
-    await dock(page).locator("[data-nav='explore']").click();
-    await expect(page).not.toHaveURL(/\/explore$/);
-    await expect(sheet(page)).toHaveAttribute("data-open", "");
     await expect(page.locator("[data-mv2='xsbar']").getByRole("tab")).toHaveText(["All", "Events", "Places", "Contributors"]);
+    // with the pull-up open, the nav's Explore goes on to the Explore page (founder, 2026-12-22: Explore's second tap)
+    await dock(page).locator("[data-nav='explore']").click();
+    await expect(page).toHaveURL(/\/explore$/);
   });
 
   test("Explore in the nav raises the pull-up from rest and from Where to…, and from another screen", async ({ page }) => {
@@ -266,10 +265,14 @@ test.describe("the map home on a phone", () => {
     await expect(page.locator("[data-mv2='xswitch']")).toBeVisible();
   });
 
-  test("a double tap of Explore in the nav opens the Explore page; the map's side arrows are hidden (founder, 2026-12-22)", async ({ page }) => {
+  test("Explore's second tap opens the Explore page, however long after the first; the side arrows are hidden (founder, 2026-12-22)", async ({ page }) => {
     await open(page);
     await expect(page.locator("[data-mv2='xs-edge']")).toHaveCount(0);
-    await dock(page).locator("[data-nav='explore']").dblclick();
+    await dock(page).locator("[data-nav='explore']").click();
+    await expect(sheet(page)).toHaveAttribute("data-open", "");
+    await expect(page).not.toHaveURL(/\/explore$/);
+    await page.waitForTimeout(1000);
+    await dock(page).locator("[data-nav='explore']").click();
     await expect(page).toHaveURL(/\/explore$/);
     await expect(page.locator("[data-screen='explore']")).toBeVisible();
   });

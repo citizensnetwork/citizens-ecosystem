@@ -790,8 +790,9 @@
   }
 
   // ── the nav as a second way round the screens (founder, 2026-12-22) ─────────────────────
-  //  The map's side arrows are hidden: Explore is a double tap of Explore in the nav, and a sideways swipe on the nav (or
-  //  just above it) turns to the screen beside: Me, the map and Explore, round in a ring. The arrows' code stays: one
+  //  The map's side arrows are hidden: Explore is a second tap of Explore in the nav (the first raises the map's pull-up,
+  //  with no time limit between the two), and a sideways swipe on the nav (or just above it) turns to the screen beside:
+  //  Me, the map and Explore, round in a ring. The arrows' code stays: one
   //  switch, window.CC_EDGE_ARROWS = true, brings them back (the specs of the arrows themselves set it).
   const edgeArrowsOn = () => window.CC_EDGE_ARROWS === true;
   const NAV_RING = ['me', 'map', 'explore'];
@@ -803,23 +804,6 @@
   }
   /** 'left', 'right' or '' for a press-and-release, at the screens' own swipe distance. */
   const swipeDir = (start, end) => swipeOf(start, end, swipePx());
-  //  A double tap of Explore in the nav opens the Explore screen. The two taps can land on two navs (the first tap leaves
-  //  a screen for the map, whose own nav takes the second), so the first tap's time is kept here; any other tap ends it.
-  const DOUBLE_TAP_MS = 400;
-  let exploreTapAt = -Infinity;
-  if (typeof document !== 'undefined') {
-    document.addEventListener('click', (e) => {
-      const t = e.target;
-      if (!(t && t.closest && t.closest("[data-nav='explore']"))) exploreTapAt = -Infinity;
-    }, true);
-  }
-  /** Call on every click of a nav's Explore: true when it is the second tap of a double tap. */
-  function exploreDoubleTap(e) {
-    const now = e && typeof e.timeStamp === 'number' && e.timeStamp > 0 ? e.timeStamp : window.performance.now();
-    const second = (e && e.detail >= 2) || now - exploreTapAt < DOUBLE_TAP_MS;
-    exploreTapAt = second ? -Infinity : now;
-    return second;
-  }
 
   // ── an edge of the map: a pill that pulls the screen on that side in ─────────────────────
   //  side 'right' pulls Explore in with a swipe left; side 'left' pulls Me in with a swipe right. A tap, Enter or Space
@@ -902,6 +886,6 @@
   }
 
   window.ConnectExplore = {
-    Page, EdgeHandle, edgeArrowsOn, navNext, swipeDir, exploreDoubleTap, MapSnapshot, swipeOf, swipeHandlers, slideAway, SWIPE_IGNORE, matchesQuery, areaOf, kindLabel, metaLine, factsOf, actionsOf, fairTurn, upcoming, sortItems, pillMatches, ideasFrom,
+    Page, EdgeHandle, edgeArrowsOn, navNext, swipeDir, MapSnapshot, swipeOf, swipeHandlers, slideAway, SWIPE_IGNORE, matchesQuery, areaOf, kindLabel, metaLine, factsOf, actionsOf, fairTurn, upcoming, sortItems, pillMatches, ideasFrom,
   };
 })();

@@ -496,12 +496,10 @@
       : (page === 'profile' && !(nav.params && nav.params.id) ? 'me'
         : (RAIL_DO.some((r) => r.page === page) ? 'do' : ''));
     const X = window.ConnectExplore;
-    const goItem = (id, e) => {
+    const goItem = (id) => {
       if (id === 'do') { setDoor((v) => !v); return; }
       setDoor(false);
       if (id === 'map') { app.go('home', {}); return; }
-      // a double tap of Explore opens the Explore screen (founder, 2026-12-22); one tap raises the map's pull-up
-      if (id === 'explore' && X && X.exploreDoubleTap && X.exploreDoubleTap(e)) { app.go('explore'); return; }
       if (id === 'explore') {
         try { sessionStorage.setItem('cc_explore_raise', '1'); } catch (e) { /* private mode */ }
         app.go('home', {});
@@ -550,7 +548,7 @@
           'data-emphasis': it.id === 'map' ? '' : undefined,
           'aria-current': current === it.id ? 'page' : undefined,
           'aria-expanded': it.id === 'do' ? (door ? 'true' : 'false') : undefined,
-          onClick: (e) => goItem(it.id, e),
+          onClick: () => goItem(it.id),
         }, icon(it.kind), React.createElement('small', null, it.label)))));
   }
 
