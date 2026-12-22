@@ -1,5 +1,10 @@
 import { expect, test } from "@playwright/test";
-import { FIXED_NOW, mockMapNetwork, openMap, smallSeed } from "./support/map-v2";
+import { FIXED_NOW, mockMapNetwork, openMap, showEdgeArrows, smallSeed } from "./support/map-v2";
+
+// The map's side arrows are hidden behind one switch (founder, 2026-12-22); this spec opens Explore or Me with them.
+test.beforeEach(async ({ page }) => {
+  await showEdgeArrows(page);
+});
 
 for (const viewport of [{ width: 320, height: 740 }, { width: 390, height: 844 }]) {
   test.describe(`Explore at ${viewport.width}px`, () => {

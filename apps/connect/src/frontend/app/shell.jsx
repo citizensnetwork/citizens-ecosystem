@@ -350,8 +350,10 @@
         : over === 'event' ? React.createElement(window.ListingPages.EventPopup, { id: eventId })
         : over === 'me' ? React.createElement(MeOver, { wide })
           : React.createElement(React.Fragment, null,
-            wide ? null : React.createElement(X.EdgeHandle, { side: 'left', onOpen: () => app.go('profile', {}) }),
-            React.createElement(X.EdgeHandle, { side: 'right', onOpen: () => app.go('explore') })));
+            // the side arrows are hidden behind one switch (founder, 2026-12-22): ConnectExplore.edgeArrowsOn
+            X.edgeArrowsOn && !X.edgeArrowsOn() ? null : React.createElement(React.Fragment, null,
+              wide ? null : React.createElement(X.EdgeHandle, { side: 'left', onOpen: () => app.go('profile', {}) }),
+              React.createElement(X.EdgeHandle, { side: 'right', onOpen: () => app.go('explore') }))));
   }
 
   function CurrentPage() {
@@ -493,10 +495,13 @@
     const current = page === 'explore' ? 'explore'
       : (page === 'profile' && !(nav.params && nav.params.id) ? 'me'
         : (RAIL_DO.some((r) => r.page === page) ? 'do' : ''));
-    const goItem = (id) => {
+    const X = window.ConnectExplore;
+    const goItem = (id, e) => {
       if (id === 'do') { setDoor((v) => !v); return; }
       setDoor(false);
       if (id === 'map') { app.go('home', {}); return; }
+      // a double tap of Explore opens the Explore screen (founder, 2026-12-22); one tap raises the map's pull-up
+      if (id === 'explore' && X && X.exploreDoubleTap && X.exploreDoubleTap(e)) { app.go('explore'); return; }
       if (id === 'explore') {
         try { sessionStorage.setItem('cc_explore_raise', '1'); } catch (e) { /* private mode */ }
         app.go('home', {});
@@ -504,6 +509,27 @@
         return;
       }
       if (id === 'me') app.go('profile', {});
+    };
+    // A sideways swipe on the nav, or just above it, turns to the screen beside (founder, 2026-12-22): Me, the map and
+    // Explore, round in a ring. A swipe that started on a button does not also press it.
+    const press = useRef(null);
+    const swiped = useRef(false);
+    const swipe = {
+      onPointerDown: (e) => {
+        swiped.current = false;
+        press.current = e.isPrimary && e.button === 0 ? { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp } : null;
+      },
+      onPointerUp: (e) => {
+        const s = press.current;
+        press.current = null;
+        if (!s || s.id !== e.pointerId || !X || !X.swipeDir) return;
+        const next = X.navNext(current, X.swipeDir(s, { x: e.clientX, y: e.clientY, t: e.timeStamp }));
+        if (!next) return;
+        swiped.current = true;
+        if (next === 'map') app.go('home', {}); else if (next === 'explore') app.go('explore'); else app.go('profile', {});
+      },
+      onPointerCancel: () => { press.current = null; },
+      onClickCapture: (e) => { if (!swiped.current) return; swiped.current = false; e.preventDefault(); e.stopPropagation(); },
     };
     return React.createElement(React.Fragment, null,
       React.createElement('div', { className: 'cn-phone-crown', 'data-words': onMap ? undefined : '' },
@@ -513,7 +539,8 @@
         }, window.CrownMark ? React.createElement(window.CrownMark, { size: 30 }) : null),
         onMap ? null : React.createElement('span', { className: 'cn-phone-word', 'aria-hidden': 'true' },
           React.createElement('b', null, 'Citizens'), React.createElement('small', null, 'Connect'))),
-      onMap || flow ? null : React.createElement('nav', { className: 'cn-phone-dock', 'data-mv2': 'explore-dock', 'aria-label': 'Connect' },
+      onMap || flow ? null : React.createElement('nav', Object.assign({ className: 'cn-phone-dock', 'data-mv2': 'explore-dock', 'aria-label': 'Connect' }, swipe),
+        React.createElement('span', { 'data-mv2': 'nav-swipe', 'aria-hidden': 'true' }),
         door && React.createElement('div', { 'data-mv2': 'dock-door', className: 'cn-glass', role: 'menu', 'aria-label': 'Do' },
           RAIL_DO.map((row) => React.createElement('button', {
             key: row.page, type: 'button', role: 'menuitem', onClick: () => { setDoor(false); app.go(row.page); },
@@ -523,7 +550,7 @@
           'data-emphasis': it.id === 'map' ? '' : undefined,
           'aria-current': current === it.id ? 'page' : undefined,
           'aria-expanded': it.id === 'do' ? (door ? 'true' : 'false') : undefined,
-          onClick: () => goItem(it.id),
+          onClick: (e) => goItem(it.id, e),
         }, icon(it.kind), React.createElement('small', null, it.label)))));
   }
 

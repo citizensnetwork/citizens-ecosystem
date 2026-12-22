@@ -1,6 +1,11 @@
 import { test, expect, type Page } from "@playwright/test";
-import { mockMapNetwork, openMap, smallSeed, FIXED_NOW } from "./support/map-v2";
+import { mockMapNetwork, openMap, smallSeed, FIXED_NOW, showEdgeArrows } from "./support/map-v2";
 import { touchSession, swipe } from "./support/touch";
+
+// The map's side arrows are hidden behind one switch (founder, 2026-12-22); this spec opens Explore or Me with them.
+test.beforeEach(async ({ page }) => {
+  await showEdgeArrows(page);
+});
 
 // ════════════════════════════════════════════════════════════════════
 //  INNOV-01 (QA of 2026-11-28, founder's yes the same day): the regression guard for Explore over the map (#403).

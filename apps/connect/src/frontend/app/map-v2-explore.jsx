@@ -1099,15 +1099,28 @@
       if (mode === 'rest') setStage('strip');
       else raise();
     };
+    // On the nav itself a sideways swipe also turns to the screen beside (founder, 2026-12-22): left to Explore, right
+    // to Me (ConnectExplore.navNext). Up and down still step the panel, as before, and only while it is not open.
     const onStrokeDown = (e) => {
-      if (!phone || open || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      if (!phone || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      const onNav = !!(e.currentTarget && e.currentTarget.getAttribute && e.currentTarget.getAttribute('data-mv2') === 'explore-dock');
+      if (open && !onNav) return;
       navSwiped.current = false;
-      const s = { x: e.clientX, y: e.clientY, id: e.pointerId };
+      const s = { x: e.clientX, y: e.clientY, id: e.pointerId, t: e.timeStamp };
       const up = (ev) => {
         if (ev.pointerId !== s.id) return;
         document.removeEventListener('pointerup', up, true);
         document.removeEventListener('pointercancel', up, true);
         if (ev.type !== 'pointerup') return;
+        const X = window.ConnectExplore;
+        const next = onNav && X && X.swipeDir ? X.navNext('map', X.swipeDir(s, { x: ev.clientX, y: ev.clientY, t: ev.timeStamp })) : '';
+        if (next && props.onGo) {
+          navSwiped.current = true;
+          setDoor(false);
+          props.onGo(next === 'explore' ? 'explore' : 'profile', {});
+          return;
+        }
+        if (open) return;
         const dy = ev.clientY - s.y;
         if (Math.abs(dy) < 24 || Math.abs(dy) < Math.abs(ev.clientX - s.x)) return;
         navSwiped.current = true;
@@ -1461,6 +1474,7 @@
         'data-rest': phone && mode === 'rest' && !props.peek ? '' : undefined,
         onPointerDown: onStrokeDown, onClickCapture: onStrokeClick,
       },
+        h('span', { 'data-mv2': 'nav-swipe', 'aria-hidden': 'true' }),
         door && h('div', { 'data-mv2': 'dock-door', className: 'cn-glass', role: 'menu', 'aria-label': P.door.label },
           h('button', { type: 'button', role: 'menuitem', onClick: () => { setDoor(false); if (props.onGo) props.onGo('lets', {}); } }, P.door.lets),
           h('button', { type: 'button', role: 'menuitem', onClick: () => { setDoor(false); if (props.onGo) props.onGo('community', {}); } }, P.door.community)),
@@ -1472,8 +1486,11 @@
             'data-emphasis': item.emphasis ? '' : undefined,
             'aria-current': item.id === 'map' ? 'page' : undefined,
             'aria-expanded': item.door ? (door ? 'true' : 'false') : undefined,
-            onClick: () => {
+            onClick: (e) => {
               setMe('');
+              // a double tap of Explore opens the Explore screen (founder, 2026-12-22); one tap raises the pull-up
+              const X = window.ConnectExplore;
+              if (item.id === 'explore' && X && X.exploreDoubleTap && X.exploreDoubleTap(e) && props.onGo) { setDoor(false); props.onGo('explore', {}); return; }
               if (item.door) { setDoor((v) => !v); return; }
               setDoor(false);
               if (item.close) {

@@ -266,9 +266,10 @@ test.describe("the map home on a phone", () => {
     await expect(page.locator("[data-mv2='xswitch']")).toBeVisible();
   });
 
-  test("the older Explore page is still one swipe from the map's right edge", async ({ page }) => {
+  test("a double tap of Explore in the nav opens the Explore page; the map's side arrows are hidden (founder, 2026-12-22)", async ({ page }) => {
     await open(page);
-    await page.getByRole("button", { name: "Open Explore" }).click();
+    await expect(page.locator("[data-mv2='xs-edge']")).toHaveCount(0);
+    await dock(page).locator("[data-nav='explore']").dblclick();
     await expect(page).toHaveURL(/\/explore$/);
     await expect(page.locator("[data-screen='explore']")).toBeVisible();
   });

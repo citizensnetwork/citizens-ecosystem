@@ -3,7 +3,12 @@ import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { a11yReport, guardProblems, scanA11y, type A11yScan } from "./support/a11y";
 import { expectMapDetail, expectSnapshotDetail, mockMapFixture } from "./support/map-fixture";
-import { FIXED_NOW, mockMapNetwork, openMap, smallSeed } from "./support/map-v2";
+import { FIXED_NOW, mockMapNetwork, openMap, showEdgeArrows, smallSeed } from "./support/map-v2";
+
+// The map's side arrows are hidden behind one switch (founder, 2026-12-22); this spec opens Explore or Me with them.
+test.beforeEach(async ({ page }) => {
+  await showEdgeArrows(page);
+});
 
 const profiles = [
   { id: "CC-X01-desktop", width: 1280, height: 900, touch: false },

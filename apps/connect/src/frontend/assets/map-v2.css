@@ -4682,6 +4682,10 @@ button[data-mv2='quiet-main'] {
   height: auto;
 }
 /* The sticky nav the crown gives way to while Explore is open: a plain swap, no morph (founder, 2026-11-17). */
+/* the nav's swipe zone exists on a phone only (the fade bar, below) */
+[data-mv2='nav-swipe'] {
+  display: none;
+}
 [data-mv2='explore-dock'] {
   position: absolute;
   left: 50%;
@@ -4752,6 +4756,18 @@ button[data-mv2='quiet-main'] {
   }
   [data-mv2='explore-dock'] > * {
     pointer-events: auto;
+  }
+  /* A sideways swipe on the nav, or just above it, turns to the screen beside (founder, 2026-12-22): the browser keeps
+     up-and-down pans, the nav takes sideways ones (the riding nav takes every stroke, below). This zone, under the
+     buttons, catches a swipe that starts between them or a little over the bar's top edge; a tap on it does nothing. */
+  [data-mv2='explore-dock'] {
+    touch-action: pan-y;
+  }
+  [data-mv2='explore-dock'] > [data-mv2='nav-swipe'] {
+    display: block;
+    position: absolute;
+    inset: calc(var(--space-2) * -1) 0 0;
+    z-index: var(--z-under);
   }
   /* The band itself is a layer under the buttons: its mask must never reach the nav's own children (the Do menu opens
      above the bar, and a mask on the bar would hide it and let the map take its taps). */

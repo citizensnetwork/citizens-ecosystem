@@ -1,6 +1,11 @@
 import { test, expect, type Page } from "@playwright/test";
-import { mockMapNetwork, openMap, smallSeed, FIXED_NOW } from "./support/map-v2";
+import { mockMapNetwork, openMap, smallSeed, FIXED_NOW, showEdgeArrows } from "./support/map-v2";
 import { touchSession, swipe } from "./support/touch";
+
+// The map's side arrows are hidden behind one switch (founder, 2026-12-22); this spec opens Explore or Me with them.
+test.beforeEach(async ({ page }) => {
+  await showEdgeArrows(page);
+});
 
 // ════════════════════════════════════════════════════════════════════
 //  Explore, pulled in over the map (founder's design, 2026-11-26; app/connect-explore.jsx, shell.jsx MapStage).

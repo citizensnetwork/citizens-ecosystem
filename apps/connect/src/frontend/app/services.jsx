@@ -21,7 +21,8 @@
     offer: 'Offer services',
     offerHint: 'List what you offer for events, like sound, food or transport. Organisers can then find you and send you a message.',
     stayCitizen: 'You stay a citizen. You become a Contributor only when you add a place or an event.',
-    soon: 'Offer services is not available yet.',
+    preview: 'A preview: you can fill in the form, but it saves only once Offer services goes live.',
+    previewSave: 'Not saved: Offer services is not live yet.',
     loadError: 'Your services could not be loaded.',
     add: 'Add a service',
     category: 'Category',
@@ -249,27 +250,31 @@
     const [busy, setBusy] = useState(false);
     const [areas, setAreas] = useState([]);
 
+    // 'guest' (signed out: the card shows, its switch asks to sign in), 'preview' (the table is not live yet: the form
+    // shows but does not save), 'ready', or 'error' (founder, 2026-12-22: Offer services is visible to everyone in Me)
     const load = useCallback(async () => {
-      if (!sb || !uid) { setState('off'); return; }
+      if (!uid) { setState('guest'); return; }
+      if (!sb) { setState('preview'); return; }
       try {
         const r = await Lib.listMine(sb, uid);
         setList(r.list);
-        setState(r.missing ? 'soon' : 'ready');
+        setState(r.missing ? 'preview' : 'ready');
       } catch (e) { setState('error'); }
     }, [uid]);   // eslint-disable-line react-hooks/exhaustive-deps
     useEffect(() => { load(); }, [load]);
     useEffect(() => {
-      if (!editing || areas.length) return undefined;
+      if (!editing || areas.length || !sb) return undefined;
       let live = true;
       Lib.listAreas(sb).then((a) => { if (live) setAreas(a); });
       return () => { live = false; };
     }, [editing]);   // eslint-disable-line react-hooks/exhaustive-deps
 
-    if (!uid || state === 'off') return null;
     const anyOn = list.some((s) => s.status !== 'paused');
     const on = open || anyOn;
+    const usable = state === 'ready' || state === 'preview';
 
     const flip = async () => {
+      if (state === 'guest') { if (app && app.showSignIn) app.showSignIn(); else toast(app, STR.signIn); return; }
       if (!list.length) { setOpen(!open); if (!open) setEditing('new'); else setEditing(null); return; }
       setBusy(true);
       try {
@@ -280,6 +285,7 @@
       setBusy(false);
     };
     const saveOne = async (form) => {
+      if (state === 'preview') { toast(app, STR.previewSave); return; }
       setBusy(true);
       try {
         await Lib.save(sb, uid, form, editing && editing !== 'new' ? editing : null);
@@ -302,13 +308,14 @@
         h('div', { className: 'flex-1' },
           h('h2', { className: 'text-base font-bold text-foreground' }, STR.offer),
           h('p', { className: 'text-xs text-muted-foreground mt-0.5 leading-relaxed' }, STR.offerHint)),
-        state === 'ready' ? h('button', {
+        state === 'ready' || state === 'preview' || state === 'guest' ? h('button', {
           type: 'button', role: 'switch', 'aria-checked': on ? 'true' : 'false', 'aria-label': STR.offer, disabled: busy, onClick: flip,
           className: 'shrink-0 w-11 h-6 rounded-full relative transition-colors ' + (on ? 'bg-foreground' : 'bg-border'),
         }, h('span', { className: 'absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ' + (on ? 'left-[22px]' : 'left-0.5') })) : null),
-      state === 'soon' ? h('p', { className: 'text-xs text-muted-foreground' }, STR.soon) : null,
+      state === 'guest' ? h('p', { className: 'text-xs text-muted-foreground' }, STR.signIn) : null,
+      state === 'preview' ? h('p', { className: 'text-xs text-muted-foreground', 'data-svc': 'preview' }, STR.preview) : null,
       state === 'error' ? h('p', { className: 'text-xs text-muted-foreground' }, STR.loadError) : null,
-      state === 'ready' && on ? h('p', { className: 'text-[11px] text-muted-foreground' }, STR.stayCitizen) : null,
+      usable && on ? h('p', { className: 'text-[11px] text-muted-foreground' }, STR.stayCitizen) : null,
       state === 'ready' && list.length ? h('ul', { className: 'space-y-2', role: 'list' }, list.map((s) => {
         const n = Lib.niche(s.nicheId);
         if (editing && editing !== 'new' && editing.id === s.id) {
@@ -325,8 +332,8 @@
             h('button', { type: 'button', className: 'text-xs font-semibold text-foreground/70', onClick: () => setEditing(s) }, STR.edit),
             h('button', { type: 'button', className: 'text-xs font-semibold text-foreground/70', onClick: () => removeOne(s) }, STR.remove)));
       })) : null,
-      state === 'ready' && on && editing === 'new' ? h(ServiceForm, { areas, busy, onSave: saveOne, onCancel: () => { setEditing(null); if (!list.length) setOpen(false); } }) : null,
-      state === 'ready' && on && !editing ? (list.length >= Lib.MAX_SERVICES
+      usable && on && editing === 'new' ? h(ServiceForm, { areas, busy, onSave: saveOne, onCancel: () => { setEditing(null); if (!list.length) setOpen(false); } }) : null,
+      usable && on && !editing ? (list.length >= Lib.MAX_SERVICES
         ? h('p', { className: 'text-xs text-muted-foreground' }, STR.max)
         : h('button', { type: 'button', className: 'px-4 py-2 rounded-full border border-border text-sm font-semibold', onClick: () => setEditing('new') }, '+ ' + STR.add)) : null);
   }
