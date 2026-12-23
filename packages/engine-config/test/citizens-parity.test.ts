@@ -341,7 +341,10 @@ describe('vocabulary', () => {
     'screen.claim.action': { file: shell },
     'screen.role.partner': { file: shell, wrap: (text) => `{ label: '${text}', color:` },
     'screen.wordmark.primary': { file: shell, wrap: (text) => `font-display' }, '${text}')` },
-    'screen.wordmark.secondary': { file: shell, wrap: (text) => `uppercase mt-0.5' }, '${text}')` },
+    'screen.wordmark.secondary': {
+      file: shell,
+      wrap: (text) => `font-semibold mt-0.5' }, '${text}')`,
+    },
     'screen.map.type.partner': { file: strings, wrap: (text) => `contributor: '${text}'` },
     'notification.nearbyRsvp': { file: 'supabase/functions/notify-nearby-rsvp/index.ts' },
     'notification.partnerApproved.title': {
