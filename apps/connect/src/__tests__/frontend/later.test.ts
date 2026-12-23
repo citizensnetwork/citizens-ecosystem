@@ -1,0 +1,36 @@
+/** The screens a visitor never needs (`laterFiles`, app/later.jsx): in the build once, and in no visitor's first script. */
+import { describe, it, expect, afterEach } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { loadFrontend } from "./support/loadFrontend";
+
+type Later = { load: () => Promise<void> };
+const build = readFileSync(join(process.cwd(), "scripts/build-frontend.js"), "utf8");
+const list = (key: string) => [...new RegExp(`${key}: \\[([^\\]]*)\\]`).exec(build)![1].matchAll(/'([\w-]+\.jsx)'/g)].map((m) => m[1]);
+
+afterEach(() => { document.head.innerHTML = ""; });
+
+describe("the later script", () => {
+  it("every file the page lists is in exactly one of the two scripts", () => {
+    const html = readFileSync(join(process.cwd(), "src/frontend/index.html"), "utf8");
+    const page = [...html.matchAll(/src="app\/([\w-]+\.jsx)\?v=/g)].map((m) => m[1]);
+    const built = [...list("appFileOrder"), ...list("laterFiles")];
+    expect(new Set(built).size).toBe(built.length);
+    expect([...built].sort()).toEqual([...page].sort());
+  });
+  it("is fetched once, and may be asked for again after a failure", async () => {
+    const L = loadFrontend("later.jsx", {}, document).CCLater as Later;
+    await expect(L.load()).resolves.toBeUndefined();          // run from source: nothing to fetch
+    document.head.innerHTML = '<script type="text/plain" data-later="app/later.0123456789.js"></script>';
+    const scripts = () => [...document.head.querySelectorAll<HTMLScriptElement>("script[src]")];
+    const first = L.load();
+    expect(L.load()).toBe(first);
+    expect(scripts().map((s) => s.getAttribute("src"))).toEqual(["app/later.0123456789.js"]);
+    scripts()[0].dispatchEvent(new Event("error"));
+    await expect(first).rejects.toThrow("later");
+    expect(scripts()).toHaveLength(0);
+    const second = L.load();
+    scripts()[0].dispatchEvent(new Event("load"));
+    await expect(second).resolves.toBeUndefined();
+  });
+});

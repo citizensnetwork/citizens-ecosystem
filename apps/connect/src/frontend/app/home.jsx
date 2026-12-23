@@ -86,6 +86,7 @@
   function HomePage({ under } = {}) {
     const app = window.useApp();
     const { events, places, contributors, ideas, newsPosts, dismissBubble, trackImpression } = app;
+    const popUps = window.PopUps.useLive();   // Contributors who are out right now ("Catch us here", migration 225)
     const [selected, setSelected] = useState(null);
     // The sheet reports how much of the map it covers; the map keeps the selected pin clear of it
     const mapApi = useRef(null);
@@ -172,10 +173,11 @@
       }
     }
     const town = townHold.current.town;
-    // A Contributor chosen in the Explore list (first tap): only their own places and events stay lit. They are never pins themselves.
+    // A Contributor chosen in the Explore list (first tap): only their own places and events stay lit, and their own pin while they
+    // are out (Catch us here); at any other time a Contributor is not a pin.
     const contribFocus = focus && focus.kind === 'contrib' ? focus.id : '';
     const focusTest = useMemo(() => {
-      if (contribFocus) return (m) => m.ownerId === contribFocus;
+      if (contribFocus) return (m) => m.ownerId === contribFocus;   // a pop-up's marker carries its Contributor as owner
       if (appFocus && X.appMatches) return (m) => X.appMatches(appFocus, m);
       if (tileRec && !tileRec.ideas && X.tileMatches) return (m) => X.tileMatches(tile, m);
       if (secKey) { const set = new Set(secKey.split('|')); return (m) => set.has(m.id); }
@@ -250,6 +252,7 @@
       // (it stays on its organiser's profile and dashboard, under "Past events").
       ...events.filter((e) => !window.DATA.isPastEvent(e, now)).filter(matches).map((e) => ({ id: e.id, type: 'event', title: e.title, category: e.category, lat: e.lat, lng: e.lng, mapX: e.mapX, mapY: e.mapY, isLive: e.isLive, isBusy: e.isBusy, broadcast: e.broadcast, coverPhoto: e.coverPhoto, startsAt: e.startsAt, endsAt: e.endsAt, createdAt: e.createdAt, location: e.location, address: e.address, ownerId: e.organizerId || null, ownerName: ownerName(e.organizerId, e.organizerName) })),
       ...places.filter(matches).map((p) => ({ id: p.id, type: 'place', title: p.name, category: p.category, volunteering: !!p.volunteeringEnabled, lat: p.lat, lng: p.lng, mapX: p.mapX, mapY: p.mapY, broadcast: p.broadcast, coverPhoto: p.coverPhoto, openHours: p.openHours, createdAt: p.createdAt, location: p.location, address: p.address, ownerId: p.organizerId || null, ownerName: ownerName(p.organizerId, p.organizerName) })),
+      ...popUps.map((p) => { const c = contributors.find((x) => x.id === p.contributorId); return c ? window.CCPopUps.marker(c, p) : null; }).filter(Boolean).filter(matches),
       ...(showIdeas ? ideas.filter((i) => i.status === 'voting' && (i.lat != null || i.mapX != null)).map((i) => ({ id: i.id, type: 'idea', title: i.title, category: i.category, lat: i.lat, lng: i.lng, mapX: i.mapX, mapY: i.mapY, createdAt: i.createdAt })) : []),
     ];
     // What decides which pin keeps its name label when two collide, and who heads a "+N" group:
@@ -469,9 +472,9 @@
     // #210: where the map is looking as the sheet opens, so its distance says what the card said (the map moves under the sheet)
     const openSheet = (id, t, from) => {
       const view = from || (mapApi.current && mapApi.current.view ? mapApi.current.view() : null);
-      // A Contributor (reached by a place's or an event's owner line) has no pin and no card: the listing that led there
-      // stays the chosen one, so closing the sheet comes back to that card, still outlined.
-      if (t !== 'contributor') { setSelected(id); setSelType(t); }
+      // A Contributor who is not out right now (reached by a place's or an event's owner line) has no pin and no card: the listing
+      // that led there stays the chosen one, so closing the sheet comes back to that card, still outlined.
+      if (t !== 'contributor' || byId.get(id)) { setSelected(id); setSelType(t); }
       // Full sheet replaces the raised pinpeek (do not leave a hidden inline sheet with the same hooks in the DOM).
       setPeek(null);
       setSheet({ id, type: t, view }); if (t === 'event') trackImpression(id);
@@ -768,7 +771,7 @@
           // Places/events stay on the map-as-panel pinpeek; Contributors (no pin) need the full sheet
           // (owner-line / openListing e2e — openPeek early-returns when byId misses).
           onClose: () => {}, onPick: (id, t) => {
-            if (t === 'contributor' || !byId.get(id)) openSheet(id, t, peek.view);
+            if (!byId.get(id)) openSheet(id, t, peek.view);
             else openPeek(id, t, false, { raised: true });
           },
           nest: {

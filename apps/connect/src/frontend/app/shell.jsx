@@ -367,8 +367,9 @@
       case 'community': return React.createElement(window.CommunityPage);
       case 'messages': return React.createElement(window.MessagesPage);
       case 'notifications': return React.createElement(window.NotificationsPage);
-      case 'dashboard': return React.createElement((listingRole === 'editor' || listingRole === 'viewer') ? window.DashboardPage : (isPendingApplicant ? window.PendingApplicationPage : window.DashboardPage));
-      case 'admin': return React.createElement(window.AdminPage);
+      case 'dashboard': return isPendingApplicant && listingRole !== 'editor' && listingRole !== 'viewer'
+        ? React.createElement(window.PendingApplicationPage) : React.createElement(window.CCLater.Page, { key: 'dashboard', name: 'DashboardPage' });
+      case 'admin': return React.createElement(window.CCLater.Page, { key: 'admin', name: 'AdminPage' });
       case 'settings': return placed(wide, React.createElement(window.ConnectMe.Page, { space: 'Settings' }));
       case 'intake-upgrade': return React.createElement(window.IntakeUpgradePage);
       case 'apply': return React.createElement(window.ApplyPage);
@@ -553,7 +554,10 @@
   }
 
   function Shell() {
-    const { createKind, createEditing, authed, guestMode, authResolved, nav } = window.useApp();
+    const { createKind, createEditing, authed, guestMode, authResolved, nav, isContributor, listingRole } = window.useApp();
+    // whoever looks after a listing gets the portal's script ahead of the tap that opens it (later.jsx); a visitor never does
+    const looksAfter = !!(authed && (isContributor || listingRole));
+    useEffect(() => { if (looksAfter) window.CCLater.load().catch(() => {}); }, [looksAfter]);
     const wide = window.ConnectChrome && window.ConnectChrome.useWide ? window.ConnectChrome.useWide() : true;
     const onMap = nav && nav.page === 'home';
     // Signed out: the landing — but while a probable session is still resolving,

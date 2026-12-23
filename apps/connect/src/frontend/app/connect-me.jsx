@@ -660,12 +660,11 @@
       h('section', { className: 'ps-section' }, h('h2', null, 'Account'),
         h('button', { type: 'button', className: 'ps-row cn-glass', onClick: () => setDetail('Cover and profile photo') },
           h('span', null, h('b', null, 'Cover and profile photo'), h('small', null, 'Tap the cover or photo on Me, or change them here.'))),
-        // Connected accounts live on the listing (Dashboard > Profile): this row only jumps there and asks the card to scroll into view.
+        // Connected accounts live on the listing: this row opens them in the Contributor portal (Social).
         app.isContributor ? h('button', {
           type: 'button', className: 'ps-row cn-glass', 'data-setting': 'connected-accounts',
           onClick: () => {
-            try { sessionStorage.setItem('cc-focus', 'connected-accounts'); } catch (e) { /* private mode: it still opens the tab */ }
-            app.go('dashboard', { tab: 'profile' });
+            app.go('dashboard', { tab: 'accounts' });
           },
         }, h('span', null, h('b', null, 'Connected accounts'), h('small', null, 'Show your latest videos, livestreams and posts from YouTube, Facebook, Instagram and TikTok on your listing.'))) : null),
       h('section', { className: 'ps-section' }, h('h2', null, 'Notifications'),
@@ -974,5 +973,5 @@
         }) : null));
   }
 
-  window.ConnectMe = { Page, MonthCalendar, eventDays };
+  window.ConnectMe = { Page, MonthCalendar, eventDays, dayKey: sastKey, say: jhb };
 })();

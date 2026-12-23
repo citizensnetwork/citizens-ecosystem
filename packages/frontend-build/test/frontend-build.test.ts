@@ -212,6 +212,43 @@ describe('buildFrontend (end-to-end, web)', () => {
   });
 });
 
+describe('laterFiles (screens only some people need)', () => {
+  it('compiles them into a second hashed bundle that no tag loads, named on the app bundle tag', () => {
+    const dest = path.join(rootDir, 'public');
+    fs.mkdirSync(path.join(dest, 'app'), { recursive: true });
+    fs.writeFileSync(path.join(dest, 'app', 'later.cccccccccc.js'), 'stale');
+
+    const result = buildFrontend(
+      makeOptions(rootDir, { appFileOrder: ['one.jsx'], laterFiles: ['two.jsx'] }),
+    );
+
+    expect(result.laterFile).toMatch(/^later\.[0-9a-f]{10}\.js$/);
+    const read = (name: string) => fs.readFileSync(path.join(dest, 'app', name), 'utf8');
+    expect(read(result.bundleFile)).not.toContain('FIXTURE_TWO');
+    expect(read(result.laterFile)).toContain('FIXTURE_TWO');
+    expect(fs.existsSync(path.join(dest, 'app', 'later.cccccccccc.js'))).toBe(false);
+    const html = fs.readFileSync(path.join(dest, 'index.html'), 'utf8');
+    expect(html).toContain(
+      `<script src="app/${result.bundleFile}" data-later="app/${result.laterFile}"></script>`,
+    );
+    expect(html).not.toContain('text/babel');
+  });
+
+  it('changes nothing when there are none', () => {
+    const result = buildFrontend(makeOptions(rootDir));
+    expect(result.laterFile).toBe('');
+    expect(fs.readFileSync(path.join(result.dest, 'index.html'), 'utf8')).not.toContain(
+      'data-later',
+    );
+  });
+
+  it('refuses a file that is already in the app bundle, or listed twice', () => {
+    for (const laterFiles of [['one.jsx'], ['x.jsx', 'x.jsx'], ['']]) {
+      expect(() => buildFrontend(makeOptions(rootDir, { laterFiles }))).toThrow(/laterFiles/);
+    }
+  });
+});
+
 describe('buildFrontend (mobile)', () => {
   it('targets mobile-dist/, forces the absolute API base, and falls back to local config', () => {
     fs.writeFileSync(

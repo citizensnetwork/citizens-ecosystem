@@ -87,7 +87,7 @@ test.describe("The owner's card", () => {
       }
       return r.fulfill({ json: card() });
     });
-    await page.goto("/dashboard/profile");
+    await page.goto("/dashboard/accounts");
     const box = page.locator("[data-explore-choice='youtube']");
     await expect(box).toBeVisible({ timeout: 20_000 });
     await expect(box.locator("summary")).toHaveText("Choose what shows on the map (2 of 3)");

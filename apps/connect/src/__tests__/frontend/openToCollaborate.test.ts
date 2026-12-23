@@ -30,7 +30,8 @@ describe("open to collaborate", () => {
     expect(sheet).not.toMatch(/collab-chip'[^)]*<button/);
 
     const profile = read("src/frontend/app/contributor-profile.jsx");
-    expect(profile).toContain("c.openToCollaborate ? h('span', { 'data-mv2': 'collab-chip' }");
+    expect(profile).toContain("c.openToCollaborate ? { id: 'collab', icon: 'Handshake', label: W.collaborate }");
+    expect(read("src/frontend/app/page-hero.jsx")).toContain("h('span', { key: c.id, 'data-mv2': c.part || 'collab-chip' }");
     expect(profile).toContain("W.collaborate");
   });
 

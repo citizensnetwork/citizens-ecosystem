@@ -419,7 +419,7 @@
         const w = mk.getElement();
         if (!w || w.style.display === 'none') return;
         const p = mp.project(mk.getLngLat());
-        const keep = mk._ccId === selectedRef.current || mk._ccId === litRef.current;
+        const keep = mk._ccPopUp || mk._ccId === selectedRef.current || mk._ccId === litRef.current;   // somebody who is out right now is never a dot
         P.applyDot(mk, P.isDot(p.x, p.y, box.cx, box.cy, box.r, keep));
       });
     }, []);
@@ -651,7 +651,7 @@
         const S = window.MapV2Strings, P = window.MapV2Pins;
         const catLabel = cat ? cat.name : ((m.type === 'contributor' && S.pin.kind[m.kind]) || S.pin.type[m.type] || '');
         const label = P.ariaLabelFor(m, catLabel, S.pin);
-        const sig = [m.type, m.title, m.category, m.kind, m.profilePhoto, m.coverPhoto, !!m.isLive, !!m.isBusy, !!m.hasMoment,
+        const sig = [m.type, m.title, m.category, m.kind, m.profilePhoto, m.coverPhoto, !!m.isLive, !!m.isBusy, !!m.hasMoment, !!m.popUp,
           m.broadcast ? m.broadcast.message + '|' + m.broadcast.bubbleId : '', catLabel].join('');
         // Category colour, as on main. Ideas stay on the brand gold.
         const fill = m.type === 'idea' ? '#F2BD22' : (cat ? cat.hex : '#F2BD22');
@@ -678,6 +678,7 @@
         mk._ccType = m.type;
         mk._ccId = m.id;
         mk._ccKeep = typeof filterCategory === 'function' && !!filterCategory(m);
+        mk._ccPopUp = !!m.popUp;
         mk._ccMeta = { title: m.title, nextEventAt: m.nextEventAt, lastActivityAt: m.lastActivityAt };
         P.applyDim(mk.getElement(), dim);
         // a filter from the Explore panel (a Where to… tile, a row, a group) makes its matching pins glow
@@ -696,7 +697,8 @@
         // Map v2's pills (#210) pass a test per marker (a group, or "Events"); the old map passes one category id.
         const passes = typeof filterCategory === 'function' ? filterCategory(m) : m.category === filterCategory;
         const dim = !!(filterCategory && !passes && m.type !== 'idea');
-        if (m.type === 'contributor') return;
+        // A Contributor is a pin only while they are out: "Catch us here" (pop-ups-lib.jsx marker).
+        if (m.type === 'contributor' && !m.popUp) { seenPins.delete(m.id); return; }
         const selected = selectedId === m.id;
         // Events wear the tailed disc, so they hang from the point. Place circles sit on it.
         const anchor = m.type === 'event' ? 'bottom' : 'center';

@@ -643,20 +643,21 @@ test.describe("Dashboard and Admin tabs live in the URL", () => {
   test("/dashboard/<tab> keeps its tab across a reload, and switching tabs updates the address without piling up history", async ({ page }) => {
     await openDemo(page, "contributor");
     await page.goto("/dashboard/events");
-    await expect(page.getByRole("button", { name: "Create Event" })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("dialog", { name: "All events" })).toBeVisible({ timeout: 15_000 });
     expect(path(page)).toBe("/dashboard/events");
 
     await page.reload();
-    await expect(page.getByRole("button", { name: "Create Event" })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("dialog", { name: "All events" })).toBeVisible({ timeout: 15_000 });
     expect(path(page)).toBe("/dashboard/events");
 
-    await page.getByRole("button", { name: "news", exact: true }).click();
-    await expect(page.getByRole("button", { name: "+ New post" })).toBeVisible();
-    expect(path(page)).toBe("/dashboard/news");
+    await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+    await page.getByRole("tab", { name: "Social" }).click();
+    await expect(page.getByRole("tab", { name: "Social" })).toHaveAttribute("aria-selected", "true");
+    expect(path(page)).toBe("/dashboard/social");
     await page.reload();
-    await expect(page.getByRole("button", { name: "+ New post" })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("tab", { name: "Social" })).toHaveAttribute("aria-selected", "true", { timeout: 15_000 });
 
-    await page.getByRole("button", { name: "overview", exact: true }).click();
+    await page.getByRole("tab", { name: "Today" }).click();
     await expect.poll(() => path(page)).toBe("/dashboard");
 
     // tabs are views of one screen: Back leaves the Dashboard, it does not replay every tab
@@ -771,9 +772,9 @@ test.describe("Signed-in-only screens reached by link", () => {
     await realShell(page);
     await signInToFakeProject(page, { user: MEMBER, profile: { role: "contributor", contributor_status: "approved" } });
     await page.goto("/dashboard/events");
-    await expect(page.getByRole("button", { name: "Create Event" })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("dialog", { name: "All events" })).toBeVisible({ timeout: 15_000 });
     await page.reload();
-    await expect(page.getByRole("button", { name: "Create Event" })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("dialog", { name: "All events" })).toBeVisible({ timeout: 15_000 });
     expect(path(page)).toBe("/dashboard/events");
   });
 
@@ -818,7 +819,7 @@ test.describe("Sign-in redirects are fixed and safe", () => {
     });
     await signInToFakeProject(page, { user: MEMBER, profile: { role: "contributor", contributor_status: "approved" } });
     await page.goto("/");
-    await expect(page.getByRole("button", { name: "Create Event" })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("dialog", { name: "All events" })).toBeVisible({ timeout: 15_000 });
     await expect.poll(() => path(page)).toBe("/dashboard/events");
     // it is single-use
     expect(await page.evaluate(() => sessionStorage.getItem("cc_return_to"))).toBeNull();

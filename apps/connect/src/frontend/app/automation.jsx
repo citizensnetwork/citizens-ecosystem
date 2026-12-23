@@ -573,7 +573,7 @@
           h(PickBox, { checked: pick.checked, disabled: pick.disabled, onChange: pick.onChange, label: 'Select ' + suggestionTitle(s) })),
         h('div', { className: cx('flex-1 min-w-0', pick && 'pt-0.5') }, head)),
       !editing && body && h('p', { className: 'text-xs text-muted-foreground leading-relaxed line-clamp-4 whitespace-pre-line' }, body),
-      editing && h('div', { className: 'space-y-2', onKeyDown: (e) => { if (e.key === 'Escape') stopEditing(); }, 'data-editing': s.kind },
+      editing && h('div', { className: 'space-y-2', onKeyDown: (e) => { if (e.key === 'Escape') { e.stopPropagation(); stopEditing(); } }, 'data-editing': s.kind },
         s.kind !== 'profile' && h(Field, { label: 'Title' }, h(Input, { value: draft.title, onChange: set('title'), maxLength: 120, 'aria-label': 'Title', autoFocus: true, className: tall })),
         s.kind === 'event' && h('div', { className: 'grid grid-cols-2 gap-2' },
           h(Field, { label: 'Date' }, h(Input, { type: 'date', value: draft.date, onChange: set('date'), 'aria-label': 'Date', className: tall })),
@@ -649,7 +649,7 @@
           h(Button, { 'data-focus': 'open', variant: 'danger', size: 'sm', icon: 'Trash2', className: 'min-h-[44px]', disabled: auto.busy, 'aria-expanded': confirming, onClick: () => setConfirming(true) }, 'Dismiss selected (' + sel.count + ')'),
           h(Button, { variant: 'ghost', size: 'sm', className: 'min-h-[44px]', disabled: auto.busy, onClick: () => setPicked([]) }, 'Clear'))),
       confirming && sel.count > 0 && h('div', {
-        role: 'group', 'aria-label': question, onKeyDown: (e) => { if (e.key === 'Escape') cancel(); },
+        role: 'group', 'aria-label': question, onKeyDown: (e) => { if (e.key === 'Escape') { e.stopPropagation(); cancel(); } },
         className: 'p-3 rounded-xl border border-border bg-white/60 space-y-2', 'data-confirm': 'dismiss',
       },
         h('p', { className: 'text-sm font-bold text-foreground' }, question),

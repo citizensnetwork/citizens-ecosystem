@@ -306,7 +306,8 @@ test.describe("Co-hosted events, signed in", () => {
     await openAs(page, { id: me.id, email: "owner@signedin.example", fullName: me.full_name }, { role: "contributor", contributor_status: "approved" }, db, seed);
     await openMapSignedIn(page, 1);
     await goTo(page, "dashboard");
-    await page.getByRole("button", { name: /^events$/i }).click();
+    await page.getByRole("tab", { name: "Page" }).click();
+    await page.locator(`[data-manage-card="${EV}"]`).first().click();
     const toggle = page.locator(`[data-cohosts-toggle="${EV}"]`);
     await expect(toggle).toBeVisible({ timeout: 15_000 });
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
@@ -341,12 +342,12 @@ test.describe("Moments, signed in: Post a note", () => {
     await openAs(page, { id: me.id, email: "owner@signedin.example", fullName: me.full_name }, OWNER, db, seed);
     await openMapSignedIn(page, 1);
     await goTo(page, "dashboard");
-    await page.getByRole("button", { name: /^news$/i }).click();
+    await page.getByRole("tab", { name: "Social" }).click();
     await expect(page.locator("[data-moments-box]")).toBeVisible({ timeout: 15_000 });
     return me;
   }
 
-  test("the box is on the News tab, counts what is left, and Post stays off for an empty or too-long note", async ({ page }) => {
+  test("the box is in the Social section, counts what is left, and Post stays off for an empty or too-long note", async ({ page }) => {
     await openBox(page, newDb());
     const text = page.locator("[data-moments-text]");
     const post = page.locator("[data-moments-post]");
@@ -389,7 +390,7 @@ test.describe("Moments, signed in: Post a note", () => {
     await openAs(page, { id: me.id, email: "owner@signedin.example", fullName: me.full_name }, OWNER, db, seed);
     await openMapSignedIn(page, 1);
     await goTo(page, "dashboard");
-    await page.getByRole("button", { name: /^news$/i }).click();
+    await page.getByRole("tab", { name: "Social" }).click();
     await expect(page.locator("[data-moments-list] [data-moment-body]")).toHaveText(["Mine, newest", "Mine, older"]);
     expect(db.log.some((l) => l.startsWith("GET moments") && l.includes(`contributor_id=eq.${me.id}`) && l.includes("expires_at=gt."))).toBe(true);
     await page.locator(`[data-moment-takedown="${live(2, "", me.id).id}"]`).click();
@@ -406,7 +407,7 @@ test.describe("Moments, signed in: Post a note", () => {
     await openAs(page, { id: me.id, email: "owner@signedin.example", fullName: me.full_name }, OWNER, db, seed);
     await openMapSignedIn(page, 1);
     await goTo(page, "dashboard");
-    await page.getByRole("button", { name: /^news$/i }).click();
+    await page.getByRole("tab", { name: "Social" }).click();
     await expect(page.locator("[data-moments-list] li")).toHaveCount(4);
     db.momentsFail = { status: 400, body: { code: "P0001", message: "moments_limit", details: null, hint: null } };   // another device filled the fifth slot meanwhile
     await page.locator("[data-moments-text]").fill("A fifth note");
@@ -414,9 +415,9 @@ test.describe("Moments, signed in: Post a note", () => {
     await expect(page.getByText("You already have 5 notes up. Take one down to post another.")).toBeVisible();
     db.momentsFail = undefined;
     db.moments.push(live(5, "Note 5", me.id));
-    await page.reload();                                         // the address is /dashboard/news: the Dashboard comes back
+    await page.reload();                                         // the address is /dashboard/social: the portal comes back
     await expect(page.locator('[data-screen="dashboard"]')).toBeVisible({ timeout: 20_000 });
-    await page.getByRole("button", { name: /^news$/i }).click();
+    await page.getByRole("tab", { name: "Social" }).click();
     await expect(page.locator("[data-moments-full]")).toBeVisible({ timeout: 15_000 });
     await expect(page.locator("[data-moments-text]")).toHaveCount(0);
   });
@@ -439,7 +440,7 @@ test.describe("Moments, signed in: Post a note", () => {
     await openAs(page, { id: me.id, email: "owner@signedin.example", fullName: me.full_name }, OWNER, db, seed);
     await openMapSignedIn(page, 1);
     await goTo(page, "dashboard");
-    await page.getByRole("button", { name: /^news$/i }).click();
+    await page.getByRole("tab", { name: "Social" }).click();
     const box = page.locator("[data-moments-box]");
     await expect(box).toContainText("This clears itself after a day.");
     const text = (await box.innerText()).toLowerCase().replace(/\d+ (left|too many)/g, "");   // the character counter is the one "left"

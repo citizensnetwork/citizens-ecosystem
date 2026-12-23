@@ -75,7 +75,7 @@ test.describe("no screen breaks the strict CSP (enforced since 2026-12-02)", () 
   });
 
   for (const [role, base, tabs] of [
-    ["contributor", "/dashboard", ["overview", "events", "news", "profile", "tools"]],
+    ["contributor", "/dashboard", ["today", "page", "social", "people", "numbers", "events", "profile", "accounts", "preferences"]],
     ["admin", "/admin", ["applications", "overview", "contributors", "reports"]],
   ] as const) {
     test(`a ${role}: ${base} tabs`, async ({ page }) => {

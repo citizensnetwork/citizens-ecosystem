@@ -548,7 +548,14 @@
       return { icon: 'MapPin', text: placeWhereLine((rec && rec.address) || m.address, (rec && rec.location) || m.location) };
     }
     if (m.type === 'event') return { icon: 'Calendar', text: eventDateLine(m, rec) };
+    if (m.popUp) return { icon: 'MapPin', text: m.popUp.spot || '' };
     return { icon: '', text: '' };
+  }
+  /** Near and now: who is out right now first (Catch us here), then the live and soon events and the places, nearest first in each. */
+  function nearAndNow(ranked, pool, soon) {
+    const out = ranked(pool.filter((m) => m.popUp), 12);
+    return out.concat(ranked(pool.filter((m) => (m.type === 'event' && (m.isLive || soon(m))) || m.type === 'place'), 12)
+      .filter((r) => !out.some((o) => o.m.id === r.m.id))).slice(0, 12);
   }
   function looksOnline(m, rec) {
     const bits = [m && m.location, m && m.address, rec && rec.location, rec && rec.address, rec && rec.website];
@@ -618,6 +625,7 @@
         props.selected && props.detailsCue && props.cueLabel
           ? h('span', { 'data-mv2': 'sr' }, props.cueLabel) : null),
       m.isLive ? h('span', { 'data-mv2': 'xcard-live' }, h('i', { 'aria-hidden': 'true' }), 'Live') : null,
+      m.popUp ? h('span', { 'data-mv2': 'xcard-live', 'data-here': '' }, h('i', { 'aria-hidden': 'true' }), window.MapV2Strings.popUp.hereNow) : null,
       hoursText && hoursWord ? h('span', { 'data-mv2': 'xcard-hours' },
         Icon ? h(Icon, { name: 'Clock', size: 12 }) : null, h('span', null, hoursWord)) : null,
       h('span', { 'data-mv2': 'xcard-body' },
@@ -891,7 +899,7 @@
     const origin = (focus && held.current) || live;
     // where the cards measured from, handed to the sheet a card opens, so its distance says what the card said
     const measuredFrom = view.user ? view : { centre: origin, user: null };
-    const markers = (Array.isArray(props.markers) ? props.markers : []).filter((m) => m && m.type !== 'contributor');
+    const markers = (Array.isArray(props.markers) ? props.markers : []).filter((m) => m && (m.type !== 'contributor' || m.popUp));
     const ideas = Array.isArray(props.ideas) ? props.ideas : [];
     const pool = markers.concat(ideas.filter((m) => m && markers.every((x) => x.id !== m.id)));
     const distWords = view.user ? str : (str.centre || {});
@@ -909,7 +917,7 @@
     const soon = (m) => { const t = Date.parse(m.startsAt || ''); return !isNaN(t) && t >= now && t - now <= 6 * HOUR; };
     const weekend = weekendBounds(now);
     const rows = {
-      around: ranked(pool.filter((m) => (m.type === 'event' && (m.isLive || soon(m))) || m.type === 'place'), 12),
+      around: nearAndNow(ranked, pool, soon),
       weekend: ranked(pool.filter((m) => m.type === 'event' && (() => { const t = Date.parse(m.startsAt || ''); return !isNaN(t) && t >= weekend.start && t <= weekend.end; })()), 12),
       online: anywhere(pool.filter((m) => looksOnline(m, byKey.get(m.type + ':' + m.id))), 12),
       fresh: ranked(pool.filter((m) => { const t = Date.parse(m.createdAt || ''); return !isNaN(t) && now - t >= 0 && now - t <= NEW_WINDOW; }), 12)
@@ -2217,7 +2225,7 @@
     const sec = focus && focus.kind === 'sec' ? focus.id : '';
     const byKey = useMemo(() => indexSources(props.sources), [props.sources]);
     const origin = props.origin || null;
-    const markers = (Array.isArray(props.markers) ? props.markers : []).filter((m) => m && m.type !== 'idea' && m.type !== 'contributor');
+    const markers = (Array.isArray(props.markers) ? props.markers : []).filter((m) => m && m.type !== 'idea' && (m.type !== 'contributor' || m.popUp));
     const pool = markers;
     // the same nearby radius as the main panel, when measured from where the person is
     const limit = nearbyLimit(origin, props.user, nearKm);
@@ -2229,7 +2237,7 @@
     const soon = (m) => { const t = Date.parse(m.startsAt || ''); return !isNaN(t) && t >= now && t - now <= 6 * HOUR; };
     const weekend = weekendBounds(now);
     const rows = {
-      around: ranked(pool.filter((m) => (m.type === 'event' && (m.isLive || soon(m))) || m.type === 'place'), 12),
+      around: nearAndNow(ranked, pool, soon),
       weekend: ranked(pool.filter((m) => m.type === 'event' && (() => { const t = Date.parse(m.startsAt || ''); return !isNaN(t) && t >= weekend.start && t <= weekend.end; })()), 12),
       online: anywhere(pool.filter((m) => looksOnline(m, byKey.get(m.type + ':' + m.id))), 12),
       fresh: ranked(pool.filter((m) => { const t = Date.parse(m.createdAt || ''); return !isNaN(t) && now - t >= 0 && now - t <= NEW_WINDOW; }), 12)

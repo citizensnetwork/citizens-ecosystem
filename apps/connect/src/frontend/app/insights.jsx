@@ -1,5 +1,5 @@
 // ════════════════════════════════════════════════════════════════════
-//  Citizens Connect — Insights: Volunteer Manager · Analytics ·
+//  Citizens Connect — Insights: Volunteer Manager ·
 //  Admin Overview · Admin Reports · Assist-login
 // ════════════════════════════════════════════════════════════════════
 (function () {
@@ -7,27 +7,13 @@
   const W = window.WORLD; // words and categories of this world (engine-world.js)
   const F = React.Fragment;
   const { useState } = React;
-  const { cx, Avatar, SmartImage, Button, Segmented, Empty } = window.UI;
+  const { Avatar, SmartImage, Button, Segmented, Empty } = window.UI;
   const Icon = window.Icon;
 
   // deterministic pseudo-random for synthetic series
   const seed = (n) => ((Math.sin(n * 127.1) * 43758.5453) % 1 + 1) % 1;
 
   // ── tiny charts ─────────────────────────────────────────────────────
-  function Trend({ data, color = '#836100', height = 120, gid }) {
-    const max = Math.max(...data, 1);
-    const id = 'tg' + (gid || Math.round(seed(data[0] + data.length) * 1e6));
-    const pts = data.map((v, i) => [data.length === 1 ? 0 : (i / (data.length - 1)) * 100, 96 - (v / max) * 88]);
-    const line = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
-    const area = line + ' L 100 100 L 0 100 Z';
-    return h('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', style: { width: '100%', height, display: 'block' } },
-      h('defs', null, h('linearGradient', { id, x1: 0, y1: 0, x2: 0, y2: 1 },
-        h('stop', { offset: 0, stopColor: color, stopOpacity: 0.32 }),
-        h('stop', { offset: 1, stopColor: color, stopOpacity: 0 }))),
-      h('path', { d: area, fill: 'url(#' + id + ')' }),
-      h('path', { d: line, fill: 'none', stroke: color, strokeWidth: 2, vectorEffect: 'non-scaling-stroke', strokeLinejoin: 'round', strokeLinecap: 'round' }));
-  }
-
   function Bars({ groups, series, height = 130 }) {
     // groups: [label...], series: [{name,color,data:[]}]
     const max = Math.max(...series.flatMap((s) => s.data), 1);
@@ -144,116 +130,7 @@
       evs.map((ev) => h(EventVolunteers, { key: ev.id, ev, apps: volunteerApps.filter((v) => v.eventId === ev.id), hex, onReview: reviewVolunteer, onMessage })));
   }
 
-  // ══════════════════════════ ANALYTICS ══════════════════════════════
   const WEEKS = ['W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7', 'W8'];
-  function AnalyticsPanel() {
-    const app = window.useApp();
-    const { activeContributor, activeContributorId, events, places, contributorDash, cityReach, myContributor, toast } = app;
-    const real = !!contributorDash; // signed-in contributor with live analytics
-    const stats = real ? contributorDash.stats : null;
-    const myEvents = events.filter((e) => e.organizerId === activeContributorId);
-    const totalConnects = myEvents.reduce((a, e) => a + e.connectCount, 0);
-    const totalConsiders = myEvents.reduce((a, e) => a + e.considerCount, 0);
-    const followers = real && stats ? stats.total_followers : (activeContributor.followerCount || 0);
-    const reach = Math.round(totalConnects * 6.4 + totalConsiders * 4.2 + followers * 1.1);
-    const [metric, setMetric] = useState('views');
-    const [generating, setGenerating] = useState(false);
-
-    // Funder report: fetch the PDF with the Bearer token, then download it.
-    const downloadFunderReport = async () => {
-      const slug = myContributor && myContributor.slug;
-      if (!slug || generating) return;
-      setGenerating(true);
-      try {
-        const res = await window.authedFetch('/api/contributor/' + slug + '/funder-report');
-        if (!res.ok) throw new Error('report ' + res.status);
-        const blob = await res.blob();
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url; a.download = slug + '-funder-report.pdf'; a.click();
-        URL.revokeObjectURL(url);
-      } catch (e) { toast('Could not generate the report — please try again.', 'red'); }
-      setGenerating(false);
-    };
-
-    // synthetic weekly series scaled to the contributor's size
-    const base = Math.max(8, Math.round(reach / 70));
-    const mk = (mult, jitter) => WEEKS.map((_, i) => Math.round(base * mult * (0.55 + i * 0.07) * (0.8 + seed(i + jitter) * 0.5)));
-    const seriesData = { views: mk(2.4, 1), connects: mk(0.6, 7), considers: mk(0.4, 13) };
-    const metaMap = { views: { c: '#836100', label: 'Profile views' }, connects: { c: '#16A34A', label: 'Connects' }, considers: { c: '#7C3AED', label: 'Considers' } };
-
-    const top = myEvents.slice().sort((a, b) => b.connectCount - a.connectCount).slice(0, 5);
-    const topMax = Math.max(...top.map((e) => e.connectCount), 1);
-
-    // follower growth (6 months ending at current)
-    const fg = [0.62, 0.7, 0.78, 0.85, 0.93, 1].map((p) => Math.round(followers * p));
-    const fgDelta = followers - fg[0];
-
-    // audience by category
-    const catCounts = {};
-    myEvents.forEach((e) => { catCounts[e.category] = (catCounts[e.category] || 0) + e.connectCount; });
-    const catParts = Object.entries(catCounts).map(([id, v]) => { const c = window.DATA.getCategory(id); return { label: c ? c.short : id, value: v, color: c ? c.hex : '#F2BD22' }; });
-
-    return h('div', { className: 'space-y-4 fade-in' },
-      real
-        ? h('div', { className: 'grid grid-cols-2 sm:grid-cols-4 gap-2' },
-            KpiCard('Followers', (stats ? stats.total_followers : 0).toLocaleString(), '#2563EB'),
-            KpiCard('Connects (30d)', (stats ? stats.rsvps_in_period : 0).toLocaleString(), '#16A34A'),
-            KpiCard('Upcoming events', (stats ? stats.upcoming_events : 0).toLocaleString(), '#836100'),
-            KpiCard('Active places', (stats ? stats.active_places : 0).toLocaleString(), '#7C3AED'))
-        : h('div', { className: 'grid grid-cols-2 sm:grid-cols-4 gap-2' },
-            KpiCard('Total reach', reach.toLocaleString(), '#836100', { up: true, text: '24% this week' }),
-            KpiCard('Connects', totalConnects.toLocaleString(), '#16A34A', { up: true, text: '12%' }),
-            KpiCard('Considers', totalConsiders.toLocaleString(), '#7C3AED', null),
-            KpiCard('Followers', followers.toLocaleString(), '#2563EB', { up: true, text: fgDelta.toLocaleString() })),
-
-      // Real mode: city reach (province snapshots of connected citizens) +
-      // funder-facing PDF export.
-      real && h(SectionCard, { title: 'City reach', right: h('span', { className: 'text-[11px] text-muted-foreground' }, 'where your people connect from') },
-        (!cityReach || cityReach.length === 0)
-          ? h('p', { className: 'text-xs text-muted-foreground py-2' }, 'No reach data yet — it builds as citizens connect to your events.')
-          : h('div', { className: 'space-y-2' }, (() => {
-              const max = Math.max(...cityReach.map((r) => r.count), 1);
-              return cityReach.slice(0, 8).map((r) => h('div', { key: r.area, className: 'flex items-center gap-3' },
-                h('span', { className: 'text-xs font-semibold text-foreground w-28 truncate shrink-0' }, r.area),
-                h('div', { className: 'flex-1 h-2 rounded-full bg-muted overflow-hidden' },
-                  h('div', { className: 'h-full gold-gradient rounded-full', style: { width: (r.count / max * 100) + '%' } })),
-                h('span', { className: 'text-xs font-bold text-foreground w-8 text-right shrink-0' }, r.count)));
-            })())),
-      real && h(Button, { variant: 'outline', className: 'w-full', icon: 'FileDown', disabled: generating, onClick: downloadFunderReport },
-        generating ? 'Generating report…' : 'Generate funder report (PDF)'),
-
-      !real && h(SectionCard, { title: 'Engagement over time',
-        right: h('div', { className: 'flex gap-1' }, Object.keys(metaMap).map((k) => h('button', { key: k, onClick: () => setMetric(k), className: cx('px-2 py-1 rounded-lg text-[10px] font-bold transition-all', metric === k ? 'text-white' : 'text-muted-foreground bg-muted'), style: metric === k ? { background: metaMap[k].c } : undefined }, metaMap[k].label))) },
-        h('div', { className: 'flex items-end justify-between mb-1' },
-          h('p', { className: 'text-2xl font-bold text-foreground' }, seriesData[metric].reduce((a, b) => a + b, 0).toLocaleString()),
-          h('p', { className: 'text-[11px] text-muted-foreground' }, 'last 8 weeks · ' + metaMap[metric].label.toLowerCase())),
-        h(Trend, { data: seriesData[metric], color: metaMap[metric].c, gid: metric }),
-        h('div', { className: 'flex justify-between mt-1' }, WEEKS.map((w) => h('span', { key: w, className: 'text-[8px] text-muted-foreground' }, w)))),
-
-      h(SectionCard, { title: 'Top events', right: h('span', { className: 'text-[11px] text-muted-foreground' }, 'by connects') },
-        top.length === 0 ? h('p', { className: 'text-xs text-muted-foreground py-2' }, 'No events yet.')
-          : h('div', { className: 'space-y-2.5' }, top.map((e, i) => {
-              const c = window.DATA.getEventCategory(e.category);
-              return h('div', { key: e.id, className: 'flex items-center gap-3' },
-                h('span', { className: 'text-[11px] font-bold text-muted-foreground w-4 shrink-0' }, i + 1),
-                h('div', { className: 'flex-1 min-w-0' },
-                  h('div', { className: 'flex items-center justify-between gap-2 mb-1' },
-                    h('p', { className: 'text-xs font-semibold text-foreground truncate' }, e.title),
-                    h('span', { className: 'text-xs font-bold text-foreground shrink-0' }, e.connectCount.toLocaleString())),
-                  h('div', { className: 'h-2 rounded-full bg-muted overflow-hidden' }, h('div', { className: 'h-full rounded-full', style: { width: (e.connectCount / topMax * 100) + '%', background: c ? c.hex : '#F2BD22' } }))));
-            }))),
-
-      h('div', { className: 'grid sm:grid-cols-2 gap-4' },
-        !real && h(SectionCard, { title: 'Follower growth' },
-          h('div', { className: 'flex items-end gap-2 mb-1' },
-            h('p', { className: 'text-2xl font-bold text-foreground' }, followers.toLocaleString()),
-            h('p', { className: 'text-[11px] font-semibold text-[#16A34A] pb-1' }, '▲ ' + fgDelta.toLocaleString() + ' / 6mo')),
-          h(Trend, { data: fg, color: '#2563EB', height: 84, gid: 'fg' })),
-        h(SectionCard, { title: 'Audience by category' },
-          catParts.length === 0 ? h('p', { className: 'text-xs text-muted-foreground py-2' }, 'No data yet.') : h(StackBar, { parts: catParts }))));
-  }
-
   // ════════════════════════ ADMIN OVERVIEW ═══════════════════════════
   const agoShort = (iso) => {
     if (!iso) return '';
@@ -440,7 +317,6 @@
   }
 
   window.VolunteerManager = VolunteerManager;
-  window.AnalyticsPanel = AnalyticsPanel;
   window.AdminOverview = AdminOverview;
   window.AdminReports = AdminReports;
 })();

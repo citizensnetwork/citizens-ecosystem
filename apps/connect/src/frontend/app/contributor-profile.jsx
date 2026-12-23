@@ -30,14 +30,14 @@
 // ════════════════════════════════════════════════════════════════════
 (function () {
   const h = React.createElement;
-  const { useState, useEffect, useMemo, useRef } = React;
+  const { useState, useEffect, useMemo } = React;
 
   const S = () => window.MapV2Strings.sheet.cp;
   const T = () => window.MapV2Time;
   const Words = () => window.MapV2Strings.sheet;
   const GALLERY_CAP = 24;
   const SERVICES_CAP = 24;
-  const SOCIAL_PLATFORMS = ['youtube', 'instagram', 'facebook'];
+  const platformKeys = () => (window.MapV2Sheet && window.MapV2Sheet.videos && window.MapV2Sheet.videos.PLATFORMS) || [];   // one list, the sheet's
   const KINDS = ['video', 'live_now', 'live_upcoming', 'post'];
   const DETAIL = new Map();   // slug -> { followers, services, social }: one fetch per slug per session
 
@@ -66,7 +66,7 @@
       const href = httpsUrl(p.urlFor(v));
       if (href) out.push({ key: p.key, label: p.label, icon: p.icon, href, text: D.socialDisplay(p.key, v) });
     });
-    SOCIAL_PLATFORMS.forEach((key) => {
+    platformKeys().forEach((key) => {
       const a = connected && connected[key];
       if (!a || typeof a !== 'object' || out.some((l) => l.key === key)) return;
       const href = httpsUrl(a.url);
@@ -170,6 +170,7 @@
             services: servicesFrom(d.services),
             moments: Array.isArray(d.moments) ? d.moments : [],
             social: d.social && typeof d.social === 'object' ? d.social : null,
+            display: d.display && typeof d.display === 'object' ? d.display : null,
           };
           DETAIL.set(slug, data);
           if (live) setSt({ status: 'ok', data });
@@ -181,12 +182,6 @@
   }
 
   // ── pieces ────────────────────────────────────────────────────────
-
-  function Verified() {
-    const Icon = window.Icon;
-    const Str = S();
-    return h('span', { 'data-mv2': 'cp-tick', role: 'img', 'aria-label': Str.verified, title: Str.verifiedWhy }, h(Icon, { name: 'Check', size: 12, strokeWidth: 3 }));
-  }
 
   function Section({ id, title, children, label }) {
     return h('section', { 'data-mv2': 'cp-section', 'data-section': id, 'aria-label': title || label },
@@ -214,7 +209,7 @@
     if (!items.length || !V || !window.MapV2Row) return null;
     const XP = (window.MapV2Strings.explore && window.MapV2Strings.explore.panel) || {};
     const now = Date.now();
-    const platforms = SOCIAL_PLATFORMS.filter((p) => items.some((v) => v.platform === p));
+    const platforms = platformKeys().filter((p) => items.some((v) => v.platform === p));
     return h(Section, { id: 'social-posts', title: Str.socialPosts },
       platforms.map((p) => {
         const label = Words().socials[p].source;
@@ -276,8 +271,10 @@
     const [atmo, setAtmo] = useState('profile');
     const [reading, setReading] = useState(null);
     const [composing, setComposing] = useState(false);
-    const tabRefs = useRef({});
-    const c = contributors.find((x) => x.id === id);
+    const popUpNow = window.PopUps ? window.PopUps.useRunning(id) : null;
+    const listed = contributors.find((x) => x.id === id);
+    const c = useMemo(() => (listed && popUpNow ? Object.assign({}, listed, { popUp: popUpNow }) : listed), [listed, popUpNow]);
+    useEffect(() => { if (listed && window.CCTaps) window.CCTaps.opened('contributor', listed.id); }, [listed && listed.id]);
     const detail = useDetail(c && c.slug);
     const ownId = app.realUser ? app.realUser.id : null;
     const ownPage = !!(c && ownId && c.id === ownId);
@@ -298,7 +295,8 @@
     }, [reading, newsPosts, c]);
 
     const d = detail.data || {};
-    const connected = d.social || null;
+    // The platforms the Contributor chose for this page (migration 225); with no choice saved, every connected one.
+    const connected = useMemo(() => window.CCPortal.shownSocials(d.social, d.display, 'profile'), [detail.data]);
     const cEvents = c ? events.filter((e) => e.organizerId === c.id) : [];
     const upcoming = cEvents.filter((e) => !window.DATA.isPastEvent(e));
     const past = cEvents.filter((e) => window.DATA.isPastEvent(e));
@@ -344,18 +342,6 @@
     const email = c.contactEmail && /^[^\s@<>"',;?&=]+@[^\s@<>"',;?&=]+\.[^\s@<>"',;?&=]+$/.test(c.contactEmail) ? c.contactEmail : '';
     const website = httpsUrl(c.website);
 
-    const onTabKey = (e) => {
-      const i = atmos.indexOf(active);
-      let n = -1;
-      if (e.key === 'ArrowRight') n = (i + 1) % atmos.length;
-      else if (e.key === 'ArrowLeft') n = (i - 1 + atmos.length) % atmos.length;
-      else if (e.key === 'Home') n = 0;
-      else if (e.key === 'End') n = atmos.length - 1;
-      if (n < 0) return;
-      e.preventDefault();
-      setAtmo(atmos[n]);
-      if (tabRefs.current[atmos[n]]) tabRefs.current[atmos[n]].focus();
-    };
     const toServe = () => {
       setAtmo('profile');
       window.requestAnimationFrame(() => {
@@ -365,13 +351,18 @@
     };
 
     const facts = [
-      bucket ? h('span', { key: 'f', 'data-mv2': 'followers' }, W.followers(bucket)) : null,
-      cPlaces.length ? h('span', { key: 'p' }, Str.facts.places(cPlaces.length)) : null,
-      upcoming.length ? h('span', { key: 'u' }, Str.facts.upcoming(upcoming.length)) : null,
-    ].filter(Boolean);
+      { id: 'f', part: 'followers', text: bucket ? W.followers(bucket) : '' },
+      { id: 'p', text: cPlaces.length ? Str.facts.places(cPlaces.length) : '' },
+      { id: 'u', text: upcoming.length ? Str.facts.upcoming(upcoming.length) : '' },
+    ];
+    // The buttons this Contributor chose to show (migration 225); Connect always shows, and with no choice saved so do the rest.
+    const shows = (button) => window.CCPortal.showsButton(d.display, button);
+    const popUp = c.popUp || null;
+    const HeroButton = window.PageHero.Button;
 
     const eventGrid = (list) => h('div', { 'data-mv2': 'cp-grid' }, list.map((e) => h(EventTile, { key: e.id, e, go })));
     const profile = [
+      popUp && window.PopUps ? h(window.PopUps.SpotCard, { key: 'popup', popUp, contributor: c }) : null,
       links.length ? h(SocialLogos, { key: 'logos', links }) : null,
       cPlaces.length ? h(Section, { key: 'places', id: 'places', title: Str.placesTitle(cPlaces.length) },
         h('div', { 'data-mv2': 'cp-list' }, cPlaces.map((p) => h(PlaceRow, { key: p.id, p, go, now })))) : null,
@@ -466,38 +457,33 @@
 
     return h('div', { className: 'flex-1 flex flex-col min-h-0', 'data-screen': 'profile', 'data-mv2': 'cp-screen' },
       h(Parts.Scroll, null,
-        h('article', { 'data-mv2': 'cp', 'data-atmosphere': active },
-          h('div', { 'data-mv2': 'cp-bg', 'aria-hidden': 'true' },
-            h(window.UI.SmartImage, { src: c.coverPhoto, cat, alt: '', className: 'w-full h-full' })),
-          h('button', { type: 'button', 'data-mv2': 'cp-back', 'aria-label': Str.back, onClick: () => go('home') }, h(Icon, { name: 'ArrowLeft', size: 18 })),
-          h('header', { 'data-mv2': 'cp-hero' },
-            h('div', { 'data-mv2': 'cp-logo' },
-              h(window.MapV2Switch.Ring, { on: c.hasMoment === true },
-                h(window.UI.Avatar, { src: c.profilePhoto, name: c.name, size: 88, rounded: 'xl', fit: window.UI.logoFit(c.kind) })))),
-          h('div', { 'data-mv2': 'cp-head' },
-            h('div', { 'data-mv2': 'cp-title' }, h('h1', null, c.name), h(Verified)),
-            h('p', { 'data-mv2': 'cp-meta' },
-              kindWord ? h('span', { 'data-mv2': 'cp-kind' }, kindWord) : null,
-              cat ? h('span', { 'data-mv2': 'cp-cat' }, cat.name) : null,
-              area ? h('span', { 'data-mv2': 'cp-area' }, area) : null),
-            facts.length ? h('p', { 'data-mv2': 'cp-facts' }, facts) : null,
-            c.openToCollaborate ? h('span', { 'data-mv2': 'collab-chip' }, h(Icon, { name: 'Handshake', size: 14, 'aria-hidden': true }), W.collaborate) : null,
-            c.bio ? h('p', { 'data-mv2': 'cp-bio' }, c.bio) : null,
-            h('div', { 'data-mv2': 'cp-actions' },
-              isMe ? null : h('button', { type: 'button', 'data-mv2': 'cp-follow', 'data-primary': '', 'aria-pressed': isFollowing ? 'true' : 'false', onClick: () => toggleFollow(id, c.name) },
-                h(Icon, { name: 'Heart', size: 16, fill: isFollowing ? 'currentColor' : 'none' }), isFollowing ? Str.connected : Str.connect),
-              isMe ? null : h('button', { type: 'button', 'data-mv2': 'cp-message', onClick: () => startConversationWith(c.name, c.profilePhoto, true, c.id) },
-                h(Icon, { name: 'MessageCircle', size: 16 }), Str.message),
-              serve.length && !isMe ? h('button', { type: 'button', 'data-mv2': 'cp-volunteer', onClick: toServe },
-                h(Icon, { name: 'HandHeart', size: 16 }), Str.volunteer) : null,
-              isMe || !window.ApplyTeam ? null : h(window.ApplyTeam.Button, { contributor: { id: c.id, name: c.name, slug: c.slug } }),
-              h('button', { type: 'button', 'data-mv2': 'cp-share', 'aria-label': Str.share, title: Str.share, onClick: () => app.shareLink({ page: 'profile', params: { id } }) },
-                h(Icon, { name: 'Share2', size: 16 })))),
-          atmos.length > 1 ? h('div', { 'data-mv2': 'cp-tabs', role: 'tablist', 'aria-label': Str.atmosphere.label, onKeyDown: onTabKey },
-            atmos.map((t) => h('button', {
-              key: t, type: 'button', role: 'tab', id: 'cp-tab-' + t, 'aria-selected': t === active ? 'true' : 'false', 'aria-controls': 'cp-panel',
-              tabIndex: t === active ? 0 : -1, ref: (el) => { tabRefs.current[t] = el; }, onClick: () => setAtmo(t),
-            }, Str.atmosphere[t]))) : null,
+        h('article', { 'data-mv2': 'cp', 'data-atmosphere': active, 'data-listing': 'contributor:' + c.id },
+          h(window.PageHero.Backdrop, { layers: [{ src: c.coverPhoto, cat }] }),
+          h(window.PageHero.Hero, {
+            back: { label: Str.back, onClick: () => go('home') },
+            logo: { src: c.profilePhoto, name: c.name, fit: window.UI.logoFit(c.kind) },
+            ring: c.hasMoment === true,
+            live: popUp ? { icon: 'Store', text: window.MapV2Strings.popUp.hereUntil(window.CCPopUps.clock(popUp.endsAt)) } : null,
+            title: c.name, verified: { label: Str.verified, why: Str.verifiedWhy },
+            meta: [{ id: 'kind', text: kindWord }, { id: 'cat', text: cat ? cat.name : '' }, { id: 'area', text: area }],
+            facts,
+            chips: [c.openToCollaborate ? { id: 'collab', icon: 'Handshake', label: W.collaborate } : null],
+            words: c.bio,
+            actions: [
+              isMe ? null : h(HeroButton, { part: 'cp-follow', primary: true, pressed: isFollowing, icon: 'Heart', iconFill: isFollowing ? 'currentColor' : 'none',
+                label: isFollowing ? Str.connected : Str.connect, onClick: () => toggleFollow(id, c.name) }),
+              isMe || !shows('message') ? null : h(HeroButton, { part: 'cp-message', icon: 'MessageCircle', label: Str.message,
+                onClick: () => startConversationWith(c.name, c.profilePhoto, true, c.id) }),
+              serve.length && !isMe && shows('volunteer') ? h(HeroButton, { part: 'cp-volunteer', icon: 'HandHeart', label: Str.volunteer, onClick: toServe }) : null,
+              isMe || !window.ApplyTeam || !shows('apply') ? null : h(window.ApplyTeam.Button, { contributor: { id: c.id, name: c.name, slug: c.slug } }),
+              isMe || shows('share') ? h(HeroButton, { part: 'cp-share', round: true, icon: 'Share2', label: Str.share,
+                onClick: () => app.shareLink({ page: 'profile', params: { id } }) }) : null,
+            ],
+          }),
+          atmos.length > 1 ? h(window.PageHero.Switch, {
+            items: atmos.map((t) => ({ id: t, label: Str.atmosphere[t] })), active, onPick: setAtmo,
+            label: Str.atmosphere.label, idPrefix: 'cp', panelId: 'cp-panel',
+          }) : null,
           h('div', { 'data-mv2': 'cp-panel', id: 'cp-panel', key: active, role: atmos.length > 1 ? 'tabpanel' : undefined, 'aria-labelledby': atmos.length > 1 ? 'cp-tab-' + active : undefined, 'data-tab': active },
             active === 'socials' ? socials : profile),
           reading && cNews.some((n) => n.id === reading.id) && ReactDOM.createPortal(h(window.MapV2News.Reader, {

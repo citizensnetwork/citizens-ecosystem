@@ -178,6 +178,7 @@
             past: Array.isArray(j.data.past_events) ? j.data.past_events : [],     // newest first, as the API sorts them
             moments: Array.isArray(j.data.moments) ? j.data.moments : [],          // P2-05: notes still live when the page was served
             followers: counts.followers == null || !Number.isFinite(Number(counts.followers)) ? null : Number(counts.followers),
+            display: j.data.display && typeof j.data.display === 'object' ? j.data.display : null,   // migration 225: what this listing chose to show
             socials: socialsOf(j.data.social),                                     // migrations 209, 210: connected accounts
           };
           DETAIL.set(slug, data);
@@ -477,7 +478,14 @@
   }
 
   /** Gallery / Events / Posts sideways rows for the raised pinpeek (hidden when empty). */
-  function ProfileCarousels({ item, type, org, events, newsPosts, places, socials, onPick, onReadPost }) {
+  /** The accounts to draw on a surface, in the order chosen for it. */
+  function socialsFor(list, display, surface) {
+    const all = list || [];
+    return window.CCPortal.pick(display, surface, 'social', all.map((a) => a.platform)).map((p) => all.find((a) => a.platform === p));
+  }
+
+  // shows(section): whether this listing chose to show that row (the portal's Preferences)
+  function ProfileCarousels({ item, type, org, events, newsPosts, places, socials, shows, onPick, onReadPost }) {
     const Str = S();
     const time = T();
     const now = Date.now();
@@ -498,7 +506,7 @@
     };
     const listingName = item.title || item.name || '';
     const safeImg = (u) => (u && window.UI && window.UI.safeUrl ? window.UI.safeUrl(u) : '');
-    if (gallery.length && window.MapV2Row && window.MapV2Card) {
+    if (shows('gallery') && gallery.length && window.MapV2Row && window.MapV2Card) {
       sections.push(h('section', { key: 'gal', 'data-mv2': 'profile-row', 'aria-label': Str.tabs.gallery },
         h('h3', { 'data-mv2': 'profile-row-title' }, Str.tabs.gallery),
         h(window.MapV2Row.Row, {
@@ -509,7 +517,7 @@
           }),
         })));
     }
-    if (evList.length && window.MapV2Row && window.MapV2Card) {
+    if (shows('events') && evList.length && window.MapV2Row && window.MapV2Card) {
       sections.push(h('section', { key: 'ev', 'data-mv2': 'profile-row', 'aria-label': Str.tabs.events },
         h('h3', { 'data-mv2': 'profile-row-title' }, Str.tabs.events),
         h(window.MapV2Row.Row, {
@@ -526,7 +534,7 @@
           }),
         })));
     }
-    if (posts.length && window.MapV2Row && window.MapV2Card) {
+    if (shows('posts') && posts.length && window.MapV2Row && window.MapV2Card) {
       sections.push(h('section', { key: 'posts', 'data-mv2': 'profile-row', 'aria-label': Str.tabs.posts || Str.tabs.news },
         h('h3', { 'data-mv2': 'profile-row-title' }, Str.tabs.posts || Str.tabs.news),
         h(window.MapV2Row.Row, {
@@ -552,7 +560,7 @@
     }
     // One row per connected account that has something to show: "Latest videos", "On Instagram", "On Facebook".
     // The owner chooses which items show here (migration 213); the Socials tab and the page keep them all.
-    (socials || []).forEach((acc) => {
+    (shows('socials') ? socials || [] : []).forEach((acc) => {
       const items = exploreItems(acc);
       if (!items.length || !window.MapV2Row || !window.MapV2Card) return;
       const sStr = Str.socials[acc.platform];
@@ -605,9 +613,13 @@
     useBackGuard(!inline, onClose);
 
     const isContributor = type === 'contributor';
-    const item = type === 'event' ? events.find((e) => e.id === id)
+    // A Contributor who is out right now stands at their spot: directions and distance lead there (Catch us here, migration 225).
+    const popUp = window.PopUps.useRunning(isContributor ? id : '');
+    const stored = type === 'event' ? events.find((e) => e.id === id)
       : type === 'place' ? places.find((p) => p.id === id)
       : contributors.find((c) => c.id === id);
+    const item = useMemo(() => (popUp && stored ? window.CCPopUps.withSpot(stored, popUp) : stored), [stored, popUp]);
+    useEffect(() => { if (stored && window.CCTaps) window.CCTaps.opened(type, id); }, [type, id, !!stored]);
     const now = Date.now();
     // Contributor content: events and news from memory, photos from the directory + one detail fetch.
     // (Hooks stay above the early return below, so their order never changes between renders.)
@@ -905,7 +917,8 @@
     if (orgEvents.length || recentEvents.length) tabs.push({ id: 'events', label: Str.tabs.events });
     if (posts.length) tabs.push({ id: 'news', label: Str.tabs.news });
     if (images.length) tabs.push({ id: 'gallery', label: Str.tabs.gallery });
-    const socials = isContributor && detail.data && detail.data.socials ? detail.data.socials : [];
+    const display = (detail.data && detail.data.display) || null;
+    const socials = isContributor && detail.data && detail.data.socials ? socialsFor(detail.data.socials, display, 'profile') : [];
     const youtube = socials.find((a) => a.platform === 'youtube') || null;
     const videos = youtube ? youtube.items : [];
     if (socials.length) tabs.push({ id: 'socials', label: Str.tabs.socials });
@@ -1014,6 +1027,21 @@
     if (!isContributor && org) {
       actions.push(h(Action, { key: 'msg', icon: 'MessageCircle', label: Str.message, onClick: () => startConversationWith(org.name, org.profilePhoto, true, org.id) }));
     }
+    // A Contributor's own two buttons (the portal's Preferences) follow Follow. They need the choice's own read, so nothing moves before it.
+    if (isContributor && display && !(realUser && realUser.id === item.id)) {
+      const helps = events.some((e) => e.organizerId === item.id && e.volunteeringEnabled && !window.DATA.isPastEvent(e, now)) || places.some((p) => p.organizerId === item.id && p.volunteeringEnabled);
+      const own = {
+        message: () => h(Action, { key: 'msg', icon: 'MessageCircle', label: Str.message, onClick: () => startConversationWith(name, item.profilePhoto, true, item.id) }),
+        volunteer: () => h(Action, { key: 'volunteer', icon: 'HandHeart', label: Str.lp.volunteer, onClick: () => { go('profile', { id: item.id }); onClose(); } }),
+        apply: () => h(Action, { key: 'apply', icon: 'UserPlus', label: Str.apply.apply, onClick: () => { go('profile', { id: item.id }); onClose(); } }),
+        website: () => h(Action, { key: 'web', icon: 'Globe', label: Str.website, href: site, external: true }),
+      };
+      const there = Object.keys(own).filter((k) => (k === 'volunteer' ? helps : k === 'website' ? !!site : true));
+      const chosen = window.CCPortal.pick(display, 'contributor', 'button', there);
+      if (chosen.indexOf('website') !== -1) { const at = actions.findIndex((a) => a.key === 'web'); if (at !== -1) actions.splice(at, 1); }
+      const follow = actions.findIndex((a) => a.key === 'follow');
+      actions.splice(follow + 1, 0, ...chosen.map((k) => own[k]()));
+    }
     // C41: the chip is a status, not a button. On the pin sheet it leads the action row, which
     // already scrolls sideways at half, so a listing that is open to collaborate is no taller
     // than one that is not. The expanded sheet shows it once, beside the category chip.
@@ -1092,6 +1120,15 @@
         if (volunteerOn) push(h(Action, { key: 'volunteer', icon: 'HandHeart', label: L.volunteer, onClick: doVolunteer }));
         if (msgAction) push(msgAction);
       }
+    }
+    // The two buttons this listing's Contributor chose stand right after Connect; the others follow (the portal's Preferences).
+    const HERO_KEY = { directions: 'dir', contact: 'contact', message: 'msg', website: 'web', consider: 'consider', volunteer: 'volunteer' };
+    if (display && heroActions.length) {
+      const there = Object.keys(HERO_KEY).filter((k) => heroActions.some((a) => a.key === HERO_KEY[k]));
+      const first = window.CCPortal.pick(display, type, 'button', there).map((k) => HERO_KEY[k]);
+      const rank = (a) => (a === heroActions[0] ? -1 : first.indexOf(a.key) === -1 ? first.length : first.indexOf(a.key));
+      const order = heroActions.map((a, i) => ({ a, i, r: rank(a) })).sort((x, y) => x.r - y.r || x.i - y.i).map((x) => x.a);
+      heroActions.splice(0, heroActions.length, ...order);
     }
     const contactList = heroOn && contactOpen && contactMode === 'list'
       ? h('ul', { 'data-mv2': 'contact-list', role: 'list', 'aria-label': L.contactLabel },
@@ -1282,7 +1319,7 @@
           type: 'button', 'data-mv2': 'handle', 'aria-label': snap === 'full' ? Str.collapse : Str.expand, onClick: cycle,
         }, h('span', { 'data-mv2': 'handle-bar', 'aria-hidden': 'true' })),
         h('div', { 'data-mv2': 'head', 'data-map-sheet-header': '' },
-          (window.MapV2Switch && window.MapV2Switch.Ring
+          (window.MapV2Switch && window.MapV2Switch.Ring && !popUp
             ? h(window.MapV2Switch.Ring, { on: isContributor && item.hasMoment === true },
               h(Avatar, { src: avatarSrc, name: avatarName, hex, size: peek ? 'peek' : 'half', glyph: h(Icon, { name: (cat && cat.icon) || 'MapPin', size: peek ? 18 : 24 }) }))
             : h(Avatar, { src: avatarSrc, name: avatarName, hex, size: peek ? 'peek' : 'half', glyph: h(Icon, { name: (cat && cat.icon) || 'MapPin', size: peek ? 18 : 24 }) })),
@@ -1373,7 +1410,7 @@
       reportAction ? h('div', { 'data-mv2': 'report-compact' }, reportAction) : null,
       h('button', { type: 'button', 'data-mv2': 'view-full', onClick: openProfile }, Str.viewFull));
     return h(inline ? 'div' : 'section', {
-      ref: root, 'data-mv2': 'sheet', 'data-snap': wide ? 'panel' : snap, 'data-wide': wide ? '1' : undefined,
+      ref: root, 'data-mv2': 'sheet', 'data-listing': type + ':' + id, 'data-snap': wide ? 'panel' : snap, 'data-wide': wide ? '1' : undefined,
       'data-expanded': expanded ? '' : undefined, 'data-inline': inline ? '' : undefined,
       role: inline ? undefined : 'dialog', 'aria-label': inline ? undefined : Str.dialogLabel(name), 'aria-modal': inline ? undefined : 'false',
       onPointerDown,
@@ -1395,6 +1432,7 @@
       grab,
       h('div', { ref: scroller, 'data-mv2': 'scroller' },
         xhead,
+        popUp ? h('div', { 'data-mv2': 'sheet-spot' }, h(window.PopUps.SpotCard, { popUp, contributor: stored, compact: true })) : null,
         leadBody,
         h('div', { 'data-mv2': 'actions' }, heroOn ? heroActions : actions),
         contactList,
@@ -1402,7 +1440,9 @@
         body,
         inline ? h(ProfileCarousels, {
           item: item, type: type, org: isContributor ? item : org, events: events, newsPosts: newsPosts, places: places, onPick: onPick,
-          socials: detail.data ? detail.data.socials : null,
+          // the rows this listing's Contributor chose; the ones that wait for that answer appear with it, so nothing shows and leaves again
+          shows: (part) => (detail.status === 'loading' ? part === 'gallery' : window.CCPortal.shows(display, type, 'section', part)),
+          socials: detail.data ? socialsFor(detail.data.socials.filter((a) => exploreItems(a).length), display, 'pull_up') : null,
           onReadPost: (p, from) => setReading({ id: p.id, from: from || null }),
         }) : null,
         // Report (compact) + View Full sit above the slogan divider on raised pinpeek (founder, 2026-11-22).
@@ -1442,6 +1482,6 @@
   // The connected channel's pure parts, for the tests (mapV2Videos.test.tsx).
   MapV2Sheet.circleLinks = circleLinks;
   MapV2Sheet.ownRows = ownRows;
-  MapV2Sheet.videos = { youTubeOf, accountOf, socialsOf, exploreItems, chosenItems, isLiveNow, card: videoCard, LIVE_FRESH_MS };
+  MapV2Sheet.videos = { PLATFORMS: SOCIAL_PLATFORMS, youTubeOf, accountOf, socialsOf, exploreItems, chosenItems, isLiveNow, card: videoCard, LIVE_FRESH_MS };
   window.MapV2Sheet = MapV2Sheet;
 })();

@@ -66,7 +66,7 @@ test.describe("every icon a screen draws is in the trimmed lucide set", () => {
   });
 
   for (const [role, base, tabs] of [
-    ["contributor", "/dashboard", ["overview", "events", "news", "suggestions", "profile", "messages", "tools"]],
+    ["contributor", "/dashboard", ["today", "page", "social", "people", "numbers", "events", "suggestions", "profile", "messages", "about", "accounts", "volunteers", "preferences", "settings"]],
     ["admin", "/admin", ["applications", "overview", "contributors", "citizens", "reports"]],
   ] as const) {
     test(`a ${role}: every ${base} tab`, async ({ page }) => {

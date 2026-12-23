@@ -347,6 +347,8 @@
 
   // ── the Event ─────────────────────────────────────────────────────
 
+  const UpdatesBlock = ({ children }) => h(Block, { id: 'updates', title: window.MapV2Strings.portal.event.updatesPublic }, children);
+
   function EventBody({ id, ev, go }) {
     const app = window.useApp();
     const { contributors, places, connected, considering, toggleConsider, startConversationWith, realUser, myProfileMeta, user, toast } = app;
@@ -398,6 +400,7 @@
       ev.broadcast ? h('div', { 'data-lp': 'broadcast' },
         h('span', { 'data-lp': 'broadcast-ico', 'aria-hidden': 'true' }, h(window.Icon, { name: 'Radio', size: 14 })),
         h('div', null, h('small', null, Str.latestBroadcast), h('p', null, ev.broadcast.message))) : null,
+      UUID_RE.test(id) ? h(window.EventUpdates, { eventId: id, version: 0, Wrap: UpdatesBlock }) : null,
       UUID_RE.test(id) ? h(BroadcastReactions, { eventId: id }) : null,
       nudgeable ? h(window.FriendsConsidering, { sb: window.CC_SUPABASE, eventId: id, eventTitle: ev.title, me: realUser.id, myName: realUser.nameIsFallback ? '' : (user && user.name) || '', authedFetch: window.authedFetch, toast }) : null,
       window.PeopleAttending ? h(window.PeopleAttending, { sb: window.CC_SUPABASE, eventId: id, go, startConversationWith }) : null,
@@ -413,7 +416,7 @@
   function useEvent(id) {
     const app = window.useApp();
     const ev = app.findEvent(id);
-    useEffect(() => { app.trackImpression(id); }, [id]);
+    useEffect(() => { app.trackImpression(id); if (window.CCTaps) window.CCTaps.opened('event', id); }, [id]);
     return { app, ev, loading: !ev && app.entityStatus('event', id) === 'loading' };
   }
 
@@ -436,7 +439,7 @@
     if (!ev) return loading ? h(Parts.Loading) : h(window.UI.Empty, { icon: 'CalendarX', title: L().notFoundEvent });
     return h('div', { className: 'flex-1 flex flex-col min-h-0', 'data-screen': 'event', 'data-lp-screen': '' },
       h(Parts.Scroll, null,
-        h('article', { 'data-lp': 'page', 'data-cat': groupOf(ev) || undefined },
+        h('article', { 'data-lp': 'page', 'data-listing': 'event:' + id, 'data-cat': groupOf(ev) || undefined },
           eventHero(ev, app, { onBack: () => app.go('home') }),
           h('div', { 'data-lp': 'body' }, h(EventBody, { id, ev, go: app.go })))));
   }
@@ -469,7 +472,7 @@
           ? h('div', { 'data-lp': 'popup-empty' },
             loading ? h(Parts.Loading) : h(window.UI.Empty, { icon: 'CalendarX', title: L().notFoundEvent }),
             h('button', { type: 'button', 'data-lp': 'close', 'aria-label': L().close, onClick: close }, h(window.Icon, { name: 'X', size: 18 })))
-          : h('article', { 'data-lp': 'page', 'data-cat': groupOf(ev) || undefined },
+          : h('article', { 'data-lp': 'page', 'data-listing': 'event:' + id, 'data-cat': groupOf(ev) || undefined },
             eventHero(ev, app, { onClose: close }),
             h('div', { 'data-lp': 'body' }, h(EventBody, { id, ev, go: app.go })))));
   }
@@ -478,6 +481,7 @@
   function PlacePage({ id }) {
     const app = window.useApp();
     const Parts = window.ProfileParts;
+    useEffect(() => { if (window.CCTaps) window.CCTaps.opened('place', id); }, [id]);
     const pl = app.findPlace(id);
     if (!pl) return app.entityStatus('place', id) === 'loading' ? h(Parts.Loading) : h(window.UI.Empty, { icon: 'MapPinOff', title: L().notFoundPlace });
     const org = app.contributors.find((c) => c.id === pl.organizerId) || null;
@@ -485,7 +489,7 @@
     const cat = window.DATA.getCategory(pl.category);
     return h('div', { className: 'flex-1 flex flex-col min-h-0', 'data-screen': 'place', 'data-lp-screen': '' },
       h(Parts.Scroll, null,
-        h('article', { 'data-lp': 'page', 'data-cat': groupOf(pl) || undefined },
+        h('article', { 'data-lp': 'page', 'data-listing': 'place:' + id, 'data-cat': groupOf(pl) || undefined },
           h(Hero, {
             cover: pl.coverPhoto, cat, kind: L().placeLabel, title: pl.name, org, orgName, go: app.go, onBack: () => app.go('home'),
             chips: h(CatChip, { cat }),

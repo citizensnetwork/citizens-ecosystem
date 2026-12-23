@@ -87,7 +87,7 @@
         socials: editing.socials || {}, volunteeringEnabled: !!editing.volunteeringEnabled,
       };
       return isEvent
-        ? { title: '', category: presetStarter ? presetStarter.category : '', description: '', date: '', time: '', endTime: '', location: '', address: '', lat: null, lng: null, needsConfirm: false, coverPhoto: '', gallery: [], socials: {}, volunteeringEnabled: false, placeId: '', purpose: '', bring: '', attendeesVisible: 'authenticated', letsStarter: presetStarter ? presetStarter.id : '', upcomingDates: [], launchBroadcast: '' }
+        ? { title: '', category: presetStarter ? presetStarter.category : '', description: '', date: (app.createPreset && app.createPreset.date) || '', time: '', endTime: '', location: '', address: '', lat: null, lng: null, needsConfirm: false, coverPhoto: '', gallery: [], socials: {}, volunteeringEnabled: false, placeId: '', purpose: '', bring: '', attendeesVisible: 'authenticated', letsStarter: presetStarter ? presetStarter.id : '', upcomingDates: [], launchBroadcast: '' }
         : { name: '', category: '', description: '', address: '', lat: null, lng: null, needsConfirm: false, openHours: '', coverPhoto: '', gallery: [], socials: {}, volunteeringEnabled: false };
     });
     // The picker reports the pin and whether it is settled. Its reverse-geocoded address is not used: the owner's own

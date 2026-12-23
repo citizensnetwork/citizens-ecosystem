@@ -27,6 +27,9 @@
  *      (Connect's compiled Tailwind; its self-hosted React, supabase-js and trimmed lucide)
  *      as content-hashed files, each loaded where its own placeholder <link> or
  *      <script src> stands in index.html
+ *   8. optionally (`laterFiles`), compile screens only some people need into a second hashed
+ *      bundle that no tag loads: its address stands as `data-later` on the app bundle's tag,
+ *      and the host app fetches it when one of those screens opens
  *
  * Before any of that, the CDN <script> tags of the host's `sriPackages` are
  * checked against the lockfile-installed npm packages (exact version + SRI
@@ -51,7 +54,7 @@ const DEFAULT_SPECIAL_FILES = Object.freeze([
 ]);
 
 const HASHED_SINGLE_RE = /^(auth-client|capacitor-bridge)\.[0-9a-f]{10}\.js$/;
-const HASHED_BUNDLE_RE = /^bundle\.[0-9a-f]{10}\.js$/;
+const HASHED_BUNDLE_RE = /^(?:bundle|later)\.[0-9a-f]{10}\.js$/;
 const IDENTIFIER_RE = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 /** A browser bundle's entry: a top-level lower-case `.js` file of the frontend source. */
 const BROWSER_BUNDLE_RE = /^[a-z][a-z0-9-]*\.js$/;
@@ -485,8 +488,9 @@ function copyDir(src, dest, skip) {
  * Babel-standalone pragma) and the results are concatenated in load order, so
  * cross-file `window.X` wiring is untouched. React/ReactDOM and friends stay
  * on CDN UMD <script> tags — the host app's index.html owns that decision.
+ * `kind` names the output: 'bundle', or 'later' for the host's `laterFiles`.
  */
-function buildAppBundle({ esbuild, srcDir, dest, appFileOrder, warn }) {
+function buildAppBundle({ esbuild, srcDir, dest, appFileOrder, warn, kind = 'bundle' }) {
   const appSrc = path.join(srcDir, 'app');
   const parts = appFileOrder.map((name) => {
     const src = fs.readFileSync(path.join(appSrc, name), 'utf8');
@@ -510,7 +514,7 @@ function buildAppBundle({ esbuild, srcDir, dest, appFileOrder, warn }) {
   });
 
   const hash = hashOf(minified);
-  const filename = `bundle.${hash}.js`;
+  const filename = `${kind}.${hash}.js`;
   fs.mkdirSync(path.join(dest, 'app'), { recursive: true });
   fs.writeFileSync(path.join(dest, 'app', filename), minified);
   return filename;
@@ -596,6 +600,7 @@ function rewriteIndexHtml(
   html,
   {
     bundleFile,
+    laterFile = '',
     authClientFile,
     capacitorBridgeFile,
     browserBundleFiles = {},
@@ -635,7 +640,8 @@ function rewriteIndexHtml(
   html = html.replace(babelTagRe, () => {
     if (replaced) return '';
     replaced = true;
-    return `<script src="app/${bundleFile}"></script>\n`;
+    const later = laterFile ? ` data-later="app/${laterFile}"` : '';
+    return `<script src="app/${bundleFile}"${later}></script>\n`;
   });
 
   if (basePath)
@@ -727,6 +733,17 @@ function assertOptions(options) {
       '[frontend-build] options.appFileOrder must be a non-empty array of app/*.jsx filenames in load order',
     );
   }
+  const { laterFiles } = options;
+  if (
+    laterFiles !== undefined &&
+    (!Array.isArray(laterFiles) ||
+      new Set(laterFiles).size !== laterFiles.length ||
+      laterFiles.some((n) => typeof n !== 'string' || n.length === 0 || appFileOrder.includes(n)))
+  ) {
+    throw new TypeError(
+      '[frontend-build] options.laterFiles must list distinct app/*.jsx filenames that are not in appFileOrder',
+    );
+  }
   if (typeof envGlobalName !== 'string' || !IDENTIFIER_RE.test(envGlobalName)) {
     throw new TypeError(
       '[frontend-build] options.envGlobalName must be a valid JS identifier (e.g. "__CC_ENV")',
@@ -803,6 +820,7 @@ function buildFrontend(options) {
     esbuild,
     rootDir,
     appFileOrder,
+    laterFiles = [],
     envGlobalName,
     configVars,
     mobile = false,
@@ -862,6 +880,9 @@ function buildFrontend(options) {
   cleanHashedOutputs(dest, browserBundles);
   copyDir(srcDir, dest, special);
   const bundleFile = buildAppBundle({ esbuild, srcDir, dest, appFileOrder, warn });
+  const laterFile = laterFiles.length
+    ? buildAppBundle({ esbuild, srcDir, dest, appFileOrder: laterFiles, warn, kind: 'later' })
+    : '';
   const authClientFile = buildAuthClient({ esbuild, srcDir, dest });
   const capacitorBridgeFile = buildCapacitorBridge({ esbuild, srcDir, dest });
   const browserBundleFiles = {};
@@ -883,6 +904,7 @@ function buildFrontend(options) {
     path.join(dest, 'index.html'),
     rewriteIndexHtml(html, {
       bundleFile,
+      laterFile,
       authClientFile,
       capacitorBridgeFile,
       browserBundleFiles,
@@ -899,6 +921,8 @@ function buildFrontend(options) {
   }
   log(`[build-frontend] Copied ${srcLabel}/ → ${path.basename(dest)}/`);
   log(`[build-frontend] Compiled ${appFileOrder.length} screens → app/${bundleFile}`);
+  if (laterFile)
+    log(`[build-frontend] Compiled ${laterFiles.length} screens for later → app/${laterFile}`);
   log(`[build-frontend] Compiled auth-client.js → ${authClientFile}`);
   log(`[build-frontend] Bundled Capacitor plugins → ${capacitorBridgeFile}`);
   for (const [name, file] of Object.entries(browserBundleFiles)) {
@@ -928,6 +952,7 @@ function buildFrontend(options) {
   return {
     dest,
     bundleFile,
+    laterFile,
     authClientFile,
     capacitorBridgeFile,
     browserBundleFiles,

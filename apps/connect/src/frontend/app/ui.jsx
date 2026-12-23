@@ -256,6 +256,7 @@
         ? 'absolute right-0 top-0 bottom-0 w-full max-w-[480px] rounded-l-3xl scale-in'
         : 'relative rounded-3xl w-full scale-in my-auto max-h-[92%]';
     return React.createElement('div', {
+      'data-overlay': '',      // what it covers leaves Escape to it (portal.jsx)
       className: cx('fixed inset-0 z-[200] flex', isSheet ? 'items-end' : isSide ? 'justify-end' : 'items-center justify-center p-4'),
     },
       React.createElement('div', { className: 'absolute inset-0 bg-black/40 backdrop-blur-sm fade-in', onClick: onClose }),

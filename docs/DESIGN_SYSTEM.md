@@ -124,6 +124,29 @@ The Explore strip opens with one tab per app of the Citizens Economy (`app-tabs`
 - **Photos in pins.** A pin's picture fills its whole disc, over the coloured ring (`inset: 0`, `object-fit: cover`, no padding), when it is a photo; the corner badge keeps the category's colour. A photo is a person's picture, or a listing's own cover photo (an event's picture). A Contributor's logo stays whole (`contain`, padded). Code: `isPhoto` in `app/map-v2-pins.jsx`.
 - **A tap on empty map.** With anything open (the pin carousel, search, a chosen pin, the Explore pull-up), a tap on empty map folds everything back to the crown alone, as before. With nothing open, the next tap, whenever it comes, opens the Explore pull-up at its Where to… strip (founder, 2026-12-23: "2nd untimed map tap opens the explore pull-up"). It waits 320 ms (`BARE_OPEN_WAIT` in `app/home.jsx`) so a double tap only zooms the map. A wide screen already rests on its strip, so there the tap only folds.
 
+### The Contributor portal (founder, 2026-12-23)
+
+`/dashboard` looks like the Contributor's own full profile, with the tools inside it (`app/portal.jsx`; the rules it reads by, tested without a page, are in `app/portal-lib.jsx`).
+
+- **One hero for every page:** `window.PageHero` (`app/page-hero.jsx`) draws the background layers, the round picture, the name, one line and the switcher from the data it is given. The full profile and the portal both use it. A page that wants this top passes its own sections; it does not draw a second hero.
+- **Five sections:** Today, Page, Social, People, Numbers. Each has its own background and tint, set by `data-atmosphere` and the `--pt-*` tokens, and fades from one to the next like the profile's. The switcher follows section 5 (Tabs).
+- **Addresses:** `/dashboard/<section>` for a section, and `/dashboard/<tool>` for a pull-up that opens on it. The list is `DASHBOARD_TABS` in `app/routes.jsx`; where each one lands is `DESTINATIONS` in `portal-lib.jsx`. Every old address of the dashboard still lands on its tool.
+- **Pull-ups:** a tool opens as a pull-up over its section, in one stack: ✕, Escape and Back close the top one and return to what is under it, with its scroll kept. Focus stays in, the page behind is `inert`, and focus goes back to the row that opened it.
+- **Events, past ones too:** a row opens the event's own pull-up with its numbers, Edit, Post an update, and Cancel or Restore. The Calendar (Today) marks the days that have something, walks back to any month, and offers "Add an event on this day" for today and later.
+- **Honest numbers:** a number that is not counted says "Not counted yet", never 0, and nothing is estimated.
+
+### What a listing shows (founder, 2026-12-23)
+
+The portal's Preferences pull-up edits what a page and each kind's map pull-up show: sections, buttons (two at most on a pull-up) and social rows (two at most). **Places start with everything, events with only the gallery.** The choices, their order, the defaults and the limits are rows of `display_groups` and `display_options` (migration 225); a Contributor's own choice is a row of `contributor_display`, and no row means the defaults. Pages read them with `CCPortal.shows`, `pick` and `lead`, never with a list of their own. Before the migration is live a listing shows as it did before.
+
+### Catch us here (founder, 2026-12-23)
+
+A Contributor who is out (a food truck, a market stall) switches it on in the portal with a spot, a pin and a finishing time (`app/pop-ups.jsx`, rules in `app/pop-ups-lib.jsx`). While it runs:
+
+- **The pin** is their own round picture at the spot, in a turning `--live` ring that one small stall icon interrupts. Under `prefers-reduced-motion` the ring stands still. Its name for a screen reader ends in "here now".
+- **The same ring and one live line** ("Here now until 14:00") show on their page, in the portal, in the map pull-up with Directions, and on a "Here now" card in Explore.
+- **It ends** at its time, when they switch it off, or when enough people report "Not here any more" (the counts are in the migration). Nothing polls a person's location: the spot is the one they set.
+
 ### The Discover page (#210)
 
 "See all" and the nav's Explore open it at `/explore` under Map v2 (`app/map-v2-discover.jsx`). The old map (`?map=v1`) shows Kingdom Exploration at that address, and `/discover` stays Kingdom Exploration everywhere (the sidebar's item).
@@ -155,7 +178,7 @@ What a chosen Explore card opens on its second tap: the map sheet (`app/map-v2-s
 
 The pattern is #216's news reader. `MapV2QR.Dialog` and `MapV2Gallery.Viewer` are being brought up to it in #223.
 
-- **No stacked sheets.** The map sheet is the only bottom sheet. Anything opened from it is a **centred dialog**, portalled into `document.body` (a fixed box inside the sheet would follow the sheet's transform).
+- **No stacked sheets on the map.** The map sheet is the only bottom sheet there (the Contributor portal has its own stack, see "The Contributor portal"). Anything opened from it is a **centred dialog**, portalled into `document.body` (a fixed box inside the sheet would follow the sheet's transform).
 - **Layer:** `z-index: var(--z-viewer)`. Backdrop `--scrim` (optionally blurred), card `--surface-1`, `--sheet-radius`, `--elev-2`.
 - **Semantics:** `role="dialog"`, `aria-modal="true"`, `aria-labelledby` pointing at its title.
 - **Focus:** on open, move focus in (to the title, or to the first control in a form). On close, return it to the element that opened the dialog, if that element `isConnected`. **Trap focus** with `inert` on `#root` plus a Tab wrap as fallback.

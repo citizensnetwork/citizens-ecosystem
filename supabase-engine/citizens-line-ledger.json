@@ -294,6 +294,10 @@
     "224_app_interest.sql": {
       "verdict": "citizens-only",
       "reason": "Connect: Explore app hero interest counts (founder 2026-12-23): app_interest (app, kind, time only) with RLS, written by the service role, read by admins. No engine twin."
+    },
+    "225_pop_ups_taps_display.sql": {
+      "verdict": "citizens-only",
+      "reason": "Connect: Contributor portal (founder 2026-12-23): contributor_pop_ups and pop_up_reports (Catch us here, four definer functions), listing_taps (daily counts, service role writes), contributor_display (buttons and social rows), one notification kind. No engine twin."
     }
   }
 }

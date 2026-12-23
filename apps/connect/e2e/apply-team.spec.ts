@@ -131,11 +131,8 @@ test.describe("The Contributor reviews a request to join", () => {
         },
       });
     });
-    await page.goto("/dashboard/tools");
+    await page.goto("/dashboard/volunteers");
     const manager = page.locator("[data-vm='team-requests']");
-    if (!(await manager.isVisible().catch(() => false))) {
-      await page.getByText("Volunteer Manager", { exact: false }).first().click();
-    }
     await expect(manager).toBeVisible({ timeout: 20_000 });
     await expect(manager.getByText("Thandi Mokoena")).toBeVisible();
     await expect(manager.getByText("Wants to join the team")).toBeVisible();

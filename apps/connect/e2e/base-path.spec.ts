@@ -241,18 +241,19 @@ test.describe("Every kind of screen opens directly and survives a reload, under 
     const seen = watch(page, new URL(baseURL!).origin);
     await openDemo(page, "contributor");
     await page.goto(`${BASE}/dashboard/events`);
-    await expect(page.getByRole("button", { name: "Create Event" })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("dialog", { name: "All events" })).toBeVisible({ timeout: 15_000 });
     expect(path(page)).toBe(`${BASE}/dashboard/events`);
     await mapLibreLoaded(page);
 
     await page.reload();
-    await expect(page.getByRole("button", { name: "Create Event" })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("dialog", { name: "All events" })).toBeVisible({ timeout: 15_000 });
     expect(path(page)).toBe(`${BASE}/dashboard/events`);
 
     // a tab switch rewrites the address inside the prefix
-    await page.getByRole("button", { name: "news", exact: true }).click();
-    await expect(page.getByRole("button", { name: "+ New post" })).toBeVisible();
-    expect(path(page)).toBe(`${BASE}/dashboard/news`);
+    await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+    await page.getByRole("tab", { name: "Social" }).click();
+    await expect(page.getByRole("tab", { name: "Social" })).toHaveAttribute("aria-selected", "true");
+    expect(path(page)).toBe(`${BASE}/dashboard/social`);
     await mapLibreLoaded(page);
     seen.expectClean();
   });
@@ -431,7 +432,7 @@ test.describe("Sign-in comes back to the right screen", () => {
     });
     await signInToFakeProject(page, { user: MEMBER, profile: { role: "contributor", contributor_status: "approved" } });
     await page.goto(`${BASE}/`);
-    await expect(page.getByRole("button", { name: "Create Event" })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("dialog", { name: "All events" })).toBeVisible({ timeout: 15_000 });
     await expect.poll(() => path(page)).toBe(`${BASE}/dashboard/events`);
     expect(await page.evaluate(() => sessionStorage.getItem("cc_return_to"))).toBeNull(); // single-use
     seen.expectClean(NOTHING_TO_CLAIM);

@@ -106,6 +106,12 @@ export interface BuildFrontendOptions {
    */
   browserBundles?: string[];
   /**
+   * `app/*.jsx` files only some people need, in load order and in none of `appFileOrder`. They are compiled into
+   * `app/later.<hash>.js`, which no tag loads: its address is the `data-later` attribute of the app bundle's tag, and the
+   * host app fetches it when one of those screens opens. Default: [] (output unchanged).
+   */
+  laterFiles?: string[];
+  /**
    * Stylesheets the host generated (Connect's compiled Tailwind). Each is written as
    * `<dir>/<name>.<hash>.css` and replaces its own placeholder `<link href="<href>">` in
    * index.html, which must appear exactly once. `href` is relative and lower-case
@@ -131,6 +137,8 @@ export interface BuildFrontendResult {
   dest: string;
   /** Content-hashed bundle filename, e.g. "bundle.f9a5ddcbaa.js" (lives in dest/app/). */
   bundleFile: string;
+  /** Content-hashed bundle of `laterFiles`, "" without any (lives in dest/app/). */
+  laterFile: string;
   /** Content-hashed auth client filename (lives in dest/). */
   authClientFile: string;
   /** Content-hashed Capacitor bridge filename (lives in dest/). */
@@ -218,6 +226,8 @@ export declare function rewriteIndexHtml(
   html: string,
   files: {
     bundleFile: string;
+    /** Set: its address becomes `data-later` on the app bundle's tag. */
+    laterFile?: string;
     authClientFile: string;
     capacitorBridgeFile: string;
     /** `browserBundles` entry → hashed filename; each replaces its own tag (exactly one). */

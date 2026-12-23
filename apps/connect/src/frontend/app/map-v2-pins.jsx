@@ -52,6 +52,7 @@
     const bits = [(m && m.title) || S.listing];
     if (categoryLabel) bits.push(categoryLabel);
     if (m && m.isLive) bits.push(S.live);
+    if (m && m.popUp) bits.push(S.here);
     return bits.join(', ');
   };
 
@@ -191,7 +192,7 @@
     return !m.profilePhoto && !!m.coverPhoto;
   }
   // Events wear the live disc and tail. Places wear the live filled circle.
-  // Contributors are not a pin: a profile status, shown through its places and events.
+  // Contributors are a pin only while they are out (popUpBody below); otherwise a profile status, shown through places and events.
   function discBody(root, m, hex, glyphInner, pinType) {
     const bodyEl = document.createElement('span');
     bodyEl.setAttribute('data-mv2', 'body');
@@ -228,6 +229,24 @@
     return bodyEl;
   }
 
+  /**
+   * "Catch us here" (founder, 2026-12-23): the Contributor's own picture in a thin live ring, the ring broken at the lower right by
+   * the stall. Colours and the slow sweep are the stylesheet's (mv2-pin--contributor).
+   */
+  function popUpBody(root, m, deps, glyphInner) {
+    const bodyEl = discBody(root, m, deps.hex, glyphInner, 'contributor');
+    const badge = bodyEl.querySelector('[data-mv2="badge"]') || bodyEl.appendChild(document.createElement('span'));
+    badge.setAttribute('data-mv2', 'stall');
+    badge.replaceChildren(glyphSvg(deps.lucideInner('Store'), 'stall-glyph'));
+    const ring = document.createElementNS(NS, 'svg');
+    ring.setAttribute('data-mv2', 'live-ring');
+    ring.setAttribute('viewBox', '0 0 52 52');
+    ring.setAttribute('aria-hidden', 'true');
+    ring.innerHTML = '<circle data-mv2="live-ring-line" cx="26" cy="26" r="24" pathLength="100"/><circle data-mv2="live-ring-sweep" cx="26" cy="26" r="24" pathLength="100"/>';
+    bodyEl.insertBefore(ring, badge);
+    return bodyEl;
+  }
+
   function build(m, deps) {
     const hex = deps.hex;
     const root = document.createElement('div');
@@ -238,8 +257,11 @@
     root.style.setProperty('--pin-glyph', glyphColor(hex));
     const glyphInner = deps.lucideInner(deps.icon);
 
-    if (m.type === 'contributor') return root;
-    if (disc) {
+    if (m.type === 'contributor' && !m.popUp) return root;
+    if (m.popUp) {
+      root.classList.add('mv2-pin--popup');
+      root.appendChild(popUpBody(root, m, deps, glyphInner));
+    } else if (disc) {
       root.appendChild(discBody(root, m, hex, glyphInner, 'event'));
     } else if (m.type === 'place') {
       const bodyEl = document.createElement('span');

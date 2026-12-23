@@ -18,7 +18,7 @@ const APP_DIR = join(process.cwd(), "src/frontend/app");
 export const citizensWorld = createWorld(citizensConfiguration, citizensEntitlements);
 
 /** Evaluate one frontend IIFE against a stub `window` and return that window. */
-export function loadFrontend(file: string, win: Record<string, unknown> = {}) {
+export function loadFrontend(file: string, win: Record<string, unknown> = {}, doc?: Document) {
   if (!("WORLD" in win)) win.WORLD = citizensWorld;
   const src = readFileSync(join(APP_DIR, file), "utf8");
   // Enough of React for a module body that only DESTRUCTURES hooks at load
@@ -31,6 +31,6 @@ export function loadFrontend(file: string, win: Record<string, unknown> = {}) {
     useCallback: (f: unknown) => f,
     Fragment: "Fragment",
   };
-  new Function("window", "React", "document", src)(win, React, undefined);
+  new Function("window", "React", "document", src)(win, React, doc);
   return win as Record<string, unknown>;
 }

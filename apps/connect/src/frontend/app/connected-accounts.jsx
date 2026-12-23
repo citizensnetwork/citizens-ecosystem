@@ -1,5 +1,5 @@
 // ════════════════════════════════════════════════════════════════════
-//  Citizens Connect — Connected accounts (Dashboard › Profile): YouTube (Phase 1), Facebook + Instagram (Phase 2), TikTok (Phase 3).
+//  Citizens Connect — Connected accounts (Dashboard › Social): YouTube (Phase 1), Facebook + Instagram (Phase 2), TikTok (Phase 3).
 //  ------------------------------------------------------------------
 //  The owner pastes their channel's link, their @handle, or a link to any of their videos. Connect's server finds
 //  the channel with ONE server key (the organiser never sees or makes a key) and reads its public videos once a day,
@@ -411,4 +411,6 @@
 
   window.ConnectedAccountsCard = ConnectedAccountsCard;
   window.ConnectedAccountsCard.legalHref = legalHref;
+  // A sign-in at Facebook, Instagram or TikTok just came back: the portal opens this card, which then says how it went.
+  window.ConnectedAccountsCard.wanted = () => !!returned;
 })();

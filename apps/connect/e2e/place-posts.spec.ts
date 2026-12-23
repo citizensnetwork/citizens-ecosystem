@@ -84,8 +84,8 @@ test("the owner sees what waits on the Dashboard, approves it, and can take it d
   const rows = [post({ status: "pending" })];
   const { decisions } = await install(page, rows);
   await page.goto("/dashboard");
-  const line = page.locator("[data-pp='waiting-line']");
-  await expect(line).toContainText("1 visitor post waits for you", { timeout: 20_000 });
+  const line = page.locator("[data-waiting='posts']");
+  await expect(line).toContainText("1", { timeout: 20_000 });
   await line.click();
   const queue = page.locator("[data-pp='approvals']");
   await expect(queue).toContainText("About Brooklyn Anchor Campus");

@@ -809,6 +809,7 @@ export const RESERVED_ADDRESS_WORDS: ReadonlySet<string> = new Set([
   'follow',
   'indemnity',
   'intake',
+  'listing-taps',
   'location',
   'manage',
   'media',

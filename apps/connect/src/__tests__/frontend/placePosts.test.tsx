@@ -17,7 +17,6 @@ type Api = {
   STR: Record<string, string>;
   Section: React.ComponentType<{ placeId: string; ownerId?: string; closed?: boolean; demo?: boolean }>;
   Approvals: React.ComponentType<{ posts: Waiting; canEdit: boolean }>;
-  WaitingLine: React.ComponentType<{ count: number; onOpen: () => void }>;
   useWaiting: (ownerId: string) => Waiting;
   cleanBody: (t: unknown) => string;
   photoProblem: (f: unknown) => string;
@@ -230,17 +229,14 @@ describe('the Place page', () => {
 describe('the Dashboard', () => {
   const Dash = ({ canEdit }: { canEdit: boolean }) => {
     const posts = X.useWaiting(OWNER);
-    return React.createElement(React.Fragment, null,
-      React.createElement(X.WaitingLine, { count: posts.waiting.length, onOpen: () => {} }),
-      React.createElement(X.Approvals, { posts, canEdit }));
+    return React.createElement(X.Approvals, { posts, canEdit });
   };
 
   it('approves a waiting post, then takes it down, through decide_place_post', async () => {
     app.realUser = { id: OWNER };
     table = [row({ status: 'pending', place: { name: 'Grace Hall' } })];
     render(React.createElement(Dash, { canEdit: true }));
-    await screen.findByText('1 visitor post waits for you');
-    screen.getByText('About Grace Hall');
+    await screen.findByText('About Grace Hall');
     fireEvent.click(screen.getByText(X.STR.approve));
     fireEvent.click(await screen.findByText(X.STR.takeDown));
     await waitFor(() => expect(screen.queryByText('Lovely welcome')).toBeNull());
