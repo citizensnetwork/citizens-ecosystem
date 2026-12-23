@@ -89,4 +89,14 @@ describe("the expanded listing sheet (#210)", () => {
     expect(face).toContain("align-items: center;");
     expect(face).toContain("justify-content: center;");
   });
+
+  it("lifts every foot card row by --card-foot and lets the chosen card read larger than its neighbours (2026-12-23)", () => {
+    expect(css).toMatch(/--card-foot: 8px;/);
+    expect(css).toMatch(/--pp-peek: calc\(var\(--hit\) \+ var\(--space-1\) \+ var\(--pp-square\) \+ var\(--card-foot\) \+ var\(--safe-bottom\)\);/);
+    expect(css).toMatch(/--xp-focus: calc\(var\(--xp-focus-head\) \+ var\(--space-1\) \+ var\(--pp-square\) \+ var\(--card-foot\)\);/);
+    expect(css).toMatch(/\[data-mv2='xcard'\]:not\(\[data-selected\]\) \{\s*opacity: 0\.55;\s*transform: scale\(0\.88\);/);
+    expect(css).toMatch(/\[data-mv2='xfocus'\] \[data-mv2='xrow'\]:has\(\[data-mv2='xcard'\]\[data-selected\]\) \[data-mv2='xcard'\]:not\(\[data-selected\]\) \{\s*transform: scale\(0\.94\);/);
+    // the chosen card keeps its own size: nothing grows past the row's edge
+    expect(css).not.toMatch(/\[data-mv2='xcard'\]\[data-selected\] \{[^}]*transform: scale\(1\.\d+\)/);
+  });
 });
