@@ -93,7 +93,7 @@ The map home's bottom panel (`app/map-v2-explore.jsx`): a handle, then "Explore"
 - **Categories:** "Explore" is a switch (a chevron turns over; `aria-expanded`). It swaps the cards for a list of compact rows, two across, scrolled vertically inside the same box (so the panel is exactly as tall for either): All, the six groups with their dots, Events, Ideas; a check marks what is on (never colour alone). A pick filters the cards and the pins and goes back to the cards; Ideas is a switch beside them and leaves the list open. What the panel is filtered to is named beside the title. Escape goes back.
 - **A pin tap** scrolls the row to that listing's card and outlines it in gold (`--accent-ink`, `--select-w`); a gold badge over its picture says "Tap again to open" (it takes no space, so the row never resizes) and the card carries aria-current. If the listing was further than the row's 20, it is added at the end, so no other card moves. Nothing opens.
 - **A card tap chooses it**: the same outline and badge, the **row stays exactly where it is** (no scroll, no reshuffle: the ranking is held while a listing is chosen), and the map eases to its pin, kept clear of the search bar and the panel, and never left zoomed out past 14.
-- **The second tap on the chosen card** opens the expanded listing (below). It never moves the map, and closing it returns to the very same panel and map. The panel hides while the listing is open (it stays mounted, so focus returns to the card). **Only one bottom area ever shows.**
+- **The second tap on the chosen card** opens the listing pull-up (below). It never moves the map, and closing it returns to the very same panel and map. The panel hides while the listing is open (it stays mounted, so focus returns to the card). **Only one bottom area ever shows.**
 - **The handle** (tap, or a short swipe down or up) lowers the panel to its title strip and raises it again. A pin tap raises it.
 - **The map's zoom, un-zoom and locate buttons** (`--ctrl-btn`, 36 px) are hidden on a phone while the panel is up and come back when it is lowered; the Map nav (the clean map) and a laptop (room and a mouse) always show them. Only those two groups hide: the "Online in this area" globe is a feature and stays. The credit and the MapTiler logo are never hidden.
 - The panel reports its height as `--explore-h`, so the logo, the credit and the "frame the data" padding stay clear of it.
@@ -116,9 +116,7 @@ The Explore strip opens with one tab per app of the Citizens Economy (`app-tabs`
 
 ### A listing in the pull-up, and photos in pins (founder, 2026-12-23)
 
-- **Colour behind a listing.** Behind a listing opened in the pull-up (`sheet-splash`), the listing's own cover photo is blurred and brightened into a wash of its colours (`--sheet-splash-blur`, `--sheet-splash-sat`, `--sheet-splash-bright`: 1.45 light, 1 dark). It runs the full width of the pull-up, from the top of the listing down to the "Connecting the Kingdom" rule, fading in at its top and out over its last fifth. Above the cover it carries on into the raised carousel's top bar: the sheet hands its photo and colour to the carousel (`--peek-glow`, `--peek-glow-c`), whose own layer (`--pp-glow-h` tall) fades in over the bar, so there is no line where the listing starts; the app measures the rule's place again whenever the listing changes size. A veil of `--theme-base` sits over it (`--sheet-splash-veil`: 40% light, 66% dark), so the words keep their contrast in both looks. With no photo, it takes the category's colour (`--cat-c`, gold when there is none). It is decorative: hidden from screen readers, never takes a tap, and uses a filter on the photo, not a `backdrop-filter`, so it is not redrawn while the map pans. The photo's pixels are never read.
-- **The cover's corner.** The distance and the date sit in the cover's top-right corner (`cover-rail`). The name, the category and the host stay at its foot, with the full width for a long host name.
-- **The host's ring.** On a listing's full page the host's picture or initials sit in the middle of their ring (`[data-lp='face']` centres its child), so the ring's border never pushes initials off centre.
+- **Colour behind a listing.** Behind a listing opened in the pull-up (`sheet-splash`), the listing's own cover photo is blurred and brightened into a wash of its colours (`--sheet-splash-blur`, `--sheet-splash-sat`, `--sheet-splash-bright`: 1.45 light, 1 dark). It runs the full width of the pull-up, from the top of the listing down to the "Connecting the Kingdom" rule, fading in at its top and out over its last fifth. Above the listing's photo it carries on into the raised carousel's top bar: the sheet hands its photo and colour to the carousel (`--peek-glow`, `--peek-glow-c`), whose own layer (`--pp-glow-h` tall) fades in over the bar, so there is no line where the listing starts; the app measures the rule's place again whenever the listing changes size. A veil of `--theme-base` sits over it (`--sheet-splash-veil`: 40% light, 66% dark), so the words keep their contrast in both looks. With no photo, it takes the category's colour (`--cat-c`, gold when there is none). It is decorative: hidden from screen readers, never takes a tap, and uses a filter on the photo, not a `backdrop-filter`, so it is not redrawn while the map pans. The photo's pixels are never read.
 - **Foot card rows.** Every card row at the screen's foot (a Where to… or app focus) sits `--card-foot` (8 px: the 2 px hairline + 6 px) above the screen's edge, and the pin carousel 5 px higher still (`--pp-foot`, 13 px). The chosen card keeps its full size while its neighbours shrink (pin carousel 0.88, a focus row 0.94 once a card is chosen), so it reads a little larger without growing past the row.
 - **Where a chosen pin lands.** Every way of choosing a pin (a pin tap, a card, a filter, Where to…, an app tab) brings it to the middle of the screen, or, when the resting panel covers the middle, to the middle of what is left between the top bar and the panel (`centreOffset` in `app/map.jsx`). The panel is measured at rest (the home's `--explore-h`), never mid-slide, so a pin chosen from the raised panel lands where it will be seen once the panel lowers.
 - **Photos in pins.** A pin's picture fills its whole disc, over the coloured ring (`inset: 0`, `object-fit: cover`, no padding), when it is a photo; the corner badge keeps the category's colour. A photo is a person's picture, or a listing's own cover photo (an event's picture). A Contributor's logo stays whole (`contain`, padded). Code: `isPhoto` in `app/map-v2-pins.jsx`.
@@ -128,7 +126,7 @@ The Explore strip opens with one tab per app of the Citizens Economy (`app-tabs`
 
 `/dashboard` looks like the Contributor's own full profile, with the tools inside it (`app/portal.jsx`; the rules it reads by, tested without a page, are in `app/portal-lib.jsx`).
 
-- **One hero for every page:** `window.PageHero` (`app/page-hero.jsx`) draws the background layers, the round picture, the name, one line and the switcher from the data it is given. The full profile and the portal both use it. A page that wants this top passes its own sections; it does not draw a second hero.
+- **One hero for every page:** `window.PageHero` (`app/page-hero.jsx`) draws the background layers, the round picture (or a plate: a place's category icon, an event's day), the name, one line, who runs it, the buttons and the switcher from the data it is given. The Contributor's, the place's and the event's full pages, the portal and the map's pull-up (`size: 'pull'`) all use it. A page that wants this top passes its own sections; it does not draw a second hero.
 - **Five sections:** Today, Page, Social, People, Numbers. Each has its own background and tint, set by `data-atmosphere` and the `--pt-*` tokens, and fades from one to the next like the profile's. The switcher follows section 5 (Tabs).
 - **Addresses:** `/dashboard/<section>` for a section, and `/dashboard/<tool>` for a pull-up that opens on it. The list is `DASHBOARD_TABS` in `app/routes.jsx`; where each one lands is `DESTINATIONS` in `portal-lib.jsx`. Every old address of the dashboard still lands on its tool.
 - **Pull-ups:** a tool opens as a pull-up over its section, in one stack: ✕, Escape and Back close the top one and return to what is under it, with its scroll kept. Focus stays in, the page behind is `inert`, and focus goes back to the row that opened it.
@@ -137,7 +135,22 @@ The Explore strip opens with one tab per app of the Citizens Economy (`app-tabs`
 
 ### What a listing shows (founder, 2026-12-23)
 
-The portal's Preferences pull-up edits what a page and each kind's map pull-up show: sections, buttons (two at most on a pull-up) and social rows (two at most). **Places start with everything, events with only the gallery.** The choices, their order, the defaults and the limits are rows of `display_groups` and `display_options` (migration 225); a Contributor's own choice is a row of `contributor_display`, and no row means the defaults. Pages read them with `CCPortal.shows`, `pick` and `lead`, never with a list of their own. Before the migration is live a listing shows as it did before.
+The portal's Preferences pull-up edits what a page and each kind's map pull-up show: sections, buttons (two at most on a pull-up) and social rows (two at most). **Places start with everything, events with only the gallery.** The choices, their order, the defaults and the limits are rows of `display_groups` and `display_options` (migration 225); a Contributor's own choice is a row of `contributor_display`, and no row means the defaults. Pages read them with `CCPortal.shows`, `pick` and `buttons`, never with a list of their own. When the choice cannot be read, a listing shows everything it has and its first two buttons.
+
+### The listing pull-up (founder, 2026-12-23)
+
+What a pin's card, an Explore card and a listing's "by" line open on the map home: `ListingPullUp.PullUp` (`app/pull-up.jsx`), inside the raised pin carousel. One design for a Contributor, a place and an event.
+
+- **Two heights:** it rests `--pp-rest` tall (66% of the screen), so a third of the map stays in view, and opens to the full height with a pull up, a tap or Enter on the handle, or the wheel. A pull down goes back one step: open to resting, resting to the cards. A change of height is not a history entry. While it rests, a vertical swipe moves the panel and a row keeps its sideways one (`--pp-ta`, `--pp-ta-row`).
+- **Top to bottom:** the photo in the clear (`--pull-air`), the hero (plate or logo, name, category and distance, who runs it), four equal buttons, two lines of words, the facts, then the rows. The name and "See full page" both open the full page. Report stays at the foot.
+- **Four buttons** (`app/listing-actions.jsx`, used by the full pages too): Connect, the two the Contributor chose, and More. More holds every other button the listing has, so nothing is lost; a button with nothing behind it is not listed. While the choice loads, two empty places hold the row still.
+- **Facts**, only what is known: a place's hours and address; an event's time, place and counts; a Contributor's next event and place.
+- **Rows** the Contributor chose, in one order: photos, events, posts, then at most two connected accounts. An empty row is not drawn. A photo opens full screen.
+- **A Contributor from a listing:** the "by" line opens them in the same pull-up, and Back, Escape or a pull down returns to that listing. This is one level (one `useBackGuard` entry); opening something from there starts again at the cards.
+
+### The place and event pages (founder, 2026-12-23)
+
+`app/listing-pages.jsx`, on the shared hero with a sticky switcher (section 5) and a background photo of its own for each part. **Place:** Visit, What's on, Socials. **Event:** Details, Who's going, Photos. A part with nothing in it is not drawn, and with one part there is no switcher. Co-hosts are rows under "Hosted by"; the note about who sees that you are considering, and friends to nudge, are under Who's going.
 
 ### Catch us here (founder, 2026-12-23)
 
@@ -164,21 +177,11 @@ The clean map's pin opens the three-state sheet. Founder 2026-10-30: **half is a
 
 A Place and an Event follow the Contributor's rules (`ListingBody`): the same pills (Directions, then Follow for a Place or Connect for an Event, Save or Consider, Share, Website, Call, Message the organiser), the description as the bio, the facts as a plain list (address, hours or date, counts, followers from 100), the organiser and accepted co-hosts as links, socials, and (an upcoming event, signed in) the Convince note. No white box and no second Follow button. Convince keeps a light surface (`--card-bg`, `--card-ink`) because its text is drawn for one.
 
-### The expanded listing sheet (#210)
-
-What a chosen Explore card opens on its second tap: the map sheet (`app/map-v2-sheet.jsx`, `expanded`) at **full**, with no half or peek, and it never moves the map. A pin on the clean map (the nav's Map) opens the half sheet instead (next section).
-
-- **Bar:** fixed above the content, `--hit` tall: the grab bar to the eye, ✕ (44 px, "Close details") to a thumb.
-- **Header**, at the top of the content so it scrolls with the items: the cover in the card's own 16:9 media box (a neutral `--surface-2` tile with the category icon in the group colour when there is none or it fails), the name (focus lands here), then the card's category chip (group dot and outline, `data-cat`) and the facts: distance in km in the Explore row's words, measured from where the map was looking when the card was tapped, then open state and followers.
-- **Tabs:** Events, News, Gallery in that order, only those with content, then Today while a Moment is live. No content, no tab bar. The first item of the first tab is in view on open.
-- **Swipe:** a sideways swipe on the tab block (touch or pen, at least 48 px and 1.5 times more sideways than vertical) moves one tab, no wrap; the new panel slides in from that side over `--dur-base`. A swipe that **starts** on a sideways row (News) is the row's, wherever it goes. A vertical swipe scrolls the items.
-- **Close:** ✕, Escape, Back (the one `useBackGuard` entry), or a swipe down with the content at its top: a flick, or a release past a quarter of the sheet's height (shorter springs back). It returns to the row with the card still outlined and focused.
-
 ## 4. Overlays, dialogs and sheets
 
 The pattern is #216's news reader. `MapV2QR.Dialog` and `MapV2Gallery.Viewer` are being brought up to it in #223.
 
-- **No stacked sheets on the map.** The map sheet is the only bottom sheet there (the Contributor portal has its own stack, see "The Contributor portal"). Anything opened from it is a **centred dialog**, portalled into `document.body` (a fixed box inside the sheet would follow the sheet's transform).
+- **No stacked sheets on the map.** The map sheet is the only bottom sheet there (the Contributor portal has its own stack, see "The Contributor portal"). Anything opened from it or from the pull-up is a **centred dialog**, portalled into `document.body` (a fixed box inside the sheet would follow the sheet's transform).
 - **Layer:** `z-index: var(--z-viewer)`. Backdrop `--scrim` (optionally blurred), card `--surface-1`, `--sheet-radius`, `--elev-2`.
 - **Semantics:** `role="dialog"`, `aria-modal="true"`, `aria-labelledby` pointing at its title.
 - **Focus:** on open, move focus in (to the title, or to the first control in a form). On close, return it to the element that opened the dialog, if that element `isConnected`. **Trap focus** with `inert` on `#root` plus a Tab wrap as fallback.
@@ -196,7 +199,7 @@ The pattern is #217 on the map sheet.
 - **Look:** the bar is `--hit` tall with a 1px `--divider` underline. The selected tab is `--text-1` with an `--accent-ink` underline.
 - **The tabbed block:** the bar and panel sit in one wrapper that ends with a 1px `--divider` hairline and `--space-5` of space. Content below it never changes on a tab switch. There is no wrapper when there are no tabs.
 - **Sticky:** the bar is sticky only inside its wrapper (`top: 0`, `--surface-1` background), so it leaves with the block. A tab switch while stuck snaps the block back to the top, instantly.
-- **Swipe (map sheet, #210):** on touch, a sideways swipe on the block moves one tab; a sideways row inside the panel keeps its own swipe (see "The expanded listing sheet").
+- **Swipe (map sheet, #210):** on touch, a sideways swipe on the block moves one tab; a sideways row inside the panel keeps its own swipe. At least 48 px, and 1.5 times more sideways than vertical; no wrap; the new panel slides in from that side over `--dur-base`.
 
 ## 6. Accessibility and mobile (standing rules for every UI PR)
 

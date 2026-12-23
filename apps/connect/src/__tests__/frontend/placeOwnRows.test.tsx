@@ -1,6 +1,6 @@
 /**
  * A Place's raised pull-up shows the Place's own events and posts, not everything its owner runs (QA review, 2026-12-22:
- * a trust in Atteridgeville seemed to run a dinner in Waterkloof). `MapV2Sheet.ownRows` in `src/frontend/app/map-v2-sheet.jsx`.
+ * a trust in Atteridgeville seemed to run a dinner in Waterkloof). `ListingPullUp.ownRows` in `src/frontend/app/pull-up.jsx`.
  */
 import React from "react";
 import { describe, it, expect, beforeAll } from "vitest";
@@ -26,8 +26,8 @@ beforeAll(() => {
   load("map-v2-strings.jsx");
   load("map-v2-time.jsx");
   load("map-v2-card.jsx");
-  load("map-v2-sheet.jsx");
-  ownRows = (window as unknown as { MapV2Sheet: { ownRows: OwnRows } }).MapV2Sheet.ownRows;
+  load("pull-up.jsx");
+  ownRows = (window as unknown as { ListingPullUp: { ownRows: OwnRows } }).ListingPullUp.ownRows;
 });
 
 const NOW = Date.parse("2026-12-22T09:00:00Z");

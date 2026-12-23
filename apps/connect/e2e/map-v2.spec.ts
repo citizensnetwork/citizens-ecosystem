@@ -266,12 +266,12 @@ test.describe("E23 and the 12.3 states", () => {
     const p = seed.places[0] as { id: string; longitude: number; latitude: number };
     await jump(page, p.longitude, p.latitude, 15.5);
     await openListing(page, p.id);
-    const share = page.locator("[data-mv2='sheet']").getByRole("button", { name: "Share" });
-    await expect(share).toBeVisible();
-    await share.hover();
-    await expect(share).toHaveCSS("border-top-color", "rgb(131, 97, 0)"); // --accent-ink on hover
+    const more = page.locator("[data-mv2='sheet']").getByRole("button", { name: "More", exact: true });
+    await expect(more).toBeVisible();
+    await more.hover();
+    await expect(more).toHaveCSS("border-top-color", "rgb(131, 97, 0)"); // --accent-ink on hover
     await page.mouse.down();
-    await expect.poll(() => share.evaluate((e) => getComputedStyle(e).transform)).not.toBe("none"); // pressed: scale(0.97)
+    await expect.poll(() => more.evaluate((e) => getComputedStyle(e).transform)).not.toBe("none"); // pressed: scale(0.97)
     await page.mouse.up();
   });
 });

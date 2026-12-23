@@ -302,7 +302,7 @@
     const past = cEvents.filter((e) => window.DATA.isPastEvent(e));
     const cPlaces = c ? places.filter((p) => p.organizerId === c.id) : [];
     const cNews = c ? (newsPosts || []).filter((n) => n.contributorId === c.id).sort((a, b) => (b.date || '').localeCompare(a.date || '')) : [];
-    const photos = c ? (Array.isArray(c.gallery) ? c.gallery : []).map((u) => window.UI.safeUrl(u)).filter(Boolean) : [];
+    const photos = c ? (Array.isArray(c.gallery) ? c.gallery : []).map((u) => window.UI.safeUrl(u)).filter(Boolean).map((url) => ({ url })) : [];
     const stripItems = useMemo(() => socialGalleryFrom(connected), [connected]);
     const links = useMemo(() => (c ? socialLinks(c.socials, connected) : []), [c, connected]);
     const services = d.services || [];
@@ -388,8 +388,7 @@
           c.noFixedLocation ? h(Row, { icon: 'Globe', label: Str.location }, Str.onlineOnly)
             : (c.location ? h(Row, { icon: 'MapPin', label: Str.location }, c.location) : null))) : null,
       photos.length ? h(Section, { key: 'gallery', id: 'gallery', title: Str.photos },
-        h('div', { 'data-mv2': 'cp-photos', role: 'list', 'aria-label': Str.galleryLabel },
-          photos.map((src, i) => h('div', { key: i, role: 'listitem' }, h('img', { src, alt: '', loading: 'lazy', decoding: 'async' }))))) : null,
+        h(window.MapV2Gallery.Album, { images: photos })) : null,
     ];
 
     const postCard = (n) => {

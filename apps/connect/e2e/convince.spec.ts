@@ -92,7 +92,13 @@ const undo = (page: Page, id: string) => page.locator(`[data-convince-undo="${id
 
 async function openEvent(page: Page, seed: { events: E[] }) {
   await page.goto(`/e/${seed.events[0].id}`);
-  await expect(page.locator('[data-screen="event"]')).toBeVisible({ timeout: 20_000 });
+  await openPeople(page);
+}
+/** The part of the event page that says who is going, with the note and the friends to nudge. */
+async function openPeople(page: Page) {
+  const tab = page.locator('[data-screen="event"]').getByRole("tab", { name: "Who’s going" });
+  await expect(tab).toBeVisible({ timeout: 20_000 });
+  await tab.click();
 }
 
 test.describe("Friends considering, on the event page", () => {
@@ -115,6 +121,7 @@ test.describe("Friends considering, on the event page", () => {
     expect(db.posts).toEqual([{ event_id: ev.id, to_user_id: ANN.id }]);
 
     await page.reload();                                         // the state comes back from the database, not from memory
+    await openPeople(page);
     await expect(friend(page, ANN.id)).toHaveAttribute("data-state", "nudged");
     await expect(friend(page, BEA.id)).toHaveAttribute("data-state", "idle");
 
@@ -162,7 +169,7 @@ test.describe("Friends considering, on the event page", () => {
     db.rpcMissing = true;
     db.friends = [ANN];
     await page.reload();
-    await expect(page.locator('[data-screen="event"]')).toBeVisible();
+    await openPeople(page);
     await expect.poll(() => db.rpcBodies.length).toBeGreaterThan(1);
     await expect(row(page)).toHaveCount(0);
     await expect(page.getByText(/something went wrong/i)).toHaveCount(0);
@@ -204,7 +211,7 @@ test.describe("the note under Consider and the switch in Settings", () => {
     await expect(toggle).toHaveAttribute("aria-checked", "false");
 
     await page.goBack();                                                               // the event again: the note has gone quiet
-    await expect(page.locator('[data-screen="event"]')).toBeVisible();
+    await openPeople(page);
     await expect(page.locator("[data-consider-note]")).toHaveCount(0);
   });
 
@@ -222,8 +229,8 @@ test.describe("the note under Consider and the switch in Settings", () => {
   });
 });
 
-test.describe("on the Map v2 sheet", () => {
-  test("an event's sheet shows the note and the row, and a tap there sends the same nudge", async ({ page }) => {
+test.describe("from the map", () => {
+  test("an event's full page, opened from its pull-up, holds the note and the row, and a tap there sends the same nudge", async ({ page }) => {
     const db = newDb();
     const seed = await openAs(page, db);
     const ev = seed.events[0];
@@ -232,10 +239,11 @@ test.describe("on the Map v2 sheet", () => {
     await page.waitForFunction(() => !!(window as unknown as { __ccMap?: unknown }).__ccMap && document.querySelectorAll(".maplibregl-marker").length >= 3, undefined, { timeout: 20_000 });
     await page.evaluate(([lo, la]) => (window as unknown as { __ccMap: { jumpTo: (o: object, d: object) => void } }).__ccMap.jumpTo({ center: [lo, la], zoom: 15.5 }, { originalEvent: {} }), [ev.longitude, ev.latitude]);
     await openListing(page, ev.id);
-    const sheet = page.locator("[data-mv2='sheet']");
-    await expect(sheet).toBeVisible();
-    await expect(sheet.locator("[data-consider-note]")).toBeVisible();
-    await expect(sheet.locator('[data-convince="row"]')).toBeVisible();
+    await page.locator("[data-mv2='view-full']").click();
+    const screen = page.locator("[data-screen='event']");
+    await openPeople(page);
+    await expect(screen.locator("[data-consider-note]")).toBeVisible();
+    await expect(screen.locator('[data-convince="row"]')).toBeVisible();
     await send(page, BEA.id).click();
     await expect(friend(page, BEA.id)).toHaveAttribute("data-state", "nudged");
     expect(db.posts).toEqual([{ event_id: ev.id, to_user_id: BEA.id }]);
@@ -288,8 +296,7 @@ test.describe("nothing for people who cannot use it", () => {
     await mockMapNetwork(page, seed);
     let asked = 0;
     await page.route("**/rpc/friends_considering_event", (route: Route) => { asked++; return route.fulfill({ json: [] }); });
-    await page.goto(`/e/${seed.events[0].id}`);
-    await expect(page.locator('[data-screen="event"]')).toBeVisible({ timeout: 20_000 });
+    await openEvent(page, seed);
     await expect(page.locator("[data-consider-note]")).toHaveCount(0);
     await expect(page.locator('[data-convince="row"]')).toHaveCount(0);
     expect(asked).toBe(0);

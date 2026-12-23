@@ -28,12 +28,8 @@
 //  touch-action is read when a touch starts, so the scroller carries data-top while its
 //  scrollTop is 0 and a scroll listener keeps that current.
 //
-//  EXPANDED (#210, `expanded`): opened from an Explore card, the sheet opens at FULL and has no half or peek: a
-//  swipe down (a flick, or released past a quarter of its height) or X closes it back to the row, where the card
-//  is still outlined and gets focus back. The header sits at the top of the content, so it scrolls with the items:
-//  a 16:9 cover (a neutral tile with the category icon when there is none), the name, the category chip in its
-//  GROUP colour and the distance (`view`, where the map was looking when the card was tapped, with the row's own
-//  words, so the sheet says what the card said). A pin on the clean map still opens the half sheet described above.
+//  WHERE. The clean map (the nav's Map) opens this sheet from a pin. The map home's own pins and cards open the pull-up
+//  instead (pull-up.jsx, one design for all three kinds); the two share this file's detail fetch and social cards.
 //
 //  TABS: Events, News, Gallery (founder's order, #210), then Today while a Moment is live; only tabs with content.
 //  A sideways swipe on the tab block (touch or pen) moves one tab; a swipe that STARTS on a sideways row (News)
@@ -62,7 +58,6 @@
   const WIDE_MQ = '(min-width: 768px) and (pointer: fine)';
   const RECENT_MAX = 10;      // past events listed under Recent
   const TOP_PX = 1;           // the content counts as "at the top" below this scrollTop (fractional offsets on dense screens)
-  const COLLAPSE_AT = 0.25;   // expanded: released lower than this share of its height = back to the Explore row
   const SWIPE_PX = 48;        // a sideways swipe this long on the tab block moves one tab...
   const SWIPE_RATIO = 1.5;    // ...when it is this much more sideways than vertical
   const ROW_SEL = "[data-mv2='hrow'] [data-layout='row']";   // a sideways row: a swipe that starts on it is the row's
@@ -202,91 +197,6 @@
         : (initialsOf(name) || glyph));
   }
 
-  // #210: the expanded sheet's 16:9 cover, in the card's own media box; a neutral tile with the category icon when
-  // there is no picture or it fails to load (so every expanded sheet starts with the same shape).
-  /**
-   * Splashes of colour behind a listing opened in the pull-up (founder, 2026-12-23: "more colourful … image-accented
-   * splashes"). The listing's own photo, blurred and cut into a few soft splashes, under a veil of the theme's base so the
-   * words stay easy to read in light and dark. With no photo (or one that fails), the splashes take the category's colour.
-   * Purely decorative: hidden from screen readers, never takes a tap. The photo's pixels are never read (another site's
-   * photo could refuse that); the browser only paints it.
-   */
-  // The colour behind a listing in the pull-up runs from the sheet's top to the "Connecting the Kingdom" rule (founder,
-  // 2026-12-23). The rule's place changes as the listing's parts load, so the height is measured again whenever the sheet
-  // changes size; with no rule the CSS keeps the whole sheet (bottom: 0).
-  function splashHeight(el) {
-    const sheet = el && el.parentElement;
-    const rule = sheet && sheet.querySelector("[data-mv2='slogan-rule']");
-    if (!rule) return null;
-    const top = sheet.getBoundingClientRect().top;
-    const r = rule.getBoundingClientRect();
-    const hgt = Math.round(r.top + r.height / 2 - top);
-    return hgt > 0 ? hgt : null;
-  }
-  function Splash({ src, group }) {
-    const [bad, setBad] = useState(false);
-    const ref = React.useRef(null);
-    useEffect(() => setBad(false), [src]);
-    useEffect(() => {
-      const el = ref.current;
-      if (!el) return undefined;
-      const fit = () => {
-        const hgt = splashHeight(el);
-        if (hgt == null) { el.style.removeProperty('bottom'); el.style.removeProperty('height'); return; }
-        el.style.bottom = 'auto';
-        el.style.height = hgt + 'px';
-      };
-      fit();
-      if (typeof ResizeObserver !== 'function' || !el.parentElement) return undefined;
-      const ro = new ResizeObserver(fit);
-      ro.observe(el.parentElement);
-      return () => ro.disconnect();
-    }, []);
-    const url = window.UI.safeUrl(src);
-    const photo = !!url && !bad;
-    // The colour carries on above the cover, into the pin carousel's top bar (founder, 2026-12-23: "seep into the area
-    // above the cover photo and not stop dead on that top line ... fade into the top bar slightly"). The bar is outside
-    // the scrolling body that clips this layer, so the same photo (or the category's colour) is handed to the carousel
-    // as two custom properties, and its bar paints a soft glow from them (map-v2.css: pinpeek-bar::before).
-    useEffect(() => {
-      const el = ref.current;
-      const peek = el && el.closest ? el.closest("[data-mv2='pinpeek']") : null;
-      if (!peek) return undefined;
-      const tint = (window.getComputedStyle ? window.getComputedStyle(el).getPropertyValue('--cat-c') : '').trim();
-      const img = photo && !/["\\\n\r]/.test(url) ? 'url("' + url + '")' : 'none';
-      peek.style.setProperty('--peek-glow', img);
-      if (tint) peek.style.setProperty('--peek-glow-c', tint);
-      else peek.style.removeProperty('--peek-glow-c');
-      peek.setAttribute('data-glow', '');
-      return () => {
-        peek.style.removeProperty('--peek-glow');
-        peek.style.removeProperty('--peek-glow-c');
-        peek.removeAttribute('data-glow');
-      };
-    }, [url, photo, group]);
-    return h('div', {
-      ref: ref, 'data-mv2': 'sheet-splash', 'data-cat': group || undefined, 'data-fallback': group ? undefined : '',
-      'data-photo': photo ? '' : undefined, 'aria-hidden': 'true',
-    }, photo ? h('img', { src: url, alt: '', decoding: 'async', onError: () => setBad(true) }) : null);
-  }
-
-  function Cover({ src, icon, blank }) {
-    const [bad, setBad] = useState(false);
-    useEffect(() => setBad(false), [src]);
-    const url = window.UI.safeUrl(src);
-    const Icon = window.Icon;
-    if (url && !bad) {
-      return h('span', { 'data-mv2': 'card-media', 'data-cover': '' },
-        h('img', { src: url, alt: '', decoding: 'async', onError: () => setBad(true), 'data-mv2': 'card-photo' }));
-    }
-    // Raised hero: empty 16:9 plane (no category glyph). Expanded sheet still uses the tile icon.
-    if (blank) {
-      return h('span', { 'data-mv2': 'card-media', 'data-cover': '', 'data-blank': '', 'aria-hidden': 'true' });
-    }
-    return h('span', { 'data-mv2': 'card-media', 'data-cover': '', 'data-tile': '', 'aria-hidden': 'true' },
-      Icon ? h(Icon, { name: icon || 'MapPin', size: 40 }) : null);
-  }
-
   function Action({ icon, label, href, onClick, external, primary, on, expanded }) {
     const Icon = window.Icon;
     const kids = [h(Icon, { key: 'i', name: icon, size: 16, fill: on ? 'currentColor' : 'none' }), h('span', { key: 't' }, label)];
@@ -326,8 +236,7 @@
   //  Save, Share ...) is the one action row above, in the same pills. No white box, no second Follow button. The organiser
   //  and the co-hosts are links to their own profiles; the socials, the counts and, for an upcoming event, the Convince
   //  note follow. `data-card` and `data-entity-card` keep the hooks the card had.
-  // part: 'lead' (description + where, above actions) | 'tail' (hours, organiser, socials) | omit = all
-  function ListingBody({ item, type, org, go, onClose, onPick, part, volunteer }) {
+  function ListingBody({ item, type, org, go, onClose, onPick }) {
     const { realUser, myProfileMeta, user, toast, contributors, startConversationWith } = window.useApp();
     const Str = S();
     const Icon = window.Icon;
@@ -336,18 +245,16 @@
     const peopleAttending = isEvent && window.PeopleAttending
       ? h(window.PeopleAttending, { sb: window.CC_SUPABASE, eventId: item.id, go, startConversationWith })
       : null;
-    const leadFacts = [];
-    const tailFacts = [];
+    const facts = [];
     const where = isEvent ? item.location : item.address;
-    if (where) leadFacts.push({ key: 'loc', icon: 'MapPin', text: where });
-    if (isEvent && item.date && U.fmtDate) leadFacts.push({ key: 'date', icon: 'Calendar', text: U.fmtDate(item.date) + (item.time ? ' · ' + item.time : '') });
-    // The raised pull-up keeps a Place's address, open hours and Volunteer together in its lead (founder spec, 2026-12-17).
-    if (!isEvent && item.openHours && part !== 'tail') (part === 'lead' ? leadFacts : tailFacts).push({ key: 'hours', icon: 'Clock', text: item.openHours });
-    if (isEvent && item.purpose) leadFacts.push({ key: 'purpose', icon: 'Target', text: Str.lp.purposeLabel + ': ' + item.purpose });
-    if (isEvent && Array.isArray(item.bringItems) && item.bringItems.length) leadFacts.push({ key: 'bring', icon: 'ListChecks', text: Str.lp.bringTitle + ': ' + item.bringItems.join(', ') });
-    if (isEvent) tailFacts.push({ key: 'counts', icon: 'Users', text: Str.counts((item.connectCount || 0).toLocaleString(), (item.considerCount || 0).toLocaleString()) });
+    if (where) facts.push({ key: 'loc', icon: 'MapPin', text: where });
+    if (isEvent && item.date && U.fmtDate) facts.push({ key: 'date', icon: 'Calendar', text: U.fmtDate(item.date) + (item.time ? ' · ' + item.time : '') });
+    if (!isEvent && item.openHours) facts.push({ key: 'hours', icon: 'Clock', text: item.openHours });
+    if (isEvent && item.purpose) facts.push({ key: 'purpose', icon: 'Target', text: Str.lp.purposeLabel + ': ' + item.purpose });
+    if (isEvent && Array.isArray(item.bringItems) && item.bringItems.length) facts.push({ key: 'bring', icon: 'ListChecks', text: Str.lp.bringTitle + ': ' + item.bringItems.join(', ') });
+    if (isEvent) facts.push({ key: 'counts', icon: 'Users', text: Str.counts((item.connectCount || 0).toLocaleString(), (item.considerCount || 0).toLocaleString()) });
     const bucket = !isEvent && window.UI.followerBucket ? window.UI.followerBucket(item.followerCount) : '';
-    if (bucket) tailFacts.push({ key: 'fol', icon: 'Heart', text: Str.followers(bucket) });
+    if (bucket) facts.push({ key: 'fol', icon: 'Heart', text: Str.followers(bucket) });
 
     const orgName = (org && org.name) || item.organizerName || '';
     // to the organiser's own page: navigate first, then close, so the sheet's history entry is replaced (see BACK, above)
@@ -380,39 +287,24 @@
         h(window.ConsiderNote, { shared: !(myProfileMeta && myProfileMeta.notificationPrefs && myProfileMeta.notificationPrefs.share_considering === false), onOpenSettings: () => go('settings') }),
         h(window.FriendsConsidering, { sb: window.CC_SUPABASE, eventId: item.id, eventTitle: item.title, me: realUser.id, myName: realUser.nameIsFallback ? '' : (user && user.name) || '', authedFetch: window.authedFetch, toast }))
       : null;
-    // Socials sit under the category chip in the raised profile (HandleRow); keep a compact row in the full sheet only.
-    const socials = !part && item.socials ? h('div', { 'data-mv2': 'socials' }, h(window.UI.SocialLinks, { socials: item.socials, variant: 'compact' })) : null;
-    const leadRows = leadFacts.map((f) => h('li', { key: f.key, 'data-mv2': 'fact' }, h(Icon, { name: f.icon, size: 16 }), h('span', { 'data-mv2': 'fact-line' }, f.text)));
-    const tailRows = tailFacts.map((f) => h('li', { key: f.key, 'data-mv2': 'fact' }, h(Icon, { name: f.icon, size: 16 }), h('span', { 'data-mv2': 'fact-line' }, f.text)));
+    const socials = item.socials ? h('div', { 'data-mv2': 'socials' }, h(window.UI.SocialLinks, { socials: item.socials, variant: 'compact' })) : null;
+    const rows = facts.map((f) => h('li', { key: f.key, 'data-mv2': 'fact' }, h(Icon, { name: f.icon, size: 16 }), h('span', { 'data-mv2': 'fact-line' }, f.text)));
     const bio = item.description ? h('p', { 'data-mv2': 'bio' }, item.description) : null;
-    if (part === 'lead') {
-      // One data-entity-card hook for the listing (lead only): the tail is the rest of the same body.
-      return h('div', { 'data-mv2': 'card', 'data-entity-card': type, 'data-part': 'lead' },
-        bio,
-        leadRows.length ? h('ul', { 'data-mv2': 'facts', role: 'list' }, leadRows) : null,
-        volunteer || null);
-    }
-    if (part === 'tail') {
-      return h('div', { 'data-mv2': 'card', 'data-part': 'tail' },
-        (tailRows.length || organiser || coHostLine) ? h('ul', { 'data-mv2': 'facts', role: 'list' }, tailRows, organiser, coHostLine) : null,
-        peopleAttending,
-        convince);
-    }
     return h('div', { 'data-mv2': 'card', 'data-entity-card': type },
       bio,
-      (leadRows.length || tailRows.length || organiser || coHostLine)
-        ? h('ul', { 'data-mv2': 'facts', role: 'list' }, leadRows, tailRows, organiser, coHostLine) : null,
+      (rows.length || organiser || coHostLine)
+        ? h('ul', { 'data-mv2': 'facts', role: 'list' }, rows, organiser, coHostLine) : null,
       socials,
       peopleAttending,
       convince);
   }
 
-  // The order of the circular buttons under a cover (founder spec, 2026-12-17): WhatsApp, X, LinkedIn and the website first,
+  // The order of a listing's circular buttons (founder spec, 2026-12-17): WhatsApp, X, LinkedIn and the website first,
   // then every other platform the listing has, so a small listing's Instagram or Facebook link is never lost.
   const CIRCLE_ORDER = ['whatsapp', 'x', 'linkedin'];
 
   /**
-   * The circular buttons under a cover: the listing's WhatsApp, X, LinkedIn, then its website, then its other platforms.
+   * A listing's circular buttons, on its full page (listing-pages.jsx): its WhatsApp, X, LinkedIn, then its website, then its other platforms.
    * Only what the listing actually has; a listing with none draws nothing. Every link is https and opens in a new tab.
    * Returns [{ key, href, icon, label }].
    */
@@ -439,159 +331,40 @@
     return out;
   }
 
-  /** The circular buttons (circleLinks) as one row under the category. */
-  function HandleRow({ item }) {
-    const Icon = window.Icon;
-    const bits = circleLinks(item);
-    if (!bits.length) return null;
-    return h('div', { 'data-mv2': 'handle-row', 'aria-label': S().lp.circlesLabel },
-      bits.map((b) => h('a', {
-        key: b.key, href: b.href, target: '_blank', rel: 'noopener noreferrer',
-        'aria-label': b.label, title: b.label, 'data-mv2': 'handle-chip',
-      }, Icon ? h(Icon, { name: b.icon, size: 14 }) : null)));
-  }
-
-  /**
-   * The events and posts a listing's raised pull-up shows as its own (QA review, 2026-12-22: a Place showed every event its
-   * owner runs, so a trust in Atteridgeville seemed to run a dinner in Waterkloof).
-   *   Place: only the events that chose this place (placeId, migration 212). A post has no place of its own (news_posts
-   *          carries contributor_id only), so the owner's posts show only when this is the owner's one and only place.
-   *   Event: the organiser's other upcoming events and posts, as before. Contributor: theirs.
-   * Upcoming events only, soonest first, at most 8 of each. Pure, for the tests.
-   */
-  function ownRows(item, type, orgId, events, newsPosts, places, now) {
-    if (!item) return { events: [], posts: [] };
-    const oid = orgId != null ? String(orgId) : '';
-    const isPlace = type === 'place';
-    const evOk = isPlace ? (e) => e.placeId === item.id : (e) => !!oid && String(e.organizerId || '') === oid;
-    const evList = (Array.isArray(events) ? events : [])
-      .filter((e) => e && e.id !== item.id && e.status !== 'cancelled' && !window.DATA.isPastEvent(e, now) && evOk(e))
-      .sort((a, b) => Date.parse(a.startsAt || 0) - Date.parse(b.startsAt || 0))
-      .slice(0, 8);
-    const ownerPlaces = isPlace && oid ? (Array.isArray(places) ? places : []).filter((p) => p && String(p.organizerId || '') === oid).length : 0;
-    const postsOk = !!oid && (!isPlace || ownerPlaces === 1);
-    const posts = (postsOk && Array.isArray(newsPosts))
-      ? newsPosts.filter((n) => n && String(n.contributorId || n.contributor_id || '') === oid)
-        .sort((a, b) => String(b.date || b.createdAt || '').localeCompare(String(a.date || a.createdAt || ''))).slice(0, 8)
-      : [];
-    return { events: evList, posts };
-  }
-
-  /** Gallery / Events / Posts sideways rows for the raised pinpeek (hidden when empty). */
   /** The accounts to draw on a surface, in the order chosen for it. */
   function socialsFor(list, display, surface) {
     const all = list || [];
     return window.CCPortal.pick(display, surface, 'social', all.map((a) => a.platform)).map((p) => all.find((a) => a.platform === p));
   }
 
-  // shows(section): whether this listing chose to show that row (the portal's Preferences)
-  function ProfileCarousels({ item, type, org, events, newsPosts, places, socials, shows, onPick, onReadPost }) {
-    const Str = S();
-    const time = T();
-    const now = Date.now();
-    const orgId = (org && org.id) || item.organizerId || (type === 'contributor' ? item.id : null);
-    const gallery = [];
-    const push = (u) => { const s = u && String(u).trim(); if (s && gallery.indexOf(s) === -1) gallery.push(s); };
-    if (item.coverPhoto) push(item.coverPhoto);
-    (item.gallery || []).forEach(push);
-    if (!gallery.length && item.profilePhoto) push(item.profilePhoto);
-    const own = ownRows(item, type, orgId, events, newsPosts, places, now);
-    const evList = own.events;
-    const posts = own.posts;
-    const sections = [];
-    const XP = (window.MapV2Strings && window.MapV2Strings.explore && window.MapV2Strings.explore.panel) || {};
-    const rowStr = {
-      label: Str.tabs.posts || Str.tabs.news || '',
-      scrollLeft: XP.scrollLeft || '', scrollRight: XP.scrollRight || '',
-    };
-    const listingName = item.title || item.name || '';
-    const safeImg = (u) => (u && window.UI && window.UI.safeUrl ? window.UI.safeUrl(u) : '');
-    if (shows('gallery') && gallery.length && window.MapV2Row && window.MapV2Card) {
-      sections.push(h('section', { key: 'gal', 'data-mv2': 'profile-row', 'aria-label': Str.tabs.gallery },
-        h('h3', { 'data-mv2': 'profile-row-title' }, Str.tabs.gallery),
-        h(window.MapV2Row.Row, {
-          items: gallery.map((src, i) => ({ id: 'g' + i, src: src })),
-          idPrefix: 'mv2-ig', strings: Object.assign({}, rowStr, { label: Str.tabs.gallery }), nav: 'float', keyOf: (x) => x.id,
-          render: (x) => h(window.MapV2Card, {
-            variant: 'image', title: listingName, media: { src: x.src }, tile: true, idPrefix: 'mv2-ig-' + x.id,
-          }),
-        })));
-    }
-    if (shows('events') && evList.length && window.MapV2Row && window.MapV2Card) {
-      sections.push(h('section', { key: 'ev', 'data-mv2': 'profile-row', 'aria-label': Str.tabs.events },
-        h('h3', { 'data-mv2': 'profile-row-title' }, Str.tabs.events),
-        h(window.MapV2Row.Row, {
-          items: evList, idPrefix: 'mv2-ie', strings: Object.assign({}, rowStr, { label: Str.tabs.events }), nav: 'float', keyOf: (e) => e.id,
-          render: (e) => h(window.MapV2Card, {
-            variant: 'event',
-            item: { type: 'event', category: e.category },
-            kind: window.MapV2Strings.pin.type.event,
-            title: e.title,
-            meta: [time && time.eventStartsIn ? time.eventStartsIn(e.startsAt, now, e.endsAt) : '', e.location].filter(Boolean),
-            date: time && time.dateParts ? time.dateParts(e.startsAt) : null,
-            idPrefix: 'mv2-ie-' + e.id,
-            onClick: () => { if (onPick) onPick(e.id, 'event'); },
-          }),
-        })));
-    }
-    if (shows('posts') && posts.length && window.MapV2Row && window.MapV2Card) {
-      sections.push(h('section', { key: 'posts', 'data-mv2': 'profile-row', 'aria-label': Str.tabs.posts || Str.tabs.news },
-        h('h3', { 'data-mv2': 'profile-row-title' }, Str.tabs.posts || Str.tabs.news),
-        h(window.MapV2Row.Row, {
-          items: posts, idPrefix: 'mv2-ip', strings: rowStr, nav: 'float', keyOf: (p) => p.id,
-          render: (p) => {
-            const ago = time && time.postedAgo ? time.postedAgo(p.createdAt || p.date, now) : '';
-            const img = safeImg(p.image || p.image_url);
-            return h(window.MapV2Card, {
-              variant: img ? 'image' : 'text',
-              title: p.title || '',
-              excerpt: p.body || '',
-              meta: ago ? [ago] : [],
-              media: img ? { src: img } : null,
-              tile: !!img,
-              moreLabel: Str.news && Str.news.readMore,
-              idPrefix: 'mv2-ip-' + p.id,
-              onClick: (e) => { if (onReadPost) onReadPost(p, e && e.currentTarget); },
-              'data-news': '',
-              'aria-haspopup': 'dialog',
-            });
-          },
-        })));
-    }
-    // One row per connected account that has something to show: "Latest videos", "On Instagram", "On Facebook".
-    // The owner chooses which items show here (migration 213); the Socials tab and the page keep them all.
-    (shows('socials') ? socials || [] : []).forEach((acc) => {
-      const items = exploreItems(acc);
-      if (!items.length || !window.MapV2Row || !window.MapV2Card) return;
-      const sStr = Str.socials[acc.platform];
-      sections.push(h('section', { key: 'soc-' + acc.platform, 'data-mv2': 'profile-row', 'data-videos': '', 'data-social': acc.platform, 'aria-label': sStr.row },
-        h('h3', { 'data-mv2': 'profile-row-title' }, sStr.row),
-        h(window.MapV2Row.Row, {
-          items: items, idPrefix: 'mv2-i' + acc.platform.charAt(0), strings: Object.assign({}, rowStr, { label: sStr.row }), nav: 'float', keyOf: (v) => v.id,
-          render: (v) => videoCard(v, now, 'mv2-i' + acc.platform.charAt(0) + '-', sStr.source),
-        })));
-    });
-    if (!sections.length) return null;
-    return h('div', { 'data-mv2': 'profile-carousels' }, sections);
+  /** A Contributor's notes for today: words, a photo, how long ago, and Report. */
+  function Moments({ moments, ownerId, now }) {
+    const Rep = window.CCReport;
+    return h('ul', { 'data-mv2': 'list', role: 'list' }, moments.map((m) => {
+      const ago = T().postedAgo(m.created_at, now);
+      return h('li', { key: m.id, 'data-mv2': 'post', 'data-moment': '' },
+        m.image_url && window.UI.safeUrl(m.image_url) && h('img', { src: m.image_url, alt: '', loading: 'lazy', decoding: 'async', 'data-mv2': 'post-img' }),
+        h('span', { 'data-mv2': 'post-body' }, m.body),
+        h('div', { 'data-mv2': 'moment-foot' },
+          ago && h('span', { 'data-mv2': 'row-meta' }, ago),
+          Rep && h(Rep.Action, { variant: 'moment', targetType: 'moment', targetId: m.id, ownerId: ownerId, strings: window.MapV2Strings.report })));
+    }));
   }
 
   // ── the sheet ────────────────────────────────────────────────────
-  function MapV2Sheet({ id, type, onClose, onOccupy, nearby, onPick, expanded, view, inline, nest }) {
+  function MapV2Sheet({ id, type, onClose, onOccupy, nearby, onPick }) {
     const app = window.useApp();
     const { go, shareLink, contributors, events, places, newsPosts, followedOrgs, toggleFollow, savedContributors, savedPlaces, toggleSave, realUser } = app;
     // Place and Event actions (#210, founder 2026-10-30): the same pills as a Contributor's, so the sheet speaks one way
     const { followedPlaces, togglePlaceFollow, connected, considering, toggleConsider, startConversationWith } = app;
     const Str = S();
     const connectFlow = window.ContactConnect.useConnect();
-    // INLINE (founder, 2026-11-18): the details under the map home's pin carousel (map-v2-explore.jsx PinCarousel). The
-    // same header facts, actions and body, laid out in the carousel's own raised panel: no box of its own, no drag, no
-    // grab bar or cover (the card above already shows them), and no history entry or Escape key (the carousel's level owns both).
-    const wide = useWide() && !inline;
+    const wide = useWide();
     const root = useRef(null);
     const scroller = useRef(null);
     const tabbed = useRef(null);
     const title = useRef(null);
-    const opensAt = expanded || inline ? 'full' : 'half';
+    const opensAt = 'half';
     const [snap, setSnap] = useState(opensAt);
     const [tab, setTab] = useState(null);
     const [enter, setEnter] = useState(null);       // 'next' | 'prev': the side a newly chosen tab's panel slides in from
@@ -599,7 +372,6 @@
     const [evSort, setEvSort] = useState(null);     // 'upcoming' | 'recent' | null (null = Upcoming when there is any, else Recent)
     const [qr, setQr] = useState(null);             // { from }: the QR code dialog (partner listings only)
     const [reading, setReading] = useState(null);   // { id, from }: the news reader (one post, one dialog)
-    const [contactOpen, setContactOpen] = useState(false);   // the Contact choices on the raised pull-up (Call, Email, WhatsApp)
     const [announce, setAnnounce] = useState(Str.snapMessage[opensAt]);
     const dragState = useRef(null);
     const swipeState = useRef(null);
@@ -610,7 +382,7 @@
     const pressedAt = useRef(0);    // when a finger or a mouse last pressed the sheet (see onFocus below)
 
     // ONE history entry for the whole life of the sheet, registered by this mount.
-    useBackGuard(!inline, onClose);
+    useBackGuard(true, onClose);
 
     const isContributor = type === 'contributor';
     // A Contributor who is out right now stands at their spot: directions and distance lead there (Catch us here, migration 225).
@@ -623,11 +395,7 @@
     const now = Date.now();
     // Contributor content: events and news from memory, photos from the directory + one detail fetch.
     // (Hooks stay above the early return below, so their order never changes between renders.)
-    // On the raised pin pull-up a Place or an Event also shows its owner's connected social accounts (founder spec, 2026-12-17),
-    // which come from the owner's one detail fetch (cached for the session).
-    const ownerOf = inline && !isContributor && item && item.organizerId ? contributors.find((c) => c.id === item.organizerId) : null;
-    const detailSlug = isContributor && item ? item.slug : (ownerOf && ownerOf.slug) || null;
-    const [detail, retry] = useDetail(detailSlug, isContributor || !!detailSlug);
+    const [detail, retry] = useDetail(isContributor && item ? item.slug : null, isContributor);
     // P2-09: an event this Contributor organised OR co-hosts (an accepted invitation) is on their page; "With X" names the others.
     const isHost = (e, id) => (window.CCCohosts ? window.CCCohosts.isHostOf(e, id) : e.organizerId === id);
     const hostLine = (e) => {
@@ -681,38 +449,7 @@
       () => (isContributor && detail.data && window.CCMoments ? window.CCMoments.live(detail.data.moments, Date.now()) : []),
       [detail.data, isContributor],
     );
-    // Slice C: Event/Place galleries come from item.gallery (v1 gallery_urls /
-    // event_photos / place_media). Contributors still merge coverPhotos + detail.
-    const images = useMemo(() => {
-      if (!item) return [];
-      const seen = new Set();
-      const out = [];
-      const add = (u, caption) => {
-        const url = window.UI.safeUrl(typeof u === 'string' ? u : u && u.url);
-        if (!url || seen.has(url)) return;
-        seen.add(url);
-        out.push({ url, caption: (typeof u === 'object' && u && u.caption) || caption || '' });
-      };
-      if (isContributor) {
-        (item.coverPhotos || []).forEach((p) => add(p));
-        if (detail.data) { detail.data.covers.forEach((p) => add(p)); detail.data.gallery.forEach((u) => add(u)); }
-        (item.gallery || []).forEach((u) => add(u));
-      } else {
-        if (item.coverPhoto) add(item.coverPhoto);
-        (item.gallery || []).forEach((u) => add(u));
-      }
-      return out;
-    }, [item, detail.data, isContributor]);
-
-    // #210: how far the listing is, from where the map was looking when its card was tapped, in the Explore row's words
-    const distance = useMemo(() => {
-      const N = window.MapV2Nearby;
-      const from = view && (view.user || view.centre);
-      if (!(expanded || inline) || !N || !from || !item || typeof item.lat !== 'number' || typeof item.lng !== 'number') return '';
-      const meters = N.metersBetween(from, item);
-      const words = window.MapV2Strings.explore;
-      return Number.isFinite(meters) ? N.distanceText(meters, view.user ? words : words.centre) : '';
-    }, [expanded, inline, view, item]);
+    const images = useMemo(() => window.MapV2Gallery.photosOf(item, detail.data), [item, detail.data]);
 
     // A different pin: start again where this sheet opened, on the first tab, scrolled to the top (not on the first
     // mount: nothing to reset, and every state update here is another render on the way to the header).
@@ -720,25 +457,20 @@
     useEffect(() => {
       if (lastId.current === id) return;
       lastId.current = id;
-      setSnap(opensAt); setTab(null); setEnter(null); setViewer(null); setEvSort(null); setQr(null); setReading(null); setContactOpen(false);
+      setSnap(opensAt); setTab(null); setEnter(null); setViewer(null); setEvSort(null); setQr(null); setReading(null);
       if (scroller.current) scroller.current.scrollTop = 0;
     }, [id]);
 
     // The scroll hand-off (see the header): data-top is on the scroller while its content is at the top, so the
     // stylesheet can let a downward swipe through to us. Set by hand, not through React: a scroll event must not re-render.
-    // Inline (raised pinpeek) never: its scroller does not scroll (overflow visible), so scrollTop stays 0 and a
-    // sticky data-top would lock --mv2-ta to pan-down and block swiping the profile body (founder, 2026-11-23).
     useEffect(() => {
       const sc = scroller.current;
-      if (!sc || inline) {
-        if (sc) sc.removeAttribute('data-top');
-        return undefined;
-      }
+      if (!sc) return undefined;
       const sync = () => { if (sc.scrollTop < TOP_PX) sc.setAttribute('data-top', ''); else sc.removeAttribute('data-top'); };
       sync();
       sc.addEventListener('scroll', sync, { passive: true });
       return () => sc.removeEventListener('scroll', sync);
-    }, [item ? 1 : 0, inline]);
+    }, [item ? 1 : 0]);
     // Leaving full: the content cannot scroll any more, so show it from the top again.
     useEffect(() => {
       if (snap !== 'full' && scroller.current && scroller.current.scrollTop) scroller.current.scrollTop = 0;
@@ -764,16 +496,14 @@
 
     // Escape closes at once (an open photo viewer or news reader takes the key first: it listens in the capture phase).
     useEffect(() => {
-      if (inline) return undefined;
       const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); onClose(); } };
       document.addEventListener('keydown', onKey);
       return () => document.removeEventListener('keydown', onKey);
-    }, [onClose, inline]);
+    }, [onClose]);
 
-    // Tell the map how much of it the sheet covers, so the selected pin clears it (tracker E5). Not the expanded sheet
-    // (#210): it covers the whole map, and the person's map and Explore panel must be exactly as they left them on close.
+    // Tell the map how much of it the sheet covers, so the selected pin clears it (tracker E5).
     useEffect(() => {
-      if (!onOccupy || expanded || inline) return undefined;
+      if (!onOccupy) return undefined;
       let pad;
       if (wide) pad = { top: 0, right: 0, bottom: 0, left: cssLen('calc(var(--sheet-panel-w) + 2 * var(--space-3))') };
       else if (snap === 'peek') pad = { top: 0, right: 0, left: 0, bottom: cssLen('var(--sheet-peek-h)') };
@@ -816,9 +546,7 @@
       const order = ['full', 'half', 'peek'];     // top to bottom
       const at = order.indexOf(d.from);
       let target;
-      // expanded (#210): full is the only state, so down means back to the Explore row
-      if (expanded) target = v >= FLICK || (v > -FLICK && y > m.fullH * COLLAPSE_AT) ? 'close' : 'full';
-      else if (Math.abs(v) >= FLICK) {
+      if (Math.abs(v) >= FLICK) {
         const next = at + (v > 0 ? 1 : -1);
         if (next > 2) target = 'close';
         else target = order[Math.max(0, next)];
@@ -832,7 +560,7 @@
       else setSnap(target);
     };
     const onPointerDown = (e) => {
-      if (wide || inline || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      if (wide || (e.pointerType === 'mouse' && e.button !== 0)) return;
       const t = e.target;
       const inScroller = scroller.current && scroller.current.contains(t);
       // Inside the content at full the content owns the swipe, except for a finger on content that is at its top:
@@ -1044,13 +772,13 @@
     }
     // C41: the chip is a status, not a button. On the pin sheet it leads the action row, which
     // already scrolls sideways at half, so a listing that is open to collaborate is no taller
-    // than one that is not. The expanded sheet shows it once, beside the category chip.
+    // than one that is not.
     const collabChip = isContributor && item.openToCollaborate
       ? h('span', { key: 'collab', 'data-mv2': 'collab-chip' },
           h(window.Icon, { name: 'Handshake', size: 14, 'aria-hidden': true }),
           Str.collaborate)
       : null;
-    if (collabChip && !expanded && !inline) actions.unshift(collabChip);
+    if (collabChip) actions.unshift(collabChip);
     // P2-06: the QR code is a tool for printing, not a first-glance action: it sits at the bottom of the content, so the
     // action row stays at the height it had and half still shows the header, the actions and the first tab
     // (only for a slug the router itself would resolve: nothing odd from the data ever reaches a printed code)
@@ -1072,94 +800,12 @@
       onClose();
     };
 
-    // ── the raised pull-up's hero buttons (founder spec, 2026-12-17) ─────────────────────────────
-    //  Place: Connect, Directions, Contact, Message, Share (then Save). Event: Connect, Consider, Share, Visit website,
-    //  Directions, Volunteer, Message. A button with nothing behind it is left out. "Connect" on a Place is the same
-    //  toggle as its Follow (the half sheet still says Follow). The Contact button opens its choices in place.
-    const L = Str.lp;
-    const heroOn = inline && !isContributor;
-    const waHref = (() => {
-      const v = item.socials && item.socials.whatsapp;
-      const p = v && window.DATA && window.DATA.getSocialPlatform ? window.DATA.getSocialPlatform('whatsapp') : null;
-      return v && p ? window.UI.safeUrl(p.urlFor(v)) : '';
-    })();
-    const contactChoices = type === 'place'
-      ? window.ContactConnect.contactChoices({ tel: telUrl(item.phone), mail: mailUrl(org && org.contactEmail), wa: waHref, canMessage: !!org }, L)
-      : [];
-    const contactMode = window.ContactConnect.contactMode(contactChoices);
-    const messageOwner = () => startConversationWith(org.name, org.profilePhoto, true, org.id);
-    const volunteerOn = !!item.volunteeringEnabled && (type === 'place' || type === 'event');
-    const doVolunteer = () => app.applyToVolunteer(type, item.id, org && org.slug);
-    const heroActions = [];
-    if (heroOn) {
-      const push = (a) => heroActions.push(a);
-      const connectEvent = () => {
-        const on = connected.has(item.id);
-        return h(Action, { key: 'connect', icon: on ? 'Check' : 'CalendarCheck', label: on ? L.connected : L.connect, on, primary: true, onClick: () => connectFlow.connect(item) });
-      };
-      const dirAction = dir ? h(Action, { key: 'dir', icon: 'Navigation', label: L.directions, href: dir, external: true }) : null;
-      const shareAction = h(Action, { key: 'share', icon: 'Share2', label: L.share, onClick: () => shareLink({ page: navTarget(type), params: { id } }) });
-      const msgAction = org ? h(Action, { key: 'msg', icon: 'MessageCircle', label: L.message, onClick: () => startConversationWith(org.name, org.profilePhoto, true, org.id) }) : null;
-      if (type === 'place') {
-        const on = followedPlaces.has(item.id);
-        push(h(Action, { key: 'connect', icon: 'Heart', label: on ? L.connected : L.connect, on, primary: true, onClick: () => togglePlaceFollow(item.id, name) }));
-        if (dirAction) push(dirAction);
-        if (contactMode === 'direct') push(h(Action, { key: 'contact', icon: contactChoices[0].icon, label: L.contact, href: contactChoices[0].href, external: contactChoices[0].external }));
-        else if (contactMode === 'list') push(h(Action, { key: 'contact', icon: 'Phone', label: L.contact, expanded: contactOpen, onClick: () => setContactOpen((v) => !v) }));
-        if (msgAction) push(msgAction);
-        push(shareAction);
-        const saved = savedPlaces.has(item.id);
-        push(h(Action, { key: 'save', icon: 'Bookmark', label: saved ? Str.saved : Str.save, on: saved, onClick: () => toggleSave('place', item.id, name) }));
-      } else {
-        push(connectEvent());
-        const on = considering.has(item.id);
-        push(h(Action, { key: 'consider', icon: 'Star', label: on ? L.considering : L.consider, on, onClick: () => toggleConsider(item.id) }));
-        push(shareAction);
-        if (site) push(h(Action, { key: 'web', icon: 'Globe', label: L.website, href: site, external: true }));
-        if (dirAction) push(dirAction);
-        if (volunteerOn) push(h(Action, { key: 'volunteer', icon: 'HandHeart', label: L.volunteer, onClick: doVolunteer }));
-        if (msgAction) push(msgAction);
-      }
-    }
-    // The two buttons this listing's Contributor chose stand right after Connect; the others follow (the portal's Preferences).
-    const HERO_KEY = { directions: 'dir', contact: 'contact', message: 'msg', website: 'web', consider: 'consider', volunteer: 'volunteer' };
-    if (display && heroActions.length) {
-      const there = Object.keys(HERO_KEY).filter((k) => heroActions.some((a) => a.key === HERO_KEY[k]));
-      const first = window.CCPortal.pick(display, type, 'button', there).map((k) => HERO_KEY[k]);
-      const rank = (a) => (a === heroActions[0] ? -1 : first.indexOf(a.key) === -1 ? first.length : first.indexOf(a.key));
-      const order = heroActions.map((a, i) => ({ a, i, r: rank(a) })).sort((x, y) => x.r - y.r || x.i - y.i).map((x) => x.a);
-      heroActions.splice(0, heroActions.length, ...order);
-    }
-    const contactList = heroOn && contactOpen && contactMode === 'list'
-      ? h('ul', { 'data-mv2': 'contact-list', role: 'list', 'aria-label': L.contactLabel },
-        contactChoices.map((c) => h('li', { key: c.key }, c.kind === 'message'
-          ? h(Action, { icon: c.icon, label: c.label, onClick: messageOwner })
-          : h(Action, { icon: c.icon, label: c.label, href: c.href, external: c.external }))))
-      : null;
-    const placeVolunteer = heroOn && type === 'place' && volunteerOn
-      ? h('div', { 'data-mv2': 'volunteer-row' }, h(Action, { icon: 'HandHeart', label: L.volunteer, onClick: doVolunteer }))
-      : null;
-
     // ── body ────────────────────────────────────────────────────────
-    // Inline profile (raised pin peek): wording/explanations sit above the action pills (founder, 2026-11-22).
-    const splitLead = inline && !isContributor;
     let body;
-    let leadBody = null;
     if (!isContributor) {
-      if (splitLead) {
-        leadBody = h(ListingBody, { item, type, org, go, onClose, onPick, part: 'lead', volunteer: placeVolunteer });
-        body = h(ListingBody, { item, type, org, go, onClose, onPick, part: 'tail' });
-      } else {
-        body = h(ListingBody, { item, type, org, go, onClose, onPick });
-      }
+      body = h(ListingBody, { item, type, org, go, onClose, onPick });
     } else {
       const bio = item.bio ? h('p', { 'data-mv2': 'bio' }, item.bio) : null;
-      // Raised pinpeek: Gallery / Events / Posts carousels (ProfileCarousels) — same as places.
-      // Tabs stay for the full / expanded sheet only (founder, 2026-11-22).
-      if (inline) {
-        leadBody = bio;
-        body = null;
-      } else {
       let panel = null;
       if (active === 'events') {
         const mode = evSort || (orgEvents.length ? 'upcoming' : 'recent');
@@ -1220,19 +866,7 @@
           },
         });
       } else if (active === 'today') {
-        panel = h('ul', { 'data-mv2': 'list', role: 'list' }, moments.map((m) => {
-          const ago = T().postedAgo(m.created_at, now);
-          const Rep = window.CCReport;
-          return h('li', { key: m.id, 'data-mv2': 'post', 'data-moment': '' },
-            m.image_url && window.UI.safeUrl(m.image_url) && h('img', { src: m.image_url, alt: '', loading: 'lazy', decoding: 'async', 'data-mv2': 'post-img' }),
-            h('span', { 'data-mv2': 'post-body' }, m.body),
-            h('div', { 'data-mv2': 'moment-foot' },
-              ago && h('span', { 'data-mv2': 'row-meta' }, ago),
-              Rep && h(Rep.Action, {
-                variant: 'moment', targetType: 'moment', targetId: m.id, ownerId: item.id,
-                strings: window.MapV2Strings.report,
-              })));
-        }));
+        panel = h(Moments, { moments, ownerId: item.id, now });
       } else if (active === 'socials') {
         // One block per connected account, YouTube first. A stream that is live now comes first in its row (the server
         // orders them): it carries the Live marker on its card. "Verified" only where the owner proved it is theirs.
@@ -1274,7 +908,6 @@
           h('p', { 'data-mv2': 'empty-title' }, Str.empty.title(name)),
           h('p', { 'data-mv2': 'empty-hint' }, Str.empty.hint),
           h('div', { 'data-mv2': 'actions' }, dir ? actions.filter((a) => a.key === 'dir') : (site ? actions.filter((a) => a.key === 'web') : (email ? actions.filter((a) => a.key === 'mail') : null)))));
-      }
     }
 
     // P2-01: each nearby listing described the way its own sheet header would be (name, category, how far)
@@ -1309,12 +942,7 @@
       state && h('span', { key: 'state', 'data-mv2': 'state', 'data-status': state.status }, ' · ' + state.text),
       followers && h('span', { key: 'fol', 'data-mv2': 'followers' }, ' · ' + Str.followers(followers)),
     ];
-    // #210 expanded: a fixed bar (the grab bar to the eye, X to a thumb), then the header at the top of the content
-    const group = (expanded || inline) && window.MapV2Explore ? window.MapV2Explore.groupOf(item) : '';
-    const grab = inline ? null : expanded
-      ? h('div', { 'data-mv2': 'grab' },
-        h('div', { 'data-mv2': 'xbar' }, !wide && h('span', { 'data-mv2': 'handle-bar', 'aria-hidden': 'true' }), closeBtn))
-      : h('div', { 'data-mv2': 'grab' },
+    const grab = h('div', { 'data-mv2': 'grab' },
         !wide && h('button', {
           type: 'button', 'data-mv2': 'handle', 'aria-label': snap === 'full' ? Str.collapse : Str.expand, onClick: cycle,
         }, h('span', { 'data-mv2': 'handle-bar', 'aria-hidden': 'true' })),
@@ -1328,98 +956,19 @@
             h('p', { 'data-mv2': 'sub' }, catLabel, sub)),
           peek && h('button', { type: 'button', 'data-mv2': 'icon-btn', 'aria-label': Str.expand, onClick: cycle }, h(Icon, { name: 'ChevronUp', size: 20 })),
           closeBtn));
-    // the chip is the Explore card's own (map-v2-card.jsx): the group's dot and outline, the category's words.
-    // Then the facts: how far, open or starting, followers.
-    const facts = [];
-    if (expanded || inline) {
-      if (distance) facts.push(h('span', { key: 'd', 'data-mv2': 'distance' }, distance));
-      // Expanded sheet keeps relative open/starts copy; raised cover uses calendar date·time tiles instead.
-      if (state && !inline) facts.push(h('span', { key: 's', 'data-mv2': 'state', 'data-status': state.status }, state.text));
-      if (followers) facts.push(h('span', { key: 'f', 'data-mv2': 'followers' }, Str.followers(followers)));
-    }
-    // Same calendar line as ListingBody lead (cut-and-paste for events on the cover) — founder, 2026-11-22.
-    const Ufmt = window.EntityCardUtils || {};
-    const eventWhen = type === 'event' && item.date && Ufmt.fmtDate
-      ? (Ufmt.fmtDate(item.date) + (item.time ? ' · ' + item.time : ''))
-      : '';
-    const chipMeta = h('p', { 'data-mv2': 'xmeta' },
-      h('span', { 'data-mv2': 'card-chip' },
-        h('span', { 'data-mv2': 'card-dot', 'data-cat': group || undefined, 'data-fallback': group ? undefined : '', 'aria-hidden': 'true' }),
-        h('span', { 'data-mv2': 'card-chip-label' }, catLabel)),
-      type === 'place' && ((org && org.name) || item.organizerName)
-        ? h('span', { 'data-mv2': 'xcard-by' }, Str.by + ' ' + ((org && org.name) || item.organizerName))
-        : null,
-      (expanded || inline) && collabChip,
-      facts.length > 0 && h('span', { 'data-mv2': 'sub' },
-        facts.reduce((out, f, i) => out.concat(i ? [h('span', { key: 'sep' + i, 'aria-hidden': 'true' }, ' · '), f] : [f]), [])));
-    // Raised cover: chip (+ owner) beside the avatar; distance / event when sit bottom-right.
-    const ownerBy = (!isContributor && ((org && org.name) || item.organizerName))
-      ? (Str.by + ' ' + ((org && org.name) || item.organizerName))
-      : '';
-    const coverMeta = h('div', { 'data-mv2': 'cover-meta' },
-      h('span', { 'data-mv2': 'card-chip' },
-        h('span', { 'data-mv2': 'card-dot', 'data-cat': group || undefined, 'data-fallback': group ? undefined : '', 'aria-hidden': 'true' }),
-        h('span', { 'data-mv2': 'card-chip-label' }, catLabel)),
-      ownerBy
-        ? (org && inline
-          ? h('button', { type: 'button', 'data-mv2': 'cover-by', 'data-link': '', 'aria-label': Str.lp.openOwner(org.name), onClick: () => { go('profile', { id: org.id }); onClose(); } }, ownerBy)
-          : h('span', { 'data-mv2': 'cover-by' }, ownerBy))
-        : null);
-    const coverRail = (distance || eventWhen)
-      ? h('div', { 'data-mv2': 'cover-rail' },
-        distance
-          ? h('span', { 'data-mv2': 'cover-tile', 'data-kind': 'distance' }, distance)
-          : null,
-        eventWhen
-          ? h('span', { 'data-mv2': 'cover-tile', 'data-kind': 'when' },
-            Icon ? h(Icon, { name: 'Calendar', size: 12 }) : null,
-            h('span', null, eventWhen))
-          : null)
-      : null;
-    // Raised pinpeek: avatar back at the cover foot (slightly larger than original); copy ~10px up.
-    const coverSrc = item.coverPhoto || (org && org.coverPhoto) || '';
-    const faceSrc = avatarSrc || item.profilePhoto || (org && org.profilePhoto) || '';
-    const xhead = (expanded || inline) && (inline
-      ? h('header', { 'data-mv2': 'xhead', 'data-hero': '', 'data-map-sheet-header': '', 'data-cat': group || undefined },
-        h('div', { 'data-mv2': 'cover-hero' },
-          h(Cover, { src: coverSrc, blank: true }),
-          h('div', { 'data-mv2': 'cover-scrim', 'aria-hidden': 'true' }),
-          h('div', { 'data-mv2': 'cover-foot' },
-            org
-              ? h('button', { type: 'button', 'data-mv2': 'cover-avatar', 'data-link': '', 'aria-label': Str.lp.openOwner(org.name), onClick: () => { go('profile', { id: org.id }); onClose(); } },
-                h(Avatar, {
-                  src: faceSrc, name: avatarName || name, hex, size: 'half',
-                  glyph: h(Icon, { name: (cat && cat.icon) || 'MapPin', size: 24 }),
-                }))
-              : h('div', { 'data-mv2': 'cover-avatar' },
-                h(Avatar, {
-                  src: faceSrc, name: avatarName || name, hex, size: 'half',
-                  glyph: h(Icon, { name: (cat && cat.icon) || 'MapPin', size: 24 }),
-                })),
-            h('div', { 'data-mv2': 'cover-copy' },
-              h('h2', { 'data-mv2': 'name', tabIndex: -1, ref: title }, name),
-              coverMeta)),
-          coverRail),
-        h(HandleRow, { item: item }))
-      : h('header', { 'data-mv2': 'xhead', 'data-map-sheet-header': '', 'data-cat': group || undefined },
-        h(Cover, { src: item.coverPhoto, icon: (cat && cat.icon) || 'MapPin' }),
-        h('h2', { 'data-mv2': 'name', tabIndex: -1, ref: title }, name),
-        chipMeta,
-        h(HandleRow, { item: item })));
     const footLinks = h('div', { 'data-mv2': 'sheet-foot' },
       reportAction ? h('div', { 'data-mv2': 'report-compact' }, reportAction) : null,
       h('button', { type: 'button', 'data-mv2': 'view-full', onClick: openProfile }, Str.viewFull));
-    return h(inline ? 'div' : 'section', {
+    return h('section', {
       ref: root, 'data-mv2': 'sheet', 'data-listing': type + ':' + id, 'data-snap': wide ? 'panel' : snap, 'data-wide': wide ? '1' : undefined,
-      'data-expanded': expanded ? '' : undefined, 'data-inline': inline ? '' : undefined,
-      role: inline ? undefined : 'dialog', 'aria-label': inline ? undefined : Str.dialogLabel(name), 'aria-modal': inline ? undefined : 'false',
+      role: 'dialog', 'aria-label': Str.dialogLabel(name), 'aria-modal': 'false',
       onPointerDown,
       // The keyboard reaches what the half sheet hides below the screen's edge (the map screen cannot scroll to it:
       // overflow clip): focus there raises the sheet to full, so what has focus is always in view. A finger or a mouse
       // press focuses too, and must never move the sheet: focus that follows a press within the moment is left alone.
       onPointerDownCapture: () => { pressedAt.current = Date.now(); },
       onFocus: (e) => {
-        if (wide || inline || snapRef.current === 'full' || !e.target || !e.target.getBoundingClientRect) return;
+        if (wide || snapRef.current === 'full' || !e.target || !e.target.getBoundingClientRect) return;
         // the sheet's own title takes focus as the sheet slides in (tabindex -1: the keyboard never lands there)
         if (e.target.getAttribute && e.target.getAttribute('tabindex') === '-1') return;
         if (Date.now() - pressedAt.current < 600) return;
@@ -1428,37 +977,16 @@
         if (r.height < window.innerHeight / 3 && r.bottom > window.innerHeight) setSnap('full');
       },
     },
-      inline ? h(Splash, { src: coverSrc, group: group }) : null,
       grab,
       h('div', { ref: scroller, 'data-mv2': 'scroller' },
-        xhead,
         popUp ? h('div', { 'data-mv2': 'sheet-spot' }, h(window.PopUps.SpotCard, { popUp, contributor: stored, compact: true })) : null,
-        leadBody,
-        h('div', { 'data-mv2': 'actions' }, heroOn ? heroActions : actions),
-        contactList,
+        h('div', { 'data-mv2': 'actions' }, actions),
         connectFlow.dialog,
         body,
-        inline ? h(ProfileCarousels, {
-          item: item, type: type, org: isContributor ? item : org, events: events, newsPosts: newsPosts, places: places, onPick: onPick,
-          // the rows this listing's Contributor chose; the ones that wait for that answer appear with it, so nothing shows and leaves again
-          shows: (part) => (detail.status === 'loading' ? part === 'gallery' : window.CCPortal.shows(display, type, 'section', part)),
-          socials: detail.data ? socialsFor(detail.data.socials.filter((a) => exploreItems(a).length), display, 'pull_up') : null,
-          onReadPost: (p, from) => setReading({ id: p.id, from: from || null }),
-        }) : null,
-        // Report (compact) + View Full sit above the slogan divider on raised pinpeek (founder, 2026-11-22).
-        inline ? footLinks : null,
-        // Nested Explore under the slogan replaces the Nearby list on the raised pin peek.
-        // Decorative interrupted hairline (not role=separator: the tabbed block's hairline rule in mapV2Tabbed).
-        inline && nest && Str.slogan ? h('div', { 'data-mv2': 'slogan-rule', 'aria-hidden': 'true' },
-          h('span', { 'data-mv2': 'slogan-rule-line' }),
-          h('span', { 'data-mv2': 'slogan-rule-text' }, Str.slogan),
-          h('span', { 'data-mv2': 'slogan-rule-line' })) : null,
-        inline && nest && window.MapV2Explore && window.MapV2Explore.PeekExplore
-          ? h(window.MapV2Explore.PeekExplore, nest) : null,
-        !(inline && nest) && N && nearRows.length > 0 && h(N.List, { key: type + ':' + id, rows: nearRows, strings: Str.nearby, onPick: (pid, ptype) => { if (onPick) onPick(pid, ptype); } }),
+        N && nearRows.length > 0 && h(N.List, { key: type + ':' + id, rows: nearRows, strings: Str.nearby, onPick: (pid, ptype) => { if (onPick) onPick(pid, ptype); } }),
         qrAction,
-        !inline ? footLinks : null),
-      !inline && h('div', { 'data-mv2': 'sr', role: 'status', 'aria-live': 'polite' }, announce),
+        footLinks),
+      h('div', { 'data-mv2': 'sr', role: 'status', 'aria-live': 'polite' }, announce),
       // the QR code for this listing's public link (always the public site: a printed code must never point at a preview or localhost;
       // the phone app has no web origin of its own, so its build supplies the public site's address, see CC_ROUTES.publicUrl)
       qr && qrOk && ReactDOM.createPortal(h(window.MapV2QR.Dialog, {
@@ -1481,7 +1009,10 @@
   MapV2Sheet.forgetDetail = (slug) => { DETAIL.delete(slug); };
   // The connected channel's pure parts, for the tests (mapV2Videos.test.tsx).
   MapV2Sheet.circleLinks = circleLinks;
-  MapV2Sheet.ownRows = ownRows;
+  // Shared with the pull-up (pull-up.jsx): one fetch, one list of accounts, one look for a note.
+  MapV2Sheet.useDetail = useDetail;
+  MapV2Sheet.socialsFor = socialsFor;
+  MapV2Sheet.Moments = Moments;
   MapV2Sheet.videos = { PLATFORMS: SOCIAL_PLATFORMS, youTubeOf, accountOf, socialsOf, exploreItems, chosenItems, isLiveNow, card: videoCard, LIVE_FRESH_MS };
   window.MapV2Sheet = MapV2Sheet;
 })();

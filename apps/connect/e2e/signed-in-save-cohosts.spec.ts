@@ -143,9 +143,13 @@ async function pick(page: Page, id: string, lng: number, lat: number) {
   await openListing(page, id);
   await expect(sheet(page)).toBeVisible();
 }
-const act = (page: Page, re: RegExp) => page.locator("[data-mv2='actions'] [data-mv2='action']", { hasText: re });
-const saveBtn = (page: Page) => act(page, /^Saved?$/);
-const followBtn = (page: Page) => act(page, /^Follow(ing)?$/);
+const connectBtn = (page: Page) => page.locator("[data-mv2='hero-tile'][data-action='connect']");
+// Save stands under More, which stays open while it is switched on and off
+const saveBtn = (page: Page) => page.locator("[data-mv2='la-dialog'] [data-action='save']");
+const openMore = async (page: Page) => {
+  await page.locator("[data-mv2='hero-tile'][data-action='more']").click();
+  await expect(page.locator("[data-mv2='la-dialog']")).toBeVisible();
+};
 
 const CITIZEN: FakeUser = { id: "77777777-7777-4777-8777-777777777777", email: "citizen@signedin.example", fullName: "Test Citizen" };
 const CITIZEN_PROFILE = { role: "citizen", contributor_status: "not_applied" };
@@ -157,6 +161,7 @@ test.describe("Save, signed in", () => {
     await openMapSignedIn(page);
     const c = seed.contributors[0];
     await pick(page, c.id, c.physical_longitude, c.physical_latitude);
+    await openMore(page);
     await expect(saveBtn(page)).toHaveText("Save");
     await saveBtn(page).click();
     await expect(saveBtn(page)).toHaveText("Saved");
@@ -168,6 +173,7 @@ test.describe("Save, signed in", () => {
     await page.waitForFunction(() => document.querySelectorAll(".maplibregl-marker").length >= 5);
     expect(db.log).toContain(`GET saved_items user=${CITIZEN.id}`);
     await pick(page, c.id, c.physical_longitude, c.physical_latitude);
+    await openMore(page);
     await expect(saveBtn(page)).toHaveText("Saved");
 
     await saveBtn(page).click();
@@ -182,6 +188,7 @@ test.describe("Save, signed in", () => {
     await openMapSignedIn(page);
     const p = seed.places[0];
     await pick(page, p.id, p.longitude, p.latitude);
+    await openMore(page);
     await saveBtn(page).click();
     await expect(saveBtn(page)).toHaveText("Saved");
     await expect.poll(() => db.saved).toEqual([{ user_id: CITIZEN.id, place_id: p.id }]);
@@ -194,6 +201,7 @@ test.describe("Save, signed in", () => {
     await openMapSignedIn(page);
     const c = seed.contributors[0];
     await pick(page, c.id, c.physical_longitude, c.physical_latitude);
+    await openMore(page);
     await saveBtn(page).click();
     await expect(page.getByText("You can save up to 500 listings. Remove one to save another.")).toBeVisible();
     await expect(saveBtn(page)).toHaveText("Save");
@@ -207,6 +215,7 @@ test.describe("Save, signed in", () => {
     await openMapSignedIn(page);
     const c = seed.contributors[0];
     await pick(page, c.id, c.physical_longitude, c.physical_latitude);
+    await openMore(page);
     await saveBtn(page).click();
     await expect(page.getByText("Could not save — please try again.")).toBeVisible();
     await expect(saveBtn(page)).toHaveText("Save");
@@ -232,7 +241,7 @@ test.describe("Save, signed in", () => {
     await expect.poll(() => db.saved.filter((r) => r.user_id === CITIZEN.id)).toEqual([{ user_id: CITIZEN.id, contributor_id: seed.contributors[0].id }]);
   });
 
-  test("your OWN listing has no Follow and no Save; another Contributor's has both", async ({ page }) => {
+  test("your OWN listing has no Connect and no Save; another Contributor's has both", async ({ page }) => {
     const db = newDb();
     const seed = seed0();
     const me = seed.contributors[0];
@@ -240,12 +249,15 @@ test.describe("Save, signed in", () => {
     await openMapSignedIn(page);
     await pick(page, me.id, me.physical_longitude, me.physical_latitude);
     await expect(sheet(page)).toContainText(me.full_name);
-    await expect(followBtn(page)).toHaveCount(0);
+    await expect(connectBtn(page)).toHaveCount(0);
+    await openMore(page);
     await expect(saveBtn(page)).toHaveCount(0);
+    await page.keyboard.press("Escape");
     const other = seed.contributors[1];
     await pick(page, other.id, other.physical_longitude, other.physical_latitude);
     await expect(sheet(page)).toContainText(other.full_name);
-    await expect(followBtn(page)).toHaveCount(1);
+    await expect(connectBtn(page)).toHaveCount(1);
+    await openMore(page);
     await expect(saveBtn(page)).toHaveCount(1);
   });
 });

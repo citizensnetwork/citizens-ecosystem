@@ -244,27 +244,19 @@ test.describe("Device Back button", () => {
 });
 
 test.describe("One card, both surfaces", () => {
-  test("a map pin's preview and the Kingdom Exploration card are the same component with the same socials", async ({ page }) => {
+  test("a map pin's pull-up leads to the event's own page, which lists its socials", async ({ page }) => {
     await mockNetwork(page);
     await page.goto("/");
     await expect(page.locator('[data-screen="discover"]')).toBeVisible({ timeout: 15_000 });
 
-    // Open the pin preview. The Map v2 sheet renders window.EntityCard at layout='sheet' —
-    // the SAME component the list renders at layout='grid'.
+    // Open the pin's pull-up.
     await openListing(page, (await page.locator('.maplibregl-marker:has([data-cc-pin="event"])').first().getAttribute("data-cc-id"))!);
-    const panel = page.locator('[data-entity-card="event"]');
+    const panel = page.locator("[data-mv2='sheet'][data-listing^='event:']");
     await expect(panel).toBeVisible({ timeout: 15_000 });
-
-    // Raised profile: circular handles live in handle-row under the category (not inside the lead card body).
-    const handles = page.locator("[data-mv2='handle-row']");
-    await expect(handles.getByRole("link", { name: "Instagram" })).toHaveAttribute(
-      "href", "https://instagram.com/hatfieldsunday",
-    );
-    await expect(handles.getByRole("link", { name: "YouTube" })).toBeVisible();
     await expect(page.locator("[data-mv2='view-full']")).toBeVisible();
     await expect(page.locator("[data-map-sheet-header]")).toContainText("Hatfield Sunday Celebration");
 
-    // View Full Profile opens the event's own page (the same one a card opens).
+    // "See full page" opens the event's own page (the same one a card opens).
     await page.locator("[data-mv2='view-full']").click();
     await expect(page.locator('[data-screen="event"]')).toBeVisible({ timeout: 10_000 });
     // The full profile lists every handle, with its brand mark. The chip shows
@@ -298,7 +290,7 @@ test.describe("Every pin opens the same small card", () => {
     await expect(page.locator('[data-screen="place"]')).toHaveCount(0);
 
     await expect(page.locator("[data-map-sheet-header]")).toContainText("Brooklyn Anchor Campus");
-    await expect(sheet).toContainText("by Anchor Community Church");
+    await expect(sheet.getByRole("button", { name: "Open Anchor Community Church" })).toBeVisible();
     await expect(page.locator("[data-mv2='view-full']")).toBeVisible();
 
     await page.locator("[data-mv2='view-full']").click();

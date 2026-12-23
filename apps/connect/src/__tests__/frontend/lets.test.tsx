@@ -240,7 +240,7 @@ describe("the page", () => {
     expect(shell).toContain("case 'lets'");
     expect(shell).toContain("case 'community'");
     const profiles = read("src/frontend/app/listing-pages.jsx");
-    expect(profiles).toContain("targetType: 'event'");
+    expect(profiles).toContain("targetType: type, targetId: item.id");
     expect(profiles).not.toContain("letsStarter");
   });
 });

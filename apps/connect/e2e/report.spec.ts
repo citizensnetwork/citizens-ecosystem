@@ -147,7 +147,7 @@ test.describe("Report an event, a profile and a Moment", () => {
     await page.evaluate(([lo, la]) => (window as unknown as { __ccMap: { jumpTo: (o: object, d: object) => void } }).__ccMap.jumpTo({ center: [lo, la], zoom: 15.5 }, { originalEvent: {} }), [c.physical_longitude, c.physical_latitude]);
     await openListing(page, c.id);
     await expect(page.locator("[data-mv2='sheet']")).toBeVisible();
-    await page.getByRole("tab", { name: "Today" }).click();
+    // the Contributor's notes for today stand in the pull-up itself: no tab to open first
     await page.locator("[data-moment]").getByRole("button", { name: "More options" }).click();
     await page.getByRole("menuitem", { name: "Report" }).click();
     await expect(page.getByRole("heading", { name: "Report this moment" })).toBeVisible();

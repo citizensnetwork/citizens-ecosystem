@@ -388,14 +388,12 @@ describe("where the button is wired", () => {
 
   it("places the button on the sheet, the event, the place, the profile, a moment and a message", () => {
     const sheet = read("src/frontend/app/map-v2-sheet.jsx");
-    expect(sheet.indexOf("qrAction")).toBeLessThan(sheet.indexOf("reportAction"));
-    expect(sheet.indexOf("reportAction,")).toBeLessThan(sheet.indexOf("data-mv2': 'view-full'"));
     expect(sheet).toContain("variant: 'sheet'");
     expect(sheet).toContain("variant: 'moment'");
     expect(sheet).toContain("targetType: 'moment'");
-    const listings = read("src/frontend/app/listing-pages.jsx");
-    expect(listings).toContain("targetType: 'event'");
-    expect(listings).toContain("targetType: 'place'");
+    const pull = read("src/frontend/app/pull-up.jsx");
+    expect(pull).toContain("variant: 'sheet', targetType: contributor ? 'user' : type");
+    expect(read("src/frontend/app/listing-pages.jsx")).toContain("h(window.CCReport.Action, { targetType: type, targetId: item.id, ownerId: item.organizerId })");
     const profiles = read("src/frontend/app/profiles.jsx");
     expect(profiles).toContain("targetType: 'user'");
     const messages = read("src/frontend/app/messages.jsx");

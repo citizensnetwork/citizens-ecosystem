@@ -105,6 +105,6 @@ test.describe("P1-12 the map look follows the phone", () => {
     await expect(sheet.locator("[data-mv2='name']")).toHaveCSS("color", "rgb(247, 244, 238)");
     await expect(pin.locator("[data-mv2='logo-wrap']")).toHaveCSS("background-color", "rgb(255, 255, 255)");
     // the gold action keeps its near-black label
-    await expect(sheet.locator("[data-mv2='action'][data-primary]").first()).toHaveCSS("color", "rgb(10, 9, 8)");
+    await expect(sheet.locator("[data-mv2='hero-tile'][data-primary]")).toHaveCSS("color", "rgb(10, 9, 8)");
   });
 });

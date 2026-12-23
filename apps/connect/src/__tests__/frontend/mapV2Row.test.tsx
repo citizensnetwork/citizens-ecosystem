@@ -373,9 +373,11 @@ describe("the stylesheet and the wiring", () => {
 
   it("gives the row its own touch rule: the sheet's value plus pan-x, in every state", () => {
     expect(css).toMatch(/\[data-mv2='scroller'\] \[data-mv2='hrow'\] \[data-layout='row'\] \*\s*\{\s*touch-action: var\(--mv2-ta-row, pan-x\);/);
-    const sheetTa = decls(css, "--mv2-ta");
-    const rowTa = decls(css, "--mv2-ta-row");
-    expect(sheetTa.length).toBeGreaterThanOrEqual(4);
+    // the pull-up takes both from the panel it scrolls in (mapV2Explore.test.tsx)
+    const own = (v: string) => !v.startsWith("var(");
+    const sheetTa = decls(css, "--mv2-ta").filter(own);
+    const rowTa = decls(css, "--mv2-ta-row").filter(own);
+    expect(sheetTa.length).toBeGreaterThanOrEqual(3);
     expect(rowTa).toEqual(sheetTa.map((v) => "pan-x " + v));
   });
 

@@ -52,6 +52,7 @@ test.describe("Event pages show the place, purpose and what to bring", () => {
     await page.goto(`/p/${PLACE_ID}`);
     const screen = page.locator('[data-screen="place"]');
     await expect(screen).toBeVisible({ timeout: 15_000 });
+    await screen.getByRole("tab", { name: "What’s on" }).click();
     await expect(screen.locator("[data-section='events-here']")).toContainText("Hatfield Sunday Celebration");
   });
 

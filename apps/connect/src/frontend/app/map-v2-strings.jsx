@@ -80,6 +80,18 @@
       eventsSort: { label: 'Which events to show', upcoming: 'Upcoming', recent: 'Recent', noneUpcoming: 'Nothing is coming up.', noneRecent: 'No recent events.' },
       // shown only at 1,000 or more, abbreviated (MapV2.countBucket: 1.1k, 12k, 1.2M); never a low number
       followers: (bucket) => bucket + ' followers',
+      // The map's pull-up (pull-up.jsx) and the four buttons it shares with the full pages (listing-actions.jsx), 2026-12-23
+      pull: {
+        actions: 'What you can do',
+        more: 'More',
+        fullPage: 'See full page',
+        photos: (n) => (n === 1 ? '1 photo' : n + ' photos'),
+        events: { contributor: 'Coming up', place: 'What\u2019s on here', event: 'More from them' },
+        nextUp: (title) => title + ' is next',
+        morePlaces: (n) => (n === 1 ? 'and 1 more place' : 'and ' + n + ' more places'),
+        open: 'Show more',
+        rest: 'Show less',
+      },
       // The full profile page, the one page every "View Full Profile" opens.
       cp: {
         back: 'Back',
@@ -243,6 +255,10 @@
         gallery: 'Gallery',
         galleryLabel: 'Photos',
         upcomingDates: 'More dates',
+        // the switch on a place's and an event's page
+        parts: { label: 'Parts of this page', visit: 'Visit', on: 'What\u2019s on', socials: 'Socials', details: 'Details', people: 'Who\u2019s going', photos: 'Photos' },
+        hostedBy: 'Hosted by',
+        host: 'Host',
         notFoundPlace: 'Place not found',
         notFoundEvent: 'Event not found',
         signInToReact: 'Sign in to react.',

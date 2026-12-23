@@ -46,7 +46,7 @@ test.describe("Contact on a place", () => {
     const screen = page.locator('[data-screen="place"]');
     await expect(screen).toBeVisible({ timeout: 15_000 });
     await screen.getByRole("button", { name: "Contact" }).click();
-    const list = screen.locator("[data-lp='contact-list']");
+    const list = page.locator("[data-mv2='la-dialog']");
     await expect(list.getByRole("link", { name: "Call" })).toHaveAttribute("href", "tel:+27125550100");
     await expect(list.getByRole("link", { name: "Email" })).toHaveAttribute("href", "mailto:hello@example.org");
     const wa = list.getByRole("link", { name: "WhatsApp" });
@@ -63,7 +63,7 @@ test.describe("Contact on a place", () => {
     const screen = page.locator('[data-screen="place"]');
     await expect(screen).toBeVisible({ timeout: 15_000 });
     await expect(screen.getByRole("link", { name: "Contact" })).toHaveAttribute("href", "tel:+27125550100");
-    await expect(screen.locator("[data-lp='contact-list']")).toHaveCount(0);
+    await expect(page.locator("[data-mv2='la-dialog']")).toHaveCount(0);
   });
 });
 
@@ -153,13 +153,14 @@ test.describe("Connect on an event", () => {
     ).toBe(true);
   });
 
-  test("Add to calendar on the event page is one tap", async ({ page }) => {
+  test("Add to calendar stands under More on the event page", async ({ page }) => {
     await open(page, place({}));
     await page.goto(`/e/${EVENT_ID}`);
     const screen = page.locator('[data-screen="event"]');
     await expect(screen).toBeVisible({ timeout: 15_000 });
+    await screen.getByRole("button", { name: "More", exact: true }).click();
     const download = page.waitForEvent("download");
-    await screen.getByRole("button", { name: "Add to calendar" }).click();
+    await page.locator("[data-mv2='la-dialog']").getByRole("button", { name: "Add to calendar" }).click();
     expect((await download).suggestedFilename()).toMatch(/\.ics$/);
   });
 });

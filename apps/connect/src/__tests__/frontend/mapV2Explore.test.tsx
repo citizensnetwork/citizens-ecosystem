@@ -920,14 +920,14 @@ describe("the stylesheet and the wiring", () => {
   it("registers both modules after the sheet and before the home screen, in the page and in the build", () => {
     const html = read("src/frontend/index.html");
     const build = read("scripts/build-frontend.js");
-    for (const [f, v] of [["map-v2-explore.jsx", "20261224a"], ["map-v2-nav.jsx", "20261026c"]]) {
+    for (const [f, v] of [["map-v2-explore.jsx", "20261224b"], ["map-v2-nav.jsx", "20261026c"]]) {
       expect(html).toContain(`src="app/${f}?v=${v}"`);
       expect(html.indexOf("app/map-v2-sheet.jsx")).toBeLessThan(html.indexOf("app/" + f));
       expect(html.indexOf("app/" + f)).toBeLessThan(html.indexOf("app/home.jsx"));
       expect(build.indexOf("'map-v2-sheet.jsx'")).toBeLessThan(build.indexOf(`'${f}'`));
       expect(build.indexOf(`'${f}'`)).toBeLessThan(build.indexOf("'home.jsx'"));
     }
-    expect(read("src/frontend/app/map-v2-lib.jsx")).toContain("/assets/map-v2.css?v=20261224a");
+    expect(read("src/frontend/app/map-v2-lib.jsx")).toContain("/assets/map-v2.css?v=20261224b");
     const sheetCss = read("src/frontend/assets/map-v2.css");
     expect(sheetCss).toMatch(/\[data-mv2='explore'\] \{[\s\S]*?touch-action: none;/);
     // Where-to category tiles swipe sideways in focus and in the open preview (founder, 2026-11-23)
@@ -939,17 +939,20 @@ describe("the stylesheet and the wiring", () => {
     );
     // raised: body scrolls; every child restates pan-y (overflow ends the chain)
     expect(sheetCss).toMatch(
-      /\[data-mv2='pinpeek'\]\[data-raised\] \[data-mv2='pinpeek-body'\] \{[\s\S]*?overflow-y: auto;[\s\S]*?touch-action: pan-y;/,
+      /\[data-mv2='pinpeek'\]\[data-raised\] \[data-mv2='pinpeek-body'\] \{[\s\S]*?overflow-y: auto;[\s\S]*?touch-action: var\(--pp-ta\);/,
     );
     expect(sheetCss).toMatch(
-      /\[data-mv2='pinpeek'\]\[data-raised\] \[data-mv2='pinpeek-body'\] \*[\s\S]*?touch-action: pan-y;/,
+      /\[data-mv2='pinpeek'\]\[data-raised\] \[data-mv2='pinpeek-body'\] \*[\s\S]*?touch-action: var\(--pp-ta\);/,
     );
+    // open, the panel's own values: the body pans down, rows both ways. At rest a vertical swipe belongs to the panel.
+    expect(sheetCss).toMatch(/\[data-mv2='pinpeek'\]\[data-raised\] \{[^}]*--pp-ta: pan-y;\s*--pp-ta-row: pan-x pan-y;/);
+    expect(sheetCss).toMatch(/\[data-mv2='pinpeek'\]\[data-raised\]\[data-rest\] \{[^}]*--pp-ta: pan-x;\s*--pp-ta-row: pan-x;[^}]*var\(--pp-rest\)/);
     // rows use pan-x pan-y (same as a full sheet): pan-x alone ∩ body's pan-y = none and kills vertical swipe
     expect(sheetCss).toMatch(
-      /\[data-mv2='sheet'\]\[data-inline\] \[data-mv2='scroller'\],\s*\[data-mv2='sheet'\]\[data-inline\] \[data-mv2='scroller'\]\[data-top\] \{[\s\S]*?--mv2-ta-row: pan-x pan-y;/,
+      /\[data-mv2='sheet'\]\[data-inline\] \[data-mv2='scroller'\],\s*\[data-mv2='sheet'\]\[data-inline\] \[data-mv2='scroller'\]\[data-top\] \{[\s\S]*?--mv2-ta-row: var\(--pp-ta-row\);/,
     );
     expect(sheetCss).toMatch(
-      /\[data-mv2='pinpeek'\]\[data-raised\] \[data-mv2='pinpeek-body'\] \[data-mv2='xrow'\][\s\S]*?touch-action: pan-x pan-y;/,
+      /\[data-mv2='pinpeek'\]\[data-raised\] \[data-mv2='pinpeek-body'\] \[data-mv2='xrow'\][\s\S]*?touch-action: var\(--pp-ta-row\);/,
     );
     const home = read("src/frontend/app/home.jsx");
     expect(home).toContain("X.tileMatches(tile, m)");
@@ -1304,7 +1307,8 @@ describe("the map home's levels (founder, 2026-11-18): the pin carousel and the 
     expect(home).toContain("useBackGuard(!!peek, closePeek)");
     expect(home).toContain("useBackGuard(!!(peek && peek.raised), lowerPeek)");
     expect(home).toContain("React.createElement(X.PinCarousel");
-    expect(home).toContain("inline: true");
+    expect(home).toContain("React.createElement(window.ListingPullUp.PullUp, {");
+    expect(home).toContain("useBackGuard(!!(peek && peek.from), lowerPeek)");
     expect(home).toContain("'aria-label': XS.chipsLabel");
     expect(home).toContain("centreOnScreen");
     expect(home).not.toContain("zoomCloser");

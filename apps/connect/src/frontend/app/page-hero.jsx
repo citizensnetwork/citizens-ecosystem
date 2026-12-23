@@ -7,7 +7,11 @@
 //
 //    PageHero.Backdrop   the picture that fills the top of the page and fades into it. Give several layers and name the active
 //                        one to change atmosphere with a soft cross-fade
-//    PageHero.Hero       back button, logo with its ring, name and tick, meta line, numbers, live line, chips, words, actions
+//    PageHero.Hero       back button, plate with its ring, name and tick, meta line, numbers, live line, chips, words, actions.
+//                        Two sizes: the page (the default) and `size: 'pull'`, the condensed one of the map's pull-up
+//                        (pull-up.jsx): a smaller plate beside the name, then the buttons
+//    PageHero.Plate      the square beside or above the name: a Contributor's logo, a place's category icon in its category's
+//                        colour, or an event's date
 //    PageHero.Switch     the pill switch under it (a real tab list: arrow keys, Home and End)
 //    PageHero.Button     one of the hero's round-ended buttons: primary (gold), plain, or round (icon only)
 //
@@ -42,39 +46,75 @@
     return href ? h('a', Object.assign({ href }, own), ...inside) : h('button', Object.assign({ type: 'button' }, own), ...inside);
   }
 
+  /** logo: { src, name, fit, size } | plate: { icon } | { day, month }. The colour of an icon or a date is --cat-c, from data-cat around it. */
+  function Plate({ logo, plate, ring, live }) {
+    const face = plate && plate.icon ? h('span', { 'data-mv2': 'cp-plate', 'data-kind': 'icon' }, Glyph({ name: plate.icon, size: 36 }))
+      : plate && plate.day ? h('span', { 'data-mv2': 'cp-plate', 'data-kind': 'day' }, h('b', null, plate.day), h('span', null, plate.month))
+      : h(window.MapV2Switch.Ring, { on: ring === true },
+        h(window.UI.Avatar, { src: logo.src, name: logo.name, size: logo.size || 88, rounded: 'xl', fit: logo.fit }));
+    return h('div', { 'data-mv2': 'cp-logo', 'data-live': live ? '' : undefined, 'aria-hidden': plate ? 'true' : undefined }, face,
+      live && live.icon ? h('span', { 'data-mv2': 'cp-logo-live', 'aria-hidden': 'true' }, Glyph({ name: live.icon, size: 18 })) : null);
+  }
+
+  /** Who runs it: their small picture and name. With no onClick (nobody in the directory) it is plain text. */
+  function By({ word, name, src, fit, label, onClick, owner }) {
+    const inside = [h(window.UI.Avatar, { key: 'a', src: src || '', name, size: 24, rounded: 'full', fit }), h('span', { key: 'n' }, word + ' ', h('b', null, name))];
+    return onClick
+      ? h('button', { type: 'button', 'data-mv2': 'cp-by', 'data-link': '', 'data-owner': owner, 'aria-label': label, onClick }, inside)
+      : h('p', { 'data-mv2': 'cp-by' }, inside);
+  }
+
   /**
+   * size      'pull' for the map's pull-up; left out for a page
    * back      { label, onClick } or null
    * logo      { src, name, fit }
+   * plate     { icon } or { day, month } instead of a logo
+   * by        { word, name, src, fit, label, onClick, owner } or null: who runs it
+   * onTitle   (pull-up) a tap on the name; titleRef: the heading, for focus
    * ring      true: the gold ring of a live Moment
    * live      { text, icon } or null: a green ring round the logo broken by the icon, and the text as the live line
    * title, verified ({ label, why } or null), note (a line under the name)
-   * meta      [{ id, text }]           kind, category, area
+   * meta      [{ id, text, part }]     kind, category, area
    * facts     [{ id, text, part }]     the numbers
    * chips     [{ id, icon, label, part }]
    * words     the description
    * actions   what to draw in the button row (PageHero.Button, or a caller's own)
+   * tiles     the four equal buttons (ListingActions.Tiles) instead of a button row
    */
   function Hero(props) {
-    const { back, logo, ring, live, title, verified, note, words } = props;
+    const { back, logo, plate, by, ring, live, title, verified, note, words } = props;
     const meta = (props.meta || []).filter((m) => m && m.text);
     const facts = (props.facts || []).filter((f) => f && f.text);
     const chips = (props.chips || []).filter(Boolean);
     const actions = (props.actions || []).filter(Boolean);
+    const line = h('p', { 'data-mv2': 'cp-meta' }, meta.map((m) => h('span', { key: m.id, 'data-mv2': m.part || 'cp-' + m.id }, m.text)));
+    const now = live && live.text ? h('p', { 'data-mv2': 'live-line' }, h('i', { 'aria-hidden': 'true' }), live.text) : null;
+    const tick = verified ? h(Verified, verified) : null;
+    const who = by && by.name ? h(By, by) : null;
+    if (props.size === 'pull') {
+      return h('div', { 'data-mv2': 'cp-pull' },
+        h('div', { 'data-mv2': 'cp-pull-line' },
+          h(Plate, { logo, plate, ring, live }),
+          h('div', { 'data-mv2': 'cp-pull-text' },
+            h('div', { 'data-mv2': 'cp-title' },
+              h('h2', { 'data-mv2': 'name', tabIndex: -1, ref: props.titleRef },
+                h('button', { type: 'button', 'data-mv2': 'name-link', onClick: props.onTitle }, title)), tick),
+            line, now, who)),
+        props.tiles || null);
+    }
     return h(React.Fragment, null,
       back ? h('button', { type: 'button', 'data-mv2': 'cp-back', 'aria-label': back.label, onClick: back.onClick }, Glyph({ name: 'ArrowLeft', size: 18 })) : null,
       h('header', { 'data-mv2': 'cp-hero' },
-        h('div', { 'data-mv2': 'cp-logo', 'data-live': live ? '' : undefined },
-          h(window.MapV2Switch.Ring, { on: ring === true },
-            h(window.UI.Avatar, { src: logo.src, name: logo.name, size: 88, rounded: 'xl', fit: logo.fit })),
-          live && live.icon ? h('span', { 'data-mv2': 'cp-logo-live', 'aria-hidden': 'true' }, Glyph({ name: live.icon, size: 18 })) : null)),
+        h(Plate, { logo, plate, ring, live })),
       h('div', { 'data-mv2': 'cp-head' },
-        h('div', { 'data-mv2': 'cp-title' }, h('h1', null, title), verified ? h(Verified, verified) : null),
+        h('div', { 'data-mv2': 'cp-title' }, h('h1', null, title), tick),
         note || null,
-        h('p', { 'data-mv2': 'cp-meta' }, meta.map((m) => h('span', { key: m.id, 'data-mv2': 'cp-' + m.id }, m.text))),
+        line,
         facts.length ? h('p', { 'data-mv2': 'cp-facts' }, facts.map((f) => h('span', { key: f.id, 'data-mv2': f.part }, f.text))) : null,
-        live && live.text ? h('p', { 'data-mv2': 'live-line' }, h('i', { 'aria-hidden': 'true' }), live.text) : null,
+        now, who,
         chips.map((c) => h('span', { key: c.id, 'data-mv2': c.part || 'collab-chip' }, Glyph({ name: c.icon, size: 14, 'aria-hidden': true }), c.label)),
         words ? h('p', { 'data-mv2': 'cp-bio' }, words) : null,
+        props.tiles || null,
         actions.length ? h('div', { 'data-mv2': 'cp-actions' }, ...actions) : null));
   }
 
@@ -102,5 +142,5 @@
       }, t.label, t.count ? h('span', { 'data-mv2': 'cp-tab-count' }, t.count) : null)));
   }
 
-  window.PageHero = { Backdrop, Hero, Switch, Button };
+  window.PageHero = { Backdrop, Hero, Plate, Switch, Button };
 })();

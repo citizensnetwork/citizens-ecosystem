@@ -371,10 +371,10 @@ test.describe("In-app navigation, Back and Forward never leave the prefix", () =
     await page.goto(`${BASE}/`);
     await expect(page.locator('[data-cc-pin="event"]')).toHaveCount(1, { timeout: 15_000 });
     await openListing(page, EVENT_ID);
-    await expect(page.locator('[data-entity-card="event"]')).toBeVisible();
+    await expect(page.locator("[data-mv2='sheet'][data-listing^='event:']")).toBeVisible();
 
     await page.goBack();
-    await expect(page.locator('[data-entity-card="event"]')).toBeHidden();
+    await expect(page.locator("[data-mv2='sheet'][data-listing^='event:']")).toBeHidden();
     await expect.poll(() => screen(page)).toBe("discover");
     expect(underBase(path(page))).toBe(true);
   });
@@ -387,7 +387,8 @@ test.describe("Share links carry the prefix", () => {
     await openDemo(page);
     await page.goto(`${BASE}/e/${EVENT_ID}`);
     await expect(page.locator('[data-screen="event"]')).toBeVisible({ timeout: 15_000 });
-    await page.locator('[data-screen="event"]').getByRole("button", { name: "Share" }).click();
+    await page.locator('[data-screen="event"]').getByRole("button", { name: "More", exact: true }).click();
+    await page.locator("[data-mv2='la-dialog']").getByRole("button", { name: "Share" }).click();
     await expect(page.getByText("Link copied")).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${new URL(baseURL!).origin}${BASE}/e/${EVENT_ID}`);
   });

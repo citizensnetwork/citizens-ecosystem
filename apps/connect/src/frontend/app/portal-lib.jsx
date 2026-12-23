@@ -54,11 +54,14 @@
     const list = g.show.filter((k) => available.indexOf(k) !== -1);
     return g.most ? list.slice(0, g.most) : list;
   }
-  /** The same keys with the picked ones first and the rest after them: nothing is lost. */
-  function lead(display, surface, part, available) {
-    if (!group(display, surface, part)) return available;
-    const first = pick(display, surface, part, available);
-    return first.concat(available.filter((k) => first.indexOf(k) === -1));
+  /**
+   * The buttons of a listing: `first` stand beside Connect, `rest` wait under More. The Contributor's choice decides, up to the
+   * database's limit; with no answer to go by (the read failed, or nobody runs the listing) the first UNSET_MOST there are.
+   */
+  const UNSET_MOST = 2;
+  function buttons(display, surface, available) {
+    const first = group(display, surface, 'button') ? pick(display, surface, 'button', available) : available.slice(0, UNSET_MOST);
+    return { first, rest: available.filter((k) => first.indexOf(k) === -1) };
   }
   /** The connected accounts to draw on a surface: { platform: account } with only the picked platforms. */
   function shownSocials(social, display, surface) {
@@ -245,7 +248,7 @@
   const sinceDay = (period, now) => new Date(now - period * 86400000).toISOString().slice(0, 10);
 
   window.CCPortal = {
-    SECTIONS, DESTINATIONS, resolve, shows, showsButton, pick, lead, shownSocials, toggled, displayGroups, displayOf,
+    SECTIONS, DESTINATIONS, resolve, shows, showsButton, pick, buttons, shownSocials, toggled, displayGroups, displayOf,
     eventState, splitEvents, monthKey, shiftMonth, monthCells, eventsInMonth, backdrops,
     PERIODS, SPLITS, rowsFor, socialRows, bars, readTaps, sinceDay,
   };

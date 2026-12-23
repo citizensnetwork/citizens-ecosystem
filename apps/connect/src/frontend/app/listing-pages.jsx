@@ -1,16 +1,15 @@
 // ════════════════════════════════════════════════════════════════════
 //  Citizens Connect — the full Place page and the full Event page
 //  ------------------------------------------------------------------
-//  What "View Full Profile" opens for a Place or an Event (founder spec, 2026-12-17). Both pages share one anatomy: a cover with the
-//  poster's picture on it (a link back to the poster's own profile) and the title; the description; the facts; the hero buttons;
-//  then the sections that have something in them. A section with nothing behind it is not drawn at all.
+//  What "See full page" opens for a place or an event. Both wear the Contributor page's own top (PageHero: the photo fading into the
+//  page, the plate, the name, who runs it, the four buttons of listing-actions.jsx) and a switch under it (founder, 2026-12-23), so
+//  the page is short to read and each part has a picture of its own behind it. A part, or a tab, with nothing in it is not drawn.
 //
-//    Place   circular social buttons and a Visit website button under the cover, description, address and open hours with
-//            Volunteer, the hero buttons (Connect, Directions, Contact, Message, Share, Save), the owner's connected social
-//            accounts (collapsible), their posts and updates, what visitors shared here once the owner approved it
-//            (place-posts.jsx, migration 223), the events here (current and past), the photos, Report.
-//    Event   description, when and where, the hero buttons (Connect, Consider, Share, Visit website, Directions, Volunteer,
-//            Message), the broadcast with its reactions, who is considering and attending, the hosts, the photos, more dates, Report.
+//    Place   Visit: words, round social links, address and open hours, serving, About, photos. What's on: events here, coming and
+//            past. Socials: the owner's connected accounts, their posts, and what visitors shared once the owner approved it
+//            (place-posts.jsx, migration 223)
+//    Event   Details: words, when, where and what for, what to bring, the latest update with its reactions, who hosts, more dates.
+//            Who's going: the counts, friends who are considering, people attending. Photos
 //
 //  WHERE IT SHOWS. On a phone (and on any narrow window) the Event is a screen of its own with a way back. On a wide window it is a
 //  block pop-up over the blurred map (the same stage and cheap snapshot blur Explore and Me use: shell.jsx MapStage over='event').
@@ -34,26 +33,6 @@
   const EVENTS_CAP = 24;
 
   // ── pure helpers ──────────────────────────────────────────────────
-
-  /** An address that is safe to open in a new tab: https only; '' for anything else (a bare host gets https://). */
-  function webHref(u) {
-    const t = String(u == null ? '' : u).trim();
-    if (!t) return '';
-    const withScheme = /^https?:\/\//i.test(t) ? t : (/^[a-z][a-z0-9+.-]*:/i.test(t) ? '' : 'https://' + t);
-    return window.ContributorProfile ? window.ContributorProfile.httpsUrl(withScheme.replace(/^http:\/\//i, 'https://')) : '';
-  }
-
-  /** A phone number as a tel: link (digits, plus and spaces only), '' when it is not one. */
-  function telHref(p) {
-    const t = String(p == null ? '' : p).replace(/[\s().-]/g, '');
-    return /^\+?\d{5,15}$/.test(t) ? 'tel:' + t : '';
-  }
-
-  /** An e-mail address as a mailto: link, '' when it is not one. */
-  function mailHref(e) {
-    const t = String(e == null ? '' : e).trim();
-    return /^[^\s@<>"',;?&=]+@[^\s@<>"',;?&=]+\.[^\s@<>"',;?&=]+$/.test(t) ? 'mailto:' + encodeURI(t) : '';
-  }
 
   /**
    * A Place's events split into those still to come (or on now) and those done, from its associated event ids, each list in date
@@ -104,17 +83,6 @@
 
   // ── pieces ────────────────────────────────────────────────────────
 
-  function Btn({ icon, label, primary, on, toggle, href, external, onClick, expanded }) {
-    const Icon = window.Icon;
-    const kids = [h(Icon, { key: 'i', name: icon, size: 16, fill: on ? 'currentColor' : 'none', 'aria-hidden': true }), h('span', { key: 't' }, label)];
-    const common = {
-      'data-lp': 'btn', 'data-primary': primary ? '' : undefined, 'data-on': on ? '' : undefined,
-      'aria-expanded': expanded === undefined ? undefined : String(expanded),
-    };
-    if (href) return h('a', Object.assign({ href, target: external ? '_blank' : undefined, rel: external ? 'noopener noreferrer' : undefined }, common), kids);
-    return h('button', Object.assign({ type: 'button', onClick, 'aria-pressed': toggle ? (on ? 'true' : 'false') : undefined }, common), kids);
-  }
-
   function Block({ id, title, children, label }) {
     return h('section', { 'data-lp': 'section', 'data-section': id, 'aria-label': title || label },
       title ? h('h2', { 'data-lp': 'h' }, title) : null, children);
@@ -137,39 +105,6 @@
         key: l.key, role: 'listitem', href: l.href, target: '_blank', rel: 'noopener noreferrer', 'data-lp': 'circle', 'data-platform': l.key,
         'aria-label': l.label, title: l.label,
       }, h(Icon, { name: l.icon, size: 18 }))));
-  }
-
-  /** The cover with the poster's picture (a link to their profile) and the title over it. `onBack` draws the arrow, `onClose` the X. */
-  function Hero({ cover, cat, kind, title, org, orgName, go, onBack, onClose, chips }) {
-    const Icon = window.Icon;
-    const { Avatar, SmartImage, logoFit } = window.UI;
-    const Str = L();
-    const face = org
-      ? h('button', { type: 'button', 'data-lp': 'face', 'data-link': '', 'aria-label': Str.openOwner(org.name), onClick: () => go('profile', { id: org.id }) },
-        h(Avatar, { src: org.profilePhoto, name: org.name, size: 56, rounded: 'full', fit: logoFit(org.kind) }))
-      : (orgName ? h('span', { 'data-lp': 'face' }, h(Avatar, { src: '', name: orgName, size: 56, rounded: 'full' })) : null);
-    const by = orgName
-      ? (org
-        ? h('button', { type: 'button', 'data-lp': 'by', 'data-link': '', onClick: () => go('profile', { id: org.id }) }, Str.by + ' ' + orgName)
-        : h('span', { 'data-lp': 'by' }, Str.by + ' ' + orgName))
-      : null;
-    return h('header', { 'data-lp': 'hero' },
-      h('div', { 'data-lp': 'cover' },
-        h(SmartImage, { src: cover, cat, label: kind, alt: '', className: 'w-full h-full' }),
-        h('div', { 'data-lp': 'scrim', 'aria-hidden': 'true' })),
-      onBack ? h('button', { type: 'button', 'data-lp': 'back', 'aria-label': Str.back, onClick: onBack }, h(Icon, { name: 'ArrowLeft', size: 18 })) : null,
-      onClose ? h('button', { type: 'button', 'data-lp': 'close', 'aria-label': Str.close, onClick: onClose }, h(Icon, { name: 'X', size: 18 })) : null,
-      h('div', { 'data-lp': 'foot' },
-        face,
-        h('div', { 'data-lp': 'copy' },
-          chips ? h('div', { 'data-lp': 'chips' }, chips) : null,
-          h('h1', { 'data-lp': 'title' }, title),
-          by)));
-  }
-
-  function CatChip({ cat }) {
-    if (!cat) return null;
-    return h('span', { 'data-lp': 'chip' }, h('span', { 'data-lp': 'chip-dot', 'aria-hidden': 'true' }), cat.name);
   }
 
   function Cancelled({ text }) {
@@ -235,12 +170,9 @@
         e, (counts[e] || 0) > 0 ? h('span', null, counts[e]) : null)));
   }
 
+  /** The photos of a page, each opening full screen. */
   function Photos({ images, title }) {
-    const list = (Array.isArray(images) ? images : []).map((u) => window.UI.safeUrl(u)).filter(Boolean);
-    if (!list.length) return null;
-    return h(Block, { id: 'gallery', title },
-      h('div', { 'data-lp': 'photos', role: 'list', 'aria-label': L().galleryLabel },
-        list.map((src, i) => h('div', { key: i, role: 'listitem' }, h('img', { src, alt: '', loading: 'lazy', decoding: 'async' })))));
+    return images.length ? h(Block, { id: 'gallery', title }, h(window.MapV2Gallery.Album, { images })) : null;
   }
 
   function PostCards({ posts, onRead }) {
@@ -265,113 +197,141 @@
 
   // ── the Place ─────────────────────────────────────────────────────
 
-  function PlaceBody({ id, pl, go }) {
-    const app = window.useApp();
-    const { events, places, contributors, newsPosts, followedPlaces, togglePlaceFollow, savedPlaces, toggleSave, startConversationWith } = app;
+  const page = () => window.MapV2Strings.sheet.lp.parts;
+  const reportOf = (type, item) => (window.CCReport
+    ? h('div', { 'data-lp': 'report' }, h(window.CCReport.Action, { targetType: type, targetId: item.id, ownerId: item.organizerId })) : null);
+  /** Who runs a place or an event: the Contributor in the directory, or only a name. */
+  function hostOf(item, contributors) {
+    const org = contributors.find((c) => c.id === item.organizerId) || null;
+    return { org, name: (org && org.name) || item.organizerName || '' };
+  }
+
+  /**
+   * The one page both kinds use: backdrop, hero, switch, panel. `parts`: [{ id, label, body }], already without the empty ones;
+   * `plate`, `live`, `note`: see PageHero.Hero. A page in the pop-up closes (onClose), any other goes back (onBack).
+   */
+  function Shell({ type, id, item, plate, meta, live, chips, actions, parts, photos, onBack, onClose }) {
+    const { go, contributors } = window.useApp();
+    const [at, setAt] = useState('');
     const Str = L();
-    const Strs = window.MapV2Strings.sheet;
-    const [contactOpen, setContactOpen] = useState(false);
-    const [stripOpen, setStripOpen] = useState(true);
-    const [reading, setReading] = useState(null);
-    const org = contributors.find((c) => c.id === pl.organizerId) || null;
-    const orgName = (org && org.name) || pl.organizerName || '';
+    const Hero = window.PageHero;
+    const { org, name } = hostOf(item, contributors);
+    const active = parts.some((p) => p.id === at) ? at : parts[0].id;
+    const cat = window.DATA.getCategory(item.category);
+    // Each part has a picture of its own while there are enough; the cover stands behind the rest.
+    const src = (i) => (photos[i] || photos[0] || {}).url || '';
+    const layers = photos.length > 1 ? parts.map((p, i) => ({ id: p.id, src: src(i), cat })) : [{ src: src(0), cat }];
+    return h('article', { 'data-mv2': 'cp', 'data-lp': 'page', 'data-listing': type + ':' + id, 'data-cat': groupOf(item) || undefined, 'data-atmosphere': active },
+      h(Hero.Backdrop, { layers, active }),
+      onClose ? h('button', { type: 'button', 'data-lp': 'close', 'aria-label': Str.close, onClick: onClose }, h(window.Icon, { name: 'X', size: 18 })) : null,
+      h(Hero.Hero, {
+        back: onBack ? { label: Str.back, onClick: onBack } : null, plate, live, chips, title: item.title || item.name, meta,
+        by: name ? {
+          word: Str.by, name, src: org && org.profilePhoto, fit: org && window.UI.logoFit(org.kind), label: Str.openOwner(name),
+          onClick: org ? () => go('profile', { id: org.id }) : undefined,
+        } : null,
+        tiles: h(window.ListingActions.Tiles, { actions }),
+      }),
+      parts.length > 1 ? h(Hero.Switch, {
+        items: parts.map((p) => ({ id: p.id, label: p.label })), active, onPick: setAt, label: page().label, idPrefix: 'lp', panelId: 'lp-panel', sticky: true,
+      }) : null,
+      h('div', {
+        key: active, 'data-mv2': 'cp-panel', 'data-lp': 'body', 'data-tab': active, id: 'lp-panel',
+        role: parts.length > 1 ? 'tabpanel' : undefined, 'aria-labelledby': parts.length > 1 ? 'lp-tab-' + active : undefined,
+      }, (parts.find((p) => p.id === active) || parts[0]).body),
+      reportOf(type, item));
+  }
+
+  /** The choice the Contributor behind a place or an event made for its buttons, and their page's own data. */
+  function useHost(type, item) {
+    const { contributors } = window.useApp();
+    const org = item ? hostOf(item, contributors).org : null;
+    const detail = window.ContributorProfile.useDetail(org && org.slug);
+    const actions = window.ListingActions.useActions({ type, item, owner: org, display: detail.data ? detail.data.display : null, waiting: detail.status === 'loading' });
+    return { org, detail: detail.data || {}, actions };
+  }
+
+  function PlaceBody({ id, pl, onBack }) {
+    const app = window.useApp();
+    const { events, places, newsPosts, go } = app;
+    const Str = L();
     const CP = window.ContributorProfile;
-    const detail = CP.useDetail(org && org.slug);
+    const [reading, setReading] = useState(null);
+    const { org, detail, actions } = useHost('place', pl);
     const cat = window.DATA.getCategory(pl.category);
     // A post belongs to its owner, not to one of their places (news_posts has no place_id), so a Place shows its owner's
     // posts only when it is the owner's one place; otherwise they stay on the owner's own page (QA review, 2026-12-22).
     const posts = useMemo(() => (org && ownersOnlyPlace(pl, places)
       ? (newsPosts || []).filter((n) => n && n.contributorId === org.id).sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))).slice(0, 12)
       : []), [newsPosts, org, pl, places]);
-    const stripItems = useMemo(() => CP.socialGalleryFrom(detail.data && detail.data.social), [detail.data]);
+    const accounts = useMemo(() => CP.socialGalleryFrom(detail.social), [detail]);
+    const photos = window.MapV2Gallery.photosOf(pl);
     const here = eventsHere(pl, events, window.DATA.isPastEvent);
-    const dir = window.CCLocation ? window.CCLocation.directionsFor(pl).url : '';
-    const tel = telHref(pl.phone);
-    const mail = mailHref(org && org.contactEmail);
-    const waRaw = pl.socials && pl.socials.whatsapp;
-    const waPlat = waRaw && window.DATA.getSocialPlatform ? window.DATA.getSocialPlatform('whatsapp') : null;
-    const wa = waRaw && waPlat ? CP.httpsUrl(waPlat.urlFor(waRaw)) : '';
-    const CC = window.ContactConnect;
     const demo = isDemo(pl);
-    const choices = CC.contactChoices({ tel, mail, wa, canMessage: !!org && !demo }, Str);
-    const contactMode = CC.contactMode(choices);
-    const messageOwner = () => startConversationWith(org.name, org.profilePhoto, true, org.id);
-    const site = webHref(pl.website);
-    const following = followedPlaces.has(id);
-    const saved = savedPlaces.has(id);
-    const fb = window.UI.followerBucket(pl.followerCount);
+    const closed = pl.status === 'cancelled';
+    const open = pl.openHours && window.MapV2Time ? window.MapV2Time.openState(pl.openHours, Date.now()) : null;
+    const openNow = open && open.status !== 'unknown' ? open : null;
+    const followers = window.UI.followerBucket(pl.followerCount);
     const eventCards = (list) => h('div', { 'data-mv2': 'cp-grid' }, list.map((e) => h(CP.EventTile, { key: e.id, e, go })));
-    const openState = pl.openHours && window.MapV2Time ? window.MapV2Time.openState(pl.openHours, Date.now()) : null;
 
-    return h(React.Fragment, null,
-      pl.status === 'cancelled' ? h(Cancelled, { text: Str.cancelledPlace }) : null,
+    const visit = h(React.Fragment, null,
+      closed ? h(Cancelled, { text: Str.cancelledPlace }) : null,
       demo ? h(DemoNote, { text: Str.demoPlace }) : null,
-      h('div', { 'data-lp': 'under-cover' },
-        h(Circles, { item: pl }),
-        site ? h('a', { 'data-lp': 'visit', href: site, target: '_blank', rel: 'noopener noreferrer' }, h(window.Icon, { name: 'Globe', size: 14, 'aria-hidden': true }), Str.website) : null),
-      fb ? h('p', { 'data-lp': 'meta' }, Str.followersLine(fb)) : null,
       pl.description ? h('p', { 'data-lp': 'desc' }, pl.description) : null,
+      h(Circles, { item: pl }),
       (pl.address || pl.openHours) ? h('div', { 'data-lp': 'facts' },
         pl.address ? h(Fact, { icon: 'MapPin', label: Str.address }, pl.address) : null,
         pl.openHours ? h(Fact, { icon: 'Clock', label: Str.hours },
-          pl.openHours,
-          openState && openState.status !== 'unknown' ? h('span', { 'data-lp': 'open', 'data-open': openState.status }, ' \u00b7 ' + openState.text) : null) : null) : null,
-      pl.volunteeringEnabled ? h('div', { 'data-lp': 'serve' },
+          pl.openHours, openNow ? h('span', { 'data-lp': 'open', 'data-open': openNow.status }, ' \u00b7 ' + openNow.text) : null) : null) : null,
+      pl.volunteeringEnabled && !closed ? h('div', { 'data-lp': 'serve' },
         h('p', null, Str.servePlace),
-        h(Btn, { icon: 'HandHeart', label: Str.volunteer, onClick: () => app.applyToVolunteer('place', id, org && org.slug) })) : null,
-      h('div', { 'data-lp': 'actions' },
-        h(Btn, { icon: 'Heart', label: following ? Str.connected : Str.connect, primary: true, toggle: true, on: following, onClick: () => togglePlaceFollow(id, pl.name) }),
-        dir ? h(Btn, { icon: 'Navigation', label: Str.directions, href: dir, external: true }) : null,
-        contactMode === 'direct' ? h(Btn, { icon: choices[0].icon, label: Str.contact, href: choices[0].href, external: choices[0].external }) : null,
-        contactMode === 'list' ? h(Btn, { icon: 'Phone', label: Str.contact, expanded: contactOpen, onClick: () => setContactOpen((v) => !v) }) : null,
-        org && !demo ? h(Btn, { icon: 'MessageCircle', label: Str.message, onClick: messageOwner }) : null,
-        h(Btn, { icon: 'Share2', label: Str.share, onClick: () => app.shareLink({ page: 'place', params: { id } }) }),
-        h(Btn, { icon: 'Bookmark', label: saved ? Strs.saved : Strs.save, toggle: true, on: saved, onClick: () => toggleSave('place', id, pl.name) })),
-      contactOpen && contactMode === 'list' ? h('ul', { 'data-lp': 'contact-list', role: 'list', 'aria-label': Str.contactLabel },
-        choices.map((c) => h('li', { key: c.key }, c.kind === 'message'
-          ? h(Btn, { icon: c.icon, label: c.label, onClick: messageOwner })
-          : h(Btn, { icon: c.icon, label: c.label, href: c.href, external: c.external })))) : null,
-      stripItems.length ? h('div', { 'data-lp': 'collapsible' },
-        h('button', { type: 'button', 'data-lp': 'collapse', 'aria-expanded': String(stripOpen), 'aria-controls': 'lp-strip', onClick: () => setStripOpen((v) => !v) },
-          h(window.Icon, { name: stripOpen ? 'ChevronUp' : 'ChevronDown', size: 16, 'aria-hidden': true }), stripOpen ? Str.accountsHide : Str.accountsShow),
-        stripOpen ? h('div', { id: 'lp-strip' }, h(CP.SocialStrip, { items: stripItems })) : null) : null,
+        h(window.PageHero.Button, { icon: 'HandHeart', label: Str.volunteer, onClick: () => app.applyToVolunteer('place', id, org && org.slug) })) : null,
       window.AboutSections ? h(window.AboutSections.View, { contributorId: pl.organizerId, placeId: id, Wrap: Block }) : null,
-      posts.length ? h(Block, { id: 'posts', title: Str.posts }, h(PostCards, { posts, onRead: (pid, from) => setReading({ id: pid, from }) })) : null,
-      window.CCPlacePosts ? h(window.CCPlacePosts.Section, { placeId: id, ownerId: pl.organizerId, demo, closed: pl.status === 'cancelled', Wrap: Block }) : null,
+      h(Photos, { images: photos, title: Str.gallery }));
+    const on = here.upcoming.length || here.past.length ? h(React.Fragment, null,
       here.upcoming.length ? h(Block, { id: 'events-here', title: Str.upcoming }, eventCards(here.upcoming)) : null,
-      here.past.length ? h(Block, { id: 'events-past', title: Str.past }, eventCards(here.past)) : null,
-      h(Photos, { images: pl.gallery, title: Str.gallery }),
-      window.CCReport ? h('div', { 'data-lp': 'report' }, h(window.CCReport.Action, { targetType: 'place', targetId: pl.id, ownerId: pl.organizerId })) : null,
-      h(Reader, { reading, posts, name: orgName, onClose: () => setReading(null) }));
+      here.past.length ? h(Block, { id: 'events-past', title: Str.past }, eventCards(here.past)) : null) : null;
+    const visitors = !!window.CCPlacePosts && !closed;   // visitors can share here, so the part is never empty
+    const socials = accounts.length || posts.length || visitors ? h(React.Fragment, null,
+      accounts.length ? h(CP.SocialStrip, { items: accounts }) : null,
+      posts.length ? h(Block, { id: 'posts', title: Str.posts }, h(PostCards, { posts, onRead: (pid, from) => setReading({ id: pid, from }) })) : null,
+      visitors ? h(window.CCPlacePosts.Section, { placeId: id, ownerId: pl.organizerId, demo, closed, Wrap: Block }) : null) : null;
+
+    return h(React.Fragment, null,
+      h(Shell, {
+        type: 'place', id, item: pl, actions, photos, onBack, plate: { icon: (cat && cat.icon) || 'MapPin' },
+        meta: [{ id: 'kind', text: Str.placeLabel }, { id: 'cat', text: cat ? cat.name : '' }, { id: 'fans', part: 'followers', text: followers ? Str.followersLine(followers) : '' }],
+        live: openNow && openNow.status === 'open' ? { text: openNow.text } : null,
+        parts: [{ id: 'visit', label: page().visit, body: visit }, on && { id: 'on', label: page().on, body: on },
+          socials && { id: 'socials', label: page().socials, body: socials }].filter(Boolean),
+      }),
+      h(Reader, { reading, posts, name: org ? org.name : pl.name, onClose: () => setReading(null) }));
   }
 
   // ── the Event ─────────────────────────────────────────────────────
 
   const UpdatesBlock = ({ children }) => h(Block, { id: 'updates', title: window.MapV2Strings.portal.event.updatesPublic }, children);
 
-  function EventBody({ id, ev, go }) {
+  function EventBody({ id, ev, onBack, onClose }) {
     const app = window.useApp();
-    const { contributors, places, connected, considering, toggleConsider, startConversationWith, realUser, myProfileMeta, user, toast } = app;
+    const { contributors, places, startConversationWith, realUser, myProfileMeta, user, toast, go } = app;
     const Str = L();
-    const org = contributors.find((c) => c.id === ev.organizerId) || null;
-    const orgName = (org && org.name) || ev.organizerName || '';
+    const { org, actions } = useHost('event', ev);
+    const cat = window.DATA.getCategory(ev.category);
     const coHosts = (Array.isArray(ev.coHostIds) ? ev.coHostIds : []).map((cid) => contributors.find((c) => c.id === cid)).filter(Boolean);
-    const isC = connected.has(id);
-    const isCo = considering.has(id);
+    const hosts = (org ? [{ c: org, word: Str.host }] : []).concat(coHosts.map((c) => ({ c, word: Str.coHost })));
     const nudgeable = !!realUser && window.CCConvince.eligibleEvent(ev);
     const sharesConsidering = !(myProfileMeta && myProfileMeta.notificationPrefs && myProfileMeta.notificationPrefs.share_considering === false);
-    const connect = window.ContactConnect.useConnect();
     const place = placeOfEvent(ev, places);
-    const dir = window.CCLocation ? window.CCLocation.directionsFor(ev).url : '';
-    const site = webHref(ev.website);
-    const cancelled = ev.status === 'cancelled';
-    const demo = isDemo(ev);
     const when = whenLine(ev);
     const placeText = ev.location || '';
+    const photos = window.MapV2Gallery.photosOf(ev);
+    const real = UUID_RE.test(id);
+    const dates = Array.isArray(ev.upcomingDates) ? ev.upcomingDates : [];
 
-    return h(React.Fragment, null,
-      cancelled ? h(Cancelled, { text: Str.cancelledEvent }) : null,
-      demo ? h(DemoNote, { text: Str.demoEvent }) : null,
+    const details = h(React.Fragment, null,
+      ev.status === 'cancelled' ? h(Cancelled, { text: Str.cancelledEvent }) : null,
+      isDemo(ev) ? h(DemoNote, { text: Str.demoEvent }) : null,
       ev.description ? h('p', { 'data-lp': 'desc' }, ev.description) : null,
       (when || placeText || ev.address || ev.purpose) ? h('div', { 'data-lp': 'facts' },
         when ? h(Fact, { icon: 'Calendar', label: Str.when }, when) : null,
@@ -384,33 +344,34 @@
       Array.isArray(ev.bringItems) && ev.bringItems.length ? h(Block, { id: 'bring', title: Str.bringTitle },
         h('ul', { 'data-lp': 'bring' }, ev.bringItems.map((b, i) => h('li', { key: i }, b))),
         window.CCEngagement && h(window.CCEngagement.Engagement, { type: 'event_bring', id: ev.id || id, ownerId: ev.organizerId })) : null,
-      cancelled ? null : h('div', { 'data-lp': 'actions' },
-        h(Btn, { icon: isC ? 'Check' : 'CalendarCheck', label: isC ? Str.connected : Str.connect, primary: true, toggle: true, on: isC, onClick: () => connect.connect(ev) }),
-        h(Btn, { icon: 'Star', label: isCo ? Str.considering : Str.consider, toggle: true, on: isCo, onClick: () => toggleConsider(id) }),
-        h(Btn, { icon: 'Share2', label: Str.share, onClick: () => app.shareLink({ page: 'event', params: { id } }) }),
-        site ? h(Btn, { icon: 'Globe', label: Str.website, href: site, external: true }) : null,
-        dir ? h(Btn, { icon: 'Navigation', label: Str.directions, href: dir, external: true }) : null,
-        ev.startsAt || ev.date ? h(Btn, { icon: 'CalendarPlus', label: Str.addToCalendar, onClick: () => window.ContactConnect.addToCalendar(ev, toast, app.myProfileMeta && app.myProfileMeta.notificationPrefs) }) : null,
-        ev.volunteeringEnabled ? h(Btn, { icon: 'HandHeart', label: Str.volunteer, onClick: () => app.applyToVolunteer('event', id, org && org.slug) }) : null,
-        (org || ev.organizerId) && !demo ? h(Btn, { icon: 'MessageCircle', label: Str.message, onClick: () => startConversationWith(orgName || Str.organiser, org ? org.profilePhoto : '', true, (org && org.id) || ev.organizerId) }) : null),
-      connect.dialog,
-      h(window.UI.SocialLinks, { socials: ev.socials, label: Str.followEvent }),
-      nudgeable ? h(window.ConsiderNote, { shared: sharesConsidering, onOpenSettings: () => go('settings') }) : null,
-      h('p', { 'data-lp': 'counts' }, Str.counts(ev.connectCount || 0, ev.considerCount || 0)),
       ev.broadcast ? h('div', { 'data-lp': 'broadcast' },
         h('span', { 'data-lp': 'broadcast-ico', 'aria-hidden': 'true' }, h(window.Icon, { name: 'Radio', size: 14 })),
         h('div', null, h('small', null, Str.latestBroadcast), h('p', null, ev.broadcast.message))) : null,
-      UUID_RE.test(id) ? h(window.EventUpdates, { eventId: id, version: 0, Wrap: UpdatesBlock }) : null,
-      UUID_RE.test(id) ? h(BroadcastReactions, { eventId: id }) : null,
-      nudgeable ? h(window.FriendsConsidering, { sb: window.CC_SUPABASE, eventId: id, eventTitle: ev.title, me: realUser.id, myName: realUser.nameIsFallback ? '' : (user && user.name) || '', authedFetch: window.authedFetch, toast }) : null,
-      window.PeopleAttending ? h(window.PeopleAttending, { sb: window.CC_SUPABASE, eventId: id, go, startConversationWith }) : null,
-      coHosts.length ? h('div', { 'data-lp': 'hosts' }, coHosts.map((c) => h('button', { key: c.id, type: 'button', 'data-cohost-row': c.id, 'data-lp': 'host', onClick: () => go('profile', { id: c.id }) },
+      real ? h(window.EventUpdates, { eventId: id, version: 0, Wrap: UpdatesBlock }) : null,
+      real ? h(BroadcastReactions, { eventId: id }) : null,
+      hosts.length ? h(Block, { id: 'hosts', title: Str.hostedBy }, h('div', { 'data-lp': 'hosts' }, hosts.map(({ c, word }, i) => h('button', {
+        key: c.id, type: 'button', 'data-cohost-row': org && !i ? undefined : c.id, 'data-lp': 'host', onClick: () => go('profile', { id: c.id }),
+      },
         h(window.UI.Avatar, { src: c.profilePhoto, name: c.name, size: 40, rounded: 'full', fit: window.UI.logoFit(c.kind) }),
-        h('span', null, h('b', null, c.name), h('small', null, Str.coHost))))) : null,
-      h(Photos, { images: ev.gallery, title: Str.gallery }),
-      ev.upcomingDates && ev.upcomingDates.length > 0 ? h(Block, { id: 'dates', title: Str.upcomingDates },
-        h('ul', { 'data-lp': 'dates', role: 'list' }, ev.upcomingDates.map((d, i) => h('li', { key: i }, new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))))) : null,
-      window.CCReport ? h('div', { 'data-lp': 'report' }, h(window.CCReport.Action, { targetType: 'event', targetId: ev.id, ownerId: ev.organizerId })) : null);
+        h('span', null, h('b', null, c.name), h('small', null, word)))))) : null,
+      h(window.UI.SocialLinks, { socials: ev.socials, label: Str.followEvent }),
+      dates.length ? h(Block, { id: 'dates', title: Str.upcomingDates },
+        h('ul', { 'data-lp': 'dates', role: 'list' }, dates.map((d, i) => h('li', { key: i }, new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))))) : null);
+    const people = h(React.Fragment, null,
+      h('p', { 'data-lp': 'counts' }, Str.counts(ev.connectCount || 0, ev.considerCount || 0)),
+      nudgeable ? h(window.ConsiderNote, { shared: sharesConsidering, onOpenSettings: () => go('settings') }) : null,
+      nudgeable ? h(window.FriendsConsidering, { sb: window.CC_SUPABASE, eventId: id, eventTitle: ev.title, me: realUser.id, myName: realUser.nameIsFallback ? '' : (user && user.name) || '', authedFetch: window.authedFetch, toast }) : null,
+      window.PeopleAttending ? h(window.PeopleAttending, { sb: window.CC_SUPABASE, eventId: id, go, startConversationWith }) : null);
+
+    return h(Shell, {
+      type: 'event', id, item: ev, actions, photos, onBack, onClose,
+      plate: window.MapV2Time.dateParts(ev.startsAt || ev.date) || { icon: (cat && cat.icon) || 'Calendar' },
+      meta: [{ id: 'kind', text: Str.eventLabel }, { id: 'cat', text: cat ? cat.name : '' }],
+      live: ev.isLive ? { text: Str.live } : null,
+      chips: [ev.isMobile ? { id: 'route', icon: 'Route', label: Str.route } : null],
+      parts: [{ id: 'details', label: page().details, body: details }, { id: 'people', label: page().people, body: people },
+        photos.length ? { id: 'photos', label: page().photos, body: h(Photos, { images: photos, title: Str.gallery }) } : null].filter(Boolean),
+    });
   }
 
   function useEvent(id) {
@@ -420,18 +381,6 @@
     return { app, ev, loading: !ev && app.entityStatus('event', id) === 'loading' };
   }
 
-  function eventHero(ev, app, handlers) {
-    const org = app.contributors.find((c) => c.id === ev.organizerId) || null;
-    const orgName = (org && org.name) || ev.organizerName || '';
-    const cat = window.DATA.getCategory(ev.category);
-    const chips = [
-      h(CatChip, { key: 'c', cat }),
-      ev.isLive ? h('span', { key: 'l', 'data-lp': 'chip', 'data-live': '' }, L().live) : null,
-      ev.isMobile ? h('span', { key: 'r', 'data-lp': 'chip' }, h(window.Icon, { name: 'Route', size: 12, 'aria-hidden': true }), L().route) : null,
-    ];
-    return h(Hero, Object.assign({ cover: ev.coverPhoto, cat, kind: L().eventLabel, title: ev.title, org, orgName, go: app.go, chips }, handlers));
-  }
-
   /** The Event as a screen of its own (a phone, or any narrow window). Back returns to the map. */
   function EventPage({ id }) {
     const { app, ev, loading } = useEvent(id);
@@ -439,9 +388,7 @@
     if (!ev) return loading ? h(Parts.Loading) : h(window.UI.Empty, { icon: 'CalendarX', title: L().notFoundEvent });
     return h('div', { className: 'flex-1 flex flex-col min-h-0', 'data-screen': 'event', 'data-lp-screen': '' },
       h(Parts.Scroll, null,
-        h('article', { 'data-lp': 'page', 'data-listing': 'event:' + id, 'data-cat': groupOf(ev) || undefined },
-          eventHero(ev, app, { onBack: () => app.go('home') }),
-          h('div', { 'data-lp': 'body' }, h(EventBody, { id, ev, go: app.go })))));
+        h(EventBody, { id, ev, onBack: () => app.go('home') })));
   }
 
   /**
@@ -472,9 +419,7 @@
           ? h('div', { 'data-lp': 'popup-empty' },
             loading ? h(Parts.Loading) : h(window.UI.Empty, { icon: 'CalendarX', title: L().notFoundEvent }),
             h('button', { type: 'button', 'data-lp': 'close', 'aria-label': L().close, onClick: close }, h(window.Icon, { name: 'X', size: 18 })))
-          : h('article', { 'data-lp': 'page', 'data-listing': 'event:' + id, 'data-cat': groupOf(ev) || undefined },
-            eventHero(ev, app, { onClose: close }),
-            h('div', { 'data-lp': 'body' }, h(EventBody, { id, ev, go: app.go })))));
+          : h(EventBody, { id, ev, onClose: close })));
   }
 
   /** The Place as a screen of its own, on every width. Back returns to the map. */
@@ -484,18 +429,9 @@
     useEffect(() => { if (window.CCTaps) window.CCTaps.opened('place', id); }, [id]);
     const pl = app.findPlace(id);
     if (!pl) return app.entityStatus('place', id) === 'loading' ? h(Parts.Loading) : h(window.UI.Empty, { icon: 'MapPinOff', title: L().notFoundPlace });
-    const org = app.contributors.find((c) => c.id === pl.organizerId) || null;
-    const orgName = (org && org.name) || pl.organizerName || '';
-    const cat = window.DATA.getCategory(pl.category);
     return h('div', { className: 'flex-1 flex flex-col min-h-0', 'data-screen': 'place', 'data-lp-screen': '' },
-      h(Parts.Scroll, null,
-        h('article', { 'data-lp': 'page', 'data-listing': 'place:' + id, 'data-cat': groupOf(pl) || undefined },
-          h(Hero, {
-            cover: pl.coverPhoto, cat, kind: L().placeLabel, title: pl.name, org, orgName, go: app.go, onBack: () => app.go('home'),
-            chips: h(CatChip, { cat }),
-          }),
-          h('div', { 'data-lp': 'body' }, h(PlaceBody, { id, pl, go: app.go })))));
+      h(Parts.Scroll, null, h(PlaceBody, { id, pl, onBack: () => app.go('home') })));
   }
 
-  window.ListingPages = { PlacePage, EventPage, EventPopup, webHref, telHref, mailHref, eventsHere, placeOfEvent, ownersOnlyPlace, whenLine, isDemo, DEMO_OWNER_ID };
+  window.ListingPages = { PlacePage, EventPage, EventPopup, eventsHere, placeOfEvent, ownersOnlyPlace, whenLine, isDemo, DEMO_OWNER_ID };
 })();

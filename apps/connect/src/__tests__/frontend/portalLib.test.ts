@@ -14,7 +14,7 @@ type Api = {
   resolve: (tab: string | undefined) => { section: string; pull: string | null };
   shows: (d: unknown, surface: string, part: string, key: string) => boolean;
   pick: (d: unknown, surface: string, part: string, available: string[]) => string[];
-  lead: (d: unknown, surface: string, part: string, available: string[]) => string[];
+  buttons: (d: unknown, surface: string, available: string[]) => { first: string[]; rest: string[] };
   shownSocials: (social: unknown, d: unknown, surface: string) => Record<string, unknown> | null;
   toggled: (list: string[], value: string, limit?: number | null) => string[];
   displayGroups: (g: unknown[], o: unknown[], c: unknown[]) => Group[];
@@ -49,14 +49,14 @@ describe("what a listing shows", () => {
   it("shows everything until the database has an answer", () => {
     expect(P.shows(null, "event", "section", "posts")).toBe(true);
     expect(P.pick(null, "event", "button", ["a", "b", "c"])).toEqual(["a", "b", "c"]);
-    expect(P.lead(undefined, "event", "button", ["b", "a"])).toEqual(["b", "a"]);
+    expect(P.buttons(undefined, "event", ["b", "a", "c"])).toEqual({ first: ["b", "a"], rest: ["c"] });
   });
   it("follows the answer, in its order and up to its limit, among the keys that have something behind them", () => {
     expect(P.shows(display, "event", "section", "gallery")).toBe(true);
     expect(P.shows(display, "event", "section", "posts")).toBe(false);
     expect(P.pick(display, "event", "button", ["website", "directions"])).toEqual(["directions", "website"]);
     expect(P.pick(display, "event", "button", ["website", "directions", "consider"])).toEqual(["consider", "directions"]);
-    expect(P.lead(display, "event", "button", ["website", "message", "consider"])).toEqual(["consider", "website", "message"]);
+    expect(P.buttons(display, "event", ["message", "website", "consider", "share"])).toEqual({ first: ["consider", "website"], rest: ["message", "share"] });
     expect(Object.keys(P.shownSocials({ youtube: {}, instagram: {}, facebook: {} }, display, "pull_up") ?? {})).toEqual(["facebook", "youtube"]);
     expect(P.shownSocials(null, display, "pull_up")).toBeNull();
   });

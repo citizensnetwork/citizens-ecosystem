@@ -38,7 +38,7 @@ async function centreOn(page: Page, to: { lng: number; lat: number }) {
     m.jumpTo({ center: [lng, lat], zoom: Math.max(m.getZoom(), 14) }, { originalEvent: {} });
   }, [to.lng, to.lat]);
 }
-/** On an open place or event sheet, the owner line opens the owner's own sheet in its place. */
+/** On an open place or event, the line that says who runs it opens that Contributor in the same place. */
 async function throughOwner(page: Page, ownerId: string, how: "click" | "tap") {
   const line = page.locator(`[data-mv2='sheet'] [data-owner="${ownerId}"]`);
   await line.waitFor({ state: "visible", timeout: 10_000 });
@@ -236,10 +236,10 @@ export async function openExploreAll(page: Page, how: "click" | "tap" = "click")
  * mouse or, with `how: "tap"`, by touch. Without a panel (the clean map), the pin is pressed by a DOM click.
  */
 export async function openListing(page: Page, id: string, how: "click" | "tap" = "click") {
-  // the Explore panel hides behind an open listing: close it first (Escape closes the sheet at once and gives its entry back)
+  // the Explore panel hides behind an open pull-up: close it first, whatever level it is at (its own button takes every entry off)
   const open = page.locator("[data-mv2='sheet']");
   if (await page.locator("[data-mv2='explore']").count() && await open.count()) {
-    await page.keyboard.press("Escape");
+    await page.locator("[data-mv2='pinpeek-close']").click({ force: true });
     await expect(open).toHaveCount(0, { timeout: 5_000 });
   }
   // a Contributor: open the place (or event) they own, then its owner line
@@ -290,7 +290,7 @@ export async function openMe(page: Page) {
 }
 
 /**
- * #210 part 2: a card opens the EXPANDED sheet (full only; swipe down goes back to the row). The half / peek sheet is
+ * A card opens the pull-up (pull-up.jsx, inside the raised pin carousel). The half / peek sheet is
  * what a pin opens on the clean map (the nav's Map), so a spec about snap states, the handle or the scroll hand-off
  * switches to that map first (no Explore row, no pills; the map and its pins stay as they are) and presses the pin.
  * The switch is an in-app navigation: call toCleanMap before measuring history.length.

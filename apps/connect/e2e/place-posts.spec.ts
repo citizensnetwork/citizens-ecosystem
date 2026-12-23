@@ -64,6 +64,9 @@ test("a visitor's post on a place is sent without a status and shows to them as 
   await signInToFakeProject(page, { user: VISITOR, profile: { role: "citizen", contributor_status: "not_applied" } });
   const { inserts } = await install(page, [post({ author_id: "44444444-4444-4444-8444-444444444444", author_name: "Thabo" })]);
   await page.goto(`/p/${PLACE_ID}`);
+  const socials = page.locator("[data-screen='place']").getByRole("tab", { name: "Socials" });
+  await expect(socials).toBeVisible({ timeout: 15_000 });
+  await socials.click();
   const section = page.locator("[data-screen='place'] [data-section='visitor-posts']");
   await expect(section).toBeVisible({ timeout: 15_000 });
   await expect(section.locator("[data-pp='post']")).toHaveCount(1);

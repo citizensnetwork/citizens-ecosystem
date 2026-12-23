@@ -1789,13 +1789,18 @@
     const giveBack = useRef(props.returnFocus);
     giveBack.current = props.returnFocus;
     const lastId = useRef('');
+    // Raised, the panel has two heights (founder, 2026-12-23): it rests with the listing's top, its facts and the start of its
+    // photos in view and the map above them, and opens to the full height with a pull up, a tap on the handle or the wheel.
+    const [opened, setOpened] = useState(false);
     const str = S();
     const P = str.peek || {};
+    const pullWords = window.MapV2Strings.sheet.pull;
     const Icon = window.Icon;
     const near = window.MapV2Nearby;
     const byKey = useMemo(() => indexSources(props.sources), [props.sources]);
     const current = items[index] || null;
     lastId.current = current ? current.id : '';
+    useEffect(() => { setOpened(false); }, [raised, current && current.id]);
 
     // the chosen card in the middle of the row, unless the person's own swipe chose it (the row is already there)
     const centreCard = (i, smooth) => {
@@ -1886,17 +1891,39 @@
       }
       return Math.round((el.offsetHeight || 600) * 0.45) || 320;
     };
+    /** Raised: how far down the panel sits at its resting height (--pp-rest, map-v2.css). */
+    const restY = () => {
+      const el = root.current;
+      if (!el) return 0;
+      const probe = document.createElement('span');
+      probe.style.cssText = 'position:absolute;visibility:hidden;width:0;height:var(--pp-rest)';
+      el.appendChild(probe);
+      const seen = probe.offsetHeight || 0;
+      el.removeChild(probe);
+      return seen ? Math.max(0, el.offsetHeight - seen) : 0;
+    };
+    /**
+     * Where a pull on the raised panel lands. `dy` is how far (down positive), `flick` -1 up, 1 down, 0 neither. Up opens it;
+     * down closes it by one step, and a long pull down from the full height goes straight back to the cards.
+     */
+    const land = (dy, flick, far) => {
+      const back = () => { if (props.onBack) props.onBack(); };
+      if (!opened) { if (dy < -far || flick < 0) setOpened(true); else if (dy > far || flick > 0) back(); return; }
+      if (dy > restY() + far) back();
+      else if (dy > far || flick > 0) setOpened(false);
+    };
     const clearPeekDrag = () => {
       const el = root.current;
       if (!el) return;
       el.style.transition = '';
       el.style.transform = '';
+      el.removeAttribute('data-drag');
     };
     const onPullDown = (e) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       // Back / Close / arrows / social chips / focus chrome own their clicks.
       if (e.target.closest && e.target.closest(
-        "[data-mv2='pinpeek-back'], [data-mv2='pinpeek-close'], [data-mv2='xarrow'], [data-mv2='handle-chip'], [data-mv2='xfocus-back'], [data-mv2='xfocus-close']",
+        "[data-mv2='pinpeek-back'], [data-mv2='pinpeek-close'], [data-mv2='xarrow'], [data-mv2='xfocus-back'], [data-mv2='xfocus-close']",
       )) return;
       const onBar = !!(e.target.closest && (
         e.target.closest("[data-mv2='pinpeek-bar']") ||
@@ -1909,14 +1936,14 @@
       const el = root.current;
       if (!el) return;
       const H = el.offsetHeight;
-      const baseY = raised ? 0 : Math.max(0, H - peekPx());
+      const baseY = raised ? (opened ? 0 : restY()) : Math.max(0, H - peekPx());
       if (raised && inBody) {
         const sc = body.current;
         // Fresh gesture only: must already be at top when the finger goes down.
         if (sc && sc.scrollTop >= 6) return;
         pull.current = {
           x: e.clientX, y: e.clientY, id: e.pointerId, captured: false,
-          fromHandle: false, onlyDown: true, baseY: baseY, H: H, lastY: baseY,
+          fromHandle: false, onlyDown: opened, baseY: baseY, H: H, lastY: baseY,
         };
         return;
       }
@@ -1955,6 +1982,7 @@
       const y = Math.max(0, Math.min(p.H, p.baseY + dy));
       p.lastY = y;
       el.style.transition = 'none';
+      el.setAttribute('data-drag', '');   // the whole body shows while the panel follows the finger
       el.style.transform = peekX() + 'translateY(' + y + 'px)';
     };
     const finishPeekPull = (e) => {
@@ -1964,12 +1992,13 @@
       if (!p || (e && p.id !== e.pointerId)) return;
       const dx = e ? e.clientX - p.x : 0;
       const dy = e ? e.clientY - p.y : 0;
-      // Short press on the handle / sticky bar = tap → step down (founder, 2026-11-22). Cards keep their tap.
+      // Short press on the handle / sticky bar = tap: raised, it changes the height; lowered, it steps down. Cards keep their tap.
       if (!p.captured && Math.hypot(dx, dy) < 24) {
         if (!p.fromHandle) return;
         swallow.current = true;
         setTimeout(() => { swallow.current = false; }, 50);
-        if (props.onBack) props.onBack();
+        if (raised) setOpened((v) => !v);
+        else if (props.onBack) props.onBack();
         return;
       }
       if (!p.captured) return;
@@ -1979,11 +2008,7 @@
       if (traveled < PULL_PX && Math.abs(dy) < PULL_PX) return;
       swallow.current = true;
       setTimeout(() => { swallow.current = false; }, 0);
-      if (raised) {
-        // Dragged past halfway toward the lowered peek (or a clear flick down) → step back.
-        if (y > midPeek / 2 || dy > PULL_PX) { if (props.onBack) props.onBack(); }
-        return;
-      }
+      if (raised) { land(dy, 0, PULL_PX); return; }
       // Lowered: up past mid → raise; down past a bit → close.
       if (y < midPeek / 2 || dy < -PULL_PX) { if (props.onRaise) props.onRaise(); }
       else if (y > midPeek + 48 || dy > PULL_PX) { if (props.onBack) props.onBack(); }
@@ -1995,11 +2020,14 @@
     // down from the top of the details follows the finger, and a flick or a long pull steps back to the cards. The bar
     // keeps its pointer pull, and the buttons keep their taps.
     const touchApi = useRef({});
-    touchApi.current = { raised: raised, peekPx: peekPx, peekX: peekX, clear: clearPeekDrag, onBack: props.onBack, onRaise: props.onRaise };
+    touchApi.current = {
+      raised: raised, opened: opened, setOpened: setOpened, restY: restY, land: land,
+      peekPx: peekPx, peekX: peekX, clear: clearPeekDrag, onBack: props.onBack, onRaise: props.onRaise,
+    };
     useEffect(() => {
       const el = root.current;
       if (!el) return undefined;
-      const SKIP = "[data-mv2='pinpeek-bar'], [data-mv2='handle'], [data-mv2='pinpeek-back'], [data-mv2='pinpeek-close'], [data-mv2='xarrow'], [data-mv2='handle-chip']";
+      const SKIP = "[data-mv2='pinpeek-bar'], [data-mv2='handle'], [data-mv2='pinpeek-back'], [data-mv2='pinpeek-close'], [data-mv2='xarrow']";
       let t = null;
       const start = (e) => {
         t = null;
@@ -2010,8 +2038,8 @@
         const p0 = e.touches[0];
         const H = el.offsetHeight;
         t = {
-          raised: api.raised, x: p0.clientX, y: p0.clientY, H: H, mid: Math.max(0, H - api.peekPx()),
-          base: api.raised ? 0 : Math.max(0, H - api.peekPx()), decided: false, pulling: false, dy: 0,
+          raised: api.raised, opened: api.opened, x: p0.clientX, y: p0.clientY, H: H,
+          base: api.raised ? (api.opened ? 0 : api.restY()) : Math.max(0, H - api.peekPx()), decided: false, pulling: false, dy: 0,
           trail: [[e.timeStamp || Date.now(), 0]],
         };
       };
@@ -2024,16 +2052,17 @@
           if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
           t.decided = true;
           const sc = body.current;
-          if (Math.abs(dx) > Math.abs(dy) || (t.raised && (dy <= 0 || (sc && sc.scrollTop > 0)))) { t = null; return; }
+          if (Math.abs(dx) > Math.abs(dy) || (t.opened && (dy <= 0 || (sc && sc.scrollTop > 0)))) { t = null; return; }
           t.pulling = true;
           pull.current = null;
         }
         if (!t.pulling) return;
         if (e.cancelable) e.preventDefault();
-        t.dy = t.raised ? Math.max(0, dy) : dy;
+        t.dy = t.opened ? Math.max(0, dy) : dy;
         t.trail.push([e.timeStamp || Date.now(), t.dy]);
         if (t.trail.length > 6) t.trail.shift();
         el.style.transition = 'none';
+        el.setAttribute('data-drag', '');
         el.style.transform = touchApi.current.peekX() + 'translateY(' + Math.max(0, Math.min(t.H, t.base + t.dy)) + 'px)';
       };
       const end = (e) => {
@@ -2050,10 +2079,7 @@
         const a = recent[0];
         const b = recent[recent.length - 1];
         const speed = a && b && b !== a ? (b[1] - a[1]) / Math.max(1, b[0] - a[0]) : 0;   // px per ms, down positive
-        if (g.raised) {
-          if (speed > 0.45 || g.dy > 80 || (g.mid > 0 && g.dy > g.mid / 2)) { if (api.onBack) api.onBack(); }
-          return;
-        }
+        if (g.raised) { api.land(g.dy, speed > 0.45 ? 1 : speed < -0.45 ? -1 : 0, 80); return; }
         if (speed < -0.45 || g.dy < -60) { if (api.onRaise) api.onRaise(); }
         else if (speed > 0.45 || g.dy > 60) { if (api.onBack) api.onBack(); }
       };
@@ -2081,6 +2107,9 @@
           if (dy < 0 && sc && sc.scrollTop <= 0) {
             e.preventDefault();
             if (api.onBack) api.onBack();
+          } else if (dy > 0 && !api.opened) {
+            e.preventDefault();
+            api.setOpened(true);
           }
           return;
         }
@@ -2097,9 +2126,8 @@
       const i = items.findIndex((m) => m.id === id);
       if (i === -1) return;
       if (i !== index) { props.onIndex(i); return; }
-      // Neighbour → choose. Chosen while lowered → raise into the SAME panel (cover + details).
-      // Raised: stay on this panel (no alternate sheet / no dismiss-on-third-tap).
-      if (!raised) { props.onRaise(); return; }
+      // Neighbour → choose. Chosen while lowered → raise into the SAME panel (its details). Raised: stay on this panel.
+      if (!raised) props.onRaise();
     };
     // wrap: province items loop, so either direction always has a neighbour when there is more than one
     const step = (d) => { if (n > 1) props.onIndex((index + d + n) % n); };
@@ -2108,7 +2136,7 @@
       Icon ? h(Icon, { name: icon, size: 18 }) : null, word ? h('span', null, word) : null);
 
     return h('section', {
-      ref: root, 'data-mv2': 'pinpeek', 'data-raised': raised ? '' : undefined, hidden: props.hidden || undefined,
+      ref: root, 'data-mv2': 'pinpeek', 'data-raised': raised ? '' : undefined, 'data-rest': raised && !opened ? '' : undefined, hidden: props.hidden || undefined,
       'data-hint': hint && !raised ? '' : undefined,
       onAnimationEnd: (e) => { if (e.animationName === 'mv2-pp-tug') setHint(false); },
       'aria-label': P.label,
@@ -2129,13 +2157,15 @@
           current ? h('span', { 'data-mv2': 'sr' }, current.title || '') : null),
         h('button', {
           type: 'button', 'data-mv2': 'handle',
-          'aria-label': P.lower || P.back || '',
+          'aria-label': raised ? (opened ? pullWords.rest : pullWords.open) : P.lower, 'aria-expanded': raised ? String(opened) : undefined,
           // A bare bar in every look (founder, 2026-11-25: the chevron is gone; the gold nudge carries the hint).
-          // Handle = minimize / step down (same as Back). Tap is handled in onPullUp; click is the keyboard fallback.
+          // Raised, the handle changes the panel's height; lowered, it steps down like Back. A tap is handled in onPullUp; click is
+          // the keyboard's way.
           onClick: (e) => {
             if (swallow.current) { swallow.current = false; return; }
             e.stopPropagation();
-            if (props.onBack) props.onBack();
+            if (raised) setOpened((v) => !v);
+            else if (props.onBack) props.onBack();
           },
         },
           h('span', { 'data-mv2': 'handle-bar', 'aria-hidden': 'true' })),

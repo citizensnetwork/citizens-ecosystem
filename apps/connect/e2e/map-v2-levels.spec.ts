@@ -246,9 +246,18 @@ for (const size of [{ name: "phone", width: 390, height: 844 }, { name: "desktop
       await expect(details.locator("[data-mv2='name']")).toBeFocused();
       await expect(page.locator("[data-mv2='pinpeek-bar']").getByRole("button", { name: "Back", exact: true })).toBeVisible();
       expect((await depth(page)).idx).toBe(start.idx + 2);
-      // the raised panel is most of the screen; neighbour preview cards hide so only details show
-      const raisedTop = await still(page);
-      expect(raisedTop).toBeLessThan(size.height * 0.2);
+      // raised, the panel rests with a third of the map in view above it (founder, 2026-12-23); the handle opens it to most of the
+      // screen and back. Neighbour preview cards hide so only details show
+      const restTop = await still(page);
+      expect(restTop).toBeGreaterThan(size.height * 0.3);
+      expect(restTop).toBeLessThan(size.height * 0.4);
+      const handle = page.locator("[data-mv2='pinpeek-bar'] [data-mv2='handle']");
+      await expect(handle).toHaveAttribute("aria-expanded", "false");
+      await handle.click();
+      await expect(handle).toHaveAttribute("aria-expanded", "true");
+      expect(await still(page)).toBeLessThan(size.height * 0.2);
+      // a change of height is not a level: no entry of its own
+      expect((await depth(page)).idx).toBe(start.idx + 2);
       await expect(page.locator("[data-mv2='pinpeek'][data-raised] [data-mv2='xrow-wrap'][data-peek]")).toBeHidden();
       // the body (not the section) is the vertical scroller — tall enough to swipe through the profile
       const body = page.locator("[data-mv2='pinpeek-body']");

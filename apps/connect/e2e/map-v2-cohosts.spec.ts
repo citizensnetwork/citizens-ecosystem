@@ -31,6 +31,8 @@ async function pickMarker(page: Page, id: string, lng: number, lat: number) {
   await expect(sheet(page)).toBeVisible();
 }
 const pickContributor = (page: Page, c: C) => pickMarker(page, c.id, c.physical_longitude, c.physical_latitude);
+/** The events a Contributor's pull-up lists. */
+const events = (page: Page) => sheet(page).locator("[data-row-kind='events'] [data-mv2='card2']");
 const pickEvent = (page: Page, e: E) => pickMarker(page, e.id, e.longitude, e.latitude);
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -43,51 +45,38 @@ test.describe("P2-09 an accepted co-host shows on both Contributors, the card an
     return seed;
   };
 
-  test("the co-host's Events tab lists it, naming the organiser; the organiser's names the co-host", async ({ page }) => {
+  test("the co-host's pull-up lists it, naming the organiser; the organiser's names the co-host", async ({ page }) => {
     const seed = withCoHost();
     await openMapWith(page, seed);
     await pickContributor(page, seed.contributors[2]);   // the co-host: has no event of their own
-    await expect(page.getByRole("tab", { name: "Events" })).toHaveAttribute("aria-selected", "true");
-    await expect(page.locator("[data-mv2='panel'] [data-mv2='row-title']")).toHaveText(["Fixture Gathering 1"]);
-    await expect(page.locator("[data-mv2='panel'] [data-host]")).toHaveText(["With Fixture Fellowship 1"]);
+    await expect(events(page)).toContainText(["Fixture Gathering 1"]);
+    await expect(events(page)).toContainText(["With Fixture Fellowship 1"]);
 
     await pickContributor(page, seed.contributors[0]);   // the organiser
-    await expect(page.locator("[data-mv2='panel'] [data-mv2='row-title']")).toHaveText(["Fixture Gathering 1"]);
-    await expect(page.locator("[data-mv2='panel'] [data-host]")).toHaveText(["With Fixture Fellowship 3"]);
+    await expect(events(page)).toHaveCount(1);
+    await expect(events(page)).toContainText(["With Fixture Fellowship 3"]);
   });
 
   test("control: a Contributor who neither organises nor co-hosts it does not list it, and an ordinary event names nobody", async ({ page }) => {
     const seed = withCoHost();
     await openMapWith(page, seed);
     await pickContributor(page, seed.contributors[1]);   // organiser of events[1] only
-    await expect(page.locator("[data-mv2='panel'] [data-mv2='row-title']")).toHaveText(["Fixture Gathering 2"]);
-    await expect(page.locator("[data-mv2='panel'] [data-host]")).toHaveCount(0);
+    await expect(events(page)).toHaveCount(1);
+    await expect(events(page)).toContainText(["Fixture Gathering 2"]);
+    await expect(events(page).first()).not.toContainText("With ");
   });
 
-  test("the event's card names the co-host and the name opens their profile; an event without one has no line", async ({ page }) => {
-    const seed = withCoHost();
-    await openMapWith(page, seed);
-    await pickEvent(page, seed.events[1]);
-    // Raised pinpeek: co-hosts live on the inline details sheet, not the preview card.
-    await expect(page.locator("[data-mv2='pinpeek']")).toBeVisible();
-    await expect(page.locator("[data-mv2='pinpeek-details'] [data-cohosts]")).toHaveCount(0);
-
-    await pickEvent(page, seed.events[0]);
-    const line = page.locator("[data-mv2='pinpeek-details'] [data-cohosts]");
-    await expect(line).toHaveText("with Fixture Fellowship 3");
-    await page.locator(`[data-cohost='${seed.contributors[2].id}']`).first().click();
-    await expect(page).toHaveURL(new RegExp(`/c/${seed.contributors[2].contributor_slug}$`));
-  });
-
-  test("the full event page lists the co-host as a row under the organiser", async ({ page }) => {
+  test("the full event page lists the co-host as a row under the organiser, which opens their page", async ({ page }) => {
     const seed = withCoHost();
     await openMapWith(page, seed);
     await pickEvent(page, seed.events[0]);
-    await page.getByRole("button", { name: "View Full Profile" }).first().click();
+    await page.getByRole("button", { name: "See full page" }).first().click();
     await expect(page.locator("[data-screen='event']")).toBeVisible();
     const row = page.locator(`[data-cohost-row='${seed.contributors[2].id}']`);
     await expect(row).toContainText("Fixture Fellowship 3");
     await expect(row).toContainText("Co-host");
+    await row.click();
+    await expect(page).toHaveURL(new RegExp(`/c/${seed.contributors[2].contributor_slug}$`));
   });
 });
 
