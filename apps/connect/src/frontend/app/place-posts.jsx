@@ -242,6 +242,9 @@
 
   // ── the Place page ────────────────────────────────────────────────
 
+  // Defined once: a wrapper made inside Section would be a new component on every render, and the form would lose its text
+  function Plain({ children }) { return h('section', null, children); }
+
   /** `closed` (a cancelled place): approved posts still show, nobody can add one. `demo`: the form opens and sends nothing. */
   function Section({ placeId, ownerId, closed, demo, Wrap }) {
     const app = window.useApp ? window.useApp() : {};
@@ -303,8 +306,7 @@
         me && (post.authorId === me || app.isAdmin) ? h('button', { type: 'button', 'data-engage': 'delete', onClick: () => remove(post) }, STR.remove) : null,
         Report && post.status === 'approved' ? h(Report, { targetType: 'place_post', targetId: post.id, ownerId: post.authorId }) : null));
 
-    const Box = Wrap || (({ children }) => h('section', null, children));
-    return h(Box, { id: 'visitor-posts', title: STR.title },
+    return h(Wrap || Plain, { id: 'visitor-posts', title: STR.title },
       data.mine.length || data.shown.length ? h('ul', { 'data-engage': 'list', role: 'list' },
         data.mine.map((p) => item(p, p.status === 'declined' ? STR.declined : STR.waiting)),
         data.shown.map((p) => item(p))) : null,
