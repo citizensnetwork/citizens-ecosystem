@@ -243,6 +243,26 @@
     }, []);
     const url = window.UI.safeUrl(src);
     const photo = !!url && !bad;
+    // The colour carries on above the cover, into the pin carousel's top bar (founder, 2026-12-23: "seep into the area
+    // above the cover photo and not stop dead on that top line ... fade into the top bar slightly"). The bar is outside
+    // the scrolling body that clips this layer, so the same photo (or the category's colour) is handed to the carousel
+    // as two custom properties, and its bar paints a soft glow from them (map-v2.css: pinpeek-bar::before).
+    useEffect(() => {
+      const el = ref.current;
+      const peek = el && el.closest ? el.closest("[data-mv2='pinpeek']") : null;
+      if (!peek) return undefined;
+      const tint = (window.getComputedStyle ? window.getComputedStyle(el).getPropertyValue('--cat-c') : '').trim();
+      const img = photo && !/["\\\n\r]/.test(url) ? 'url("' + url + '")' : 'none';
+      peek.style.setProperty('--peek-glow', img);
+      if (tint) peek.style.setProperty('--peek-glow-c', tint);
+      else peek.style.removeProperty('--peek-glow-c');
+      peek.setAttribute('data-glow', '');
+      return () => {
+        peek.style.removeProperty('--peek-glow');
+        peek.style.removeProperty('--peek-glow-c');
+        peek.removeAttribute('data-glow');
+      };
+    }, [url, photo, group]);
     return h('div', {
       ref: ref, 'data-mv2': 'sheet-splash', 'data-cat': group || undefined, 'data-fallback': group ? undefined : '',
       'data-photo': photo ? '' : undefined, 'aria-hidden': 'true',

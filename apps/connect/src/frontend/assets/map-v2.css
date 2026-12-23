@@ -202,6 +202,7 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px); /* the home-indicator inset; one name so a test can stand in for a notched phone */
   --edge-hair: 2px;                         /* the hairline of air between a foot card and the screen edge (never clipped, never flush) */
   --card-foot: 8px;                         /* the air under a card row at the screen foot: the hairline + 6 px (founder, 2026-12-23) */
+  --pp-glow-h: 160px;                       /* the listing's colour over the raised carousel's top bar */
   --pp-foot: 13px;                          /* the pin carousel sits 5 px higher still (founder, 2026-12-23) */
   --xcard-ico: 24px;                        /* a preview card's top row: the category glyph and the Details button share this box */
   --xp-focus-head: 124px;                   /* Where to… panel: grab area + back/close bar + tabs, above the cards */
@@ -6301,8 +6302,8 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   overflow: hidden;
   pointer-events: none;
   contain: paint;
-  -webkit-mask-image: linear-gradient(to bottom, black 0%, black 80%, transparent 100%);
-  mask-image: linear-gradient(to bottom, black 0%, black 80%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black var(--space-8), black 80%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, black var(--space-8), black 80%, transparent 100%);
 }
 [data-mv2='sheet-splash'] img {
   position: absolute;
@@ -6310,8 +6311,35 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center top;
   filter: blur(var(--sheet-splash-blur)) saturate(var(--sheet-splash-sat)) brightness(var(--sheet-splash-bright));
   transform: scale(1.2);
+}
+/* The same colour carries on above the cover, into the raised pin carousel's top bar, fading in from the bar's top
+   (founder, 2026-12-23: "seep into the area above the cover photo and not stop dead on that top line"). The sheet hands
+   its photo and colour up as --peek-glow and --peek-glow-c (map-v2-sheet.jsx, Splash), because the scrolling body clips
+   the splash. This glow is the carousel's own layer, under the bar and the body (their --z-sticky), --pp-glow-h tall
+   from the carousel's top: it fades in over the bar and out below it, where the splash, itself fading in at its top,
+   takes over, so there is no line. Both start at the top of the photo. */
+[data-mv2='pinpeek'][data-raised][data-glow]::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: calc(var(--space-6) * -1);
+  right: calc(var(--space-6) * -1);
+  height: var(--pp-glow-h);
+  z-index: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      color-mix(in srgb, var(--theme-base) var(--sheet-splash-veil), transparent),
+      color-mix(in srgb, var(--theme-base) var(--sheet-splash-veil), transparent)
+    ),
+    var(--peek-glow, none) center top / cover no-repeat,
+    var(--peek-glow-c, var(--accent));
+  filter: blur(var(--sheet-splash-blur)) saturate(var(--sheet-splash-sat)) brightness(var(--sheet-splash-bright));
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 40%, black 70%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, black 40%, black 70%, transparent 100%);
 }
 /* no photo: the category's colour (gold when there is none) */
 [data-mv2='sheet-splash']:not([data-photo]) {
