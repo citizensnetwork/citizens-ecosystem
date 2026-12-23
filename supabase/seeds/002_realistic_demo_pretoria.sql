@@ -10,7 +10,8 @@
 --      (first run: 48 places + 14 events; re-run: nothing),
 --   2. rewrites the Citizens Builder bio so its page says these are demo listings,
 --   3. adds 10 demo places (one per place category, ids 5eed0003-…) and 22 demo events (one per event category plus
---      five more, ids 5eed0004-…), all owned by Citizens Builder, all in Pretoria.
+--      five more, ids 5eed0004-…), all owned by Citizens Builder, all in Pretoria,
+--   4. gives each of them a free Unsplash cover photo (step 5 below; added 23 Dec 2026).
 -- Connect shows a "Demo listing" line on the Place and Event pages of anything Citizens Builder owns, and hides its
 -- Message button (apps/connect/src/frontend/app/listing-pages.jsx).
 --
@@ -135,6 +136,54 @@ begin
   join public.categories c on c.slug = v.slug
   left join public.places p on p.id = ('5eed0003-0000-4000-8000-' || lpad(v.place_no::text, 12, '0'))::uuid
   on conflict (id) do update set date = excluded.date, end_time = excluded.end_time;
+
+  -- 5. Cover photos -----------------------------------------------------------------------------------------------
+  -- Free photos under the Unsplash License (https://unsplash.com/license), hot-linked from images.unsplash.com, the
+  -- one photo host Connect's CSP (img-src) already allows. Each was looked at on 23 Dec 2026: no people, no brand names
+  -- or logos. The photographer of each is in the comment beside it. Re-runs set the same photo again.
+  update public.places p
+     set image_url = 'https://images.unsplash.com/' || v.photo || '?w=1200&h=750&fit=crop&q=70&auto=format'
+    from (values
+    ('5eed0003-0000-4000-8000-000000000001', 'photo-1763410723546-db98ef034af5'), -- Kaylee Stoll
+    ('5eed0003-0000-4000-8000-000000000002', 'photo-1586765501508-cffc1fe200c8'), -- Tommaso Urli
+    ('5eed0003-0000-4000-8000-000000000003', 'photo-1703579996025-c31d66789a9d'), -- Anders Norén
+    ('5eed0003-0000-4000-8000-000000000004', 'photo-1709846486154-f9172678be6f'), -- Mikey Rogers
+    ('5eed0003-0000-4000-8000-000000000005', 'photo-1685303276798-05e7f07d3927'), -- Julie May
+    ('5eed0003-0000-4000-8000-000000000006', 'photo-1758024836397-2c9c698087f0'), -- Clay Banks
+    ('5eed0003-0000-4000-8000-000000000007', 'photo-1426927308491-6380b6a9936f'), -- Barn Images
+    ('5eed0003-0000-4000-8000-000000000008', 'photo-1658301720419-d1c963f7993b'), -- Jennie Razumnaya
+    ('5eed0003-0000-4000-8000-000000000009', 'photo-1788296817269-8df0458ab799'), -- HENG YIN
+    ('5eed0003-0000-4000-8000-000000000010', 'photo-1513021644609-692e9ecb6b4f')  -- Seb Cumberbirch
+    ) as v(id, photo)
+   where p.id = v.id::uuid and p.created_by = builder;
+
+  update public.events e
+     set image_url = 'https://images.unsplash.com/' || v.photo || '?w=1200&h=750&fit=crop&q=70&auto=format' || v.extra
+    from (values
+    ('5eed0004-0000-4000-8000-000000000001', 'photo-1761925116230-d24410fbe1a0', ''),          -- Liana S
+    ('5eed0004-0000-4000-8000-000000000002', 'photo-1699134115116-e5444558651d', ''),          -- Sixteen Miles Out
+    ('5eed0004-0000-4000-8000-000000000003', 'photo-1695960682129-d35477676196', ''),          -- Wenhao Ruan
+    ('5eed0004-0000-4000-8000-000000000004', 'photo-1567306295427-94503f8300d7', ''),          -- Shelley Pauls
+    ('5eed0004-0000-4000-8000-000000000005', 'photo-1793280445244-03d64348ce92', ''),          -- Joao Viegas
+    ('5eed0004-0000-4000-8000-000000000006', 'photo-1796566407281-7cc7bec081f8', ''),          -- Anna Khromova
+    ('5eed0004-0000-4000-8000-000000000007', 'photo-1613244528600-2343a17843a4', ''),          -- Sincerely Media
+    ('5eed0004-0000-4000-8000-000000000008', 'photo-1701220828972-32dedec43aab', ''),          -- MAK
+    ('5eed0004-0000-4000-8000-000000000009', 'photo-1789551479810-96e50efdeebb', ''),          -- Numbers On Your Tip
+    ('5eed0004-0000-4000-8000-000000000010', 'photo-1631606305238-b76ec0f86af3', ''),          -- Michael Fousert
+    ('5eed0004-0000-4000-8000-000000000011', 'photo-1710533788728-800be38530a8', ''),          -- Luke Tokaryk
+    ('5eed0004-0000-4000-8000-000000000012', 'photo-1571030863530-022438ab3049', ''),          -- Priscilla Du Preez
+    ('5eed0004-0000-4000-8000-000000000013', 'photo-1793387279181-62c76ac921c3', ''),          -- Rúben Marques
+    ('5eed0004-0000-4000-8000-000000000014', 'photo-1698850802074-043fe927453e', ''),          -- Jonathan Greenaway
+    ('5eed0004-0000-4000-8000-000000000015', 'photo-1643482013409-a371987f9fbd', '&crop=top'), -- Keith Misner
+    ('5eed0004-0000-4000-8000-000000000016', 'photo-1743385779331-15e7e53c2253', ''),          -- Kelly Sikkema
+    ('5eed0004-0000-4000-8000-000000000017', 'photo-1575819974033-21c1faf2adf0', ''),          -- something magical
+    ('5eed0004-0000-4000-8000-000000000018', 'photo-1647616470401-15849e7aa511', ''),          -- Tim Wildsmith
+    ('5eed0004-0000-4000-8000-000000000019', 'photo-1771736385651-c071580a9d78', ''),          -- Charmil Gandhi
+    ('5eed0004-0000-4000-8000-000000000020', 'photo-1627667049482-dd134b1f6366', ''),          -- Jacob Hodgson
+    ('5eed0004-0000-4000-8000-000000000021', 'photo-1772207896656-4210003d65ee', ''),          -- Val Vesa
+    ('5eed0004-0000-4000-8000-000000000022', 'photo-1629760946220-5693ee4c46ac', '')           -- Nik Korba
+    ) as v(id, photo, extra)
+   where e.id = v.id::uuid and e.created_by = builder;
 
   select count(*) into n_places from public.places where created_by = builder;
   select count(*) into n_events from public.events where created_by = builder;

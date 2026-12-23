@@ -46,6 +46,7 @@ samples) and 14 events (the 13 seed 001 samples and "Community Run").
 | Demo rules | invented names (no Pretoria match in a web search, 21 Dec 2026); no phone, e-mail, website or socials; suburb-only addresses; `verified = false` |
 | In the app | Place and Event pages of anything Citizens Builder owns show a "Demo listing" / "Demo event" line and no Message button (`listing-pages.jsx`) |
 | Triggers | user triggers on `places` and `events` are off for the file's own statements (no follower notifications, no billing tally, no six-month delete guard), as in migration 215 |
+| Cover photos | one free Unsplash photo per listing, hot-linked from `images.unsplash.com` (Connect's CSP allows it); no people, brand names or logos; photographers named beside each id in the file (added 23 Dec 2026) |
 | Re-run | safe: places stay, every event moves to its next weekday slot, 1 to 4 weeks ahead. Re-run every week or two |
 | Remove | `002_realistic_demo_pretoria_remove.sql` (deletes the new ids only). The 62 old rows come back only from a Supabase backup |
 
