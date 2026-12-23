@@ -100,7 +100,9 @@ describe("the expanded listing sheet (#210)", () => {
 
   it("lifts every foot card row by --card-foot and lets the chosen card read larger than its neighbours (2026-12-23)", () => {
     expect(css).toMatch(/--card-foot: 8px;/);
-    expect(css).toMatch(/--pp-peek: calc\(var\(--hit\) \+ var\(--space-1\) \+ var\(--pp-square\) \+ var\(--card-foot\) \+ var\(--safe-bottom\)\);/);
+    // the pin carousel sits 5 px higher than the other foot rows (founder, 2026-12-23)
+    expect(css).toMatch(/--pp-foot: 13px;/);
+    expect(css).toMatch(/--pp-peek: calc\(var\(--hit\) \+ var\(--space-1\) \+ var\(--pp-square\) \+ var\(--pp-foot\) \+ var\(--safe-bottom\)\);/);
     expect(css).toMatch(/--xp-focus: calc\(var\(--xp-focus-head\) \+ var\(--space-1\) \+ var\(--pp-square\) \+ var\(--card-foot\)\);/);
     expect(css).toMatch(/\[data-mv2='xcard'\]:not\(\[data-selected\]\) \{\s*opacity: 0\.55;\s*transform: scale\(0\.88\);/);
     expect(css).toMatch(/\[data-mv2='xfocus'\] \[data-mv2='xrow'\]:has\(\[data-mv2='xcard'\]\[data-selected\]\) \[data-mv2='xcard'\]:not\(\[data-selected\]\) \{\s*transform: scale\(0\.94\);/);

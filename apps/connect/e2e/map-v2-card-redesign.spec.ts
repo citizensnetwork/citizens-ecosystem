@@ -12,6 +12,8 @@ type Seed = Parameters<typeof mockMapNetwork>[1];
 const panel = (page: Page) => page.locator("[data-mv2='explore']");
 // the air under a foot card row: --card-foot, the 2 px hairline + 6 px (founder, 2026-12-23: raise the cards about 6 px)
 const HAIR = 8;
+// the pin carousel's foot: --pp-foot, 5 px higher still (founder, 2026-12-23)
+const PIN_FOOT = 13;
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
@@ -109,7 +111,7 @@ test.describe("preview cards (phone)", () => {
     await page.waitForTimeout(700);
     const foot = (await hours.count()) ? (await hours.boundingBox())! : (await card.boundingBox())!;
     const gap = vh - (foot.y + foot.height);
-    expect(gap).toBeGreaterThanOrEqual(HAIR - 0.5);
-    expect(gap).toBeLessThanOrEqual(HAIR + 1);
+    expect(gap).toBeGreaterThanOrEqual(PIN_FOOT - 0.5);
+    expect(gap).toBeLessThanOrEqual(PIN_FOOT + 1);
   });
 });
