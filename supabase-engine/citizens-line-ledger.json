@@ -286,6 +286,10 @@
     "222_offered_services.sql": {
       "verdict": "citizens-only",
       "reason": "Connect: Offer services (founder 2026-12-22): service_categories (seeded) and offered_services with RLS and one invoker trigger; reads profiles, service_areas and is_admin. No engine twin."
+    },
+    "223_place_posts.sql": {
+      "verdict": "citizens-only",
+      "reason": "Connect: visitor posts on a Place that wait for the owner (founder 2026-12-22): place_posts with RLS, decide_place_post, two notification kinds and one report kind. No engine twin."
     }
   }
 }

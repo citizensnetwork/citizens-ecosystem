@@ -124,6 +124,19 @@ describe("POST /api/admin/reports/[id]/remove-comment", () => {
     expect(logAdminAction).not.toHaveBeenCalled();
   });
 
+  it("deletes a reported visitor post on a Place the same way (migration 223)", async () => {
+    const PLACE = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+    replies["reports.select"] = { data: { ...openReport.data, target_type: "place_post" }, error: null };
+    replies["place_posts.select"] = { data: { id: COMMENT, user_id: AUTHOR, target_id: PLACE, body: "Bad words" }, error: null };
+    const res = await call();
+    expect(res.status).toBe(200);
+    expect(ops.map((o) => `${o.table}.${o.op}`)).toEqual(["reports.select", "place_posts.select", "place_posts.delete", "reports.update"]);
+    expect(ops[3].payload).toMatchObject({ resolution_notes: "Post deleted for violating guidelines." });
+    const entry = logAdminAction.mock.calls[0][1] as { metadata: Record<string, unknown> };
+    expect(entry).toMatchObject({ action: "place_post.removed", targetType: "place_post", targetId: COMMENT });
+    expect(entry.metadata).toMatchObject({ comment_target_type: "place", comment_target_id: PLACE, excerpt: "Bad words" });
+  });
+
   it("409 when another admin resolved the report between the read and the update", async () => {
     replies["reports.update"] = { data: null, error: null };
     expect((await call()).status).toBe(409);

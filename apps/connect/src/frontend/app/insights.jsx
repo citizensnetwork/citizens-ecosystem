@@ -378,7 +378,8 @@
   function ReportCard({ r, onResolve, onRemoveComment }) {
     const [confirming, setConfirming] = useState(false);
     const [busy, setBusy] = useState(false);
-    const isComment = r.targetType === 'comment' && !!onRemoveComment;
+    const noun = r.targetType === 'place_post' ? 'post' : 'comment';
+    const isComment = (r.targetType === 'comment' || r.targetType === 'place_post') && !!onRemoveComment;
     const removeComment = async () => {
       setBusy(true);
       const ok = await onRemoveComment(r.id);
@@ -397,7 +398,7 @@
             h('div', { className: 'flex items-center gap-2 mt-1 flex-wrap text-[10px]' },
               h('span', { className: 'font-bold px-2 py-0.5 rounded-full', style: { background: sev.c + '1c', color: sev.c } }, sev.l + ' severity'),
               h('span', { className: 'text-muted-foreground capitalize flex items-center gap-1' }, h(Icon, { name: 'Tag', size: 9 }), r.reason),
-              h('span', { className: 'text-muted-foreground' }, r.targetType)))),
+              h('span', { className: 'text-muted-foreground' }, String(r.targetType || '').replace('_', ' '))))),
         h('p', { className: 'text-xs text-muted-foreground mt-3 leading-relaxed' }, r.detail),
         h('div', { className: 'flex items-center gap-2 mt-3 text-[11px] text-muted-foreground' },
           r.reporterPhoto ? h(Avatar, { src: r.reporterPhoto, size: 18, rounded: 'full' }) : h('div', { className: 'w-[18px] h-[18px] rounded-full bg-muted flex items-center justify-center' }, h(Icon, { name: 'User', size: 10 })),
@@ -405,15 +406,15 @@
           h('span', null, '· ' + new Date(r.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))),
         r.resolution && r.status !== 'open' && h('div', { className: 'mt-3 p-2.5 bg-muted/60 rounded-xl' },
           h('p', { className: 'text-[10px] font-bold text-muted-foreground uppercase tracking-wide mb-0.5' }, 'Resolution'), h('p', { className: 'text-xs text-foreground' }, r.resolution))),
-      r.status === 'open' && isComment && confirming && h('div', { className: 'border-t border-border p-3 space-y-2', 'data-confirm': 'delete-comment', role: 'alertdialog', 'aria-label': 'Confirm deleting this comment' },
-        h('p', { className: 'text-xs text-foreground leading-relaxed' }, 'Delete this comment for everyone? It cannot be undone. The report is marked resolved and the action is logged.'),
+      r.status === 'open' && isComment && confirming && h('div', { className: 'border-t border-border p-3 space-y-2', 'data-confirm': 'delete-comment', role: 'alertdialog', 'aria-label': 'Confirm deleting this ' + noun },
+        h('p', { className: 'text-xs text-foreground leading-relaxed' }, 'Delete this ' + noun + ' for everyone? It cannot be undone. The report is marked resolved and the action is logged.'),
         h('div', { className: 'flex gap-2' },
-          h(Button, { variant: 'danger', size: 'sm', className: 'flex-1', icon: 'Trash2', disabled: busy, onClick: removeComment }, busy ? 'Deleting…' : 'Delete comment'),
+          h(Button, { variant: 'danger', size: 'sm', className: 'flex-1', icon: 'Trash2', disabled: busy, onClick: removeComment }, busy ? 'Deleting…' : 'Delete ' + noun),
           h(Button, { variant: 'outline', size: 'sm', disabled: busy, onClick: () => setConfirming(false) }, 'Keep it'))),
       r.status === 'open' && !(isComment && confirming) && h('div', { className: 'border-t border-border p-3 flex gap-2' },
         h(Button, { variant: 'success', size: 'sm', className: 'flex-1', icon: 'Check', onClick: () => onResolve(r.id, 'resolved', 'Reviewed and actioned.') }, 'Resolve'),
         isComment
-          ? h(Button, { variant: 'danger', size: 'sm', className: 'flex-1', icon: 'Trash2', onClick: () => setConfirming(true) }, 'Delete comment')
+          ? h(Button, { variant: 'danger', size: 'sm', className: 'flex-1', icon: 'Trash2', onClick: () => setConfirming(true) }, 'Delete ' + noun)
           : h(Button, { variant: 'danger', size: 'sm', className: 'flex-1', icon: 'Trash2', onClick: () => onResolve(r.id, 'removed', 'Content removed for violating guidelines.') }, 'Remove'),
         h(Button, { variant: 'outline', size: 'sm', icon: 'X', onClick: () => onResolve(r.id, 'dismissed', 'Reviewed — no action needed.') }, 'Dismiss')));
   }

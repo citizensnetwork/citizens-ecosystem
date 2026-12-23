@@ -343,6 +343,9 @@
     const setTab = (t) => go('dashboard', t === 'overview' ? {} : { tab: t }, { replace: true, keepScroll: true });
     // Listing automation (automation.jsx): consent level, sources and the suggestions inbox.
     const auto = window.useAutomation(app);
+    // What visitors shared about this Contributor's places and waits for a yes (place-posts.jsx, migration 223).
+    const visitorPosts = window.CCPlacePosts.useWaiting(activeContributorId);
+    const toDecide = auto.pending.length + visitorPosts.waiting.length;
     const [tool, setTool] = useState(null); // null | 'volunteer' | 'analytics'
     const [bcTarget, setBcTarget] = useState('');
     const [newsComposing, setNewsComposing] = useState(false);
@@ -360,7 +363,7 @@
     const listingRole = app.listingRole || 'owner';
     const canEdit = listingRole === 'owner' || listingRole === 'editor';
     const isOwnerUi = listingRole === 'owner';
-    const dashTabs = ['overview', 'events', 'news', { value: 'suggestions', label: 'suggestions' + (auto.pending.length ? ' (' + auto.pending.length + ')' : '') }, 'profile'];
+    const dashTabs = ['overview', 'events', 'news', { value: 'suggestions', label: 'suggestions' + (toDecide ? ' (' + toDecide + ')' : '') }, 'profile'];
     if (isOwnerUi) {
       const inboxBadge = (conversations || []).reduce((n, c) => n + (c.unread || 0), 0)
         + ((volunteerApps || []).filter((v) => v.status === 'pending').length)
@@ -413,6 +416,7 @@
 
         h('div', { className: 'px-4 sm:px-5' },
           tab === 'overview' && h('div', { className: 'space-y-4 fade-in' },
+            h(window.CCPlacePosts.WaitingLine, { count: visitorPosts.waiting.length, onOpen: () => setTab('suggestions') }),
             h('div', { className: 'bg-card rounded-2xl p-4 border border-border' },
               h('div', { className: 'flex items-center justify-between mb-1' },
                 h('p', { className: 'text-sm font-bold text-foreground' }, "This Week's Activity")),
@@ -481,6 +485,8 @@
               onDelete: () => deleteNewsPost(post.id),
             }))),
 
+          tab === 'suggestions' && h(window.CCPlacePosts.Approvals, { posts: visitorPosts, canEdit }),
+          tab === 'suggestions' && visitorPosts.waiting.length + visitorPosts.showing.length > 0 && h('h3', { className: 'text-foreground text-base mb-2' }, 'Suggested updates'),
           tab === 'suggestions' && h(window.SuggestionsTab, { auto, onOpenSettings: () => setTab('profile'), onViewEvent: (id) => go('event', { id }) }),
 
           tab === 'profile' && h('div', { className: 'space-y-4' },
