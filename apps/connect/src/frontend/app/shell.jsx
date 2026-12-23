@@ -16,8 +16,8 @@
   ];
 
   function roleBadge(role) {
-    if (role === 'admin') return { label: 'Admin', color: '#8E44AD', fg: '#FFFFFF', icon: 'Shield' };
-    if (role === 'contributor') return { label: 'Contributor', color: '#F2BD22', fg: '#0A0908', icon: 'Crown' };
+    if (role === 'admin') return { label: 'Admin', color: 'var(--plum)', fg: 'var(--surface-0)', icon: 'Shield' };
+    if (role === 'contributor') return { label: 'Contributor', color: 'var(--accent)', fg: 'var(--accent-contrast)', icon: 'Crown' };
     return null;
   }
 
@@ -97,20 +97,20 @@
     links.push({ p: 'settings', label: 'Settings', icon: 'Settings' });
 
     return React.createElement('div', {
-      ref, className: cx('absolute z-[150] w-72 glass-strong rounded-2xl shadow-2xl border border-white/60 overflow-hidden fade-in', pos),
+      ref, className: cx('absolute z-[150] w-72 glass-strong rounded-2xl shadow-2xl border border-border overflow-hidden fade-in', pos),
     },
       React.createElement('div', { className: 'relative' },
         React.createElement('div', { className: 'h-20 overflow-hidden' },
           React.createElement(SmartImage, { src: user.coverPhoto, alt: '', className: 'w-full h-full' }),
           React.createElement('div', { className: 'absolute inset-0 bg-gradient-to-t from-black/55 to-transparent' })),
         React.createElement('div', { className: 'absolute bottom-0 left-4 translate-y-1/2' },
-          React.createElement(Avatar, { src: user.profilePhoto, name: user.name, size: 48, rounded: 'xl', ring: '#F7F4EE' }))),
+          React.createElement(Avatar, { src: user.profilePhoto, name: user.name, size: 48, rounded: 'xl', ring: 'var(--surface-0)' }))),
       React.createElement('div', { className: 'pt-8 pb-4 px-4' },
         React.createElement('p', { className: 'text-sm font-bold text-foreground' }, user.name),
         React.createElement('div', { className: 'flex items-center gap-1.5 mt-0.5' },
-          role === 'admin' && React.createElement(Icon, { name: 'Shield', size: 11, className: 'text-[#8E44AD]' }),
+          role === 'admin' && React.createElement(Icon, { name: 'Shield', size: 11, className: 'text-plum' }),
           role === 'contributor' && React.createElement(Icon, { name: 'Crown', size: 11, className: 'text-gold' }),
-          React.createElement('span', { className: 'text-[10px] font-semibold text-muted-foreground capitalize' }, role)),
+          React.createElement('span', { className: 'text-xs font-semibold text-muted-foreground capitalize' }, role)),
         React.createElement('p', { className: 'text-xs text-muted-foreground mt-2 leading-relaxed line-clamp-2' }, user.bio),
 
         React.createElement('div', { className: 'mt-3 space-y-0.5 border-t border-border pt-3' },
@@ -121,7 +121,7 @@
             React.createElement(Icon, { name: l.icon, size: 15, className: 'text-muted-foreground' }),
             React.createElement('span', null, l.label),
             l.count > 0 && React.createElement('span', {
-              className: 'ml-auto min-w-[20px] h-5 px-1.5 rounded-full bg-gold text-foreground text-[11px] font-bold flex items-center justify-center',
+              className: 'ml-auto min-w-[20px] h-5 px-1.5 rounded-full bg-gold text-foreground text-xs font-bold flex items-center justify-center',
               'aria-label': window.MapV2Strings.nav.unread(l.count),
             }, l.count),
             React.createElement(Icon, { name: 'ChevronRight', size: 13, className: cx(l.count > 0 ? '' : 'ml-auto', 'text-muted-foreground') })))),
@@ -167,13 +167,13 @@
         'aria-expanded': open,
         className: cx('overflow-hidden relative block',
           round ? 'w-12 h-12 glass rounded-full shadow-xl ring-2 ring-gold'
-            : floating ? 'w-12 h-12 glass rounded-2xl shadow-xl border border-white/60'
+            : floating ? 'w-12 h-12 glass rounded-2xl shadow-xl border border-border'
               : 'w-9 h-9 rounded-xl ring-1 ring-border'),
       },
         React.createElement(Avatar, { src: user.profilePhoto, name: user.name, size, rounded: round ? 'full' : 'xl' }),
         role !== 'citizen' && React.createElement('span', {
           className: 'absolute bottom-0.5 right-0.5 w-3.5 h-3.5 rounded-full bg-gold border-2 border-white flex items-center justify-center',
-        }, React.createElement(Icon, { name: 'Crown', size: 7, className: 'text-white' }))),
+        }, React.createElement(Icon, { name: 'Crown', size: 7 }))),
       open && React.createElement(ProfilePanel, { onClose: () => setOpen(false), anchor: 'top' }));
   }
 
@@ -197,35 +197,35 @@
     const rb = roleBadge(role);
 
     return React.createElement('aside', {
-      className: cx('hidden md:flex flex-col glass border-r border-white/40 z-40 shrink-0 transition-all duration-300 relative', collapsed ? 'w-[74px]' : 'w-64'),
+      className: cx('hidden md:flex flex-col glass border-r border-border z-40 shrink-0 transition-all duration-300 relative', collapsed ? 'w-[74px]' : 'w-64'),
     },
       // logo
       React.createElement('button', {
         onClick: () => go('home'),
-        className: cx('px-4 py-5 border-b border-white/30 flex items-center', collapsed ? 'justify-center' : 'gap-3'),
+        className: cx('px-4 py-5 border-b border-border flex items-center', collapsed ? 'justify-center' : 'gap-3'),
       },
         // the Citizens crown (auth.jsx), bare on the glass: the gold PNG would
         // vanish on the old gold-gradient tile
         React.createElement(window.CrownMark, { size: 40 }),
         !collapsed && React.createElement('div', { className: 'text-left overflow-hidden' },
           React.createElement('p', { className: 'text-sm font-bold text-foreground tracking-tight leading-none font-display' }, 'Citizens'),
-          React.createElement('p', { className: 'text-[10px] text-gold font-bold tracking-[0.22em] uppercase mt-0.5' }, 'Connect'))),
+          React.createElement('p', { className: 'text-xs text-gold-dark font-semibold mt-0.5' }, 'Connect'))),
 
       // user mini profile
-      React.createElement('div', { className: cx('border-b border-white/20 relative', collapsed ? 'px-2 py-3' : 'px-3 py-3') },
+      React.createElement('div', { className: cx('border-b border-border relative', collapsed ? 'px-2 py-3' : 'px-3 py-3') },
         React.createElement('button', {
           onClick: () => setShowProfile((s) => !s),
           className: cx('flex items-center w-full rounded-xl transition-colors hover:bg-accent/50 p-2', collapsed ? 'justify-center' : 'gap-3'),
         },
           React.createElement('div', { className: 'relative shrink-0' },
-            React.createElement(Avatar, { src: user.profilePhoto, name: user.name, size: 36, ring: 'rgba(242,189,34,0.4)' }),
+            React.createElement(Avatar, { src: user.profilePhoto, name: user.name, size: 36, ring: 'var(--accent-soft)' }),
             role !== 'citizen' && React.createElement('span', {
               className: 'absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full border-2 border-background flex items-center justify-center',
               style: { background: rb.color },
             }, React.createElement(Icon, { name: rb.icon, size: 8, style: { color: rb.fg } }))),
           !collapsed && React.createElement('div', { className: 'text-left overflow-hidden flex-1' },
             React.createElement('p', { className: 'text-xs font-semibold text-foreground truncate leading-tight' }, user.name),
-            React.createElement('p', { className: 'text-[10px] text-muted-foreground capitalize' }, role))),
+            React.createElement('p', { className: 'text-xs text-muted-foreground capitalize' }, role))),
         showProfile && React.createElement(ProfilePanel, { onClose: () => setShowProfile(false), anchor: 'sidebar' })),
 
       // nav
@@ -241,10 +241,10 @@
             a && !collapsed && React.createElement('span', { className: 'absolute left-0 top-1/2 -translate-y-1/2 w-0.5 h-6 bg-gold rounded-r-full' }),
             React.createElement('div', { className: 'relative shrink-0' },
               React.createElement(Icon, { name: t.icon, size: 17, strokeWidth: a ? 2.4 : 1.8 }),
-              b > 0 && collapsed && React.createElement('span', { className: 'absolute -top-1.5 -right-1.5 w-3.5 h-3.5 bg-gold text-white text-[8px] font-bold rounded-full flex items-center justify-center' }, b)),
+              b > 0 && collapsed && React.createElement('span', { className: 'absolute -top-1.5 -right-1.5 w-3.5 h-3.5 bg-gold text-secondary-foreground text-[8px] font-bold rounded-full flex items-center justify-center' }, b)),
             !collapsed && React.createElement(React.Fragment, null,
               React.createElement('span', { className: 'flex-1 text-left' }, t.label),
-              b > 0 && React.createElement('span', { className: 'min-w-[20px] h-5 px-1 bg-gold text-black text-[10px] font-bold rounded-full flex items-center justify-center' }, b)));
+              b > 0 && React.createElement('span', { className: 'min-w-[20px] h-5 px-1 bg-gold text-secondary-foreground text-xs font-bold rounded-full flex items-center justify-center' }, b)));
         })),
 
       // Application status only — shown once a citizen has actually started
@@ -253,44 +253,21 @@
       // page; a citizen finds it in their own profile management instead).
       // Pending (D-12) → their Dashboard; an approved one is already a Contributor.
       !collapsed && isPendingApplicant &&
-        React.createElement('div', { className: 'px-3 pb-3 border-t border-white/20 pt-3' },
+        React.createElement('div', { className: 'px-3 pb-3 border-t border-border pt-3' },
           React.createElement('button', { onClick: () => go('dashboard'), className: 'w-full text-left rounded-xl p-3.5 bg-accent/70 border border-gold/20 hover:bg-accent' },
             React.createElement('div', { className: 'flex items-center gap-2 mb-1' },
               React.createElement(Icon, { name: 'Clock', size: 13, className: 'text-gold-dark' }),
-              React.createElement('p', { className: 'text-[11px] font-bold text-gold-dark' }, 'Application under review')),
-            React.createElement('p', { className: 'text-[9px] text-gold-dark/75' }, "Finish your profile while you wait. We'll notify you once an admin responds."))),
+              React.createElement('p', { className: 'text-xs font-bold text-gold-dark' }, 'Application under review')),
+            React.createElement('p', { className: 'text-xs text-muted-foreground' }, "Finish your profile while you wait. We'll notify you once an admin responds."))),
 
       // collapse
-      React.createElement('div', { className: cx('border-t border-white/20', collapsed ? 'p-2' : 'px-3 py-3') },
+      React.createElement('div', { className: cx('border-t border-border', collapsed ? 'p-2' : 'px-3 py-3') },
         React.createElement('button', {
           onClick: () => setCollapsed((c) => !c),
           className: 'w-full flex items-center justify-center gap-2 py-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-accent/60 transition-all text-xs font-medium',
         },
           React.createElement(Icon, { name: collapsed ? 'ChevronRight' : 'ChevronLeft', size: 15 }),
           !collapsed && React.createElement('span', null, 'Collapse'))));
-  }
-
-  // ── Floating create FAB (contributors) ──
-  // Pack 08: the + button is hidden on the map so the map keeps the screen.
-  // The create flow itself stays (openCreate, this menu, every other screen). Restore by flipping the flag.
-  const SHOW_CREATE_ON_MAP = false;
-  function CreateFab() {
-    const { isContributor, listingRole, nav, openCreate } = window.useApp();
-    const [open, setOpen] = useState(false);
-    if (!SHOW_CREATE_ON_MAP && nav.page === 'home') return null;
-    if (!(isContributor || listingRole === 'editor') || ['messages', 'settings', 'intake-upgrade'].includes(nav.page)) return null;
-    // There is no bottom bar: the button sits level with the folding nav, clear of the Explore row above it.
-    return React.createElement('div', { className: 'fixed right-4 md:bottom-6 z-40 flex flex-col items-end gap-2 bottom-[calc(env(safe-area-inset-bottom)+12px)]' },
-      open && React.createElement(React.Fragment, null,
-        React.createElement('button', { onClick: () => { openCreate('place'); setOpen(false); }, className: 'flex items-center gap-2 pl-3 pr-4 py-2.5 rounded-2xl glass-strong shadow-xl border border-white/60 scale-in' },
-          React.createElement(Icon, { name: 'MapPin', size: 15, className: 'text-[#3498DB]' }), React.createElement('span', { className: 'text-xs font-bold' }, 'Add Place')),
-        React.createElement('button', { onClick: () => { openCreate('event'); setOpen(false); }, className: 'flex items-center gap-2 pl-3 pr-4 py-2.5 rounded-2xl glass-strong shadow-xl border border-white/60 scale-in' },
-          React.createElement(Icon, { name: 'CalendarPlus', size: 15, className: 'text-gold-dark' }), React.createElement('span', { className: 'text-xs font-bold' }, 'Create Event'))),
-      React.createElement('button', {
-        onClick: () => setOpen((o) => !o),
-        className: 'w-14 h-14 rounded-2xl gold-gradient text-white shadow-[0_8px_24px_rgba(242,189,34,0.5)] flex items-center justify-center transition-transform active:scale-95',
-        style: { transform: open ? 'rotate(45deg)' : 'none' },
-      }, React.createElement(Icon, { name: 'Plus', size: 24, strokeWidth: 2.5 })));
   }
 
   // ── Page router ──
@@ -390,14 +367,14 @@
   function AssistBanner() {
     const { assistMode, activeContributor, exitAssist } = window.useApp();
     if (!assistMode) return null;
-    return React.createElement('div', { className: 'shrink-0 flex items-center gap-2.5 px-4 py-2 bg-[#8E44AD] text-white z-30' },
+    return React.createElement('div', { className: 'shrink-0 flex items-center gap-2.5 px-4 py-2 bg-plum text-background z-30' },
       React.createElement(Icon, { name: 'KeyRound', size: 14, className: 'shrink-0' }),
       React.createElement('p', { className: 'text-xs font-semibold flex-1 min-w-0 truncate' },
         'Assist mode — acting as ',
         React.createElement('b', null, activeContributor ? activeContributor.name : 'contributor')),
       React.createElement('button', {
         onClick: exitAssist,
-        className: 'flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/20 hover:bg-white/30 transition-colors text-[11px] font-bold shrink-0',
+        className: 'flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-background/20 hover:bg-background/30 transition-colors text-xs font-bold shrink-0',
       },
         React.createElement(Icon, { name: 'LogOut', size: 12 }), 'Exit'));
   }
@@ -575,7 +552,6 @@
       React.createElement('main', { className: 'connect-app-main' },
         React.createElement(AssistBanner),
         React.createElement(CurrentPage)),
-      React.createElement(CreateFab),
       createKind && React.createElement(window.CreateFlow, { kind: createKind, editing: createEditing }),
       window.MessagesPanelHost && React.createElement(window.MessagesPanelHost),
       window.CCtweaks && React.createElement(window.CCtweaks),

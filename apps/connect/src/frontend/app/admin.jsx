@@ -11,9 +11,9 @@
   const Icon = window.Icon;
 
   const STATUS = {
-    pending: { label: 'Pending Review', color: '#D97706', bg: '#FEF3C7', icon: 'Clock' },
-    approved: { label: 'Approved', color: '#16A34A', bg: '#DCFCE7', icon: 'CheckCircle2' },
-    rejected: { label: 'Rejected', color: '#DC2626', bg: '#FEE2E2', icon: 'XCircle' },
+    pending: { label: 'Pending Review', color: 'var(--warn)', bg: window.UI.tint('var(--warn)'), icon: 'Clock' },
+    approved: { label: 'Approved', color: 'var(--ok)', bg: window.UI.tint('var(--ok)'), icon: 'CheckCircle2' },
+    rejected: { label: 'Rejected', color: 'var(--error)', bg: window.UI.tint('var(--error)'), icon: 'XCircle' },
   };
 
   function PageHeader({ children }) {
@@ -56,15 +56,15 @@
               h('span', { className: 'px-2 py-0.5 rounded-full text-[9px] font-bold flex items-center gap-1', style: { background: st.bg, color: st.color } },
                 h(Icon, { name: st.icon, size: 9 }), st.label)),
             h('div', { className: 'flex items-center gap-2 mt-1 flex-wrap' },
-              cat && h('span', { className: 'text-[10px] font-semibold px-2 py-0.5 rounded-full', style: { background: cat.hex + '1c', color: cat.hex } }, cat.name),
-              h('span', { className: 'text-[10px] text-muted-foreground flex items-center gap-1' }, h(Icon, { name: 'MapPin', size: 9 }), app.location),
-              h('span', { className: 'text-[10px] text-muted-foreground' }, 'Applied ' + fmt(app.submittedAt))))),
+              cat && h('span', { className: 'text-xs font-semibold px-2 py-0.5 rounded-full', style: { background: window.UI.tint(cat.hex), color: window.UI.catInk(cat.hex) } }, cat.name),
+              h('span', { className: 'text-xs text-muted-foreground flex items-center gap-1' }, h(Icon, { name: 'MapPin', size: 9 }), app.location),
+              h('span', { className: 'text-xs text-muted-foreground' }, 'Applied ' + fmt(app.submittedAt))))),
         // A removal is moderation: whoever decides on a re-application should know before approving.
-        app.status === 'pending' && app.previouslyRemovedAt && h('div', { className: 'mt-3 flex items-start gap-2 p-3 rounded-xl bg-[#FEF3C7] text-[#92400E]', 'data-testid': 'previously-removed' },
+        app.status === 'pending' && app.previouslyRemovedAt && h('div', { className: 'mt-3 flex items-start gap-2 p-3 rounded-xl bg-warn/10 text-warn', 'data-testid': 'previously-removed' },
           h(Icon, { name: 'Flag', size: 14, className: 'shrink-0 mt-0.5' }),
           h('p', { className: 'text-xs leading-relaxed' }, 'Previously removed by an admin on ' + fmt(app.previouslyRemovedAt) + '. Check why before you approve this one.')),
         // Care / Recovery (#202, founder decision 2026-10-21): they list with EXTRA admin review.
-        app.status === 'pending' && window.CCPresets.needsExtraReview(app.category) && h('div', { className: 'mt-3 flex items-start gap-2 p-3 rounded-xl bg-[#FEF3C7] text-[#92400E]', 'data-testid': 'extra-review' },
+        app.status === 'pending' && window.CCPresets.needsExtraReview(app.category) && h('div', { className: 'mt-3 flex items-start gap-2 p-3 rounded-xl bg-warn/10 text-warn', 'data-testid': 'extra-review' },
           // A shield, not the flag: the flag stays with the warning about THIS applicant (previously removed); this is the procedure.
           h(Icon, { name: 'ShieldCheck', size: 14, className: 'shrink-0 mt-0.5' }),
           h('div', null,
@@ -72,7 +72,7 @@
             h('p', { className: 'text-xs leading-relaxed' }, window.CCPresets.COPY.adminCheck))),
         h('p', { className: 'text-xs text-muted-foreground mt-3 leading-relaxed' }, app.bio),
         h('div', { className: 'mt-3 p-3 bg-muted/60 rounded-xl' },
-          h('p', { className: 'text-[10px] font-bold text-muted-foreground uppercase tracking-wide mb-1' }, 'Why they want to contribute'),
+          h('p', { className: 'text-xs font-bold text-muted-foreground mb-1' }, 'Why they want to contribute'),
           h('p', { className: 'text-xs text-foreground leading-relaxed' }, app.reason)),
         covers.length > 0 && h('div', { className: 'flex gap-2 mt-3 overflow-x-auto scrollbar-none' },
           covers.map((u) => h('img', { key: u, src: u, alt: '', loading: 'lazy', className: 'h-16 w-28 rounded-lg object-cover border border-border shrink-0' }))),
@@ -85,7 +85,7 @@
         // link can't be made safe (not http/https) is dropped by SocialLinks.
         app.socials && Object.keys(app.socials).length > 0 && h(window.UI.SocialLinks, { socials: app.socials, className: 'mt-3' }),
         app.reviewNote && h('div', { className: 'mt-3 p-3 bg-card border border-border rounded-xl' },
-          h('p', { className: 'text-[10px] font-bold text-muted-foreground uppercase tracking-wide mb-1' }, 'Admin note'),
+          h('p', { className: 'text-xs font-bold text-muted-foreground mb-1' }, 'Admin note'),
           h('p', { className: 'text-xs text-foreground' }, app.reviewNote))),
       // actions
       app.status === 'pending' && h('div', { className: 'border-t border-border p-4' },
@@ -102,16 +102,16 @@
                   : 'This puts them in ' + W.term('discovery') + ', and emails them. They have no map pin, so they will not be on the map.'),
               // Only a rejection carries words: the applicant is shown this reason (notification + email).
               mode === 'reject' && h('textarea', { value: note, onChange: (e) => setNote(e.target.value), rows: 3, maxLength: 1000, placeholder: 'Why not yet? The applicant will read this, so keep it kind and clear.', 'aria-label': 'Reason for the applicant', className: window.UI.inputCls + ' resize-none' }),
-              error && h('p', { className: 'text-xs font-semibold text-[#DC2626]', role: 'alert' }, error),
+              error && h('p', { className: 'text-xs font-semibold text-destructive', role: 'alert' }, error),
               h('div', { className: 'flex gap-2' },
-                h('button', { onClick: confirm, disabled: busy || needsReason, className: cx('flex-1 py-2.5 rounded-xl text-xs font-bold text-white disabled:opacity-50', mode === 'approve' ? 'bg-[#16A34A] hover:bg-green-700' : 'bg-[#DC2626] hover:bg-red-700') }, busy ? 'Saving…' : 'Confirm'),
+                h('button', { onClick: confirm, disabled: busy || needsReason, className: cx('flex-1 py-2.5 rounded-xl text-xs font-bold text-background disabled:opacity-50', mode === 'approve' ? 'bg-ok hover:opacity-90' : 'bg-destructive hover:opacity-90') }, busy ? 'Saving…' : 'Confirm'),
                 h(Button, { variant: 'outline', disabled: busy, onClick: () => { setMode(null); setNote(''); setError(''); } }, 'Cancel')))),
-      app.status === 'approved' && h('div', { className: 'border-t border-green-100 px-4 py-3 bg-[#DCFCE7]/40 flex items-center gap-2' },
-        h(Icon, { name: 'CheckCircle2', size: 14, className: 'text-[#16A34A]' }),
-        h('p', { className: 'text-xs font-semibold text-[#16A34A]' }, 'Approved — contributor access granted' + (app.reviewedAt ? ' · ' + fmt(app.reviewedAt) : ''))),
-      app.status === 'rejected' && h('div', { className: 'border-t border-red-100 px-4 py-3 bg-[#FEE2E2]/40 flex items-center gap-2' },
-        h(Icon, { name: 'XCircle', size: 14, className: 'text-[#DC2626]' }),
-        h('p', { className: 'text-xs font-semibold text-[#DC2626]' }, 'Rejected' + (app.reviewedAt ? ' · ' + fmt(app.reviewedAt) : ''))));
+      app.status === 'approved' && h('div', { className: 'border-t border-ok/30 px-4 py-3 bg-ok/10 flex items-center gap-2' },
+        h(Icon, { name: 'CheckCircle2', size: 14, className: 'text-ok' }),
+        h('p', { className: 'text-xs font-semibold text-ok' }, 'Approved — contributor access granted' + (app.reviewedAt ? ' · ' + fmt(app.reviewedAt) : ''))),
+      app.status === 'rejected' && h('div', { className: 'border-t border-destructive/30 px-4 py-3 bg-destructive/10 flex items-center gap-2' },
+        h(Icon, { name: 'XCircle', size: 14, className: 'text-destructive' }),
+        h('p', { className: 'text-xs font-semibold text-destructive' }, 'Rejected' + (app.reviewedAt ? ' · ' + fmt(app.reviewedAt) : ''))));
   }
   const fmt = (d) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -236,11 +236,11 @@
       h('p', { className: 'text-xs text-muted-foreground leading-relaxed' },
         "Create " + W.term('partner', 'a') + " listing on their behalf — it goes live in " + W.term('discovery') + " immediately, and on the map when you give it a location. The real person or org signs in with the email below (a 6-digit code we email them, or Google) and is asked to confirm the listing is theirs; only then does it become theirs to manage from their own " + W.t('screen.portal.title') + ". If that email already has an account, they are asked to attach the listing to it, and nothing on the account changes unless they confirm."),
 
-      result && h('div', { className: 'p-3 rounded-xl bg-[#DCFCE7] border border-green-200 flex items-start gap-2', 'data-testid': 'create-result' },
-        h(Icon, { name: 'CheckCircle2', size: 15, className: 'text-[#16A34A] shrink-0 mt-0.5' }),
-        h('div', { className: 'text-xs text-[#15803d] leading-relaxed space-y-1' },
+      result && h('div', { className: 'p-3 rounded-xl bg-ok/10 border border-ok/30 flex items-start gap-2', 'data-testid': 'create-result' },
+        h(Icon, { name: 'CheckCircle2', size: 15, className: 'text-ok shrink-0 mt-0.5' }),
+        h('div', { className: 'text-xs text-ok leading-relaxed space-y-1' },
           h('p', null, h('strong', null, 'Live: '), '/' + result.slug + ' — waiting for ', h('strong', null, result.claimEmail), ' to confirm it', result.ownerHasAccount ? ' (that address already has an account, so they will be asked to attach it)' : ''),
-          h('p', { 'data-testid': 'create-email-status', className: result.emailRequested && result.email !== 'sent' ? 'font-semibold text-[#B45309]' : undefined },
+          h('p', { 'data-testid': 'create-email-status', className: result.emailRequested && result.email !== 'sent' ? 'font-semibold text-warn' : undefined },
             !result.emailRequested
               ? 'No welcome email was sent (you chose not to). Let them know yourself.'
               : result.email === 'sent'
@@ -276,14 +276,14 @@
           const invalid = !!String(raw).trim() && !socialHref(p, raw);
           return h('div', {
             key: p.key, 'data-social': p.key, 'data-invalid': invalid ? 'true' : undefined,
-            className: cx('flex items-center gap-2 px-3 py-2 bg-white/70 border rounded-xl focus-within:border-gold/60', invalid ? 'border-destructive' : 'border-border'),
+            className: cx('flex items-center gap-2 px-3 py-2 bg-card border rounded-xl focus-within:border-gold-dark', invalid ? 'border-destructive' : 'border-border'),
           },
             h('span', { className: 'w-7 h-7 rounded-lg bg-accent flex items-center justify-center shrink-0' },
               h(Icon, { name: p.icon, size: 14, className: 'text-gold-dark' })),
             h('input', {
               value: raw, onChange: (e) => ups(p.key, e.target.value),
               placeholder: p.placeholder || p.label, 'aria-label': p.label, 'aria-invalid': invalid || undefined,
-              className: 'flex-1 min-w-0 text-sm bg-transparent outline-none text-foreground placeholder:text-muted-foreground/70',
+              className: 'flex-1 min-w-0 text-sm bg-transparent outline-none text-foreground placeholder:text-muted-foreground',
             }));
         }))),
 
@@ -301,20 +301,12 @@
           }))),
 
       h(Field, { label: 'Primary category', required: true, hint: 'Sets the colour & icon across the map.' },
-        h('div', { className: 'grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-[220px] overflow-y-auto pr-1 -mr-1' },
-          window.DATA.CONTRIBUTOR_TYPES.map((c) => {
-            const sel = f.category === c.id;
-            return h('button', {
-              key: c.id, type: 'button', onClick: () => up('category', c.id),
-              className: cx('flex items-center gap-2 px-3 py-2 rounded-xl border-2 transition-all text-left', sel ? 'border-transparent text-white' : 'border-border bg-white/60 hover:bg-white'),
-              style: sel ? { background: c.hex } : undefined,
-            }, h('span', { className: cx('text-xs font-semibold truncate', sel ? 'text-white' : 'text-foreground') }, c.name));
-          }))),
+        h(window.UI.CategoryGrid, { list: window.DATA.CONTRIBUTOR_TYPES, value: f.category, onChange: (v) => up('category', v) })),
 
       h(Field, { label: 'Short bio / about' }, h(Textarea, { value: f.bio, rows: 3, onChange: (e) => up('bio', e.target.value), placeholder: 'A vibrant community committed to…' })),
 
-      h('label', { className: 'flex items-start gap-2.5 p-3 rounded-xl bg-white/60 border border-border cursor-pointer' },
-        h('input', { type: 'checkbox', checked: f.emailOwner, onChange: (e) => up('emailOwner', e.target.checked), className: 'mt-0.5 w-4 h-4 accent-[#A67C00]' }),
+      h('label', { className: 'flex items-start gap-2.5 p-3 rounded-xl bg-card border border-border cursor-pointer' },
+        h('input', { type: 'checkbox', checked: f.emailOwner, onChange: (e) => up('emailOwner', e.target.checked), className: 'mt-0.5 w-4 h-4 accent-gold' }),
         h('span', null,
           h('span', { className: 'block text-sm font-semibold text-foreground' }, 'Email the owner a welcome'),
           h('span', { className: 'block text-xs text-muted-foreground leading-relaxed' }, 'Sends the sign-in steps (a 6-digit code) from no-reply@citizenscentral.co.za. Untick it if you would rather tell them yourself.'))),
@@ -354,9 +346,9 @@
             h('p', { className: 'text-sm font-bold text-foreground truncate' }, row.full_name || 'Unnamed listing'),
             h('span', {
               className: 'px-2 py-0.5 rounded-full text-[9px] font-bold',
-              style: hidden ? { background: '#FEE2E2', color: '#DC2626' } : { background: '#DCFCE7', color: '#16A34A' },
+              style: hidden ? { background: window.UI.tint('var(--error)'), color: 'var(--error)' } : { background: window.UI.tint('var(--ok)'), color: 'var(--ok)' },
             }, hidden ? 'HIDDEN' : 'LIVE')),
-          h('div', { className: 'flex items-center gap-x-3 gap-y-0.5 mt-0.5 flex-wrap text-[10px] text-muted-foreground' },
+          h('div', { className: 'flex items-center gap-x-3 gap-y-0.5 mt-0.5 flex-wrap text-xs text-muted-foreground' },
             kind && h('span', null, kind.label),
             row.contributor_slug && h('a', { href: window.CC_ROUTES ? window.CC_ROUTES.appUrl('/c/' + row.contributor_slug) : '/c/' + row.contributor_slug, target: '_blank', rel: 'noopener noreferrer', className: 'text-gold-dark hover:underline' }, '/c/' + row.contributor_slug),
             row.auto_update_level && h('span', { className: 'flex items-center gap-1', 'data-automation': row.auto_update_level },
@@ -364,7 +356,7 @@
               'Automatic updates: ' + ({ off: 'Off', suggest: 'Suggest', events_auto: 'Auto events' }[row.auto_update_level] || row.auto_update_level) +
                 (row.pending_suggestions ? ' · ' + row.pending_suggestions + ' pending' : '')),
             awaitingOwner && h('span', { className: 'flex items-center gap-1', 'data-claim-status': 'awaiting' }, h(Icon, { name: 'Clock', size: 9 }), 'Awaiting owner' + (waitingDays !== null ? ' · ' + waitingDays + ' d' : '') + (row.contributor_claim_email ? ' · ' + row.contributor_claim_email : '')),
-            declinedByOwner && h('span', { className: 'flex items-center gap-1 font-semibold text-[#B45309]', 'data-claim-status': 'declined' }, h(Icon, { name: 'AlertCircle', size: 9 }), 'Owner declined — hidden; decide whether to Delete'),
+            declinedByOwner && h('span', { className: 'flex items-center gap-1 font-semibold text-warn', 'data-claim-status': 'declined' }, h(Icon, { name: 'AlertCircle', size: 9 }), 'Owner declined — hidden; decide whether to Delete'),
             movedToOwner
               ? h('span', { className: 'flex items-center gap-1' }, h(Icon, { name: 'CheckCircle2', size: 9 }), 'Moved to its owner\'s account ' + fmt(row.contributor_claimed_at))
               : row.contributor_claimed_at && h('span', { className: 'flex items-center gap-1' }, h(Icon, { name: 'CheckCircle2', size: 9 }), 'Owner confirmed ' + fmt(row.contributor_claimed_at)))),
@@ -467,7 +459,7 @@
         !preview && !problem && h('p', { className: 'text-sm text-muted-foreground' }, 'Checking what this will do…'),
 
         problem && h('div', { className: 'space-y-3' },
-          h('p', { role: 'alert', className: 'text-sm text-[#B91C1C] bg-[#FEE2E2] rounded-xl p-3 leading-relaxed' }, problem),
+          h('p', { role: 'alert', className: 'text-sm text-destructive bg-destructive/10 rounded-xl p-3 leading-relaxed' }, problem),
           h(Button, { variant: 'outline', className: 'w-full', onClick: onClose }, 'Close')),
 
         preview && h(F, null,
@@ -487,12 +479,12 @@
               autoComplete: 'off', spellCheck: false, 'aria-label': 'Type the listing name to confirm',
               onKeyDown: (e) => { if (e.key === 'Enter') confirmDelete(); },
             })),
-          error && h('p', { role: 'alert', className: 'text-xs font-semibold text-[#B91C1C] leading-relaxed' }, error),
+          error && h('p', { role: 'alert', className: 'text-xs font-semibold text-destructive leading-relaxed' }, error),
 
           h('div', { className: 'flex gap-2' },
             h('button', {
               type: 'button', disabled: !matches || busy, onClick: confirmDelete,
-              className: 'flex-1 inline-flex items-center justify-center gap-2 font-bold rounded-xl text-sm px-4 py-2.5 bg-[#DC2626] text-white hover:bg-[#B91C1C] transition-colors disabled:opacity-40 disabled:cursor-not-allowed',
+              className: 'flex-1 inline-flex items-center justify-center gap-2 font-bold rounded-xl text-sm px-4 py-2.5 bg-destructive text-background hover:opacity-90 transition-colors disabled:opacity-40 disabled:cursor-not-allowed',
             }, h(Icon, { name: 'Trash2', size: 14 }), busy ? 'Deleting…' : 'Delete listing'),
             h(Button, { variant: 'outline', disabled: busy, onClick: onClose }, 'Cancel')))));
   }
@@ -734,7 +726,7 @@
         !preview && !problem && h('p', { className: 'text-sm text-muted-foreground' }, 'Checking what this will remove…'),
 
         problem && h('div', { className: 'space-y-3' },
-          h('p', { role: 'alert', className: 'text-sm text-[#B91C1C] bg-[#FEE2E2] rounded-xl p-3 leading-relaxed' }, problem),
+          h('p', { role: 'alert', className: 'text-sm text-destructive bg-destructive/10 rounded-xl p-3 leading-relaxed' }, problem),
           h(Button, { variant: 'outline', className: 'w-full', onClick: onClose }, 'Close')),
 
         preview && h(F, null,
@@ -749,11 +741,11 @@
               autoComplete: 'off', spellCheck: false, 'aria-label': 'Type the display name to confirm',
               onKeyDown: (e) => { if (e.key === 'Enter') confirmDelete(); },
             })),
-          error && h('p', { role: 'alert', className: 'text-xs font-semibold text-[#B91C1C] leading-relaxed' }, error),
+          error && h('p', { role: 'alert', className: 'text-xs font-semibold text-destructive leading-relaxed' }, error),
           h('div', { className: 'flex gap-2' },
             h('button', {
               type: 'button', disabled: !matches || busy, onClick: confirmDelete,
-              className: 'flex-1 inline-flex items-center justify-center gap-2 font-bold rounded-xl text-sm px-4 py-2.5 min-h-[44px] bg-[#DC2626] text-white hover:bg-[#B91C1C] transition-colors disabled:opacity-40 disabled:cursor-not-allowed',
+              className: 'flex-1 inline-flex items-center justify-center gap-2 font-bold rounded-xl text-sm px-4 py-2.5 min-h-[44px] bg-destructive text-background hover:opacity-90 transition-colors disabled:opacity-40 disabled:cursor-not-allowed',
             }, h(Icon, { name: 'Trash2', size: 14 }), busy ? 'Deleting…' : 'Delete account'),
             h(Button, { variant: 'outline', disabled: busy, onClick: onClose }, 'Cancel')))));
   }
@@ -862,9 +854,9 @@
                 const name = r.full_name || 'Unnamed citizen';
                 // Same chip as an application card: words plus colour. The text is the status.
                 const chip = r.contributor_status === 'pending'
-                  ? { label: 'Pending application', color: '#D97706', bg: '#FEF3C7', icon: 'Clock' }
+                  ? { label: 'Pending application', color: 'var(--warn)', bg: window.UI.tint('var(--warn)'), icon: 'Clock' }
                   : r.contributor_status === 'rejected'
-                    ? { label: 'Application rejected', color: '#DC2626', bg: '#FEE2E2', icon: 'XCircle' }
+                    ? { label: 'Application rejected', color: 'var(--error)', bg: window.UI.tint('var(--error)'), icon: 'XCircle' }
                     : null;
                 return h('div', { key: r.id, className: 'bg-card rounded-2xl border border-border p-3', 'data-citizen': r.id },
                   h('div', { className: 'flex items-center gap-3 flex-wrap sm:flex-nowrap' },
@@ -877,12 +869,12 @@
                           style: { background: chip.bg, color: chip.color },
                           'data-status-chip': chip.label,
                         }, h(Icon, { name: chip.icon, size: 9, 'aria-hidden': true }), chip.label)),
-                      h('p', { className: 'text-[11px] text-muted-foreground mt-0.5' },
+                      h('p', { className: 'text-xs text-muted-foreground mt-0.5' },
                         joinedLabel(r.created_at) + ' · ' + lastActiveLabel(r.last_sign_in_at))),
                     h('button', {
                       type: 'button', 'data-citizen-delete': '', onClick: () => setDeleting(r),
                       'aria-label': 'Delete ' + name,
-                      className: 'inline-flex items-center gap-1 px-2.5 py-2 min-h-[44px] rounded-xl text-xs font-bold text-[#DC2626] hover:bg-[#FEE2E2] transition-colors ml-auto',
+                      className: 'inline-flex items-center gap-1 px-2.5 py-2 min-h-[44px] rounded-xl text-xs font-bold text-destructive hover:bg-destructive/10 transition-colors ml-auto',
                     }, h(Icon, { name: 'Trash2', size: 13 }), 'Delete')));
               }),
       loading && rows.length > 0 && h('p', { className: 'text-xs text-muted-foreground text-center py-2' }, 'Loading…'),
@@ -912,11 +904,11 @@
       h('p', { className: 'text-xs text-muted-foreground mb-3' }, 'Listings whose pin is far from the city their address names, or not on the map at all. Ask the owner for the exact address, then correct the pin in the listing\u2019s edit form.'),
       rows.length === 0
         ? h('p', { className: 'text-sm text-muted-foreground' }, 'Every pin agrees with its address.')
-        : h('ul', { className: 'space-y-2' }, rows.map((r) => h('li', { key: r.page + ':' + r.it.id, className: 'flex items-start gap-3 p-3 rounded-xl bg-white/60 border border-border' },
+        : h('ul', { className: 'space-y-2' }, rows.map((r) => h('li', { key: r.page + ':' + r.it.id, className: 'flex items-start gap-3 p-3 rounded-xl bg-card border border-border' },
           h('div', { className: 'min-w-0 flex-1' },
             h('p', { className: 'text-sm font-semibold text-foreground truncate' }, r.name || 'Untitled'),
-            h('p', { className: 'text-[11px] text-muted-foreground' }, r.kind + ' \u00b7 ' + (r.it.address || r.it.location || '')),
-            h('p', { className: 'text-[11px] font-semibold text-gold-dark mt-0.5' }, L.describeTrust(r.trust))),
+            h('p', { className: 'text-xs text-muted-foreground' }, r.kind + ' \u00b7 ' + (r.it.address || r.it.location || '')),
+            h('p', { className: 'text-xs font-semibold text-gold-dark mt-0.5' }, L.describeTrust(r.trust))),
           r.page && h(Button, { variant: 'outline', size: 'sm', onClick: () => go(r.page, { id: r.it.id }) }, 'Open')))));
   }
 
@@ -982,7 +974,7 @@
     if (!isAdmin) {
       return h('div', { className: 'flex-1 flex flex-col items-center justify-center gap-4 p-8 text-center' },
         h('div', { className: 'w-16 h-16 rounded-2xl bg-destructive/10 flex items-center justify-center' }, h(Icon, { name: 'Shield', size: 28, className: 'text-destructive' })),
-        h('h3', { className: 'text-foreground text-lg' }, 'Admin Access Required'),
+        h('h3', { className: 'text-foreground text-lg font-semibold' }, 'Admin Access Required'),
         h('p', { className: 'text-sm text-muted-foreground max-w-xs' }, 'Switch to the Admin role from the profile panel to access this area.'),
         h(Button, { variant: 'primary', onClick: () => go('home') }, 'Back to Map'));
     }
@@ -993,13 +985,13 @@
     return h('div', { className: 'flex-1 flex flex-col overflow-hidden bg-background', 'data-screen': 'admin' },
       h(PageHeader, null,
         h('div', { className: 'flex items-center gap-3 mb-4' },
-          h('div', { className: 'w-10 h-10 rounded-2xl flex items-center justify-center', style: { background: '#8E44AD22' } }, h(Icon, { name: 'Shield', size: 18, style: { color: '#8E44AD' } })),
+          h('div', { className: 'w-10 h-10 rounded-2xl flex items-center justify-center', style: { background: window.UI.tint('var(--plum)') } }, h(Icon, { name: 'Shield', size: 18, style: { color: 'var(--plum)' } })),
           h('div', null,
-            h('h2', { className: 'text-foreground leading-none text-xl' }, 'Admin Panel'),
+            h('h2', { className: 'text-foreground leading-none text-xl font-semibold' }, 'Admin Panel'),
             h('p', { className: 'text-xs text-muted-foreground mt-0.5' }, 'Platform management & oversight')),
-          pending > 0 && h('span', { className: 'ml-auto px-2.5 py-1 rounded-full text-xs font-bold bg-[#FEF3C7] text-[#D97706]' }, pending + ' pending')),
+          pending > 0 && h('span', { className: 'ml-auto px-2.5 py-1 rounded-full text-xs font-bold bg-warn/10 text-warn' }, pending + ' pending')),
         h('div', { className: 'grid grid-cols-4 gap-2 mb-4' },
-          [['Total Apps', displayApps.length, '#5D6D7E'], ['Pending', pending, '#D97706'], ['Approved', displayApps.filter((a) => a.status === 'approved').length, '#16A34A'], ['Rejected', displayApps.filter((a) => a.status === 'rejected').length, '#DC2626']]
+          [['Total Apps', displayApps.length, 'var(--text-2)'], ['Pending', pending, 'var(--warn)'], ['Approved', displayApps.filter((a) => a.status === 'approved').length, 'var(--ok)'], ['Rejected', displayApps.filter((a) => a.status === 'rejected').length, 'var(--error)']]
             .map(([l, v, c]) => h('div', { key: l, className: 'bg-card rounded-xl p-2.5 border border-border text-center' },
               h('p', { className: 'text-base font-bold', style: { color: c } }, v),
               h('p', { className: 'text-[9px] text-muted-foreground' }, l)))),
@@ -1011,7 +1003,7 @@
             h(Icon, { name: 'Search', size: 14, className: 'text-muted-foreground shrink-0' }),
             h('input', { value: search, onChange: (e) => setSearch(e.target.value), placeholder: 'Search applicants…', className: 'flex-1 text-sm bg-transparent outline-none text-foreground placeholder:text-muted-foreground' })),
           h('div', { className: 'flex gap-1.5 overflow-x-auto scrollbar-none' },
-            ['all', 'pending', 'approved', 'rejected'].map((s) => h('button', { key: s, onClick: () => setStatus(s), className: cx('px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap capitalize transition-all', status === s ? 'bg-foreground text-background' : 'bg-muted text-muted-foreground') }, s))),
+            ['all', 'pending', 'approved', 'rejected'].map((s) => h('button', { key: s, onClick: () => setStatus(s), className: cx('min-h-[44px] px-4 rounded-full border text-xs font-semibold whitespace-nowrap capitalize transition-colors', status === s ? 'border-gold-dark bg-accent text-foreground' : 'border-border bg-card text-muted-foreground') }, s))),
           filtered.length === 0
             ? h(Empty, { icon: 'FileText', title: 'No applications match your filter' })
             : filtered.map((a) => h(AppCard, { key: a.id, app: a, onReview: handleReview }))),

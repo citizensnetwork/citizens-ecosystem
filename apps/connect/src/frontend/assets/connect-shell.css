@@ -702,9 +702,9 @@
 .ps-head small{font-size:10px;letter-spacing:.14em;text-transform:uppercase;opacity:.6}
 .ps-head h1{font-size:26px;margin:2px 0 0;letter-spacing:-.03em;font-weight:600}
 .ps-seg{display:flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:999px;margin:0 0 18px;max-width:520px}
-.ps-seg button{flex:1 1 auto;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:0 14px;border:0;border-radius:999px;background:transparent;color:#272a25;font-size:12px!important;font-weight:600}
+.ps-seg button{flex:1 1 auto;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:0 14px;border:0;border-radius:999px;background:transparent;color:var(--text-1);font-size:12px!important;font-weight:600}
 .ps-seg .inline-icon{inline-size:16px}
-.ps-seg button.on{background:#272a25;color:#f7f6f1;box-shadow:0 0 0 1.5px #f7f6f1,0 0 0 2.5px #f2bd22}
+.ps-seg button.on{background:var(--accent-soft);color:var(--text-1)}
 .ps-note{display:flex;gap:9px;align-items:flex-start;font-size:12px;line-height:1.5;margin:0 0 12px;padding:10px 12px;border-radius:16px;border:1px dashed #272a2530;color:#272a25cc}
 .ps-note .inline-icon{inline-size:16px;margin-top:1px}
 .ps-list{border-radius:22px;padding:4px;display:grid;gap:2px;margin-bottom:6px}
@@ -761,8 +761,8 @@
 .ps-saved i{inline-size:9px;aspect-ratio:1;border-radius:50%;flex:0 0 auto}
 .ps-saved>span{display:grid;gap:2px}
 .ps-choice{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end}
-.ps-choice button{font-size:11px!important;padding:6px 11px;border-radius:999px;border:1px solid #272a2530;background:#fffdf8;color:#272a25}
-.ps-choice button.on{background:#272a25;color:#f7f6f1;border-color:#272a25;box-shadow:0 0 0 1.5px #f7f6f1,0 0 0 2.5px #f2bd22}
+.ps-choice button{font-size:12px!important;min-height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--divider);background:var(--surface-1);color:var(--text-1)}
+.ps-choice button.on{background:var(--accent-soft);color:var(--text-1);border-color:var(--accent-ink)}
 .ps-option{justify-content:space-between}
 .ps-radio{inline-size:18px;aspect-ratio:1;border-radius:50%;border:1.5px solid #272a2560;flex:0 0 auto}
 .ps-option.on .ps-radio{border-color:#272a25;background:radial-gradient(circle,#f2bd22 0 38%,#f7f6f1 42%)}
@@ -1025,8 +1025,6 @@
 [data-theme='dark'] .connect-shell .cn-actions button.connect.on,[data-theme='dark'] .connect-shell .cn-preview>.cn-actions button.connect.on,[data-theme='dark'] .connect-shell .marker-capsules button.connect.on{background:#f7f6f1;color:#1b1c18;border-color:#f7f6f1;box-shadow:0 0 0 1.5px #1b1c18,0 0 0 2.5px #f2bd22}
 [data-theme='dark'] .strip-edge .cn-round{background:#23251f;border:1px solid #f7f6f12f;box-shadow:0 3px 10px #00000060;color:#f7f6f1}
 [data-theme='dark'] .me-space-links button{color:#f7f6f1}
-[data-theme='dark'] .ps-seg button{border:0;background:transparent;color:#f7f6f1}
-[data-theme='dark'] .ps-seg button.on{background:#f7f6f1;color:#1b1c18;box-shadow:0 0 0 1.5px #1b1c18,0 0 0 2.5px #f2bd22}
 [data-theme='dark'] .ps-note{border:1px dashed #f7f6f13e;color:#f7f6f1cc}
 [data-theme='dark'] .ps-thread,[data-theme='dark'] .ps-person,[data-theme='dark'] .ps-row{border:0;background:transparent;color:#f7f6f1}
 [data-theme='dark'] .ps-thread:hover,[data-theme='dark'] .ps-link:hover,[data-theme='dark'] .ps-option:hover{background:#23251fd4}
@@ -1049,8 +1047,6 @@
 [data-theme='dark'] .ps-switch i{background:#23251f;box-shadow:0 1px 3px #000000b3}
 [data-theme='dark'] .ps-switch.on{background:#f2bd22;border-color:#f2bd22;box-shadow:none}
 [data-theme='dark'] .ps-switch.on i{background:#23251f;box-shadow:0 1px 2px #00000090}
-[data-theme='dark'] .ps-choice button{border:1px solid #f7f6f13e;background:#23251f;color:#f7f6f1}
-[data-theme='dark'] .ps-choice button.on{background:#f7f6f1;color:#1b1c18;border-color:#f7f6f1;box-shadow:0 0 0 1.5px #1b1c18,0 0 0 2.5px #f2bd22}
 [data-theme='dark'] .ps-radio{border:1.5px solid #f7f6f17d}
 [data-theme='dark'] .ps-option.on .ps-radio{border-color:#f7f6f1;background:radial-gradient(circle,#f2bd22 0 38%,#1b1c18 42%)}
 [data-theme='dark'] .notice-x{border:1px solid #f7f6f128;background:#23251fd5;color:#f7f6f1b3}
@@ -1426,7 +1422,7 @@
 .connect-app{--phone-crown-z:45;--phone-dock-clear:calc(var(--xp-dock-h) + var(--space-4) * 2 + env(safe-area-inset-bottom,0px));--phone-crown-clear:calc(max(var(--space-3),env(safe-area-inset-top,0px)) + var(--hit) + var(--space-3));--phone-word-ink:#272a25}
 [data-theme='dark'] .connect-app{--phone-word-ink:#f7f6f1}
 @media(max-width:767px){
-  [data-mv2='explore-nav'],[data-mv2='explore-nav'] svg,[data-mv2='explore-dock'] .inline-icon{color:var(--accent)}
+  [data-mv2='explore-nav'],[data-mv2='explore-nav'] svg,[data-mv2='explore-dock'] .inline-icon{color:var(--accent-ink)}
   [data-mv2='explore-nav'] .inline-icon{inline-size:22px;width:22px;height:22px;display:grid;place-items:center}
   [data-mv2='explore-nav'] .inline-icon svg{width:22px;height:22px}
   [data-mv2='dock-door']{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);display:grid;gap:4px;min-width:180px;padding:8px;border-radius:18px;z-index:2}
@@ -1436,7 +1432,7 @@
   .cn-phone-crown-btn:focus-visible{outline:var(--focus-w) solid var(--focus-ring);outline-offset:var(--focus-offset)}
   .cn-phone-word{display:flex;flex-direction:column;justify-content:center;padding:0 var(--space-4) 0 0;margin-left:calc(var(--space-1) * -1);line-height:1;pointer-events:none;font-family:'Plus Jakarta Sans',ui-sans-serif,system-ui,sans-serif}
   .cn-phone-word b{font-size:14px;font-weight:600;letter-spacing:-.01em;color:var(--phone-word-ink)}
-  .cn-phone-word small{margin-top:3px;font-size:9px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--accent)}
+  .cn-phone-word small{margin-top:3px;font-size:9px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:var(--accent-ink)}
   .connect-app .cn-phone-dock{position:fixed;z-index:var(--phone-crown-z)}
   /* Off the map the page's own scroller runs under the floating nav; other screens keep a clear band for it. */
   .connect-app[data-phone][data-placed] .connect-scroll{padding-bottom:var(--phone-dock-clear)}

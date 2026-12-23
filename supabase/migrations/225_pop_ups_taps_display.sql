@@ -1,11 +1,11 @@
 -- ════════════════════════════════════════════════════════════════════
 --  225_pop_ups_taps_display
 --
---  NOT APPLIED. Needs the founder's yes in chat first (database change). After applying, run
---  docs/audit/probes/225_pop_ups_taps_display.probe.sql and the security advisor (0 ERROR; four expected new WARN: start_pop_up,
+--  APPLIED to production 2026-12-23, on the founder's yes in chat. The probe
+--  (docs/audit/probes/225_pop_ups_taps_display.probe.sql) passed 28 of 28 there, and the security advisor showed 0 ERROR (four expected new WARN: start_pop_up,
 --  end_pop_up, confirm_pop_up and report_pop_up are SECURITY DEFINER and executable by authenticated on purpose, the same class
 --  as decide_place_post, migration 223).
---  Until it is applied the app works as before: no pop-up can be switched on, taps read "Not counted yet", and every listing
+--  A database without it still runs the app: no pop-up can be switched on, taps read "Not counted yet", and every listing
 --  shows every button.
 --
 --  Founder, 2026-12-23: Contributors who are mobile (a food truck, a coffee stand, a market stall) show where they are now,

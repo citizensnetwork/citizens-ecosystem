@@ -47,11 +47,11 @@
     },
       h('div', { className: 'px-4 py-3 border-b border-border glass-strong flex items-center gap-2 shrink-0' },
         h('span', { className: 'w-8 h-8 rounded-xl gold-gradient flex items-center justify-center' },
-          h(Icon, { name: 'MessageCircle', size: 15, className: 'text-white' })),
+          h(Icon, { name: 'MessageCircle', size: 15 })),
         h('h2', { className: 'flex-1 text-sm font-bold text-foreground' }, active ? active.participantName : 'Messages'),
         h('button', {
           type: 'button',
-          className: 'text-[11px] font-semibold text-gold-dark hover:underline min-h-[44px] px-1',
+          className: 'text-xs font-semibold text-gold-dark hover:underline min-h-[44px] px-1',
           onClick: () => { closeMessagesPanel(); go('messages', active ? { convId: active.id } : {}); },
         }, 'Open full'),
         h('button', {
@@ -74,8 +74,8 @@
               h(Avatar, { src: c.participantPhoto, name: c.participantName, size: 32, rounded: 'xl' }),
               h('div', { className: 'flex-1 min-w-0' },
                 h('p', { className: 'text-xs font-bold text-foreground truncate' }, c.participantName),
-                h('p', { className: cx('text-[10px] truncate', c.unread ? 'text-foreground font-medium' : 'text-muted-foreground') }, c.lastMessage)),
-              c.unread > 0 && h('span', { className: 'w-4 h-4 bg-gold text-white text-[8px] font-bold rounded-full flex items-center justify-center shrink-0' }, c.unread))))),
+                h('p', { className: cx('text-xs truncate', c.unread ? 'text-foreground font-medium' : 'text-muted-foreground') }, c.lastMessage)),
+              c.unread > 0 && h('span', { className: 'w-4 h-4 bg-gold text-secondary-foreground text-[8px] font-bold rounded-full flex items-center justify-center shrink-0' }, c.unread))))),
         active && Thread
           ? h('div', { className: 'flex-1 flex flex-col min-h-0 min-w-0' },
               h(Thread, { conv: active, onBack: () => openMessagesPanel(null) }))

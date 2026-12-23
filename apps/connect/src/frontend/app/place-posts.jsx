@@ -190,7 +190,7 @@
       h('div', { 'data-engage': 'comment-head' },
         h('strong', null, post.name),
         when ? h('time', { dateTime: post.createdAt }, when) : null,
-        tag ? h('span', { 'data-pp': 'tag', className: 'px-2 py-0.5 rounded-full bg-accent text-gold-dark text-[11px] font-semibold' }, tag) : null),
+        tag ? h('span', { 'data-pp': 'tag', className: 'px-2 py-0.5 rounded-full bg-accent text-gold-dark text-xs font-semibold' }, tag) : null),
       h('p', { 'data-engage': 'comment-body' }, post.body),
       post.image ? h('img', { src: post.image, alt: post.alt, loading: 'lazy', decoding: 'async', className: 'w-full max-h-80 object-cover rounded-2xl' }) : null);
   }
@@ -353,7 +353,7 @@
     const btn = (label, variant, icon, post, action) => h(Button, { key: action, variant, size: 'sm', icon, className: 'min-h-[44px]', disabled: posts.busy, onClick: () => posts.act(post, action) }, label);
     return h('section', { className: 'space-y-3 mb-6', 'data-pp': 'approvals', 'aria-label': STR.queueTitle },
       h('div', null,
-        h('h3', { className: 'text-foreground text-base' }, STR.queueTitle),
+        h('h3', { className: 'text-foreground text-base font-semibold' }, STR.queueTitle),
         h('p', { className: 'text-xs text-muted-foreground leading-relaxed' }, STR.queueLead)),
       posts.waiting.length ? h('ul', { className: 'space-y-3', role: 'list' }, posts.waiting.map((p) => row(p, [
         btn(STR.approve, 'primary', 'Check', p, 'approve'), btn(STR.decline, 'outline', 'X', p, 'decline')]))) : null,

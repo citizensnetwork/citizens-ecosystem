@@ -54,7 +54,7 @@ test.describe("event location truth", () => {
 
     await page.getByPlaceholder("e.g. Sunday Glory Service").fill("Evening of worship");
     // The map's own filter list has a button of the same name: take the one in the form's category grid.
-    await page.locator("button.border-2", { hasText: "Worship & Prayer" }).click();
+    await page.locator("[data-overlay] button[aria-pressed]", { hasText: "Worship & Prayer" }).click();
     const next = page.getByRole("button", { name: "Continue" });
     await next.click();
     await page.getByPlaceholder("Where is it held?").fill("Woodlands Mall");

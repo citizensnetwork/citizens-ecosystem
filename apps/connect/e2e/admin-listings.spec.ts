@@ -122,7 +122,7 @@ test.describe("Admin → Listings", () => {
     await expect(hidden.getByRole("button", { name: "Unhide", exact: true })).toHaveCount(1);
     await expect(hidden.getByRole("button", { name: "Hide", exact: true })).toHaveCount(0);
     const formDelete = form.getByRole("button", { name: "Delete Hope Harvest Outreach" });
-    await expect(formDelete).toHaveClass(/bg-\[#FEE2E2\]/);
+    await expect(formDelete).toHaveClass(/\btext-destructive\b/);
     const formActions = await form.locator("[data-listing-actions] button").evaluateAll((els) =>
       els.map((el) => (el.textContent || "").replace(/\s+/g, " ").trim()),
     );

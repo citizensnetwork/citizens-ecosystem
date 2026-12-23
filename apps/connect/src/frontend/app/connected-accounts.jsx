@@ -189,10 +189,10 @@
         }),
         h(Button, { variant: 'gold', size: 'sm', icon: 'Check', disabled: busy || !input.trim(), onClick: () => connect(input) }, busy ? 'Connecting…' : 'Connect'),
         onCancel && h(Button, { variant: 'outline', size: 'sm', disabled: busy, onClick: onCancel }, 'Cancel')),
-      h('p', { className: 'text-[11px] text-muted-foreground leading-relaxed' },
+      h('p', { className: 'text-xs text-muted-foreground leading-relaxed' },
         'Paste your channel link, your @handle, or a link to any of your videos. We find the channel for you.'));
 
-    const youtubeRow = h('div', { className: 'p-3 rounded-xl border border-border bg-white/60 space-y-3', 'data-account': 'youtube' },
+    const youtubeRow = h('div', { className: 'p-3 rounded-xl border border-border bg-card space-y-3', 'data-account': 'youtube' },
       h('div', { className: 'flex items-center gap-3' },
         h('span', { className: 'w-9 h-9 rounded-lg bg-accent flex items-center justify-center shrink-0' }, h(Icon, { name: 'BrandYouTube', size: 16, className: 'text-gold-dark' })),
         h('div', { className: 'flex-1 min-w-0' },
@@ -204,11 +204,11 @@
                   : (yt.title || yt.handle || 'Your channel'),
                 yt.handle && yt.title ? ' · ' + yt.handle : '')
             : h('p', { className: 'text-xs text-muted-foreground' }, d.configured ? 'Not connected' : 'Coming soon')),
-        yt && h('span', { className: cx('shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold', yt.status === 'needs_attention' ? 'bg-[#FEE2E2] text-[#DC2626]' : 'bg-[#DCFCE7] text-[#16A34A]') },
+        yt && h('span', { className: cx('shrink-0 px-2 py-0.5 rounded-full text-xs font-bold', yt.status === 'needs_attention' ? 'bg-destructive/10 text-destructive' : 'bg-ok/10 text-ok') },
           yt.status === 'needs_attention' ? 'Needs attention' : 'Connected')),
-      yt && h('p', { className: 'text-[11px] text-muted-foreground' },
+      yt && h('p', { className: 'text-xs text-muted-foreground' },
         window.CC_AUTOMATION_HELPERS.timeAgo(yt.last_synced_at) + (yt.last_status ? ' · ' + yt.last_status : '')),
-      yt && yt.status === 'needs_attention' && h('p', { className: 'text-[11px] text-[#DC2626] leading-relaxed' },
+      yt && yt.status === 'needs_attention' && h('p', { className: 'text-xs text-destructive leading-relaxed' },
         'We could not find this channel any more. If it moved or was renamed, paste its new link with "Change channel".'),
 
       // Owner: connect, change, refresh, disconnect
@@ -237,7 +237,7 @@
           ? 'Each scheduled livestream waits in your Suggestions tab for your yes (or is published for you, if you chose that below).'
           : 'Turn on Automatic updates further down this page first.',
       }),
-      !manage && yt && h('p', { className: 'text-[11px] text-muted-foreground' },
+      !manage && yt && h('p', { className: 'text-xs text-muted-foreground' },
         yt.livestreams ? 'Upcoming livestreams are suggested as events.' : 'Livestreams are not suggested as events.'));
 
     const soon = (d.meta_configured ? [] : META_SOON).concat(d.tiktok_configured ? [] : SOON);
@@ -246,14 +246,14 @@
       d.meta_configured && h(MetaBlock, { key: 'meta', d, manage, busy, act, startMeta }),
       d.tiktok_configured && h(TikTokBlock, { key: 'tiktok', d, manage, busy, act, startTikTok }),
       soon.length > 0 && h('div', { key: 'soon', className: 'flex flex-wrap gap-2', 'aria-label': 'Coming soon' },
-        soon.map((p) => h('span', { key: p.key, className: 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-border bg-white/60 text-[11px] text-muted-foreground' },
+        soon.map((p) => h('span', { key: p.key, className: 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-border bg-card text-xs text-muted-foreground' },
           h(Icon, { name: p.icon, size: 12 }), p.label + ' · coming soon'))),
       !manage && h('p', { key: 'who', className: 'text-xs text-muted-foreground' }, 'Only the listing\'s owner can connect or change accounts.'),
       h(LegalLinks, { key: 'legal' }),
     ]);
   }
 
-  const chip = (needsAttention) => h('span', { className: cx('shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold', needsAttention ? 'bg-[#FEE2E2] text-[#DC2626]' : 'bg-[#DCFCE7] text-[#16A34A]') },
+  const chip = (needsAttention) => h('span', { className: cx('shrink-0 px-2 py-0.5 rounded-full text-xs font-bold', needsAttention ? 'bg-destructive/10 text-destructive' : 'bg-ok/10 text-ok') },
     needsAttention ? 'Needs attention' : 'Connected');
 
   /** A legal page's address: beside the app on the web; on the public site from the phone app, which has no such page. */
@@ -266,7 +266,7 @@
   function LegalLinks() {
     const native = isNative();
     const link = (path, label) => h('a', Object.assign({ href: legalHref(path), className: 'underline decoration-dotted hover:text-foreground' }, native ? { target: '_blank', rel: 'noopener noreferrer' } : {}), label);
-    return h('p', { className: 'text-[11px] text-muted-foreground' },
+    return h('p', { className: 'text-xs text-muted-foreground' },
       link('/privacy', 'Privacy'), ' · ', link('/terms', 'Terms'), ' · ', link('/data-deletion', 'Deleting your data'));
   }
 
@@ -280,7 +280,7 @@
     const shown = items.filter((i) => i.in_explore !== false).length;
     return h('details', { className: 'rounded-xl border border-border bg-card px-3 py-2', 'data-explore-choice': platform },
       h('summary', { className: 'cursor-pointer text-xs font-semibold text-foreground' }, 'Choose what shows on the map (' + shown + ' of ' + items.length + ')'),
-      h('p', { className: 'text-[11px] text-muted-foreground leading-relaxed mt-2' },
+      h('p', { className: 'text-xs text-muted-foreground leading-relaxed mt-2' },
         'Ticked items show when someone opens your listing on the map. Your own page always shows all of them.'),
       h('ul', { className: 'mt-2 space-y-1.5' },
         items.map((i) => h('li', { key: i.id },
@@ -307,7 +307,7 @@
           h('p', { className: 'text-xs text-muted-foreground truncate' },
             href ? h('a', { href, target: '_blank', rel: 'noopener noreferrer', className: 'underline decoration-dotted' }, name) : name)),
         chip(account.status === 'needs_attention')),
-      h('p', { className: 'text-[11px] text-muted-foreground' },
+      h('p', { className: 'text-xs text-muted-foreground' },
         window.CC_AUTOMATION_HELPERS.timeAgo(account.last_synced_at) + (account.last_status ? ' · ' + account.last_status : '')),
       h(ExploreChoice, { platform, account, manage, busy, act }),
       manage && !confirmOff && h(Button, { variant: 'ghost', size: 'sm', icon: 'Unlink', disabled: busy, onClick: () => setConfirmOff(true) }, 'Disconnect ' + (platform === 'facebook' ? 'Facebook' : 'Instagram')),
@@ -328,24 +328,24 @@
     const native = isNative();
 
     const connectButton = (labelText) => native
-      ? h('p', { className: 'text-[11px] text-muted-foreground leading-relaxed' }, 'To connect Facebook, open Citizens Connect in a web browser and sign in there.')
+      ? h('p', { className: 'text-xs text-muted-foreground leading-relaxed' }, 'To connect Facebook, open Citizens Connect in a web browser and sign in there.')
       : h(Button, { variant: fb ? 'outline' : 'gold', size: 'sm', icon: 'BrandFacebook', disabled: busy, onClick: startMeta }, busy ? 'Opening Facebook…' : labelText);
 
     const picker = pending && h('div', { className: 'space-y-2', 'data-meta-picker': '' },
       h('p', { className: 'text-xs font-semibold text-foreground' }, 'Which Page is this listing?'),
       pending.length === 0 && h('p', { className: 'text-xs text-muted-foreground' }, 'Facebook did not share any Pages. Connect again and tick your Page.'),
       h('div', { role: 'radiogroup', 'aria-label': 'Your Facebook Pages', className: 'space-y-1.5' },
-        pending.map((p) => h('label', { key: p.id, className: cx('flex items-center gap-2.5 p-2.5 rounded-lg border cursor-pointer', choice === p.id ? 'border-gold bg-accent' : 'border-border bg-white/60') },
+        pending.map((p) => h('label', { key: p.id, className: cx('flex items-center gap-2.5 p-2.5 rounded-lg border cursor-pointer', choice === p.id ? 'border-gold bg-accent' : 'border-border bg-card') },
           h('input', { type: 'radio', name: 'meta-page', value: p.id, checked: choice === p.id, onChange: () => setChoice(p.id) }),
           h('span', { className: 'flex-1 min-w-0' },
             h('span', { className: 'block text-sm text-foreground truncate' }, p.name),
-            h('span', { className: 'block text-[11px] text-muted-foreground truncate' }, p.instagram ? 'With Instagram @' + p.instagram : 'No Instagram account linked'))))),
+            h('span', { className: 'block text-xs text-muted-foreground truncate' }, p.instagram ? 'With Instagram @' + p.instagram : 'No Instagram account linked'))))),
       h('div', { className: 'flex flex-wrap gap-2' },
         h(Button, { variant: 'gold', size: 'sm', icon: 'Check', disabled: busy || !choice,
           onClick: () => act({ method: 'POST', body: JSON.stringify({ platform: 'facebook', page_id: choice }) }, 'Your Page is connected.') }, busy ? 'Connecting…' : 'Connect this Page'),
         h(Button, { variant: 'outline', size: 'sm', disabled: busy, onClick: () => act({ method: 'DELETE' }, null, 'pending') }, 'Cancel')));
 
-    return h('div', { className: 'p-3 rounded-xl border border-border bg-white/60 space-y-3', 'data-account': 'meta' },
+    return h('div', { className: 'p-3 rounded-xl border border-border bg-card space-y-3', 'data-account': 'meta' },
       h('div', { className: 'flex items-center gap-3' },
         h('span', { className: 'w-9 h-9 rounded-lg bg-accent flex items-center justify-center shrink-0 gap-0.5' },
           h(Icon, { name: 'BrandFacebook', size: 13, className: 'text-gold-dark' }), h(Icon, { name: 'BrandInstagram', size: 13, className: 'text-gold-dark' })),
@@ -355,16 +355,16 @@
       picker,
       !pending && fb && h(MetaAccountRow, { platform: 'facebook', account: fb, manage, busy, act }),
       !pending && ig && h(MetaAccountRow, { platform: 'instagram', account: ig, manage, busy, act }),
-      !pending && fb && !ig && h('p', { className: 'text-[11px] text-muted-foreground leading-relaxed' },
+      !pending && fb && !ig && h('p', { className: 'text-xs text-muted-foreground leading-relaxed' },
         'No Instagram account is linked to this Page. To add one, link your Instagram professional account to the Page in Facebook, then press Change Page.'),
-      !pending && attention && h('p', { className: 'text-[11px] text-[#DC2626] leading-relaxed' },
+      !pending && attention && h('p', { className: 'text-xs text-destructive leading-relaxed' },
         'Facebook stopped letting Citizens read this. Connect again to keep your posts up to date.'),
-      manage && !pending && !fb && !ig && h('p', { className: 'text-[11px] text-muted-foreground leading-relaxed' },
+      manage && !pending && !fb && !ig && h('p', { className: 'text-xs text-muted-foreground leading-relaxed' },
         'Log in with Facebook and choose your Page. Its linked Instagram account comes with it. We only read public posts and never post for you.'),
       manage && !pending && connectButton(fb || ig ? (attention ? 'Connect again' : 'Change Page') : 'Connect with Facebook'),
-      manage && (fb || ig) && h('p', { className: 'text-[11px] text-muted-foreground leading-relaxed' },
+      manage && (fb || ig) && h('p', { className: 'text-xs text-muted-foreground leading-relaxed' },
         'You can also remove Citizens at any time in Facebook: Settings › Business integrations.'),
-      !manage && !fb && !ig && h('p', { className: 'text-[11px] text-muted-foreground' }, 'Not connected yet.'));
+      !manage && !fb && !ig && h('p', { className: 'text-xs text-muted-foreground' }, 'Not connected yet.'));
   }
 
   /** TikTok: connect with a login, what is connected, and Disconnect. */
@@ -376,7 +376,7 @@
     const name = tt ? (tt.handle || tt.title || 'Your TikTok') : null;
     const native = isNative();
 
-    return h('div', { className: 'p-3 rounded-xl border border-border bg-white/60 space-y-3', 'data-account': 'tiktok' },
+    return h('div', { className: 'p-3 rounded-xl border border-border bg-card space-y-3', 'data-account': 'tiktok' },
       h('div', { className: 'flex items-center gap-3' },
         h('span', { className: 'w-9 h-9 rounded-lg bg-accent flex items-center justify-center shrink-0' }, h(Icon, { name: 'BrandTikTok', size: 16, className: 'text-gold-dark' })),
         h('div', { className: 'flex-1 min-w-0' },
@@ -388,15 +388,15 @@
                 tt.handle && tt.title && tt.title !== tt.handle ? ' · ' + tt.title : '')
             : h('p', { className: 'text-xs text-muted-foreground' }, 'Not connected')),
         tt && chip(attention)),
-      tt && h('p', { className: 'text-[11px] text-muted-foreground' },
+      tt && h('p', { className: 'text-xs text-muted-foreground' },
         window.CC_AUTOMATION_HELPERS.timeAgo(tt.last_synced_at) + (tt.last_status ? ' · ' + tt.last_status : '')),
       tt && h(ExploreChoice, { platform: 'tiktok', account: tt, manage, busy, act }),
-      attention && h('p', { className: 'text-[11px] text-[#DC2626] leading-relaxed' },
+      attention && h('p', { className: 'text-xs text-destructive leading-relaxed' },
         'TikTok stopped letting Citizens read this. Connect again to keep your videos up to date.'),
-      manage && !tt && h('p', { className: 'text-[11px] text-muted-foreground leading-relaxed' },
+      manage && !tt && h('p', { className: 'text-xs text-muted-foreground leading-relaxed' },
         'Log in with TikTok and your latest public videos show on your listing. We only read public videos and never post for you.'),
       manage && (!tt || attention) && !confirmOff && (native
-        ? h('p', { className: 'text-[11px] text-muted-foreground leading-relaxed' }, 'To connect TikTok, open Citizens Connect in a web browser and sign in there.')
+        ? h('p', { className: 'text-xs text-muted-foreground leading-relaxed' }, 'To connect TikTok, open Citizens Connect in a web browser and sign in there.')
         : h(Button, { variant: tt ? 'outline' : 'gold', size: 'sm', icon: 'BrandTikTok', disabled: busy, onClick: startTikTok }, busy ? 'Opening TikTok…' : (tt ? 'Connect again' : 'Connect with TikTok'))),
       manage && tt && !confirmOff && h(Button, { variant: 'ghost', size: 'sm', icon: 'Unlink', disabled: busy, onClick: () => setConfirmOff(true) }, 'Disconnect TikTok'),
       manage && tt && confirmOff && h('div', { className: 'p-3 rounded-xl border border-border bg-card space-y-2' },
@@ -404,9 +404,9 @@
         h('div', { className: 'flex gap-2' },
           h(Button, { variant: 'danger', size: 'sm', disabled: busy, onClick: async () => { if (await act({ method: 'DELETE' }, 'TikTok is disconnected.', 'tiktok')) setConfirmOff(false); } }, 'Disconnect'),
           h(Button, { variant: 'outline', size: 'sm', onClick: () => setConfirmOff(false) }, 'Keep it'))),
-      manage && tt && h('p', { className: 'text-[11px] text-muted-foreground leading-relaxed' },
+      manage && tt && h('p', { className: 'text-xs text-muted-foreground leading-relaxed' },
         'You can also remove Citizens at any time in TikTok: Settings and privacy › Security › Apps and services permissions.'),
-      !manage && !tt && h('p', { className: 'text-[11px] text-muted-foreground' }, 'Not connected yet.'));
+      !manage && !tt && h('p', { className: 'text-xs text-muted-foreground' }, 'Not connected yet.'));
   }
 
   window.ConnectedAccountsCard = ConnectedAccountsCard;

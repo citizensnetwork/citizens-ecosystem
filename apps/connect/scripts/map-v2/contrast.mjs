@@ -71,6 +71,13 @@ export const PAIRS = [
   ['Open (green) text on the sheet', '--ok', '--surface-1', 4.5],
   ['Closed (red) text on the sheet', '--closed', '--surface-1', 4.5],
   ['Error text on the sheet', '--error', '--surface-1', 4.5],
+  // The status words every screen shares since 2026-12-23 (Tailwind's ok, warn, info, plum and destructive), as text and as a fill
+  ...['ok', 'error', 'warn', 'info', 'plum'].flatMap((t) => [
+    [`Status colour (${t}) as text on the app background`, `--${t}`, '--surface-0', 4.5],
+    [`Status colour (${t}) as text on a raised surface`, `--${t}`, '--surface-2', 4.5],
+    [`Label on the ${t} fill`, '--surface-0', `--${t}`, 4.5],
+  ]),
+  ['Waiting (amber) text on the sheet', '--warn', '--surface-1', 4.5],
   ['Pin name label on the map base', '--pin-label', '--map-base', 4.5],
   ['Gold ink as an icon or ring on the sheet', '--accent-ink', '--surface-1', 3],
   ['Focus ring on the sheet', '--focus-ring', '--surface-1', 3],

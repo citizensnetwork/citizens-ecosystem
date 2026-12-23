@@ -24,10 +24,10 @@
 
   // Real activity_log row → display row. Falls back to a readable generic
   // label for unrecognised actions; never invents data.
-  const ACTIVITY_ICON = { event: ['Calendar', '#836100'], place: ['MapPin', '#2563EB'], broadcast: ['Radio', '#836100'], volunteer: ['HandHeart', '#16A34A'], team: ['Users', '#7C3AED'] };
+  const ACTIVITY_ICON = { event: ['Calendar', 'var(--accent-ink)'], place: ['MapPin', 'var(--info)'], broadcast: ['Radio', 'var(--accent-ink)'], volunteer: ['HandHeart', 'var(--ok)'], team: ['Users', 'var(--plum)'] };
   function activityRow(a) {
     const kind = (a.entity_type || '').toLowerCase();
-    const [ic, c] = ACTIVITY_ICON[kind] || ['Activity', '#836100'];
+    const [ic, c] = ACTIVITY_ICON[kind] || ['Activity', 'var(--accent-ink)'];
     const who = a.actor && a.actor.full_name ? a.actor.full_name + ' — ' : '';
     const label = String(a.action || 'activity').replace(/[._-]/g, ' ');
     return { icon: ic, color: c, text: who + label + (a.entity_type ? ' (' + a.entity_type + ')' : ''), time: timeAgo(a.created_at) };
@@ -46,7 +46,7 @@
           h('button', { type: 'button', onClick: () => onChange(gallery.filter((_, j) => j !== i)), className: 'absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-black/55 text-white flex items-center justify-center' }, h(Icon, { name: 'X', size: 10 }))))),
       gallery.length < max
         ? h(MediaPicker, { value: '', onChange: (url) => onChange([...gallery, url]), aspect: '3/1', label: 'a gallery photo', scope: 'event-cover' })
-        : h('p', { className: 'text-[11px] text-muted-foreground text-center py-2' }, 'Maximum ' + max + ' photos.'));
+        : h('p', { className: 'text-xs text-muted-foreground text-center py-2' }, 'Maximum ' + max + ' photos.'));
   }
 
   // ── Cover photo manager — /api/contributor/cover-photos already existed,
@@ -78,14 +78,14 @@
             value: captions[i] || '', placeholder: 'Caption…',
             onChange: (e) => setCaptions((c) => c.map((v, j) => (j === i ? e.target.value : v))),
             onBlur: (e) => { if (e.target.value !== (p.caption || '')) updateCoverPhotoCaption(i, e.target.value); },
-            className: 'mt-1 w-full text-[10px] bg-transparent outline-none text-muted-foreground placeholder:text-muted-foreground/60 border-b border-transparent focus:border-gold/40',
+            className: 'mt-1 w-full text-xs bg-transparent outline-none text-muted-foreground placeholder:text-muted-foreground/60 border-b border-transparent focus:border-gold/40',
           }))),
         list.length < 5 && h('label', { className: cx('shrink-0 w-32 h-20 rounded-xl border-2 border-dashed border-border flex flex-col items-center justify-center gap-1 cursor-pointer hover:border-gold/40 transition-colors', uploading && 'opacity-60 pointer-events-none') },
           h('input', { type: 'file', accept: 'image/*', className: 'hidden', onChange: onFile, disabled: uploading }),
           uploading
             ? h('span', { className: 'w-5 h-5 rounded-full border-2 border-gold border-t-transparent spin' })
-            : h(F, null, h(Icon, { name: 'ImagePlus', size: 16, className: 'text-gold-dark' }), h('span', { className: 'text-[10px] font-bold text-muted-foreground' }, 'Add photo')))),
-      h('p', { className: 'text-[11px] text-muted-foreground' }, 'The first photo is your public cover image. Up to 5.'));
+            : h(F, null, h(Icon, { name: 'ImagePlus', size: 16, className: 'text-gold-dark' }), h('span', { className: 'text-xs font-bold text-muted-foreground' }, 'Add photo')))),
+      h('p', { className: 'text-xs text-muted-foreground' }, 'The first photo is your public cover image. Up to 5.'));
   }
 
   // ── Profile form — the missing "edit later" surface. Every field here is
@@ -115,8 +115,8 @@
     const ups = (k, v) => setF((s) => ({ ...s, socials: { ...s.socials, [k]: v } }));
     const setNoFixedLocation = (v) => setF((s) => ({ ...s, noFixedLocation: v, location: v ? '' : s.location }));
     const save = () => { if (saving) return; setSaving(true); onSave(f, () => setSaving(false)); };
-    return h('div', { className: 'space-y-4 fade-in' },
-      h('div', { className: 'bg-card rounded-2xl border border-border p-4 space-y-4' },
+    return h('div', { className: 'fade-in' },
+      h('div', { className: 'space-y-5' },
         basics && h('div', { className: 'flex gap-4 items-start' },
           h('div', { className: 'w-24 shrink-0' }, h(Field, { label: 'Logo' }, locked
             ? h(Avatar, { src: f.profilePhoto, name: contributor.name, size: 72, rounded: 'xl' })
@@ -156,14 +156,14 @@
           h('div', { className: 'grid grid-cols-1 sm:grid-cols-2 gap-2' },
             window.DATA.SOCIAL_PLATFORMS.map((p) => h('div', {
               key: p.key,
-              className: 'flex items-center gap-2 px-3 py-2 bg-white/70 border border-border rounded-xl focus-within:border-gold/60',
+              className: 'flex items-center gap-2 min-h-[44px] px-3 py-1 bg-card border border-border rounded-xl focus-within:border-gold-dark',
             },
-              h('span', { className: 'w-7 h-7 rounded-lg bg-accent flex items-center justify-center shrink-0' },
+              h('span', { className: 'w-7 h-7 rounded-full bg-accent flex items-center justify-center shrink-0' },
                 h(Icon, { name: p.icon, size: 14, className: 'text-gold-dark' })),
               h('input', {
                 value: f.socials[p.key] || '', onChange: (e) => ups(p.key, e.target.value), readOnly: locked,
                 placeholder: p.placeholder || p.label, 'aria-label': p.label,
-                className: 'flex-1 min-w-0 text-sm bg-transparent outline-none text-foreground placeholder:text-muted-foreground/70',
+                className: 'flex-1 min-w-0 text-base bg-transparent outline-none text-foreground placeholder:text-muted-foreground',
               }))))),
         basics && !locked && h(Field, { label: 'Gallery', hint: 'Shown on your public listing.' }, h(GalleryEditor, { value: f.gallery, onChange: (v) => up('gallery', v), max: 6 })),
         !locked && h(Button, { variant: 'gold', icon: 'Check', disabled: saving, onClick: save, className: 'w-full' }, saving ? 'Saving…' : 'Save Profile'),
@@ -189,7 +189,7 @@
     const up = (k, v) => setF((s) => ({ ...s, [k]: v }));
     const canSave = f.title.trim() && f.body.trim();
     const save = () => { if (!canSave || saving) return; setSaving(true); onSave(f, () => setSaving(false)); };
-    return h('div', { className: 'bg-card rounded-2xl border border-border p-4 space-y-3 fade-in' },
+    return h('div', { className: 'space-y-4 fade-in' },
       h(Field, { label: 'Title', required: true }, h(Input, { value: f.title, onChange: (e) => up('title', e.target.value), placeholder: 'e.g. Our new outreach van is here!' })),
       h(Field, { label: 'Date', hint: 'Backdate a story or set it for later — this is what the feed sorts by.' }, h('input', { type: 'date', value: f.date, onChange: (e) => up('date', e.target.value), className: window.UI.inputCls })),
       h(Field, { label: 'Photo (optional)' }, h(MediaPicker, { value: f.image, onChange: (v) => up('image', v), aspect: '16/9', label: 'photo', scope: 'event-cover' })),
@@ -206,8 +206,8 @@
     return h('div', { className: 'bg-card rounded-2xl border border-border p-4', 'data-posts-row': '' },
       h('div', { className: 'flex items-start justify-between gap-2 mb-1' },
         h('p', { className: 'text-sm font-bold text-foreground' }, post.title),
-        h('span', { className: 'text-[10px] text-muted-foreground shrink-0' }, post.date ? new Date(post.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '')),
-      post.momentLive && h('p', { className: 'text-[10px] font-bold text-gold-dark mb-1', 'data-moment-live': '' }, 'Moment live'),
+        h('span', { className: 'text-xs text-muted-foreground shrink-0' }, post.date ? new Date(post.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '')),
+      post.momentLive && h('p', { className: 'text-xs font-bold text-gold-dark mb-1', 'data-moment-live': '' }, 'Moment live'),
       media.length === 1 && h('img', { src: media[0].url, alt: media[0].alt || '', className: 'w-full h-32 object-cover rounded-xl my-2' }),
       media.length > 1 && h('div', { className: 'grid grid-cols-3 gap-1 my-2' }, media.map((m, i) =>
         h('img', { key: i, src: m.url, alt: m.alt || '', className: 'w-full h-20 object-cover rounded-lg' }))),

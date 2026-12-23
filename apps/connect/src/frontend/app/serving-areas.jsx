@@ -116,12 +116,12 @@
         },
           h('span', { className: 'flex items-baseline gap-2 flex-wrap' },
             h('span', { className: 'text-sm font-semibold text-foreground' }, a.name),
-            h('span', { className: 'text-[11px] text-muted-foreground' }, S.levels[a.level]),
-            parent && h('span', { className: 'text-[11px] text-muted-foreground' }, '· ' + parent)),
-          ticked && wide && h('span', { className: 'text-[11px] font-semibold text-gold-dark' }, S.includes),
+            h('span', { className: 'text-xs text-muted-foreground' }, S.levels[a.level]),
+            parent && h('span', { className: 'text-xs text-muted-foreground' }, '· ' + parent)),
+          ticked && wide && h('span', { className: 'text-xs font-semibold text-gold-dark' }, S.includes),
           inside && h('span', { id: note, className: srOnly }, S.containsChosen))),
       isOpen && h('ul', { className: 'space-y-0' },
-        a.level === 'place' && h('li', { className: 'text-[11px] font-bold uppercase tracking-wide text-muted-foreground', style: { paddingLeft: (depth + 1) * 20 + 44 } }, S.suburbsHint),
+        a.level === 'place' && h('li', { className: 'text-xs font-bold text-muted-foreground', style: { paddingLeft: (depth + 1) * 20 + 44 } }, S.suburbsHint),
         loadingKids[id]
           ? h('li', { className: 'text-xs text-muted-foreground min-h-[44px] flex items-center', style: { paddingLeft: (depth + 1) * 20 + 44 } }, S.loadingChildren)
           : kids.length
@@ -138,7 +138,7 @@
     const choices = [null].concat(C.PRESETS);
     return h('div', { 'data-serving-radius': enabled ? 'enabled' : 'disabled', 'aria-disabled': !enabled, className: cx('rounded-2xl border border-border p-3 space-y-2', !enabled && 'opacity-70') },
       h('p', { className: 'text-xs font-semibold text-foreground/80', id: 'serving-radius-title' }, S.title),
-      !enabled && h('p', { 'data-serving-radius-reason': '1', className: 'text-[11px] text-muted-foreground' }, S.needsArea),
+      !enabled && h('p', { 'data-serving-radius-reason': '1', className: 'text-xs text-muted-foreground' }, S.needsArea),
       h('div', { role: 'radiogroup', 'aria-labelledby': 'serving-radius-title', className: 'flex flex-wrap gap-2' },
         choices.map((v) => {
           const on = (v === null && km === null) || v === km;
@@ -147,7 +147,7 @@
             'data-serving-radius-km': v === null ? 'off' : String(v),
             onClick: () => onChange(C.setRadius(index, sel, v)),
             className: cx('min-h-[44px] min-w-[56px] px-4 rounded-full text-xs font-bold border transition-colors disabled:cursor-not-allowed',
-              on ? 'bg-gold text-white border-gold' : 'bg-card text-foreground border-border'),
+              on ? 'bg-gold text-secondary-foreground border-gold' : 'bg-card text-foreground border-border'),
           }, v === null ? S.off : S.km(v));
         })),
       enabled && km !== null && sel.areaIds.length > 1 && h('label', { className: 'block space-y-1' },
@@ -156,7 +156,7 @@
           'data-serving-centre': '1', value: sel.radiusCentreAreaId || '', onChange: (e) => onChange(C.setCentre(index, sel, e.target.value)),
           className: 'w-full min-h-[44px] rounded-xl border border-border bg-card px-3 text-sm text-foreground',
         }, sel.areaIds.map((id) => index.byId[id]).filter(Boolean).map((a) => h('option', { key: a.id, value: a.id }, a.name)))),
-      enabled && km !== null && h('p', { className: 'text-[11px] text-muted-foreground' }, S.hint));
+      enabled && km !== null && h('p', { className: 'text-xs text-muted-foreground' }, S.hint));
   }
 
   // ── how people find you ──────────────────────────────────────────────
@@ -176,7 +176,7 @@
             className: cx('min-h-[44px] text-left rounded-2xl border px-3 py-2 transition-colors', on ? 'border-gold bg-accent/60' : 'border-border bg-card'),
           },
             h('span', { className: 'block text-sm font-semibold text-foreground' }, o[1]),
-            h('span', { className: 'block text-[11px] text-muted-foreground' }, o[2]));
+            h('span', { className: 'block text-xs text-muted-foreground' }, o[2]));
         })));
   }
 
@@ -211,7 +211,7 @@
       h('div', { className: 'space-y-1' },
         h('p', { className: 'text-sm font-semibold text-foreground' }, S.title),
         h('p', { className: 'text-xs text-muted-foreground' }, S.intro),
-        h('p', { className: 'text-[11px] text-muted-foreground' }, S.tickMeaning + ' ' + S.noUpward)),
+        h('p', { className: 'text-xs text-muted-foreground' }, S.tickMeaning + ' ' + S.noUpward)),
       state === 'loading' && h('p', { 'data-serving-state': 'loading', role: 'status', className: 'text-xs text-muted-foreground min-h-[44px] flex items-center gap-2' },
         h('span', { className: 'w-4 h-4 rounded-full border-2 border-gold border-t-transparent spin', 'aria-hidden': 'true' }), S.loading),
       state === 'error' && h('div', { 'data-serving-state': 'error', role: 'alert', className: 'rounded-2xl border border-border p-3 flex items-center justify-between gap-3' },
@@ -230,7 +230,7 @@
               ? results.map((id) => h(AreaRow, { key: id, id, depth: 0, flat: true, ...rowProps }))
               : h('li', { className: 'text-xs text-muted-foreground min-h-[44px] flex items-center px-3' }, S.noMatches))
             : C.rootIds(index).map((id) => h(AreaRow, { key: id, id, depth: 0, flat: false, ...rowProps }))),
-        notice && h('p', { role: 'alert', className: 'text-[11px] font-semibold text-destructive' }, notice)),
+        notice && h('p', { role: 'alert', className: 'text-xs font-semibold text-destructive' }, notice)),
       state === 'ready' && h('p', { 'data-serving-summary': '1', 'aria-live': 'polite', className: 'text-sm font-bold text-foreground' }, C.summaryText(index, sel.areaIds, S)),
       state === 'ready' && h(RadiusBlock, { index, sel, onChange }),
       state === 'ready' && h(PresenceBlock, { sel, onChange }));

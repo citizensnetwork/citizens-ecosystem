@@ -1071,31 +1071,31 @@
 
     const doubt = !!(confirmMode && value.needsConfirm && hasPin);
     const trust = doubt ? window.CCLocation.pinTrust({ lat: value.lat, lng: value.lng, address: value.address }) : null;
-    const confirmBox = doubt && h('div', { role: 'status', 'data-cc': 'pin-confirm', className: 'mt-2 p-3 rounded-xl border border-gold/50 bg-accent/60 text-xs leading-relaxed text-foreground' },
+    const confirmBox = doubt && h('div', { role: 'status', 'data-cc': 'pin-confirm', className: 'mt-2 p-3 rounded-xl border border-gold bg-accent text-xs leading-relaxed text-foreground' },
       h('p', { className: 'font-semibold' }, 'Is this the right spot?'),
       h('p', null, (trust && trust.level !== 'ok' ? window.CCLocation.describeTrust(trust) + ' ' : 'We are not sure the map found the right place. ')
         + 'Drag the map until the pin sits on the venue, or confirm it.'),
       h('button', { type: 'button', 'data-cc': 'pin-confirm-yes', onClick: () => onChangeRef.current({ needsConfirm: false }),
-        className: 'mt-2 px-3 py-1.5 rounded-lg border border-gold text-gold-dark font-semibold hover:bg-white/70' }, 'This is the right spot'));
+        className: 'mt-2 min-h-[44px] px-4 rounded-full border border-border bg-card text-foreground font-semibold hover:bg-muted' }, 'This is the right spot'));
     return h(React.Fragment, null, h('div', { className: 'rounded-2xl overflow-hidden border border-border relative', style: { height: height || 190 } },
       h('div', { ref: containerRef, className: 'absolute inset-0', style: { background: 'var(--map-bg)' } }),
-      !styleUrl() && h('div', { className: 'absolute inset-0 flex items-center justify-center text-center text-[11px] text-muted-foreground bg-accent/30 px-4' }, 'Map unavailable — MapTiler key not configured.'),
+      !styleUrl() && h('div', { className: 'absolute inset-0 flex items-center justify-center text-center text-xs text-muted-foreground bg-muted px-4' }, 'Map unavailable — MapTiler key not configured.'),
       // fixed center pin (the map moves under it, not the other way round)
       h('div', { className: 'absolute left-1/2 top-1/2 pointer-events-none', style: { transform: 'translate(-50%, -100%)', filter: 'drop-shadow(0 3px 6px rgba(0,0,0,.35))' } },
         h('svg', { width: 28, height: 36, viewBox: '0 0 30 38' },
-          h('path', { d: 'M15 0C6.7 0 0 6.7 0 15c0 10.5 15 23 15 23s15-12.5 15-23C30 6.7 23.3 0 15 0z', fill: '#F2BD22' }),
-          h('circle', { cx: 15, cy: 15, r: 6, fill: '#fff' }))),
+          h('path', { d: 'M15 0C6.7 0 0 6.7 0 15c0 10.5 15 23 15 23s15-12.5 15-23C30 6.7 23.3 0 15 0z', fill: 'var(--accent)' }),
+          h('circle', { cx: 15, cy: 15, r: 6, fill: 'var(--accent-contrast)' }))),
       h('button', {
         type: 'button', onClick: useMyLocation, disabled: busy === 'locate',
-        className: 'absolute right-2 top-2 w-8 h-8 rounded-xl bg-white/90 shadow-md border border-border flex items-center justify-center hover:bg-white transition-colors disabled:opacity-60',
+        className: 'absolute left-2 top-2 w-11 h-11 rounded-full bg-card shadow-md border border-border flex items-center justify-center hover:bg-muted transition-colors disabled:opacity-60',
         title: 'Use my current location',
       }, busy === 'locate'
         ? h('span', { className: 'w-3.5 h-3.5 rounded-full border-2 border-gold border-t-transparent spin' })
         : h(window.Icon, { name: 'LocateFixed', size: 15, className: 'text-gold-dark' })),
-      (busy === 'geocode' || busy === 'reverse') && h('div', { className: 'absolute left-2 top-2 px-2 py-1 rounded-lg bg-white/90 shadow-sm text-[10px] font-semibold text-muted-foreground flex items-center gap-1.5' },
+      (busy === 'geocode' || busy === 'reverse') && h('div', { className: 'absolute left-16 top-4 px-2 py-1 rounded-lg bg-card shadow-sm text-xs font-semibold text-muted-foreground flex items-center gap-1.5' },
         h('span', { className: 'w-2.5 h-2.5 rounded-full border-2 border-gold border-t-transparent spin' }),
         busy === 'geocode' ? 'Finding address…' : 'Reading location…'),
-      !hasPin && !busy && h('div', { className: 'absolute left-2 bottom-11 px-2 py-1 rounded-lg bg-white/90 shadow-sm text-[10px] font-semibold text-muted-foreground' }, 'Drag the map to drop your pin')),
+      !hasPin && !busy && h('div', { className: 'absolute left-2 bottom-11 px-2 py-1 rounded-lg bg-card shadow-sm text-xs font-semibold text-muted-foreground' }, 'Drag the map to drop your pin')),
       confirmBox);
   }
 

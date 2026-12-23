@@ -68,27 +68,11 @@
     }, CONTRIBUTOR_KINDS.map((k) => h('option', { key: k.value, value: k.value }, k.label)));
   }
 
-  // single-select Contributor-type grid (the 12 types, not event categories)
-  function CategoryGrid({ value, onChange }) {
-    return h('div', { className: 'grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-[280px] overflow-y-auto pr-1 -mr-1' },
-      window.DATA.CONTRIBUTOR_TYPES.map((c) => {
-        const sel = value === c.id;
-        return h('button', {
-          key: c.id, type: 'button', onClick: () => onChange(c.id),
-          className: cx('flex items-center gap-2 px-3 py-2.5 rounded-xl border-2 transition-all text-left', sel ? 'border-transparent text-white shadow-md' : 'border-border bg-white/60 hover:bg-white'),
-          style: sel ? { background: c.hex } : undefined,
-        },
-          h('span', { className: 'w-7 h-7 rounded-lg flex items-center justify-center shrink-0', style: sel ? { background: 'rgba(255,255,255,0.25)' } : { background: c.hex + '1c', color: c.hex } },
-            h(Icon, { name: c.icon, size: 14 })),
-          h('span', { className: cx('text-xs font-semibold truncate', sel ? 'text-white' : 'text-foreground') }, c.name));
-      }));
-  }
-
   function SocialInputs({ socials, onChange }) {
     return h('div', { className: 'space-y-2' },
-      SOCIALS.map((s) => h('div', { key: s.key, className: 'flex items-center gap-2 px-3 py-2 bg-white/70 border border-border rounded-xl focus-within:border-gold/60' },
+      SOCIALS.map((s) => h('div', { key: s.key, className: 'flex items-center gap-2 px-3 py-2 bg-card border border-border rounded-xl focus-within:border-gold-dark' },
         h('span', { className: 'w-7 h-7 rounded-lg bg-accent flex items-center justify-center shrink-0' }, h(Icon, { name: s.icon, size: 14, className: 'text-gold-dark' })),
-        h('input', { value: socials[s.key] || '', onChange: (e) => onChange(s.key, e.target.value), placeholder: s.placeholder || s.label, 'aria-label': s.label, className: 'flex-1 text-sm bg-transparent outline-none text-foreground placeholder:text-muted-foreground/70' }))));
+        h('input', { value: socials[s.key] || '', onChange: (e) => onChange(s.key, e.target.value), placeholder: s.placeholder || s.label, 'aria-label': s.label, className: 'flex-1 text-sm bg-transparent outline-none text-foreground placeholder:text-muted-foreground' }))));
   }
 
   // ── Shared wizard shell ──
@@ -108,7 +92,7 @@
           hero,
           h('div', { className: 'mb-6' }, h(Stepper, { steps, current: step })),
           // step title
-          h('h2', { className: 'text-2xl text-foreground mb-1' }, cur.title),
+          h('h2', { className: 'text-2xl text-foreground mb-1 font-semibold' }, cur.title),
           cur.subtitle && h('p', { className: 'text-sm text-muted-foreground mb-5' }, cur.subtitle),
           h('div', { className: 'space-y-4' }, cur.node))),
       // sticky footer
@@ -147,13 +131,11 @@
       lng: patch.lng !== undefined ? patch.lng : s.lng,
     }));
 
-    const hero = h('div', { className: 'rounded-2xl gold-gradient p-5 mb-5 relative overflow-hidden' },
-      h('div', { className: 'absolute -right-6 -top-6 w-28 h-28 rounded-full bg-white/15' }),
-      h('div', { className: 'absolute -right-2 bottom-2 w-16 h-16 rounded-full bg-white/10' }),
+    const hero = h('div', { className: 'rounded-2xl bg-accent p-5 mb-5' },
       h('div', { className: 'relative' },
-        h('div', { className: 'w-11 h-11 rounded-2xl bg-white/25 flex items-center justify-center mb-3' }, h(Icon, { name: 'Crown', size: 20, className: 'text-white' })),
-        h('h1', { className: 'text-white text-xl mb-1' }, W.t('screen.apply.title')),
-        h('p', { className: 'text-white/85 text-xs leading-relaxed max-w-sm' }, W.t('screen.apply.intro'))));
+        h('div', { className: 'w-11 h-11 rounded-full bg-card flex items-center justify-center mb-3' }, h(Icon, { name: 'Crown', size: 20, className: 'text-gold-dark' })),
+        h('h1', { className: 'text-foreground text-xl mb-1 font-semibold' }, W.t('screen.apply.title')),
+        h('p', { className: 'text-foreground text-sm max-w-sm' }, W.t('screen.apply.intro'))));
 
     // The Contributor type list, as in the category grid and the admin card (an events-only lookup left 6 of the 12 types unnamed).
     const cat = window.DATA.getItemCategory({ type: 'contributor', category: f.category });
@@ -200,7 +182,7 @@
             // The changing sentence sits in an always-rendered live region, so a screen reader hears the Type change.
             hint: h(F, null, 'This sets your colour & icon across the map.',
               h('span', { 'aria-live': 'polite' }, preset && !f.kindPicked ? presetCopy.kindMatched(contributorKindLabel(f.kind)) : '')),
-          }, h(CategoryGrid, { value: f.category, onChange: pickCategory })) ),
+          }, h(window.UI.CategoryGrid, { list: window.DATA.CONTRIBUTOR_TYPES, value: f.category, onChange: pickCategory })) ),
       },
       // Short bio only (optional), plus Website folded in from the old
       // "Links & socials" step. The multi-network socials, logo and cover are
@@ -216,7 +198,7 @@
         node: h('div', { className: 'space-y-3' },
           h('div', { className: 'p-4 rounded-2xl bg-card border border-border space-y-3' },
             h('div', { className: 'flex items-center gap-3' },
-              cat && h('span', { className: 'w-10 h-10 rounded-xl flex items-center justify-center', style: { background: cat.hex } }, h(Icon, { name: cat.icon, size: 18, className: 'text-white' })),
+              cat && h('span', { className: 'w-10 h-10 rounded-xl flex items-center justify-center', style: { background: window.UI.tint(cat.hex), color: window.UI.catInk(cat.hex) } }, h(Icon, { name: cat.icon, size: 18 })),
               h('div', null,
                 h('p', { className: 'font-bold text-foreground' }, f.orgName || copy.fallbackName),
                 h('p', { className: 'text-xs text-muted-foreground' }, (cat ? cat.name : 'Category') + ' · ' + (f.noFixedLocation ? 'Online / no fixed location' : offMap ? presetCopy.reviewNotOnMap : (f.location || 'Location'))))),
@@ -248,7 +230,7 @@
     });
   }
   const ReviewRow = ({ label, value }) => value ? h('div', null,
-    h('p', { className: 'text-[10px] font-bold uppercase tracking-wide text-muted-foreground mb-0.5' }, label),
+    h('p', { className: 'text-xs font-bold text-muted-foreground mb-0.5' }, label),
     h('p', { className: 'text-xs text-foreground leading-relaxed' }, value)) : null;
 
   // ── Onboarding page ──
@@ -280,11 +262,11 @@
     }));
     const setNoFixedLocation = (v) => setF((s) => ({ ...s, noFixedLocation: v, location: v ? '' : s.location, lat: v ? null : s.lat, lng: v ? null : s.lng }));
 
-    const hero = h('div', { className: 'rounded-2xl bg-gradient-to-br from-[#DCFCE7] to-[#bbf7d0]/60 p-5 mb-5 flex items-center gap-3' },
-      h('div', { className: 'w-11 h-11 rounded-2xl bg-[#16A34A] flex items-center justify-center shrink-0' }, h(Icon, { name: 'PartyPopper', size: 20, className: 'text-white' })),
+    const hero = h('div', { className: 'rounded-2xl bg-ok/10 p-5 mb-5 flex items-center gap-3' },
+      h('div', { className: 'w-11 h-11 rounded-2xl bg-ok flex items-center justify-center shrink-0' }, h(Icon, { name: 'PartyPopper', size: 20, className: 'text-background' })),
       h('div', null,
-        h('h1', { className: 'text-[#15803d] text-lg leading-tight' }, 'Set up your profile'),
-        h('p', { className: 'text-[#15803d]/80 text-xs' }, 'Add your logo, cover and contact details so citizens can find you.')));
+        h('h1', { className: 'text-ok text-lg leading-tight font-semibold' }, 'Set up your profile'),
+        h('p', { className: 'text-ok text-xs' }, 'Add your logo, cover and contact details so citizens can find you.')));
 
     const steps = [
       {

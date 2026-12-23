@@ -81,9 +81,9 @@ describe("the compiled stylesheet", () => {
     expect(require("tailwindcss/package.json").version).toBe("3.4.17");
   });
 
-  it("carries the theme the inline config had", () => {
-    expect(css).toMatch(/\.bg-gold\{[^}]*background-color:rgb\(242 189 34/);
-    expect(css).toMatch(/\.text-gold-dark\{[^}]*color:rgb\(131 97 0/);
+  it("carries the theme: every colour class reads its token, light value second", () => {
+    expect(css).toMatch(/\.bg-gold\{[^}]*background-color:var\(--accent, #f2bd22\)\}/);
+    expect(css).toMatch(/\.text-gold-dark\{[^}]*color:var\(--accent-ink, #836100\)\}/);
     expect(css).toMatch(/\.font-brand\{font-family:Manrope,/);
     expect(css).toMatch(/html,:host\{[^}]*font-family:Plus Jakarta Sans,/); // preflight puts the theme sans on the page
   });

@@ -49,10 +49,9 @@ describe("one gold: the crown's colour", () => {
 
   it("every token source agrees on the crown gold and on the ink", () => {
     // the Tailwind config, and :root in assets/base.css
-    expect(decl(tailwind, "gold")).toBe(CROWN);
-    expect(decl(tailwind, "secondary")).toBe(CROWN);
-    expect(decl(tailwind, "gold-light")).toBe(LIGHT);
-    expect(decl(tailwind, "gold-dark")).toBe(INK);
+    expect(tailwind).toContain(`gold: token("--accent", "${CROWN}")`);
+    expect(tailwind).toContain(`secondary: token("--accent", "${CROWN}")`);
+    expect(tailwind).toContain(`"gold-dark": token("--accent-ink", "${INK}")`);
     expect(decl(base, "--gold")).toBe(CROWN);
     expect(decl(base, "--gold-light")).toBe(LIGHT);
     expect(decl(base, "--gold-deep")).toBe(AMBER);
@@ -85,8 +84,8 @@ describe("gold fills and gold text", () => {
     return open < 0 ? "" : base.slice(open + 1, base.indexOf("}", open));
   };
 
-  it("the gradient is light, the crown, then amber: no brown end stop", () => {
-    expect(rule(".gold-gradient")).toMatch(/linear-gradient\(135deg,\s*var\(--gold-light\) 0%,\s*var\(--gold\) 55%,\s*var\(--gold-deep\) 100%\)/);
+  it("a gold fill is one flat gold, as on the portal's buttons (founder, 2026-12-23): no gradient, no brown", () => {
+    expect(rule(".gold-gradient {")).toMatch(/^\s*background:\s*var\(--accent, var\(--gold\)\);\s*$/);
     for (const g of base.match(/linear-gradient\([^)]*\)/g) ?? []) expect(g, g).not.toMatch(/--gold-dark|--gold-crown-dark/);
   });
 
@@ -97,8 +96,8 @@ describe("gold fills and gold text", () => {
   });
 
   it("gold text is the ink, never a clipped vivid gradient, and `text-gold` reads as the ink", () => {
-    expect(rule(".gold-text")).toMatch(/color:\s*var\(--gold-dark\)/);
+    expect(rule(".gold-text")).toMatch(/color:\s*var\(--accent-ink, var\(--boot-ink\)\)/);
     expect(base).not.toMatch(/-webkit-text-fill-color:\s*transparent/);
-    expect(base).toMatch(/:root \.text-gold\s*\{\s*color:\s*var\(--gold-dark\)/);
+    expect(base).toMatch(/:root \.text-gold\s*\{\s*color:\s*var\(--accent-ink, var\(--boot-ink\)\)/);
   });
 });
