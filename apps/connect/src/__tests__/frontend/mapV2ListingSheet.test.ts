@@ -75,6 +75,15 @@ describe("the expanded listing sheet (#210)", () => {
     expect(sheet).toContain("new ResizeObserver(fit)");
     expect(css).toMatch(/\[data-mv2='sheet-splash'\] img \{[^}]*brightness\(var\(--sheet-splash-bright\)\)/);
     expect(css.match(/--sheet-splash-bright: [\d.]+;/g)!.length).toBe(2);
+    // ...and carries on above the cover, fading into the raised carousel's top bar, with no line (founder, 2026-12-23)
+    expect(splash).toMatch(/mask-image: linear-gradient\(to bottom, transparent 0%, black var\(--space-8\)/);
+    expect(sheet).toContain("peek.style.setProperty('--peek-glow', img);");
+    expect(sheet).toContain("peek.removeAttribute('data-glow');");
+    const glow = /\[data-mv2='pinpeek'\]\[data-raised\]\[data-glow\]::after \{([^}]*)\}/.exec(css)![1];
+    expect(glow).toContain("height: var(--pp-glow-h);");
+    expect(glow).toContain("var(--peek-glow, none) center top / cover no-repeat");
+    expect(glow).toContain("pointer-events: none;");
+    expect(glow).toMatch(/mask-image: linear-gradient\(to bottom, transparent 0%/);
     expect(splash).not.toMatch(/backdrop-filter/);
     expect(css).toMatch(/\[data-mv2='sheet-splash'\]::after \{[^}]*background: color-mix\(in srgb, var\(--theme-base\) var\(--sheet-splash-veil\), transparent\);/);
     expect(css).toMatch(/\[data-mv2='sheet-splash'\]:not\(\[data-photo\]\) \{\s*background: var\(--cat-c, var\(--accent\)\);/);
