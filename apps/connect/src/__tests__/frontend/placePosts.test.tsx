@@ -15,7 +15,7 @@ type Post = { id: string; name: string; body: string; image: string; status: str
 type Waiting = { waiting: Post[]; showing: Post[]; busy: boolean; act: (p: Post, a: string) => Promise<void> };
 type Api = {
   STR: Record<string, string>;
-  Section: React.ComponentType<{ placeId: string; ownerId?: string; closed?: boolean }>;
+  Section: React.ComponentType<{ placeId: string; ownerId?: string; closed?: boolean; demo?: boolean }>;
   Approvals: React.ComponentType<{ posts: Waiting; canEdit: boolean }>;
   WaitingLine: React.ComponentType<{ count: number; onOpen: () => void }>;
   useWaiting: (ownerId: string) => Waiting;
@@ -187,7 +187,8 @@ describe('the Place page', () => {
     expect(screen.queryByLabelText(X.STR.body)).toBeNull();
   });
 
-  it('is a preview that saves nothing before the migration is live', async () => {
+  it('is a preview that saves nothing before the migration is live, open to a guest too', async () => {
+    app.realUser = null;
     selectError = { code: 'PGRST205', message: "Could not find the table 'public.place_posts' in the schema cache" };
     mount();
     fireEvent.click(await screen.findByText(X.STR.share));
@@ -198,7 +199,17 @@ describe('the Place page', () => {
     expect(calls.some((c) => c.op === 'insert')).toBe(false);
   });
 
-  it('draws nothing on a demo place with no posts', async () => {
+  it('on a demo listing the form can be tried and nothing is sent', async () => {
+    mount({ demo: true });
+    fireEvent.click(await screen.findByText(X.STR.share));
+    screen.getByText(X.STR.demo);
+    fireEvent.change(screen.getByLabelText(X.STR.body), { target: { value: 'Hello there' } });
+    fireEvent.click(screen.getByText(X.STR.send));
+    expect(toast).toHaveBeenCalledWith(X.STR.demoSave, 'gold');
+    expect(calls.some((c) => c.op === 'insert')).toBe(false);
+  });
+
+  it('draws nothing on a cancelled place with no posts', async () => {
     const { container } = mount({ closed: true });
     await waitFor(() => expect(calls.length).toBeGreaterThan(0));
     expect(container.textContent).toBe('');

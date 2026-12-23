@@ -337,7 +337,7 @@
         stripOpen ? h('div', { id: 'lp-strip' }, h(CP.SocialStrip, { items: stripItems })) : null) : null,
       window.AboutSections ? h(window.AboutSections.View, { contributorId: pl.organizerId, placeId: id, Wrap: Block }) : null,
       posts.length ? h(Block, { id: 'posts', title: Str.posts }, h(PostCards, { posts, onRead: (pid, from) => setReading({ id: pid, from }) })) : null,
-      window.CCPlacePosts ? h(window.CCPlacePosts.Section, { placeId: id, ownerId: pl.organizerId, closed: demo || pl.status === 'cancelled', Wrap: Block }) : null,
+      window.CCPlacePosts ? h(window.CCPlacePosts.Section, { placeId: id, ownerId: pl.organizerId, demo, closed: pl.status === 'cancelled', Wrap: Block }) : null,
       here.upcoming.length ? h(Block, { id: 'events-here', title: Str.upcoming }, eventCards(here.upcoming)) : null,
       here.past.length ? h(Block, { id: 'events-past', title: Str.past }, eventCards(here.past)) : null,
       h(Photos, { images: pl.gallery, title: Str.gallery }),

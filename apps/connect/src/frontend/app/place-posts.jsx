@@ -12,7 +12,7 @@
 //  The database is the wall (Row Level Security): a waiting post is readable only by its author, the Place's owner and team
 //  and an admin, the status is set by the database, and only decide_place_post() changes it. This file only asks and paints.
 //  Before migration 223 is applied the table is missing: the form shows as a preview and does not save, and the Dashboard
-//  shows nothing. Text is rendered as text. Styles: the comment styles of assets/map-v2.css ([data-engage]) and utilities.
+//  shows nothing. On a demo listing anybody can try the form and nothing is sent, because nobody looks after that account. Text is rendered as text. Styles: the comment styles of assets/map-v2.css ([data-engage]) and utilities.
 // ════════════════════════════════════════════════════════════════════
 (function () {
   const h = React.createElement;
@@ -36,6 +36,8 @@
     hintOwn: 'You look after this place, so your post shows straight away.',
     preview: 'A preview: you can fill in the form, but it saves only once posts on places go live.',
     previewSave: 'Not saved: posts on places are not live yet.',
+    demo: 'This is a demo listing: you can try the form, but nothing is sent.',
+    demoSave: 'Not sent: this is a demo listing.',
     body: 'Your post',
     left: (n) => n + ' characters left',
     photoAdd: 'Add a photo',
@@ -196,7 +198,7 @@
       post.image ? h('img', { src: post.image, alt: post.alt, loading: 'lazy', decoding: 'async', className: 'w-full max-h-80 object-cover rounded-2xl' }) : null);
   }
 
-  function Compose({ own, preview, busy, note, onSend, onCancel }) {
+  function Compose({ own, trial, busy, note, onSend, onCancel }) {
     const [form, setForm] = useState({ body: '', photo: null, alt: '' });
     const [thumb, setThumb] = useState('');
     const [problem, setProblem] = useState('');
@@ -220,7 +222,7 @@
     const left = BODY_MAX - form.body.length;
     return h('form', { 'data-engage': 'compose', 'data-pp': 'form', onSubmit: submit },
       h('p', { 'data-engage': 'note' }, own ? STR.hintOwn : STR.hint),
-      preview ? h('p', { 'data-engage': 'note', 'data-pp': 'preview' }, STR.preview) : null,
+      trial ? h('p', { 'data-engage': 'note', 'data-pp': 'preview' }, trial) : null,
       h('textarea', { 'aria-label': STR.body, rows: 3, maxLength: BODY_MAX, value: form.body, onChange: (e) => up({ body: e.target.value }) }),
       h('input', { ref: file, type: 'file', accept: PHOTO_TYPES.join(','), className: 'hidden', 'aria-label': STR.photoAdd, tabIndex: -1, onChange: pick }),
       form.photo ? h('div', { className: 'flex items-start gap-3', 'data-pp': 'photo' },
@@ -240,8 +242,8 @@
 
   // ── the Place page ────────────────────────────────────────────────
 
-  /** `closed` (a demo or a cancelled place): approved posts still show, nobody can add one. */
-  function Section({ placeId, ownerId, closed, Wrap }) {
+  /** `closed` (a cancelled place): approved posts still show, nobody can add one. `demo`: the form opens and sends nothing. */
+  function Section({ placeId, ownerId, closed, demo, Wrap }) {
     const app = window.useApp ? window.useApp() : {};
     const sb = window.CC_SUPABASE;
     const me = (app.realUser && app.realUser.id) || '';
@@ -263,13 +265,15 @@
     if (!canAdd && !data.shown.length && !data.mine.length) return null;
 
     const own = looksAfter(app, ownerId);
+    // A trial saves nothing, so a guest may open the form too
+    const trial = demo ? STR.demo : data.state === 'preview' ? STR.preview : '';
     const start = () => {
-      if (!me) { if (app.showSignIn) app.showSignIn(); return; }
+      if (!me && !trial) { if (app.showSignIn) app.showSignIn(); return; }
       setNote('');
       setOpen(true);
     };
     const submit = async (form) => {
-      if (data.state === 'preview') { toast(app, STR.previewSave); return; }
+      if (trial) { toast(app, demo ? STR.demoSave : STR.previewSave); return; }
       setBusy(true);
       setNote('');
       try {
@@ -305,7 +309,7 @@
         data.mine.map((p) => item(p, p.status === 'declined' ? STR.declined : STR.waiting)),
         data.shown.map((p) => item(p))) : null,
       !canAdd ? null : open
-        ? h(Compose, { own, preview: data.state === 'preview', busy, note, onSend: submit, onCancel: () => setOpen(false) })
+        ? h(Compose, { own, trial, busy, note, onSend: submit, onCancel: () => setOpen(false) })
         : h('button', { type: 'button', 'data-engage': 'sign-in', 'data-pp': 'open', onClick: start }, own ? STR.shareOwn : STR.share));
   }
 
