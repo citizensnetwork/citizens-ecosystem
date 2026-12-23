@@ -4126,6 +4126,93 @@ button[data-mv2='app-end-go']:disabled {
   width: var(--icon-sm);
   height: var(--icon-sm);
 }
+/* A window into Wear (2026-12-23): its brands and concepts as Wear shows them, a square picture in a light frame with the
+   name under it, so they read as Wear's, not as Connect's listing cards. As big as a preview card, so the row keeps one
+   height. */
+[data-mv2='wear-tile'] {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: var(--pp-square);
+  height: var(--pp-square);
+  padding: var(--space-1);
+  box-sizing: border-box;
+  border: 1px solid var(--xp-tile-line);
+  border-radius: var(--radius-card);
+  background: var(--surface-0);
+  color: var(--text-1);
+  font-family: var(--font-body);
+  text-decoration: none;
+  scroll-snap-align: start;
+}
+[data-mv2='wear-tile-img'] {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+[data-mv2='wear-tile-img'] img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* no photo yet: the name's first letter, large, in the frame */
+[data-mv2='wear-tile-mono'] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: var(--text-2);
+  font-family: var(--font-display);
+  font-size: var(--fs-3);
+  line-height: var(--lh-3);
+  font-weight: var(--fw-semibold);
+}
+[data-mv2='wear-tile-img'] [data-mv2='app-demo'] {
+  position: absolute;
+  top: var(--space-1);
+  left: var(--space-1);
+}
+[data-mv2='app-demo'] {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--surface-0);
+  color: var(--text-2);
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  font-weight: var(--fw-semibold);
+}
+[data-mv2='wear-tile-cap'] {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0 var(--space-1);
+}
+[data-mv2='wear-tile-cap'] strong,
+[data-mv2='wear-tile-cap'] span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+[data-mv2='wear-tile-cap'] strong {
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  font-weight: var(--fw-semibold);
+}
+[data-mv2='wear-tile-cap'] span {
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  color: var(--text-2);
+}
+[data-mv2='wear-tile']:focus-visible {
+  outline: var(--focus-w) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
 /* nothing of the app's nearby yet: the words, then the way into the app all the same */
 [data-mv2='app-empty'] {
   display: flex;

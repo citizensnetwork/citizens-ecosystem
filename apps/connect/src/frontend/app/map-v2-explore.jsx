@@ -321,6 +321,90 @@
     const app = appOf(id);
     return app && app.slug && !app.coming ? SIBLING_HUB + '/' + app.slug : '';
   }
+  // A window into Wear (founder, 2026-12-23: "Add them", then "Build the picture tiles"). Wear's tab shows Connect's shops,
+  // then Wear's brands and its community's concepts as square picture tiles, the way Wear shows them, then the way into
+  // Wear. Only what Wear shares without a sign-in is read: the brand list, each brand's page (its latest photo) and the
+  // concepts. Wear's feed needs a sign-in, so it stays in Wear. Everything is read once per page, the first time the tab
+  // opens. Nothing here has a place, so these are tiles in the row, never pins. A brand or a concept made by one of Wear's
+  // seed accounts (apps/wear/scripts/seed/seed-feed.sql, removed by teardown-feed.sql) is marked Demo, like Connect's demo
+  // listings. Outside 219.co.za (a preview, the phone app) the reads are refused and the row simply has no tiles.
+  const WEAR_API = SIBLING_HUB + '/wear/api';
+  const WEAR_BRAND_PAGES = 8;
+  const WEAR_SEED_OWNERS = [
+    '5eed0001-0000-4000-a000-000000000001', '5eed0002-0000-4000-a000-000000000002', '5eed0003-0000-4000-a000-000000000003',
+    '5eed0004-0000-4000-a000-000000000004', '5eed0005-0000-4000-a000-000000000005', '5eed0011-0000-4000-a000-000000000011',
+    '5eed0012-0000-4000-a000-000000000012',
+  ];
+  const WEAR_IMG = /^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/[A-Za-z0-9/._-]+$/;
+  const wearText = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+  /** The first photo of a list of media, only from Wear's own storage. */
+  function wearPhoto(media) {
+    const list = Array.isArray(media) ? media : [];
+    for (let i = 0; i < list.length; i++) {
+      const m = list[i];
+      if (m && m.kind === 'image' && typeof m.url === 'string' && WEAR_IMG.test(m.url) && m.url.indexOf('..') < 0) {
+        return { src: m.url, alt: wearText(m.altText, 140) };
+      }
+    }
+    return null;
+  }
+  /** The brands worth a tile, from Wear's brand list: a name, a short line, at most 12. */
+  function wearBrandsFrom(body) {
+    const items = body && Array.isArray(body.items) ? body.items : [];
+    return items
+      .filter((b) => b && typeof b.id === 'string' && wearText(b.name, 60) && typeof b.slug === 'string' && /^[a-z0-9-]{1,80}$/.test(b.slug))
+      .slice(0, 12)
+      .map((b) => ({
+        kind: 'brand', id: b.id, slug: b.slug, name: wearText(b.name, 60), line: wearText(b.tagline, 90),
+        demo: WEAR_SEED_OWNERS.indexOf(b.ownerUserId) >= 0, photo: null,
+      }));
+  }
+  /** A brand page's latest photo (its newest post that has one). */
+  function wearBrandPhoto(body) {
+    const posts = body && body.posts && Array.isArray(body.posts.items) ? body.posts.items : [];
+    for (let i = 0; i < posts.length; i++) {
+      const photo = wearPhoto(posts[i] && posts[i].media);
+      if (photo) return photo;
+    }
+    return null;
+  }
+  /** The community's concepts worth a tile: a title, who made it and its photo, at most 12. */
+  function wearConceptsFrom(body) {
+    const items = body && Array.isArray(body.items) ? body.items : [];
+    return items
+      .filter((c) => c && typeof c.id === 'string' && wearText(c.title, 80))
+      .slice(0, 12)
+      .map((c) => {
+        const by = c.creator && typeof c.creator === 'object' ? c.creator : {};
+        return {
+          kind: 'concept', id: c.id, name: wearText(c.title, 80), by: wearText(by.displayName, 40),
+          demo: WEAR_SEED_OWNERS.indexOf(by.id) >= 0, photo: wearPhoto(c.media),
+        };
+      });
+  }
+  const wearWindow = { promise: null, brands: [], concepts: [] };
+  const wearGet = (path) => Promise.resolve()
+    .then(() => (typeof fetch === 'function' ? fetch(WEAR_API + path, { credentials: 'omit' }) : null))
+    .then((r) => (r && r.ok ? r.json() : null))
+    .catch(() => null);
+  /** Read Wear's window once per page; a failure leaves it empty (it is not retried until the page reloads). */
+  function loadWearWindow() {
+    if (wearWindow.promise) return wearWindow.promise;
+    wearWindow.promise = Promise.all([wearGet('/brands?limit=12'), wearGet('/concepts?limit=12')])
+      .then(([brandsBody, conceptsBody]) => {
+        const brands = wearBrandsFrom(brandsBody);
+        return Promise.all(brands.slice(0, WEAR_BRAND_PAGES).map((b) => wearGet('/brands/' + encodeURIComponent(b.slug))))
+          .then((pages) => {
+            pages.forEach((page, i) => { brands[i].photo = wearBrandPhoto(page); });
+            wearWindow.brands = brands;
+            wearWindow.concepts = wearConceptsFrom(conceptsBody);
+            return { brands: wearWindow.brands, concepts: wearWindow.concepts };
+          });
+      })
+      .catch(() => ({ brands: [], concepts: [] }));
+    return wearWindow.promise;
+  }
+  function resetWearWindow() { wearWindow.promise = null; wearWindow.brands = []; wearWindow.concepts = []; }
   // Counting interest (stage 3). A tab counts once per visit (sessionStorage) and "I would use this" once per device
   // (localStorage), so a count is people, not taps. Nothing about the person is sent: only the app and which kind.
   // Best effort: a failure (offline, the table not applied yet) is ignored and never blocks the tab.
@@ -871,6 +955,14 @@
       if ((appId || 'connect') !== id) noteApp(id, 'tab');
       setFocus(id === 'connect' || !appOf(id) ? null : { kind: 'app', id: id }); setStage('strip');
     };
+    // Wear's window (brands, then concepts), read the first time Wear's tab opens; it joins Wear's row after its shops.
+    const [wearTiles, setWearTiles] = useState(() => wearWindow.brands.concat(wearWindow.concepts));
+    useEffect(() => {
+      if (appId !== 'wear') return undefined;
+      let live = true;
+      loadWearWindow().then((w) => { if (live) setWearTiles(w.brands.concat(w.concepts)); });
+      return () => { live = false; };
+    }, [appId]);
     // "I would use this" on a Coming app's last card: counted once per device, then the card says thanks.
     const [, setWanted] = useState(0);
     const wantApp = (id) => { noteApp(id, 'want'); setWanted((n) => n + 1); };
@@ -1320,10 +1412,29 @@
         h('span', null, words.endLine || ''),
         h('span', { 'data-mv2': 'app-end-go' }, words.endButton || '', Icon ? h(Icon, { name: 'ExternalLink', size: 14 }) : null));
     };
+    // A Wear tile, the way Wear shows it: a square bordered picture with the name under it (a brand's latest photo, a
+    // concept's own), Demo on Wear's samples, and the way into Wear. With no photo, the name's first letter stands in.
+    const wearTile = (t) => {
+      const W = A.wear || {};
+      const sub = t.kind === 'concept' ? (t.by && typeof W.by === 'function' ? W.by(t.by) : '') : t.line;
+      return h('a', {
+        key: t.kind + ':' + t.id, 'data-mv2': 'wear-tile', 'data-kind': t.kind, 'data-id': t.id,
+        href: appUrl('wear') || undefined, target: '_blank', rel: 'noopener noreferrer',
+      },
+        h('span', { 'data-mv2': 'wear-tile-img' },
+          t.photo
+            ? h('img', { src: t.photo.src, alt: t.photo.alt || '', loading: 'lazy', decoding: 'async' })
+            : h('span', { 'data-mv2': 'wear-tile-mono', 'aria-hidden': 'true' }, t.name.charAt(0).toUpperCase()),
+          t.demo ? h('span', { 'data-mv2': 'app-demo' }, A.demo || '') : null),
+        h('span', { 'data-mv2': 'wear-tile-cap' },
+          h('strong', null, t.name),
+          sub ? h('span', null, sub) : null));
+    };
     // An app's focus: the corners, the app tabs, then its cards and the way into the app (the focus height is shared with
     // Where to…, so what the app is for lives on the last card, not on a line of its own).
     const appFocusView = () => {
       const words = A[appId] || {};
+      const brandCards = appId === 'wear' ? wearTiles.map(wearTile) : [];
       return h('div', { 'data-mv2': 'xfocus', 'data-focus': 'app', 'data-app': appId },
         h('div', { 'data-mv2': 'xfocus-chrome' },
           h('button', {
@@ -1342,10 +1453,15 @@
             selected: props.selectedId === r.m.id,
             detailsCue: true, cueLabel: (str.peek && (str.peek.detailsCue || str.peek.detailsBadge)) || '',
             onOpen: openCard('app'),
-          })).concat([appEnd(appId)]))
-          : h('div', { 'data-mv2': 'app-empty' },
-            h('p', { 'data-mv2': 'explore-empty' }, words.empty || ''),
-            appEnd(appId)));
+          })).concat(brandCards, [appEnd(appId)]))
+          : brandCards.length
+            // no shop nearby, but Wear's tiles: say so, then the tiles and the way into Wear in the one row
+            ? h(React.Fragment, null,
+              h('p', { 'data-mv2': 'explore-empty', 'data-app-note': '' }, words.empty || ''),
+              h(XRow, { id: 'app', list: [], selectedId: props.selectedId }, brandCards.concat([appEnd(appId)])))
+            : h('div', { 'data-mv2': 'app-empty' },
+              h('p', { 'data-mv2': 'explore-empty' }, words.empty || ''),
+              appEnd(appId)));
     };
     // The focus: Back + Close on the corners (subtle), tabs, and the row's cards — same drawer chrome language
     // as pinpeek (founder, 2026-11-22: no "Live and nearby" / "Close" labels).
@@ -2233,7 +2349,7 @@
   }
 
   window.MapV2Explore = {
-    APPS, appOf, appMatches, appUrl, appNoted, noteApp, ROW_CAP, SETTLE_MS, GROUPS, nearbyLimit, GROUP_OF, categoryChoices, GroupChips, PILLS, TILES, NO_TILE, groupOf, pillMatches, tileOf, tileMatches, tileFor, catTile, tileCounts, PANEL_ORDER, orderRows, rank, useNarrow, indexSources, cardFor, Pills, Categories, Explore, SECTIONS,
+    APPS, appOf, appMatches, appUrl, appNoted, noteApp, wearBrandsFrom, wearBrandPhoto, wearConceptsFrom, wearPhoto, loadWearWindow, resetWearWindow, ROW_CAP, SETTLE_MS, GROUPS, nearbyLimit, GROUP_OF, categoryChoices, GroupChips, PILLS, TILES, NO_TILE, groupOf, pillMatches, tileOf, tileMatches, tileFor, catTile, tileCounts, PANEL_ORDER, orderRows, rank, useNarrow, indexSources, cardFor, Pills, Categories, Explore, SECTIONS,
     peekOrder, nearestIndex, PinCarousel, PeekExplore,
     placeWhereLine, eventDateLine, cardMetaLine, looksStreet,
     lastView: () => lastView,

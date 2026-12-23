@@ -592,6 +592,8 @@
         coming: 'Coming',
         want: 'I would use this',
         wanted: 'Thanks, you are counted',
+        // on a Wear tile made by one of Wear's sample accounts, like Connect's demo listings
+        demo: 'Demo',
         connect: { name: 'Connect' },
         wear: {
           name: 'Wear',
@@ -599,6 +601,8 @@
           endTitle: 'Citizens Wear',
           endLine: 'Shop, save and follow faith-rooted brands.',
           endButton: 'Open Wear',
+          // under a community concept's tile: who proposed it
+          by: (name) => 'by ' + name,
         },
         learn: {
           name: 'Learn',
