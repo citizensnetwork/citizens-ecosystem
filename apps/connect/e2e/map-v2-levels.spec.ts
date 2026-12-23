@@ -379,6 +379,21 @@ for (const size of [{ name: "phone", width: 390, height: 844 }, { name: "desktop
         const spot1 = (await bareMap(page))!;
         await page.mouse.click(spot1.x, spot1.y);
         await expect(page.locator("[data-mv2='explore-host']")).toHaveAttribute("data-mode", "rest");
+        // with nothing open, the next tap on bare map, whenever it comes, opens the pull-up at its strip (founder,
+        // 2026-12-23: "2nd untimed map tap opens the explore pull-up"); past a double tap's gap, so it is a new tap
+        await page.waitForTimeout(700);
+        await page.mouse.click(spot1.x, spot1.y);
+        await expect(page.locator("[data-mv2='explore-host']")).toHaveAttribute("data-mode", "strip");
+        // ...and a tap on bare map folds it again
+        await page.waitForTimeout(700);
+        const spot3 = (await bareMap(page))!;
+        await page.mouse.click(spot3.x, spot3.y);
+        await expect(page.locator("[data-mv2='explore-host']")).toHaveAttribute("data-mode", "rest");
+        // a double tap is the map's zoom: it opens nothing
+        await page.waitForTimeout(700);
+        await page.mouse.dblclick(spot3.x, spot3.y);
+        await page.waitForTimeout(600);
+        await expect(page.locator("[data-mv2='explore-host']")).toHaveAttribute("data-mode", "rest");
       }
       // a pan is not a tap: it leaves the carousel where it is
       // Re-check pins after the long climb (camera may have drifted; soft-centre / dive centre), once the map is still:
