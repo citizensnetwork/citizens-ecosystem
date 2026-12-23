@@ -82,7 +82,7 @@ for (const look of ["dark", "light"] as const) {
       for (const address of [`/e/${EVENTS.soon}`, `/p/${PLACE}`]) {
         await page.goto(address);
         await expect(page.locator(".connect-app-main h1, .connect-app-main h2").first()).toBeVisible({ timeout: 20_000 });
-        if (look === "dark") await follows(page, address); // in the light look their titles sit on a photo beside them, which the scan cannot see
+        await follows(page, address);
       }
     });
 

@@ -1,6 +1,7 @@
 import { test, expect, type Page, type BrowserContext } from "@playwright/test";
 import { mockMapNetwork, mockContributorDetail, openMap, openListing, openExploreAll, openPinSheet, smallSeed, FIXED_NOW, type MapSeed } from "./support/map-v2";
 import { touchSession, swipe, type Pt } from "./support/touch";
+import { scanTheme } from "./support/theme-scan";
 
 // ════════════════════════════════════════════════════════════════════
 //  The listing pull-up (founder, 2026-12-23): one design for a Contributor, a place and an event, in the raised pin carousel. It rests
@@ -315,6 +316,7 @@ test.describe("pictures for the report", () => {
         await last.click();
         await last.scrollIntoViewIfNeeded();
         await keep(`${screen}-page-last-part`);
+        expect(await scanTheme(page, `[data-screen='${screen}']`), `${screen}, last part`).toEqual([]);
       }
       await page.route("**/api/citizens/*", (route) => route.fulfill({ json: { data: {
         id: "c0000000-0000-4000-8000-0000000000c1", full_name: "Fixture Citizen", avatar_url: `${baseURL}/fixture-img/200.svg`, bio: "A fictional person used only for this picture.",
@@ -324,6 +326,7 @@ test.describe("pictures for the report", () => {
       await page.goto("/u/fixture_citizen");
       await expect(page.locator("[data-citizen='fixture_citizen'] h1")).toBeVisible({ timeout: 15_000 });
       await keep("citizen-page");
+      expect(await scanTheme(page, "[data-citizen='fixture_citizen']"), "citizen").toEqual([]);
       await ctx.close();
     });
   }
