@@ -794,6 +794,7 @@ export const RESERVED_ADDRESS_WORDS: ReadonlySet<string> = new Set([
   'v1',
   'account',
   'ai-search',
+  'app-interest',
   'automation',
   'avatar',
   'blocks',
