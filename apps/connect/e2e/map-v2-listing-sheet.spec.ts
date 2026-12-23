@@ -327,6 +327,9 @@ test.describe("pictures for the report", () => {
       await expect(page.locator("[data-citizen='fixture_citizen'] h1")).toBeVisible({ timeout: 15_000 });
       await keep("citizen-page");
       expect(await scanTheme(page, "[data-citizen='fixture_citizen']"), "citizen").toEqual([]);
+      // it starts below the crown, as every page does: Back is in reach (Me itself is the one that floats over the map)
+      await page.locator("[data-citizen='fixture_citizen']").getByRole("button", { name: "Back", exact: true }).click();
+      await expect.poll(() => new URL(page.url()).pathname).toBe("/");
       await ctx.close();
     });
   }

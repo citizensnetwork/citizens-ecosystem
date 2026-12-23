@@ -7,6 +7,10 @@
   const Icon = window.Icon;
   const useBackGuard = window.useBackGuard || function () {};
 
+  /** Me itself, not the page of a Contributor (id or slug) or of a Citizen (handle): those are pages like any other. */
+  const ofSomeone = (nav) => !!(nav && nav.params && (nav.params.id || nav.params.slug || nav.params.handle));
+  const isOwnMe = (nav) => !!nav && nav.page === 'profile' && !ofSomeone(nav);
+
   const BASE_TABS = [
     { page: 'home', label: 'Map', icon: 'Map' },
     { page: 'explore', label: 'Explore', icon: 'Compass' },
@@ -406,7 +410,7 @@
       if (id === 'explore') { app.go('explore'); return; }
       if (id === 'me') { app.go('profile', {}); return; }
     };
-    const current = page === 'explore' ? 'explore' : (page === 'profile' && !(nav.params && nav.params.id) ? 'me' : (onMap ? 'map' : ''));
+    const current = page === 'explore' ? 'explore' : (isOwnMe(nav) ? 'me' : (onMap ? 'map' : ''));
     const item = (id, label) => React.createElement('button', {
       key: id, type: 'button', className: 'cn-rail-btn' + (current === id ? ' on' : ''),
       'data-rail-item': id, 'aria-label': label, 'aria-current': current === id ? 'page' : undefined,
@@ -471,7 +475,7 @@
     const chrome = window.ConnectChrome;
     const icon = (kind) => (chrome ? React.createElement('span', { className: 'inline-icon' }, React.createElement(chrome.Icon, { kind: kind })) : null);
     const current = page === 'explore' ? 'explore'
-      : (page === 'profile' && !(nav.params && nav.params.id) ? 'me'
+      : (isOwnMe(nav) ? 'me'
         : (RAIL_DO.some((r) => r.page === page) ? 'do' : ''));
     const X = window.ConnectExplore;
     const goItem = (id) => {
@@ -544,8 +548,8 @@
       className: 'connect-app', 'data-rail': onMap ? 'closed' : 'open', 'data-phone': wide ? undefined : '',
       'data-page': nav && nav.page ? nav.page : 'home',
       // Explore and Me float over the map (MapStage): no crown band, the screen runs edge to edge
-      'data-over': nav && (nav.page === 'explore' || (nav.page === 'profile' && !(nav.params && nav.params.id))) ? '' : undefined,
-      'data-placed': PLACED.indexOf(nav && nav.page) !== -1 && !(nav.params && nav.params.id) ? '' : undefined,
+      'data-over': nav && (nav.page === 'explore' || isOwnMe(nav)) ? '' : undefined,
+      'data-placed': PLACED.indexOf(nav && nav.page) !== -1 && !ofSomeone(nav) ? '' : undefined,
       'data-flow': FLOWS.indexOf(nav && nav.page) !== -1 ? '' : undefined,
     },
       wide ? React.createElement(AppRail) : React.createElement(PhoneChrome),
