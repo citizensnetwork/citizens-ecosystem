@@ -588,6 +588,10 @@
       // The app hero (founder, 2026-12-21): one tab per app of the Citizens Economy. Connect is the map itself.
       apps: {
         label: 'Citizens apps',
+        // a tab whose app is not built yet, and that app's last card (stage 3: the answer is counted)
+        coming: 'Coming',
+        want: 'I would use this',
+        wanted: 'Thanks, you are counted',
         connect: { name: 'Connect' },
         wear: {
           name: 'Wear',
@@ -595,6 +599,24 @@
           endTitle: 'Citizens Wear',
           endLine: 'Shop, save and follow faith-rooted brands.',
           endButton: 'Open Wear',
+        },
+        learn: {
+          name: 'Learn',
+          empty: 'Nothing nearby for Learn yet.',
+          endTitle: 'Citizens Learn',
+          endLine: 'Courses, classes and training near you are coming.',
+        },
+        impact: {
+          name: 'Impact',
+          empty: 'Nothing nearby for Impact yet.',
+          endTitle: 'Citizens Impact',
+          endLine: 'Ways to serve and back local ideas are coming.',
+        },
+        move: {
+          name: 'Move',
+          empty: 'Nothing nearby for Move yet.',
+          endTitle: 'Citizens Move',
+          endLine: 'Sport, walks and active groups are coming.',
         },
       },
       lower: 'Show more map',

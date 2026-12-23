@@ -3997,16 +3997,25 @@ button[data-mv2='quiet-main'] {
 }
 /* The app hero (founder, 2026-12-21): one tab per Citizens app at the head of the strip and of an app's focus. The same
    frosted plates as the Where to… tabs, one row high (--xp-apps-h), so the strip grew by the difference from the old lead.
-   The row does not scroll (it would clip each tab's --hit): two tabs fit; a later stage with more apps must revisit it. */
+   Five apps outgrow a phone, so the row scrolls sideways. A scrolling row clips what leaves it, so the row is a full --hit
+   tall (each tab's hit area fits inside) and gives the difference back with negative margins: it still takes one row. */
 [data-mv2='app-tabs'] {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  height: var(--xp-apps-h);
+  height: var(--hit);
+  margin: calc((var(--xp-apps-h) - var(--hit)) / 2) 0;
   padding: 0 var(--space-5);
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+[data-mv2='app-tabs']::-webkit-scrollbar {
+  display: none;
 }
 [data-mv2='xfocus'] [data-mv2='app-tabs'] {
-  margin-bottom: var(--space-2);
+  margin-bottom: calc((var(--xp-apps-h) - var(--hit)) / 2 + var(--space-2));
 }
 [data-mv2='app-tab'] {
   position: relative;
@@ -4043,7 +4052,21 @@ button[data-mv2='quiet-main'] {
   color: var(--xp-tile-ink);
   border-color: var(--text-1);
 }
+/* "Coming": an app that is not built yet (stage 2). Quiet, so the app's name still leads. */
+[data-mv2='app-soon'] {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--surface-0);
+  color: var(--text-2);
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  font-weight: var(--fw-regular);
+}
+[data-mv2='app-tab'][aria-selected='true'] [data-mv2='app-soon'] {
+  color: var(--text-1);
+}
 [data-mv2='app-tab']:focus-visible,
+[data-mv2='app-end-go']:focus-visible,
 [data-mv2='app-end']:focus-visible {
   outline: var(--focus-w) solid var(--focus-ring);
   outline-offset: var(--focus-offset);
@@ -4087,6 +4110,17 @@ button[data-mv2='quiet-main'] {
   font-size: var(--fs-2);
   line-height: var(--lh-2);
   font-weight: var(--fw-semibold);
+}
+/* a Coming app's card asks, with a button in place of the link; once answered it says thanks and rests */
+button[data-mv2='app-end-go'] {
+  border: 0;
+  font-family: var(--font-body);
+  cursor: pointer;
+}
+button[data-mv2='app-end-go']:disabled {
+  background: var(--accent-contrast);
+  color: var(--accent);
+  cursor: default;
 }
 [data-mv2='app-end-go'] svg {
   width: var(--icon-sm);

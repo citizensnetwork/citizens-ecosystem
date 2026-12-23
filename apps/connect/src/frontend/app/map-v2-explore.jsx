@@ -289,17 +289,23 @@
     return null;
   }
 
-  // ── The app hero (founder, 2026-12-21: option A, "app hero"; stage 1 on 2026-12-22) ──────────────────
+  // ── The app hero (founder, 2026-12-21: option A, "app hero"; stage 1 on 2026-12-22; stages 2 and 3 on 2026-12-23) ──
   // The pull-up's first row is the Citizens Economy's apps, one tab each. Connect is the map itself: its tab shows
   // today's Where to… tiles and rows. Every other app is a focus of its own ({ kind: 'app', id }): the map keeps only
-  // the Connect listings that app is about, the pull-up shows them as cards, and the row's last card opens the full app.
+  // the Connect listings that app is about, the pull-up shows them as cards, and the row's last card is the app's own.
   // An app's pins are Connect's own listings (founder lock 2026-12-07: no Connect entities for clothing or courses),
-  // matched through a Where to… tile. Stage 1 is Connect and Wear; the "Coming" apps and Wear's own brands come later.
+  // matched through its Where to… tiles. Wear is built, so its last card opens it. Learn, Impact and Move are "Coming":
+  // their last card asks "I would use this", and that answer and each tab's taps are counted (POST /api/app-interest,
+  // migration 224) so the founder can see which app people want next (founder, 2026-12-21: "Maybe this can inform which
+  // features become their own fully dev apps through usage"). Wear's own brands stay out for now: all of them are samples.
   // A tab's words are MapV2Strings.explore.apps[id] (name, empty, endTitle, endLine, endButton).
   const SIBLING_HUB = 'https://219.co.za/citizens';
   const APPS = [
     { id: 'connect', icon: 'MapPin' },
-    { id: 'wear', icon: 'Shirt', tile: 'shop', slug: 'wear' },
+    { id: 'wear', icon: 'Shirt', tiles: ['shop'], slug: 'wear' },
+    { id: 'learn', icon: 'BookOpen', tiles: ['learn'], coming: true },
+    { id: 'impact', icon: 'HandHelping', tiles: ['serve', 'ideas'], coming: true },
+    { id: 'move', icon: 'Footprints', tiles: ['run'], coming: true },
   ];
   function appOf(id) {
     for (let i = 0; i < APPS.length; i++) if (APPS[i].id === id) return APPS[i];
@@ -308,12 +314,39 @@
   /** Whether a listing belongs on the map under an app's tab. Connect has no filter of its own (it is the whole map). */
   function appMatches(id, m) {
     const app = appOf(id);
-    return !!(app && app.tile && tileMatches(app.tile, m));
+    return !!(app && app.tiles && app.tiles.some((t) => tileMatches(t, m)));
   }
-  /** Where an app's last card goes: the full app on the Citizens front door. Connect has none (it is this app). */
+  /** Where an app's last card goes: the full app on the Citizens front door. Connect (this app) and a Coming app have none. */
   function appUrl(id) {
     const app = appOf(id);
-    return app && app.slug ? SIBLING_HUB + '/' + app.slug : '';
+    return app && app.slug && !app.coming ? SIBLING_HUB + '/' + app.slug : '';
+  }
+  // Counting interest (stage 3). A tab counts once per visit (sessionStorage) and "I would use this" once per device
+  // (localStorage), so a count is people, not taps. Nothing about the person is sent: only the app and which kind.
+  // Best effort: a failure (offline, the table not applied yet) is ignored and never blocks the tab.
+  const INTEREST_KINDS = ['tab', 'want'];
+  function interestStore(kind) {
+    try { return kind === 'want' ? window.localStorage : window.sessionStorage; } catch (e) { return null; }
+  }
+  /** Whether this visit (a tab) or this device (want) has already counted for the app. */
+  function appNoted(id, kind) {
+    const store = interestStore(kind);
+    try { return !!(store && store.getItem('cn.apps.' + kind + '.' + id)); } catch (e) { return false; }
+  }
+  /** Count a tab tap or an "I would use this" once; true when it was sent now. */
+  function noteApp(id, kind) {
+    if (!appOf(id) || INTEREST_KINDS.indexOf(kind) < 0 || appNoted(id, kind)) return false;
+    const store = interestStore(kind);
+    try { if (store) store.setItem('cn.apps.' + kind + '.' + id, '1'); } catch (e) { /* private browsing: count anyway */ }
+    if (typeof fetch !== 'function') return true;
+    const base = (window.__CC_ENV && window.__CC_ENV.API_BASE_URL) || '';
+    try {
+      Promise.resolve(fetch(base + '/api/app-interest', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ app: id, kind: kind }), keepalive: true,
+      })).catch(() => {});
+    } catch (e) { /* never block the tab */ }
+    return true;
   }
   // The map home's nav. Do and Central are hidden until they are built out (founder, 2026-11-17); with them gone the
   // sticky nav keeps Map in the middle (Explore, Map, Me). Me opens the account menu (the top-right person button is a
@@ -834,7 +867,13 @@
     const chooseTile = (id) => { setFocus(tile === id ? null : { kind: 'tile', id: id }); setStage('strip'); };
     const chooseRow = (id) => { setFocus(sec === id ? null : { kind: 'sec', id: id }); setStage('strip'); };
     // An app's tab: Connect is the map with no focus; any other app takes the panel over like a Where to… tile.
-    const chooseApp = (id) => { setFocus(id === 'connect' || !appOf(id) ? null : { kind: 'app', id: id }); setStage('strip'); };
+    const chooseApp = (id) => {
+      if ((appId || 'connect') !== id) noteApp(id, 'tab');
+      setFocus(id === 'connect' || !appOf(id) ? null : { kind: 'app', id: id }); setStage('strip');
+    };
+    // "I would use this" on a Coming app's last card: counted once per device, then the card says thanks.
+    const [, setWanted] = useState(0);
+    const wantApp = (id) => { noteApp(id, 'want'); setWanted((n) => n + 1); };
     const raise = () => setStage('open');
     const lower = () => {
       if (open) { setStage('strip'); return; }
@@ -1254,11 +1293,24 @@
       return h('button', {
         key: a.id, type: 'button', role: 'tab', 'data-mv2': 'app-tab', 'data-app': a.id,
         'aria-selected': on ? 'true' : 'false', onClick: () => chooseApp(a.id),
-      }, Icon ? h(Icon, { name: a.icon, size: 16 }) : null, h('span', null, words.name || a.id));
+      }, Icon ? h(Icon, { name: a.icon, size: 16 }) : null, h('span', null, words.name || a.id),
+      a.coming ? h('span', { 'data-mv2': 'app-soon' }, A.coming || '') : null);
     }));
     // The app's last card: what the app is for, and the way into the full app (a new tab: it is a sibling app).
     const appEnd = (id) => {
       const words = A[id] || {};
+      const app = appOf(id) || {};
+      // a Coming app has nothing to open yet: its card asks whether the person would use it
+      if (app.coming) {
+        const done = appNoted(id, 'want');
+        return h('div', { key: 'app-end:' + id, 'data-mv2': 'app-end', 'data-app': id, 'data-coming': '' },
+          h('strong', null, words.endTitle || ''),
+          h('span', null, words.endLine || ''),
+          h('button', {
+            type: 'button', 'data-mv2': 'app-end-go', 'data-want': id, disabled: done,
+            onClick: () => wantApp(id),
+          }, done ? (A.wanted || '') : (A.want || '')));
+      }
       const href = appUrl(id);
       return h('a', {
         key: 'app-end:' + id, 'data-mv2': 'app-end', 'data-app': id, href: href || undefined,
@@ -2181,7 +2233,7 @@
   }
 
   window.MapV2Explore = {
-    APPS, appOf, appMatches, appUrl, ROW_CAP, SETTLE_MS, GROUPS, nearbyLimit, GROUP_OF, categoryChoices, GroupChips, PILLS, TILES, NO_TILE, groupOf, pillMatches, tileOf, tileMatches, tileFor, catTile, tileCounts, PANEL_ORDER, orderRows, rank, useNarrow, indexSources, cardFor, Pills, Categories, Explore, SECTIONS,
+    APPS, appOf, appMatches, appUrl, appNoted, noteApp, ROW_CAP, SETTLE_MS, GROUPS, nearbyLimit, GROUP_OF, categoryChoices, GroupChips, PILLS, TILES, NO_TILE, groupOf, pillMatches, tileOf, tileMatches, tileFor, catTile, tileCounts, PANEL_ORDER, orderRows, rank, useNarrow, indexSources, cardFor, Pills, Categories, Explore, SECTIONS,
     peekOrder, nearestIndex, PinCarousel, PeekExplore,
     placeWhereLine, eventDateLine, cardMetaLine, looksStreet,
     lastView: () => lastView,

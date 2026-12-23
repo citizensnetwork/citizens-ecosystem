@@ -290,6 +290,10 @@
     "223_place_posts.sql": {
       "verdict": "citizens-only",
       "reason": "Connect: visitor posts on a Place that wait for the owner (founder 2026-12-22): place_posts with RLS, decide_place_post, two notification kinds and one report kind. No engine twin."
+    },
+    "224_app_interest.sql": {
+      "verdict": "citizens-only",
+      "reason": "Connect: Explore app hero interest counts (founder 2026-12-23): app_interest (app, kind, time only) with RLS, written by the service role, read by admins. No engine twin."
     }
   }
 }
