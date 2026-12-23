@@ -57,4 +57,65 @@ describe("the expanded listing sheet (#210)", () => {
     expect(css).toMatch(/\[data-mv2='explore-card'\] \[data-mv2='card-chip'\],\s*\[data-mv2='xhead'\] \[data-mv2='card-chip'\] \{[^}]*border: 1px solid var\(--cat-c, var\(--divider\)\);/);
     expect(css).toMatch(/\[data-mv2='xbar'\] \{[^}]*grid-template-columns: var\(--hit\) 1fr var\(--hit\);[^}]*min-height: var\(--hit\);/);
   });
+
+  it("opened in the pull-up, paints splashes of its own photo (or its category's colour) under a veil (2026-12-23)", () => {
+    // only the inline sheet, behind everything, from the same cover the hero shows, never a read of the photo's pixels
+    expect(sheet).toContain("inline ? h(Splash, { src: coverSrc, group: group }) : null,");
+    expect(sheet).toMatch(/function Splash\(\{ src, group \}\) \{[\s\S]*?window\.UI\.safeUrl\(src\)[\s\S]*?'aria-hidden': 'true'/);
+    expect(sheet).not.toMatch(/getImageData|getContext\(/);
+    const splash = /\[data-mv2='sheet-splash'\] \{([^}]*)\}/.exec(css)![1];
+    expect(splash).toContain("z-index: var(--z-under);");
+    expect(splash).toContain("pointer-events: none;");
+    // full width of the pull-up, from the top down to the "Connecting the Kingdom" rule, brightened (founder, 2026-12-23)
+    expect(splash).toContain("left: calc(var(--space-4) * -1);");
+    expect(splash).toContain("right: calc(var(--space-4) * -1);");
+    expect(splash).toContain("bottom: 0;");
+    expect(splash).not.toMatch(/radial-gradient/);
+    expect(sheet).toMatch(/function splashHeight\(el\) \{[\s\S]*?\[data-mv2='slogan-rule'\]/);
+    expect(sheet).toContain("new ResizeObserver(fit)");
+    expect(css).toMatch(/\[data-mv2='sheet-splash'\] img \{[^}]*brightness\(var\(--sheet-splash-bright\)\)/);
+    expect(css.match(/--sheet-splash-bright: [\d.]+;/g)!.length).toBe(2);
+    // ...and carries on above the cover, fading into the raised carousel's top bar, with no line (founder, 2026-12-23)
+    expect(splash).toMatch(/mask-image: linear-gradient\(to bottom, transparent 0%, black var\(--space-8\)/);
+    expect(sheet).toContain("peek.style.setProperty('--peek-glow', img);");
+    expect(sheet).toContain("peek.removeAttribute('data-glow');");
+    const glow = /\[data-mv2='pinpeek'\]\[data-raised\]\[data-glow\]::after \{([^}]*)\}/.exec(css)![1];
+    expect(glow).toContain("height: var(--pp-glow-h);");
+    expect(glow).toContain("var(--peek-glow, none) center top / cover no-repeat");
+    expect(glow).toContain("pointer-events: none;");
+    expect(glow).toMatch(/mask-image: linear-gradient\(to bottom, transparent 0%/);
+    expect(splash).not.toMatch(/backdrop-filter/);
+    expect(css).toMatch(/\[data-mv2='sheet-splash'\]::after \{[^}]*background: color-mix\(in srgb, var\(--theme-base\) var\(--sheet-splash-veil\), transparent\);/);
+    expect(css).toMatch(/\[data-mv2='sheet-splash'\]:not\(\[data-photo\]\) \{\s*background: var\(--cat-c, var\(--accent\)\);/);
+    // the sheet isolates, so the splash's --z-under stays inside it
+    expect(css).toMatch(/\[data-mv2='sheet'\]\[data-inline\] \{\s*isolation: isolate;/);
+    // both looks set a veil
+    expect(css.match(/--sheet-splash-veil: \d+%;/g)!.length).toBe(2);
+  });
+
+  it("keeps the cover's distance and date at its top-right, clear of the host's name at its foot (2026-12-23)", () => {
+    const rail = /\[data-mv2='cover-rail'\] \{([^}]*)\}/.exec(css)![1];
+    expect(rail).toContain("top: var(--space-3);");
+    expect(rail).not.toMatch(/bottom:/);
+    const copy = /\[data-mv2='cover-copy'\] \{([^}]*)\}/.exec(css)![1];
+    expect(copy).not.toMatch(/padding-right/);
+  });
+
+  it("centres the host's picture or initials inside the ring on a listing's full page (2026-12-23)", () => {
+    const face = /\[data-lp='face'\] \{([^}]*)\}/.exec(css)![1];
+    expect(face).toContain("align-items: center;");
+    expect(face).toContain("justify-content: center;");
+  });
+
+  it("lifts every foot card row by --card-foot and lets the chosen card read larger than its neighbours (2026-12-23)", () => {
+    expect(css).toMatch(/--card-foot: 8px;/);
+    // the pin carousel sits 5 px higher than the other foot rows (founder, 2026-12-23)
+    expect(css).toMatch(/--pp-foot: 13px;/);
+    expect(css).toMatch(/--pp-peek: calc\(var\(--hit\) \+ var\(--space-1\) \+ var\(--pp-square\) \+ var\(--pp-foot\) \+ var\(--safe-bottom\)\);/);
+    expect(css).toMatch(/--xp-focus: calc\(var\(--xp-focus-head\) \+ var\(--space-1\) \+ var\(--pp-square\) \+ var\(--card-foot\)\);/);
+    expect(css).toMatch(/\[data-mv2='xcard'\]:not\(\[data-selected\]\) \{\s*opacity: 0\.55;\s*transform: scale\(0\.88\);/);
+    expect(css).toMatch(/\[data-mv2='xfocus'\] \[data-mv2='xrow'\]:has\(\[data-mv2='xcard'\]\[data-selected\]\) \[data-mv2='xcard'\]:not\(\[data-selected\]\) \{\s*transform: scale\(0\.94\);/);
+    // the chosen card keeps its own size: nothing grows past the row's edge
+    expect(css).not.toMatch(/\[data-mv2='xcard'\]\[data-selected\] \{[^}]*transform: scale\(1\.\d+\)/);
+  });
 });

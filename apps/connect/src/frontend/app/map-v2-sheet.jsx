@@ -203,6 +203,72 @@
 
   // #210: the expanded sheet's 16:9 cover, in the card's own media box; a neutral tile with the category icon when
   // there is no picture or it fails to load (so every expanded sheet starts with the same shape).
+  /**
+   * Splashes of colour behind a listing opened in the pull-up (founder, 2026-12-23: "more colourful … image-accented
+   * splashes"). The listing's own photo, blurred and cut into a few soft splashes, under a veil of the theme's base so the
+   * words stay easy to read in light and dark. With no photo (or one that fails), the splashes take the category's colour.
+   * Purely decorative: hidden from screen readers, never takes a tap. The photo's pixels are never read (another site's
+   * photo could refuse that); the browser only paints it.
+   */
+  // The colour behind a listing in the pull-up runs from the sheet's top to the "Connecting the Kingdom" rule (founder,
+  // 2026-12-23). The rule's place changes as the listing's parts load, so the height is measured again whenever the sheet
+  // changes size; with no rule the CSS keeps the whole sheet (bottom: 0).
+  function splashHeight(el) {
+    const sheet = el && el.parentElement;
+    const rule = sheet && sheet.querySelector("[data-mv2='slogan-rule']");
+    if (!rule) return null;
+    const top = sheet.getBoundingClientRect().top;
+    const r = rule.getBoundingClientRect();
+    const hgt = Math.round(r.top + r.height / 2 - top);
+    return hgt > 0 ? hgt : null;
+  }
+  function Splash({ src, group }) {
+    const [bad, setBad] = useState(false);
+    const ref = React.useRef(null);
+    useEffect(() => setBad(false), [src]);
+    useEffect(() => {
+      const el = ref.current;
+      if (!el) return undefined;
+      const fit = () => {
+        const hgt = splashHeight(el);
+        if (hgt == null) { el.style.removeProperty('bottom'); el.style.removeProperty('height'); return; }
+        el.style.bottom = 'auto';
+        el.style.height = hgt + 'px';
+      };
+      fit();
+      if (typeof ResizeObserver !== 'function' || !el.parentElement) return undefined;
+      const ro = new ResizeObserver(fit);
+      ro.observe(el.parentElement);
+      return () => ro.disconnect();
+    }, []);
+    const url = window.UI.safeUrl(src);
+    const photo = !!url && !bad;
+    // The colour carries on above the cover, into the pin carousel's top bar (founder, 2026-12-23: "seep into the area
+    // above the cover photo and not stop dead on that top line ... fade into the top bar slightly"). The bar is outside
+    // the scrolling body that clips this layer, so the same photo (or the category's colour) is handed to the carousel
+    // as two custom properties, and its bar paints a soft glow from them (map-v2.css: pinpeek-bar::before).
+    useEffect(() => {
+      const el = ref.current;
+      const peek = el && el.closest ? el.closest("[data-mv2='pinpeek']") : null;
+      if (!peek) return undefined;
+      const tint = (window.getComputedStyle ? window.getComputedStyle(el).getPropertyValue('--cat-c') : '').trim();
+      const img = photo && !/["\\\n\r]/.test(url) ? 'url("' + url + '")' : 'none';
+      peek.style.setProperty('--peek-glow', img);
+      if (tint) peek.style.setProperty('--peek-glow-c', tint);
+      else peek.style.removeProperty('--peek-glow-c');
+      peek.setAttribute('data-glow', '');
+      return () => {
+        peek.style.removeProperty('--peek-glow');
+        peek.style.removeProperty('--peek-glow-c');
+        peek.removeAttribute('data-glow');
+      };
+    }, [url, photo, group]);
+    return h('div', {
+      ref: ref, 'data-mv2': 'sheet-splash', 'data-cat': group || undefined, 'data-fallback': group ? undefined : '',
+      'data-photo': photo ? '' : undefined, 'aria-hidden': 'true',
+    }, photo ? h('img', { src: url, alt: '', decoding: 'async', onError: () => setBad(true) }) : null);
+  }
+
   function Cover({ src, icon, blank }) {
     const [bad, setBad] = useState(false);
     useEffect(() => setBad(false), [src]);
@@ -1325,6 +1391,7 @@
         if (r.height < window.innerHeight / 3 && r.bottom > window.innerHeight) setSnap('full');
       },
     },
+      inline ? h(Splash, { src: coverSrc, group: group }) : null,
       grab,
       h('div', { ref: scroller, 'data-mv2': 'scroller' },
         xhead,

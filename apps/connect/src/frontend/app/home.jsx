@@ -78,6 +78,7 @@
   const TOWN_RADIUS_M = 40000;
   // The crown's reset lands on the person's own place at suburb zoom.
   const HOME_ZOOM = 12.5;
+  const BARE_OPEN_WAIT = 320; // ms: longer than a double tap's gap, so the map's double-tap zoom opens nothing
 
   // ── Home / Discover ──
   // under: Explore is pulled in over this map (shell.jsx MapStage). The map stays mounted underneath as a backdrop, so its
@@ -130,6 +131,8 @@
     const press = useRef(null);       // where a press on the map began: a pan is not a tap on empty map
     const [restSignal, setRestSignal] = useState(0);   // a tap on empty map: the Explore panel goes back to its rest too
     const [stripSignal, setStripSignal] = useState(0); // close-search: reopen Where-to strip under the crown
+    const bareOpen = useRef(null);    // a tap on empty map with nothing open: the strip opens once a double tap is ruled out
+    useEffect(() => () => clearTimeout(bareOpen.current), []);
     const chosen = useRef({ id: null, type: null });
     const narrow = X.useNarrow();
     const clean = !!(app.nav && app.nav.params && app.nav.params.view === 'map');
@@ -616,6 +619,16 @@
           press.current = null;
           if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 8) return;
           if (e.target && e.target.closest && e.target.closest('.maplibregl-ctrl, .maplibregl-marker')) return;
+          // The second click of a double tap is the map's zoom: it neither folds nor opens anything.
+          if (e.detail > 1) { clearTimeout(bareOpen.current); return; }
+          // With nothing open (the crown alone), a tap on empty map opens the Explore pull-up at its Where to… strip, at
+          // any time after the tap that folded everything (founder, 2026-12-23: "2nd untimed map tap opens the explore
+          // pull-up"). It waits a double tap's length, so a double tap zooms and opens nothing.
+          if (!clean && !under && !peekRef.current && !searchOpen && !selected && !sheet && exploreMode === 'rest') {
+            clearTimeout(bareOpen.current);
+            bareOpen.current = setTimeout(() => setStripSignal((n) => n + 1), BARE_OPEN_WAIT);
+            return;
+          }
           resetLevels();
           setRestSignal((n) => n + 1);
         },

@@ -259,6 +259,27 @@
    */
   // How much of the map's foot a panel covers, in px: `footPx` when the caller knows it, else measured from the lowered
   // carousel or the Explore panel (a panel that is off screen covers nothing).
+  // Founder, 2026-12-23: an event chosen from the raised panel's Events filter landed at the top edge of the screen. The
+  // panel was still sliding down from its raised height when the map measured it, so the pin was placed above a panel
+  // that was already leaving. The Explore panel slides by transform only (translateY(100% - --xp-vis)), and --xp-vis
+  // changes with its mode at once, so its RESTING top is its untransformed box less --xp-vis. Every focus measures where
+  // the panel is going, never where it is on the way. The lowered pin carousel is measured as before (its callers pass
+  // its resting cover, --pp-peek, as footPx).
+  function exploreRestingTop(xp) {
+    if (!xp || typeof window === 'undefined' || !window.getComputedStyle) return null;
+    const probe = document.createElement('span');
+    probe.style.cssText = 'position:absolute;visibility:hidden;width:0;top:0;height:var(--xp-vis, 0px)';
+    xp.appendChild(probe);
+    const vis = probe.offsetHeight || 0;
+    xp.removeChild(probe);
+    const t = window.getComputedStyle(xp).transform;
+    let ty = 0;
+    if (t && t !== 'none' && typeof DOMMatrixReadOnly === 'function') {
+      try { ty = new DOMMatrixReadOnly(t).m42; } catch (e) { ty = 0; }
+    }
+    const box = xp.getBoundingClientRect();
+    return (box.bottom - ty) - vis;
+  }
   function footCover(el, footPx) {
     const box = el.getBoundingClientRect();
     const home = (el.closest && el.closest("[data-mv2='home']")) || el;
@@ -266,8 +287,11 @@
     if (!(bottom > 0)) {
       const peek = home.querySelector && home.querySelector("[data-mv2='pinpeek']:not([hidden])");
       const xp = home.querySelector && home.querySelector("[data-mv2='explore']:not([hidden])");
-      const footEl = peek || xp;
-      if (footEl) bottom = Math.max(0, box.bottom - footEl.getBoundingClientRect().top);
+      if (peek) bottom = Math.max(0, box.bottom - peek.getBoundingClientRect().top);
+      else if (xp) {
+        const top = exploreRestingTop(xp);
+        bottom = Math.max(0, box.bottom - (top == null ? xp.getBoundingClientRect().top : top));
+      }
     }
     return bottom;
   }

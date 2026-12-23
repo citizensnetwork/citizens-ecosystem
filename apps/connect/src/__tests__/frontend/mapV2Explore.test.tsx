@@ -10,6 +10,7 @@
  */
 import React from "react";
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
+import type { Mock } from "vitest";
 import { render, screen, fireEvent, cleanup, act } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -351,17 +352,32 @@ describe("Explore panel (founder, 2026-11-17: rest, strip, focus, open)", () => 
     expect(mode()).toBe("strip");
     // the strip has no Where to… tabs, only the app hero's
     expect(screen.queryByRole("tab", { name: "Coffee" })).toBeNull();
-    expect(screen.getAllByRole("tab").map((t) => t.getAttribute("data-app"))).toEqual(["connect", "wear"]);
+    expect(screen.getAllByRole("tab").map((t) => t.getAttribute("data-app"))).toEqual(["connect", "wear", "learn", "impact", "move"]);
   });
 
   describe("the app hero (founder, 2026-12-21: option A, stage 1)", () => {
     const shop = mk("shop", 2, { title: "Kingdom outfitters", category: "retail-shopping", type: "place" });
     const biz = mk("biz", 5, { title: "Faith print studio", category: "christian-businesses", type: "place" });
     const withShops = [...markers, shop, biz];
+    const W = () => X as unknown as {
+      resetWearWindow: () => void; loadWearWindow: () => Promise<unknown>;
+      wearPhoto: (m: unknown) => { src: string; alt: string } | null;
+      wearBrandsFrom: (b: unknown) => { slug: string; name: string; line: string; demo: boolean }[];
+      wearBrandPhoto: (b: unknown) => { src: string } | null;
+      wearConceptsFrom: (b: unknown) => { name: string; by: string; demo: boolean; photo: { src: string } | null }[];
+    };
+    // Wear's window is read over the network: no test reaches Wear unless it says what Wear answers.
+    beforeEach(() => {
+      W().resetWearWindow();
+      vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({ ok: false })));
+    });
+    afterEach(() => { vi.unstubAllGlobals(); });
 
-    it("has Connect and then Wear; only Wear filters, through Connect's Shop listings, and only Wear has a full app to open", () => {
-      const api = X as unknown as { APPS: { id: string }[]; appMatches: (id: string, m: unknown) => boolean; appUrl: (id: string) => string };
-      expect(api.APPS.map((a) => a.id)).toEqual(["connect", "wear"]);
+    it("has Connect, Wear, then the Coming apps; Wear filters through Connect's Shop listings, and only Wear has a full app to open", () => {
+      const api = X as unknown as { APPS: { id: string; coming?: boolean }[]; appMatches: (id: string, m: unknown) => boolean; appUrl: (id: string) => string };
+      expect(api.APPS.map((a) => a.id)).toEqual(["connect", "wear", "learn", "impact", "move"]);
+      expect(api.APPS.filter((a) => a.coming).map((a) => a.id)).toEqual(["learn", "impact", "move"]);
+      for (const id of ["learn", "impact", "move"]) expect(api.appUrl(id), id).toBe("");
       expect(api.appMatches("wear", shop)).toBe(true);
       expect(api.appMatches("wear", biz)).toBe(true);
       expect(api.appMatches("wear", markers[1])).toBe(false);   // a café is not a shop
@@ -395,6 +411,169 @@ describe("Explore panel (founder, 2026-11-17: rest, strip, focus, open)", () => 
       expect(onFocus).toHaveBeenLastCalledWith(null);
       expect(mode()).toBe("strip");
       expect(screen.getByRole("button", { name: "Coffee" })).toBeTruthy();
+    });
+
+    describe("the Coming apps and counting interest (stages 2 and 3, 2026-12-23)", () => {
+      const course = mk("course", 2, { title: "Bible school evening class", category: "education-training", type: "event" });
+      const outreach = mk("outreach", 4, { title: "Soup kitchen", category: "outreach-missions", type: "event" });
+      const park = mk("park", 3, { title: "Saturday park run", category: "sport-recreation", type: "event" });
+      const withComing = [...markers, course, outreach, park];
+      const api = { appMatches: (id: string, m: unknown) => (X as unknown as { appMatches: (id: string, m: unknown) => boolean }).appMatches(id, m), appNoted: (id: string, kind: string) => (X as unknown as { appNoted: (id: string, kind: string) => boolean }).appNoted(id, kind) };
+      type Send = (url: string, init: { method: string; body: string }) => Promise<unknown>;
+      let fetchSpy: Mock<Send>;
+      const sent = () => fetchSpy.mock.calls.filter((c) => c[0] === "/api/app-interest").map((c) => JSON.parse(c[1].body) as { app: string; kind: string });
+      beforeEach(() => {
+        window.sessionStorage.clear();
+        window.localStorage.clear();
+        fetchSpy = vi.fn<Send>(() => Promise.resolve({ ok: true }));
+        vi.stubGlobal("fetch", fetchSpy);
+      });
+      afterEach(() => { vi.unstubAllGlobals(); });
+
+      it("each Coming app keeps the Connect listings it is about: Learn courses, Impact serving and ideas, Move sport", () => {
+        expect(api.appMatches("learn", course)).toBe(true);
+        expect(api.appMatches("impact", outreach)).toBe(true);
+        expect(api.appMatches("impact", mk("idea1", 1, { type: "idea", category: "" } as Partial<Marker>))).toBe(true);
+        expect(api.appMatches("move", park)).toBe(true);
+        expect(api.appMatches("learn", park)).toBe(false);
+        expect(api.appMatches("move", course)).toBe(false);
+      });
+
+      it("marks the Coming tabs, and a Coming app's last card asks instead of opening an app", () => {
+        render(React.createElement(Harness, { markers: withComing }));
+        fireEvent.click(screen.getByRole("button", { name: P().open }));
+        const soon = [...document.querySelectorAll("[data-mv2='app-tab']")].filter((t) => t.querySelector("[data-mv2='app-soon']"));
+        expect(soon.map((t) => t.getAttribute("data-app"))).toEqual(["learn", "impact", "move"]);
+        expect(soon[0].querySelector("[data-mv2='app-soon']")!.textContent).toBe(A().coming);
+        fireEvent.click(document.querySelector("[data-mv2='app-tab'][data-app='learn']")!);
+        expect(mode()).toBe("focus");
+        expect([...document.querySelectorAll("[data-row='app'] [data-explore-id]")].map((c) => c.getAttribute("data-explore-id"))).toEqual(["course"]);
+        const end = document.querySelector("[data-row='app'] [data-mv2='app-end']")!;
+        expect(end.tagName).toBe("DIV");
+        expect(end.hasAttribute("href")).toBe(false);
+        expect(end.textContent).toContain(A().learn.endTitle);
+        const want = end.querySelector("button[data-mv2='app-end-go']") as HTMLButtonElement;
+        expect(want.textContent).toBe(A().want);
+        expect(want.disabled).toBe(false);
+      });
+
+      it("counts a tab once per visit, never the tab already chosen, and sends only the app and the kind", () => {
+        render(React.createElement(Harness, { markers: withComing }));
+        fireEvent.click(screen.getByRole("button", { name: P().open }));
+        fireEvent.click(screen.getByRole("tab", { name: "Connect" }));   // already chosen: not counted
+        expect(fetchSpy).not.toHaveBeenCalled();
+        fireEvent.click(document.querySelector("[data-mv2='app-tab'][data-app='move']")!);
+        fireEvent.click(document.querySelector("[data-mv2='app-tab'][data-app='wear']")!);
+        fireEvent.click(document.querySelector("[data-mv2='app-tab'][data-app='move']")!);   // again this visit: not counted
+        expect(sent()).toEqual([{ app: "move", kind: "tab" }, { app: "wear", kind: "tab" }]);
+        const first = fetchSpy.mock.calls.find((c) => c[0] === "/api/app-interest")!;
+        expect(first[1].method).toBe("POST");
+        expect(api.appNoted("move", "tab")).toBe(true);
+      });
+
+      it("counts I would use this once per device, then the card thanks the person", () => {
+        render(React.createElement(Harness, { markers: withComing }));
+        fireEvent.click(screen.getByRole("button", { name: P().open }));
+        fireEvent.click(document.querySelector("[data-mv2='app-tab'][data-app='impact']")!);
+        const want = () => document.querySelector("[data-mv2='app-end'] button[data-mv2='app-end-go']") as HTMLButtonElement;
+        fireEvent.click(want());
+        expect(want().textContent).toBe(A().wanted);
+        expect(want().disabled).toBe(true);
+        fireEvent.click(want());
+        expect(sent().filter((b) => b.kind === "want")).toEqual([{ app: "impact", kind: "want" }]);
+        expect(window.localStorage.getItem("cn.apps.want.impact")).toBe("1");
+      });
+
+      it("a failed count never blocks the tab", () => {
+        fetchSpy.mockImplementation(() => Promise.reject(new Error("offline")));
+        render(React.createElement(Harness, { markers: withComing }));
+        fireEvent.click(screen.getByRole("button", { name: P().open }));
+        fireEvent.click(document.querySelector("[data-mv2='app-tab'][data-app='learn']")!);
+        expect(document.querySelector("[data-mv2='app-tab'][data-app='learn']")!.getAttribute("aria-selected")).toBe("true");
+      });
+    });
+
+    describe("a window into Wear: its brands and concepts as picture tiles (2026-12-23)", () => {
+      const PHOTO = "https://abc.supabase.co/storage/v1/object/public/wear-media/one.jpg";
+      const SEED = "5eed0001-0000-4000-a000-000000000001";
+      const wear: Record<string, unknown> = {
+        "/brands?limit=12": { items: [
+          { id: "b1", slug: "cornerstone", name: "Cornerstone Apparel", tagline: "Streetwear", ownerUserId: SEED },
+          { id: "b2", slug: "real-brand", name: "Real Brand", tagline: null, ownerUserId: "someone-else" },
+          { id: "b3", slug: "../admin", name: "Sneaky", ownerUserId: "x" },
+        ] },
+        "/brands/cornerstone": { posts: { items: [{ media: [] }, { media: [{ kind: "image", url: PHOTO, altText: "A hoodie" }] }] } },
+        "/brands/real-brand": { posts: { items: [] } },
+        "/concepts?limit=12": { items: [
+          { id: "c1", title: "The Mustard Seed cap", creator: { id: "5eed0012-0000-4000-a000-000000000012", displayName: "Thabo M." }, media: [{ kind: "image", url: PHOTO }] },
+        ] },
+      };
+      beforeEach(() => {
+        vi.stubGlobal("fetch", vi.fn((url: string) => {
+          // the app reads Wear through Connect's own /api/wear-window (Wear's API sends no CORS headers)
+          const q = new URLSearchParams(String(url).split("?")[1] || "");
+          const r = String(url).startsWith("/api/wear-window?") ? q.get("r") : null;
+          const path = r === "brands" ? "/brands?limit=12" : r === "concepts" ? "/concepts?limit=12" : r === "brand" ? "/brands/" + q.get("slug") : url;
+          return Promise.resolve(path in wear ? { ok: true, json: () => Promise.resolve(wear[path]) } : { ok: false });
+        }));
+      });
+
+      it("keeps only Wear's own photos, safe brand addresses, and marks Wear's seed accounts as Demo", () => {
+        expect(W().wearPhoto([{ kind: "image", url: PHOTO, altText: "x" }])).toEqual({ src: PHOTO, alt: "x" });
+        expect(W().wearPhoto([{ kind: "image", url: "http://abc.supabase.co/storage/v1/object/public/a.jpg" }])).toBeNull();
+        expect(W().wearPhoto([{ kind: "image", url: "https://evil.test/storage/v1/object/public/a.jpg" }])).toBeNull();
+        expect(W().wearPhoto([{ kind: "image", url: "https://abc.supabase.co/storage/v1/object/public/../a.jpg" }])).toBeNull();
+        expect(W().wearPhoto([{ kind: "video", url: PHOTO }])).toBeNull();
+        const brands = W().wearBrandsFrom(wear["/brands?limit=12"]);
+        expect(brands.map((b) => [b.slug, b.demo, b.line])).toEqual([["cornerstone", true, "Streetwear"], ["real-brand", false, ""]]);
+        expect(W().wearBrandPhoto(wear["/brands/cornerstone"])!.src).toBe(PHOTO);
+        expect(W().wearBrandPhoto(wear["/brands/real-brand"])).toBeNull();
+        const concepts = W().wearConceptsFrom(wear["/concepts?limit=12"]);
+        expect(concepts.map((c) => [c.name, c.by, c.demo, c.photo && c.photo.src])).toEqual([["The Mustard Seed cap", "Thabo M.", true, PHOTO]]);
+        expect(W().wearBrandsFrom(null)).toEqual([]);
+        expect(W().wearConceptsFrom({ items: "no" })).toEqual([]);
+      });
+
+      it("Wear's row: shops first, then brand tiles, then concept tiles, then the way into Wear", async () => {
+        render(React.createElement(Harness, { markers: withShops }));
+        fireEvent.click(screen.getByRole("button", { name: P().open }));
+        fireEvent.click(screen.getByRole("tab", { name: "Wear" }));
+        await act(async () => { await W().loadWearWindow(); });
+        const row = [...document.querySelectorAll("[data-row='app'] > *")];
+        expect(row.map((el) => el.getAttribute("data-explore-id") || (el.getAttribute("data-kind") ? el.getAttribute("data-kind") + ":" + el.getAttribute("data-id") : el.getAttribute("data-mv2"))))
+          .toEqual(["shop", "biz", "brand:b1", "brand:b2", "concept:c1", "app-end"]);
+        const seed = document.querySelector("[data-mv2='wear-tile'][data-id='b1']")!;
+        expect(seed.querySelector("img")!.getAttribute("src")).toBe(PHOTO);
+        expect(seed.querySelector("[data-mv2='app-demo']")!.textContent).toBe(A().demo);
+        expect(seed.getAttribute("href")).toBe("https://219.co.za/citizens/wear");
+        expect(seed.getAttribute("target")).toBe("_blank");
+        expect(seed.getAttribute("rel")).toBe("noopener noreferrer");
+        // a brand with no photo shows its first letter, and a brand nobody seeded carries no Demo
+        const real = document.querySelector("[data-mv2='wear-tile'][data-id='b2']")!;
+        expect(real.querySelector("img")).toBeNull();
+        expect(real.querySelector("[data-mv2='wear-tile-mono']")!.textContent).toBe("R");
+        expect(real.querySelector("[data-mv2='app-demo']")).toBeNull();
+        expect(document.querySelector("[data-mv2='wear-tile'][data-id='c1'] [data-mv2='wear-tile-cap']")!.textContent).toContain("by Thabo M.");
+        // read once per page: the tab again reads nothing new from Wear (a tab's own count may still go out)
+        const wearReads = () => (fetch as unknown as { mock: { calls: [string][] } }).mock.calls
+          .filter((c) => String(c[0]).startsWith("/api/wear-window?")).length;
+        const calls = wearReads();
+        expect(calls).toBe(4);
+        fireEvent.click(screen.getByRole("tab", { name: "Connect" }));
+        fireEvent.click(screen.getByRole("tab", { name: "Wear" }));
+        await act(async () => { await W().loadWearWindow(); });
+        expect(wearReads()).toBe(calls);
+      });
+
+      it("with no shop nearby, Wear's tiles still show, after the words that say so", async () => {
+        render(React.createElement(Harness));
+        fireEvent.click(screen.getByRole("button", { name: P().open }));
+        fireEvent.click(screen.getByRole("tab", { name: "Wear" }));
+        await act(async () => { await W().loadWearWindow(); });
+        expect(document.querySelector("[data-mv2='explore-empty'][data-app-note]")!.textContent).toBe(A().wear.empty);
+        expect(document.querySelectorAll("[data-row='app'] [data-mv2='wear-tile']").length).toBe(3);
+        expect(document.querySelector("[data-row='app'] [data-mv2='app-end']")).toBeTruthy();
+      });
     });
 
     it("with no shop nearby, Wear says so and still offers the way into Citizens Wear", () => {
@@ -685,6 +864,12 @@ describe("the stylesheet and the wiring", () => {
     // the app hero's row is one token high, and the phone's strip counts it in place of the old lead
     expect(light).toMatch(/--xp-apps-h: 36px;/);
     expect(light).toMatch(/--xp-strip-phone: calc\([^;]*var\(--xp-apps-h\)/);
+    // five apps outgrow a phone: the row scrolls sideways, a full --hit tall so no tab's hit area is clipped, and its
+    // negative margins give the difference back, so it still takes one --xp-apps-h row (2026-12-23)
+    const row = /\[data-mv2='app-tabs'\] \{([^}]*)\}/.exec(css)![1];
+    expect(row).toContain("overflow-x: auto;");
+    expect(row).toContain("height: var(--hit);");
+    expect(row).toContain("margin: calc((var(--xp-apps-h) - var(--hit)) / 2) 0;");
   });
 
   it("defines one colour token per group in both looks, and a rule that hands it to [data-cat]", () => {
@@ -735,14 +920,14 @@ describe("the stylesheet and the wiring", () => {
   it("registers both modules after the sheet and before the home screen, in the page and in the build", () => {
     const html = read("src/frontend/index.html");
     const build = read("scripts/build-frontend.js");
-    for (const [f, v] of [["map-v2-explore.jsx", "20261222x"], ["map-v2-nav.jsx", "20261026c"]]) {
+    for (const [f, v] of [["map-v2-explore.jsx", "20261223i"], ["map-v2-nav.jsx", "20261026c"]]) {
       expect(html).toContain(`src="app/${f}?v=${v}"`);
       expect(html.indexOf("app/map-v2-sheet.jsx")).toBeLessThan(html.indexOf("app/" + f));
       expect(html.indexOf("app/" + f)).toBeLessThan(html.indexOf("app/home.jsx"));
       expect(build.indexOf("'map-v2-sheet.jsx'")).toBeLessThan(build.indexOf(`'${f}'`));
       expect(build.indexOf(`'${f}'`)).toBeLessThan(build.indexOf("'home.jsx'"));
     }
-    expect(read("src/frontend/app/map-v2-lib.jsx")).toContain("/assets/map-v2.css?v=20261222x");
+    expect(read("src/frontend/app/map-v2-lib.jsx")).toContain("/assets/map-v2.css?v=20261223k");
     const sheetCss = read("src/frontend/assets/map-v2.css");
     expect(sheetCss).toMatch(/\[data-mv2='explore'\] \{[\s\S]*?touch-action: none;/);
     // Where-to category tiles swipe sideways in focus and in the open preview (founder, 2026-11-23)

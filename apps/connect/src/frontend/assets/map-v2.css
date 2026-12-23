@@ -201,9 +201,12 @@
   --xp-apps-h: 36px;                        /* the app hero's tab row at the head of the strip (it took the 24 px lead's place) */
   --safe-bottom: env(safe-area-inset-bottom, 0px); /* the home-indicator inset; one name so a test can stand in for a notched phone */
   --edge-hair: 2px;                         /* the hairline of air between a foot card and the screen edge (never clipped, never flush) */
+  --card-foot: 8px;                         /* the air under a card row at the screen foot: the hairline + 6 px (founder, 2026-12-23) */
+  --pp-glow-h: 160px;                       /* the listing's colour over the raised carousel's top bar */
+  --pp-foot: 13px;                          /* the pin carousel sits 5 px higher still (founder, 2026-12-23) */
   --xcard-ico: 24px;                        /* a preview card's top row: the category glyph and the Details button share this box */
   --xp-focus-head: 124px;                   /* Where to… panel: grab area + back/close bar + tabs, above the cards */
-  --xp-focus: calc(var(--xp-focus-head) + var(--space-1) + var(--pp-square) + var(--edge-hair)); /* head + the whole square card + hairline */
+  --xp-focus: calc(var(--xp-focus-head) + var(--space-1) + var(--pp-square) + var(--card-foot)); /* head + the whole square card + its foot */
   --xp-focus-head-phone: 108px;             /* the same on a phone: the handle band is 8 px (the back / close row already closes it) */
   --xp-focus-details: 420px;                /* the same, with a Where to… card's quick details under the row */
   --xp-card-w: 168px;                       /* unified with map-icon square preview */
@@ -248,7 +251,7 @@
   --pp-hours-h: 32px;                       /* opening-hours peek under the card (only when present) */
   --pp-arrow-fade: 48px;                    /* sideways nav: tapered fade width (no bordered pill) */
   /* Hug the square cards flush to the screen foot (founder mockup, 2026-12-13): handle + square + tiny pad. */
-  --pp-peek: calc(var(--hit) + var(--space-1) + var(--pp-square) + var(--edge-hair) + var(--safe-bottom));
+  --pp-peek: calc(var(--hit) + var(--space-1) + var(--pp-square) + var(--pp-foot) + var(--safe-bottom));
   --xp-sheet: transparent;                  /* Explore: map is the panel (feathered blur, no filled sheet) */
   --map-feather-blur: 20px;                 /* map softens under Explore / lowered peek content */
   --xp-strip-w: 90%;                        /* desktop Where-to span while pull-up is not open */
@@ -260,6 +263,10 @@
 
   /* ── Theme bases (founder, 2026-12-08): cream light / charcoal dark; gold splash; category resonance ── */
   --theme-base: #f7f6f1;                    /* cream — also the light-map fade colour */
+  --sheet-splash-blur: 40px;                /* the colour behind a listing opened in the pull-up */
+  --sheet-splash-sat: 1.8;
+  --sheet-splash-bright: 1.45;              /* lifts a dark photo so the colour reads bright, not grey */
+  --sheet-splash-veil: 40%;                 /* the base over the colour: dark words keep their contrast */
   --theme-line: rgba(255, 255, 255, 0.55);  /* thin frosted rim (glassmorphism edge catch) */
   --glass-card: rgba(247, 246, 241, 0.28);  /* isolated preview / row cards */
   --glass-card-blur: 18px;
@@ -367,6 +374,8 @@
   --xp-tile-ink: #f7f6f1;
   --xp-muted: #a9a89c;
   --theme-base: #1b1c18;                    /* charcoal */
+  --sheet-splash-veil: 66%;                 /* a little more veil in the dark: light words over bright photos */
+  --sheet-splash-bright: 1;
   --theme-line: rgba(247, 246, 241, 0.28);  /* thin frosted rim on dark glass */
   --glass-card: rgba(27, 28, 24, 0.42);
   --float-bg: rgba(27, 28, 24, 0.34);
@@ -591,6 +600,11 @@
   box-sizing: border-box;
   padding: var(--space-1);
   object-fit: contain;
+}
+/* a photo fills the whole disc, its coloured ring included; the corner badge keeps the category's colour
+   (founder, 2026-12-23: "fill the entire circle with the image, not till just the colour outlining") */
+[data-mv2='logo-wrap'][data-photo] {
+  inset: 0;
 }
 [data-mv2='logo-wrap'][data-photo] [data-mv2='logo'] {
   padding: 0;
@@ -3997,16 +4011,25 @@ button[data-mv2='quiet-main'] {
 }
 /* The app hero (founder, 2026-12-21): one tab per Citizens app at the head of the strip and of an app's focus. The same
    frosted plates as the Where to… tabs, one row high (--xp-apps-h), so the strip grew by the difference from the old lead.
-   The row does not scroll (it would clip each tab's --hit): two tabs fit; a later stage with more apps must revisit it. */
+   Five apps outgrow a phone, so the row scrolls sideways. A scrolling row clips what leaves it, so the row is a full --hit
+   tall (each tab's hit area fits inside) and gives the difference back with negative margins: it still takes one row. */
 [data-mv2='app-tabs'] {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  height: var(--xp-apps-h);
+  height: var(--hit);
+  margin: calc((var(--xp-apps-h) - var(--hit)) / 2) 0;
   padding: 0 var(--space-5);
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+[data-mv2='app-tabs']::-webkit-scrollbar {
+  display: none;
 }
 [data-mv2='xfocus'] [data-mv2='app-tabs'] {
-  margin-bottom: var(--space-2);
+  margin-bottom: calc((var(--xp-apps-h) - var(--hit)) / 2 + var(--space-2));
 }
 [data-mv2='app-tab'] {
   position: relative;
@@ -4043,7 +4066,21 @@ button[data-mv2='quiet-main'] {
   color: var(--xp-tile-ink);
   border-color: var(--text-1);
 }
+/* "Coming": an app that is not built yet (stage 2). Quiet, so the app's name still leads. */
+[data-mv2='app-soon'] {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--surface-0);
+  color: var(--text-2);
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  font-weight: var(--fw-regular);
+}
+[data-mv2='app-tab'][aria-selected='true'] [data-mv2='app-soon'] {
+  color: var(--text-1);
+}
 [data-mv2='app-tab']:focus-visible,
+[data-mv2='app-end-go']:focus-visible,
 [data-mv2='app-end']:focus-visible {
   outline: var(--focus-w) solid var(--focus-ring);
   outline-offset: var(--focus-offset);
@@ -4088,9 +4125,107 @@ button[data-mv2='quiet-main'] {
   line-height: var(--lh-2);
   font-weight: var(--fw-semibold);
 }
+/* a Coming app's card asks, with a button in place of the link; once answered it says thanks and rests */
+button[data-mv2='app-end-go'] {
+  border: 0;
+  font-family: var(--font-body);
+  cursor: pointer;
+}
+button[data-mv2='app-end-go']:disabled {
+  background: var(--accent-contrast);
+  color: var(--accent);
+  cursor: default;
+}
 [data-mv2='app-end-go'] svg {
   width: var(--icon-sm);
   height: var(--icon-sm);
+}
+/* A window into Wear (2026-12-23): its brands and concepts as Wear shows them, a square picture in a light frame with the
+   name under it, so they read as Wear's, not as Connect's listing cards. As big as a preview card, so the row keeps one
+   height. */
+[data-mv2='wear-tile'] {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: var(--pp-square);
+  height: var(--pp-square);
+  padding: var(--space-1);
+  box-sizing: border-box;
+  border: 1px solid var(--xp-tile-line);
+  border-radius: var(--radius-card);
+  background: var(--surface-0);
+  color: var(--text-1);
+  font-family: var(--font-body);
+  text-decoration: none;
+  scroll-snap-align: start;
+}
+[data-mv2='wear-tile-img'] {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+[data-mv2='wear-tile-img'] img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* no photo yet: the name's first letter, large, in the frame */
+[data-mv2='wear-tile-mono'] {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: var(--text-2);
+  font-family: var(--font-display);
+  font-size: var(--fs-3);
+  line-height: var(--lh-3);
+  font-weight: var(--fw-semibold);
+}
+[data-mv2='wear-tile-img'] [data-mv2='app-demo'] {
+  position: absolute;
+  top: var(--space-1);
+  left: var(--space-1);
+}
+[data-mv2='app-demo'] {
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--surface-0);
+  color: var(--text-2);
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  font-weight: var(--fw-semibold);
+}
+[data-mv2='wear-tile-cap'] {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0 var(--space-1);
+}
+[data-mv2='wear-tile-cap'] strong,
+[data-mv2='wear-tile-cap'] span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+[data-mv2='wear-tile-cap'] strong {
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  font-weight: var(--fw-semibold);
+}
+[data-mv2='wear-tile-cap'] span {
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  color: var(--text-2);
+}
+[data-mv2='wear-tile']:focus-visible {
+  outline: var(--focus-w) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 /* nothing of the app's nearby yet: the words, then the way into the app all the same */
 [data-mv2='app-empty'] {
@@ -4384,12 +4519,17 @@ button[data-mv2='quiet-main'] {
 /* A focus row brings the chosen card to the middle (founder, 2026-11-25), so every card, the first and last too,
    can sit there: half a row of room at each end, and cards snap by their middles. */
 [data-mv2='xfocus'] [data-mv2='xrow'] {
-  padding-bottom: var(--edge-hair);
+  padding-bottom: var(--card-foot);
   padding-inline: calc(50% - var(--pp-square) / 2);
   scroll-padding-inline: calc(50% - var(--pp-square) / 2);
 }
 [data-mv2='xfocus'] [data-mv2='xcard'] {
   scroll-snap-align: center;
+  transition: transform var(--dur-fast) var(--ease-enter);
+}
+/* With a card chosen in a focus row (Where to…, an app's tab), its neighbours shrink a little too, like the pin carousel's. */
+[data-mv2='xfocus'] [data-mv2='xrow']:has([data-mv2='xcard'][data-selected]) [data-mv2='xcard']:not([data-selected]) {
+  transform: scale(0.94);
 }
 /* Gold splash + category resonance on the chosen card (founder, 2026-12-08).
    Bottom layer is a solid colour-mix so getComputedStyle.backgroundColor differs from plain glass. */
@@ -4867,7 +5007,7 @@ button[data-mv2='quiet-main'] {
     --xp-strip: calc(var(--xp-strip-phone) + var(--safe-bottom));
     --xp-tile-size: var(--xp-tile-size-phone);
     --xp-focus-head: var(--xp-focus-head-phone);
-    --xp-focus: calc(var(--xp-focus-head-phone) + var(--space-1) + var(--pp-square) + var(--edge-hair));
+    --xp-focus: calc(var(--xp-focus-head-phone) + var(--space-1) + var(--pp-square) + var(--card-foot));
   }
   [data-mv2='home']:has([data-mv2='explore-host'][data-mode='strip']) [data-mv2='explore-grab'],
   [data-mv2='home']:has([data-mv2='explore-host'][data-mode='focus']) [data-mv2='explore-grab'] {
@@ -5373,7 +5513,7 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 }
 /* Opening-hours strip under the card: grow the lowered peek only when that row exists. */
 [data-mv2='home']:has([data-mv2='pinpeek-hours']) {
-  --pp-peek: calc(var(--hit) + var(--space-1) + var(--pp-square) + var(--pp-hours-h) + var(--edge-hair) + var(--safe-bottom));
+  --pp-peek: calc(var(--hit) + var(--space-1) + var(--pp-square) + var(--pp-hours-h) + var(--pp-foot) + var(--safe-bottom));
 }
 [data-mv2='pinpeek'] {
   position: absolute;
@@ -5387,7 +5527,7 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   flex-direction: column;
   height: var(--pp-full);
   margin: 0;
-  padding: 0 0 calc(var(--safe-bottom) + var(--edge-hair));
+  padding: 0 0 calc(var(--safe-bottom) + var(--pp-foot));
   /* Lowered: map stays visible; glass lives on the card. Raised keeps a soft sheet. */
   border: 0;
   border-radius: var(--radius-card) var(--radius-card) 0 0;
@@ -5498,7 +5638,7 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   display: none;
 }
 /* Lowered: content sits in the revealed top band of translateY(100% - peek).
-   The whole card sits a hairline (--edge-hair) above the screen foot; foot nav is hidden so the carousel owns the bottom. */
+   The whole card sits --pp-foot (13 px: the hairline + 6 + 5, founder 2026-12-23) above the screen foot; foot nav is hidden so the carousel owns the bottom. */
 [data-mv2='pinpeek']:not([data-raised]) {
   justify-content: flex-start;
   bottom: 0;
@@ -5697,9 +5837,11 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   outline-color: var(--cat-c, var(--accent));
 }
 /* Lowered neighbours soften; selected square stays full. */
+/* The chosen card reads a little larger than its neighbours (founder, 2026-12-23): they shrink, it keeps its full size,
+   so nothing grows past the row's edge and the snap still lands on the middle card. */
 [data-mv2='pinpeek']:not([data-raised]) [data-mv2='xrow'][data-row='peek'] [data-mv2='xcard']:not([data-selected]) {
   opacity: 0.55;
-  transform: scale(0.92);
+  transform: scale(0.88);
 }
 /* Opening-hours peek under the carousel (hint of what’s below; less than a full row). */
 [data-mv2='pinpeek-hours'] {
@@ -5920,7 +6062,6 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   justify-content: flex-end;
   gap: var(--space-1);
   padding-bottom: var(--space-1);
-  padding-right: calc(var(--space-8) + var(--space-4));
   color: var(--viewer-fg);
   text-shadow: var(--cover-text-shadow);
   pointer-events: none;
@@ -5956,10 +6097,12 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   font-weight: var(--fw-regular);
   text-shadow: var(--cover-text-shadow);
 }
+/* The distance and the date sit in the cover's top-right corner, clear of the name, the category and the host at its foot
+   (founder, 2026-12-23: at the foot the date covered "by Citizens Builder", and a long host name had nowhere to go). */
 [data-mv2='cover-rail'] {
   position: absolute;
   right: var(--space-3);
-  bottom: var(--cover-foot-inset);
+  top: var(--space-3);
   z-index: var(--z-xp-layer);
   display: flex;
   flex-direction: row;
@@ -6141,8 +6284,79 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   line-height: var(--lh-3);
   font-weight: var(--fw-semibold);
 }
+/* Colour behind a listing opened in the pull-up (founder, 2026-12-23). The listing's photo, blurred and brightened into
+   a wash of its colours, under a veil of --theme-base (--sheet-splash-veil) so the words keep their contrast in both
+   looks; with no photo, the category's colour. It runs the full width of the pull-up (past the details' --space-4 side
+   padding; the body clips it) from the sheet's top down to the "Connecting the Kingdom" rule (the app measures that
+   height into the element's style; with no rule, the whole sheet), fading out over its last part (founder, 2026-12-23:
+   "all the background splashed with colour till the Connecting the Kingdom separator", "more bright"). It is the sheet's
+   own bottom layer (the sheet isolates, so --z-under stays inside it) and never takes a tap. A filter on the photo
+   itself, not a backdrop-filter: it does not depend on the map under it, so it is not redrawn while the map pans. */
+[data-mv2='sheet-splash'] {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--space-4) * -1);
+  right: calc(var(--space-4) * -1);
+  z-index: var(--z-under);
+  overflow: hidden;
+  pointer-events: none;
+  contain: paint;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black var(--space-8), black 80%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, black var(--space-8), black 80%, transparent 100%);
+}
+[data-mv2='sheet-splash'] img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  filter: blur(var(--sheet-splash-blur)) saturate(var(--sheet-splash-sat)) brightness(var(--sheet-splash-bright));
+  transform: scale(1.2);
+}
+/* The same colour carries on above the cover, into the raised pin carousel's top bar, fading in from the bar's top
+   (founder, 2026-12-23: "seep into the area above the cover photo and not stop dead on that top line"). The sheet hands
+   its photo and colour up as --peek-glow and --peek-glow-c (map-v2-sheet.jsx, Splash), because the scrolling body clips
+   the splash. This glow is the carousel's own layer, under the bar and the body (their --z-sticky), --pp-glow-h tall
+   from the carousel's top: it fades in over the bar and out below it, where the splash, itself fading in at its top,
+   takes over, so there is no line. Both start at the top of the photo. */
+[data-mv2='pinpeek'][data-raised][data-glow]::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: calc(var(--space-6) * -1);
+  right: calc(var(--space-6) * -1);
+  height: var(--pp-glow-h);
+  z-index: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      color-mix(in srgb, var(--theme-base) var(--sheet-splash-veil), transparent),
+      color-mix(in srgb, var(--theme-base) var(--sheet-splash-veil), transparent)
+    ),
+    var(--peek-glow, none) center top / cover no-repeat,
+    var(--peek-glow-c, var(--accent));
+  filter: blur(var(--sheet-splash-blur)) saturate(var(--sheet-splash-sat)) brightness(var(--sheet-splash-bright));
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 40%, black 70%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, black 40%, black 70%, transparent 100%);
+}
+/* no photo: the category's colour (gold when there is none) */
+[data-mv2='sheet-splash']:not([data-photo]) {
+  background: var(--cat-c, var(--accent));
+}
+[data-mv2='sheet-splash']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--theme-base) var(--sheet-splash-veil), transparent);
+}
+[data-mv2='sheet-splash'][data-fallback] {
+  --cat-c: var(--accent);
+}
 /* the listing sheet, inline: no box, no motion, no scroller of its own (the raised carousel scrolls) */
 [data-mv2='sheet'][data-inline] {
+  isolation: isolate;
   position: relative;
   left: auto;
   right: auto;
@@ -6215,7 +6429,7 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   /* Phone: the carousel's whole card sits a hairline above the screen foot (and above the home indicator). */
   [data-mv2='pinpeek']:not([data-raised]) {
     bottom: 0;
-    padding-bottom: calc(var(--safe-bottom) + var(--edge-hair));
+    padding-bottom: calc(var(--safe-bottom) + var(--pp-foot));
   }
 }
 
@@ -8132,9 +8346,14 @@ main[data-mv2='xs-wrap'] {
   color: var(--on-media);
   text-shadow: var(--cover-text-shadow);
 }
+/* The picture sits in the middle of the ring: the ring's border leaves less room than the picture's own size, and a
+   picture kept at the start overflowed to the right, so initials sat off centre (founder, 2026-12-23). Centred, any
+   overflow is cut evenly from both sides. */
 [data-lp='face'] {
   flex: none;
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: var(--lp-face);
   height: var(--lp-face);
   padding: 0;

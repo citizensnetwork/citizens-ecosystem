@@ -180,6 +180,16 @@
    * deps: { lucideInner(name), icon (glyph name), hex (fill colour), strings (MapV2Strings.pin), onDismissBubble }
    * Returns the node; `.mv2-pin` carries data-state hooks the map toggles later.
    */
+  /**
+   * Whether the disc's picture is a photo, filled edge to edge (cover), and not a logo kept whole (contain, padded).
+   * A person's picture is a photo. So is a listing's own cover photo (an event's picture is its cover photo, a wide shot):
+   * shrunk to fit whole it read as a thin strip in a white circle (founder, 2026-12-23). A Contributor's logo stays whole.
+   */
+  function isPhoto(m) {
+    if (!m) return false;
+    if (m.kind === 'individual') return true;
+    return !m.profilePhoto && !!m.coverPhoto;
+  }
   // Events wear the live disc and tail. Places wear the live filled circle.
   // Contributors are not a pin: a profile status, shown through its places and events.
   function discBody(root, m, hex, glyphInner, pinType) {
@@ -197,7 +207,7 @@
       disc.setAttribute('data-cc-logo', '1');
       const wrap = document.createElement('span');
       wrap.setAttribute('data-mv2', 'logo-wrap');
-      if (m.kind === 'individual') wrap.setAttribute('data-photo', '1');
+      if (isPhoto(m)) wrap.setAttribute('data-photo', '1');
       const img = document.createElement('img');
       img.setAttribute('data-mv2', 'logo');
       img.alt = '';
@@ -437,7 +447,7 @@
   }
 
   window.MapV2Pins = {
-    photoShown, glyphColor, ariaLabelFor, comparePriority, overlapGroups, hiddenLabels,
+    photoShown, isPhoto, glyphColor, ariaLabelFor, comparePriority, overlapGroups, hiddenLabels,
     build, makeOperable, ensureLogo, applyDim, applyMatch, applySelected, applyLit, applyLayer, layerOf, layoutOnIdle, OVERLAP_PX,
     FOCUS_CIRCLE, focusRadius, isDot, applyDot,
     MAX_TAB_STOPS, chooseTabStops, applyTabStop,

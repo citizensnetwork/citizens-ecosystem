@@ -192,6 +192,47 @@ test.describe("Where to… (phone)", () => {
     }
   });
 
+  test("an event chosen from the raised panel's Events filter comes to the middle, not the top edge (2026-12-23)", async ({ page }) => {
+    const seed = makeSeed({ contributors: 10, places: 40, events: 20, now: FIXED_NOW, spread: 0.02, seed: 23 }) as unknown as Seed;
+    await mockMapNetwork(page, seed);
+    await openMap(page, "/", 5);
+    await mapSettled(page);
+    const nudge = page.locator("[data-mv2='explore-nudge']");
+    await nudge.click();
+    await expect(panel(page)).toHaveAttribute("data-mode", "strip");
+    await nudge.click();
+    await expect(panel(page)).toHaveAttribute("data-mode", "open");
+    await panel(page).getByRole("tab", { name: "Events", exact: true }).click();
+    const card = panel(page).locator("[data-mv2='xlist'][data-kind='events'] [data-mv2='xlrow']").first();
+    await expect(card).toBeVisible();
+    const id = (await card.getAttribute("data-explore-id"))!;
+    await card.click();
+    await expect(panel(page)).not.toHaveAttribute("data-mode", "open");
+    await page.waitForTimeout(600);
+    await settled(page);
+    const p = (await pins(page)).list.find((q) => q.id === id)!;
+    // where the shared rule puts a chosen icon once the panel rests: the middle of the screen, or, when the resting panel
+    // covers the middle, the middle of what is left between the top bar and the panel (map.jsx centreOffset)
+    const want = await page.evaluate(() => {
+      const map = document.querySelector(".cc-map")!.getBoundingClientRect();
+      const home = document.querySelector("[data-mv2='home']")!;
+      const probe = document.createElement("span");
+      probe.style.cssText = "position:absolute;visibility:hidden;width:0;height:var(--explore-h, 0px)";
+      home.appendChild(probe);
+      const cover = probe.offsetHeight;
+      home.removeChild(probe);
+      const topEl = document.querySelector("[data-mv2='home-top']");
+      const top = topEl ? Math.max(0, topEl.getBoundingClientRect().bottom - map.top) : 0;
+      const h = map.height;
+      const y = h / 2 + 56 <= h - cover ? h / 2 : (top + h - cover) / 2;
+      return { x: map.left + map.width / 2, y: map.top + y, cover };
+    });
+    expect(want.cover, "the resting panel's cover is known").toBeGreaterThan(0);
+    expect(Math.abs(p.x - want.x), "horizontally centred").toBeLessThan(14);
+    // never up at the top edge: where the rule says, within the icon's own size
+    expect(Math.abs(p.y - want.y), "at the shared height").toBeLessThan(40);
+  });
+
   test("a pin tapped in Where to… is chosen and centred without a zoom; its second tap zooms in and opens the minimized pull-up", async ({ page }) => {
     await openShop(page);
     await jumpZoom(page, 15);

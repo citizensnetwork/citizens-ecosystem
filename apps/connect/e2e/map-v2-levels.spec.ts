@@ -351,9 +351,10 @@ for (const size of [{ name: "phone", width: 390, height: 844 }, { name: "desktop
           const hours = page.locator("[data-mv2='pinpeek-hours']");
           const foot = (await hours.count()) ? (await hours.boundingBox())! : card;
           const vh = page.viewportSize()!.height;
-          // carousel owns the foot: its last content ends a hairline (--edge-hair, 2px) above the screen bottom, never clipped
+          // carousel owns the foot: its last content ends --pp-foot (13px: the hairline + 6 + 5, founder 2026-12-23) above
+          // the screen bottom, never clipped
           const gap = vh - (foot.y + foot.height);
-          return card.y >= 0 && gap >= 1 && gap <= 4;
+          return card.y >= 0 && gap >= 11 && gap <= 15;
         }, { timeout: 5_000 }).toBe(true);
       }
       await crown.click();
@@ -377,6 +378,21 @@ for (const size of [{ name: "phone", width: 390, height: 844 }, { name: "desktop
         await expect(page.locator("[data-mv2='explore-host']")).toHaveAttribute("data-mode", "strip");
         const spot1 = (await bareMap(page))!;
         await page.mouse.click(spot1.x, spot1.y);
+        await expect(page.locator("[data-mv2='explore-host']")).toHaveAttribute("data-mode", "rest");
+        // with nothing open, the next tap on bare map, whenever it comes, opens the pull-up at its strip (founder,
+        // 2026-12-23: "2nd untimed map tap opens the explore pull-up"); past a double tap's gap, so it is a new tap
+        await page.waitForTimeout(700);
+        await page.mouse.click(spot1.x, spot1.y);
+        await expect(page.locator("[data-mv2='explore-host']")).toHaveAttribute("data-mode", "strip");
+        // ...and a tap on bare map folds it again
+        await page.waitForTimeout(700);
+        const spot3 = (await bareMap(page))!;
+        await page.mouse.click(spot3.x, spot3.y);
+        await expect(page.locator("[data-mv2='explore-host']")).toHaveAttribute("data-mode", "rest");
+        // a double tap is the map's zoom: it opens nothing
+        await page.waitForTimeout(700);
+        await page.mouse.dblclick(spot3.x, spot3.y);
+        await page.waitForTimeout(600);
         await expect(page.locator("[data-mv2='explore-host']")).toHaveAttribute("data-mode", "rest");
       }
       // a pan is not a tap: it leaves the carousel where it is
