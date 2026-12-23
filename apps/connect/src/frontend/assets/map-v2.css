@@ -266,10 +266,10 @@
 
   /* ── Theme bases (founder, 2026-12-08): cream light / charcoal dark; gold splash; category resonance ── */
   --theme-base: #f7f6f1;                    /* cream — also the light-map fade colour */
-  --sheet-splash-h: 560px;                  /* the colour splashes behind a listing opened in the pull-up */
-  --sheet-splash-blur: 40px;
-  --sheet-splash-sat: 1.6;
-  --sheet-splash-veil: 58%;                 /* the base over the splashes: dark words keep their contrast */
+  --sheet-splash-blur: 40px;                /* the colour behind a listing opened in the pull-up */
+  --sheet-splash-sat: 1.8;
+  --sheet-splash-bright: 1.45;              /* lifts a dark photo so the colour reads bright, not grey */
+  --sheet-splash-veil: 40%;                 /* the base over the colour: dark words keep their contrast */
   --theme-line: rgba(255, 255, 255, 0.55);  /* thin frosted rim (glassmorphism edge catch) */
   --glass-card: rgba(247, 246, 241, 0.28);  /* isolated preview / row cards */
   --glass-card-blur: 18px;
@@ -378,6 +378,7 @@
   --xp-muted: #a9a89c;
   --theme-base: #1b1c18;                    /* charcoal */
   --sheet-splash-veil: 66%;                 /* a little more veil in the dark: light words over bright photos */
+  --sheet-splash-bright: 1;
   --theme-line: rgba(247, 246, 241, 0.28);  /* thin frosted rim on dark glass */
   --glass-card: rgba(27, 28, 24, 0.42);
   --float-bg: rgba(27, 28, 24, 0.34);
@@ -603,6 +604,11 @@
   box-sizing: border-box;
   padding: var(--space-1);
   object-fit: contain;
+}
+/* a photo fills the whole disc, its coloured ring included; the corner badge keeps the category's colour
+   (founder, 2026-12-23: "fill the entire circle with the image, not till just the colour outlining") */
+[data-mv2='logo-wrap'][data-photo] {
+  inset: 0;
 }
 [data-mv2='logo-wrap'][data-photo] [data-mv2='logo'] {
   padding: 0;
@@ -6396,29 +6402,26 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   line-height: var(--lh-3);
   font-weight: var(--fw-semibold);
 }
-/* Splashes of colour behind a listing opened in the pull-up (founder, 2026-12-23). The listing's photo, blurred and cut by a
-   mask into three soft splashes, under a veil of --theme-base (--sheet-splash-veil) so the words keep their contrast in
-   both looks; with no photo, the same splashes in the category's colour. It is the sheet's own bottom layer (the sheet
-   isolates, so --z-under stays inside it), --sheet-splash-h tall, and never takes a tap. A filter on the photo itself,
-   not a backdrop-filter: it does not depend on the map under it, so it is not redrawn while the map pans. */
+/* Colour behind a listing opened in the pull-up (founder, 2026-12-23). The listing's photo, blurred and brightened into
+   a wash of its colours, under a veil of --theme-base (--sheet-splash-veil) so the words keep their contrast in both
+   looks; with no photo, the category's colour. It runs the full width of the pull-up (past the details' --space-4 side
+   padding; the body clips it) from the sheet's top down to the "Connecting the Kingdom" rule (the app measures that
+   height into the element's style; with no rule, the whole sheet), fading out over its last part (founder, 2026-12-23:
+   "all the background splashed with colour till the Connecting the Kingdom separator", "more bright"). It is the sheet's
+   own bottom layer (the sheet isolates, so --z-under stays inside it) and never takes a tap. A filter on the photo
+   itself, not a backdrop-filter: it does not depend on the map under it, so it is not redrawn while the map pans. */
 [data-mv2='sheet-splash'] {
   position: absolute;
   top: 0;
-  left: 0;
-  right: 0;
-  height: var(--sheet-splash-h);
+  bottom: 0;
+  left: calc(var(--space-4) * -1);
+  right: calc(var(--space-4) * -1);
   z-index: var(--z-under);
   overflow: hidden;
   pointer-events: none;
   contain: paint;
-  -webkit-mask-image:
-    radial-gradient(45% 30% at 12% 16%, black 0%, transparent 100%),
-    radial-gradient(40% 26% at 90% 46%, black 0%, transparent 100%),
-    radial-gradient(42% 24% at 22% 80%, black 0%, transparent 100%);
-  mask-image:
-    radial-gradient(45% 30% at 12% 16%, black 0%, transparent 100%),
-    radial-gradient(40% 26% at 90% 46%, black 0%, transparent 100%),
-    radial-gradient(42% 24% at 22% 80%, black 0%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, black 0%, black 80%, transparent 100%);
+  mask-image: linear-gradient(to bottom, black 0%, black 80%, transparent 100%);
 }
 [data-mv2='sheet-splash'] img {
   position: absolute;
@@ -6426,7 +6429,7 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  filter: blur(var(--sheet-splash-blur)) saturate(var(--sheet-splash-sat));
+  filter: blur(var(--sheet-splash-blur)) saturate(var(--sheet-splash-sat)) brightness(var(--sheet-splash-bright));
   transform: scale(1.2);
 }
 /* no photo: the category's colour (gold when there is none) */

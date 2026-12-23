@@ -824,6 +824,7 @@ export const RESERVED_ADDRESS_WORDS: ReadonlySet<string> = new Set([
   'tags',
   'team-invites',
   'terms',
+  'wear-window',
   'api-keys',
   'categories',
   'pending-elevations',

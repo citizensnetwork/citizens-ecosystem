@@ -49,6 +49,8 @@ describe("a photo fills the disc, a logo stays whole (founder, 2026-12-23)", () 
     const css = readFileSync(join(process.cwd(), "src/frontend/assets/map-v2.css"), "utf8");
     expect(css).toMatch(/\[data-mv2='logo'\] \{[^}]*object-fit: contain;/);
     expect(css).toMatch(/\[data-mv2='logo-wrap'\]\[data-photo\] \[data-mv2='logo'\] \{[^}]*padding: 0;[^}]*object-fit: cover;/);
+    // a photo fills the whole disc, its coloured ring included (founder, 2026-12-23)
+    expect(css).toMatch(/\[data-mv2='logo-wrap'\]\[data-photo\] \{\s*inset: 0;\s*\}/);
   });
 });
 
