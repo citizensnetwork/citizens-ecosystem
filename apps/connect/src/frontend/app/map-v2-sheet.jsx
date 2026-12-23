@@ -210,13 +210,41 @@
    * Purely decorative: hidden from screen readers, never takes a tap. The photo's pixels are never read (another site's
    * photo could refuse that); the browser only paints it.
    */
+  // The colour behind a listing in the pull-up runs from the sheet's top to the "Connecting the Kingdom" rule (founder,
+  // 2026-12-23). The rule's place changes as the listing's parts load, so the height is measured again whenever the sheet
+  // changes size; with no rule the CSS keeps the whole sheet (bottom: 0).
+  function splashHeight(el) {
+    const sheet = el && el.parentElement;
+    const rule = sheet && sheet.querySelector("[data-mv2='slogan-rule']");
+    if (!rule) return null;
+    const top = sheet.getBoundingClientRect().top;
+    const r = rule.getBoundingClientRect();
+    const hgt = Math.round(r.top + r.height / 2 - top);
+    return hgt > 0 ? hgt : null;
+  }
   function Splash({ src, group }) {
     const [bad, setBad] = useState(false);
+    const ref = React.useRef(null);
     useEffect(() => setBad(false), [src]);
+    useEffect(() => {
+      const el = ref.current;
+      if (!el) return undefined;
+      const fit = () => {
+        const hgt = splashHeight(el);
+        if (hgt == null) { el.style.removeProperty('bottom'); el.style.removeProperty('height'); return; }
+        el.style.bottom = 'auto';
+        el.style.height = hgt + 'px';
+      };
+      fit();
+      if (typeof ResizeObserver !== 'function' || !el.parentElement) return undefined;
+      const ro = new ResizeObserver(fit);
+      ro.observe(el.parentElement);
+      return () => ro.disconnect();
+    }, []);
     const url = window.UI.safeUrl(src);
     const photo = !!url && !bad;
     return h('div', {
-      'data-mv2': 'sheet-splash', 'data-cat': group || undefined, 'data-fallback': group ? undefined : '',
+      ref: ref, 'data-mv2': 'sheet-splash', 'data-cat': group || undefined, 'data-fallback': group ? undefined : '',
       'data-photo': photo ? '' : undefined, 'aria-hidden': 'true',
     }, photo ? h('img', { src: url, alt: '', decoding: 'async', onError: () => setBad(true) }) : null);
   }

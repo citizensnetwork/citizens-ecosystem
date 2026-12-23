@@ -66,7 +66,15 @@ describe("the expanded listing sheet (#210)", () => {
     const splash = /\[data-mv2='sheet-splash'\] \{([^}]*)\}/.exec(css)![1];
     expect(splash).toContain("z-index: var(--z-under);");
     expect(splash).toContain("pointer-events: none;");
-    expect(splash).toContain("height: var(--sheet-splash-h);");
+    // full width of the pull-up, from the top down to the "Connecting the Kingdom" rule, brightened (founder, 2026-12-23)
+    expect(splash).toContain("left: calc(var(--space-4) * -1);");
+    expect(splash).toContain("right: calc(var(--space-4) * -1);");
+    expect(splash).toContain("bottom: 0;");
+    expect(splash).not.toMatch(/radial-gradient/);
+    expect(sheet).toMatch(/function splashHeight\(el\) \{[\s\S]*?\[data-mv2='slogan-rule'\]/);
+    expect(sheet).toContain("new ResizeObserver(fit)");
+    expect(css).toMatch(/\[data-mv2='sheet-splash'\] img \{[^}]*brightness\(var\(--sheet-splash-bright\)\)/);
+    expect(css.match(/--sheet-splash-bright: [\d.]+;/g)!.length).toBe(2);
     expect(splash).not.toMatch(/backdrop-filter/);
     expect(css).toMatch(/\[data-mv2='sheet-splash'\]::after \{[^}]*background: color-mix\(in srgb, var\(--theme-base\) var\(--sheet-splash-veil\), transparent\);/);
     expect(css).toMatch(/\[data-mv2='sheet-splash'\]:not\(\[data-photo\]\) \{\s*background: var\(--cat-c, var\(--accent\)\);/);
