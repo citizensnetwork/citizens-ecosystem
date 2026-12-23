@@ -202,6 +202,7 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px); /* the home-indicator inset; one name so a test can stand in for a notched phone */
   --edge-hair: 2px;                         /* the hairline of air between a foot card and the screen edge (never clipped, never flush) */
   --card-foot: 8px;                         /* the air under a card row at the screen foot: the hairline + 6 px (founder, 2026-12-23) */
+  --pp-foot: 13px;                          /* the pin carousel sits 5 px higher still (founder, 2026-12-23) */
   --xcard-ico: 24px;                        /* a preview card's top row: the category glyph and the Details button share this box */
   --xp-focus-head: 124px;                   /* Where to… panel: grab area + back/close bar + tabs, above the cards */
   --xp-focus: calc(var(--xp-focus-head) + var(--space-1) + var(--pp-square) + var(--card-foot)); /* head + the whole square card + its foot */
@@ -249,7 +250,7 @@
   --pp-hours-h: 32px;                       /* opening-hours peek under the card (only when present) */
   --pp-arrow-fade: 48px;                    /* sideways nav: tapered fade width (no bordered pill) */
   /* Hug the square cards flush to the screen foot (founder mockup, 2026-12-13): handle + square + tiny pad. */
-  --pp-peek: calc(var(--hit) + var(--space-1) + var(--pp-square) + var(--card-foot) + var(--safe-bottom));
+  --pp-peek: calc(var(--hit) + var(--space-1) + var(--pp-square) + var(--pp-foot) + var(--safe-bottom));
   --xp-sheet: transparent;                  /* Explore: map is the panel (feathered blur, no filled sheet) */
   --map-feather-blur: 20px;                 /* map softens under Explore / lowered peek content */
   --xp-strip-w: 90%;                        /* desktop Where-to span while pull-up is not open */
@@ -5511,7 +5512,7 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 }
 /* Opening-hours strip under the card: grow the lowered peek only when that row exists. */
 [data-mv2='home']:has([data-mv2='pinpeek-hours']) {
-  --pp-peek: calc(var(--hit) + var(--space-1) + var(--pp-square) + var(--pp-hours-h) + var(--card-foot) + var(--safe-bottom));
+  --pp-peek: calc(var(--hit) + var(--space-1) + var(--pp-square) + var(--pp-hours-h) + var(--pp-foot) + var(--safe-bottom));
 }
 [data-mv2='pinpeek'] {
   position: absolute;
@@ -5525,7 +5526,7 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   flex-direction: column;
   height: var(--pp-full);
   margin: 0;
-  padding: 0 0 calc(var(--safe-bottom) + var(--card-foot));
+  padding: 0 0 calc(var(--safe-bottom) + var(--pp-foot));
   /* Lowered: map stays visible; glass lives on the card. Raised keeps a soft sheet. */
   border: 0;
   border-radius: var(--radius-card) var(--radius-card) 0 0;
@@ -5636,7 +5637,7 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   display: none;
 }
 /* Lowered: content sits in the revealed top band of translateY(100% - peek).
-   The whole card sits --card-foot (the hairline + 6 px, founder 2026-12-23) above the screen foot; foot nav is hidden so the carousel owns the bottom. */
+   The whole card sits --pp-foot (13 px: the hairline + 6 + 5, founder 2026-12-23) above the screen foot; foot nav is hidden so the carousel owns the bottom. */
 [data-mv2='pinpeek']:not([data-raised]) {
   justify-content: flex-start;
   bottom: 0;
@@ -6400,7 +6401,7 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   /* Phone: the carousel's whole card sits a hairline above the screen foot (and above the home indicator). */
   [data-mv2='pinpeek']:not([data-raised]) {
     bottom: 0;
-    padding-bottom: calc(var(--safe-bottom) + var(--card-foot));
+    padding-bottom: calc(var(--safe-bottom) + var(--pp-foot));
   }
 }
 

@@ -351,10 +351,10 @@ for (const size of [{ name: "phone", width: 390, height: 844 }, { name: "desktop
           const hours = page.locator("[data-mv2='pinpeek-hours']");
           const foot = (await hours.count()) ? (await hours.boundingBox())! : card;
           const vh = page.viewportSize()!.height;
-          // carousel owns the foot: its last content ends --card-foot (8px: the hairline + 6, founder 2026-12-23) above the
-          // screen bottom, never clipped
+          // carousel owns the foot: its last content ends --pp-foot (13px: the hairline + 6 + 5, founder 2026-12-23) above
+          // the screen bottom, never clipped
           const gap = vh - (foot.y + foot.height);
-          return card.y >= 0 && gap >= 6 && gap <= 10;
+          return card.y >= 0 && gap >= 11 && gap <= 15;
         }, { timeout: 5_000 }).toBe(true);
       }
       await crown.click();
