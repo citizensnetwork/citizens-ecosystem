@@ -359,7 +359,7 @@ describe("Explore panel (founder, 2026-11-17: rest, strip, focus, open)", () => 
     const shop = mk("shop", 2, { title: "Kingdom outfitters", category: "retail-shopping", type: "place" });
     const biz = mk("biz", 5, { title: "Faith print studio", category: "christian-businesses", type: "place" });
     const withShops = [...markers, shop, biz];
-    const W = X as unknown as {
+    const W = () => X as unknown as {
       resetWearWindow: () => void; loadWearWindow: () => Promise<unknown>;
       wearPhoto: (m: unknown) => { src: string; alt: string } | null;
       wearBrandsFrom: (b: unknown) => { slug: string; name: string; line: string; demo: boolean }[];
@@ -368,7 +368,7 @@ describe("Explore panel (founder, 2026-11-17: rest, strip, focus, open)", () => 
     };
     // Wear's window is read over the network: no test reaches Wear unless it says what Wear answers.
     beforeEach(() => {
-      W.resetWearWindow();
+      W().resetWearWindow();
       vi.stubGlobal("fetch", vi.fn(() => Promise.resolve({ ok: false })));
     });
     afterEach(() => { vi.unstubAllGlobals(); });
@@ -516,26 +516,26 @@ describe("Explore panel (founder, 2026-11-17: rest, strip, focus, open)", () => 
       });
 
       it("keeps only Wear's own photos, safe brand addresses, and marks Wear's seed accounts as Demo", () => {
-        expect(W.wearPhoto([{ kind: "image", url: PHOTO, altText: "x" }])).toEqual({ src: PHOTO, alt: "x" });
-        expect(W.wearPhoto([{ kind: "image", url: "http://abc.supabase.co/storage/v1/object/public/a.jpg" }])).toBeNull();
-        expect(W.wearPhoto([{ kind: "image", url: "https://evil.test/storage/v1/object/public/a.jpg" }])).toBeNull();
-        expect(W.wearPhoto([{ kind: "image", url: "https://abc.supabase.co/storage/v1/object/public/../a.jpg" }])).toBeNull();
-        expect(W.wearPhoto([{ kind: "video", url: PHOTO }])).toBeNull();
-        const brands = W.wearBrandsFrom(wear["/brands?limit=12"]);
+        expect(W().wearPhoto([{ kind: "image", url: PHOTO, altText: "x" }])).toEqual({ src: PHOTO, alt: "x" });
+        expect(W().wearPhoto([{ kind: "image", url: "http://abc.supabase.co/storage/v1/object/public/a.jpg" }])).toBeNull();
+        expect(W().wearPhoto([{ kind: "image", url: "https://evil.test/storage/v1/object/public/a.jpg" }])).toBeNull();
+        expect(W().wearPhoto([{ kind: "image", url: "https://abc.supabase.co/storage/v1/object/public/../a.jpg" }])).toBeNull();
+        expect(W().wearPhoto([{ kind: "video", url: PHOTO }])).toBeNull();
+        const brands = W().wearBrandsFrom(wear["/brands?limit=12"]);
         expect(brands.map((b) => [b.slug, b.demo, b.line])).toEqual([["cornerstone", true, "Streetwear"], ["real-brand", false, ""]]);
-        expect(W.wearBrandPhoto(wear["/brands/cornerstone"])!.src).toBe(PHOTO);
-        expect(W.wearBrandPhoto(wear["/brands/real-brand"])).toBeNull();
-        const concepts = W.wearConceptsFrom(wear["/concepts?limit=12"]);
+        expect(W().wearBrandPhoto(wear["/brands/cornerstone"])!.src).toBe(PHOTO);
+        expect(W().wearBrandPhoto(wear["/brands/real-brand"])).toBeNull();
+        const concepts = W().wearConceptsFrom(wear["/concepts?limit=12"]);
         expect(concepts.map((c) => [c.name, c.by, c.demo, c.photo && c.photo.src])).toEqual([["The Mustard Seed cap", "Thabo M.", true, PHOTO]]);
-        expect(W.wearBrandsFrom(null)).toEqual([]);
-        expect(W.wearConceptsFrom({ items: "no" })).toEqual([]);
+        expect(W().wearBrandsFrom(null)).toEqual([]);
+        expect(W().wearConceptsFrom({ items: "no" })).toEqual([]);
       });
 
       it("Wear's row: shops first, then brand tiles, then concept tiles, then the way into Wear", async () => {
         render(React.createElement(Harness, { markers: withShops }));
         fireEvent.click(screen.getByRole("button", { name: P().open }));
         fireEvent.click(screen.getByRole("tab", { name: "Wear" }));
-        await act(async () => { await W.loadWearWindow(); });
+        await act(async () => { await W().loadWearWindow(); });
         const row = [...document.querySelectorAll("[data-row='app'] > *")];
         expect(row.map((el) => el.getAttribute("data-explore-id") || (el.getAttribute("data-kind") ? el.getAttribute("data-kind") + ":" + el.getAttribute("data-id") : el.getAttribute("data-mv2"))))
           .toEqual(["shop", "biz", "brand:b1", "brand:b2", "concept:c1", "app-end"]);
@@ -551,19 +551,22 @@ describe("Explore panel (founder, 2026-11-17: rest, strip, focus, open)", () => 
         expect(real.querySelector("[data-mv2='wear-tile-mono']")!.textContent).toBe("R");
         expect(real.querySelector("[data-mv2='app-demo']")).toBeNull();
         expect(document.querySelector("[data-mv2='wear-tile'][data-id='c1'] [data-mv2='wear-tile-cap']")!.textContent).toContain("by Thabo M.");
-        // read once per page: the tab again reads nothing new
-        const calls = (fetch as unknown as { mock: { calls: unknown[] } }).mock.calls.length;
+        // read once per page: the tab again reads nothing new from Wear (a tab's own count may still go out)
+        const wearReads = () => (fetch as unknown as { mock: { calls: [string][] } }).mock.calls
+          .filter((c) => String(c[0]).startsWith("https://219.co.za/citizens/wear/api")).length;
+        const calls = wearReads();
+        expect(calls).toBe(4);
         fireEvent.click(screen.getByRole("tab", { name: "Connect" }));
         fireEvent.click(screen.getByRole("tab", { name: "Wear" }));
-        await act(async () => { await W.loadWearWindow(); });
-        expect((fetch as unknown as { mock: { calls: unknown[] } }).mock.calls.length).toBe(calls);
+        await act(async () => { await W().loadWearWindow(); });
+        expect(wearReads()).toBe(calls);
       });
 
       it("with no shop nearby, Wear's tiles still show, after the words that say so", async () => {
         render(React.createElement(Harness));
         fireEvent.click(screen.getByRole("button", { name: P().open }));
         fireEvent.click(screen.getByRole("tab", { name: "Wear" }));
-        await act(async () => { await W.loadWearWindow(); });
+        await act(async () => { await W().loadWearWindow(); });
         expect(document.querySelector("[data-mv2='explore-empty'][data-app-note]")!.textContent).toBe(A().wear.empty);
         expect(document.querySelectorAll("[data-row='app'] [data-mv2='wear-tile']").length).toBe(3);
         expect(document.querySelector("[data-row='app'] [data-mv2='app-end']")).toBeTruthy();
