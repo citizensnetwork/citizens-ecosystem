@@ -574,6 +574,8 @@
     cohost_invite: 'team', cohost_invite_response: 'team',
     // P2-04: a Contributor you follow published an event (opens the event) or a news post (opens the Contributor)
     followed_new_event: 'event', followed_new_news: 'news',
+    // Migration 223: a visitor's post waits for the owner (opens the Dashboard), or was approved (opens the Place)
+    place_post_waiting: 'news', place_post_approved: 'news',
     contributor_approved: 'admin', contributor_rejected: 'admin',
     admin_elevation_request: 'admin', admin_on_behalf_action: 'admin',
     spam_flag: 'admin', broadcast_flood: 'admin',
@@ -599,6 +601,8 @@
       convId: d.conversation_id || (msgMatch ? msgMatch[1] : null),
       // The Contributor a followed-news notification points to (a UUID only; anything else is dropped).
       contributorId: r.type === 'followed_new_news' && /^[0-9a-f-]{36}$/i.test(String(d.contributor_id || '')) ? d.contributor_id : null,
+      // The Place whose page now shows the person's post (a UUID only).
+      placeId: r.type === 'place_post_approved' && /^[0-9a-f-]{36}$/i.test(String(d.place_id || '')) ? d.place_id : null,
     };
   }
 
@@ -1358,14 +1362,15 @@
       })();
     }, [reports, realUser, toast]);
 
-    // Delete the comment a report is about (admin only, after the page's confirm step). The server deletes the comment, resolves
+    // Delete the comment or visitor post a report is about (admin only, after the page's confirm step). The server deletes the comment, resolves
     // the report and logs it; the card changes only once the server has said yes, so the screen never claims a deletion that failed.
     const removeReportedComment = useCallback(async (id) => {
       const prevRow = reports.find((r) => r.id === id);
       if (!prevRow) return false;
+      const word = prevRow.targetType === 'place_post' ? 'Post' : 'Comment';
       const done = () => {
-        setReports((prev) => prev.map((r) => (r.id === id ? { ...r, status: 'removed', resolution: 'Comment deleted for violating guidelines.', reviewedAt: today() } : r)));
-        toast('Comment deleted.', 'green');
+        setReports((prev) => prev.map((r) => (r.id === id ? { ...r, status: 'removed', resolution: word + ' deleted for violating guidelines.', reviewedAt: today() } : r)));
+        toast(word + ' deleted.', 'green');
         return true;
       };
       if (!realUser || !isRealId(id)) return done();
@@ -1375,7 +1380,7 @@
         if (!res.ok) throw new Error('remove comment ' + res.status);
         return done();
       } catch (e) {
-        toast('Could not delete the comment. Please try again.', 'red');
+        toast('Could not delete the ' + word.toLowerCase() + '. Please try again.', 'red');
         return false;
       }
     }, [reports, realUser, toast]);

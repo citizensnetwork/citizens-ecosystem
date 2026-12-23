@@ -20,11 +20,11 @@
  *     scopes (which the bucket allowlist alone can't distinguish).
  *
  * Body: JSON
- *   - scope:       "event-cover" | "place-cover" | "event-gallery" | "place-gallery" | "profile-post" (required)
+ *   - scope:       "event-cover" | "place-cover" | "event-gallery" | "place-gallery" | "profile-post" | "place-post" (required)
  *   - filename:    original file name — used only to derive a safe extension (required)
  *   - contentType: the file's MIME type (required)
  *   - size:        the file's size in bytes (required)
- *   - entityId:    UUID — required for *-gallery and profile-post (post id for profile-post)
+ *   - entityId:    UUID — required for *-gallery, profile-post (post id) and place-post (place id)
  *
  * Returns: { bucket, path, token, publicUrl, kind: "image" | "video" }
  */
@@ -46,7 +46,8 @@ type Scope =
   | "place-cover"
   | "event-gallery"
   | "place-gallery"
-  | "profile-post";
+  | "profile-post"
+  | "place-post";
 
 const PROFILE_POST_MAX_BYTES = 5 * 1024 * 1024;
 const PROFILE_POST_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
@@ -96,6 +97,15 @@ const SCOPE_CONFIG: Record<
     allowsVideo: false,
     requiresApprovedContributor: true,
     folder: (id) => `posts/${id}`,
+  },
+  // Migration 223: the photo of a visitor's post on a Place, under {uid}/place-posts/{place_id}/…
+  // Any signed-in person: the database lets the post itself show only once the owner approves it.
+  "place-post": {
+    bucket: "profile-media",
+    needsEntity: true,
+    allowsVideo: false,
+    requiresApprovedContributor: false,
+    folder: (id) => `place-posts/${id}`,
   },
 };
 
@@ -171,7 +181,7 @@ export async function POST(request: Request) {
   if (!Number.isFinite(size) || size <= 0) {
     return NextResponse.json({ error: "No file provided" }, { status: 400 });
   }
-  if (scope === "profile-post") {
+  if (config.bucket === "profile-media") {
     if (!PROFILE_POST_TYPES.has(contentType)) {
       return NextResponse.json({ error: "Only JPEG, PNG, or WebP images are allowed." }, { status: 400 });
     }

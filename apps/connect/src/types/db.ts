@@ -560,7 +560,10 @@ export type NotificationType =
   | "cohost_invite"
   | "cohost_invite_response"
   | "followed_new_event"
-  | "followed_new_news";
+  | "followed_new_news"
+  // Migration 223: a visitor's post on a Place waits for its owner, or was approved.
+  | "place_post_waiting"
+  | "place_post_approved";
 
 /**
  * FEAT-04 Convince row — one per (from, to, event); permanent UNIQUE.

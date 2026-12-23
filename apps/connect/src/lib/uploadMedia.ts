@@ -25,7 +25,8 @@ export type UploadScope =
   | "place-cover"
   | "event-gallery"
   | "place-gallery"
-  | "profile-post";
+  | "profile-post"
+  | "place-post";
 
 export type UploadResult = { url: string; kind: "image" | "video" } | { error: string };
 

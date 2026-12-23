@@ -7,7 +7,8 @@
 //
 //    Place   circular social buttons and a Visit website button under the cover, description, address and open hours with
 //            Volunteer, the hero buttons (Connect, Directions, Contact, Message, Share, Save), the owner's connected social
-//            accounts (collapsible), their posts and updates, the events here (current and past), the photos, Report.
+//            accounts (collapsible), their posts and updates, what visitors shared here once the owner approved it
+//            (place-posts.jsx, migration 223), the events here (current and past), the photos, Report.
 //    Event   description, when and where, the hero buttons (Connect, Consider, Share, Visit website, Directions, Volunteer,
 //            Message), the broadcast with its reactions, who is considering and attending, the hosts, the photos, more dates, Report.
 //
@@ -336,6 +337,7 @@
         stripOpen ? h('div', { id: 'lp-strip' }, h(CP.SocialStrip, { items: stripItems })) : null) : null,
       window.AboutSections ? h(window.AboutSections.View, { contributorId: pl.organizerId, placeId: id, Wrap: Block }) : null,
       posts.length ? h(Block, { id: 'posts', title: Str.posts }, h(PostCards, { posts, onRead: (pid, from) => setReading({ id: pid, from }) })) : null,
+      window.CCPlacePosts ? h(window.CCPlacePosts.Section, { placeId: id, ownerId: pl.organizerId, demo, closed: pl.status === 'cancelled', Wrap: Block }) : null,
       here.upcoming.length ? h(Block, { id: 'events-here', title: Str.upcoming }, eventCards(here.upcoming)) : null,
       here.past.length ? h(Block, { id: 'events-past', title: Str.past }, eventCards(here.past)) : null,
       h(Photos, { images: pl.gallery, title: Str.gallery }),

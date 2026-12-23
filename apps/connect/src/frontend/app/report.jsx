@@ -48,6 +48,7 @@
       comment: 'comment',
       conversation: 'conversation',
       moment: 'moment',
+      place_post: 'post',
     },
     details: 'Tell us more (optional, 1000 max)',
     counter: (n) => n + '/1000',

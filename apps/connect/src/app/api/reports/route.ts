@@ -1,5 +1,5 @@
 /**
- * POST /api/reports  — file a report against an event / user / place / comment / conversation / moment.
+ * POST /api/reports  — file a report against an event / user / place / comment / conversation / moment / place_post.
  * GET  /api/reports  — list the caller's own submissions (their receipts).
  *
  * Admin review + resolution lives in /api/admin/reports/[id].
@@ -16,8 +16,8 @@ import { checkRateLimit } from "@/lib/rate-limit";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-// "moment" is a short daily note (migration 188 added it to the table's check).
-const TARGET_TYPES = ["event", "user", "place", "comment", "conversation", "moment"] as const;
+// "moment" is a short daily note (migration 188 added it to the table's check); "place_post" is a visitor's post on a Place (223).
+const TARGET_TYPES = ["event", "user", "place", "comment", "conversation", "moment", "place_post"] as const;
 const REASONS = [
   "spam",
   "harassment",
