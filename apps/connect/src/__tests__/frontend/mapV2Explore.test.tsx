@@ -510,7 +510,10 @@ describe("Explore panel (founder, 2026-11-17: rest, strip, focus, open)", () => 
       };
       beforeEach(() => {
         vi.stubGlobal("fetch", vi.fn((url: string) => {
-          const path = url.replace("https://219.co.za/citizens/wear/api", "");
+          // the app reads Wear through Connect's own /api/wear-window (Wear's API sends no CORS headers)
+          const q = new URLSearchParams(String(url).split("?")[1] || "");
+          const r = String(url).startsWith("/api/wear-window?") ? q.get("r") : null;
+          const path = r === "brands" ? "/brands?limit=12" : r === "concepts" ? "/concepts?limit=12" : r === "brand" ? "/brands/" + q.get("slug") : url;
           return Promise.resolve(path in wear ? { ok: true, json: () => Promise.resolve(wear[path]) } : { ok: false });
         }));
       });
@@ -553,7 +556,7 @@ describe("Explore panel (founder, 2026-11-17: rest, strip, focus, open)", () => 
         expect(document.querySelector("[data-mv2='wear-tile'][data-id='c1'] [data-mv2='wear-tile-cap']")!.textContent).toContain("by Thabo M.");
         // read once per page: the tab again reads nothing new from Wear (a tab's own count may still go out)
         const wearReads = () => (fetch as unknown as { mock: { calls: [string][] } }).mock.calls
-          .filter((c) => String(c[0]).startsWith("https://219.co.za/citizens/wear/api")).length;
+          .filter((c) => String(c[0]).startsWith("/api/wear-window?")).length;
         const calls = wearReads();
         expect(calls).toBe(4);
         fireEvent.click(screen.getByRole("tab", { name: "Connect" }));
@@ -917,7 +920,7 @@ describe("the stylesheet and the wiring", () => {
   it("registers both modules after the sheet and before the home screen, in the page and in the build", () => {
     const html = read("src/frontend/index.html");
     const build = read("scripts/build-frontend.js");
-    for (const [f, v] of [["map-v2-explore.jsx", "20261223h"], ["map-v2-nav.jsx", "20261026c"]]) {
+    for (const [f, v] of [["map-v2-explore.jsx", "20261223i"], ["map-v2-nav.jsx", "20261026c"]]) {
       expect(html).toContain(`src="app/${f}?v=${v}"`);
       expect(html.indexOf("app/map-v2-sheet.jsx")).toBeLessThan(html.indexOf("app/" + f));
       expect(html.indexOf("app/" + f)).toBeLessThan(html.indexOf("app/home.jsx"));

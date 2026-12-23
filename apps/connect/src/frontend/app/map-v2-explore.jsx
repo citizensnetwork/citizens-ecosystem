@@ -327,8 +327,9 @@
   // concepts. Wear's feed needs a sign-in, so it stays in Wear. Everything is read once per page, the first time the tab
   // opens. Nothing here has a place, so these are tiles in the row, never pins. A brand or a concept made by one of Wear's
   // seed accounts (apps/wear/scripts/seed/seed-feed.sql, removed by teardown-feed.sql) is marked Demo, like Connect's demo
-  // listings. Outside 219.co.za (a preview, the phone app) the reads are refused and the row simply has no tiles.
-  const WEAR_API = SIBLING_HUB + '/wear/api';
+  // listings. The reads go through Connect's own GET /api/wear-window, which reads Wear on the server, because Wear's API
+  // sends no CORS headers: read straight from the browser, a preview and the phone app showed no tiles (founder,
+  // 2026-12-23: "I don't see Wear images integrated"). A failure leaves the row with no tiles.
   const WEAR_BRAND_PAGES = 8;
   const WEAR_SEED_OWNERS = [
     '5eed0001-0000-4000-a000-000000000001', '5eed0002-0000-4000-a000-000000000002', '5eed0003-0000-4000-a000-000000000003',
@@ -383,17 +384,22 @@
       });
   }
   const wearWindow = { promise: null, brands: [], concepts: [] };
-  const wearGet = (path) => Promise.resolve()
-    .then(() => (typeof fetch === 'function' ? fetch(WEAR_API + path, { credentials: 'omit' }) : null))
+  /** One of the three Wear reads, through Connect's own /api/wear-window (r=brands, r=concepts, r=brand&slug=). */
+  const wearGet = (query) => Promise.resolve()
+    .then(() => {
+      if (typeof fetch !== 'function') return null;
+      const base = (typeof window !== 'undefined' && window.__CC_ENV && window.__CC_ENV.API_BASE_URL) || '';
+      return fetch(base + '/api/wear-window?' + query, { credentials: 'omit' });
+    })
     .then((r) => (r && r.ok ? r.json() : null))
     .catch(() => null);
   /** Read Wear's window once per page; a failure leaves it empty (it is not retried until the page reloads). */
   function loadWearWindow() {
     if (wearWindow.promise) return wearWindow.promise;
-    wearWindow.promise = Promise.all([wearGet('/brands?limit=12'), wearGet('/concepts?limit=12')])
+    wearWindow.promise = Promise.all([wearGet('r=brands'), wearGet('r=concepts')])
       .then(([brandsBody, conceptsBody]) => {
         const brands = wearBrandsFrom(brandsBody);
-        return Promise.all(brands.slice(0, WEAR_BRAND_PAGES).map((b) => wearGet('/brands/' + encodeURIComponent(b.slug))))
+        return Promise.all(brands.slice(0, WEAR_BRAND_PAGES).map((b) => wearGet('r=brand&slug=' + encodeURIComponent(b.slug))))
           .then((pages) => {
             pages.forEach((page, i) => { brands[i].photo = wearBrandPhoto(page); });
             wearWindow.brands = brands;
