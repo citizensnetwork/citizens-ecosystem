@@ -449,13 +449,14 @@
   const layerOf = (selected, lit, kept) => (selected ? 'chosen' : lit ? 'lit' : kept ? 'kept' : '');
 
   // Events peek past their neighbours (founder, 2026-12-23: events hid behind places). Each event icon inside the focus circle
-  // keeps its own time: its first peek comes 1 to 3 s after it is in the circle, at random, then one every PEEK_EVERY ms. It
+  // keeps its own time: its first peek comes 0 to 3 s after it is in the circle, at random, then one every PEEK_EVERY ms. It
   // rises over the pins around it, leans both ways and settles back. Nobody peeks while a pin is chosen or lit, and a dot, a
   // faded pin or one hidden at this zoom never does; whoever stops peeking starts again with a first peek. `data-peek` goes
   // on the marker's element for one pass (the lift is in map-v2.css).
-  const PEEK_FIRST = [1000, 3000];
+  const PEEK_FIRST = 3000; // at most
   const PEEK_EVERY = 5000;
   const PEEK_MS = 1600;    // --dur-peek
+  const PEEK_LATE = 1000;  // overdue by more than this: a new first peek
   const PEEK_TICK = 250;   // how often the map asks who is due
   function peekers({ markers, selectedId, litId }) {
     if (selectedId || litId) return [];
@@ -472,12 +473,12 @@
   // Who is due now. `times` (id -> when it peeks next) belongs to the caller. An event that is long overdue (the map was
   // moving, the page was hidden) gets a new first peek, so events never all go at once.
   function duePeeks(list, times, now, random) {
-    const first = () => now + PEEK_FIRST[0] + random() * (PEEK_FIRST[1] - PEEK_FIRST[0]);
+    const first = () => now + random() * PEEK_FIRST;
     const here = new Set(list.map((p) => p.id));
     Array.from(times.keys()).forEach((id) => { if (!here.has(id)) times.delete(id); });
     return list.filter((p) => {
       const at = times.get(p.id);
-      if (at === undefined || now - at > PEEK_FIRST[0]) { times.set(p.id, first()); return false; }
+      if (at === undefined || now - at > PEEK_LATE) { times.set(p.id, first()); return false; }
       if (now < at) return false;
       times.set(p.id, at + PEEK_EVERY);
       return true;

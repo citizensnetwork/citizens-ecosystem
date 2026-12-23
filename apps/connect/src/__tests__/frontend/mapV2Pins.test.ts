@@ -17,8 +17,6 @@ type Pins = {
   isPhoto: (m: { kind?: string; profilePhoto?: string; coverPhoto?: string } | null) => boolean;
   eventIcon: (m: { type?: string; category?: string; profilePhoto?: string; coverPhoto?: string } | null) => string | null;
   EVENT_ICONS: string[];
-  PEEK_FIRST: [number, number];
-  PEEK_EVERY: number;
   PEEK_MS: number;
   peekers: (o: { markers: Map<string, unknown>; selectedId?: string | null; litId?: string | null }) => { id: string }[];
   duePeeks: (list: { id: string }[], times: Map<string, number>, now: number, random: () => number) => { id: string }[];
@@ -142,27 +140,27 @@ describe("an event pin's drawn icon (founder, 2026-12-23: EmojiTwo, only a shado
     expect(css).toMatch(/\.maplibregl-marker\[data-peek\] \{\s*z-index: var\(--z-pin-peek\);/);
   });
 
-  it("each event peeks first at a random moment 1 to 3 s in, then every 5 s, in its own time (founder, 2026-12-23)", () => {
+  it("each event peeks first at a random moment 0 to 3 s in, then every 5 s, in its own time (founder, 2026-12-23)", () => {
     const [a, b] = [{ id: "a" }, { id: "b" }];
     const times = new Map<string, number>();
     const picks = [0, 1];
     const due = (list: { id: string }[], now: number) => P.duePeeks(list, times, now, () => picks.shift() ?? 0.5).map((p) => p.id);
     expect(due([a, b], 0)).toEqual([]);
-    expect([times.get("a"), times.get("b")]).toEqual([1000, 3000]); // the two ends of the random range
-    expect(due([a, b], 999)).toEqual([]);
-    expect(due([a, b], 1000)).toEqual(["a"]);
+    expect([times.get("a"), times.get("b")]).toEqual([0, 3000]); // the two ends of the random range
+    expect(due([a, b], 250)).toEqual(["a"]);
+    expect(due([a, b], 2999)).toEqual([]);
     expect(due([a, b], 3100)).toEqual(["b"]);
-    expect(due([a, b], 5999)).toEqual([]);
-    expect(due([a, b], 6000)).toEqual(["a"]); // 5 s after its first
+    expect(due([a, b], 4999)).toEqual([]);
+    expect(due([a, b], 5100)).toEqual(["a"]); // 5 s after its first
     expect(due([a, b], 8000)).toEqual(["b"]); // a late tick never drifts the 5 s
     // out of the circle and back: a new first peek
     expect(due([b], 9000)).toEqual([]);
     expect(times.has("a")).toBe(false);
     expect(due([a, b], 9100)).toEqual([]);
-    expect(times.get("a")).toBe(11100);
+    expect(times.get("a")).toBe(10600);
     // long overdue (the map was moving, the page was hidden): new first peeks, not everyone at once
     expect(due([a, b], 60000)).toEqual([]);
-    expect([times.get("a"), times.get("b")]).toEqual([62000, 62000]);
+    expect([times.get("a"), times.get("b")]).toEqual([61500, 61500]);
   });
 
   it("the map credits the icons, and the credits page names the makers and the licence", () => {
