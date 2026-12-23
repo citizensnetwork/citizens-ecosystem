@@ -17,10 +17,11 @@ type Pins = {
   isPhoto: (m: { kind?: string; profilePhoto?: string; coverPhoto?: string } | null) => boolean;
   eventIcon: (m: { type?: string; category?: string; profilePhoto?: string; coverPhoto?: string } | null) => string | null;
   EVENT_ICONS: string[];
+  PEEK_FIRST: [number, number];
   PEEK_EVERY: number;
   PEEK_MS: number;
-  PEEK_STEP: number;
-  peekers: (o: { markers: Map<string, unknown>; project: (ll: { x: number }) => { x: number }; selectedId?: string | null; litId?: string | null }) => { id: string }[];
+  peekers: (o: { markers: Map<string, unknown>; selectedId?: string | null; litId?: string | null }) => { id: string }[];
+  duePeeks: (list: { id: string }[], times: Map<string, number>, now: number, random: () => number) => { id: string }[];
   ensureLogo: (wrap: HTMLElement, chosen?: boolean) => void;
   glyphColor: (hex: string) => string;
   ariaLabelFor: (m: { title?: string; isLive?: boolean }, category: string, strings: { listing: string; live: string }) => string;
@@ -121,26 +122,47 @@ describe("an event pin's drawn icon (founder, 2026-12-23: EmojiTwo, only a shado
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*:root \{[^}]*--dur-hop: 0ms;/);
   });
 
-  it("the events in the focus circle peek past their neighbours, from the left; nobody else does", () => {
-    const mk = (id: string, x: number, o: { type?: string; dot?: boolean; dim?: boolean; hidden?: boolean; noicon?: boolean } = {}) => {
+  it("the events in the focus circle peek past their neighbours; nobody else does", () => {
+    const mk = (id: string, o: { type?: string; dot?: boolean; dim?: boolean; hidden?: boolean; noicon?: boolean } = {}) => {
       const el = document.createElement("div");
       if (o.hidden) el.style.display = "none";
       el.innerHTML = `<div class="mv2-pin mv2-pin--icon${o.noicon ? " is-noicon" : ""}"${o.dim ? " data-dim" : ""}></div>`;
-      return [id, { _ccId: id, _ccType: o.type ?? "event", _ccDot: !!o.dot, getElement: () => el, getLngLat: () => ({ x }) }] as const;
+      return [id, { _ccId: id, _ccType: o.type ?? "event", _ccDot: !!o.dot, getElement: () => el }] as const;
     };
     const markers = new Map<string, unknown>([
-      mk("right", 90), mk("left", 10), mk("place", 5, { type: "place" }), mk("dot", 6, { dot: true }),
-      mk("faded", 7, { dim: true }), mk("gated", 8, { hidden: true }), mk("disc", 9, { noicon: true }),
+      mk("a"), mk("b"), mk("place", { type: "place" }), mk("dot", { dot: true }),
+      mk("faded", { dim: true }), mk("gated", { hidden: true }), mk("disc", { noicon: true }),
     ]);
-    const ids = (o = {}) => P.peekers({ markers, project: (ll) => ll, ...o }).map((p) => p.id);
-    expect(ids()).toEqual(["left", "right"]);
+    const ids = (o = {}) => P.peekers({ markers, ...o }).map((p) => p.id);
+    expect(ids()).toEqual(["a", "b"]);
     expect(ids({ selectedId: "place" })).toEqual([]);
-    expect(ids({ litId: "left" })).toEqual([]);
-    expect(P.PEEK_EVERY).toBe(10000);
+    expect(ids({ litId: "a" })).toEqual([]);
     expect(css).toMatch(new RegExp(`--dur-peek: ${P.PEEK_MS}ms;`));
-    expect(css).toMatch(new RegExp(`--dur-base: ${P.PEEK_STEP}ms;`));
     expect(css).toMatch(/\.maplibregl-marker\[data-peek\] \[data-mv2='icon'\] \{\s*animation: mv2-icon-peek var\(--dur-peek\) var\(--ease-enter\) 1;/);
     expect(css).toMatch(/\.maplibregl-marker\[data-peek\] \{\s*z-index: var\(--z-pin-peek\);/);
+  });
+
+  it("each event peeks first at a random moment 1 to 3 s in, then every 5 s, in its own time (founder, 2026-12-23)", () => {
+    const [a, b] = [{ id: "a" }, { id: "b" }];
+    const times = new Map<string, number>();
+    const picks = [0, 1];
+    const due = (list: { id: string }[], now: number) => P.duePeeks(list, times, now, () => picks.shift() ?? 0.5).map((p) => p.id);
+    expect(due([a, b], 0)).toEqual([]);
+    expect([times.get("a"), times.get("b")]).toEqual([1000, 3000]); // the two ends of the random range
+    expect(due([a, b], 999)).toEqual([]);
+    expect(due([a, b], 1000)).toEqual(["a"]);
+    expect(due([a, b], 3100)).toEqual(["b"]);
+    expect(due([a, b], 5999)).toEqual([]);
+    expect(due([a, b], 6000)).toEqual(["a"]); // 5 s after its first
+    expect(due([a, b], 8000)).toEqual(["b"]); // a late tick never drifts the 5 s
+    // out of the circle and back: a new first peek
+    expect(due([b], 9000)).toEqual([]);
+    expect(times.has("a")).toBe(false);
+    expect(due([a, b], 9100)).toEqual([]);
+    expect(times.get("a")).toBe(11100);
+    // long overdue (the map was moving, the page was hidden): new first peeks, not everyone at once
+    expect(due([a, b], 60000)).toEqual([]);
+    expect([times.get("a"), times.get("b")]).toEqual([62000, 62000]);
   });
 
   it("the map credits the icons, and the credits page names the makers and the licence", () => {

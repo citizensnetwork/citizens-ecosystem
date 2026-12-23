@@ -106,7 +106,7 @@ test.describe("P1-04 the pin", () => {
     await expect.poll(() => pin.locator("[data-mv2='icon']").evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).a)).toBeCloseTo(0, 2);
   });
 
-  test("every 10 seconds an Event in the focus circle peeks over the place on top of it, then settles; not while a pin is chosen", async ({ page }) => {
+  test("an Event in the focus circle peeks over the place on top of it, settles, and peeks again 5 s later; not while a pin is chosen", async ({ page }) => {
     const seed = smallSeed(FIXED_NOW) as Seed;
     const ev = seed.events[0] as { longitude: number; latitude: number; id: string };
     const place = seed.places[0] as { longitude: number; latitude: number; id: string };
@@ -122,11 +122,13 @@ test.describe("P1-04 the pin", () => {
     await expect(wrap).toHaveAttribute("data-peek", "", { timeout: 15_000 });
     expect(await z(wrap)).toBeGreaterThan(await z(over));
     await expect(wrap).not.toHaveAttribute("data-peek", /.*/, { timeout: 5_000 });
+    await expect(wrap).toHaveAttribute("data-peek", "", { timeout: 10_000 });
 
     await wrap.focus();
     await page.keyboard.press("Enter");
     await expect(wrap.locator(".mv2-pin")).toHaveClass(/is-selected/);
-    await page.waitForTimeout(11_000); // one whole round
+    await expect(wrap).not.toHaveAttribute("data-peek", /.*/, { timeout: 5_000 }); // the peek under way ends
+    await page.waitForTimeout(6_000); // longer than the wait between two peeks
     await expect(wrap).not.toHaveAttribute("data-peek", /.*/);
   });
 

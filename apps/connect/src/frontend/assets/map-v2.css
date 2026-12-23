@@ -105,7 +105,7 @@
   --dur-base: 200ms;
   --dur-slow: 320ms;
   --dur-hop: 1100ms;           /* a chosen event's icon hops and sways once, then rests */
-  --dur-peek: 1600ms;          /* an event in the focus circle peeks past its neighbours (every 10 s, MapV2Pins.PEEK_EVERY) */
+  --dur-peek: 1600ms;          /* an event in the focus circle peeks past its neighbours (every 5 s, MapV2Pins.PEEK_EVERY) */
   --dur-nudge-idle: 8s;                     /* the Where-to arrow: one tug pair, then a long rest */
   --dur-nudge-first: 3s;
   --ease-enter: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -683,7 +683,7 @@
   margin-left: calc(var(--pin-icon-shade-w) / -2);
   background: radial-gradient(closest-side, var(--pin-icon-shade), transparent);
 }
-/* every 10 s an event in the focus circle rises over the pins around it, looks both ways and settles (MapV2Pins.peek sets
+/* every 5 s an event in the focus circle rises over the pins around it, looks both ways and settles (MapV2Pins.peek sets
    data-peek for one pass) */
 .maplibregl-marker[data-peek] [data-mv2='icon'] {
   animation: mv2-icon-peek var(--dur-peek) var(--ease-enter) 1;

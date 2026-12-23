@@ -460,17 +460,18 @@
       };
     }, [mapReady, scheduleDots]);
 
-    // Events inside the focus circle peek past the pins around them every 10 s (founder, 2026-12-23; MapV2Pins.peek). Skipped
+    // Events inside the focus circle peek past the pins around them, each in its own time (founder, 2026-12-23; MapV2Pins.peek). Skipped
     // while the page is hidden, the map moves or a pin is chosen, and never run for someone who asked for less motion.
     useEffect(() => {
       const P = window.MapV2Pins;
       if (!mapReady || !P || !P.peek) return undefined;
+      const times = new Map();
       const id = setInterval(() => {
         const mp = mapRef.current;
         if (!mp || document.hidden || mp.isMoving() || !(dotBox.current.r > 0)) return;
         if (window.MapV2 && window.MapV2.dur && window.MapV2.dur('base') === 0) return;
-        P.peek({ markers: markerObjs.current, project: (ll) => mp.project(ll), selectedId: selectedRef.current, litId: litRef.current });
-      }, P.PEEK_EVERY);
+        P.peek({ markers: markerObjs.current, selectedId: selectedRef.current, litId: litRef.current, times, now: performance.now() });
+      }, P.PEEK_TICK);
       return () => clearInterval(id);
     }, [mapReady]);
 
