@@ -259,10 +259,24 @@
    */
   // How much of the map's foot a panel covers, in px: `footPx` when the caller knows it, else measured from the lowered
   // carousel or the Explore panel (a panel that is off screen covers nothing).
+  // Founder, 2026-12-23: an event chosen from the raised panel's Events filter landed at the top edge of the screen. The
+  // panel was still sliding down from its raised height when the map measured it, so the pin was placed above a panel
+  // that was already leaving. The panel's RESTING cover is the home's --explore-h (set by CSS from the panel's mode the
+  // moment it changes, never animated), so every focus measures where the panel is going, not where it is on the way.
+  function restingCover(home) {
+    if (!home || !home.appendChild || typeof document === 'undefined') return 0;
+    const probe = document.createElement('span');
+    probe.style.cssText = 'position:absolute;visibility:hidden;width:0;height:var(--explore-h, 0px)';
+    home.appendChild(probe);
+    const px = probe.offsetHeight || 0;
+    home.removeChild(probe);
+    return px;
+  }
   function footCover(el, footPx) {
     const box = el.getBoundingClientRect();
     const home = (el.closest && el.closest("[data-mv2='home']")) || el;
     let bottom = Math.max(0, Number(footPx) || 0);
+    if (!(bottom > 0) && home !== el) bottom = restingCover(home);
     if (!(bottom > 0)) {
       const peek = home.querySelector && home.querySelector("[data-mv2='pinpeek']:not([hidden])");
       const xp = home.querySelector && home.querySelector("[data-mv2='explore']:not([hidden])");
