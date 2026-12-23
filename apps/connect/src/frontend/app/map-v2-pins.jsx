@@ -11,7 +11,8 @@
 //    · Every pin is a real control: role=button, tabindex=0, aria-label
 //      "{name}, {category}", Enter / Space, a visible focus ring, a 44 px hit area.
 //    · Only transform and opacity ever animate; no looping pulse (calm motion,
-//      tracker §2.3 principle 3). A live event gets a static dot and "live now" in
+//      tracker §2.3 principle 3). A chosen event's icon hops once, turns to its
+//      photo and rests. A live event gets a static dot and "live now" in
 //      its label instead.
 //    · Selection toggles a class on the pin that is already there (no rebuild of
 //      every marker per tap), so the 200 ms scale can actually animate.
@@ -190,7 +191,60 @@
     if (m.kind === 'individual') return true;
     return !m.profilePhoto && !!m.coverPhoto;
   }
-  // Events wear the live disc and tail. Places wear the live filled circle.
+  // One file per event category in assets/event-icons (its README has the source and licence), in colour and in grey.
+  const EVENT_ICONS = [
+    'worship-prayer', 'church-services', 'outreach-missions', 'markets-expos', 'sport-recreation', 'arts-culture',
+    'social-gatherings', 'community-upliftment', 'education-equipping', 'marriage-family', 'mens-community',
+    'womens-community', 'youth-students', 'kids', 'care-recovery', 'members-only', 'conferences-summits',
+  ];
+  const EVENT_ICONS_V = '20261223i';
+  /**
+   * An event pin's drawn icon, or null (an unknown category keeps the disc). Icon first, then the photo (founder,
+   * 2026-12-23): the icon stands on the map with only a soft shadow; chosen, it colours, hops once and turns over to the
+   * event's photo. An event with no photo (or one that fails to load) keeps its icon. The turn itself is in map-v2.css.
+   */
+  function eventIcon(m) {
+    if (!m || m.type !== 'event' || EVENT_ICONS.indexOf(m.category) < 0) return null;
+    const at = (window.CC_ROUTES ? window.CC_ROUTES.appUrl : (u) => u)('/assets/event-icons/' + m.category);
+    return { colour: at + '.svg?v=' + EVENT_ICONS_V, grey: at + '.grey.svg?v=' + EVENT_ICONS_V };
+  }
+  // The icon stands in for the disc. Grey until the pin is chosen or lit (every pin is neutral until it is tapped; founder,
+  // 2026-11-25), then in colour: a second picture over the grey one, fetched the first time it is needed, so no filter runs
+  // on the map. Plain <img>: a picture cannot run code. The disc stays underneath, hidden, for the photo and for an icon that
+  // fails to load (is-noicon: the pin is then the old disc in every way).
+  function iconBody(root, bodyEl, icon) {
+    root.classList.add('mv2-pin--icon');
+    const picture = (part, src) => {
+      const img = document.createElement('img');
+      img.setAttribute('data-mv2', part);
+      img.alt = '';
+      img.decoding = 'async';
+      img.width = 48; img.height = 48;
+      img.draggable = false;
+      if (src) img.setAttribute('src', src);
+      return img;
+    };
+    const shade = document.createElement('span');
+    shade.setAttribute('data-mv2', 'icon-shade');
+    const box = document.createElement('span');
+    box.setAttribute('data-mv2', 'icon');
+    const grey = picture('icon-grey', '');
+    grey.onerror = () => { root.classList.add('is-noicon'); };
+    grey.setAttribute('src', icon.grey);
+    const colour = picture('icon-colour', '');
+    colour.setAttribute('data-src', icon.colour);
+    colour.onload = () => { root.classList.add('is-coloured'); };
+    box.appendChild(grey);
+    box.appendChild(colour);
+    bodyEl.appendChild(shade);
+    bodyEl.appendChild(box);
+  }
+  // Fetch the colour icon (once). Safe to call on any pin, any number of times.
+  function ensureIcon(wrap) {
+    const img = wrap.querySelector('[data-mv2="icon-colour"]');
+    if (img && !img.getAttribute('src')) img.setAttribute('src', img.getAttribute('data-src'));
+  }
+  // Events wear the live disc and tail, or their category's icon (eventIcon). Places wear the live filled circle.
   // Contributors are not a pin: a profile status, shown through its places and events.
   function discBody(root, m, hex, glyphInner, pinType) {
     const bodyEl = document.createElement('span');
@@ -201,6 +255,7 @@
     disc.setAttribute('data-mv2', 'disc');
     disc.setAttribute('data-cc-pin', pinType);
     disc.appendChild(glyphSvg(glyphInner, 'glyph'));
+    const icon = eventIcon(m);
     const photo = m.profilePhoto || m.coverPhoto || '';
     if (photo) {
       root.classList.add('has-logo');
@@ -225,6 +280,7 @@
     }
     bodyEl.insertBefore(tail, bodyEl.firstChild);
     bodyEl.insertBefore(disc, tail.nextSibling);
+    if (icon) iconBody(root, bodyEl, icon);
     return bodyEl;
   }
 
@@ -343,8 +399,10 @@
     else if (wrap.getAttribute('aria-hidden') !== 'true') wrap.setAttribute('aria-hidden', 'true');
   }
 
-  // Start loading a pin's logo (once). Safe to call repeatedly.
-  function ensureLogo(wrap) {
+  // Start loading a pin's logo (once). Safe to call repeatedly. An icon pin shows its photo only when chosen, so the photo is
+  // not fetched for a pin that merely comes into view at the photo zoom.
+  function ensureLogo(wrap, chosen) {
+    if (!chosen && wrap.querySelector('.mv2-pin--icon:not(.is-noicon)')) return;
     const img = wrap.querySelector('[data-mv2="logo"]');
     if (img && !img.getAttribute('src')) {
       const src = img.getAttribute('data-src');
@@ -384,6 +442,7 @@
     const pin = wrap.querySelector('.mv2-pin');
     if (!pin) return;
     pin.classList.toggle('is-lit', !!lit);
+    if (lit) ensureIcon(wrap);
     if (quiet) pin.setAttribute('data-quiet', '');
     else pin.removeAttribute('data-quiet');
   }
@@ -392,7 +451,7 @@
     const pin = wrap.querySelector('.mv2-pin');
     if (pin) pin.classList.toggle('is-selected', !!selected);
     wrap.setAttribute('aria-expanded', selected ? 'true' : 'false');
-    if (selected) ensureLogo(wrap);
+    if (selected) { ensureLogo(wrap, true); ensureIcon(wrap); }
   }
 
   // Which pins sit on top where pins overlap (founder, 2026-12-22): the chosen pin, then the lit one (a Where to… card's),
@@ -447,7 +506,7 @@
   }
 
   window.MapV2Pins = {
-    photoShown, isPhoto, glyphColor, ariaLabelFor, comparePriority, overlapGroups, hiddenLabels,
+    photoShown, isPhoto, eventIcon, EVENT_ICONS, glyphColor, ariaLabelFor, comparePriority, overlapGroups, hiddenLabels,
     build, makeOperable, ensureLogo, applyDim, applyMatch, applySelected, applyLit, applyLayer, layerOf, layoutOnIdle, OVERLAP_PX,
     FOCUS_CIRCLE, focusRadius, isDot, applyDot,
     MAX_TAB_STOPS, chooseTabStops, applyTabStop,

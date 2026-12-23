@@ -6,7 +6,7 @@
  * overlap group, and that the glyph colour always reads on its fill.
  */
 import { describe, it, expect, beforeAll } from "vitest";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { loadFrontend } from "./support/loadFrontend";
 
@@ -15,6 +15,9 @@ type Label = Item & { w: number; h: number };
 type Pins = {
   photoShown: (zoom: number, photoZoom: number, selected: boolean) => boolean;
   isPhoto: (m: { kind?: string; profilePhoto?: string; coverPhoto?: string } | null) => boolean;
+  eventIcon: (m: { type?: string; category?: string; profilePhoto?: string; coverPhoto?: string } | null) => { colour: string; grey: string } | null;
+  EVENT_ICONS: string[];
+  ensureLogo: (wrap: HTMLElement, chosen?: boolean) => void;
   glyphColor: (hex: string) => string;
   ariaLabelFor: (m: { title?: string; isLive?: boolean }, category: string, strings: { listing: string; live: string }) => string;
   comparePriority: (a: Item, b: Item) => number;
@@ -46,6 +49,81 @@ describe("a photo fills the disc, a logo stays whole (founder, 2026-12-23)", () 
     const css = readFileSync(join(process.cwd(), "src/frontend/assets/map-v2.css"), "utf8");
     expect(css).toMatch(/\[data-mv2='logo'\] \{[^}]*object-fit: contain;/);
     expect(css).toMatch(/\[data-mv2='logo-wrap'\]\[data-photo\] \[data-mv2='logo'\] \{[^}]*padding: 0;[^}]*object-fit: cover;/);
+  });
+});
+
+describe("an event pin's drawn icon (founder, 2026-12-23: EmojiTwo, only a shadow beneath)", () => {
+  const dir = join(process.cwd(), "src/frontend/assets/event-icons");
+  const css = readFileSync(join(process.cwd(), "src/frontend/assets/map-v2.css"), "utf8");
+  const event = { type: "event", category: "kids" };
+
+  it("every event category has an icon, in colour and in grey, and there is no icon without a category", () => {
+    const data = readFileSync(join(process.cwd(), "src/frontend/app/data.jsx"), "utf8");
+    const block = data.slice(data.indexOf("const EVENT_CATEGORIES = ["), data.indexOf("];", data.indexOf("const EVENT_CATEGORIES = [")));
+    const slugs = [...block.matchAll(/\{ id: '([a-z-]+)'/g)].map((m) => m[1]);
+    expect(slugs).toHaveLength(17);
+    expect([...P.EVENT_ICONS].sort()).toEqual([...slugs].sort());
+    const files = readdirSync(dir).filter((f) => f.endsWith(".svg")).sort();
+    expect(files).toEqual(slugs.flatMap((s) => [`${s}.grey.svg`, `${s}.svg`]).sort());
+  });
+
+  it("an icon file holds shapes and flat colours only: no script, link, style, handler or outside file", () => {
+    for (const f of readdirSync(dir).filter((n) => n.endsWith(".svg"))) {
+      const svg = readFileSync(join(dir, f), "utf8");
+      expect(svg, f).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 64 64">/);
+      expect(svg.replace('xmlns="http://www.w3.org/2000/svg"', ""), f).not.toMatch(/<script|<style|<image|<use|<foreignObject|href|url\(|https?:|\son[a-z]+=/i);
+      if (f.endsWith(".grey.svg")) for (const [, r, g, b] of svg.matchAll(/#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/gi)) expect([g, b], f).toEqual([r, r]);
+    }
+  });
+
+  it("only an event with a known category gets one; places, ideas and an unknown category keep their pins", () => {
+    expect(P.eventIcon(event)!.colour).toMatch(/^\/assets\/event-icons\/kids\.svg\?v=/);
+    expect(P.eventIcon(event)!.grey).toMatch(/^\/assets\/event-icons\/kids\.grey\.svg\?v=/);
+    expect(P.eventIcon({ type: "place", category: "outreach-missions" })).toBeNull();
+    expect(P.eventIcon({ type: "event", category: "../secrets" })).toBeNull();
+    expect(P.eventIcon({ type: "event" })).toBeNull();
+    expect(P.eventIcon(null)).toBeNull();
+  });
+
+  it("an event with a photo has the icon too: the photo waits for the pin to be chosen", () => {
+    expect(P.eventIcon({ ...event, coverPhoto: "https://img.test/braai.jpg" })).not.toBeNull();
+    // the photo turns in only on a chosen pin whose photo has loaded; a broken one keeps the icon
+    const chosen = "\\.mv2-pin--icon\\.is-selected\\.is-loaded:not\\(\\.is-broken\\):not\\(\\.is-noicon\\)";
+    expect(css).toMatch(new RegExp(`${chosen} \\[data-mv2='disc'\\] \\{[^}]*visibility: visible;[^}]*animation: mv2-turn-in [^;]+ 1 both;`));
+    expect(css).toMatch(/\.mv2-pin--icon:not\(\.is-noicon\) :is\(\[data-mv2='disc'\], \[data-mv2='tail'\], \[data-mv2='badge'\]\) \{\s*visibility: hidden;/);
+  });
+
+  it("a pin in view fetches its photo at the photo zoom only when it has no icon; a chosen pin always does", () => {
+    const wrap = (icon: boolean) => {
+      const el = document.createElement("div");
+      el.innerHTML = `<div class="mv2-pin${icon ? " mv2-pin--icon" : ""}"><img data-mv2="logo" data-src="https://img.test/a.jpg"></div>`;
+      return el;
+    };
+    const src = (el: HTMLElement) => el.querySelector("img")!.getAttribute("src");
+    const [plain, seen, chosen] = [wrap(false), wrap(true), wrap(true)];
+    P.ensureLogo(plain);
+    P.ensureLogo(seen);
+    P.ensureLogo(chosen, true);
+    expect([src(plain), src(seen), src(chosen)]).toEqual(["https://img.test/a.jpg", null, "https://img.test/a.jpg"]);
+  });
+
+  it("the icon moves once when its pin is chosen, never in a loop, and not at all under reduced motion", () => {
+    const rules = [...css.matchAll(/^\s*(?:animation: )?mv2-(?:icon-hop|icon-shade|turn-out) ([^;,]+)[;,]$|^\s*animation: mv2-turn-in ([^;]+);$/gm)].map((m) => m[1] || m[2]);
+    expect(rules).toHaveLength(5);
+    for (const r of rules) {
+      expect(r).toMatch(/^var\(--dur-(hop|base)\) .* 1( forwards| both)?$/);
+      expect(r).not.toMatch(/infinite|\d(ms|s)\b/); // tokens only, so reduced motion takes them all to 0
+    }
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*:root \{[^}]*--dur-hop: 0ms;/);
+  });
+
+  it("the map credits the icons, and the credits page names the makers and the licence", () => {
+    const map = readFileSync(join(process.cwd(), "src/frontend/app/map.jsx"), "utf8");
+    expect(map).toContain("'/legal/credits.html'");
+    expect(map).toContain("customAttribution: MAP_CREDITS");
+    const page = readFileSync(join(process.cwd(), "src/frontend/legal/credits.html"), "utf8");
+    for (const href of ["https://www.ranks.com/", "https://github.com/EmojiTwo/emojitwo", "https://creativecommons.org/licenses/by/4.0/"]) expect(page).toContain(`href="${href}"`);
+    expect(page).not.toMatch(/<script|<style|\sstyle=|\son[a-z]+=/i);
   });
 });
 

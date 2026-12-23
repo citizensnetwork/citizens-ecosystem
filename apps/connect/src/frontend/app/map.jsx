@@ -123,6 +123,13 @@
     alt: 'MapTiler logo',
     plate: 'display:inline-block;line-height:0;padding:3px 6px;border-radius:999px;background:rgba(23,19,16,0.62);',
   };
+  // The rest of the credit line, after the tiles' own © MapTiler / © OpenStreetMap: MapLibre's link (its default, which a list
+  // of our own replaces) and the event icons' (CC BY 4.0 asks for it wherever they show). legal/credits.html has the full
+  // credit: the line stays short enough to sit beside the zoom hint on a 360 px phone.
+  const MAP_CREDITS = [
+    '<a href="https://maplibre.org/" target="_blank">MapLibre</a>',
+    '<a href="' + (window.CC_ROUTES ? window.CC_ROUTES.appUrl : (u) => u)('/legal/credits.html') + '" target="_blank">Icons: EmojiTwo</a>',
+  ];
   function MapTilerLogo() {
     return React.createElement('a', {
       href: MAPTILER_LOGO.href, target: '_blank', rel: 'noopener noreferrer', 'data-cc-maptiler-logo': '',
@@ -523,7 +530,7 @@
             style,
             center: SOUTH_AFRICA,
             zoom: COUNTRY_ZOOM,
-            attributionControl: { compact: true },
+            attributionControl: { compact: true, customAttribution: MAP_CREDITS },
             ...(tilt ? { pitch: tilt, minPitch: tilt, maxPitch: tilt, touchPitch: false, pitchWithRotate: false } : {}),
           });
         } catch (err) {
