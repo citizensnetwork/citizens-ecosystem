@@ -117,7 +117,7 @@
         },
           Avatar ? h(Avatar, { src: p.photo, name: p.name, size: 28, rounded: 'full' }) : null,
           h('span', { className: 'text-xs font-semibold text-foreground' }, p.name),
-          p.handle ? h('span', { className: 'text-[10px] text-muted-foreground' }, '@' + p.handle) : null);
+          p.handle ? h('span', { className: 'text-xs text-muted-foreground' }, '@' + p.handle) : null);
       })),
       (hasMore || expanded) ? h('div', { className: 'mt-2 flex gap-2' },
         hasMore ? h('button', {

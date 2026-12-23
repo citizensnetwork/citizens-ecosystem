@@ -11,7 +11,7 @@
   const h = React.createElement;
   const F = React.Fragment;
   const { useState } = React;
-  const { cx, Field, Input, Textarea, Button, Toggle, Segmented, MediaPicker, Stepper, Overlay } = window.UI;
+  const { cx, Field, Input, Textarea, Button, Toggle, Segmented, MediaPicker, Stepper, Overlay, CategoryGrid, CloseButton } = window.UI;
   const Icon = window.Icon;
 
   // ONE platform table (window.DATA.SOCIAL_PLATFORMS) — this used to be a
@@ -20,26 +20,14 @@
   // organisation did. Places, meanwhile, had nowhere to store any of them
   // until migration 172; the form collected them and the insert dropped them.
 
-  function CatGrid({ list, value, onChange }) {
-    return h('div', { className: 'grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-56 overflow-y-auto pr-1 -mr-1' },
-      list.map((c) => {
-        const sel = value === c.id;
-        return h('button', { key: c.id, type: 'button', onClick: () => onChange(c.id),
-          className: cx('flex items-center gap-2 px-2.5 py-2 rounded-xl border-2 transition-all text-left', sel ? 'border-transparent text-white shadow' : 'border-border bg-white/60 hover:bg-white'),
-          style: sel ? { background: c.hex } : undefined },
-          h('span', { className: 'w-6 h-6 rounded-md flex items-center justify-center shrink-0', style: sel ? { background: 'rgba(255,255,255,0.25)' } : { background: c.hex + '1c', color: c.hex } }, h(Icon, { name: c.icon, size: 12 })),
-          h('span', { className: cx('text-[11px] font-semibold truncate', sel ? 'text-white' : 'text-foreground') }, c.name));
-      }));
-  }
-
   function SocialRow({ socials, onChange }) {
     return h('div', { className: 'space-y-2' },
-      window.DATA.SOCIAL_PLATFORMS.map((s) => h('div', { key: s.key, className: 'flex items-center gap-2 px-3 py-2 bg-white/70 border border-border rounded-xl' },
-        h('span', { className: 'w-6 h-6 rounded-md bg-accent flex items-center justify-center shrink-0' }, h(Icon, { name: s.icon, size: 12, className: 'text-gold-dark' })),
+      window.DATA.SOCIAL_PLATFORMS.map((s) => h('div', { key: s.key, className: 'flex items-center gap-2 min-h-[44px] px-3 py-1 bg-card border border-border rounded-xl focus-within:border-gold-dark' },
+        h('span', { className: 'w-7 h-7 rounded-full bg-accent flex items-center justify-center shrink-0' }, h(Icon, { name: s.icon, size: 12, className: 'text-gold-dark' })),
         h('input', {
           value: socials[s.key] || '', onChange: (e) => onChange(s.key, e.target.value),
           placeholder: s.placeholder || s.label, 'aria-label': s.label,
-          className: 'flex-1 text-sm bg-transparent outline-none',
+          className: 'flex-1 min-w-0 text-base text-foreground placeholder:text-muted-foreground bg-transparent outline-none',
         }))));
   }
 
@@ -142,7 +130,7 @@
       starterPick,
       lockedStarter ? h('p', { 'data-mv2': 'lets-locked' }, lockedStarter.label) : null,
       h(Field, { label: isEvent ? 'Event title' : 'Place name', required: true }, h(Input, { value: isEvent ? f.title : f.name, onChange: (e) => up(isEvent ? 'title' : 'name', e.target.value), placeholder: isEvent ? 'e.g. Sunday Glory Service' : 'e.g. Grace City Café' })),
-      h(Field, { label: 'Category', required: true, hint: lockedStarter ? letsCopy.locked : 'Sets your colour & icon on the map.' }, h(CatGrid, { list: isEvent ? window.DATA.EVENT_CATEGORIES : window.DATA.PLACE_CATEGORIES, value: f.category, onChange: (v) => { if (lockedStarter) return; if (isEvent) pickCategory(v); else up('category', v); } })),
+      h(Field, { label: 'Category', required: true, hint: lockedStarter ? letsCopy.locked : 'Sets your colour & icon on the map.' }, h(CategoryGrid, { list: isEvent ? window.DATA.EVENT_CATEGORIES : window.DATA.PLACE_CATEGORIES, value: f.category, onChange: (v) => { if (lockedStarter) return; if (isEvent) pickCategory(v); else up('category', v); } })),
       h(Field, { label: 'Description' }, h(Textarea, { value: f.description, rows: 3, onChange: (e) => up('description', e.target.value), placeholder: 'Tell citizens what to expect…' })),
       isEvent && h(Field, { label: 'What is it for?', hint: 'One short line. Up to ' + window.EventExtras.PURPOSE_MAX + ' characters.' },
         h(Input, { 'aria-label': 'What is it for?', value: f.purpose, maxLength: window.EventExtras.PURPOSE_MAX, onChange: (e) => up('purpose', e.target.value), placeholder: 'e.g. To pray for our city together' })),
@@ -154,8 +142,8 @@
         h(Textarea, { 'aria-label': 'What to bring or prepare', value: f.bring, rows: 3, onChange: (e) => up('bring', e.target.value), placeholder: 'e.g. A Bible\nWater to share' })));
 
     const When = h(F, null,
-      isEvent && h('div', { className: 'grid grid-cols-3 gap-2' },
-        h(Field, { label: 'Date', required: true }, h('input', { type: 'date', value: f.date, onChange: (e) => up('date', e.target.value), className: window.UI.inputCls })),
+      isEvent && h('div', { className: 'grid grid-cols-2 sm:grid-cols-3 gap-3' },
+        h(Field, { label: 'Date', required: true, className: 'col-span-2 sm:col-span-1' }, h('input', { type: 'date', value: f.date, onChange: (e) => up('date', e.target.value), className: window.UI.inputCls })),
         h(Field, { label: 'Start' }, h('input', { type: 'time', value: f.time, onChange: (e) => up('time', e.target.value), className: window.UI.inputCls })),
         h(Field, { label: 'End' }, h('input', { type: 'time', value: f.endTime, onChange: (e) => up('endTime', e.target.value), className: window.UI.inputCls }))),
       h(Field, { label: isEvent ? 'Venue name' : 'Address', required: true }, h(Input, { value: isEvent ? f.location : f.address, onChange: (e) => up(isEvent ? 'location' : 'address', e.target.value), placeholder: isEvent ? 'Where is it held?' : 'Street, suburb, city' })),
@@ -171,9 +159,9 @@
           h('input', { type: 'date', value: recur, onChange: (e) => setRecur(e.target.value), className: window.UI.inputCls }),
           h(Button, { variant: 'soft', icon: 'Plus', onClick: () => { if (recur) { up('upcomingDates', [...f.upcomingDates, recur]); setRecur(''); } } }, 'Add')),
         h('div', { className: 'flex flex-wrap gap-1.5' },
-          f.upcomingDates.map((d, i) => h('span', { key: i, className: 'flex items-center gap-1 pl-2.5 pr-1.5 py-1 rounded-full bg-accent text-gold-dark text-xs font-semibold' },
+          f.upcomingDates.map((d, i) => h('span', { key: i, className: 'flex items-center gap-1 pl-3 rounded-full bg-accent text-foreground text-xs font-semibold' },
             new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
-            h('button', { onClick: () => up('upcomingDates', f.upcomingDates.filter((_, j) => j !== i)) }, h(Icon, { name: 'X', size: 11 })))))),
+            h('button', { type: 'button', 'aria-label': 'Remove this date', className: 'w-11 h-11 -my-1 flex items-center justify-center', onClick: () => up('upcomingDates', f.upcomingDates.filter((_, j) => j !== i)) }, h(Icon, { name: 'X', size: 12 })))))),
       !isEvent && h(Field, { label: 'Opening hours' }, h(Input, { value: f.openHours, onChange: (e) => up('openHours', e.target.value), placeholder: 'Mon–Fri 9AM–9PM' })));
 
     // Slice C: real uploads via MediaPicker (cover scopes — entity id does not
@@ -188,8 +176,8 @@
               h('img', { src: g, className: 'w-full h-full object-cover' }),
               h('button', { type: 'button', onClick: () => up('gallery', f.gallery.filter((_, j) => j !== i)), className: 'absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-black/55 text-white flex items-center justify-center' }, h(Icon, { name: 'X', size: 10 }))))),
           f.gallery.length < 8
-            ? h(MediaPicker, { value: '', onChange: galleryAdd, aspect: '1/1', label: 'a gallery photo', scope: galleryScope })
-            : h('p', { className: 'text-[11px] text-muted-foreground text-center py-2' }, 'Maximum 8 gallery photos.'))),
+            ? h(MediaPicker, { value: '', onChange: galleryAdd, aspect: '3/1', label: 'a gallery photo', scope: galleryScope })
+            : h('p', { className: 'text-xs text-muted-foreground text-center py-2' }, 'Maximum 8 gallery photos.'))),
       h(Field, { label: 'Social links', hint: 'A link or just the handle — either works. Shown publicly on this listing.' },
         h(SocialRow, { socials: f.socials, onChange: ups })));
 
@@ -201,7 +189,7 @@
       count_only: 'Hide names — People attending stays empty (count-only).',
     };
     const Options = h(F, null,
-      h('div', { className: 'p-3.5 rounded-xl bg-white/60 border border-border' },
+      h('div', { className: 'px-3 py-1 rounded-2xl bg-card border border-border' },
         h(Toggle, { checked: f.volunteeringEnabled, onChange: (v) => up('volunteeringEnabled', v), label: 'Enable volunteer applications', desc: 'Let citizens apply to serve at this ' + (isEvent ? 'event' : 'place') + '.' })),
       isEvent && h(Field, {
         label: 'People attending visibility',
@@ -221,7 +209,7 @@
       isEvent && window.CCServices ? h(window.CCServices.HelpForEvent, { near: typeof f.lat === 'number' && typeof f.lng === 'number' ? { lat: f.lat, lng: f.lng } : null }) : null,
       isEvent && h(Field, { label: 'Schedule a launch broadcast', hint: 'Optional — sends a speech bubble to the map & notifies followers the moment you publish.' },
         h(Textarea, { value: f.launchBroadcast, rows: 2, onChange: (e) => up('launchBroadcast', e.target.value), placeholder: '🎉 We just launched — come join us!' })),
-      h('div', { className: 'flex items-start gap-2 p-3 rounded-xl bg-accent/60 text-gold-dark' },
+      h('div', { className: 'flex items-start gap-2 p-3 rounded-2xl bg-accent text-foreground' },
         h(Icon, { name: 'Sparkles', size: 15, className: 'shrink-0 mt-0.5' }),
         h('p', { className: 'text-xs leading-relaxed' }, 'Publishing as ' + activeContributor.name + '. Your ' + (isEvent ? 'event' : 'place') + ' will appear instantly on the Discover map.')));
 
@@ -241,11 +229,11 @@
         h('div', { className: 'flex flex-col max-h-[88vh]' },
           h('div', { className: 'px-5 pt-4 pb-3 border-b border-border shrink-0' },
             h('div', { className: 'flex items-center justify-between mb-3' },
-              h('div', { className: 'flex items-center gap-2' }, h('span', { className: 'w-8 h-8 rounded-xl gold-gradient flex items-center justify-center' }, h(Icon, { name: isEvent ? 'CalendarPlus' : 'MapPinPlus', size: 15, className: 'text-white' })), h('h3', { className: 'text-foreground text-lg' }, title)),
-              h('button', { onClick: closeCreate, className: 'w-8 h-8 rounded-lg hover:bg-accent/60 flex items-center justify-center text-muted-foreground' }, h(Icon, { name: 'X', size: 16 }))),
+              h('h3', { className: 'text-foreground text-lg font-semibold' }, title),
+              h(CloseButton, { onClick: closeCreate })),
             h(Stepper, { steps: sections, current: step })),
           h('div', { className: 'flex-1 overflow-y-auto px-5 py-4' },
-            h('h4', { className: 'text-base text-foreground mb-4' }, cur.title),
+            h('h4', { className: 'text-base text-foreground mb-4 font-semibold' }, cur.title),
             h('div', { className: 'space-y-4' }, cur.node)),
           h('div', { className: 'shrink-0 border-t border-border px-5 py-3 flex gap-3' },
             step > 0 && h(Button, { variant: 'outline', className: 'flex-1', onClick: () => setStep(step - 1) }, 'Back'),
@@ -255,14 +243,14 @@
     // MODAL / SIDE layout (single scroll, sectioned)
     return h(Overlay, { variant, onClose: closeCreate, maxWidth: 600 },
       h('div', { className: cx('flex flex-col', variant === 'side' ? 'h-full' : 'max-h-[88vh]') },
-        h('div', { className: 'px-5 pt-4 pb-3 border-b border-border shrink-0 flex items-center justify-between' },
-          h('div', { className: 'flex items-center gap-2' }, h('span', { className: 'w-8 h-8 rounded-xl gold-gradient flex items-center justify-center' }, h(Icon, { name: isEvent ? 'CalendarPlus' : 'MapPinPlus', size: 15, className: 'text-white' })), h('h3', { className: 'text-foreground text-lg' }, title)),
-          h('button', { onClick: closeCreate, className: 'w-8 h-8 rounded-lg hover:bg-accent/60 flex items-center justify-center text-muted-foreground' }, h(Icon, { name: 'X', size: 16 }))),
-        h('div', { className: 'flex-1 overflow-y-auto px-5 py-4 space-y-6' },
+        h('div', { className: 'pl-4 pr-3 pt-3 pb-2 shrink-0 flex items-center justify-between gap-2' },
+          h('h3', { className: 'text-foreground text-lg font-semibold' }, title),
+          h(CloseButton, { onClick: closeCreate })),
+        h('div', { className: 'flex-1 overflow-y-auto px-4 pt-1 pb-6 space-y-8' },
           sections.map((s, i) => h('div', { key: i },
-            h('p', { className: 'text-[10px] font-bold uppercase tracking-widest text-gold-dark/70 mb-3 flex items-center gap-2' }, h('span', { className: 'w-5 h-5 rounded-full bg-accent flex items-center justify-center text-[10px]' }, i + 1), s.title),
+            h('h4', { className: 'text-lg text-foreground mb-3 font-semibold' }, s.title),
             h('div', { className: 'space-y-4' }, s.node)))),
-        h('div', { className: 'shrink-0 border-t border-border px-5 py-3 flex gap-3' },
+        h('div', { className: 'shrink-0 border-t border-border px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+12px)] flex gap-3' },
           h(Button, { variant: 'outline', onClick: closeCreate }, 'Cancel'),
           h(Button, { variant: 'gold', className: 'flex-1', disabled: !canSubmit || publishing, icon: isEditing ? 'Check' : 'Rocket', onClick: submit }, publishing ? (isEditing ? 'Saving…' : 'Publishing…') : (isEditing ? 'Save changes' : 'Publish to map')))));
   }

@@ -91,15 +91,15 @@
       if (!app || !app.realUser) { if (app && app.showSignIn) app.showSignIn(); else toast(app, STR.signInToMessage); return; }
       if (app.startConversationWith) app.startConversationWith(s.name, s.photo, false, s.providerId);
     };
-    return h('li', { className: 'flex items-start gap-3 p-3 rounded-2xl bg-white/70 border border-border', 'data-svc': 'provider' },
+    return h('li', { className: 'flex items-start gap-3 p-3 rounded-2xl bg-card border border-border', 'data-svc': 'provider' },
       window.UI && window.UI.Avatar ? h(window.UI.Avatar, { src: s.photo, name: s.name, size: 40 }) : null,
       h('div', { className: 'flex-1 min-w-0' },
         h('p', { className: 'text-sm font-bold text-foreground leading-tight' }, s.name || (n ? n.name : '')),
         h('p', { className: 'text-sm text-foreground/80 mt-0.5' }, s.headline),
         s.details ? h('p', { className: 'text-xs text-muted-foreground mt-1 whitespace-pre-line' }, s.details) : null,
-        h('p', { className: 'text-[11px] text-muted-foreground mt-1' }, [n ? n.name : '', where].filter(Boolean).join(' \u00b7 '))),
-      me ? h('span', { className: 'text-[11px] text-muted-foreground shrink-0' }, STR.ownService)
-        : h('button', { type: 'button', className: 'shrink-0 px-3 py-1.5 rounded-full bg-foreground text-background text-xs font-semibold', onClick: message, 'aria-label': STR.message + ' ' + (s.name || '') }, STR.message));
+        h('p', { className: 'text-xs text-muted-foreground mt-1' }, [n ? n.name : '', where].filter(Boolean).join(' \u00b7 '))),
+      me ? h('span', { className: 'text-xs text-muted-foreground shrink-0' }, STR.ownService)
+        : h(window.UI.Button, { type: 'button', size: 'sm', className: 'shrink-0', onClick: message, 'aria-label': STR.message + ' ' + (s.name || '') }, STR.message));
   }
 
   /**
@@ -128,7 +128,7 @@
     const backTo = () => { if (nicheIds.length) setNicheIds([]); else setCat(''); };
     const tile = (key, icon, label, onClick) => h('button', {
       key, type: 'button', onClick, 'data-svc': 'tile',
-      className: 'flex items-center gap-2.5 px-3 py-3 rounded-2xl bg-white/70 border border-border text-left hover:bg-white',
+      className: 'flex items-center gap-2.5 px-3 py-3 rounded-2xl bg-card border border-border text-left hover:bg-muted',
     }, h('span', { className: 'w-8 h-8 rounded-xl flex items-center justify-center shrink-0 bg-accent text-gold-dark' }, h(Icon, { name: icon || 'Sparkles', size: 16 })),
     h('span', { className: 'text-sm font-semibold text-foreground' }, label));
 
@@ -158,7 +158,7 @@
         h('div', { className: 'px-5 pt-4 pb-3 border-b border-border shrink-0 flex items-center gap-2' },
           category ? h('button', { type: 'button', onClick: backTo, 'aria-label': STR.back, className: 'w-8 h-8 rounded-lg hover:bg-accent/60 flex items-center justify-center text-muted-foreground' }, h(Icon, { name: 'ChevronLeft', size: 18 })) : null,
           h('div', { className: 'flex-1 min-w-0' },
-            h('h3', { className: 'text-foreground text-lg leading-tight' }, heading),
+            h('h3', { className: 'text-foreground text-lg leading-tight font-semibold' }, heading),
             !category ? h('p', { className: 'text-xs text-muted-foreground mt-0.5' }, STR.findLead) : null),
           h('button', { type: 'button', onClick: onClose, 'aria-label': STR.close, className: 'w-8 h-8 rounded-lg hover:bg-accent/60 flex items-center justify-center text-muted-foreground' }, h(Icon, { name: 'X', size: 16 }))),
         h('div', { className: 'flex-1 overflow-y-auto px-5 py-4' }, body)));
@@ -167,13 +167,13 @@
   /** A card that opens the finder: one heading, one line, one button. */
   function OpenCard({ title, lead, label, near, start, cc }) {
     const [open, setOpen] = useState(false);
-    return h('section', { className: 'p-4 rounded-2xl bg-white/70 border border-border space-y-2', 'data-svc': cc },
+    return h('section', { className: 'p-4 rounded-2xl bg-card border border-border space-y-2', 'data-svc': cc },
       h('div', { className: 'flex items-start gap-2.5' },
         h('span', { className: 'w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-accent text-gold-dark' }, h(Icon, { name: 'CalendarHeart', size: 17 })),
         h('div', null,
           h('h3', { className: 'text-sm font-bold text-foreground leading-tight' }, title),
           h('p', { className: 'text-xs text-muted-foreground mt-0.5 leading-relaxed' }, lead))),
-      h('button', { type: 'button', className: 'px-4 py-2 rounded-full bg-foreground text-background text-sm font-semibold', onClick: () => setOpen(true) }, label),
+      h(window.UI.Button, { type: 'button', variant: 'outline', onClick: () => setOpen(true) }, label),
       open ? h(Finder, { onClose: () => setOpen(false), near, start }) : null);
   }
 
@@ -202,7 +202,7 @@
     const [f, setF] = useState(() => Object.assign(blank(), initial || {}));
     const up = (k, v) => setF((s) => Object.assign({}, s, { [k]: v }, k === 'categoryId' ? { nicheId: '' } : null));
     const category = Lib.category(f.categoryId);
-    const sel = 'w-full px-3.5 py-2.5 bg-white/70 border border-border rounded-xl text-sm text-foreground';
+    const sel = 'w-full px-3.5 py-2.5 bg-card border border-border rounded-xl text-sm text-foreground';
     const label = (text, child) => h('label', { className: 'block space-y-1.5' }, h('span', { className: 'text-xs font-bold text-foreground' }, text), child);
     // Province, then its cities and towns, then each town's suburbs, as one grouped list
     const areaGroups = areas.filter((a) => a.level === 'province').map((p) => {
@@ -235,8 +235,8 @@
       areas.length ? label(STR.area, h('select', { className: sel, value: f.areaId, onChange: (e) => up('areaId', e.target.value), 'aria-label': STR.area },
         [h('option', { key: '', value: '' }, STR.areaNone)].concat(areaGroups))) : null,
       h('div', { className: 'flex gap-2' },
-        h('button', { type: 'submit', disabled: busy || !Lib.formReady(f), className: 'flex-1 px-4 py-2.5 rounded-xl bg-foreground text-background text-sm font-semibold disabled:opacity-50' }, busy ? STR.saving : STR.save),
-        h('button', { type: 'button', onClick: onCancel, className: 'px-4 py-2.5 rounded-xl border border-border text-sm font-semibold' }, STR.cancel)));
+        h(window.UI.Button, { type: 'submit', disabled: busy || !Lib.formReady(f), className: 'flex-1' }, busy ? STR.saving : STR.save),
+        h(window.UI.Button, { type: 'button', variant: 'outline', onClick: onCancel }, STR.cancel)));
   }
 
   function MyServices({ app }) {
@@ -310,12 +310,12 @@
           h('p', { className: 'text-xs text-muted-foreground mt-0.5 leading-relaxed' }, STR.offerHint)),
         state === 'ready' || state === 'preview' || state === 'guest' ? h('button', {
           type: 'button', role: 'switch', 'aria-checked': on ? 'true' : 'false', 'aria-label': STR.offer, disabled: busy, onClick: flip,
-          className: 'shrink-0 w-11 h-6 rounded-full relative transition-colors ' + (on ? 'bg-foreground' : 'bg-border'),
-        }, h('span', { className: 'absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ' + (on ? 'left-[22px]' : 'left-0.5') })) : null),
+          'data-mv2': 'portal-toggle', 'data-bare': '',
+        }, h('i', { 'aria-hidden': 'true' })) : null),
       state === 'guest' ? h('p', { className: 'text-xs text-muted-foreground' }, STR.signIn) : null,
       state === 'preview' ? h('p', { className: 'text-xs text-muted-foreground', 'data-svc': 'preview' }, STR.preview) : null,
       state === 'error' ? h('p', { className: 'text-xs text-muted-foreground' }, STR.loadError) : null,
-      usable && on ? h('p', { className: 'text-[11px] text-muted-foreground' }, STR.stayCitizen) : null,
+      usable && on ? h('p', { className: 'text-xs text-muted-foreground' }, STR.stayCitizen) : null,
       state === 'ready' && list.length ? h('ul', { className: 'space-y-2', role: 'list' }, list.map((s) => {
         const n = Lib.niche(s.nicheId);
         if (editing && editing !== 'new' && editing.id === s.id) {
@@ -324,18 +324,18 @@
             areas, busy, onSave: saveOne, onCancel: () => setEditing(null),
           }));
         }
-        return h('li', { key: s.id, className: 'p-3 rounded-xl bg-white/70 border border-border', 'data-svc': 'mine' },
+        return h('li', { key: s.id, className: 'p-3 rounded-xl bg-card border border-border', 'data-svc': 'mine' },
           h('div', { className: 'flex items-start gap-2' },
             h('div', { className: 'flex-1 min-w-0' },
               h('p', { className: 'text-sm font-semibold text-foreground' }, s.headline),
-              h('p', { className: 'text-[11px] text-muted-foreground mt-0.5' }, [n ? n.name : '', s.areaName, statusWord(s)].filter(Boolean).join(' \u00b7 '))),
-            h('button', { type: 'button', className: 'text-xs font-semibold text-foreground/70', onClick: () => setEditing(s) }, STR.edit),
-            h('button', { type: 'button', className: 'text-xs font-semibold text-foreground/70', onClick: () => removeOne(s) }, STR.remove)));
+              h('p', { className: 'text-xs text-muted-foreground mt-0.5' }, [n ? n.name : '', s.areaName, statusWord(s)].filter(Boolean).join(' \u00b7 '))),
+            h('button', { type: 'button', className: 'min-h-[44px] px-2 text-xs font-semibold text-gold-dark', onClick: () => setEditing(s) }, STR.edit),
+            h('button', { type: 'button', className: 'min-h-[44px] px-2 text-xs font-semibold text-gold-dark', onClick: () => removeOne(s) }, STR.remove)));
       })) : null,
       usable && on && editing === 'new' ? h(ServiceForm, { areas, busy, onSave: saveOne, onCancel: () => { setEditing(null); if (!list.length) setOpen(false); } }) : null,
       usable && on && !editing ? (list.length >= Lib.MAX_SERVICES
         ? h('p', { className: 'text-xs text-muted-foreground' }, STR.max)
-        : h('button', { type: 'button', className: 'px-4 py-2 rounded-full border border-border text-sm font-semibold', onClick: () => setEditing('new') }, '+ ' + STR.add)) : null);
+        : h(window.UI.Button, { type: 'button', variant: 'outline', onClick: () => setEditing('new') }, '+ ' + STR.add)) : null);
   }
 
   // ── Admin: Kids & care services that wait for a check ─────────────
@@ -355,17 +355,17 @@
     };
     return h('section', { className: 'px-4 sm:px-5 py-4 space-y-3', 'data-svc': 'admin-review' },
       h('div', null,
-        h('h3', { className: 'text-foreground text-base' }, STR.adminTitle),
+        h('h3', { className: 'text-foreground text-base font-semibold' }, STR.adminTitle),
         h('p', { className: 'text-xs text-muted-foreground' }, STR.adminLead)),
       list.length ? h('ul', { className: 'space-y-2', role: 'list' }, list.map((s) => {
         const n = Lib.niche(s.nicheId);
-        return h('li', { key: s.id, className: 'p-3 rounded-xl bg-white/70 border border-border' },
+        return h('li', { key: s.id, className: 'p-3 rounded-xl bg-card border border-border' },
           h('p', { className: 'text-sm font-semibold text-foreground' }, s.name + ': ' + s.headline),
-          h('p', { className: 'text-[11px] text-muted-foreground' }, [n ? n.name : '', s.areaName].filter(Boolean).join(' \u00b7 ')),
+          h('p', { className: 'text-xs text-muted-foreground' }, [n ? n.name : '', s.areaName].filter(Boolean).join(' \u00b7 ')),
           s.details ? h('p', { className: 'text-xs text-muted-foreground mt-1 whitespace-pre-line' }, s.details) : null,
           h('div', { className: 'flex gap-2 mt-2' },
-            h('button', { type: 'button', className: 'px-3 py-1.5 rounded-full bg-foreground text-background text-xs font-semibold', onClick: () => act(Lib.approve, s, STR.approved) }, STR.approve),
-            h('button', { type: 'button', className: 'px-3 py-1.5 rounded-full border border-border text-xs font-semibold', onClick: () => { if (typeof window.confirm !== 'function' || window.confirm(STR.removeAsk)) act(Lib.remove, s, STR.removed); } }, STR.remove)));
+            h(window.UI.Button, { type: 'button', size: 'sm', onClick: () => act(Lib.approve, s, STR.approved) }, STR.approve),
+            h(window.UI.Button, { type: 'button', size: 'sm', variant: 'outline', onClick: () => { if (typeof window.confirm !== 'function' || window.confirm(STR.removeAsk)) act(Lib.remove, s, STR.removed); } }, STR.remove)));
       })) : h('p', { className: 'text-xs text-muted-foreground' }, STR.nothingToCheck));
   }
 

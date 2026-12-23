@@ -78,7 +78,7 @@
           h('div', { className: 'absolute inset-0 bg-gradient-to-t from-black/50 to-transparent' }),
           h(BackBar, { onBack: () => go('home'), floating: true })),
         h('div', { className: 'px-4 max-w-2xl mx-auto -mt-12 relative space-y-4 pb-10' },
-          h(Avatar, { src: photo, name, size: 84, rounded: 'xl', ring: '#F7F4EE' }),
+          h(Avatar, { src: photo, name, size: 84, rounded: 'xl', ring: 'var(--surface-0)' }),
           h('div', null,
             h('h1', { className: 'text-xl text-foreground font-display' }, name),
             h('span', { className: 'text-xs font-semibold text-muted-foreground' }, window.WORLD.t('screen.role.user')),

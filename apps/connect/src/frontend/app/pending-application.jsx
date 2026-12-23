@@ -73,23 +73,23 @@
   }
 
   function ReviewBanner({ submittedAt, onMap }) {
-    return h('div', { className: 'rounded-2xl bg-gradient-to-br from-[#FEF3C7] to-[#FDE68A]/50 border border-[#D97706]/20 p-4 flex items-start gap-3', 'data-testid': 'pending-banner' },
-      h('div', { className: 'w-10 h-10 rounded-2xl bg-[#D97706] flex items-center justify-center shrink-0' }, h(Icon, { name: 'Clock', size: 18, className: 'text-white' })),
+    return h('div', { className: 'rounded-2xl bg-warn/10 border border-warn/30 p-4 flex items-start gap-3', 'data-testid': 'pending-banner' },
+      h('div', { className: 'w-10 h-10 rounded-2xl bg-warn flex items-center justify-center shrink-0' }, h(Icon, { name: 'Clock', size: 18, className: 'text-background' })),
       h('div', { className: 'min-w-0' },
-        h('h1', { className: 'text-[#92400E] text-base leading-tight mb-1' }, 'Your application is being reviewed'),
-        h('p', { className: 'text-xs text-[#92400E]/90 leading-relaxed' }, reviewBanner(onMap)),
-        h('p', { className: 'text-[11px] text-[#92400E]/70 mt-1.5 leading-relaxed' },
+        h('h1', { className: 'text-warn text-base leading-tight mb-1 font-semibold' }, 'Your application is being reviewed'),
+        h('p', { className: 'text-xs text-warn leading-relaxed' }, reviewBanner(onMap)),
+        h('p', { className: 'text-xs text-warn mt-1.5 leading-relaxed' },
           'Nothing here is public until an admin approves it. You will get a notification and an email once it is decided.' + (submittedAt ? ' Submitted ' + fmtDate(submittedAt) + '.' : ''))));
   }
 
   function RejectedPanel({ reason, onApplyAgain, onLeave }) {
-    return h('div', { className: 'rounded-2xl bg-[#FEE2E2]/60 border border-[#DC2626]/20 p-4 space-y-3', 'data-testid': 'rejected-panel' },
+    return h('div', { className: 'rounded-2xl bg-destructive/10 border border-destructive/30 p-4 space-y-3', 'data-testid': 'rejected-panel' },
       h('div', { className: 'flex items-start gap-3' },
-        h('div', { className: 'w-10 h-10 rounded-2xl bg-[#DC2626] flex items-center justify-center shrink-0' }, h(Icon, { name: 'XCircle', size: 18, className: 'text-white' })),
+        h('div', { className: 'w-10 h-10 rounded-2xl bg-destructive flex items-center justify-center shrink-0' }, h(Icon, { name: 'XCircle', size: 18, className: 'text-background' })),
         h('div', { className: 'min-w-0' },
-          h('h1', { className: 'text-[#991B1B] text-base leading-tight mb-1' }, "Your application wasn't approved this time"),
-          reason && h('p', { className: 'text-xs text-[#991B1B]/90 leading-relaxed' }, reason),
-          h('p', { className: 'text-[11px] text-[#991B1B]/70 mt-1.5 leading-relaxed' }, 'This is not a closed door. Make those changes and apply again whenever you are ready.'))),
+          h('h1', { className: 'text-destructive text-base leading-tight mb-1 font-semibold' }, "Your application wasn't approved this time"),
+          reason && h('p', { className: 'text-xs text-destructive leading-relaxed' }, reason),
+          h('p', { className: 'text-xs text-destructive mt-1.5 leading-relaxed' }, 'This is not a closed door. Make those changes and apply again whenever you are ready.'))),
       h('div', { className: 'flex gap-2' },
         h(Button, { variant: 'gold', className: 'flex-1', icon: 'Crown', onClick: onApplyAgain }, 'Apply again'),
         h(Button, { variant: 'outline', className: 'flex-1', onClick: onLeave }, 'Back to the map')));
@@ -200,7 +200,7 @@
 
           !decided && !loading && !loadError && h('div', { className: 'bg-card rounded-2xl border border-border p-4 space-y-4 fade-in' },
             h('div', null,
-              h('h2', { className: 'text-lg text-foreground' }, 'Finish your profile'),
+              h('h2', { className: 'text-lg text-foreground font-semibold' }, 'Finish your profile'),
               h('p', { className: 'text-xs text-muted-foreground mt-0.5' }, 'This is what citizens will see once you are approved. Only you and our admins can see it until then.')),
             h(Field, { label: 'Cover photo' }, h(MediaPicker, { value: f.cover, onChange: (v) => up('cover', v), aspect: '16/6', label: 'cover', scope: 'event-cover' })),
             window.ApplyParts && window.ApplyParts.KindSelect && h(Field, { label: 'Type' }, h(window.ApplyParts.KindSelect, { value: f.kind, onChange: (v) => up('kind', v) })),
@@ -226,7 +226,7 @@
             SocialInputs && h(Field, { label: 'Social media', hint: 'A link or just the handle. Either works.' }, h(SocialInputs, { socials: f.socials, onChange: ups })),
             h(Button, { variant: 'gold', icon: 'Check', disabled: !canSave, onClick: save, className: 'w-full' }, saving ? 'Saving…' : 'Save changes')),
 
-          !decided && h('p', { className: 'text-[11px] text-muted-foreground text-center leading-relaxed px-4' },
+          !decided && h('p', { className: 'text-xs text-muted-foreground text-center leading-relaxed px-4' },
             'Events, places and news open up as soon as you are approved. Meanwhile you can still browse the map and follow other ' + W.term('partner', 'many') + '.'))));
   }
 

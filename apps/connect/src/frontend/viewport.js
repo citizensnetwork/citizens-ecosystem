@@ -8,3 +8,11 @@
     if (native) document.querySelector('meta[name="viewport"]').setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover');
   } catch (e) { /* stay zoomable */ }
 })();
+// The look chosen in Settings (map-v2-lib.jsx owns it: citizens-theme), set here too so the boot screen already wears
+// it. With no choice stored nothing is set, and the phone's own light or dark setting decides (base.css).
+(function () {
+  try {
+    var t = localStorage.getItem('citizens-theme');
+    if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
+  } catch (e) { /* private mode: the phone's setting */ }
+})();

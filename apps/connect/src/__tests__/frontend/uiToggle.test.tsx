@@ -10,6 +10,13 @@ import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+// The switch's look is the portal's own (map-v2.css), one rule for every screen (founder, 2026-12-23).
+const css = readFileSync(join(process.cwd(), "src/frontend/assets/map-v2.css"), "utf8");
+const rule = (selector: string) => {
+  const at = css.indexOf(`\n${selector} {`);
+  return at < 0 ? "" : css.slice(at, css.indexOf("}", at));
+};
+
 type ToggleProps = { checked: boolean; onChange: (v: boolean) => void; label?: string; desc?: string; disabled?: boolean };
 let Toggle: React.ComponentType<ToggleProps>;
 
@@ -78,7 +85,7 @@ describe("UI.Toggle is a switch", () => {
     render(<Toggle checked disabled onChange={onChange} label="Locked" />);
     const sw = screen.getByRole("switch");
     expect(sw.getAttribute("aria-disabled")).toBe("true");
-    expect(sw.className).toContain("opacity-60");
+    expect(rule("[data-mv2='portal-toggle'][aria-disabled='true']")).toContain("opacity: var(--disabled-opacity)");
     sw.focus();
     expect(document.activeElement).toBe(sw);
     fireEvent.click(sw);
@@ -89,16 +96,14 @@ describe("UI.Toggle is a switch", () => {
     render(<Toggle checked={false} onChange={() => {}} label="Free" />);
     const sw = screen.getByRole("switch");
     expect(sw.hasAttribute("aria-disabled")).toBe(false);
-    expect(sw.className).toContain("min-h-[44px]");
-    expect(sw.className).toContain("focus-visible:outline-gold-dark");
-    expect(sw.className).not.toContain("opacity-60");
+    expect(sw.getAttribute("data-mv2")).toBe("portal-toggle");
+    expect(rule("[data-mv2='portal-toggle']")).toContain("min-height: var(--hit)");
+    expect(css).toMatch(/\[data-mv2='portal-toggle'\]:focus-visible,[\s\S]{0,900}outline: var\(--focus-w\) solid var\(--focus-ring\)/);
   });
 
   it("on and off differ by the knob, not only the colour", () => {
-    const { container, rerender } = render(<Toggle checked={false} onChange={() => {}} label="Knob" />);
-    const knob = () => container.querySelector("button > span > span") as HTMLElement;
-    expect(knob().style.transform).toBe("none");
-    rerender(<Toggle checked onChange={() => {}} label="Knob" />);
-    expect(knob().style.transform).toBe("translateX(20px)");
+    const { container } = render(<Toggle checked onChange={() => {}} label="Knob" />);
+    expect(container.querySelector("button > i[aria-hidden='true']")).not.toBeNull();
+    expect(rule("[data-mv2='portal-toggle'][aria-checked='true'] > i::after")).toMatch(/transform: translateX\(/);
   });
 });

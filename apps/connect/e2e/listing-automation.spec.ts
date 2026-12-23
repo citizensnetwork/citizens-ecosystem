@@ -311,7 +311,7 @@ test.describe("Suggestions tab", () => {
     await expect(page).toHaveURL(/\/dashboard\/suggestions$/);
 
     // (the stat cards above also say "Events", so look at the group headings)
-    await expect(page.locator("p.uppercase").filter({ hasText: /^Events$/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Events", exact: true })).toBeVisible();
     await expect(page.getByText("News posts", { exact: true })).toBeVisible();
     await expect(page.getByText("Profile updates", { exact: true })).toBeVisible();
     await expect(card(page, "event").getByText("Sunday Celebration")).toBeVisible();

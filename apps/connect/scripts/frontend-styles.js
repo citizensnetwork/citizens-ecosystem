@@ -41,12 +41,12 @@ const FONT_DIR = 'vendor/fonts';
  */
 const BOOT_CSS = `
 .cc-boot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;
-  background:radial-gradient(120% 70% at 50% 0%,#FBF8F1 0%,#F3ECDB 55%,#ECE1C4 100%)}
+  background:var(--boot-wash)}
 .cc-boot img{display:block;width:72px;height:39px}
-.cc-boot-ring{width:24px;height:24px;box-sizing:border-box;border-radius:50%;border:2.5px solid rgba(242,189,34,.25);
-  border-top-color:#F2BD22;animation:cc-boot-spin 1s linear infinite}
+.cc-boot-ring{width:24px;height:24px;box-sizing:border-box;border-radius:50%;border:2.5px solid var(--boot-ring);
+  border-top-color:var(--gold);animation:cc-boot-spin 1s linear infinite}
 .cc-boot-words{position:absolute;left:0;right:0;bottom:max(10dvh,24px);margin:0;text-align:center;
-  font:600 13px/1.4 Manrope,ui-sans-serif,system-ui,sans-serif;letter-spacing:.02em;color:#836100}
+  font:600 13px/1.4 Manrope,ui-sans-serif,system-ui,sans-serif;letter-spacing:.02em;color:var(--boot-ink)}
 @keyframes cc-boot-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.cc-boot-ring{animation-duration:3s}}
 `;

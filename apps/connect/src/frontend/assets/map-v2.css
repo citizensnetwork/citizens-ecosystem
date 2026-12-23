@@ -24,8 +24,6 @@
   --surface-1: #ffffff;          /* the sheet */
   --surface-2: #f5f1e8;          /* raised elements, tile placeholders */
   --logo-bg: #ffffff;            /* logos are drawn for a light page: they sit on white in BOTH looks */
-  --card-bg: transparent;        /* a surface for text that is drawn dark (Convince's note and row): light in the dark look */
-  --card-ink: #0a0908;           /* ...and that dark text, in either look */
   --map-base: #f9f9f6;           /* the live base style's background, for contrast checks */
 
   /* text */
@@ -41,6 +39,10 @@
   --ok: #1e6b3c;
   --closed: #a32d22;
   --error: #a32d22;
+  --warn: #8a4b00;               /* waiting, needs a look */
+  --info: #1f56b0;               /* a place, a message, a neutral fact */
+  --plum: #6f3f8f;               /* a team, the Connect team's own tools */
+  --cat-ink: 72%;                /* a category's own colour as text: this much of it, the rest --text-1 */
 
   /* pins: white border plus a dark hairline and the shadow, so a pin separates from a light map */
   --pin-border: #ffffff;
@@ -347,7 +349,6 @@
   --surface-0: #0a0908;
   --surface-1: #1a1714;
   --surface-2: #26221d;
-  --card-bg: #ffffff;
   --map-bg: #292929;              /* what the map shows before its tiles arrive (the old map's was warm beige) */
   --map-base: #292929;           /* dataviz-dark background hsl(0,0%,16%) */
 
@@ -361,6 +362,10 @@
   --ok: #62d68f;
   --closed: #ff8f80;
   --error: #ff8f80;
+  --warn: #ffb961;
+  --info: #93b3e0;
+  --plum: #cfabe8;
+  --cat-ink: 42%;
 
   --pin-border: #ffffff;
   --pin-line: #f7f6f1;
@@ -1260,13 +1265,8 @@
 [data-mv2='socials'] {
   margin: 0 0 var(--space-3);
 }
-/* Convince's own text is drawn for a light surface, so it keeps one under it in either look */
 [data-mv2='convince'] {
   margin: 0 0 var(--space-3);
-  padding: var(--space-3);
-  border-radius: var(--radius-md);
-  background: var(--card-bg);
-  color: var(--card-ink);
 }
 
 /* each tab is a full --hit tall; the bar's underline sits below them (#210: it used to take 1 px from the tabs) */
@@ -9296,6 +9296,7 @@ button[data-lp='by'] {
 
 /* the portal's own pieces */
 [data-portal] small,
+[data-mv2='portal-toggle'] small,
 [data-mv2='portal-pull'] small,
 [data-mv2='spot-card'] small,
 [data-mv2='pop-switch'] small {
@@ -9605,6 +9606,16 @@ button[data-mv2='portal-row']:not(:disabled) {
   font-weight: var(--fw-semibold);
   cursor: pointer;
 }
+/* more choices than fit side by side: each keeps its words, and the row scrolls */
+[data-mv2='portal-choice'][data-scroll] {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+[data-mv2='portal-choice'][data-scroll] button {
+  flex: 1 0 auto;
+  padding: 0 var(--space-3);
+  white-space: nowrap;
+}
 [data-mv2='portal-choice'] button[aria-pressed='true'] {
   background: var(--accent-soft);
   color: var(--text-1);
@@ -9654,6 +9665,11 @@ button[data-mv2='portal-row']:not(:disabled) {
 }
 [data-mv2='portal-toggle'] + [data-mv2='portal-toggle'] {
   border-top: 1px solid var(--divider);
+}
+/* the switch alone, beside words of its own */
+[data-mv2='portal-toggle'][data-bare] {
+  flex: none;
+  width: auto;
 }
 [data-mv2='portal-toggle'] > span {
   flex: 1 1 auto;
@@ -9971,17 +9987,11 @@ button[data-mv2='portal-row']:not(:disabled) {
 [data-mv2='portal-pull-body'] > [data-mv2='portal-stack'] {
   gap: var(--space-5);
 }
-/* the forms from before the dark look: a light plate, so their words stay readable in both looks */
+/* a tool or a form inside a section: its parts, evenly spaced */
 [data-mv2='portal-plate'] {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  background: var(--card-bg);
-  color: var(--card-ink);
-  border-radius: var(--radius-inner);
-}
-[data-theme='dark'] [data-mv2='portal-plate'] {
-  padding: var(--space-3);
 }
 [data-mv2='portal-cover'] {
   position: relative;

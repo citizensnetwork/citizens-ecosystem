@@ -61,7 +61,7 @@
         h('p', { className: 'text-sm font-bold text-foreground' }, 'Co-hosts ', h('span', { 'data-cohosts-count': '', className: 'text-xs font-normal text-muted-foreground' }, '(' + live.length + ' of ' + C.MAX + ')')),
         h('p', { className: 'text-xs text-muted-foreground' }, W.t('screen.cohost.invite') + ' They get an invitation, and the event joins their page once they accept.')),
       rows === null && h('p', { role: 'status', className: 'text-xs text-muted-foreground' }, 'Loading…'),
-      rows && rows.error && h('p', { role: 'alert', className: 'text-xs text-red-600' }, 'We could not load the co-hosts. Close this and open it again.'),
+      rows && rows.error && h('p', { role: 'alert', className: 'text-xs text-destructive' }, 'We could not load the co-hosts. Close this and open it again.'),
       list.length > 0 && h('ul', { 'data-cohosts-list': '', role: 'list', className: 'space-y-2' },
         list.map((r) => h('li', { key: r.contributorId, 'data-cohost-row': r.contributorId, 'data-status': r.status, className: 'flex items-center gap-2' },
           h('span', { className: 'flex-1 min-w-0 text-sm text-foreground truncate' }, nameOf(r.contributorId)),
@@ -73,7 +73,7 @@
       live.length < C.MAX
         ? h('div', { className: 'space-y-2' },
             h('input', { type: 'search', 'data-cohost-search': '', value: q, onChange: (e) => setQ(e.target.value), placeholder: 'Find ' + W.term('partner', 'a') + ' by name', 'aria-label': 'Find ' + W.term('partner', 'a') + ' to invite as a co-host',
-              className: 'w-full min-h-[44px] px-3 rounded-xl border border-border bg-white/70 text-sm' }),
+              className: 'w-full min-h-[44px] px-3 rounded-xl border border-border bg-card text-sm' }),
             needle.length >= 2 && found.length === 0 && h('p', { 'data-cohost-none': '', className: 'text-xs text-muted-foreground' }, 'No ' + W.term('partner') + ' with that name.'),
             found.length > 0 && h('ul', { 'data-cohost-results': '', role: 'list', className: 'space-y-1' },
               found.map((c) => h('li', { key: c.id, className: 'flex items-center gap-2' },
@@ -116,7 +116,7 @@
     if (status === undefined) return null;
     if (status === 'invited') {
       return h('div', { 'data-cohost-invite-actions': eventId, className: 'flex gap-2 mt-2' },
-        h('button', { type: 'button', 'data-cohost-accept': '', disabled: busy, className: btn + ' flex-1 bg-gold text-white border-transparent', onClick: (e) => { e.stopPropagation(); answer(true); } }, 'Accept'),
+        h('button', { type: 'button', 'data-cohost-accept': '', disabled: busy, className: btn + ' flex-1 bg-gold text-secondary-foreground border-transparent', onClick: (e) => { e.stopPropagation(); answer(true); } }, 'Accept'),
         h('button', { type: 'button', 'data-cohost-decline': '', disabled: busy, className: btn + ' flex-1', onClick: (e) => { e.stopPropagation(); answer(false); } }, 'Decline'));
     }
     return h('p', { 'data-cohost-invite-state': status || 'closed', className: 'text-xs text-muted-foreground mt-1' },
