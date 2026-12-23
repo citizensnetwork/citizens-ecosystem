@@ -14,6 +14,7 @@ type Item = { id: string; x: number; y: number; selected?: boolean; nextEventAt?
 type Label = Item & { w: number; h: number };
 type Pins = {
   photoShown: (zoom: number, photoZoom: number, selected: boolean) => boolean;
+  isPhoto: (m: { kind?: string; profilePhoto?: string; coverPhoto?: string } | null) => boolean;
   glyphColor: (hex: string) => string;
   ariaLabelFor: (m: { title?: string; isLive?: boolean }, category: string, strings: { listing: string; live: string }) => string;
   comparePriority: (a: Item, b: Item) => number;
@@ -30,6 +31,22 @@ let MAP_ZOOM: { PHOTO: number; GATES: Record<string, number>; LABELS: number };
 beforeAll(() => {
   P = loadFrontend("map-v2-pins.jsx").MapV2Pins as Pins;
   MAP_ZOOM = loadFrontend("map.jsx").MAP_ZOOM as typeof MAP_ZOOM;
+});
+
+describe("a photo fills the disc, a logo stays whole (founder, 2026-12-23)", () => {
+  it("an event's cover photo and a person's picture fill the disc; a Contributor's logo does not", () => {
+    expect(P.isPhoto({ coverPhoto: "https://img.test/braai.jpg" })).toBe(true);
+    expect(P.isPhoto({ kind: "individual", profilePhoto: "https://img.test/me.jpg" })).toBe(true);
+    expect(P.isPhoto({ kind: "organization", profilePhoto: "https://img.test/logo.png", coverPhoto: "https://img.test/c.jpg" })).toBe(false);
+    expect(P.isPhoto({})).toBe(false);
+    expect(P.isPhoto(null)).toBe(false);
+  });
+
+  it("the stylesheet fills a photo (cover, no padding) and keeps a logo whole (contain)", () => {
+    const css = readFileSync(join(process.cwd(), "src/frontend/assets/map-v2.css"), "utf8");
+    expect(css).toMatch(/\[data-mv2='logo'\] \{[^}]*object-fit: contain;/);
+    expect(css).toMatch(/\[data-mv2='logo-wrap'\]\[data-photo\] \[data-mv2='logo'\] \{[^}]*padding: 0;[^}]*object-fit: cover;/);
+  });
 });
 
 describe("which zoom shows the logo (D8)", () => {

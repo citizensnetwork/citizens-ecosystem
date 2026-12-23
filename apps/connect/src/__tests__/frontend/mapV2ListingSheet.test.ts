@@ -57,4 +57,30 @@ describe("the expanded listing sheet (#210)", () => {
     expect(css).toMatch(/\[data-mv2='explore-card'\] \[data-mv2='card-chip'\],\s*\[data-mv2='xhead'\] \[data-mv2='card-chip'\] \{[^}]*border: 1px solid var\(--cat-c, var\(--divider\)\);/);
     expect(css).toMatch(/\[data-mv2='xbar'\] \{[^}]*grid-template-columns: var\(--hit\) 1fr var\(--hit\);[^}]*min-height: var\(--hit\);/);
   });
+
+  it("opened in the pull-up, paints splashes of its own photo (or its category's colour) under a veil (2026-12-23)", () => {
+    // only the inline sheet, behind everything, from the same cover the hero shows, never a read of the photo's pixels
+    expect(sheet).toContain("inline ? h(Splash, { src: coverSrc, group: group }) : null,");
+    expect(sheet).toMatch(/function Splash\(\{ src, group \}\) \{[\s\S]*?window\.UI\.safeUrl\(src\)[\s\S]*?'aria-hidden': 'true'/);
+    expect(sheet).not.toMatch(/getImageData|getContext\(/);
+    const splash = /\[data-mv2='sheet-splash'\] \{([^}]*)\}/.exec(css)![1];
+    expect(splash).toContain("z-index: var(--z-under);");
+    expect(splash).toContain("pointer-events: none;");
+    expect(splash).toContain("height: var(--sheet-splash-h);");
+    expect(splash).not.toMatch(/backdrop-filter/);
+    expect(css).toMatch(/\[data-mv2='sheet-splash'\]::after \{[^}]*background: color-mix\(in srgb, var\(--theme-base\) var\(--sheet-splash-veil\), transparent\);/);
+    expect(css).toMatch(/\[data-mv2='sheet-splash'\]:not\(\[data-photo\]\) \{\s*background: var\(--cat-c, var\(--accent\)\);/);
+    // the sheet isolates, so the splash's --z-under stays inside it
+    expect(css).toMatch(/\[data-mv2='sheet'\]\[data-inline\] \{\s*isolation: isolate;/);
+    // both looks set a veil
+    expect(css.match(/--sheet-splash-veil: \d+%;/g)!.length).toBe(2);
+  });
+
+  it("keeps the cover's distance and date at its top-right, clear of the host's name at its foot (2026-12-23)", () => {
+    const rail = /\[data-mv2='cover-rail'\] \{([^}]*)\}/.exec(css)![1];
+    expect(rail).toContain("top: var(--space-3);");
+    expect(rail).not.toMatch(/bottom:/);
+    const copy = /\[data-mv2='cover-copy'\] \{([^}]*)\}/.exec(css)![1];
+    expect(copy).not.toMatch(/padding-right/);
+  });
 });

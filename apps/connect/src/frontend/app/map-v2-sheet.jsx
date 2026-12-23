@@ -203,6 +203,24 @@
 
   // #210: the expanded sheet's 16:9 cover, in the card's own media box; a neutral tile with the category icon when
   // there is no picture or it fails to load (so every expanded sheet starts with the same shape).
+  /**
+   * Splashes of colour behind a listing opened in the pull-up (founder, 2026-12-23: "more colourful … image-accented
+   * splashes"). The listing's own photo, blurred and cut into a few soft splashes, under a veil of the theme's base so the
+   * words stay easy to read in light and dark. With no photo (or one that fails), the splashes take the category's colour.
+   * Purely decorative: hidden from screen readers, never takes a tap. The photo's pixels are never read (another site's
+   * photo could refuse that); the browser only paints it.
+   */
+  function Splash({ src, group }) {
+    const [bad, setBad] = useState(false);
+    useEffect(() => setBad(false), [src]);
+    const url = window.UI.safeUrl(src);
+    const photo = !!url && !bad;
+    return h('div', {
+      'data-mv2': 'sheet-splash', 'data-cat': group || undefined, 'data-fallback': group ? undefined : '',
+      'data-photo': photo ? '' : undefined, 'aria-hidden': 'true',
+    }, photo ? h('img', { src: url, alt: '', decoding: 'async', onError: () => setBad(true) }) : null);
+  }
+
   function Cover({ src, icon, blank }) {
     const [bad, setBad] = useState(false);
     useEffect(() => setBad(false), [src]);
@@ -1325,6 +1343,7 @@
         if (r.height < window.innerHeight / 3 && r.bottom > window.innerHeight) setSnap('full');
       },
     },
+      inline ? h(Splash, { src: coverSrc, group: group }) : null,
       grab,
       h('div', { ref: scroller, 'data-mv2': 'scroller' },
         xhead,

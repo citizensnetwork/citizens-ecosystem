@@ -260,6 +260,10 @@
 
   /* ── Theme bases (founder, 2026-12-08): cream light / charcoal dark; gold splash; category resonance ── */
   --theme-base: #f7f6f1;                    /* cream — also the light-map fade colour */
+  --sheet-splash-h: 560px;                  /* the colour splashes behind a listing opened in the pull-up */
+  --sheet-splash-blur: 40px;
+  --sheet-splash-sat: 1.6;
+  --sheet-splash-veil: 58%;                 /* the base over the splashes: dark words keep their contrast */
   --theme-line: rgba(255, 255, 255, 0.55);  /* thin frosted rim (glassmorphism edge catch) */
   --glass-card: rgba(247, 246, 241, 0.28);  /* isolated preview / row cards */
   --glass-card-blur: 18px;
@@ -367,6 +371,7 @@
   --xp-tile-ink: #f7f6f1;
   --xp-muted: #a9a89c;
   --theme-base: #1b1c18;                    /* charcoal */
+  --sheet-splash-veil: 66%;                 /* a little more veil in the dark: light words over bright photos */
   --theme-line: rgba(247, 246, 241, 0.28);  /* thin frosted rim on dark glass */
   --glass-card: rgba(27, 28, 24, 0.42);
   --float-bg: rgba(27, 28, 24, 0.34);
@@ -6041,7 +6046,6 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   justify-content: flex-end;
   gap: var(--space-1);
   padding-bottom: var(--space-1);
-  padding-right: calc(var(--space-8) + var(--space-4));
   color: var(--viewer-fg);
   text-shadow: var(--cover-text-shadow);
   pointer-events: none;
@@ -6077,10 +6081,12 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   font-weight: var(--fw-regular);
   text-shadow: var(--cover-text-shadow);
 }
+/* The distance and the date sit in the cover's top-right corner, clear of the name, the category and the host at its foot
+   (founder, 2026-12-23: at the foot the date covered "by Citizens Builder", and a long host name had nowhere to go). */
 [data-mv2='cover-rail'] {
   position: absolute;
   right: var(--space-3);
-  bottom: var(--cover-foot-inset);
+  top: var(--space-3);
   z-index: var(--z-xp-layer);
   display: flex;
   flex-direction: row;
@@ -6262,8 +6268,55 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   line-height: var(--lh-3);
   font-weight: var(--fw-semibold);
 }
+/* Splashes of colour behind a listing opened in the pull-up (founder, 2026-12-23). The listing's photo, blurred and cut by a
+   mask into three soft splashes, under a veil of --theme-base (--sheet-splash-veil) so the words keep their contrast in
+   both looks; with no photo, the same splashes in the category's colour. It is the sheet's own bottom layer (the sheet
+   isolates, so --z-under stays inside it), --sheet-splash-h tall, and never takes a tap. A filter on the photo itself,
+   not a backdrop-filter: it does not depend on the map under it, so it is not redrawn while the map pans. */
+[data-mv2='sheet-splash'] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--sheet-splash-h);
+  z-index: var(--z-under);
+  overflow: hidden;
+  pointer-events: none;
+  contain: paint;
+  -webkit-mask-image:
+    radial-gradient(45% 30% at 12% 16%, black 0%, transparent 100%),
+    radial-gradient(40% 26% at 90% 46%, black 0%, transparent 100%),
+    radial-gradient(42% 24% at 22% 80%, black 0%, transparent 100%);
+  mask-image:
+    radial-gradient(45% 30% at 12% 16%, black 0%, transparent 100%),
+    radial-gradient(40% 26% at 90% 46%, black 0%, transparent 100%),
+    radial-gradient(42% 24% at 22% 80%, black 0%, transparent 100%);
+}
+[data-mv2='sheet-splash'] img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: blur(var(--sheet-splash-blur)) saturate(var(--sheet-splash-sat));
+  transform: scale(1.2);
+}
+/* no photo: the category's colour (gold when there is none) */
+[data-mv2='sheet-splash']:not([data-photo]) {
+  background: var(--cat-c, var(--accent));
+}
+[data-mv2='sheet-splash']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--theme-base) var(--sheet-splash-veil), transparent);
+}
+[data-mv2='sheet-splash'][data-fallback] {
+  --cat-c: var(--accent);
+}
 /* the listing sheet, inline: no box, no motion, no scroller of its own (the raised carousel scrolls) */
 [data-mv2='sheet'][data-inline] {
+  isolation: isolate;
   position: relative;
   left: auto;
   right: auto;

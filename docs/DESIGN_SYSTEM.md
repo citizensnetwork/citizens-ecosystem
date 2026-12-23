@@ -114,6 +114,12 @@ The Explore strip opens with one tab per app of the Citizens Economy (`app-tabs`
 
 **The fade bar (phone).** The nav (Me, Map, Do, Explore) is a full-width band of `--theme-base` glass, blurred by `--phone-fade-blur`. It is `--fade-bar-solid` at the foot, `--fade-bar-mid` halfway up and clear at the top, where a mask (`--fade-bar-mask`) feathers it into the map. It replaced the floating pill (`--glass-bg`, `--radius-full`) on phones. It keeps the pill's height (`--xp-dock-h`) and rides exactly where the pill rode: at rest above the foot, above the strip's top edge, hidden in a focus and under the pin carousel. Under the resting nav, the foot fade (`phone-pull`) continues the band to the screen's edge. Wide screens keep the pill.
 
+### A listing in the pull-up, and photos in pins (founder, 2026-12-23)
+
+- **Splashes of colour.** Behind a listing opened in the pull-up (`sheet-splash`), the listing's own cover photo is blurred (`--sheet-splash-blur`, `--sheet-splash-sat`) and cut by a mask into three soft splashes, `--sheet-splash-h` tall. A veil of `--theme-base` sits over it (`--sheet-splash-veil`: 58% light, 66% dark), so the words keep their contrast in both looks. With no photo, the splashes take the category's colour (`--cat-c`, gold when there is none). It is decorative: hidden from screen readers, never takes a tap, and uses a filter on the photo, not a `backdrop-filter`, so it is not redrawn while the map pans. The photo's pixels are never read.
+- **The cover's corner.** The distance and the date sit in the cover's top-right corner (`cover-rail`). The name, the category and the host stay at its foot, with the full width for a long host name.
+- **Photos in pins.** A pin's picture fills its disc (`object-fit: cover`, no padding) when it is a photo: a person's picture, or a listing's own cover photo (an event's picture). A Contributor's logo stays whole (`contain`, padded). Code: `isPhoto` in `app/map-v2-pins.jsx`.
+
 ### The Discover page (#210)
 
 "See all" and the nav's Explore open it at `/explore` under Map v2 (`app/map-v2-discover.jsx`). The old map (`?map=v1`) shows Kingdom Exploration at that address, and `/discover` stays Kingdom Exploration everywhere (the sidebar's item).
