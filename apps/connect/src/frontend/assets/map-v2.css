@@ -8306,9 +8306,14 @@ main[data-mv2='xs-wrap'] {
   color: var(--on-media);
   text-shadow: var(--cover-text-shadow);
 }
+/* The picture sits in the middle of the ring: the ring's border leaves less room than the picture's own size, and a
+   picture kept at the start overflowed to the right, so initials sat off centre (founder, 2026-12-23). Centred, any
+   overflow is cut evenly from both sides. */
 [data-lp='face'] {
   flex: none;
   display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: var(--lp-face);
   height: var(--lp-face);
   padding: 0;

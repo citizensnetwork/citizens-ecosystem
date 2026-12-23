@@ -118,6 +118,7 @@ The Explore strip opens with one tab per app of the Citizens Economy (`app-tabs`
 
 - **Splashes of colour.** Behind a listing opened in the pull-up (`sheet-splash`), the listing's own cover photo is blurred (`--sheet-splash-blur`, `--sheet-splash-sat`) and cut by a mask into three soft splashes, `--sheet-splash-h` tall. A veil of `--theme-base` sits over it (`--sheet-splash-veil`: 58% light, 66% dark), so the words keep their contrast in both looks. With no photo, the splashes take the category's colour (`--cat-c`, gold when there is none). It is decorative: hidden from screen readers, never takes a tap, and uses a filter on the photo, not a `backdrop-filter`, so it is not redrawn while the map pans. The photo's pixels are never read.
 - **The cover's corner.** The distance and the date sit in the cover's top-right corner (`cover-rail`). The name, the category and the host stay at its foot, with the full width for a long host name.
+- **The host's ring.** On a listing's full page the host's picture or initials sit in the middle of their ring (`[data-lp='face']` centres its child), so the ring's border never pushes initials off centre.
 - **Photos in pins.** A pin's picture fills its disc (`object-fit: cover`, no padding) when it is a photo: a person's picture, or a listing's own cover photo (an event's picture). A Contributor's logo stays whole (`contain`, padded). Code: `isPhoto` in `app/map-v2-pins.jsx`.
 
 ### The Discover page (#210)

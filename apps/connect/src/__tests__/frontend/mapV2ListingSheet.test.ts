@@ -83,4 +83,10 @@ describe("the expanded listing sheet (#210)", () => {
     const copy = /\[data-mv2='cover-copy'\] \{([^}]*)\}/.exec(css)![1];
     expect(copy).not.toMatch(/padding-right/);
   });
+
+  it("centres the host's picture or initials inside the ring on a listing's full page (2026-12-23)", () => {
+    const face = /\[data-lp='face'\] \{([^}]*)\}/.exec(css)![1];
+    expect(face).toContain("align-items: center;");
+    expect(face).toContain("justify-content: center;");
+  });
 });

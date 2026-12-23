@@ -418,7 +418,7 @@ describe("Explore panel (founder, 2026-11-17: rest, strip, focus, open)", () => 
       const outreach = mk("outreach", 4, { title: "Soup kitchen", category: "outreach-missions", type: "event" });
       const park = mk("park", 3, { title: "Saturday park run", category: "sport-recreation", type: "event" });
       const withComing = [...markers, course, outreach, park];
-      const api = X as unknown as { appMatches: (id: string, m: unknown) => boolean; appNoted: (id: string, kind: string) => boolean };
+      const api = { appMatches: (id: string, m: unknown) => (X as unknown as { appMatches: (id: string, m: unknown) => boolean }).appMatches(id, m), appNoted: (id: string, kind: string) => (X as unknown as { appNoted: (id: string, kind: string) => boolean }).appNoted(id, kind) };
       type Send = (url: string, init: { method: string; body: string }) => Promise<unknown>;
       let fetchSpy: Mock<Send>;
       const sent = () => fetchSpy.mock.calls.filter((c) => c[0] === "/api/app-interest").map((c) => JSON.parse(c[1].body) as { app: string; kind: string });
