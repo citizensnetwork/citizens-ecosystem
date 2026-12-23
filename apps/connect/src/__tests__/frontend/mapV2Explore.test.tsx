@@ -920,14 +920,14 @@ describe("the stylesheet and the wiring", () => {
   it("registers both modules after the sheet and before the home screen, in the page and in the build", () => {
     const html = read("src/frontend/index.html");
     const build = read("scripts/build-frontend.js");
-    for (const [f, v] of [["map-v2-explore.jsx", "20261224b"], ["map-v2-nav.jsx", "20261026c"]]) {
+    for (const [f, v] of [["map-v2-explore.jsx", "20261224c"], ["map-v2-nav.jsx", "20261026c"]]) {
       expect(html).toContain(`src="app/${f}?v=${v}"`);
       expect(html.indexOf("app/map-v2-sheet.jsx")).toBeLessThan(html.indexOf("app/" + f));
       expect(html.indexOf("app/" + f)).toBeLessThan(html.indexOf("app/home.jsx"));
       expect(build.indexOf("'map-v2-sheet.jsx'")).toBeLessThan(build.indexOf(`'${f}'`));
       expect(build.indexOf(`'${f}'`)).toBeLessThan(build.indexOf("'home.jsx'"));
     }
-    expect(read("src/frontend/app/map-v2-lib.jsx")).toContain("/assets/map-v2.css?v=20261224b");
+    expect(read("src/frontend/app/map-v2-lib.jsx")).toContain("/assets/map-v2.css?v=20261224c");
     const sheetCss = read("src/frontend/assets/map-v2.css");
     expect(sheetCss).toMatch(/\[data-mv2='explore'\] \{[\s\S]*?touch-action: none;/);
     // Where-to category tiles swipe sideways in focus and in the open preview (founder, 2026-11-23)
@@ -1099,6 +1099,20 @@ describe("the map home's levels (founder, 2026-11-18): the pin carousel and the 
     expect(calls.onBack).toHaveBeenCalledTimes(1);
     fireEvent.keyDown(document, { key: "Escape" });
     expect(calls.onBack).toHaveBeenCalledTimes(2);
+  });
+
+  it("back down from the details with the keyboard: focus returns to the card they were opened from", () => {
+    const details = () => React.createElement("button", { type: "button" }, "In the details");
+    const { calls, rerender } = carousel({ index: 1, raised: true, details });
+    const lowered = { items: pins, index: 1, ...calls, details, sources: {} };
+    screen.getByRole("button", { name: "In the details" }).focus();
+    rerender(React.createElement(Y().PinCarousel, lowered));
+    expect(document.activeElement).toBe(cardsIn()[1]);
+    // with the keyboard elsewhere, nothing takes it
+    (document.activeElement as HTMLElement).blur();
+    rerender(React.createElement(Y().PinCarousel, { ...lowered, raised: true }));
+    rerender(React.createElement(Y().PinCarousel, lowered));
+    expect(document.activeElement).toBe(document.body);
   });
 
   it("leaves Escape to a full sheet open over it (hidden), and gives focus back when it closes with focus inside", () => {

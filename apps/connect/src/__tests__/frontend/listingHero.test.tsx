@@ -6,7 +6,7 @@
 import React from "react";
 import ReactDOM from "react-dom";
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
-import { render, cleanup, fireEvent, act } from "@testing-library/react";
+import { render, cleanup, fireEvent, act, screen } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -50,6 +50,7 @@ beforeAll(() => {
       SocialLinks: () => null,
     },
     EntityCardUtils: { fmtDate: (d: string) => d, profileTarget: ({ type, id }: { type: string; id: string }) => ({ page: type === "contributor" ? "profile" : type, params: { id } }) },
+    WORLD: { term: () => "Citizen", t: () => "Citizen" },
     CCConvince: { eligibleEvent: () => false },
     EventUpdates: () => null,
     ProfileParts: { Scroll: ({ children }: { children: React.ReactNode }) => React.createElement("div", null, children), Loading: () => null },
@@ -57,7 +58,7 @@ beforeAll(() => {
   [
     "routes.jsx", "map-v2-lib.jsx", "cohost-lib.jsx", "moments-lib.jsx", "location-lib.jsx", "data.jsx", "portal-lib.jsx", "pop-ups-lib.jsx", "map-v2-strings.jsx", "map-v2-time.jsx",
     "map-v2-qr.jsx", "map-v2-gallery.jsx", "map-v2-news.jsx", "map-v2-card.jsx", "map-v2-row.jsx", "map-v2-nearby.jsx", "map-v2-sheet.jsx", "map-v2-switch.jsx", "page-hero.jsx",
-    "pop-ups.jsx", "listing-actions.jsx", "pull-up.jsx", "map-v2-explore.jsx", "contributor-profile.jsx", "contact-connect.jsx", "listing-pages.jsx",
+    "pop-ups.jsx", "listing-actions.jsx", "pull-up.jsx", "map-v2-explore.jsx", "contributor-profile.jsx", "contact-connect.jsx", "profiles.jsx", "listing-pages.jsx",
   ].forEach((f) => load(f));
 });
 
@@ -246,5 +247,40 @@ describe("the full pages", () => {
     await page("EventPopup", "e1");
     fireEvent.click(q("[data-lp='close']")!);
     expect(app.go).toHaveBeenCalledWith("home");
+  });
+});
+
+describe("a Citizen's page, on the same top", () => {
+  const person = { id: "u9", full_name: "Grace Walker", avatar_url: "https://example.org/grace.jpg", bio: "Walks and prays.", handle: "grace_walker", discoverable: true, profile_video_url: null, moments: [], is_self: false };
+  const open = async (over: Any = {}) => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ data: { ...person, ...over } }) })));
+    await act(async () => { render(React.createElement(w.CitizenProfilePage, { handle: "grace_walker" })); });
+  };
+
+  it("shows the name, handle and words, their picture's colours behind, and Message", async () => {
+    await open();
+    expect(q("[data-citizen='grace_walker'] h1")!.textContent).toBe("Grace Walker");
+    expect(q("[data-mv2='cp-meta']")!.textContent).toContain("@grace_walker");
+    expect(q("[data-mv2='cp-bg'][data-soft] img")!.getAttribute("src")).toBe(person.avatar_url);
+    fireEvent.click(screen.getByRole("button", { name: "Message" }));
+    expect(app.startConversationWith).toHaveBeenCalledWith("Grace Walker", person.avatar_url, false, "u9");
+    fireEvent.click(screen.getByRole("button", { name: "Share" }));
+    expect(app.shareLink).toHaveBeenCalledWith({ page: "profile", params: { handle: "grace_walker" } });
+    expect(q("[data-citizen='moments']")).toBeNull();
+    expect(q("[data-citizen='intro-video']")).toBeNull();
+  });
+
+  it("leads its owner to Me, and offers no link while the page is private", async () => {
+    await open({ is_self: true, discoverable: false });
+    fireEvent.click(screen.getByRole("button", { name: "Edit your profile" }));
+    expect(app.go).toHaveBeenCalledWith("profile", {});
+    expect(screen.queryByRole("button", { name: "Share" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Message" })).toBeNull();
+  });
+
+  it("says so when there is nobody to show", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, json: async () => ({}) })));
+    await act(async () => { render(React.createElement(w.CitizenProfilePage, { handle: "grace_walker" })); });
+    expect(document.body.textContent).toContain("Citizen not found");
   });
 });

@@ -175,7 +175,11 @@ test.describe("the listing pull-up (375 x 812, touch)", () => {
     await body(page).evaluate((e) => { e.scrollTop = 0; });
     await swipe(cdp, { x: 180, y: open + 160 }, 150, { steps: 12, ms: 500 });
     expect(await stillTop(page)).toBe(rest);
+    // this Contributor was opened from their place's "by" line, so the first step down is that place again
     await swipe(cdp, { x: 180, y: rest + 120 }, 200, { steps: 12, ms: 400 });
+    await expect(sheet(page)).toHaveAttribute("data-listing", `place:${seed.places[0].id}`);
+    const back = await stillTop(page);
+    await swipe(cdp, { x: 180, y: back + 120 }, 200, { steps: 12, ms: 400 });
     await expect(sheet(page)).toHaveCount(0);
     await expect(peek(page)).toBeVisible();
   });
@@ -307,7 +311,19 @@ test.describe("pictures for the report", () => {
         await page.goto(`/${path}/${id}`);
         await expect(page.locator(`[data-screen='${screen}'] h1`)).toBeVisible({ timeout: 15_000 });
         await keep(`${screen}-page`);
+        const last = page.locator(`[data-screen='${screen}'] [role='tab']`).last();
+        await last.click();
+        await last.scrollIntoViewIfNeeded();
+        await keep(`${screen}-page-last-part`);
       }
+      await page.route("**/api/citizens/*", (route) => route.fulfill({ json: { data: {
+        id: "c0000000-0000-4000-8000-0000000000c1", full_name: "Fixture Citizen", avatar_url: `${baseURL}/fixture-img/200.svg`, bio: "A fictional person used only for this picture.",
+        handle: "fixture_citizen", discoverable: true, profile_video_url: null, is_self: false,
+        moments: [{ id: "m1", body: "A short note for the fixture.", image_url: null, created_at: new Date(FIXED_NOW - 3_600_000).toISOString(), expires_at: new Date(FIXED_NOW + 3_600_000).toISOString() }],
+      } } }));
+      await page.goto("/u/fixture_citizen");
+      await expect(page.locator("[data-citizen='fixture_citizen'] h1")).toBeVisible({ timeout: 15_000 });
+      await keep("citizen-page");
       await ctx.close();
     });
   }

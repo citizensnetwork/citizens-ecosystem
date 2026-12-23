@@ -102,7 +102,7 @@ test.describe("P1-12 the map look follows the phone", () => {
     const mapAsPanel = bg === "rgba(0, 0, 0, 0)" || bg === "transparent" || /^rgba\(\s*0,\s*0,\s*0,\s*0\s*\)$/.test(bg);
     expect(mapAsPanel, `unexpected pinpeek bg (want transparent map-as-panel): ${bg}`).toBe(true);
     const sheet = page.locator("[data-mv2='sheet']");
-    await expect(sheet.locator("[data-mv2='name']")).toHaveCSS("color", "rgb(247, 244, 238)");
+    await expect(sheet.locator("[data-mv2='name']")).toHaveCSS("color", "rgb(247, 246, 241)"); // --text-1 (dark, connect-shell.css)
     await expect(pin.locator("[data-mv2='logo-wrap']")).toHaveCSS("background-color", "rgb(255, 255, 255)");
     // the gold action keeps its near-black label
     await expect(sheet.locator("[data-mv2='hero-tile'][data-primary]")).toHaveCSS("color", "rgb(10, 9, 8)");

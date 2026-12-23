@@ -1759,6 +1759,21 @@
   const hintCount = () => { try { return parseInt(window.localStorage.getItem(HINT_KEY) || '0', 10) || 0; } catch { return HINT_MAX; } };
   const hintSet = (n) => { try { window.localStorage.setItem(HINT_KEY, String(n)); } catch { /* private mode: the hint just repeats */ } };
 
+  /**
+   * The details under the cards, once raised. Its clean-up runs while the details are still in the page, so it can say whether the
+   * keyboard was in them: the cards then take the focus instead of dropping it to the page.
+   */
+  function PeekDetails({ label, onLeave, children }) {
+    const own = useRef(null);
+    const leave = useRef(onLeave);
+    leave.current = onLeave;
+    useLayoutEffect(() => {
+      const el = own.current;
+      return () => { if (el && el.contains(document.activeElement)) leave.current(); };
+    }, []);
+    return h('div', { ref: own, 'data-mv2': 'pinpeek-details', role: 'region', 'aria-label': label }, children);
+  }
+
   const SWIPE_SETTLE_MS = 140;   // a swipe has ended once the row has been still this long (snap and momentum included)
   const PULL_PX = 36;            // a vertical pull this long on the panel raises it or steps back
   /**
@@ -1821,6 +1836,14 @@
       const card = row.current.children[indexRef.current];
       if (card && card.focus) card.focus({ preventScroll: true });
     }, [props.focusCard]);
+    // Back down from the details with the keyboard: focus returns to the card they were opened from.
+    const fromDetails = useRef(false);
+    useEffect(() => {
+      if (raised || !fromDetails.current) return;
+      fromDetails.current = false;
+      const card = row.current && row.current.children[indexRef.current];
+      if (card && card.focus) card.focus({ preventScroll: true });
+    }, [raised]);
     useEffect(() => () => clearTimeout(settle.current), []);
     // The pull-up hint: armed once per opening of the lowered carousel, off at the first interaction or when raised.
     const [hint, setHint] = useState(() => !raised && !matches(REDUCED_MQ) && hintCount() < HINT_MAX);
@@ -2226,8 +2249,8 @@
             h('span', null, P.hoursPeek || ''),
             Icon ? h(Icon, { name: 'ChevronRight', size: 14 }) : null);
         })(),
-        raised && current && props.details ? h('div', {
-          'data-mv2': 'pinpeek-details', role: 'region', 'aria-label': P.details ? P.details(current.title || '') : '',
+        raised && current && props.details ? h(PeekDetails, {
+          label: P.details ? P.details(current.title || '') : '', onLeave: () => { fromDetails.current = true; },
         }, props.details(current)) : null));
   }
 

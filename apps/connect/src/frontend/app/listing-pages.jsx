@@ -219,7 +219,8 @@
     const active = parts.some((p) => p.id === at) ? at : parts[0].id;
     const cat = window.DATA.getCategory(item.category);
     // Each part has a picture of its own while there are enough; the cover stands behind the rest.
-    const src = (i) => (photos[i] || photos[0] || {}).url || '';
+    // With no photo of its own, its Contributor's cover stands there, as in the pull-up.
+    const src = (i) => (photos[i] || photos[0] || {}).url || (org && org.coverPhoto) || '';
     const layers = photos.length > 1 ? parts.map((p, i) => ({ id: p.id, src: src(i), cat })) : [{ src: src(0), cat }];
     return h('article', { 'data-mv2': 'cp', 'data-lp': 'page', 'data-listing': type + ':' + id, 'data-cat': groupOf(item) || undefined, 'data-atmosphere': active },
       h(Hero.Backdrop, { layers, active }),

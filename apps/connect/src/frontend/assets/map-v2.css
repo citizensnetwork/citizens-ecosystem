@@ -226,9 +226,10 @@
   --cp-plate-ico: 46%;                      /* a place's category icon on its plate */
   --hero-tile-h: 60px;                      /* one of the four equal buttons (4t) */
   --pp-rest: 66dvh;                         /* the raised pull-up at rest: a third of the map stays in view above it */
-  --pull-air: 56px;                         /* the photo in the clear, above the listing's plate */
-  --pull-photo-h: 236px;                    /* the photo behind the listing's top */
+  --pull-air: 76px;                         /* the photo in the clear, above the listing's plate */
+  --pull-photo-h: 248px;                    /* the photo behind the listing's top */
   --pull-plate: 72px;                       /* the plate in the pull-up */
+  --citizen-video-h: 256px;                 /* a Citizen's intro video */
   --pull-shot: 132px;                       /* a photo in the pull-up's row */
   --cp-tick: 22px;                          /* the verified tick inside its circle */
   --cp-tile-w: 152px;                       /* an event tile on the profile */
@@ -7566,6 +7567,25 @@ main[data-mv2='xs-wrap'] {
     color-mix(in srgb, var(--surface-0) 78%, transparent) 45%,
     var(--surface-0) 100%);
 }
+/* on a phone the app's top bar sits above the page: the picture fades into it, as it does in the pull-up */
+@media (max-width: 47.9375rem) {
+  [data-mv2='cp-bg'] {
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, black var(--space-8));
+    mask-image: linear-gradient(to bottom, transparent 0, black var(--space-8));
+  }
+}
+/* only the picture's colours (a Citizen's page), blurred like the pull-up's */
+[data-mv2='cp-bg'][data-soft] > * {
+  filter: blur(var(--sheet-splash-blur)) saturate(var(--sheet-splash-sat)) brightness(var(--sheet-splash-bright));
+  transform: scale(1.2);
+}
+[data-mv2='citizen-video'] {
+  display: block;
+  width: 100%;
+  max-height: var(--citizen-video-h);
+  border-radius: var(--radius-lg);
+  background: var(--viewer-bg);
+}
 [data-mv2='cp-hero'] {
   padding: calc(var(--space-8) + var(--space-5)) var(--space-4) 0;
 }
@@ -7635,8 +7655,8 @@ main[data-mv2='xs-wrap'] {
   margin: 0;
   color: var(--text-2);
 }
-[data-mv2='cp-meta'] > * + *::before,
-[data-mv2='cp-facts'] > * + *::before {
+[data-mv2='cp-meta'] > *:not(:last-child)::after,
+[data-mv2='cp-facts'] > *:not(:last-child)::after {
   content: '\00b7';
   padding: 0 var(--space-2);
 }
@@ -8860,8 +8880,8 @@ main[data-mv2='xs-wrap'] {
   height: var(--pull-photo-h);
   overflow: hidden;
   pointer-events: none;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, black var(--space-5), black 60%, transparent 100%);
-  mask-image: linear-gradient(to bottom, transparent 0, black var(--space-5), black 60%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, black var(--space-6), black 60%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, black var(--space-6), black 60%, transparent 100%);
 }
 [data-mv2='pull-photo'] img {
   width: 100%;
@@ -8874,9 +8894,9 @@ main[data-mv2='xs-wrap'] {
   inset: 0;
   background: linear-gradient(to bottom,
     transparent 0,
-    color-mix(in srgb, var(--theme-base) 12%, transparent) var(--space-5),
-    color-mix(in srgb, var(--theme-base) 78%, transparent) var(--pull-air),
-    color-mix(in srgb, var(--theme-base) 90%, transparent) 60%,
+    color-mix(in srgb, var(--theme-base) 6%, transparent) var(--space-8),
+    color-mix(in srgb, var(--theme-base) 72%, transparent) var(--pull-air),
+    color-mix(in srgb, var(--theme-base) 88%, transparent) 60%,
     var(--theme-base) 100%);
 }
 [data-mv2='sheet'][data-inline] [data-mv2='xhead'] {

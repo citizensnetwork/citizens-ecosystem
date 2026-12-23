@@ -93,6 +93,8 @@
         rest: 'Show less',
       },
       // The full profile page, the one page every "View Full Profile" opens.
+      // a Citizen's public page, /u/<handle> (app/profiles.jsx)
+      citizen: { back: 'Back', edit: 'Edit your profile', message: 'Message', share: 'Share', intro: 'Intro', today: 'Today', notFound: (word) => word + ' not found', notFoundWhy: 'This @handle is private or does not exist.' },
       cp: {
         back: 'Back',
         verified: 'Verified',
