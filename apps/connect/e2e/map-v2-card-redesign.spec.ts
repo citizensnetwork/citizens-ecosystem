@@ -10,7 +10,8 @@ import { mockMapNetwork, openMap, makeSeed, withCoverFixtures, routeCoverFixture
 
 type Seed = Parameters<typeof mockMapNetwork>[1];
 const panel = (page: Page) => page.locator("[data-mv2='explore']");
-const HAIR = 2;
+// the air under a foot card row: --card-foot, the 2 px hairline + 6 px (founder, 2026-12-23: raise the cards about 6 px)
+const HAIR = 8;
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 

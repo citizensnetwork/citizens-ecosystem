@@ -202,8 +202,8 @@ test.describe("Where to… (phone)", () => {
     await expect(panel(page)).toHaveAttribute("data-mode", "strip");
     await nudge.click();
     await expect(panel(page)).toHaveAttribute("data-mode", "open");
-    await panel(page).getByRole("button", { name: "Events", exact: true }).first().click();
-    const card = panel(page).locator("[data-mv2='xcard'][data-kind='event']").first();
+    await panel(page).getByRole("tab", { name: "Events", exact: true }).click();
+    const card = panel(page).locator("[data-mv2='xlist'][data-kind='events'] [data-mv2='xlrow']").first();
     await expect(card).toBeVisible();
     const id = (await card.getAttribute("data-explore-id"))!;
     await card.click();
