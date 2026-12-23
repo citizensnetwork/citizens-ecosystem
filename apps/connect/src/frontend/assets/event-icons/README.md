@@ -1,12 +1,12 @@
 # Event pin icons
 
-One icon per event category (`src/lib/categories.ts`), drawn as the event's pin on the map. `<slug>.svg` is the colour
-icon; `<slug>.grey.svg` is the same drawing with every colour turned to its grey, for a pin nobody has picked yet.
+One icon per event category (`src/lib/categories.ts`), drawn as the event's pin on the map. Each file is
+`<slug>.svg`.
 
 - **Art:** EmojiOne 2, kept by the EmojiTwo project (https://github.com/EmojiTwo/emojitwo, `svg/`).
 - **Licence:** Creative Commons Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/). It asks for
   the credit wherever the icons show: the map's credit line links to `legal/credits.html`. Keep both when you add art.
-- **Changes:** the `<title>` and the spacing were removed; the grey copies are ours.
+- **Changes:** the `<title>` and the spacing were removed.
 - An icon holds shapes and flat colours only (no script, link, style or outside file). A test checks it.
 
 | Slug | EmojiTwo file |

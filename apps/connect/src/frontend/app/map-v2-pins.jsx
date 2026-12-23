@@ -12,7 +12,7 @@
 //      "{name}, {category}", Enter / Space, a visible focus ring, a 44 px hit area.
 //    · Only transform and opacity ever animate; no looping pulse (calm motion,
 //      tracker §2.3 principle 3). A chosen event's icon hops once, turns to its
-//      photo and rests. A live event gets a static dot and "live now" in
+//      photo and rests; events in the focus circle peek for 1.6 s every 10 s. A live event gets a static dot and "live now" in
 //      its label instead.
 //    · Selection toggles a class on the pin that is already there (no rebuild of
 //      every marker per tap), so the 200 ms scale can actually animate.
@@ -191,58 +191,43 @@
     if (m.kind === 'individual') return true;
     return !m.profilePhoto && !!m.coverPhoto;
   }
-  // One file per event category in assets/event-icons (its README has the source and licence), in colour and in grey.
+  // One file per event category in assets/event-icons (its README has the source and licence).
   const EVENT_ICONS = [
     'worship-prayer', 'church-services', 'outreach-missions', 'markets-expos', 'sport-recreation', 'arts-culture',
     'social-gatherings', 'community-upliftment', 'education-equipping', 'marriage-family', 'mens-community',
     'womens-community', 'youth-students', 'kids', 'care-recovery', 'members-only', 'conferences-summits',
   ];
-  const EVENT_ICONS_V = '20261223i';
+  const EVENT_ICONS_V = '20261223k';
   /**
    * An event pin's drawn icon, or null (an unknown category keeps the disc). Icon first, then the photo (founder,
-   * 2026-12-23): the icon stands on the map with only a soft shadow; chosen, it colours, hops once and turns over to the
-   * event's photo. An event with no photo (or one that fails to load) keeps its icon. The turn itself is in map-v2.css.
+   * 2026-12-23): the icon stands on the map in full colour with only a soft shadow; chosen, it hops once and turns over to
+   * the event's photo. An event with no photo (or one that fails to load) keeps its icon. The turn itself is in map-v2.css.
    */
   function eventIcon(m) {
     if (!m || m.type !== 'event' || EVENT_ICONS.indexOf(m.category) < 0) return null;
-    const at = (window.CC_ROUTES ? window.CC_ROUTES.appUrl : (u) => u)('/assets/event-icons/' + m.category);
-    return { colour: at + '.svg?v=' + EVENT_ICONS_V, grey: at + '.grey.svg?v=' + EVENT_ICONS_V };
+    return (window.CC_ROUTES ? window.CC_ROUTES.appUrl : (u) => u)('/assets/event-icons/' + m.category + '.svg?v=' + EVENT_ICONS_V);
   }
-  // The icon stands in for the disc. Grey until the pin is chosen or lit (every pin is neutral until it is tapped; founder,
-  // 2026-11-25), then in colour: a second picture over the grey one, fetched the first time it is needed, so no filter runs
-  // on the map. Plain <img>: a picture cannot run code. The disc stays underneath, hidden, for the photo and for an icon that
-  // fails to load (is-noicon: the pin is then the old disc in every way).
+  // The icon stands in for the disc, always in full colour (founder, 2026-12-23: grey events were lost behind places; the
+  // neutral-until-tapped rule of 2026-11-25 now covers places and ideas only). Plain <img>: a picture cannot run code. The
+  // disc stays underneath, hidden, for the photo and for an icon that fails to load (is-noicon: the pin is then the old
+  // disc in every way).
   function iconBody(root, bodyEl, icon) {
     root.classList.add('mv2-pin--icon');
-    const picture = (part, src) => {
-      const img = document.createElement('img');
-      img.setAttribute('data-mv2', part);
-      img.alt = '';
-      img.decoding = 'async';
-      img.width = 48; img.height = 48;
-      img.draggable = false;
-      if (src) img.setAttribute('src', src);
-      return img;
-    };
     const shade = document.createElement('span');
     shade.setAttribute('data-mv2', 'icon-shade');
     const box = document.createElement('span');
     box.setAttribute('data-mv2', 'icon');
-    const grey = picture('icon-grey', '');
-    grey.onerror = () => { root.classList.add('is-noicon'); };
-    grey.setAttribute('src', icon.grey);
-    const colour = picture('icon-colour', '');
-    colour.setAttribute('data-src', icon.colour);
-    colour.onload = () => { root.classList.add('is-coloured'); };
-    box.appendChild(grey);
-    box.appendChild(colour);
+    const img = document.createElement('img');
+    img.setAttribute('data-mv2', 'icon-img');
+    img.alt = '';
+    img.decoding = 'async';
+    img.width = 48; img.height = 48;
+    img.draggable = false;
+    img.onerror = () => { root.classList.add('is-noicon'); };
+    img.setAttribute('src', icon);
+    box.appendChild(img);
     bodyEl.appendChild(shade);
     bodyEl.appendChild(box);
-  }
-  // Fetch the colour icon (once). Safe to call on any pin, any number of times.
-  function ensureIcon(wrap) {
-    const img = wrap.querySelector('[data-mv2="icon-colour"]');
-    if (img && !img.getAttribute('src')) img.setAttribute('src', img.getAttribute('data-src'));
   }
   // Events wear the live disc and tail, or their category's icon (eventIcon). Places wear the live filled circle.
   // Contributors are not a pin: a profile status, shown through its places and events.
@@ -442,7 +427,6 @@
     const pin = wrap.querySelector('.mv2-pin');
     if (!pin) return;
     pin.classList.toggle('is-lit', !!lit);
-    if (lit) ensureIcon(wrap);
     if (quiet) pin.setAttribute('data-quiet', '');
     else pin.removeAttribute('data-quiet');
   }
@@ -451,7 +435,7 @@
     const pin = wrap.querySelector('.mv2-pin');
     if (pin) pin.classList.toggle('is-selected', !!selected);
     wrap.setAttribute('aria-expanded', selected ? 'true' : 'false');
-    if (selected) { ensureLogo(wrap, true); ensureIcon(wrap); }
+    if (selected) ensureLogo(wrap, true);
   }
 
   // Which pins sit on top where pins overlap (founder, 2026-12-22): the chosen pin, then the lit one (a Where to… card's),
@@ -463,6 +447,36 @@
     if (want) wrap.setAttribute('data-layer', want); else wrap.removeAttribute('data-layer');
   }
   const layerOf = (selected, lit, kept) => (selected ? 'chosen' : lit ? 'lit' : kept ? 'kept' : '');
+
+  // Events peek past their neighbours (founder, 2026-12-23: events hid behind places). Every PEEK_EVERY ms the event icons
+  // inside the focus circle rise over the pins around them, lean and settle back, one after another from the left. Nobody
+  // peeks while a pin is chosen or lit, and a dot, a faded pin or one hidden at this zoom never does. `data-peek` goes on
+  // the marker's element for one pass (the lift is in map-v2.css); between passes nothing runs. Returns who peeked.
+  const PEEK_EVERY = 10000;
+  const PEEK_MS = 1600;    // --dur-peek
+  const PEEK_STEP = 200;   // --dur-base: the wait between one event and the next
+  function peekers({ markers, project, selectedId, litId }) {
+    if (selectedId || litId) return [];
+    const out = [];
+    markers.forEach((mk) => {
+      const el = mk.getElement();
+      if (mk._ccType !== 'event' || mk._ccDot || !el || el.style.display === 'none') return;
+      const pin = el.querySelector('.mv2-pin--icon:not(.is-noicon)');
+      if (!pin || pin.hasAttribute('data-dim')) return;
+      out.push({ id: mk._ccId, el, x: project(mk.getLngLat()).x });
+    });
+    return out.sort((a, b) => a.x - b.x || String(a.id).localeCompare(String(b.id)));
+  }
+  function peek(opts) {
+    const list = peekers(opts);
+    list.forEach((p, i) => {
+      setTimeout(() => {
+        p.el.setAttribute('data-peek', '');
+        setTimeout(() => p.el.removeAttribute('data-peek'), PEEK_MS);
+      }, i * PEEK_STEP);
+    });
+    return list.map((p) => p.id);
+  }
 
   // Run when the map goes idle: "+N" badges for overlapping pins, then label collision hiding.
   // markers: Map of id -> { getElement(), _ccType, _ccId, _ccMeta } ; project(lngLat) -> {x,y}.
@@ -507,7 +521,7 @@
 
   window.MapV2Pins = {
     photoShown, isPhoto, eventIcon, EVENT_ICONS, glyphColor, ariaLabelFor, comparePriority, overlapGroups, hiddenLabels,
-    build, makeOperable, ensureLogo, applyDim, applyMatch, applySelected, applyLit, applyLayer, layerOf, layoutOnIdle, OVERLAP_PX,
+    build, makeOperable, ensureLogo, PEEK_EVERY, PEEK_MS, PEEK_STEP, peekers, peek, applyDim, applyMatch, applySelected, applyLit, applyLayer, layerOf, layoutOnIdle, OVERLAP_PX,
     FOCUS_CIRCLE, focusRadius, isDot, applyDot,
     MAX_TAB_STOPS, chooseTabStops, applyTabStop,
   };

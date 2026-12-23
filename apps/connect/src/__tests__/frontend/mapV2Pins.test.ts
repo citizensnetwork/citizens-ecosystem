@@ -15,8 +15,12 @@ type Label = Item & { w: number; h: number };
 type Pins = {
   photoShown: (zoom: number, photoZoom: number, selected: boolean) => boolean;
   isPhoto: (m: { kind?: string; profilePhoto?: string; coverPhoto?: string } | null) => boolean;
-  eventIcon: (m: { type?: string; category?: string; profilePhoto?: string; coverPhoto?: string } | null) => { colour: string; grey: string } | null;
+  eventIcon: (m: { type?: string; category?: string; profilePhoto?: string; coverPhoto?: string } | null) => string | null;
   EVENT_ICONS: string[];
+  PEEK_EVERY: number;
+  PEEK_MS: number;
+  PEEK_STEP: number;
+  peekers: (o: { markers: Map<string, unknown>; project: (ll: { x: number }) => { x: number }; selectedId?: string | null; litId?: string | null }) => { id: string }[];
   ensureLogo: (wrap: HTMLElement, chosen?: boolean) => void;
   glyphColor: (hex: string) => string;
   ariaLabelFor: (m: { title?: string; isLive?: boolean }, category: string, strings: { listing: string; live: string }) => string;
@@ -59,14 +63,14 @@ describe("an event pin's drawn icon (founder, 2026-12-23: EmojiTwo, only a shado
   const css = readFileSync(join(process.cwd(), "src/frontend/assets/map-v2.css"), "utf8");
   const event = { type: "event", category: "kids" };
 
-  it("every event category has an icon, in colour and in grey, and there is no icon without a category", () => {
+  it("every event category has an icon, and there is no icon without a category", () => {
     const data = readFileSync(join(process.cwd(), "src/frontend/app/data.jsx"), "utf8");
     const block = data.slice(data.indexOf("const EVENT_CATEGORIES = ["), data.indexOf("];", data.indexOf("const EVENT_CATEGORIES = [")));
     const slugs = [...block.matchAll(/\{ id: '([a-z-]+)'/g)].map((m) => m[1]);
     expect(slugs).toHaveLength(17);
     expect([...P.EVENT_ICONS].sort()).toEqual([...slugs].sort());
     const files = readdirSync(dir).filter((f) => f.endsWith(".svg")).sort();
-    expect(files).toEqual(slugs.flatMap((s) => [`${s}.grey.svg`, `${s}.svg`]).sort());
+    expect(files).toEqual(slugs.map((s) => `${s}.svg`).sort());
   });
 
   it("an icon file holds shapes and flat colours only: no script, link, style, handler or outside file", () => {
@@ -74,13 +78,11 @@ describe("an event pin's drawn icon (founder, 2026-12-23: EmojiTwo, only a shado
       const svg = readFileSync(join(dir, f), "utf8");
       expect(svg, f).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 64 64">/);
       expect(svg.replace('xmlns="http://www.w3.org/2000/svg"', ""), f).not.toMatch(/<script|<style|<image|<use|<foreignObject|href|url\(|https?:|\son[a-z]+=/i);
-      if (f.endsWith(".grey.svg")) for (const [, r, g, b] of svg.matchAll(/#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/gi)) expect([g, b], f).toEqual([r, r]);
     }
   });
 
   it("only an event with a known category gets one; places, ideas and an unknown category keep their pins", () => {
-    expect(P.eventIcon(event)!.colour).toMatch(/^\/assets\/event-icons\/kids\.svg\?v=/);
-    expect(P.eventIcon(event)!.grey).toMatch(/^\/assets\/event-icons\/kids\.grey\.svg\?v=/);
+    expect(P.eventIcon(event)).toMatch(/^\/assets\/event-icons\/kids\.svg\?v=/);
     expect(P.eventIcon({ type: "place", category: "outreach-missions" })).toBeNull();
     expect(P.eventIcon({ type: "event", category: "../secrets" })).toBeNull();
     expect(P.eventIcon({ type: "event" })).toBeNull();
@@ -117,6 +119,28 @@ describe("an event pin's drawn icon (founder, 2026-12-23: EmojiTwo, only a shado
       expect(r).not.toMatch(/infinite|\d(ms|s)\b/); // tokens only, so reduced motion takes them all to 0
     }
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*:root \{[^}]*--dur-hop: 0ms;/);
+  });
+
+  it("the events in the focus circle peek past their neighbours, from the left; nobody else does", () => {
+    const mk = (id: string, x: number, o: { type?: string; dot?: boolean; dim?: boolean; hidden?: boolean; noicon?: boolean } = {}) => {
+      const el = document.createElement("div");
+      if (o.hidden) el.style.display = "none";
+      el.innerHTML = `<div class="mv2-pin mv2-pin--icon${o.noicon ? " is-noicon" : ""}"${o.dim ? " data-dim" : ""}></div>`;
+      return [id, { _ccId: id, _ccType: o.type ?? "event", _ccDot: !!o.dot, getElement: () => el, getLngLat: () => ({ x }) }] as const;
+    };
+    const markers = new Map<string, unknown>([
+      mk("right", 90), mk("left", 10), mk("place", 5, { type: "place" }), mk("dot", 6, { dot: true }),
+      mk("faded", 7, { dim: true }), mk("gated", 8, { hidden: true }), mk("disc", 9, { noicon: true }),
+    ]);
+    const ids = (o = {}) => P.peekers({ markers, project: (ll) => ll, ...o }).map((p) => p.id);
+    expect(ids()).toEqual(["left", "right"]);
+    expect(ids({ selectedId: "place" })).toEqual([]);
+    expect(ids({ litId: "left" })).toEqual([]);
+    expect(P.PEEK_EVERY).toBe(10000);
+    expect(css).toMatch(new RegExp(`--dur-peek: ${P.PEEK_MS}ms;`));
+    expect(css).toMatch(new RegExp(`--dur-base: ${P.PEEK_STEP}ms;`));
+    expect(css).toMatch(/\.maplibregl-marker\[data-peek\] \[data-mv2='icon'\] \{\s*animation: mv2-icon-peek var\(--dur-peek\) var\(--ease-enter\) 1;/);
+    expect(css).toMatch(/\.maplibregl-marker\[data-peek\] \{\s*z-index: var\(--z-pin-peek\);/);
   });
 
   it("the map credits the icons, and the credits page names the makers and the licence", () => {

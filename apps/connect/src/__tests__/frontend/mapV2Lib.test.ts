@@ -141,7 +141,7 @@ describe("motion tokens and reduced motion", () => {
 
   it("the stylesheet collapses every duration under prefers-reduced-motion", () => {
     const block = /@media \(prefers-reduced-motion: reduce\)\s*\{([\s\S]*?)\n\}/.exec(css)?.[1] ?? "";
-    for (const t of ["--dur-fast", "--dur-base", "--dur-slow", "--dur-hop", "--dur-morph", "--shimmer-dur"]) {
+    for (const t of ["--dur-fast", "--dur-base", "--dur-slow", "--dur-hop", "--dur-peek", "--dur-morph", "--shimmer-dur"]) {
       expect(block).toMatch(new RegExp(`${t}:\\s*0ms;`));
     }
   });

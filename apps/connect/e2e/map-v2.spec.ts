@@ -76,7 +76,7 @@ test.describe("P1-03 motion tokens and reduced motion", () => {
 });
 
 test.describe("P1-04 the pin", () => {
-  test("an Event pin is its category's icon on a shadow, grey until chosen; then it colours and turns over to the photo", async ({ page }) => {
+  test("an Event pin is its category's icon on a shadow, in full colour; chosen, it turns over to the photo", async ({ page }) => {
     const seed = smallSeed(FIXED_NOW) as Seed;
     (seed.events[0] as { image_url: string }).image_url = "data:image/svg+xml," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64'><rect width='64' height='64' fill='#7040b5'/></svg>");
     await mockMapNetwork(page, seed);
@@ -84,28 +84,50 @@ test.describe("P1-04 the pin", () => {
     const ev = seed.events[0] as { longitude: number; latitude: number; id: string; category: string };
     const wrap = page.locator(`.maplibregl-marker[data-cc-id="${ev.id}"]`);
     const pin = wrap.locator(".mv2-pin");
-    const grey = pin.locator("[data-mv2='icon-grey']");
-    const colour = pin.locator("[data-mv2='icon-colour']");
+    const icon = pin.locator("[data-mv2='icon-img']");
     const disc = pin.locator("[data-mv2='disc']");
     const css = (l: typeof disc, p: string) => l.evaluate((e, k) => getComputedStyle(e).getPropertyValue(k), p);
 
     await jump(page, ev.longitude, ev.latitude, 15.5);
     await idle(page);
-    await expect(grey).toHaveAttribute("src", new RegExp(`/assets/event-icons/${ev.category}\\.grey\\.svg`));
-    await expect.poll(() => grey.evaluate((e) => (e as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    await expect(icon).toHaveAttribute("src", new RegExp(`/assets/event-icons/${ev.category}\\.svg`));
+    await expect.poll(() => icon.evaluate((e) => (e as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
     await expect(disc).toBeHidden();
-    await expect(colour).not.toHaveAttribute("src", /./); // neither the colour nor the photo is fetched before a tap
+    // the photo is not fetched before a tap
     await expect(pin.locator("[data-mv2='logo']")).not.toHaveAttribute("src", /./);
 
     await wrap.focus();
     await page.keyboard.press("Enter");
     await expect(pin).toHaveClass(/is-selected/);
-    await expect(pin).toHaveClass(/is-coloured/);
     await expect(pin).toHaveClass(/is-loaded/);
     // the turn is over: the photo faces front, the icon is edge-on
     await expect.poll(() => disc.evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).a), { timeout: 8_000 }).toBeCloseTo(1, 2);
     expect(await css(disc, "visibility")).toBe("visible");
     await expect.poll(() => pin.locator("[data-mv2='icon']").evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).a)).toBeCloseTo(0, 2);
+  });
+
+  test("every 10 seconds an Event in the focus circle peeks over the place on top of it, then settles; not while a pin is chosen", async ({ page }) => {
+    const seed = smallSeed(FIXED_NOW) as Seed;
+    const ev = seed.events[0] as { longitude: number; latitude: number; id: string };
+    const place = seed.places[0] as { longitude: number; latitude: number; id: string };
+    Object.assign(place, { longitude: ev.longitude, latitude: ev.latitude });
+    await mockMapNetwork(page, seed);
+    await openMap(page, "/", 5);
+    await jump(page, ev.longitude, ev.latitude, 15.5);
+    await idle(page);
+    const wrap = page.locator(`.maplibregl-marker[data-cc-id="${ev.id}"]`);
+    const over = page.locator(`.maplibregl-marker[data-cc-id="${place.id}"]`);
+    const z = (l: typeof wrap) => l.evaluate((e) => Number(getComputedStyle(e).zIndex) || 0);
+    await expect(wrap.locator(".mv2-pin")).not.toHaveAttribute("data-dot", /.*/);
+    await expect(wrap).toHaveAttribute("data-peek", "", { timeout: 15_000 });
+    expect(await z(wrap)).toBeGreaterThan(await z(over));
+    await expect(wrap).not.toHaveAttribute("data-peek", /.*/, { timeout: 5_000 });
+
+    await wrap.focus();
+    await page.keyboard.press("Enter");
+    await expect(wrap.locator(".mv2-pin")).toHaveClass(/is-selected/);
+    await page.waitForTimeout(11_000); // one whole round
+    await expect(wrap).not.toHaveAttribute("data-peek", /.*/);
   });
 
   test("an Event with no photo keeps its icon when chosen", async ({ page }) => {
@@ -120,8 +142,8 @@ test.describe("P1-04 the pin", () => {
     await wrap.focus();
     await page.keyboard.press("Enter");
     const pin = wrap.locator(".mv2-pin");
-    await expect(pin).toHaveClass(/is-coloured/);
-    await expect.poll(() => pin.locator("[data-mv2='icon-colour']").evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
+    await expect(pin).toHaveClass(/is-selected/);
+    await expect(pin.locator("[data-mv2='icon-img']")).toBeVisible();
     await expect(pin.locator("[data-mv2='disc']")).toBeHidden();
   });
 

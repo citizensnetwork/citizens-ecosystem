@@ -93,6 +93,7 @@
   --z-pin: 10;
   --z-pin-kept: 3;           /* where pins overlap: a pin the filter keeps sits over the faded ones (founder, 2026-12-22) */
   --z-pin-lit: 4;            /* ...the lit pin (a Where to… card's) over those */
+  --z-pin-peek: 4;           /* ...a peeking event over its neighbours (never while a pin is lit or chosen) */
   --z-pin-chosen: 5;         /* ...and the chosen pin over everything */
   --z-controls: 20;
   --z-sheet: 120;
@@ -104,6 +105,7 @@
   --dur-base: 200ms;
   --dur-slow: 320ms;
   --dur-hop: 1100ms;           /* a chosen event's icon hops and sways once, then rests */
+  --dur-peek: 1600ms;          /* an event in the focus circle peeks past its neighbours (every 10 s, MapV2Pins.PEEK_EVERY) */
   --dur-nudge-idle: 8s;                     /* the Where-to arrow: one tug pair, then a long rest */
   --dur-nudge-first: 3s;
   --ease-enter: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -398,6 +400,7 @@
     --dur-base: 0ms;
     --dur-slow: 0ms;
     --dur-hop: 0ms;
+    --dur-peek: 0ms;
     --dur-morph: 0ms;
     --shimmer-dur: 0ms;
   }
@@ -428,6 +431,9 @@
 }
 .maplibregl-marker[data-layer='kept'] {
   z-index: var(--z-pin-kept);
+}
+.maplibregl-marker[data-peek] {
+  z-index: var(--z-pin-peek);
 }
 .maplibregl-marker[data-layer='lit'] {
   z-index: var(--z-pin-lit);
@@ -530,7 +536,7 @@
 .mv2-pin[data-dot] :is([data-mv2='label'], [data-mv2='count'], [data-mv2='live'], [data-mv2='bubble']) {
   display: none;
 }
-/* Every pin is neutral until it is tapped (founder, 2026-11-25): cream with a black outline and glyph on the light map,
+/* Every pin but an event icon is neutral until it is tapped (founder, 2026-11-25): cream with a black outline and glyph on the light map,
    charcoal with a white one on the dark map. Only the chosen pin (and the one a card lights) wears its category colour, the same
    colour its card takes. The pin's colour is set inline on .mv2-pin; its parts read it from the body, so the body holds
    the outline look instead. */
@@ -644,9 +650,9 @@
 }
 
 /* An event's category icon (app/map-v2-pins.jsx, eventIcon; founder, 2026-12-23): EmojiTwo's drawing standing on a soft
-   shadow, with no disc, tail or colour behind it. Grey until chosen or lit, then in colour. Two pictures cross-fade, so no
-   filter runs while the map moves. The disc is only hidden: it carries the photo a chosen icon turns over to, and it comes
-   back whole if the icon fails to load (is-noicon). */
+   shadow, with no disc, tail or colour behind it. Always in full colour, so an event is
+   seen among the neutral places. The disc is only hidden: it carries the photo a chosen icon turns over to, and it comes back
+   whole if the icon fails to load (is-noicon). */
 .mv2-pin--icon:not(.is-noicon) :is([data-mv2='disc'], [data-mv2='tail'], [data-mv2='badge']) {
   visibility: hidden;
 }
@@ -661,22 +667,11 @@
   height: var(--pin-size);
   transform-origin: 50% 100%;
 }
-[data-mv2='icon-grey'],
-[data-mv2='icon-colour'] {
-  position: absolute;
-  left: 0;
-  top: 0;
+[data-mv2='icon-img'] {
   display: block;
   width: 100%;
   height: 100%;
   max-width: none;
-  transition: opacity var(--dur-fast) linear;
-}
-[data-mv2='icon-colour'] {
-  opacity: 0;
-}
-.mv2-pin.is-coloured:is(.is-selected, .is-lit) [data-mv2='icon-colour'] {
-  opacity: 1;
 }
 [data-mv2='icon-shade'] {
   position: absolute;
@@ -686,6 +681,14 @@
   height: var(--pin-icon-shade-h);
   margin-left: calc(var(--pin-icon-shade-w) / -2);
   background: radial-gradient(closest-side, var(--pin-icon-shade), transparent);
+}
+/* every 10 s an event in the focus circle rises over the pins around it, looks both ways and settles (MapV2Pins.peek sets
+   data-peek for one pass) */
+.maplibregl-marker[data-peek] [data-mv2='icon'] {
+  animation: mv2-icon-peek var(--dur-peek) var(--ease-enter) 1;
+}
+.maplibregl-marker[data-peek] [data-mv2='icon-shade'] {
+  animation: mv2-icon-peek-shade var(--dur-peek) var(--ease-enter) 1;
 }
 /* chosen: one hop and a sway once the pin has grown, then still. With a photo that has loaded, the icon then turns edge-on
    and the photo turns in, in a plain white ring. Reduced motion takes every duration and delay to 0: the photo just shows. */
@@ -737,6 +740,33 @@
   }
   86% {
     transform: scale(1.02, 0.98) rotate(1deg);
+  }
+}
+@keyframes mv2-icon-peek {
+  0%,
+  100% {
+    transform: none;
+  }
+  25% {
+    transform: translateY(-32%) rotate(-9deg);
+  }
+  50% {
+    transform: translateY(-32%) rotate(9deg);
+  }
+  75% {
+    transform: translateY(-26%) rotate(-4deg);
+  }
+}
+@keyframes mv2-icon-peek-shade {
+  0%,
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+  25%,
+  75% {
+    transform: scale(0.66);
+    opacity: 0.6;
   }
 }
 @keyframes mv2-icon-shade {

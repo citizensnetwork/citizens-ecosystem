@@ -460,6 +460,20 @@
       };
     }, [mapReady, scheduleDots]);
 
+    // Events inside the focus circle peek past the pins around them every 10 s (founder, 2026-12-23; MapV2Pins.peek). Skipped
+    // while the page is hidden, the map moves or a pin is chosen, and never run for someone who asked for less motion.
+    useEffect(() => {
+      const P = window.MapV2Pins;
+      if (!mapReady || !P || !P.peek) return undefined;
+      const id = setInterval(() => {
+        const mp = mapRef.current;
+        if (!mp || document.hidden || mp.isMoving() || !(dotBox.current.r > 0)) return;
+        if (window.MapV2 && window.MapV2.dur && window.MapV2.dur('base') === 0) return;
+        P.peek({ markers: markerObjs.current, project: (ll) => mp.project(ll), selectedId: selectedRef.current, litId: litRef.current });
+      }, P.PEEK_EVERY);
+      return () => clearInterval(id);
+    }, [mapReady]);
+
     // Keyboard and screen-reader reach (QA 2026-11-25, CCQA-0004). Only pins a sighted person can see are Tab stops
     // (MapV2Pins.chooseTabStops), worked out from the live layout: a pin counts as shown when it is displayed, its centre
     // is inside the map and the window, and the topmost element there is the pin itself (so a pin under the Explore
