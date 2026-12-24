@@ -76,6 +76,18 @@ describe("Map v2 tokens", () => {
     }
   });
 
+  it("the nav's icons are the logo's gold in both looks; only the screen you are on follows the look, on a soft gold splash", () => {
+    expect(css.match(/--nav-ico:/g)).toHaveLength(1); // one value: the dark look does not change it
+    expect(css).toContain("--nav-ico: var(--accent);");
+    expect(css).toContain("--nav-ico-on: var(--text-1);");
+    expect(css.match(/--nav-splash: color-mix\(in srgb, var\(--accent\) \d+%, transparent\);/g)).toHaveLength(2); // light and dark
+    const splash = css.slice(css.indexOf("[data-mv2='explore-nav'][aria-current='page']::before {")).split("}")[0];
+    expect(splash).toContain("width: min(var(--nav-splash-w), var(--nav-splash-most));");
+    expect(splash).toContain("background: var(--nav-splash);");
+    expect(splash).toContain("filter: blur(var(--nav-splash-blur));");
+    expect(splash).toContain("pointer-events: none;");
+  });
+
   it("component rules (everything after the token blocks) use no raw hex or px values", () => {
     // Components start after the reduced-motion block's closing brace (section 4).
     const marker = "/* ── 4. Components";

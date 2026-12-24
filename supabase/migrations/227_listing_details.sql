@@ -1,10 +1,9 @@
 -- ════════════════════════════════════════════════════════════════════
 --  227_listing_details
 --
---  NOT APPLIED. Needs the founder's yes in chat first (database change). After applying, run
---  docs/audit/probes/227_listing_details.probe.sql and the security advisor (0 ERROR, 0 new findings).
---  Until it is applied the app shows none of it: it looks for listing_detail_options first, and without it draws no field, no fact
---  and no empty place for them.
+--  APPLIED to production 2026-12-24, on the founder's yes in chat. The probe (docs/audit/probes/227_listing_details.probe.sql)
+--  passed 16 of 16 there, and the security advisor showed 0 ERROR and nothing new. On a database without it the app shows none of
+--  it: it looks for listing_detail_options first, and without it draws no field, no fact and no empty place for them.
 --
 --  Founder, 2026-12-24: the drawing "Connect portal, round two" ("And yes, please build this"), and "NEVER any hard coding".
 --

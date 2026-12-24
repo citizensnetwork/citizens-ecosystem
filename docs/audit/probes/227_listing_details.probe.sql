@@ -48,10 +48,10 @@ begin
   else
     -- drafts first: a published insert would tell followers, and this one is taken back anyway
     insert into public.events (title, description, category, location, latitude, longitude, date, created_by, status, visibility, max_attendees)
-    values ('Probe event', 'Probe', 'community', 'Probe', -25.75, 28.19, now() + interval '30 days', v_owner, 'draft', 'public', 1)
+    values ('Probe event', 'Probe', 'social-gatherings', 'Probe', -25.75, 28.19, now() + interval '30 days', v_owner, 'draft', 'public', 1)
     returning id into v_draft;
     insert into public.events (title, description, category, location, latitude, longitude, date, created_by, status, visibility, max_attendees)
-    values ('Probe event two', 'Probe', 'community', 'Probe', -25.75, 28.19, now() + interval '30 days', v_owner, 'published', 'public', 1)
+    values ('Probe event two', 'Probe', 'social-gatherings', 'Probe', -25.75, 28.19, now() + interval '30 days', v_owner, 'published', 'public', 1)
     returning id into v_event;
 
     perform set_config('request.jwt.claims', json_build_object('sub', v_owner, 'role', 'authenticated')::text, true);
