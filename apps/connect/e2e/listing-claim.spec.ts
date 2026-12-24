@@ -52,11 +52,11 @@ type Server = {
   declines: number;
 };
 
-/** A real-mode session for a plain Citizen, with the three claim endpoints mocked like the server answers them. */
-async function openAsCitizen(page: Page, initial: Waiting | null): Promise<Server> {
+/** A real-mode session, a plain Citizen's unless said otherwise, with the three claim endpoints mocked like the server answers them. */
+async function openAsCitizen(page: Page, initial: Waiting | null, profile = { role: "citizen", contributor_status: "not_applied" }): Promise<Server> {
   const server: Server = { waiting: initial, asks: 0, confirms: 0, declines: 0 };
   await mockAppShell(page, { supabaseUrl: FAKE_PROJECT, anonKey: "e2e-anon-key" });
-  await signInToFakeProject(page, { user: USER, profile: { role: "citizen", contributor_status: "not_applied" } });
+  await signInToFakeProject(page, { user: USER, profile });
   // Registered after the /api/** catch-all, so these win for their paths.
   await page.route("**/api/contributor/claim", (route: Route) => {
     if (route.request().method() === "GET") {
@@ -182,7 +182,8 @@ test.describe("Verify-first attach (C10)", () => {
   });
 
   test("an owner who signed in AS the listing's own account (a new address) confirms it and opens their dashboard", async ({ page }) => {
-    const server = await openAsCitizen(page, { ...WAITING, mode: "self" });
+    // the database offers "self" only to an account that is a Contributor already (migration 196)
+    const server = await openAsCitizen(page, { ...WAITING, mode: "self" }, { role: "contributor", contributor_status: "approved" });
     await page.goto("/");
     await expect(dialog(page).getByRole("heading", { name: "Is “Grace Point Community Church” your listing?" })).toBeVisible({ timeout: 15_000 });
     await expect(page.locator('[data-screen="dashboard"]')).toHaveCount(0);

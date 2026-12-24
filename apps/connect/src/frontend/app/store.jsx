@@ -1034,6 +1034,8 @@
       setNav(next);
       writeHistory(next, replace || same);
       if (scroll) scrollTop();
+      // Whether they have a portal to open is asked once this has settled (settleRoute): approval or an admin's assist may come with it.
+      if (ROUTES.accessFor(next) === 'contributor') gatePending.current = true;
     }, [writeHistory]);
 
     // Did a press bring us to this screen, or its address (a link, a refresh, Back)? The portal's pull-ups ask: only after a
@@ -1049,13 +1051,10 @@
       if (window.CC_AUTH && !realUser && ROUTES.accessFor({ page, params }) === 'contributor') {
         pressed.current = true;
         commitNav({ page, params }, false, true);
-        gatePending.current = true;
         askedFrom.current = true;
         showSignIn();
         return;
       }
-      // Whether they have a listing to open is asked once this press has settled: approval or an admin's assist may come with it.
-      if (ROUTES.accessFor({ page, params }) === 'contributor') gatePending.current = true;
       pressed.current = true;
       commitNav({ page, params }, !!(opts && opts.replace), !(opts && opts.keepScroll));
     }, [realUser, commitNav]);

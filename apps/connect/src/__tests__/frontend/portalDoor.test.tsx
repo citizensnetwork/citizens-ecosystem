@@ -123,6 +123,9 @@ describe("Me", () => {
     await signIn("citizen", "not_applied");
     await go("dashboard");
     expect(app.nav.page).not.toBe("dashboard");
+    act(() => app.resetNav("dashboard"));                       // the way a confirmed listing is opened
+    await settle();
+    expect(app.nav.page).not.toBe("dashboard");
   });
 
   it("somebody signed in without a listing sees no way into one", async () => {
