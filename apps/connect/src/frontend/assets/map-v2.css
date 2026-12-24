@@ -333,6 +333,7 @@
   --xs-preview-w: 520px;                    /* the preview on a wide screen */
   --xs-preview-img: 168px;
   --xs-refine-w: 380px;
+  --nav-over: var(--space-2);               /* the nav's band runs this far past the foot of the screen: where a phone rounds to its own pixels, no line of the page shows under it */
   --xs-dock-clear: 132px;                   /* room under Explore's last row for the floating nav */
   --pt-ico: 36px;                           /* the Contributor portal (4p): a row's round icon */
   --pt-pic: 44px;                           /* ...its picture */
@@ -5125,10 +5126,13 @@ button[data-mv2='app-end-go']:disabled {
     top: calc(var(--space-2) * -1);
     -webkit-mask-image: linear-gradient(to top, black calc(100% - var(--space-4)), transparent 100%);
     mask-image: linear-gradient(to top, black calc(100% - var(--space-4)), transparent 100%);
-    bottom: calc((var(--safe-bottom) + var(--space-1) + var(--nav-lift)) * -1);
+    bottom: calc((var(--safe-bottom) + var(--space-1) + var(--nav-lift) + var(--nav-over)) * -1);
   }
   [data-mv2='explore-dock'][data-ride][data-rest]::before {
-    bottom: calc((var(--safe-bottom) + var(--space-1) + var(--nav-lift)) * -1);
+    /* the fade starts where it did: only the hidden end of the band grew */
+    -webkit-mask-image: linear-gradient(to top, black calc(var(--fade-bar-mask) + var(--nav-over) / 2), transparent 100%);
+    mask-image: linear-gradient(to top, black calc(var(--fade-bar-mask) + var(--nav-over) / 2), transparent 100%);
+    bottom: calc((var(--safe-bottom) + var(--space-1) + var(--nav-lift) + var(--nav-over)) * -1);
   }
   [data-mv2='home']:has([data-mv2='explore-host'][data-mode='strip']) [data-mv2='explore-dock'][data-ride]::before {
     bottom: calc((var(--space-1) + var(--nudge-room)) * -1);

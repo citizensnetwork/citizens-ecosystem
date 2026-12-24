@@ -101,6 +101,13 @@ describe("Map v2 tokens", () => {
     expect(shell).toMatch(/--phone-dock-clear:calc\(var\(--xp-dock-h\) \+ var\(--nav-lift\)/);   // and the end of a page clears it there
   });
 
+  it("the nav's band runs past the foot of the screen, so no line of the page shows under it (founder, 2026-12-24)", () => {
+    expect(css).toContain("--nav-over: var(--space-2);");
+    const past = "bottom: calc((var(--safe-bottom) + var(--space-1) + var(--nav-lift) + var(--nav-over)) * -1);";
+    for (const sel of ["[data-mv2='explore-dock']:not([data-ride])::before", "[data-mv2='explore-dock'][data-ride][data-rest]::before"])
+      expect(css.slice(css.indexOf(`  ${sel} {`)).split("}")[0], sel).toContain(past);   // every screen off the map, and the map
+  });
+
   it("component rules (everything after the token blocks) use no raw hex or px values", () => {
     // Components start after the reduced-motion block's closing brace (section 4).
     const marker = "/* ── 4. Components";

@@ -294,7 +294,13 @@ test.describe("the map home on a phone", () => {
     const nav = page.locator("[data-mv2='explore-dock']:visible");
     const top = async () => Math.round((await nav.boundingBox())!.y);
     const map = await top();
-    const same = async (where: string) => { await expect.poll(top, { message: where }).toBe(map); };
+    // the band under the nav runs past the foot of the screen, so no line of the page shows beneath it
+    const over = () => nav.evaluate((el) => el.getBoundingClientRect().bottom - parseFloat(getComputedStyle(el, "::before").bottom) - window.innerHeight);
+    const same = async (where: string) => {
+      await expect.poll(top, { message: where }).toBe(map);
+      await expect.poll(over, { message: `${where}: the foot is covered` }).toBeGreaterThan(4);
+    };
+    await same("the map");
     await dock(page).locator("[data-nav='explore']").click();
     await expect(sheet(page)).toHaveAttribute("data-open", "");
     await same("Explore's pull-up, open");
