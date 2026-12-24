@@ -188,10 +188,11 @@
   --nav-ico: var(--accent);                 /* the nav's icons: the logo's gold in both looks */
   --nav-ico-w: 56px;
   --nav-ico-h: 30px;
-  --nav-glow: color-mix(in srgb, var(--text-1) 9%, transparent); /* the soft glow round the icon of the screen you are on, */
-  --nav-glow-w: 96px;                       /* ...its size, */
-  --nav-glow-most: 24vw;                    /* ...narrower on a small phone, so it never reaches the next icon */
-  --nav-glow-h: 80px;
+  --nav-pill: transparent;                  /* the pill round the icon and word of the screen you are on: only its border in the light look, */
+  --nav-pill-line: color-mix(in srgb, var(--text-1) 13%, transparent); /* ...the border, */
+  --nav-pill-w: 84px;                       /* ...its size, */
+  --nav-pill-most: 23vw;                    /* ...narrower on a small phone, so it never reaches the next word */
+  --nav-pill-h: 54px;
   --select-w: 3px;                          /* the gold ring of the nav button and a selected Explore card */
   --nav-btn: 56px;                          /* the folded nav: one round button */
   --nav-zone: calc(var(--nav-btn) + var(--space-3) * 2 + var(--safe-bottom));
@@ -419,7 +420,8 @@
   --explore-bg: rgba(26, 23, 20, 0.96);
   --nav-dim: rgba(0, 0, 0, 0.32);
   --accent-soft: rgba(242, 189, 34, 0.3);
-  --nav-glow: color-mix(in srgb, var(--text-1) 13%, transparent);
+  --nav-pill: color-mix(in srgb, var(--text-1) 13%, transparent);
+  --nav-pill-line: color-mix(in srgb, var(--text-1) 26%, transparent);
   --xp-sheet: transparent;
   --xp-tile: rgba(60, 63, 68, 0.6);
   --xp-tile-line: rgba(247, 246, 241, 0.14);
@@ -5012,11 +5014,10 @@ button[data-mv2='app-end-go']:disabled {
   transform: translateX(-50%);
   animation: mv2-fade-in var(--dur-fast) linear;
 }
-/* the wide screens' pill is small and its buttons are close together, so the glow stays within one of them */
+/* the wide screens' pill is small and its buttons are close together, so this one stays within one of them */
 @media (min-width: 48rem) {
   [data-mv2='explore-dock'] {
-    --nav-glow-w: var(--nav-ico-w);
-    --nav-glow-h: calc(var(--nav-ico-h) + var(--space-4));
+    --nav-pill-w: var(--nav-ico-w);
   }
 }
 /* Peek / carousel owns the screen foot — hide the foot nav (founder mockup, 2026-12-13). */
@@ -5258,9 +5259,9 @@ button[data-mv2='app-end-go']:disabled {
   color: var(--text-1);
   cursor: pointer;
 }
-/* The nav's gold is the logo's gold (founder, 2026-12-24): every icon in both looks. The screen you are on has a soft glow
-   with its icon in the middle: one tone, deepest at the icon and the same on every side, never a rim. Gold on cream is 1.6 to 1, so the word under each icon, always
-   --text-1, is what says where a button goes. */
+/* The nav's gold is the logo's gold (founder, 2026-12-24): every icon in both looks. The screen you are on has a bordered
+   pill round its icon and word, like the portal's switches: only the border on cream, a light fill as well in the dark
+   look. Gold on cream is 1.6 to 1, so the word under each icon, always --text-1, is what says where a button goes. */
 [data-mv2='explore-nav'] .inline-icon {
   display: grid;
   place-items: center;
@@ -5268,25 +5269,18 @@ button[data-mv2='app-end-go']:disabled {
   height: var(--nav-ico-h);
   color: var(--nav-ico);
 }
-[data-mv2='explore-nav'][aria-current='page'] .inline-icon {
-  position: relative;
-}
-[data-mv2='explore-nav'][aria-current='page'] .inline-icon::before {
+[data-mv2='explore-nav'][aria-current='page']::before {
   content: '';
   position: absolute;
   top: 50%;
   left: 50%;
   z-index: var(--z-under);
-  width: min(var(--nav-glow-w), var(--nav-glow-most));
-  height: var(--nav-glow-h);
-  background: radial-gradient(
-    closest-side,
-    var(--nav-glow),
-    color-mix(in srgb, var(--nav-glow) 85%, transparent) 25%,
-    color-mix(in srgb, var(--nav-glow) 50%, transparent) 50%,
-    color-mix(in srgb, var(--nav-glow) 15%, transparent) 75%,
-    transparent
-  );
+  box-sizing: border-box;
+  width: min(var(--nav-pill-w), var(--nav-pill-most));
+  height: var(--nav-pill-h);
+  border: 1px solid var(--nav-pill-line);
+  border-radius: var(--radius-full);
+  background: var(--nav-pill);
   transform: translate(-50%, -50%);
   pointer-events: none;
 }

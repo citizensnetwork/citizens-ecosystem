@@ -76,18 +76,18 @@ describe("Map v2 tokens", () => {
     }
   });
 
-  it("the nav's icons are the logo's gold in both looks; the screen you are on has one even glow round its icon", () => {
+  it("the nav's icons are the logo's gold in both looks; the screen you are on has a bordered pill round it", () => {
     expect(css.match(/--nav-ico:/g)).toHaveLength(1); // one value: the dark look does not change it
     expect(css).toContain("--nav-ico: var(--accent);");
     expect(css).not.toContain("--nav-ico-on");
-    expect(css.match(/--nav-glow:/g)).toHaveLength(2); // light and dark
-    const glow = css.slice(css.indexOf("[data-mv2='explore-nav'][aria-current='page'] .inline-icon::before {")).split("}")[0];
-    expect(glow).toContain("width: min(var(--nav-glow-w), var(--nav-glow-most));");
-    // it is deepest at the icon and only ever fades from there: no second colour and no shadow that would draw a rim
-    expect([...glow.matchAll(/var\(--nav-glow\) (\d+)%/g)].map((m) => Number(m[1]))).toEqual([85, 50, 15]);
-    expect(glow).toContain("closest-side");
-    expect(glow).not.toContain("box-shadow");
-    expect(glow).toContain("pointer-events: none;");
+    for (const token of ["--nav-pill:", "--nav-pill-line:"]) expect(css.match(new RegExp(token, "g")), token).toHaveLength(2); // light and dark
+    expect(css).toContain("--nav-pill: transparent;"); // no fill on cream: the border alone says where you are
+    const pill = css.slice(css.indexOf("[data-mv2='explore-nav'][aria-current='page']::before {")).split("}")[0];
+    expect(pill).toContain("width: min(var(--nav-pill-w), var(--nav-pill-most));");
+    expect(pill).toContain("border: 1px solid var(--nav-pill-line);");
+    expect(pill).toContain("border-radius: var(--radius-full);");
+    expect(pill).toContain("background: var(--nav-pill);");
+    expect(pill).toContain("pointer-events: none;");
   });
 
   it("a phone's nav stands at one height on every screen: the map's (founder, 2026-12-24)", () => {
