@@ -175,9 +175,11 @@
   /** A web address as saved: https:// put in front of a bare one, null when empty. */
   const webAddress = (v) => { const t = String(v == null ? '' : v).trim(); return t ? (/^https?:\/\//i.test(t) ? t : 'https://' + t) : null; };
 
+  const DETAILS_LOST = 'It is saved, but not what it costs or what is good to know. Please try again.';
+
   // The columns the other dates of an event share with the first (addDates).
   const SAME_ON_EACH_DATE = ['title', 'description', 'category', 'location', 'created_by', 'image_url', 'website_url', 'volunteer_openings', 'attendees_visible',
-    'latitude', 'longitude', 'place_id', 'purpose', 'bring_items', 'lets_starter', 'is_recurring', 'recurring_pattern'];
+    'latitude', 'longitude', 'place_id', 'purpose', 'bring_items', 'lets_starter', 'is_recurring', 'recurring_pattern', 'max_attendees'];
 
   /**
    * The other dates of one event: an event of its own for each, at the same time of day, so each has its own page and guest list.
@@ -185,7 +187,7 @@
    * in one step after, which tells nobody. Whatever could not be listed is taken out again, so nothing half made stays behind.
    * Returns the rows that are up, as the app holds them ([] when it failed).
    */
-  async function addDates(first, days, gallery, userId) {
+  async function addDates(first, days, form, userId) {
     const sb = window.CC_SUPABASE;
     const start = new Date(first.date);
     const length = first.end_time ? new Date(first.end_time).getTime() - start.getTime() : 0;
@@ -205,7 +207,8 @@
       console.warn('[addDates] not listed', listed.error || left.length);
       await sb.from('events').delete().in('id', left);
     }
-    const photos = await Promise.all((listed.data || []).map((r) => syncListingGallery(sb, 'event', r.id, gallery, userId)));
+    const photos = await Promise.all((listed.data || []).map((r) => syncListingGallery(sb, 'event', r.id, form.gallery, userId)));
+    await Promise.all((listed.data || []).map((r) => window.CCDetails.save('event', r.id, form.details)));
     return (listed.data || []).map((r, i) => ({ ...adaptEvent(r), gallery: photos[i] }));
   }
 
@@ -405,6 +408,7 @@
       volunteeringEnabled: !!r.volunteer_openings,
       // Where it happens, what it is for, what to bring (migration 212; empty until it is applied)
       ...window.EventExtras.fromRow(r),
+      maxGuests: window.EventExtras.guestLimit(r.max_attendees),
       attendeesVisible: ['public', 'authenticated', 'count_only'].includes(r.attendees_visible)
         ? r.attendees_visible : 'authenticated',
       coverPhoto: r.image_url || '',
@@ -1534,10 +1538,12 @@
           const { data, error } = await window.CC_SUPABASE.from('events').insert(row).select('*').single();
           if (error) throw error;
           const gallery = await syncListingGallery(window.CC_SUPABASE, 'event', data.id, form.gallery, realUser.id);
-          const rest = series ? await addDates(data, more, form.gallery, realUser.id) : [];
+          const rest = series ? await addDates(data, more, form, realUser.id) : [];
+          const told = await window.CCDetails.save('event', data.id, form.details);
           setEvents((prev) => [{ ...adaptEvent(data), gallery }, ...rest, ...prev]);
           if (rest.length < more.length) toast('The first date is on the map, but not the others. Open the event to add them.', 'red');
           else toast(geo ? (rest.length ? 'All ' + (rest.length + 1) + ' dates are on the map.' : 'Your event is on the map.') : 'Your event is published. We couldn’t place that address on the map with confidence, so edit it and set the pin.', 'green');
+          if (!told) toast(DETAILS_LOST, 'red');
           if (form.launchBroadcast && role === 'contributor') sendBroadcast('event', data.id, form.launchBroadcast);
           finish(true, data);
         } catch (e) {
@@ -1615,9 +1621,11 @@
           const { data, error } = await window.CC_SUPABASE.from('events').update(row).eq('id', id).select('*').single();
           if (error) throw error;
           const gallery = await syncListingGallery(window.CC_SUPABASE, 'event', id, form.gallery, realUser.id);
-          const rest = more.length ? await addDates(data, more, form.gallery, realUser.id) : [];
+          const rest = more.length ? await addDates(data, more, form, realUser.id) : [];
+          const told = await window.CCDetails.save('event', id, form.details);
           setEvents((prev) => rest.concat(prev.map((e) => (e.id === id ? { ...adaptEvent(data), status: e.status, gallery } : e))));
           if (rest.length < more.length) toast('Your changes are saved, but the extra dates are not. Please add them again.', 'red');
+          else if (!told) toast(DETAILS_LOST, 'red');
           else toast('Event updated.', 'green');
           finish(true);
         } catch (e) {
@@ -1698,7 +1706,8 @@
           const gallery = await syncListingGallery(window.CC_SUPABASE, 'place', data.id, form.gallery, realUser.id);
           // The insert returns a raw row (no category embed); resolve the slug locally.
           setPlaces((prev) => [{ ...adaptPlace(data), category: form.category || '', gallery }, ...prev]);
-          toast('Your place is on the map.', 'green');
+          if (await window.CCDetails.save('place', data.id, form.details)) toast('Your place is on the map.', 'green');
+          else toast(DETAILS_LOST, 'red');
           finish(true, data);
         } catch (e) {
           console.warn('[createPlace]', e);
@@ -1757,7 +1766,8 @@
           if (error) throw error;
           const gallery = await syncListingGallery(window.CC_SUPABASE, 'place', id, form.gallery, realUser.id);
           setPlaces((prev) => prev.map((p) => (p.id === id ? { ...adaptPlace(data), category: form.category || p.category, status: p.status, gallery } : p)));
-          toast('Place updated.', 'green');
+          if (await window.CCDetails.save('place', id, form.details)) toast('Place updated.', 'green');
+          else toast(DETAILS_LOST, 'red');
           finish(true);
         } catch (e) {
           console.warn('[updatePlace]', e);
@@ -2336,6 +2346,16 @@
               if (!c.ok) throw new Error('clear considering');
             }
             const res = await authedFetch('/api/rsvp', { method: 'POST', body: JSON.stringify({ event_id: eventId }) });
+            if (res.status === 409 && (await res.json().catch(() => ({}))).remaining === 0) {
+              // no room left: whoever was considering it still is
+              setConnected((prev) => { const n = new Set(prev); n.delete(eventId); return n; });
+              if (wasConsidering) {
+                const back = await authedFetch('/api/consider', { method: 'POST', body: JSON.stringify({ event_id: eventId }) });
+                if (back.ok) setConsidering((prev) => new Set(prev).add(eventId));
+              }
+              toast('This event is full.', 'gold');
+              return;
+            }
             if (!res.ok) throw new Error('rsvp post');
           }
         } catch (e) {

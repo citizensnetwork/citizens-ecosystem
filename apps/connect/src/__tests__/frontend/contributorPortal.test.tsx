@@ -61,7 +61,7 @@ beforeAll(() => {
     uploadImage: vi.fn(async () => pic("new")),
   });
   [
-    "routes.jsx", "map-v2-lib.jsx", "cohost-lib.jsx", "moments-lib.jsx", "serving-areas-lib.jsx", "location-lib.jsx", "data.jsx", "lets-lib.jsx", "event-extras.jsx", "portal-lib.jsx", "studio-lib.jsx", "pop-ups-lib.jsx", "map-v2-strings.jsx", "map-v2-time.jsx",
+    "routes.jsx", "map-v2-lib.jsx", "cohost-lib.jsx", "moments-lib.jsx", "serving-areas-lib.jsx", "location-lib.jsx", "data.jsx", "lets-lib.jsx", "event-extras.jsx", "listing-details.jsx", "portal-lib.jsx", "studio-lib.jsx", "pop-ups-lib.jsx", "map-v2-strings.jsx", "map-v2-time.jsx",
     "map-v2-qr.jsx", "map-v2-gallery.jsx", "map-v2-news.jsx", "map-v2-card.jsx", "map-v2-row.jsx", "map-v2-nearby.jsx", "map-v2-sheet.jsx", "map-v2-switch.jsx", "page-hero.jsx", "event-updates.jsx",
     "pop-ups.jsx", "listing-actions.jsx", "pull-up.jsx", "map-v2-explore.jsx", "connect-me.jsx", "contributor-profile.jsx", "contact-connect.jsx", "profiles.jsx", "listing-pages.jsx",
     "portal-kit.jsx", "dashboard.jsx", "studio.jsx", "create.jsx", "portal.jsx",
@@ -369,5 +369,75 @@ describe("a new place", () => {
     await press(row(/^People can visit it/));
     await press(row("See your place"));
     expect(within(top()).getByRole("alert").textContent).toBe("Still needed: a name, where it is, what kind it is.");
+  });
+});
+
+describe("once migration 227 is live", () => {
+  const CHOICES = [
+    { kind: "event", part: "cost", key: "free", label: "Free", sort: 1 }, { kind: "event", part: "cost", key: "paid", label: "Costs money", sort: 2 },
+    { kind: "event", part: "know", key: "parking", label: "Parking", sort: 1 }, { kind: "place", part: "know", key: "wifi", label: "Wi-Fi", sort: 1 },
+  ];
+  let wrote: { table: string; row: Any }[];
+  beforeEach(() => {
+    wrote = [];
+    const tables: Record<string, Any[]> = {
+      listing_detail_options: CHOICES,
+      display_groups: [{ surface: "event", part: "section", most: null }, { surface: "event", part: "button", most: 2 }],
+      display_options: [{ surface: "event", part: "section", key: "gallery", sort: 1, is_default: true }, { surface: "event", part: "section", key: "events", sort: 2, is_default: false }, { surface: "event", part: "button", key: "website", sort: 1, is_default: true }],
+      contributor_display: [{ surface: "event", part: "section", keys: ["gallery", "events"], titles: {} }],
+    };
+    w.CC_SUPABASE = {
+      from: (table: string) => {
+        const chain: Any = { then: (ok: (v: unknown) => unknown) => Promise.resolve({ data: tables[table] || [], error: null }).then(ok), upsert: async (row: Any) => { wrote.push({ table, row }); return { error: null }; }, maybeSingle: async () => ({ data: null, error: null }) };
+        for (const m of ["select", "eq", "in", "order", "limit", "gt", "gte", "is", "neq", "not", "or", "lte", "lt"]) chain[m] = () => chain;
+        return chain;
+      },
+      channel: () => ({ on() { return this; }, subscribe() { return this; } }), removeChannel: () => {},
+    };
+    w.CCDetails.forget();
+  });
+  afterEach(() => { w.CC_SUPABASE = undefined; w.CCDetails.forget(); });
+
+  it("an event says what it costs, what is good to know and how many can come, on the page as it is changed", async () => {
+    await editor({ kind: "event", editing: app.ownEvents[0] });
+    await press(q("[data-part='cost']"));
+    await press(row("Costs money"));
+    fireEvent.change(within(top()).getByRole("textbox", { name: "How much, in a few words" }), { target: { value: "R50 at the door" } });
+    fireEvent.change(within(top()).getByRole("textbox", { name: "Page to book on" }), { target: { value: "tickets.example/one" } });
+    await press(row("Done"));
+    await press(q("[data-part='know']"));
+    await press(q("[role='switch']", top()) || row("Parking"));
+    await press(row("Done"));
+    await press(q("[data-part='guests']"));
+    fireEvent.change(within(top()).getByRole("spinbutton", { name: "How many people can come?" }), { target: { value: "40" } });
+    await press(row("Done"));
+    const stage = q("[data-mv2='studio-stage']")!;
+    expect(q("[data-fact='cost']", stage)!.textContent).toContain("R50 at the door");
+    expect(q("[data-fact='know']", stage)!.textContent).toContain("Parking");
+    await press(q("[data-choice='page']"));
+    expect(q("[data-fact='room']", stage)!.textContent).toContain("Room for 40 people");
+    expect(q("[data-fact='cost'] a", stage)!.getAttribute("href")).toBe("https://tickets.example/one");
+    await press(screen.getByRole("button", { name: "Put 3 changes live" }));
+    expect(app.updateEvent.mock.calls[0][1]).toMatchObject({ maxGuests: "40", details: { cost: "paid", costWords: "R50 at the door", booking: "tickets.example/one", know: ["parking"] } });
+  });
+  it("a row takes the Contributor's own words, kept with what shows, and the usual words come back when it is emptied", async () => {
+    await editor({ kind: "event", editing: app.ownEvents[0] });
+    await press(q("[data-part='rows']"));
+    const box = within(top()).getByRole("textbox", { name: "Events" });
+    expect(box.getAttribute("placeholder")).toBe("More from them");
+    fireEvent.change(box, { target: { value: "  Our   suppers " } });
+    await act(async () => { fireEvent.blur(box); });
+    expect(wrote).toEqual([{ table: "contributor_display", row: { contributor_id: C1, surface: "event", part: "section", keys: ["gallery", "events"], titles: { events: "Our suppers" } } }]);
+    fireEvent.change(within(top()).getByRole("textbox", { name: "Events" }), { target: { value: "" } });
+    await act(async () => { fireEvent.blur(within(top()).getByRole("textbox", { name: "Events" })); });
+    expect(wrote[1].row.titles).toEqual({});
+  });
+  it("before it is live, none of it is offered", async () => {
+    w.CC_SUPABASE = undefined;
+    w.CCDetails.forget();
+    await editor({ kind: "event", editing: app.ownEvents[0] });
+    for (const p of ["cost", "know"]) expect(q(`[data-part='${p}']`)).toBeNull();
+    await press(q("[data-part='guests']"));
+    expect(within(top()).queryByRole("spinbutton")).toBeNull();
   });
 });

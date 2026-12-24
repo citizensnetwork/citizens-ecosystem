@@ -227,8 +227,33 @@
           h('input', { value: f.socials[p.key] || '', placeholder: p.placeholder || p.label, 'aria-label': p.label, onChange: (e) => social(p.key, e.target.value) })))));
   }
 
-  const GuestsEdit = ({ f, set, type }) => h('div', { 'data-mv2': 'portal-stack' },
+  /** What it costs, and a page to book on. A place has no cost of its own, only the page. */
+  function CostEdit({ f, set, type }) {
+    const W = F();
+    const { cost } = window.CCDetails.useChoices(type);
+    const d = f.details;
+    const put = (patch) => set({ details: Object.assign({}, d, patch) });
+    const wrong = !!d.booking.trim() && !window.CCDetails.bookingUrl(d.booking);
+    return h('div', { 'data-mv2': 'portal-stack' },
+      cost.length ? h(Chips, { label: T().parts.cost, value: d.cost, options: cost, onPick: (id) => put({ cost: d.cost === id ? '' : id }) }) : null,
+      cost.length && d.cost ? h(Field, { label: W.costWords, placeholder: W.costHint, maxLength: window.CCDetails.COST_MAX, value: d.costWords, onChange: (e) => put({ costWords: e.target.value }) }) : null,
+      h(Field, { label: W.booking, inputMode: 'url', placeholder: W.bookingHint, value: d.booking, onChange: (e) => put({ booking: e.target.value }) }),
+      wrong ? h('small', { role: 'status' }, W.bookingWrong) : null);
+  }
+  function KnowEdit({ f, set, type }) {
+    const { know } = window.CCDetails.useChoices(type);
+    const has = f.details.know;
+    return h('div', { 'data-mv2': 'portal-card' }, know.map((c) => h(Tog, {
+      key: c.id, label: c.label, on: has.indexOf(c.id) !== -1,
+      onChange: (on) => set({ details: Object.assign({}, f.details, { know: on ? has.concat(c.id) : has.filter((k) => k !== c.id) }) }),
+    })));
+  }
+
+  const GuestsEdit = ({ f, set, type, ctx }) => h('div', { 'data-mv2': 'portal-stack' },
     h('div', { 'data-mv2': 'portal-card' }, h(Tog, { label: F().helpers, why: F().helpersWhy, on: f.volunteeringEnabled, onChange: (volunteeringEnabled) => set({ volunteeringEnabled }) })),
+    type === 'event' && ctx.detailsLive ? h('div', { 'data-mv2': 'portal-group' },
+      h(Field, { label: F().room, type: 'number', inputMode: 'numeric', min: 1, max: window.EventExtras.GUESTS_MAX, placeholder: F().roomHint, value: f.maxGuests, onChange: (e) => set({ maxGuests: e.target.value }) }),
+      h('small', null, F().roomWhy)) : null,
     type === 'event' ? h('div', { 'data-mv2': 'portal-group' }, h('h3', { 'data-mv2': 'cp-h' }, F().guestList),
       h(Chips, { label: F().guestList, value: f.attendeesVisible, options: L.GUEST_LISTS.map((id) => ({ id, label: F().guestLists[id] })), onPick: (attendeesVisible) => set({ attendeesVisible }) }),
       h('small', null, F().guestListWhy)) : null,
@@ -273,16 +298,19 @@
     const surface = type === 'contributor' && view === 'page' ? 'profile' : type;
     const { display } = ctx;
     if (display.status === 'missing') return h('p', { role: 'status', 'data-mv2': 'portal-note' }, Lk.soon);
-    const save = async (s, p, keys) => { const ok = await display.save(s, p, keys); ctx.app.toast(ok ? Lk.saved : Lk.failed, ok ? 'green' : 'red'); if (ok) ctx.forget(); };
+    const told = (ok) => { ctx.app.toast(ok ? Lk.saved : Lk.failed, ok ? 'green' : 'red'); if (ok) ctx.forget(); };
+    const save = async (s, p, keys) => told(await display.save(s, p, keys));
     const block = (s, p, title, lacks) => h(K.DisplayGroup, { key: s + p, display, surface: s, part: p, title, onSave: save, toast: ctx.app.toast, lacks });
     return h('div', { 'data-mv2': 'portal-stack' },
       part === 'buttons' ? block(surface, 'button', Lk.titles.kind.button, lacksFor(type, ctx.item, ctx.app))
-        : [block(surface, 'section', Lk.titles.kind.section), block(surface === 'profile' ? 'profile' : 'pull_up', 'social', surface === 'profile' ? Lk.titles.profile.social : Lk.titles.pull_up.social)],
+        : [block(surface, 'section', Lk.titles.kind.section),
+          h(K.RowTitles, { key: 'titles', display, surface, onSave: async (s, k, words) => told(await display.saveTitle(s, k, words)) }),
+          block(surface === 'profile' ? 'profile' : 'pull_up', 'social', surface === 'profile' ? Lk.titles.profile.social : Lk.titles.pull_up.social)],
       h('small', null, T().shared[surface]));
   }
 
   const EDITORS = {
-    photos: PhotosEdit, name: NameEdit, words: WordsEdit, when: WhenEdit, where: WhereEdit, kind: KindEdit, bring: BringEdit, reach: ReachEdit, guests: GuestsEdit, hours: HoursEdit,
+    photos: PhotosEdit, name: NameEdit, words: WordsEdit, when: WhenEdit, where: WhereEdit, kind: KindEdit, bring: BringEdit, reach: ReachEdit, guests: GuestsEdit, hours: HoursEdit, cost: CostEdit, booking: CostEdit, know: KnowEdit,
     cohosts: ({ ctx }) => h(Plate, null, h(window.CohostPanel, { sb: window.CC_SUPABASE, event: ctx.item, contributors: ctx.app.contributors, selfId: ctx.app.activeContributorId, toast: ctx.app.toast })),
     about: ({ ctx, type }) => h(Plate, null, h(window.AboutSections.Card, { contributorId: ctx.app.activeContributorId, places: type === 'place' ? [ctx.item] : ctx.places, only: type === 'place' ? ctx.item.id : undefined, canEdit: true })),
     services: ({ ctx }) => h(Plate, null, h(window.CCServices.MyServices, { app: ctx.app })),
@@ -293,6 +321,7 @@
   const ICONS = {
     name: 'Type', photos: 'Image', words: 'PenSquare', when: 'Clock', where: 'MapPin', kind: 'LayoutGrid', bring: 'ListChecks', reach: 'Phone', guests: 'Users', cohosts: 'Handshake',
     hours: 'Clock', about: 'BookOpen', services: 'HandHeart', buttons: 'SquareMousePointer', rows: 'Rows3',
+    cost: 'Ticket', booking: 'Ticket', know: 'Info',
   };
 
   /** One part, open. Its changes are its own until Done; closing it another way leaves the page as it was. */
@@ -311,7 +340,7 @@
   // ── the editor ────────────────────────────────────────────────────
 
   /** What a part says of itself in the list: the words themselves, '' when it is empty. */
-  function summary(part, type, form, item) {
+  function summary(part, type, form, item, choices) {
     const W = T();
     const cat = window.DATA.getItemCategory(Object.assign({}, item, { type }));
     switch (part) {
@@ -325,6 +354,9 @@
       case 'reach': return [form.phone, form.contactEmail, form.website].filter(Boolean).concat(window.DATA.SOCIAL_PLATFORMS.filter((p) => form.socials[p.key]).map((p) => p.label)).join(', ');
       case 'guests': return form.volunteeringEnabled ? window.MapV2Strings.portal.place.helpersOn : window.MapV2Strings.portal.place.helpersOff;
       case 'hours': return form.openHours;
+      case 'cost': { const c = choices.cost.find((x) => x.id === form.details.cost); return [c && c.label, c && form.details.costWords, form.details.booking].filter(Boolean).join(', '); }
+      case 'booking': return form.details.booking;
+      case 'know': return choices.know.filter((c) => form.details.know.indexOf(c.id) !== -1).map((c) => c.label).join(', ');
       default: return W.why[part] || '';
     }
   }
@@ -352,6 +384,14 @@
     const manages = role === 'owner' || role === 'editor';
     const isOwner = role === 'owner';
     const display = K.useDisplay(manages ? app.activeContributorId : '');
+    // cost, booking and good to know live beside the listing: they join the form, and every step back, once they are read
+    const choices = window.CCDetails.useChoices(type);
+    const stored = window.CCDetails.useStored(type, fresh ? f.copyId || '' : item.id);
+    useEffect(() => {
+      if (!stored) return;
+      const join = (x) => (x.details ? x : Object.assign({}, x, { details: stored }));
+      setF(join); setSaved((x) => x && join(x)); setPast((list) => list.map(join));
+    }, [stored]);
 
     const base = useMemo(() => {
       if (fresh) return Object.assign({ organizerId: app.activeContributorId || (app.realUser && app.realUser.id) || null, organizerName: manages ? '' : (app.user && app.user.name) || '' }, item);
@@ -366,12 +406,13 @@
 
     const slug = app.activeContributor && app.activeContributor.slug;
     const forget = () => { if (slug && window.MapV2Sheet && window.MapV2Sheet.forgetDetail) window.MapV2Sheet.forgetDetail(slug); };
-    const ctx = { app, item: now, places: (app.ownPlaces || []).filter((p) => p.status !== 'cancelled'), display, manages, isOwner, saved: !fresh, forget };
+    const ctx = { app, item: now, places: (app.ownPlaces || []).filter((p) => p.status !== 'cancelled'), display, manages, isOwner, saved: !fresh, forget, detailsLive: choices.live };
     const parts = L.PARTS[type].filter((p) => {
       if (p === 'cohosts') return isOwner && !fresh && now.status !== 'cancelled';
       if (p === 'about') return manages && !fresh && !!window.AboutSections;
       if (p === 'services') return isOwner && !!window.CCServices;
       if (p === 'buttons' || p === 'rows') return manages;
+      if (p === 'cost' || p === 'booking' || p === 'know') return choices.live && !!f.details;      // migration 227, and read
       if (p === 'kind' && type === 'contributor') return role === 'editor';      // the owner's own kind was agreed when they joined
       return true;
     });
@@ -417,7 +458,7 @@
           h('div', { 'data-mv2': 'portal-card' }, h(Tog, { label: W.visitor, why: W.visitorWhy, on: looking, onChange: setLooking })),
           h('h3', { 'data-mv2': 'cp-h' }, W.change),
           h('div', { 'data-mv2': 'portal-list' }, parts.map((p) => {
-            const text = summary(p, type, f, now);
+            const text = summary(p, type, f, now, choices);
             return h(Row, { key: p, icon: ICONS[p], title: W.parts[p], sub: text || W.add[p], hook: { 'data-part': p, 'data-empty': text ? undefined : '' }, onClick: () => setOpen(p) });
           })))),
       h('footer', { 'data-mv2': 'studio-foot' }, fresh

@@ -78,13 +78,14 @@
   }
 
   /** What could still be added, as this kind of listing offers it. */
-  const EXTRAS = { event: ['photos', 'words', 'bring', 'reach'], place: ['photos', 'words', 'hours', 'reach'] };
+  const EXTRAS = { event: ['photos', 'words', 'cost', 'bring', 'know', 'reach'], place: ['photos', 'words', 'hours', 'know', 'reach'] };
   function Ready({ kind, form, app, manages, isOwner, busy, onAdd, onPublish, onDraft, onClose }) {
     const W = T().ready;
     const [announce, setAnnounce] = useState(false);
     const [text, setText] = useState('');
     const gaps = L.missing(kind, form);
-    const empty = EXTRAS[kind].filter((p) => !L.filled(p, kind, form));
+    const { live } = window.CCDetails.useChoices(kind);      // cost and good to know wait for migration 227
+    const empty = EXTRAS[kind].filter((p) => (live || (p !== 'cost' && p !== 'know')) && !L.filled(p, kind, form));
     const event = kind === 'event';
     const stop = gaps.length ? T().first.needed(gaps.map((g) => T().first.needs[g]).join(', ')) : form.needsConfirm ? T().first.pin : '';
     const by = manages ? app.activeContributor && app.activeContributor.name : app.user && app.user.name;

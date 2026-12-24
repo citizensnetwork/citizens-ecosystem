@@ -17,6 +17,8 @@
   const EVERY = ['', 'week', 'month', 'dates'];
   const FREQUENCY = { week: 'weekly', month: 'monthly', dates: 'chosen' };
 
+  const NEW_ID = 'new';           // of a listing that is not up yet
+
   const text = (v) => String(v == null ? '' : v);
   const pad = (n) => String(n).padStart(2, '0');
   const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -30,6 +32,9 @@
     const level = lat == null || !window.CCLocation ? 'none' : window.CCLocation.pinTrust(item).level;
     return { lat, lng, needsConfirm: level === 'far' || level === 'outside' };
   }
+  // Cost, booking and good to know (listing-details.jsx). A listing that is not up yet starts empty; a saved one has null until they are
+  // read, and null is never saved, so an edit made before that cannot empty them.
+  const detailsOf = (it) => (it.details ? window.CCDetails.clean(it.details) : it.id && it.id !== NEW_ID ? null : window.CCDetails.clean(null));
   const guestList = (v) => (GUEST_LISTS.indexOf(v) !== -1 ? v : 'authenticated');
 
   function eventForm(e) {
@@ -40,6 +45,7 @@
       coverPhoto: text(it.coverPhoto), gallery: (it.gallery || []).slice(), socials: Object.assign({}, it.socials), website: text(it.website),
       bring: (it.bringItems || []).slice(), volunteeringEnabled: !!it.volunteeringEnabled, attendeesVisible: guestList(it.attendeesVisible),
       letsStarter: text(it.letsStarter), every: '', times: 4, dates: [], launchBroadcast: '',
+      maxGuests: window.EventExtras.guestLimit(it.maxGuests), details: detailsOf(it),
     });
   }
   function placeForm(p) {
@@ -47,7 +53,7 @@
     return Object.assign(pinOf(it), {
       name: text(it.name), category: text(it.category), description: text(it.description), address: text(it.address), openHours: text(it.openHours),
       phone: text(it.phone), website: text(it.website), coverPhoto: text(it.coverPhoto), gallery: (it.gallery || []).slice(),
-      socials: Object.assign({}, it.socials), volunteeringEnabled: !!it.volunteeringEnabled,
+      socials: Object.assign({}, it.socials), volunteeringEnabled: !!it.volunteeringEnabled, details: detailsOf(it),
     });
   }
   /** The Contributor's own page: the fields the profile save takes, all of them, so saving one never clears another. */
@@ -61,9 +67,9 @@
   }
   const formOf = (type, item) => (type === 'event' ? eventForm(item) : type === 'place' ? placeForm(item) : pageForm(item));
 
-  /** A new one like `item`: everything but its day, its repeats and its Let's marker (which belongs to that gathering alone). */
+  /** A new one like `item`: everything but its day, its repeats and its Let's marker (which belongs to that gathering alone). copyId: whose cost and good to know the editor brings along (studio.jsx). */
   function copyOf(type, item) {
-    return Object.assign(formOf(type, item), type === 'event' ? { date: '', letsStarter: '' } : {});
+    return Object.assign(formOf(type, item), { copyId: item.id }, type === 'event' ? { date: '', letsStarter: '' } : {});
   }
   /** A saved draft back as a form: only the fields a form has, each of the kind it should be. */
   function fromDraft(type, data) {
@@ -72,6 +78,7 @@
     Object.keys(form).forEach((k) => {
       const v = saved[k];
       if (v === undefined || v === null) return;
+      if (k === 'details') { form[k] = window.CCDetails.clean(v); return; }
       if (k === 'lat' || k === 'lng') { if (Number.isFinite(v)) form[k] = v; return; }
       if (Array.isArray(form[k])) { if (Array.isArray(v)) form[k] = v.filter((x) => typeof x === 'string'); return; }
       if (typeof v === typeof form[k] && !Array.isArray(v)) form[k] = v;
@@ -86,7 +93,6 @@
     const d = DAY_RE.test(text(day)) ? new Date(day + 'T' + (time || '00:00')) : null;
     return d && !isNaN(d.getTime()) ? d : null;
   }
-  const NEW_ID = 'new';
   /** `base` is the listing as it stands ({} for a new one); the answer is a new object in the app's own shape (store.jsx adaptEvent, adaptPlace). */
   function itemOf(type, form, base) {
     const was = base || {};
@@ -102,14 +108,14 @@
         isLive: !!(start && end && start.getTime() <= now && now <= end.getTime()),
         location: [form.location, form.address].filter(Boolean).join(', '), address: [form.location, form.address].filter(Boolean).join(', '),
         lat: form.lat, lng: form.lng, placeId: form.placeId, coverPhoto: form.coverPhoto, gallery: form.gallery, socials: form.socials, website: form.website,
-        volunteeringEnabled: form.volunteeringEnabled, attendeesVisible: form.attendeesVisible, letsStarter: form.letsStarter,
+        volunteeringEnabled: form.volunteeringEnabled, attendeesVisible: form.attendeesVisible, letsStarter: form.letsStarter, maxGuests: window.EventExtras.guestLimit(form.maxGuests), details: form.details,
       });
     }
     if (type === 'place') {
       return Object.assign({ id: NEW_ID, status: 'published', tags: [], associatedEventIds: [], followerCount: 0 }, was, {
         name: form.name, category: form.category, description: form.description, address: form.address, openHours: form.openHours, phone: form.phone,
         website: form.website, lat: form.lat, lng: form.lng, coverPhoto: form.coverPhoto, gallery: form.gallery, socials: form.socials,
-        volunteeringEnabled: form.volunteeringEnabled,
+        volunteeringEnabled: form.volunteeringEnabled, details: form.details,
       });
     }
     return Object.assign({}, was, form, { location: form.noFixedLocation ? '' : form.location });
@@ -146,6 +152,9 @@
       case 'hours': return has(form.openHours);
       case 'reach': return has(form.phone) || has(form.website) || has(form.contactEmail) || social;
       case 'kind': return has(form.category);
+      case 'cost': return !!form.details && (has(form.details.cost) || has(form.details.booking));
+      case 'booking': return !!form.details && has(form.details.booking);
+      case 'know': return !!form.details && form.details.know.length > 0;
       default: return true;
     }
   }
@@ -221,8 +230,8 @@
 
   /** The parts of each kind of listing, in the order the editor lists them. */
   const PARTS = {
-    event: ['name', 'photos', 'words', 'when', 'where', 'kind', 'bring', 'reach', 'guests', 'cohosts', 'buttons', 'rows'],
-    place: ['name', 'photos', 'words', 'where', 'hours', 'kind', 'reach', 'guests', 'about', 'buttons', 'rows'],
+    event: ['name', 'photos', 'words', 'when', 'where', 'kind', 'cost', 'bring', 'know', 'reach', 'guests', 'cohosts', 'buttons', 'rows'],
+    place: ['name', 'photos', 'words', 'where', 'hours', 'kind', 'know', 'booking', 'reach', 'guests', 'about', 'buttons', 'rows'],
     contributor: ['photos', 'words', 'kind', 'where', 'reach', 'about', 'services', 'buttons', 'rows'],
   };
   // What each part looks like on the pages of Connect. The first that holds the pressed element wins, so the narrow ones stand first.
@@ -232,10 +241,13 @@
     ['where', "[data-fact='where'], [data-mv2='cp-area']"],
     ['hours', "[data-fact='hours'], [data-lp='open']"],
     ['bring', "[data-fact='bring'], [data-section='bring']"],
+    ['cost', "[data-fact='cost']"],
+    ['booking', "[data-fact='booking']"],
+    ['know', "[data-fact='know'], [data-section='know']"],
     ['words', "[data-mv2='pull-words'], [data-lp='desc'], [data-fact='purpose'], [data-mv2='cp-bio'], [data-mv2='card-excerpt']"],
     ['reach', "[data-lp='circles'], [data-mv2='cp-logos'], [data-section='contact']"],
     ['photos', "[data-row-kind='gallery'], [data-section='gallery'], [data-mv2='cp-logo'], [data-mv2='card-media'], [data-mv2='cp-hero']"],
-    ['guests', "[data-fact='who'], [data-lp='serve'], [data-section='serve'], [data-tab='people']"],
+    ['guests', "[data-fact='who'], [data-fact='room'], [data-lp='serve'], [data-section='serve'], [data-tab='people']"],
     ['cohosts', "[data-section='hosts']"],
     ['about', "[data-section='about']"],
     ['services', "[data-section='services']"],

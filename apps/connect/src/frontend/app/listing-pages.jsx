@@ -95,6 +95,17 @@
       h('div', null, h('small', null, label), h('div', { 'data-lp': 'fact-val' }, children)));
   }
 
+  /** Cost and the page to book on, among an event's or a place's facts (listing-details.jsx). */
+  function CostFact({ says, part }) {
+    if (!says.cost && !says.booking) return null;
+    const Str = L();
+    return h(Fact, { icon: 'Ticket', part, label: says.cost ? Str.cost : Str.booking },
+      says.cost ? h('span', null, [says.cost, says.costWords].filter(Boolean).join(' \u00b7 ')) : null,
+      says.booking ? h('a', { 'data-lp': 'place-link', 'data-link': '', href: says.booking, target: '_blank', rel: 'noopener noreferrer' }, window.MapV2Strings.sheet.pull.book) : null);
+  }
+  const Know = ({ says }) => (says.know.length ? h(Block, { id: 'know', title: L().knowTitle },
+    h('ul', { 'data-lp': 'bring' }, says.know.map((k) => h('li', { key: k }, k)))) : null);
+
   /** The circular social and web buttons under the cover (the pull-up's own list, so the two never drift). */
   function Circles({ item }) {
     const Icon = window.Icon;
@@ -260,6 +271,7 @@
     const CP = window.ContributorProfile;
     const [reading, setReading] = useState(null);
     const { org, detail, actions } = useHost('place', pl);
+    const says = window.CCDetails.useDetails('place', pl);
     const cat = window.DATA.getCategory(pl.category);
     // A post belongs to its owner, not to one of their places (news_posts has no place_id), so a Place shows its owner's
     // posts only when it is the owner's one place; otherwise they stay on the owner's own page (QA review, 2026-12-22).
@@ -281,10 +293,12 @@
       demo ? h(DemoNote, { text: Str.demoPlace }) : null,
       pl.description ? h('p', { 'data-lp': 'desc' }, pl.description) : null,
       h(Circles, { item: pl }),
-      (pl.address || pl.openHours) ? h('div', { 'data-lp': 'facts' },
+      (pl.address || pl.openHours || says.booking) ? h('div', { 'data-lp': 'facts' },
         pl.address ? h(Fact, { icon: 'MapPin', part: 'where', label: Str.address }, pl.address) : null,
         pl.openHours ? h(Fact, { icon: 'Clock', part: 'hours', label: Str.hours },
-          pl.openHours, openNow ? h('span', { 'data-lp': 'open', 'data-open': openNow.status }, ' \u00b7 ' + openNow.text) : null) : null) : null,
+          pl.openHours, openNow ? h('span', { 'data-lp': 'open', 'data-open': openNow.status }, ' \u00b7 ' + openNow.text) : null) : null,
+        h(CostFact, { says, part: 'booking' })) : null,
+      h(Know, { says }),
       pl.volunteeringEnabled && !closed ? h('div', { 'data-lp': 'serve' },
         h('p', null, Str.servePlace),
         h(window.PageHero.Button, { icon: 'HandHeart', label: Str.volunteer, onClick: () => app.applyToVolunteer('place', id, org && org.slug) })) : null,
@@ -319,6 +333,7 @@
     const { contributors, places, startConversationWith, realUser, myProfileMeta, user, toast, go } = app;
     const Str = L();
     const { org, actions } = useHost('event', ev);
+    const says = window.CCDetails.useDetails('event', ev);
     const cat = window.DATA.getCategory(ev.category);
     const coHosts = (Array.isArray(ev.coHostIds) ? ev.coHostIds : []).map((cid) => contributors.find((c) => c.id === cid)).filter(Boolean);
     const hosts = (org ? [{ c: org, word: Str.host }] : []).concat(coHosts.map((c) => ({ c, word: Str.coHost })));
@@ -335,17 +350,20 @@
       ev.status === 'cancelled' ? h(Cancelled, { text: Str.cancelledEvent }) : null,
       isDemo(ev) ? h(DemoNote, { text: Str.demoEvent }) : null,
       ev.description ? h('p', { 'data-lp': 'desc' }, ev.description) : null,
-      (when || placeText || ev.address || ev.purpose) ? h('div', { 'data-lp': 'facts' },
+      (when || placeText || ev.address || ev.purpose || says.cost || says.booking) ? h('div', { 'data-lp': 'facts' },
         when ? h(Fact, { icon: 'Calendar', part: 'when', label: Str.when }, when) : null,
         (placeText || ev.address) ? h(Fact, { icon: ev.isMobile ? 'Route' : 'MapPin', part: 'where', label: ev.isMobile ? Str.route : Str.where },
           place
             ? h('button', { type: 'button', 'data-lp': 'place-link', 'data-link': '', onClick: () => go('place', { id: place.id }) }, place.name)
             : placeText,
           ev.address && ev.address !== placeText ? h('small', { 'data-lp': 'sub' }, ev.address) : null) : null,
-        ev.purpose ? h(Fact, { icon: 'Target', part: 'purpose', label: Str.purposeLabel }, ev.purpose) : null) : null,
+        ev.purpose ? h(Fact, { icon: 'Target', part: 'purpose', label: Str.purposeLabel }, ev.purpose) : null,
+        h(CostFact, { says, part: 'cost' }),
+        says.live && ev.maxGuests ? h(Fact, { icon: 'Users', part: 'room', label: Str.room }, Str.roomFor(Number(ev.maxGuests))) : null) : null,
       Array.isArray(ev.bringItems) && ev.bringItems.length ? h(Block, { id: 'bring', title: Str.bringTitle },
         h('ul', { 'data-lp': 'bring' }, ev.bringItems.map((b, i) => h('li', { key: i }, b))),
         real && window.CCEngagement && h(window.CCEngagement.Engagement, { type: 'event_bring', id: ev.id || id, ownerId: ev.organizerId })) : null,
+      h(Know, { says }),
       ev.broadcast ? h('div', { 'data-lp': 'broadcast' },
         h('span', { 'data-lp': 'broadcast-ico', 'aria-hidden': 'true' }, h(window.Icon, { name: 'Radio', size: 14 })),
         h('div', null, h('small', null, Str.latestBroadcast), h('p', null, ev.broadcast.message))) : null,

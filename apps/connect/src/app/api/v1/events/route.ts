@@ -71,6 +71,8 @@ const FEED_COLUMNS = [
   // The other dates of the same event ({ series, frequency, count }): the event page links them (founder, 2026-12-24).
   "is_recurring",
   "recurring_pattern",
+  // How many can come ("Room for 40 people"); who is coming is never sent.
+  "max_attendees",
 ];
 
 function clampInt(raw: string | null, def: number, min: number, max: number) {

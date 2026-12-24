@@ -653,7 +653,7 @@
       kinds.length ? h('div', { 'data-mv2': 'portal-stack' },
         h('h3', { 'data-mv2': 'portal-name' }, L.pullUp), h('p', null, L.pullUpWhy),
         h(Choice, { label: L.kindLabel, value: at, onPick: setKind, options: ['contributor', 'place', 'event'].filter((k) => kinds.indexOf(k) !== -1).map((id) => ({ id, label: L.kinds[id] })) }),
-        block(at, 'section'), block(at, 'button', L.rest), block('pull_up', 'social', L.shared)) : null,
+        block(at, 'section'), h(window.PortalKit.RowTitles, { key: at + 'titles', display, surface: at, locked, onSave: ctx.saveTitle }), block(at, 'button', L.rest), block('pull_up', 'social', L.shared)) : null,
       display.groups.length ? h('h3', { 'data-mv2': 'portal-name' }, L.page) : null,
       block('profile', 'button', L.always), block('profile', 'social'),
       h('p', { 'data-mv2': 'portal-note' }, pops.popUp && !pops.popUp.hidden ? L.onMapNow : L.onMap),
@@ -793,6 +793,7 @@
     const layers = useMemo(() => P.backdrops({ contributor: c, events, places, posts }).map((l) => Object.assign(l, { cat })), [c, events, places, posts, cat]);
     const told = (ok) => { toast(ok ? T.look.saved : T.look.failed, ok ? 'green' : 'red'); if (ok && window.MapV2Sheet && window.MapV2Sheet.forgetDetail && slug) window.MapV2Sheet.forgetDetail(slug); };
     const saveDisplay = async (surface, part, keys) => told(await display.save(surface, part, keys));
+    const saveTitle = async (surface, key, words) => told(await display.saveTitle(surface, key, words));
 
     const waiting = {
       messages: (app.conversations || []).reduce((n, t) => n + (t.unread || 0), 0),
@@ -802,7 +803,7 @@
     };
     const ctx = {
       app, contributor: c, contributorId, slug, role, canEdit, isOwner, events, places, posts, split, cat, waiting, auto, visitorPosts, pops, display, numbersWeek, drafts,
-      picture: (layers.find((l) => l.id === to.section) || {}).src, open, close, section, saveDisplay, kind, setKind, announceFor, teamVersion,
+      picture: (layers.find((l) => l.id === to.section) || {}).src, open, close, section, saveDisplay, saveTitle, kind, setKind, announceFor, teamVersion,
       usualDisplay: async () => told(await display.usual()),
       setButton: (b) => saveDisplay('profile', 'button', P.toggled(display.value.profile.button.show, b)),
       teamChanged: () => setTeamVersion((n) => n + 1),

@@ -5,7 +5,8 @@
 //    · Pull: the pull-up every deeper thing opens in, with its explanation always in view under its title
 //    · Menu: what can be done with one item, in one order everywhere: the everyday things, then what can be changed, telling
 //      people, the people themselves, how it is going, and last what takes it away, which is always asked once more
-//    · useDisplay: the buttons and rows a Contributor chose; DisplayGroup: one of those choices, switched and put in order
+//    · useDisplay: the buttons and rows a Contributor chose; DisplayGroup: one of those choices, switched and put in order;
+//      RowTitles: their own words above those rows (migration 227)
 //    · Drafts: what somebody began and did not finish, kept by the server for the owner alone
 //
 //  Words: MapV2Strings.portal and .studio. Styles: assets/map-v2.css, "Contributor portal". Public surface: window.PortalKit.
@@ -188,7 +189,7 @@
       let live = true;
       Promise.all([
         sb.from('display_groups').select('surface,part,most'), sb.from('display_options').select('surface,part,key,sort,is_default'),
-        sb.from('contributor_display').select('surface,part,keys').eq('contributor_id', contributorId),
+        sb.from('contributor_display').select('*').eq('contributor_id', contributorId),      // titles are there once migration 227 is
       ]).then((r) => { if (live) setSt(r.some((x) => x.error) ? { status: 'missing', groups: [] } : { status: 'ok', groups: P.displayGroups(r[0].data, r[1].data, r[2].data) }); })
         .catch(() => { if (live) setSt({ status: 'missing', groups: [] }); });
       return () => { live = false; };
@@ -202,12 +203,24 @@
       if (error) setSt(was);
       return !error;
     };
+    /** Their own words above one row; '' takes the app's words again. What shows is stored with it, so the row stays where it is. */
+    const saveTitle = async (surface, key, words) => {
+      const was = st;
+      const g = st.groups.find((x) => x.surface === surface && x.part === 'section');
+      const titles = Object.assign({}, g.titles);
+      if (words) titles[key] = words; else delete titles[key];
+      setSt({ status: 'ok', groups: st.groups.map((x) => (x === g ? Object.assign({}, g, { titles, chosen: true }) : x)) });
+      const { error } = await window.CC_SUPABASE.from('contributor_display')
+        .upsert({ contributor_id: contributorId, surface, part: 'section', keys: g.show, titles }, { onConflict: 'contributor_id,surface,part' });
+      if (error) setSt(was);
+      return !error;
+    };
     const usual = async () => {
       const { error } = await window.CC_SUPABASE.from('contributor_display').delete().eq('contributor_id', contributorId);
       setAgain((n) => n + 1);
       return !error;
     };
-    return { status: st.status, groups: st.groups, value, save, usual, reload: () => setAgain((n) => n + 1) };
+    return { status: st.status, groups: st.groups, value, save, saveTitle, usual, reload: () => setAgain((n) => n + 1) };
   }
 
   /**
@@ -215,6 +228,28 @@
    * row in the database; one this app has no word for yet is left out. The chosen ones come first, in the order people see them, with
    * their place in it to move. lacks(key): what is missing before this button has something behind it, '' when nothing is.
    */
+  // the rows whose words can be the Contributor's own; a social row is named after its platform
+  const OWN_TITLES = ['gallery', 'events', 'posts'];
+  const TITLE_MAX = 30;
+  function RowTitle({ label, usual, value, onSave }) {
+    const [text, setText] = useState(value);
+    useEffect(() => setText(value), [value]);
+    const keep = () => { const words = text.replace(/\s+/g, ' ').trim(); if (words !== value) onSave(words); };
+    return h(Field, { label, placeholder: usual, value: text, maxLength: TITLE_MAX, onChange: (e) => setText(e.target.value), onBlur: keep, onKeyDown: (e) => { if (e.key === 'Enter') keep(); } });
+  }
+  /** What stands above each row that shows, in the Contributor's own words. Nothing before migration 227 is live. */
+  function RowTitles({ display, surface, locked, onSave }) {
+    const { live } = window.CCDetails.useChoices('event');
+    const g = display.groups.find((x) => x.surface === surface && x.part === 'section');
+    const keys = g ? g.show.filter((k) => OWN_TITLES.indexOf(k) !== -1) : [];
+    if (!live || locked || !keys.length) return null;
+    const L = S().look;
+    const sheet = window.MapV2Strings.sheet;
+    const usual = { gallery: sheet.tabs.gallery, events: sheet.pull.events[surface], posts: sheet.tabs.posts };
+    return h('div', { 'data-mv2': 'portal-group', 'data-group': surface + '.titles' },
+      h('h3', { 'data-mv2': 'cp-h' }, L.own), h('small', null, L.ownWhy),
+      keys.map((k) => h(RowTitle, { key: k, label: L.section[k], usual: usual[k], value: g.titles[k] || '', onSave: (words) => onSave(surface, k, words) })));
+  }
   function DisplayGroup({ display, surface, part, title, note, locked, onSave, toast, lacks }) {
     const g = display.groups.find((x) => x.surface === surface && x.part === part);
     if (!g) return null;
@@ -277,7 +312,7 @@
   const num = (n) => (n == null ? '\u2026' : Number(n)).toLocaleString('en-ZA').replace(/\u00a0/g, ' ');
 
   window.PortalKit = {
-    Glyph, Section, LinkButton, Row, Tog, Splash, Choice, Chips, Field, Pull, PullPicture, Plate, Sure, Menu, DisplayGroup, useDialog, useDisplay,
+    Glyph, Section, LinkButton, Row, Tog, Splash, Choice, Chips, Field, Pull, PullPicture, Plate, Sure, Menu, DisplayGroup, RowTitles, useDialog, useDisplay,
     Drafts: { use: useDrafts, save: saveDraft, remove: removeDraft }, num,
   };
 })();

@@ -8335,6 +8335,11 @@ main[data-mv2='xs-wrap'] {
 [data-lp='sub'] {
   display: block;
 }
+/* what it costs on one line, the page to book on under it */
+[data-lp='fact'][data-fact='cost'] [data-lp='fact-val'] > *,
+[data-lp='fact'][data-fact='booking'] [data-lp='fact-val'] > * {
+  display: block;
+}
 [data-lp='open'][data-open='open'] {
   color: var(--ok);
 }

@@ -85,7 +85,7 @@
       const own = (choices || []).find(same);
       const usual = all.filter((o) => o.is_default).map((o) => o.key);
       return {
-        surface: g.surface, part: g.part, most: g.most || null, chosen: !!own, options: all.map((o) => o.key),
+        surface: g.surface, part: g.part, most: g.most || null, chosen: !!own, titles: (own && own.titles) || {}, options: all.map((o) => o.key),
         show: own ? own.keys : (g.most ? usual.slice(0, g.most) : usual),
       };
     });
@@ -93,7 +93,7 @@
   /** The same list in the shape of `display`. */
   function displayOf(list) {
     const out = {};
-    list.forEach((g) => { (out[g.surface] = out[g.surface] || {})[g.part] = { show: g.show, most: g.most, chosen: g.chosen }; });
+    list.forEach((g) => { (out[g.surface] = out[g.surface] || {})[g.part] = { show: g.show, most: g.most, chosen: g.chosen, titles: g.titles }; });
     return out;
   }
 

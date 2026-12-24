@@ -63,6 +63,33 @@ test("the page others see is where it is changed: press a part, change it, and p
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
+test("cost, booking, good to know and room for so many: changed on the page, saved beside the event, and shown to visitors", async ({ page }, info) => {
+  const world = await openPortalWorld(page, { details: {} });
+  await open(page, "/dashboard/events");
+  await dialog(page).locator(`[data-manage-card="${EVENTS.soon}"]`).click();
+  await page.locator(`[data-manage-event="${EVENTS.soon}"]`).getByRole("button", { name: "Edit", exact: true }).click();
+  const studio = page.locator("[data-studio='event']");
+  await studio.locator("[data-part='cost']").click();
+  const cost = dialog(page, "Cost and booking");
+  await cost.getByRole("button", { name: "Costs money" }).click();
+  await cost.getByRole("textbox", { name: "How much, in a few words" }).fill("R50 at the door");
+  await cost.getByRole("textbox", { name: "Page to book on" }).fill("tickets.example/carols");
+  await info.attach("studio-cost", { body: await page.screenshot(), contentType: "image/png" });
+  await cost.getByRole("button", { name: "Done" }).click();
+  await studio.locator("[data-part='know']").click();
+  await dialog(page, "Good to know").getByRole("switch", { name: "Parking" }).click();
+  await info.attach("studio-know", { body: await page.screenshot(), contentType: "image/png" });
+  await dialog(page, "Good to know").getByRole("button", { name: "Done" }).click();
+  await expect(studio.locator("[data-fact='cost']")).toContainText("R50 at the door");
+  await studio.getByRole("button", { name: "Put 2 changes live" }).click();
+  await expect.poll(() => world.details?.[EVENTS.soon]).toMatchObject({ event_id: EVENTS.soon, cost: "paid", cost_words: "R50 at the door", booking_url: "https://tickets.example/carols", know: ["parking"] });
+  await page.goto(`/e/${EVENTS.soon}`);
+  const says = page.locator("[data-listing]");
+  await expect(says.locator("[data-fact='cost'] a")).toHaveAttribute("href", "https://tickets.example/carols");
+  await expect(says.locator("[data-section='know']")).toContainText("Parking");
+  await info.attach("event-page-cost", { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
+});
+
 test("an update: first on Social, and in the event's own menu", async ({ page }) => {
   const world = await openPortalWorld(page);
   await open(page, "/dashboard/social");

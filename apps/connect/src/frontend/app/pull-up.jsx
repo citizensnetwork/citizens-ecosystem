@@ -125,8 +125,10 @@
 
   const placeWord = (s) => (s && s.status !== 'unknown' ? s : null);
 
+  const knowFact = (says, onPage) => ({ key: 'know', icon: 'Info', title: S().lp.knowTitle, sub: says.know.join(', '), onClick: onPage });
+
   /** The facts under the words: [{ key, icon, title, sub, status, href, onClick }]. Only what is known; pure but for the words. */
-  function factsFor({ type, item, own, places, now, way, onPick, onPage }) {
+  function factsFor({ type, item, own, places, now, way, says, onPick, onPage }) {
     const Str = S().pull;
     const out = [];
     if (type === 'event') {
@@ -135,8 +137,12 @@
       if (when) out.push({ key: 'when', icon: 'Clock', title: when, sub: T().eventStartsIn(item.startsAt, now, item.endsAt) || '' });
       const where = item.location || item.address;
       if (where) out.push({ key: 'where', icon: item.isMobile ? 'Route' : 'MapPin', title: where, sub: item.address && item.address !== where ? item.address : '', href: way });
+      if (says && (says.cost || says.booking)) {
+        out.push({ key: 'cost', icon: 'Ticket', title: says.costWords || says.cost || Str.book, sub: says.booking && says.cost ? Str.book : '', href: says.booking || undefined });
+      }
       const bring = Array.isArray(item.bringItems) ? item.bringItems : [];
       if (bring.length) out.push({ key: 'bring', icon: 'ListChecks', title: S().lp.bringTitle, sub: Str.bring(bring.slice(0, BRING_CAP).join(', '), bring.length - BRING_CAP), onClick: onPage });
+      if (says && says.know.length) out.push(knowFact(says, onPage));
       const known = window.DATA.eventCounts(item);
       if (known) out.push({ key: 'who', icon: 'Users', title: S().counts(known.connected.toLocaleString(), known.considering.toLocaleString()) });
       return out;
@@ -145,6 +151,8 @@
       const open = placeWord(T().openState(item.openHours, now));
       if (item.openHours) out.push({ key: 'hours', icon: 'Clock', title: open ? open.text : item.openHours, sub: open ? item.openHours : '', status: open ? open.status : undefined });
       if (item.address) out.push({ key: 'where', icon: 'MapPin', title: item.address, href: way });
+      if (says && says.booking) out.push({ key: 'booking', icon: 'Ticket', title: Str.book, href: says.booking });
+      if (says && says.know.length) out.push(knowFact(says, onPage));
       return out;
     }
     const next = own.events[0];
@@ -187,15 +195,15 @@
       }));
   }
 
-  /** The rows, in the order the Contributor chose. shows(part): whether they chose it; order: their choice as a list, or null for the usual one. */
-  function Rows({ type, item, own, photos, socials, shows, order, onPick, onPhoto, onPost, now }) {
+  /** The rows, in the order the Contributor chose. shows(part): whether they chose it; order: their choice as a list, or null for the usual one; titles: their own words above a row. */
+  function Rows({ type, item, own, photos, socials, shows, order, titles, onPick, onPhoto, onPost, now }) {
     const Str = S();
     const V = window.MapV2Sheet.videos;
     const Card = window.MapV2Card;
     const out = [];
     if (shows('gallery') && photos.length) {
       out.push(h(Row, {
-        key: 'gallery', kind: 'gallery', title: Str.tabs.gallery, count: Str.pull.photos(photos.length),
+        key: 'gallery', kind: 'gallery', title: titles.gallery || Str.tabs.gallery, count: Str.pull.photos(photos.length),
         items: photos.map((p, i) => ({ id: 'p' + i, i, url: p.url, caption: p.caption })),
         render: (p) => h('button', {
           type: 'button', 'data-mv2': 'shot', 'aria-label': Str.gallery.photoOf(p.i + 1, photos.length) + (p.caption ? ': ' + p.caption : ''),
@@ -205,7 +213,7 @@
     }
     if (shows('events') && own.events.length) {
       out.push(h(Row, {
-        key: 'events', kind: 'events', title: Str.pull.events[type], items: own.events,
+        key: 'events', kind: 'events', title: titles.events || Str.pull.events[type], items: own.events,
         render: (e) => h(Card, {
           variant: 'event', item: { type: 'event', category: e.category }, kind: window.MapV2Strings.pin.type.event, title: e.title,
           meta: [T().eventStartsIn(e.startsAt, now, e.endsAt), e.location, e.withHosts ? { text: e.withHosts, host: true } : ''].filter(Boolean),
@@ -215,7 +223,7 @@
     }
     if (shows('posts') && own.posts.length) {
       out.push(h(Row, {
-        key: 'posts', kind: 'posts', title: Str.tabs.posts, items: own.posts,
+        key: 'posts', kind: 'posts', title: titles.posts || Str.tabs.posts, items: own.posts,
         render: (p) => {
           const img = window.UI.safeUrl(p.image || p.image_url);
           const ago = T().postedAgo(p.createdAt || p.date, now);
@@ -269,6 +277,7 @@
     const data = detail.data || null;
     const display = app.previewDisplay || (data ? data.display : null);    // the page editor shows a choice as it is made (studio.jsx)
     const actions = window.ListingActions.useActions({ type, item, owner, display, waiting, onLeave: onClose });
+    const says = window.CCDetails.useDetails(type, item);      // cost, booking and good to know (listing-details.jsx)
 
     const own = useMemo(() => {
       const rows = ownRows(item, type, who ? who.id : item && item.organizerId, events, newsPosts, places, now);
@@ -306,7 +315,7 @@
     const way = window.CCLocation ? window.CCLocation.directionsFor(item).url : '';
     const live = data ? (data.socials.find((a) => a.platform === 'youtube') || { items: [] }).items.find((v) => Sheet.videos.isLiveNow(v, now)) : null;
     const facts = (live && contributor ? [{ key: 'live', icon: 'Radio', title: Str.videos.liveNow, href: live.url }] : [])
-      .concat(factsFor({ type, item, own, places, now, way, onPick, onPage: openPage }));
+      .concat(factsFor({ type, item, own, places, now, way, says, onPick, onPage: openPage }));
     const day = type === 'event' ? T().dateParts(item.startsAt || item.date) : null;
     const words = contributor ? item.bio : item.description;
     const ownerName = owner ? owner.name : (!contributor && item.organizerName) || '';
@@ -343,6 +352,7 @@
           type, item, own, photos, socials, now, onPick,
           shows: (part) => (waiting ? part === 'gallery' : window.CCPortal.shows(display, type, 'section', part)),
           order: display && display[type] && display[type].section && display[type].section.chosen ? display[type].section.show : null,
+          titles: (display && display[type] && display[type].section && display[type].section.titles) || {},
           onPhoto: (index, opener) => setViewer({ index, from: opener }), onPost: (pid, opener) => setReading({ id: pid, from: opener }),
         }),
         h('div', { 'data-mv2': 'sheet-foot' },

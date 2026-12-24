@@ -160,7 +160,11 @@ The Explore strip opens with one tab per app of the Citizens Economy (`app-tabs`
 
 ### What a listing shows (founder, 2026-12-23)
 
-The portal's "Buttons and rows" pull-up, and the same part of the page editor, edit what a page and each kind's map pull-up show: sections, buttons (two at most on a pull-up) and social rows (two at most). **Places start with everything, events with only the gallery.** The choices, their order, the defaults and the limits are rows of `display_groups` and `display_options` (migration 225); a Contributor's own choice is a row of `contributor_display`, and no row means the defaults. Pages read them with `CCPortal.shows`, `pick` and `buttons`, never with a list of their own. When the choice cannot be read, a listing shows everything it has and its first two buttons.
+The portal's "Buttons and rows" pull-up, and the same part of the page editor, edit what a page and each kind's map pull-up show: sections, buttons (two at most on a pull-up) and social rows (two at most). **Places start with everything, events with only the gallery.** The choices, their order, the defaults and the limits are rows of `display_groups` and `display_options` (migration 225); a Contributor's own choice is a row of `contributor_display`, and no row means the defaults. Pages read them with `CCPortal.shows`, `pick` and `buttons`, never with a list of their own. When the choice cannot be read, a listing shows everything it has and its first two buttons. The Gallery, Events and Posts rows can carry the Contributor's own words (`contributor_display.titles`, at most 30 characters, migration 227); an empty one keeps the usual words, and a social row keeps its platform's name.
+
+### Cost, booking, good to know and a guest limit
+
+What an event costs, a page to book on and what is good to know come from `listing_details`, and every choice, its words and its order from `listing_detail_options` (migration 227); `app/listing-details.jsx` is the only reader. The page editor has a part for each, the pull-up a fact row, and the full page a fact and a list. Booking always opens the owner's own page in a new tab: nothing is paid or booked on Connect. An event's guest limit is `events.max_attendees`; the database counts only people who connected and refuses the one too many. Until migration 227 is live none of this is offered or drawn.
 
 ### The listing pull-up (founder, 2026-12-23)
 
