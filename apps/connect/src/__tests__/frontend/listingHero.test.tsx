@@ -302,3 +302,14 @@ describe("a Citizen's page, on the same top", () => {
     expect(document.body.textContent).toContain("Citizen not found");
   });
 });
+
+describe("Who's going", () => {
+  it("says who would show there when nobody can be listed, instead of an empty part", async () => {
+    load("people-attending.jsx");
+    const sb = { rpc: async () => ({ data: [], error: null }) };
+    const { container, rerender } = render(React.createElement(w.PeopleAttending, { sb, eventId: "0f8fad5b-d9cb-469f-a165-70867728950e", empty: w.MapV2Strings.sheet.lp.peopleNone }));
+    await screen.findByText("People who connect and choose to be seen show here.");
+    await act(async () => { rerender(React.createElement(w.PeopleAttending, { sb, eventId: "0f8fad5b-d9cb-469f-a165-70867728950e" })); });
+    expect(container.textContent).toBe("");
+  });
+});

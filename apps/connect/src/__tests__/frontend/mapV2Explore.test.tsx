@@ -861,6 +861,8 @@ describe("the stylesheet and the wiring", () => {
     expect(bar).toMatch(/\[data-mv2='explore-dock'\]::before \{[^}]*pointer-events: none;[^}]*z-index: var\(--z-under\);|\[data-mv2='explore-dock'\]::before \{[^}]*z-index: var\(--z-under\);[^}]*pointer-events: none;/);
     // it keeps the pill's height, so it rides exactly where the pill rode
     expect(bar).not.toMatch(/height:/);
+    // the open panel's nav keeps a band too, so its words never lie on a card (founder, 2026-12-24)
+    expect(phone).not.toMatch(/\[data-open\]\) \[data-mv2='explore-dock'\]::before \{\s*display: none/);
     // the app hero's row is one token high, and the phone's strip counts it in place of the old lead
     expect(light).toMatch(/--xp-apps-h: 36px;/);
     expect(light).toMatch(/--xp-strip-phone: calc\([^;]*var\(--xp-apps-h\)/);
@@ -927,7 +929,7 @@ describe("the stylesheet and the wiring", () => {
       expect(build.indexOf("'map-v2-sheet.jsx'")).toBeLessThan(build.indexOf(`'${f}'`));
       expect(build.indexOf(`'${f}'`)).toBeLessThan(build.indexOf("'home.jsx'"));
     }
-    expect(read("src/frontend/app/map-v2-lib.jsx")).toContain("/assets/map-v2.css?v=20261224d");
+    expect(read("src/frontend/app/map-v2-lib.jsx")).toContain("/assets/map-v2.css?v=20261224e");
     const sheetCss = read("src/frontend/assets/map-v2.css");
     expect(sheetCss).toMatch(/\[data-mv2='explore'\] \{[\s\S]*?touch-action: none;/);
     // Where-to category tiles swipe sideways in focus and in the open preview (founder, 2026-11-23)
