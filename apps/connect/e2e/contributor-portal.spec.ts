@@ -18,7 +18,7 @@ async function open(page: Page, address = "/dashboard") {
   await expect(hero(page)).toBeVisible({ timeout: 20_000 });
 }
 
-test("five sections, each with its own picture and address, and Back leaves the portal", async ({ page }) => {
+test("five sections, each with its own picture and address, and Back walks them one by one before it leaves the portal", async ({ page }) => {
   await openPortalWorld(page);
   await page.goto("/");
   await expect(page.locator('[data-screen="discover"]')).toBeVisible({ timeout: 20_000 });
@@ -33,7 +33,14 @@ test("five sections, each with its own picture and address, and Back leaves the 
   await page.getByRole("tab", { name: "Numbers" }).press("Home");
   await expect(page.getByRole("tab", { name: "Today" })).toBeFocused();
   await expect.poll(() => path(page)).toBe("/dashboard");
+  for (const id of ["numbers", "people", "social", "page"]) {
+    await page.goBack();
+    await expect(page.locator(`[data-portal][data-atmosphere="${id}"]`)).toBeVisible();
+    expect(path(page)).toBe(`/dashboard/${id}`);
+  }
   await page.goBack();
+  await expect.poll(() => path(page)).toBe("/dashboard");
+  await hero(page).getByRole("button", { name: "Back", exact: true }).click();
   await expect(page.locator('[data-screen="discover"]')).toBeVisible();
 });
 
@@ -247,6 +254,55 @@ test("the pull-up is a real dialog: focus stays in, Escape and Back close it, an
   await page.goBack();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(path(page)).toBe("/dashboard/page");
+});
+
+test("Back goes one step at a time through the portal, and what was typed is still there (founder, 2026-12-24)", async ({ page }) => {
+  await openPortalWorld(page);
+  await page.goto("/");
+  await expect(page.locator('[data-screen="discover"]')).toBeVisible({ timeout: 20_000 });
+  await page.evaluate(() => (window as unknown as { __cc: { go: (p: string) => void } }).__cc.go("dashboard"));
+  await expect(hero(page)).toBeVisible();
+  await page.getByRole("tab", { name: "Page" }).click();
+  // a menu, the editor over it, a part of the listing over that
+  await page.locator(`[data-section='places'] [data-manage-card="${PLACE}"]`).click();
+  await dialog(page).getByRole("button", { name: "Edit", exact: true }).click();
+  const studio = page.locator("[data-studio='place']");
+  await studio.locator("[data-part='name']").click();
+  await dialog(page).getByRole("textbox", { name: "What is it called?" }).fill("The old roastery");
+  await page.goBack();
+  await expect(studio.locator("[data-mv2='studio-stage']")).toContainText("The old roastery");
+  // the question comes, goes, and comes again: the editor never slips away underneath it
+  for (let i = 0; i < 2; i++) {
+    await page.goBack();
+    await expect(page.getByRole("heading", { name: "Your changes are not live yet" })).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole("heading", { name: "Your changes are not live yet" })).toHaveCount(0);
+    await expect(studio).toBeVisible();
+  }
+  await page.goBack();
+  await dialog(page).getByRole("button", { name: "Leave them out" }).click();
+  await expect(studio).toHaveCount(0);
+  await expect(dialog(page, "The roastery")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(path(page)).toBe("/dashboard/page");
+  // a page opened from the portal leads back to it
+  await page.evaluate((id) => (window as unknown as { __cc: { go: (p: string, q: object) => void } }).__cc.go("event", { id }), EVENTS.soon);
+  await page.locator('[data-screen="event"]').getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page.locator("[data-portal][data-atmosphere='page']")).toBeVisible();
+  // words that were not posted wait for their form
+  await page.getByRole("tab", { name: "Social" }).click();
+  await page.getByRole("textbox", { name: "Your update" }).fill("Bring a chair.");
+  await page.goBack();
+  await expect(page.locator("[data-portal][data-atmosphere='page']")).toBeVisible();
+  await page.getByRole("tab", { name: "Social" }).click();
+  await expect(page.getByRole("textbox", { name: "Your update" })).toHaveValue("Bring a chair.");
+  for (const id of ["page", "today"]) {
+    await page.goBack();
+    await expect(page.locator(`[data-portal][data-atmosphere="${id}"]`)).toBeVisible();
+  }
+  await page.goBack();
+  await expect(page.locator('[data-screen="discover"]')).toBeVisible();
 });
 
 test("a dropped connection on the way to the portal offers to try again", async ({ page }) => {

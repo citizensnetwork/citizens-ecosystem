@@ -287,6 +287,24 @@ test.describe("the map home on a phone", () => {
     await expect(dock(page)).toHaveAttribute("data-rest", "");
   });
 
+  test("the nav stands at the map's height on every screen (founder, 2026-12-24)", async ({ page }) => {
+    await open(page);
+    await expect(dock(page)).toHaveAttribute("data-rest", "");
+    await settled(page);
+    const nav = page.locator("[data-mv2='explore-dock']:visible");
+    const top = async () => Math.round((await nav.boundingBox())!.y);
+    const map = await top();
+    const same = async (where: string) => { await expect.poll(top, { message: where }).toBe(map); };
+    await dock(page).locator("[data-nav='explore']").click();
+    await expect(sheet(page)).toHaveAttribute("data-open", "");
+    await same("Explore's pull-up, open");
+    for (const [screen, params] of [["explore", {}], ["profile", {}], ["lets", {}], ["community", {}], ["settings", {}], ["home", {}]] as const) {
+      await page.evaluate(([p, q]) => (window as unknown as { __cc: { go: (p: string, q: object) => void } }).__cc.go(p, q), [screen, params] as const);
+      await expect(page.locator(`.connect-app[data-page='${screen}']`)).toBeVisible();
+      await same(screen);
+    }
+  });
+
   test("Do opens Let's… and Kingdom Projects from the nav", async ({ page }) => {
     await open(page);
     await dock(page).locator("[data-nav='do']").click();

@@ -644,7 +644,7 @@ test.describe("Back is built from taps only (Chrome's history-manipulation inter
 });
 
 test.describe("Dashboard and Admin tabs live in the URL", () => {
-  test("/dashboard/<tab> keeps its tab across a reload, and switching tabs updates the address without piling up history", async ({ page }) => {
+  test("/dashboard/<tab> keeps its tab across a reload, and switching sections updates the address and is a step for Back", async ({ page }) => {
     await openDemo(page, "contributor");
     await page.goto("/dashboard/events");
     await expect(page.getByRole("dialog", { name: "All events" })).toBeVisible({ timeout: 15_000 });
@@ -664,11 +664,14 @@ test.describe("Dashboard and Admin tabs live in the URL", () => {
     await page.getByRole("tab", { name: "Today" }).click();
     await expect.poll(() => path(page)).toBe("/dashboard");
 
-    // tabs are views of one screen: Back leaves the Dashboard, it does not replay every tab
+    // Back returns to the section that was open, then to the one before it (founder, 2026-12-24)
     await go(page, "explore");
     await page.goBack();
     await expect.poll(() => screen(page)).toBe("dashboard");
     expect(path(page)).toBe("/dashboard");
+    await page.goBack();
+    await expect(page.getByRole("tab", { name: "Social" })).toHaveAttribute("aria-selected", "true");
+    expect(path(page)).toBe("/dashboard/social");
   });
 
   test("/admin/<tab> keeps its tab", async ({ page }) => {

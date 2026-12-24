@@ -62,6 +62,7 @@ beforeAll(() => {
     Button: function Button({ children, icon, variant, ...rest }: Record<string, unknown> & { children?: React.ReactNode }) { void icon; void variant; return React.createElement('button', rest, children); },
     Textarea: function Textarea(props: Record<string, unknown>) { return React.createElement('textarea', props); },
   };
+  new Function('window', 'React', readFileSync(join(process.cwd(), 'src/frontend/app/kept-lib.jsx'), 'utf8'))(window, React);
   new Function('window', 'React', readFileSync(join(process.cwd(), 'src/frontend/app/about-sections.jsx'), 'utf8'))(window, React);
   X = (window as unknown as { AboutSections: Api }).AboutSections;
 });

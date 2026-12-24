@@ -466,7 +466,7 @@
         h('article', { 'data-mv2': 'cp', 'data-atmosphere': active, 'data-listing': 'contributor:' + c.id },
           h(window.PageHero.Backdrop, { layers: [{ src: c.coverPhoto, cat }] }),
           h(window.PageHero.Hero, {
-            back: { label: Str.back, onClick: () => go('home') },
+            back: { label: Str.back, onClick: app.goBack },
             logo: { src: c.profilePhoto, name: c.name, fit: window.UI.logoFit(c.kind) },
             ring: c.hasMoment === true,
             live: popUp ? { icon: 'Store', text: window.MapV2Strings.popUp.hereUntil(window.CCPopUps.clock(popUp.endsAt)) } : null,

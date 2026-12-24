@@ -732,19 +732,25 @@
       return to.pull;
     };
     const allowed = (id) => isOwner || (OWNER_ONLY.indexOf(id) === -1 && (canEdit || EDITORS.indexOf(id) === -1));
-    const [stack, setStack] = useState(() => { const id = first(); return id && allowed(id) ? [{ id, byAddress: true }] : []; });
-    const seenTab = useRef(tab);
+    // An address can name a pull-up (/dashboard/messages). Opened by a press (a notification, a row on Me), it is a step of its own over
+    // its section, so Back closes it and the portal stays. Opened by the address itself there is no step to add (store.jsx, the RULE).
+    const [stack, setStack] = useState(() => { const id = app.byPress() ? null : first(); return id && allowed(id) ? [{ id, byAddress: true }] : []; });
+    const seenTab = useRef(app.byPress() ? null : tab);
     useEffect(() => {
       if (seenTab.current === tab) return;
-      seenTab.current = tab;
       const id = first();
-      setStack(id && allowed(id) ? [{ id, byAddress: true }] : []);
+      const opens = !!id && allowed(id);
+      const step = opens && app.byPress();
+      seenTab.current = step ? to.section : tab;
+      if (step) section(to.section, true);
+      setStack(opens ? [{ id, byAddress: !step }] : []);
     }, [tab]);   // eslint-disable-line react-hooks/exhaustive-deps
-    const section = (id) => go('dashboard', id === P.SECTIONS[0] ? {} : { tab: id }, { replace: true, keepScroll: true });
+    // every section somebody presses is a step, so Back walks through them; `replace`: the same step, under its own address
+    const section = (id, replace) => go('dashboard', id === P.SECTIONS[0] ? {} : { tab: id }, { replace: !!replace, keepScroll: true });
     const open = (id, of) => setStack((s) => s.concat({ id, of }));
     const close = () => {
       const top = stack[stack.length - 1];
-      if (top && top.byAddress) section(to.section);
+      if (top && top.byAddress) section(to.section, true);
       setStack((s) => s.slice(0, -1));
     };
 
@@ -804,7 +810,7 @@
         h('article', { 'data-mv2': 'cp', 'data-portal': '', 'data-atmosphere': to.section, 'aria-label': T.label },
           h(Hero.Backdrop, { layers, active: to.section }),
           h(Hero.Hero, {
-            back: { label: T.back, onClick: () => go('home') },
+            back: { label: T.back, onClick: app.goBack },
             logo: { src: c.profilePhoto, name: c.name, fit: window.UI.logoFit(c.kind) }, ring: c.hasMoment === true,
             live: pops.popUp && !pops.popUp.hidden ? { icon: 'Store', text: window.MapV2Strings.popUp.hereUntil(window.CCPopUps.clock(pops.popUp.endsAt)) } : null,
             title: c.name, verified: { label: Str.verified, why: Str.verifiedWhy }, note,
@@ -816,7 +822,7 @@
               h(Hero.Button, { part: 'cp-share', round: true, icon: 'Settings', label: T.settings, onClick: () => open('gear') }),
             ],
           }),
-          h(Hero.Switch, { items: P.SECTIONS.map((id) => ({ id, label: T.sections[id], count: counts[id] })), active: to.section, onPick: section, label: T.label, idPrefix: 'portal', panelId: 'portal-panel', sticky: true }),
+          h(Hero.Switch, { items: P.SECTIONS.map((id) => ({ id, label: T.sections[id], count: counts[id] })), active: to.section, onPick: (id) => section(id), label: T.label, idPrefix: 'portal', panelId: 'portal-panel', sticky: true }),
           role === 'viewer' ? h('p', { 'data-mv2': 'portal-view-only' }, T.viewOnly) : null,
           h('div', { 'data-mv2': 'cp-panel', id: 'portal-panel', key: to.section, role: 'tabpanel', 'aria-labelledby': 'portal-tab-' + to.section, 'data-tab': to.section }, h(Body, { ctx })))),
       stack.map((pull, i) => {

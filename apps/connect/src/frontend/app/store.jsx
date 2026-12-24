@@ -968,6 +968,8 @@
     // An open overlay registers here so Back dismisses it before it moves the app off
     // the current screen. This runs right after the tap that opened the overlay, so the
     // entry it pushes counts as user-initiated. Returns the unregister function.
+    // A close() that answers 'stay' has something to ask first ("your changes are not live yet"): it is still open, so it
+    // keeps its place and the next Back comes to it again.
     const ownsTopEntry = () => backGuards.current.some((g) => g.idx === histIdx.current);
     const registerBackGuard = useCallback((close) => {
       const entry = { close, idx: -1 };
@@ -1032,11 +1034,16 @@
       if (scroll) scrollTop();
     }, [writeHistory]);
 
+    // Did a press bring us to this screen, or its address (a link, a refresh, Back)? The portal's pull-ups ask: only after a
+    // press may one put an entry of its own in the history (the RULE above).
+    const pressed = useRef(false);
+    const byPress = useCallback(() => pressed.current, []);
     const go = useCallback((page, params = {}, opts) => {
       if (AUTH_REQUIRED_PAGES.has(page) && !realUser && window.CC_AUTH) {
         showSignIn();
         return;
       }
+      pressed.current = true;
       commitNav({ page, params }, !!(opts && opts.replace), !(opts && opts.keepScroll));
     }, [realUser, commitNav]);
 
@@ -1044,6 +1051,7 @@
     // screen we were on must not be a Back away (sign-out, post-auth routing, a
     // deep link landing on a screen the person may not have).
     const resetNav = useCallback((page, params = {}) => {
+      pressed.current = false;
       commitNav({ page, params }, true, true);
     }, [commitNav]);
 
@@ -1055,7 +1063,7 @@
       const guards = backGuards.current;
       if (guards.length) {
         const g = guards[guards.length - 1];
-        try { g.close(); } catch (e) { /* a closed overlay is still handled */ }
+        try { if (g.close() === 'stay') return true; } catch (e) { /* a closed overlay is still handled */ }
         // If close() did not unmount it (a stale guard), drop it ourselves.
         backGuards.current = backGuards.current.filter((x) => x !== g);
         return true;
@@ -1064,6 +1072,13 @@
       if (canHistory() && histIdx.current > 0) { window.history.back(); return true; }
       return false;
     }, []);
+
+    // The Back arrow a page draws: the screen before this one, the same as the phone's own Back. A page that is the first
+    // screen (a shared link, a refresh in a new tab) has none, so there it leads to the map.
+    const goBack = useCallback(() => {
+      if (canHistory() && histIdx.current > 0) window.history.back();
+      else go('home');
+    }, [go]);
 
     // "Browse as Guest" — dismiss the landing screen without signing in.
     // Independent of `authed`: the real-session bootstrap effect only ever
@@ -2691,6 +2706,7 @@
     ), []);
 
     const signOut = useCallback(() => {
+      window.useKept.clear();      // what one person was writing is not for the next one on this phone
       if (window.CC_AUTH) { window.CC_AUTH.signOut().catch(() => {}); }
       setRealUser(null);
       setAuthed(false);
@@ -3531,7 +3547,8 @@
     //   0. A history.back() we made ourselves (an overlay closed by a button popped its
     //      own guard entry): nothing to do but note where we are.
     //   1. Back with an overlay open: its guard entry was just popped, so close the
-    //      overlay and stay on the screen. Nothing is pushed back (see the RULE above).
+    //      overlay and stay on the screen. Nothing is pushed back (see the RULE above). One that answers 'stay' is
+    //      still open, and its entry is stepped onto again.
     //   2. We landed on a guard entry no open overlay owns (a leftover: an overlay under
     //      another one was closed first). Going Back, step over it, since it is only a copy
     //      of the screen below it; going Forward, make it an ordinary entry.
@@ -3570,7 +3587,14 @@
         if (guards.length && goingBack) {
           closed = guards[guards.length - 1];
           backGuards.current = guards.slice(0, -1);
-          try { closed.close(); } catch (err) { /* a closed overlay is still handled */ }
+          let stays = false;
+          try { stays = closed.close() === 'stay'; } catch (err) { /* a closed overlay is still handled */ }
+          // It is still open: its entry is only one step ahead, so step onto it again (nothing is pushed).
+          if (stays) {
+            backGuards.current = guards;
+            if (closed.idx > histIdx.current) { selfPops.current += 1; window.history.go(closed.idx - histIdx.current); }
+            return;
+          }
         }
         const leftover = !!(st && st.guard) && !ownsTopEntry();
         // The overlay's own entry was the one just popped when we are back on the same
@@ -3586,15 +3610,20 @@
         }
         let next = state && state.nav && ROUTES.PAGES.indexOf(state.nav.page) !== -1 ? state.nav : null;
         if (!next) next = ROUTES.navFromPath(appPath(), window.location.search).nav;
+        // The same screen once more is no step anybody took (a pull-up opened over the section it was asked for from): the next one is.
+        if (goingBack && !closed && histIdx.current > 0 && sameNav(plainNav(next), plainNav(navRef.current))) { window.history.back(); return; }
         // The map entry was stored at the listing address so Firefox will not reload.
         // Other browsers can show "/" once we have landed on it. Firefox reloads if
         // this entry's URL changes, so it keeps the listing address.
         if (state && state.lifted && !/firefox/i.test(navigator.userAgent)) {
           try { window.history.replaceState({ cc: 1, idx: state.idx, nav: HOME_NAV }, '', appUrl('/')); } catch (err) { /* the address can stay */ }
         }
+        // from one section of the portal to another the page stays where it is, as when the section was pressed
+        const sameScreen = next.page === 'dashboard' && navRef.current.page === 'dashboard';
+        pressed.current = false;
         navRef.current = next;
         setNav(next);
-        scrollTop();
+        if (!sameScreen) scrollTop();
         gatePending.current = ROUTES.accessFor(next) !== 'public';
         settleRoute(authRef.current);
       };
@@ -3805,7 +3834,7 @@
     const value = {
       authed, signIn, signOut, sendEmailCode, verifyEmailCode,
       guestMode, browseAsGuest, showSignIn, authResolved,
-      role, setRole, nav, go, resetNav, handleBack, registerBackGuard,
+      role, setRole, nav, go, goBack, byPress, resetNav, handleBack, registerBackGuard,
       user, activeContributor, activeContributorId,
       listingRole, teamListings, pickTeamListing: (id) => setPickedTeamId(id || null),
       events, places, feedsSettled, ownEvents, ownPlaces, findEvent, findPlace, entityStatus, shareLink,
@@ -3857,7 +3886,7 @@
     const register = ctx && ctx.registerBackGuard;
     useEffect(() => {
       if (!active || !register) return undefined;
-      return register(() => { if (cb.current) cb.current(); });
+      return register(() => (cb.current ? cb.current() : undefined));
     }, [active, register]);
   }
 

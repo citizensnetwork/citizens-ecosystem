@@ -71,7 +71,7 @@
           // a Citizen has no cover of their own: the colours of their picture stand behind the page
           h(Hero.Backdrop, { layers: [{ src: photo }], soft: true }),
           h(Hero.Hero, {
-            back: { label: Str.back, onClick: () => go('home') }, logo: { src: photo, name }, title: name, words: p.bio,
+            back: { label: Str.back, onClick: app.goBack }, logo: { src: photo, name }, title: name, words: p.bio,
             meta: [{ id: 'kind', text: window.WORLD.t('screen.role.user') }, { id: 'handle', text: '@' + (p.handle || handle) }],
             actions: [
               isSelf ? h(Hero.Button, { key: 'edit', primary: true, icon: 'Pencil', label: Str.edit, onClick: () => go('profile', {}) })

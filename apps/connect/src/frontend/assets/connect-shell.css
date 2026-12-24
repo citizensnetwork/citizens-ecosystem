@@ -1419,7 +1419,7 @@
 [data-mv2='home'] [data-mv2='home-filters-arrow'][data-dir='prev']{left:var(--space-2)}
 /* A phone has no rail (founder, 2026-11-25). The crown floats top-left on every screen (home and reset), with the
    Citizens · Connect words beside it off the map; the floating nav (Me, Explore, Map, Do) stands where the crown stood. */
-.connect-app{--phone-crown-z:45;--phone-dock-clear:calc(var(--xp-dock-h) + var(--space-4) * 2 + env(safe-area-inset-bottom,0px));--phone-crown-clear:calc(max(var(--space-3),env(safe-area-inset-top,0px)) + var(--hit) + var(--space-3));--phone-word-ink:#272a25}
+.connect-app{--phone-crown-z:45;--phone-dock-clear:calc(var(--xp-dock-h) + var(--nav-lift) + var(--space-4) * 2 + env(safe-area-inset-bottom,0px));--phone-crown-clear:calc(max(var(--space-3),env(safe-area-inset-top,0px)) + var(--hit) + var(--space-3));--phone-word-ink:#272a25}
 [data-theme='dark'] .connect-app{--phone-word-ink:#f7f6f1}
 @media(max-width:767px){
   [data-mv2='explore-nav'] .inline-icon svg{width:22px;height:22px}

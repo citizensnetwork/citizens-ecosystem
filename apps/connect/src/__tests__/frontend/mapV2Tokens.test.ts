@@ -76,17 +76,29 @@ describe("Map v2 tokens", () => {
     }
   });
 
-  it("the nav's icons are the logo's gold in both looks; the screen you are on has a soft white splash", () => {
+  it("the nav's icons are the logo's gold in both looks; the screen you are on has one even glow round its icon", () => {
     expect(css.match(/--nav-ico:/g)).toHaveLength(1); // one value: the dark look does not change it
     expect(css).toContain("--nav-ico: var(--accent);");
     expect(css).not.toContain("--nav-ico-on");
-    for (const token of ["--nav-splash:", "--nav-splash-shade:", "--nav-splash-blur:"]) expect(css.match(new RegExp(token, "g")), token).toHaveLength(2); // light and dark
-    const splash = css.slice(css.indexOf("[data-mv2='explore-nav'][aria-current='page']::before {")).split("}")[0];
-    expect(splash).toContain("width: min(var(--nav-splash-w), var(--nav-splash-most));");
-    expect(splash).toContain("background: var(--nav-splash);");
-    expect(splash).toContain("box-shadow: var(--nav-splash-shade);");
-    expect(splash).toContain("filter: blur(var(--nav-splash-blur));");
-    expect(splash).toContain("pointer-events: none;");
+    expect(css.match(/--nav-glow:/g)).toHaveLength(2); // light and dark
+    const glow = css.slice(css.indexOf("[data-mv2='explore-nav'][aria-current='page'] .inline-icon::before {")).split("}")[0];
+    expect(glow).toContain("width: min(var(--nav-glow-w), var(--nav-glow-most));");
+    // it is deepest at the icon and only ever fades from there: no second colour and no shadow that would draw a rim
+    expect([...glow.matchAll(/var\(--nav-glow\) (\d+)%/g)].map((m) => Number(m[1]))).toEqual([85, 50, 15]);
+    expect(glow).toContain("closest-side");
+    expect(glow).not.toContain("box-shadow");
+    expect(glow).toContain("pointer-events: none;");
+  });
+
+  it("a phone's nav stands at one height on every screen: the map's (founder, 2026-12-24)", () => {
+    expect(css.match(/--nav-lift:/g)).toHaveLength(1);
+    const phone = css.slice(css.indexOf("@media (max-width: 47.9375rem) {\n  [data-mv2='explore-host']"));
+    const lifted = "transform: translate(-50%, calc(var(--nav-lift) * -1));";
+    const rule = (sel: string) => phone.slice(phone.indexOf(`  ${sel} {`)).split("}")[0];
+    expect(rule("[data-mv2='explore-dock']")).toContain(lifted);                             // Me, Do, the portal, Explore's open panel
+    expect(rule("[data-mv2='explore-dock'][data-ride][data-rest]")).toContain(lifted);       // the map
+    const shell = readFileSync(join(process.cwd(), "src/frontend/assets/connect-shell.css"), "utf8");
+    expect(shell).toMatch(/--phone-dock-clear:calc\(var\(--xp-dock-h\) \+ var\(--nav-lift\)/);   // and the end of a page clears it there
   });
 
   it("component rules (everything after the token blocks) use no raw hex or px values", () => {

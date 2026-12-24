@@ -55,7 +55,7 @@ beforeAll(() => {
     ProfileParts: { Scroll: ({ children }: { children: React.ReactNode }) => React.createElement("div", null, children), Loading: () => null },
   });
   [
-    "routes.jsx", "map-v2-lib.jsx", "cohost-lib.jsx", "moments-lib.jsx", "location-lib.jsx", "data.jsx", "event-extras.jsx", "listing-details.jsx", "portal-lib.jsx", "studio-lib.jsx", "pop-ups-lib.jsx", "map-v2-strings.jsx", "map-v2-time.jsx",
+    "kept-lib.jsx", "routes.jsx", "map-v2-lib.jsx", "cohost-lib.jsx", "moments-lib.jsx", "location-lib.jsx", "data.jsx", "event-extras.jsx", "listing-details.jsx", "portal-lib.jsx", "studio-lib.jsx", "pop-ups-lib.jsx", "map-v2-strings.jsx", "map-v2-time.jsx",
     "map-v2-qr.jsx", "map-v2-gallery.jsx", "map-v2-news.jsx", "map-v2-card.jsx", "map-v2-row.jsx", "map-v2-nearby.jsx", "map-v2-sheet.jsx", "map-v2-switch.jsx", "page-hero.jsx",
     "pop-ups.jsx", "engagement.jsx", "event-updates.jsx", "listing-actions.jsx", "pull-up.jsx", "map-v2-explore.jsx", "contributor-profile.jsx", "contact-connect.jsx", "profiles.jsx", "listing-pages.jsx",
   ].forEach((f) => load(f));
@@ -77,7 +77,7 @@ beforeEach(() => {
   app = {
     contributors: [owner, other], places: [place], events: [event, later], newsPosts: [post], realUser: null, user: null,
     connected: new Set(), considering: new Set(), followedOrgs: new Set(), followedPlaces: new Set(), savedContributors: new Set(), savedPlaces: new Set(),
-    go: fn(), toast: fn(), toggleFollow: fn(), togglePlaceFollow: fn(), toggleConsider: fn(), toggleSave: fn(), shareLink: fn(), startConversationWith: fn(), applyToVolunteer: fn(),
+    go: fn(), goBack: fn(), toast: fn(), toggleFollow: fn(), togglePlaceFollow: fn(), toggleConsider: fn(), toggleSave: fn(), shareLink: fn(), startConversationWith: fn(), applyToVolunteer: fn(),
     trackImpression: fn(), entityStatus: () => "missing",
     findEvent: (id: string) => app.events.find((e: { id: string }) => e.id === id), findPlace: (id: string) => app.places.find((p: { id: string }) => p.id === id),
   };
@@ -260,10 +260,18 @@ describe("the full pages", () => {
     expect(all("[data-mv2='cp-bg-layer'] img").map((i) => i.getAttribute("src"))).toEqual([pic("p1"), pic("p2"), pic("p1")]);
   });
 
-  it("close the pop-up from its own button", async () => {
+  it("close the pop-up from its own button, and lead back to the screen before from the arrow", async () => {
     await page("EventPopup", "e1");
     fireEvent.click(q("[data-lp='close']")!);
-    expect(app.go).toHaveBeenCalledWith("home");
+    expect(app.goBack).toHaveBeenCalledTimes(1);
+    cleanup();
+    await page("EventPage", "e1");
+    fireEvent.click(q("[data-mv2='cp-back']")!);
+    cleanup();
+    await page("PlacePage", "p1");
+    fireEvent.click(q("[data-mv2='cp-back']")!);
+    expect(app.goBack).toHaveBeenCalledTimes(3);
+    expect(app.go).not.toHaveBeenCalledWith("home");
   });
 });
 

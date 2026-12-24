@@ -40,6 +40,9 @@ const ev = (id: string, title: string, days: number, more: Any = {}) => ({
 let app: Any;
 let fetched: { url: string; method: string; body: Any }[];
 let drafts: Any[];
+// what store.jsx keeps: who answers Back, the last one first; one that says "stay" is still open
+let guards: { back: () => unknown }[] = [];
+const back = async () => { await act(async () => { const g = guards.pop(); if (g && g.back() === "stay") guards.push(g); }); };
 
 beforeAll(() => {
   const Icon = ({ name }: { name: string }) => el("svg", { "data-icon": name });
@@ -50,7 +53,18 @@ beforeAll(() => {
     Field: ({ children }: Any) => el("div", null, children), Input: (p: Any) => el("input", p), Textarea: (p: Any) => el("textarea", p), MediaPicker: () => null,
   };
   const Ctx = React.createContext<Any>({});
+  const useBackGuard = (active: boolean, onBack: () => unknown) => {
+    const latest = React.useRef(onBack);
+    latest.current = onBack;
+    React.useEffect(() => {
+      if (!active) return undefined;
+      const g = { back: () => latest.current() };
+      guards.push(g);
+      return () => { guards = guards.filter((x) => x !== g); };
+    }, [active]);
+  };
   Object.assign(w, {
+    useBackGuard,
     Icon, UI: ui, scrollTo: () => {}, AppContext: Ctx, useApp: () => React.useContext(Ctx),
     EntityCardUtils: { fmtDate: (d: string) => d, profileTarget: ({ type, id }: Any) => ({ page: type === "contributor" ? "profile" : type, params: { id } }) },
     WORLD: { term: () => "Citizen", t: () => "Citizen" }, CCConvince: { eligibleEvent: () => false },
@@ -61,7 +75,7 @@ beforeAll(() => {
     uploadImage: vi.fn(async () => pic("new")),
   });
   [
-    "routes.jsx", "map-v2-lib.jsx", "cohost-lib.jsx", "moments-lib.jsx", "serving-areas-lib.jsx", "location-lib.jsx", "data.jsx", "lets-lib.jsx", "event-extras.jsx", "listing-details.jsx", "portal-lib.jsx", "studio-lib.jsx", "pop-ups-lib.jsx", "map-v2-strings.jsx", "map-v2-time.jsx",
+    "kept-lib.jsx", "routes.jsx", "map-v2-lib.jsx", "cohost-lib.jsx", "moments-lib.jsx", "serving-areas-lib.jsx", "location-lib.jsx", "data.jsx", "lets-lib.jsx", "event-extras.jsx", "listing-details.jsx", "portal-lib.jsx", "studio-lib.jsx", "pop-ups-lib.jsx", "map-v2-strings.jsx", "map-v2-time.jsx",
     "map-v2-qr.jsx", "map-v2-gallery.jsx", "map-v2-news.jsx", "map-v2-card.jsx", "map-v2-row.jsx", "map-v2-nearby.jsx", "map-v2-sheet.jsx", "map-v2-switch.jsx", "page-hero.jsx", "engagement.jsx", "place-posts.jsx", "event-updates.jsx",
     "pop-ups.jsx", "listing-actions.jsx", "pull-up.jsx", "map-v2-explore.jsx", "connect-me.jsx", "contributor-profile.jsx", "contact-connect.jsx", "profiles.jsx", "listing-pages.jsx",
     "portal-kit.jsx", "dashboard.jsx", "studio.jsx", "create.jsx", "portal.jsx",
@@ -80,9 +94,11 @@ beforeEach(() => {
     conversations: [{ id: "t1", participantId: C2, participantName: "Friends of Hope", lastMessage: "See you there", unread: 2 }], volunteerApps: [], cityReach: [], teamListings: [], contributorDash: null,
     connected: new Set(), considering: new Set(), followedOrgs: new Set(), followedPlaces: new Set(), savedContributors: new Set(), savedPlaces: new Set(), entityStatus: () => "ready",
     findEvent: (id: string) => app.events.find((e: Any) => e.id === id) || null, findPlace: (id: string) => app.places.find((p: Any) => p.id === id) || null,
-    createKind: null, createPreset: null,
+    createKind: null, createPreset: null, byPress: () => false,
   };
-  ["go", "toast", "openCreate", "closeCreate", "shareLink", "setEventStatus", "setPlaceStatus", "openMessagesPanel", "startConversationWith", "deleteNewsPost", "createEvent", "createPlace", "updateEvent", "updatePlace", "updateContributorProfile", "sendBroadcast", "trackImpression", "reviewVolunteer"].forEach((k) => { app[k] = vi.fn(); });
+  w.useKept.clear();
+  guards = [];
+  ["go", "goBack", "toast", "openCreate", "closeCreate", "shareLink", "setEventStatus", "setPlaceStatus", "openMessagesPanel", "startConversationWith", "deleteNewsPost", "createEvent", "createPlace", "updateEvent", "updatePlace", "updateContributorProfile", "sendBroadcast", "trackImpression", "reviewVolunteer"].forEach((k) => { app[k] = vi.fn(); });
   w.CC_SUPABASE = undefined;
   w.authedFetch = vi.fn(async (url: string, init: RequestInit = {}) => {
     const body = init.body ? JSON.parse(String(init.body)) : {};
@@ -373,6 +389,112 @@ describe("a new place", () => {
     await press(row(/^People can visit it/));
     await press(row("See your place"));
     expect(within(top()).getByRole("alert").textContent).toBe("Still needed: a name, where it is, what kind it is.");
+  });
+});
+
+describe("Back, one step at a time (founder, 2026-12-24)", () => {
+  const field = (name: string) => within(top()).getByRole("textbox", { name });
+  it("closes the pull-ups of the portal one by one", async () => {
+    await portal("page");
+    await press(q("[data-section='places'] [data-manage-card='p1']"));
+    await press(row(/^Numbers for this place/));
+    expect(document.querySelectorAll("[role='dialog']")).toHaveLength(2);
+    await back();
+    expect(titles()).toContain("Opening hours");
+    await back();
+    expect(q("[role='dialog']")).toBeNull();
+    expect(guards).toHaveLength(0);
+  });
+  it("the arrow at the top leads to the screen before, and every section pressed is a step", async () => {
+    await portal();
+    await press(q("[data-mv2='cp-back']"));
+    expect(app.goBack).toHaveBeenCalled();
+    await press(screen.getByRole("tab", { name: /Social/ }));
+    expect(app.go).toHaveBeenCalledWith("dashboard", { tab: "social" }, { replace: false, keepScroll: true });
+  });
+  it("a pull-up opened by a press from elsewhere is a step over its section; one opened by its address is not", async () => {
+    await portal("preferences", { byPress: () => true });
+    expect(app.go).toHaveBeenCalledWith("dashboard", { tab: "page" }, { replace: true, keepScroll: true });
+    expect(guards).toHaveLength(1);
+    cleanup();
+    await portal("preferences", { byPress: () => false });
+    expect(q("[role='dialog']")).not.toBeNull();
+    expect(guards).toHaveLength(0);
+  });
+  it("the editor keeps what was typed in a part, and asks before it closes, as often as Back is pressed", async () => {
+    await editor({ kind: "place", editing: place });
+    await press(q("[data-part='name']"));
+    fireEvent.change(field("What is it called?"), { target: { value: "Hope House" } });
+    await back();
+    expect(q("[data-mv2='studio-stage']")!.textContent).toContain("Hope House");
+    for (let i = 0; i < 2; i += 1) {
+      await back();
+      expect(within(top()).getByRole("heading").textContent).toBe("Your changes are not live yet");
+      await back();
+      expect(q("[data-studio]")).not.toBeNull();
+      expect(screen.queryByText("Your changes are not live yet")).toBeNull();
+    }
+    expect(app.closeCreate).not.toHaveBeenCalled();
+    await press(screen.getByRole("button", { name: "Undo" }));
+    await back();
+    expect(app.closeCreate).toHaveBeenCalledTimes(1);
+  });
+  it("a new event walks back from ready to the start, and forward again with everything still there", async () => {
+    app.listingRole = "editor";           // an editor has no drafts, so nothing may go without a question
+    await editor({ kind: "event" });
+    await press(row(/^Start from scratch/));
+    fireEvent.change(field("What is it called?"), { target: { value: "Garden day" } });
+    fireEvent.change(top().querySelector("input[type='date']")!, { target: { value: day(at(10)) } });
+    fireEvent.change(top().querySelector("input[type='time']")!, { target: { value: "09:00" } });
+    await press(row("Hope Hall"));
+    await press(q("[data-kind]", top()));
+    await press(row("See your event"));
+    await press(screen.getByRole("button", { name: "Put it on the map" }));
+    expect(top().textContent).toContain("Ready to go?");
+    await back();
+    expect(top().getAttribute("data-studio")).toBe("event");
+    await back();
+    expect(field("What is it called?")).toHaveProperty("value", "Garden day");
+    await back();
+    expect(top().textContent).toContain("A new event");
+    await press(row(/^Carry on where you were/));
+    expect(field("What is it called?")).toHaveProperty("value", "Garden day");
+    await back();
+    await back();
+    expect(top().textContent).toContain("This is not on the map yet");
+    await back();
+    expect(top().textContent).toContain("A new event");
+    expect(app.closeCreate).not.toHaveBeenCalled();
+    await back();
+    await press(row("Leave without keeping it"));
+    expect(app.closeCreate).toHaveBeenCalledTimes(1);
+  });
+  it("with nothing typed there is nothing to ask", async () => {
+    await editor({ kind: "event" });
+    await press(row(/^Start from scratch/));
+    await back();
+    expect(within(top()).queryByRole("button", { name: /Carry on/ })).toBeNull();
+    await back();
+    expect(app.closeCreate).toHaveBeenCalledTimes(1);
+  });
+  it("the owner's becomes a draft instead of a question", async () => {
+    app.createPreset = { copy: app.ownEvents[0] };
+    await editor({ kind: "event" });
+    fireEvent.change(field("What is it called?"), { target: { value: "Open evening two" } });
+    await back();
+    expect(fetched.find((f) => f.method === "POST")).toMatchObject({ body: { title: "Open evening two" } });
+    expect(app.closeCreate).toHaveBeenCalledTimes(1);
+  });
+  it("an update that was not posted is still there when its form is opened again", async () => {
+    await portal("events");
+    await press(q("[data-manage-card='e1']", top()));
+    await press(row(/^Post an update/));
+    fireEvent.change(field("Your update"), { target: { value: "Bring a chair." } });
+    await back();
+    await press(row(/^Post an update/));
+    expect(field("Your update")).toHaveProperty("value", "Bring a chair.");
+    await press(row("Post update"));
+    expect(field("Your update")).toHaveProperty("value", "");
   });
 });
 

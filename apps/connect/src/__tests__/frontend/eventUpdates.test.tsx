@@ -62,7 +62,7 @@ beforeAll(() => {
     CCReport: { signedIn: (a: Row) => !!a.realUser, Dialog: ({ targetType, targetId }: { targetType: string; targetId: string }) => React.createElement("div", { "data-reporting": targetType + ":" + targetId }) },
     ContributorProfile: { httpsUrl: (u: string) => u },
   });
-  ["map-v2-lib.jsx", "map-v2-strings.jsx", "map-v2-time.jsx", "map-v2-gallery.jsx", "engagement.jsx", "place-posts.jsx", "taps.jsx", "listing-actions.jsx", "event-updates.jsx"].forEach(load);
+  ["kept-lib.jsx", "map-v2-lib.jsx", "map-v2-strings.jsx", "map-v2-time.jsx", "map-v2-gallery.jsx", "engagement.jsx", "place-posts.jsx", "taps.jsx", "listing-actions.jsx", "event-updates.jsx"].forEach(load);
 });
 
 beforeEach(() => {

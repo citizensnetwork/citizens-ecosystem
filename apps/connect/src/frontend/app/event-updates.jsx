@@ -31,7 +31,6 @@
   const COUNTED = 1000;        // the most comments one read may return
   const FRESH_MS = 24 * 60 * 60 * 1000;
   const LEFT_FROM = 100;       // the count of characters left appears for the last hundred
-  const drafts = new Map();    // event id → words not posted yet, for as long as the app is open
 
   // ── pure helpers ──────────────────────────────────────────────────
 
@@ -203,7 +202,7 @@
     const [rows, setRows] = useState(null);
     const [size, setSize] = useState(COMMENTS);
     const [failed, setFailed] = useState(false);
-    const [text, setText] = useState('');
+    const [text, setText, forgetText] = window.useKept('comment:' + post.id, '');
     const [busy, setBusy] = useState(false);
     const [note, setNote] = useState('');
     const COLS = 'id, user_id, body, author_name, created_at';
@@ -236,6 +235,7 @@
         setRows((r) => (r || []).concat(data));
         shift(1);
         setText('');
+        forgetText();
       } catch (err) { setNote(err && err.code === '54000' ? G.slowDown : G.saveError); }
       setBusy(false);
     };
@@ -358,9 +358,10 @@
     const T = S();
     const PP = window.CCPlacePosts;             // one set of rules for a photo in a post
     const ev = app.findEvent(eventId);
-    const [text, setText] = useState(drafts.get(eventId) || '');
-    const [photo, setPhoto] = useState(null);
-    const [alt, setAlt] = useState('');
+    // not posted yet, and not lost when the form closes (store.jsx)
+    const [text, setText, forgetText] = window.useKept('update:' + eventId, '');
+    const [photo, setPhoto, forgetPhoto] = window.useKept('update-photo:' + eventId, null);
+    const [alt, setAlt, forgetAlt] = window.useKept('update-alt:' + eventId, '');
     const [thumb, setThumb] = useState('');
     const [busy, setBusy] = useState(false);
     const [note, setNote] = useState('');
@@ -371,7 +372,6 @@
       setThumb(url);
       return () => URL.revokeObjectURL(url);
     }, [photo]);
-    const write = (t) => { setText(t); drafts.set(eventId, t); };
     const choose = (e) => {
       const f = e.target.files && e.target.files[0];
       e.target.value = '';
@@ -396,10 +396,10 @@
         const r = await window.authedFetch(api(eventId), { method: 'POST', body: JSON.stringify(body) });
         const j = r && r.ok ? await r.json() : null;
         if (!j || !j.update) throw new Error('post');
-        drafts.delete(eventId);
         setText('');
         setPhoto(null);
         setAlt('');
+        [forgetText, forgetPhoto, forgetAlt].forEach((forget) => forget());
         if (app.noteUpdate) app.noteUpdate(eventId, words);
         toast(app, T.posted(j.told || 0), true);
         setBusy(false);
@@ -412,7 +412,7 @@
     const known = ev ? window.DATA.eventCounts(ev) : null;   // only the organiser is given these
     const onMap = !!ev && (ev.visibility || 'public') === 'public' && typeof ev.lat === 'number';
     return h('form', { 'data-updates': 'form', onSubmit: send },
-      h('textarea', { rows: 5, maxLength: UPDATE_MAX, 'aria-label': T.body, placeholder: T.placeholder, value: text, onChange: (e) => write(e.target.value) }),
+      h('textarea', { rows: 5, maxLength: UPDATE_MAX, 'aria-label': T.body, placeholder: T.placeholder, value: text, onChange: (e) => setText(e.target.value) }),
       left <= LEFT_FROM ? h('p', { 'data-updates': 'note', 'aria-live': 'polite' }, T.left(left)) : null,
       photo ? h('div', { 'data-updates': 'attach' },
         thumb ? h('img', { src: thumb, alt: '' }) : null,

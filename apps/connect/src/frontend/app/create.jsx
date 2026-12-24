@@ -7,13 +7,16 @@
 //    Ready to go  what is still empty, who is told, and one button. The owner can keep it as a draft instead
 //    On the map   what to do next
 //
+//  Back goes one of these at a time, with everything typed still there. Leaving altogether keeps a draft, or asks when there is none to keep.
+//
 //  An event, a place or the Contributor's own page that is already up opens straight in the editor. The shell draws this from
 //  app.openCreate(kind, record, preset) (store.jsx), and it lives in the later script, so nobody waits for it on the way in.
 //  Rules: studio-lib.jsx. Pieces: portal-kit.jsx. Words: MapV2Strings.studio. Public surface: window.CreateFlow.
 // ════════════════════════════════════════════════════════════════════
 (function () {
   const h = React.createElement;
-  const { useState } = React;
+  const { useState, useRef, useEffect } = React;
+  const useBackGuard = window.useBackGuard || function () {};
   const K = window.PortalKit;
   const L = window.CCStudio;
   const T = () => window.MapV2Strings.studio;
@@ -32,17 +35,20 @@
     return form;
   }
 
-  function Start({ kind, app, manages, onForm, onClose }) {
+  /** again: what they had begun before they came back here, null when it is nothing yet. */
+  function Start({ kind, app, manages, again, onAgain, onForm, onClose }) {
     const W = T().start;
+    const carry = again ? h(Row, { icon: 'Undo2', title: W.again, sub: (kind === 'event' ? again.title : again.name).trim(), hook: { 'data-again': '' }, onClick: onAgain }) : null;
+    const leave = (then) => { if (onClose() !== 'stay') then(); };      // what they had begun is kept or asked about first
     if (kind === 'place') {
-      return h(Pull, { title: W.place, why: W.like, onClose }, h('div', { 'data-mv2': 'portal-list' },
+      return h(Pull, { title: W.place, why: W.like, onClose, guarded: false }, h('div', { 'data-mv2': 'portal-list' }, carry,
         h(Row, { icon: 'MapPin', title: W.fixed, sub: W.fixedWhy, onClick: () => onForm({}) }),
-        manages ? h(Row, { icon: 'Store', title: W.moving, sub: W.movingWhy, onClick: () => { onClose(); app.go('dashboard', { tab: 'catch-us-here' }); } }) : null,
-        manages ? h(Row, { icon: 'Globe', title: W.online, sub: W.onlineWhy, onClick: () => app.openCreate('contributor', app.activeContributor, { part: 'where' }) }) : null));
+        manages ? h(Row, { icon: 'Store', title: W.moving, sub: W.movingWhy, onClick: () => leave(() => app.go('dashboard', { tab: 'catch-us-here' })) }) : null,
+        manages ? h(Row, { icon: 'Globe', title: W.online, sub: W.onlineWhy, onClick: () => leave(() => app.openCreate('contributor', app.activeContributor, { part: 'where' })) }) : null));
     }
     const had = (app.ownEvents || []).slice().sort((a, b) => (Date.parse(b.startsAt) || 0) - (Date.parse(a.startsAt) || 0)).slice(0, COPIES);
-    return h(Pull, { title: W.event, onClose }, h('div', { 'data-mv2': 'portal-stack' },
-      h('div', { 'data-mv2': 'portal-list' }, h(Row, { icon: 'Plus', title: W.scratch, sub: W.scratchWhy, onClick: () => onForm({}) })),
+    return h(Pull, { title: W.event, onClose, guarded: false }, h('div', { 'data-mv2': 'portal-stack' },
+      h('div', { 'data-mv2': 'portal-list' }, carry, h(Row, { icon: 'Plus', title: W.scratch, sub: W.scratchWhy, onClick: () => onForm({}) })),
       had.length ? h('div', { 'data-mv2': 'portal-group' }, h('h3', { 'data-mv2': 'cp-h' }, W.copy),
         h('div', { 'data-mv2': 'portal-list' }, had.map((e) => h(Row, {
           key: e.id, title: e.title, sub: e.startsAt ? window.MapV2Time.dateLine(e.startsAt) : '', onClick: () => onForm({ copy: e }), hook: { 'data-copy': e.id },
@@ -53,18 +59,19 @@
         manages ? null : h('small', null, W.ideaWhy)) : null));
   }
 
-  function Essentials({ kind, form, ctx, onNext, onClose }) {
+  function Essentials({ kind, form, ctx, onForm, onNext, onClose }) {
     const W = T().first;
     const S = window.Studio;
     const [f, setF] = useState(form);
     const [asked, setAsked] = useState(false);
     const set = (patch) => setF((was) => Object.assign({}, was, patch));
+    useEffect(() => { onForm(f); }, [f]);     // eslint-disable-line react-hooks/exhaustive-deps
     const gaps = L.missing(kind, f);
     const event = kind === 'event';
     const next = () => { setAsked(true); if (!gaps.length && !f.needsConfirm) onNext(f); };
     const wrong = !asked ? '' : gaps.length ? W.needed(gaps.map((g) => W.needs[g]).join(', ')) : f.needsConfirm ? W.pin : '';
     return h(Pull, {
-      title: W.title, onClose: () => onClose(f), foot: h(React.Fragment, null,
+      title: W.title, onClose: () => onClose(f), guarded: false, foot: h(React.Fragment, null,
         wrong ? h('p', { role: 'alert', 'data-mv2': 'portal-error' }, wrong) : null,
         h(window.PageHero.Button, { primary: true, label: W.see[kind], onClick: next })),
     }, h('div', { 'data-mv2': 'portal-stack' },
@@ -89,7 +96,7 @@
     const event = kind === 'event';
     const stop = gaps.length ? T().first.needed(gaps.map((g) => T().first.needs[g]).join(', ')) : form.needsConfirm ? T().first.pin : '';
     const by = manages ? app.activeContributor && app.activeContributor.name : app.user && app.user.name;
-    return h(Pull, { title: W.title, why: by ? W.as(by) : '', over: true, onClose }, h('div', { 'data-mv2': 'portal-stack' },
+    return h(Pull, { title: W.title, why: by ? W.as(by) : '', over: true, guarded: false, onClose }, h('div', { 'data-mv2': 'portal-stack' },
       empty.length ? h('div', { 'data-mv2': 'portal-group' }, h('h3', { 'data-mv2': 'cp-h' }, W.empty),
         h(Chips, { label: W.empty, onPick: onAdd, options: empty.map((id) => ({ id, label: T().add[id], icon: 'Plus' })) })) : h('p', null, W.full),
       event && manages ? h('p', { 'data-mv2': 'portal-note' }, W.followers) : null,
@@ -104,7 +111,7 @@
     const W = T().made;
     const item = (kind === 'event' ? app.ownEvents : app.ownPlaces).find((x) => x.id === id) || (kind === 'event' ? app.findEvent(id) : app.findPlace(id)) || L.itemOf(kind, form, { id });
     const pinned = typeof item.lat === 'number';
-    return h(Pull, { title: pinned || !app.realUser ? W.title : W.titleNoPin, why: pinned || !app.realUser ? '' : W.noPin, onClose: onDone,
+    return h(Pull, { title: pinned || !app.realUser ? W.title : W.titleNoPin, why: pinned || !app.realUser ? '' : W.noPin, onClose: onDone, guarded: false,
       foot: h(window.PageHero.Button, { primary: true, label: T().done, onClick: onDone }) },
     h('div', { 'data-mv2': 'portal-stack' },
       h('div', { 'data-mv2': 'studio-card', 'data-preview': '', inert: '' }, window.MapV2Explore.cardFor({
@@ -117,6 +124,8 @@
         kind === 'event' && isOwner ? h(Row, { icon: 'Handshake', title: W.cohost, onClick: () => app.openCreate('event', item, { part: 'cohosts' }) }) : null,
         kind === 'place' ? h(Row, { icon: 'CalendarPlus', title: W.plan, onClick: () => app.openCreate('event', null, { placeId: id }) }) : null)));
   }
+
+  const STEPS = ['start', 'first', 'look', 'ready'];
 
   function New({ kind }) {
     const app = window.useApp();
@@ -131,12 +140,17 @@
     const [ask, setAsk] = useState(null);            // a part to open in the editor: { part }
     const [busy, setBusy] = useState(false);
     const [made, setMade] = useState(null);
+    const [losing, setLosing] = useState(false);     // the question before something that is no draft is given up
+    const begunAs = useRef(form);                    // what it started from: more than that is worth keeping
+    const live = useRef(form);                       // as it stands in the step that is open
+    const note = (f) => { live.current = f; };
     const draftId = preset && preset.draft ? preset.draft.id : '';
     const slug = app.activeContributor && app.activeContributor.slug;
     const canDraft = isOwner && !!app.realUser && !!slug;
 
     const keep = async (f) => {
       if (busy) return;
+      setLosing(false);
       setBusy(true);
       const ok = await K.Drafts.save(slug, { id: draftId, type: kind, title: (kind === 'event' ? f.title : f.name).trim() || T().newOne[kind], form: f });
       setBusy(false);
@@ -159,17 +173,52 @@
     // from the portal they come back to it; from anywhere else to where the new pin, or the new gathering, can be seen
     const finish = () => { closeCreate(); if (app.nav.page !== 'dashboard') app.go(form.letsStarter ? 'lets' : 'home'); };
 
-    if (step === 'start') return h(Start, { kind, app, manages, onClose: closeCreate, onForm: (from) => { setForm(beginning(kind, Object.assign({}, preset, from), places)); setStep('first'); } });
+    // Leaving altogether: nothing typed, nothing to keep; the owner's is kept as a draft; anyone else is asked. 'stay': still open (store.jsx).
+    const quit = (f) => {
+      if (busy) return 'stay';
+      if (L.same(f, begunAs.current)) { closeCreate(); return undefined; }
+      setForm(f);
+      if (canDraft) keep(f); else setLosing(true);
+      return 'stay';
+    };
+    // Each step has its own place in the history, taken when it opens, so Back undoes them one at a time.
+    const from = useRef(STEPS.indexOf(step)).current;
+    const at = step === 'made' ? from : STEPS.indexOf(step);
+    const stepBack = () => {
+      if (losing) { setLosing(false); return 'stay'; }
+      setForm(live.current);
+      setAsk(null);
+      setStep(STEPS[at - 1]);
+      return undefined;
+    };
+    useBackGuard(true, () => {
+      if (losing) { setLosing(false); return 'stay'; }
+      return step === 'made' ? closeCreate() : quit(live.current);
+    });
+    useBackGuard(at > from, stepBack);
+    useBackGuard(at > from + 1, stepBack);
+    useBackGuard(at > from + 2, stepBack);
+
+    const W = T().leave;
+    const lose = losing ? h(Pull, { title: W.loseTitle, over: true, guarded: false, onClose: () => setLosing(false) }, h('div', { 'data-mv2': 'portal-stack' },
+      h('button', { type: 'button', 'data-mv2': 'cp-action', 'data-primary': '', onClick: () => setLosing(false) }, W.stay),
+      h('button', { type: 'button', 'data-mv2': 'cp-action', 'data-tone': 'stop', onClick: closeCreate }, W.lose))) : null;
+
+    if (step === 'start') {
+      return h(React.Fragment, null, h(Start, {
+        kind, app, manages, again: L.same(form, begunAs.current) ? null : form, onAgain: () => setStep('first'), onClose: () => quit(form),
+        onForm: (own) => { const f = beginning(kind, Object.assign({}, preset, own), places); begunAs.current = f; note(f); setForm(f); setStep('first'); },
+      }), lose);
+    }
     if (step === 'first') {
-      return h(Essentials, { kind, form, ctx: { places, app, manages }, onNext: (f) => { setForm(f); setStep('look'); },
-        onClose: (f) => { if (canDraft && !L.same(f, form)) keep(f); else closeCreate(); } });
+      return h(React.Fragment, null, h(Essentials, { kind, form, ctx: { places, app, manages }, onForm: note, onNext: (f) => { setForm(f); setStep('look'); }, onClose: quit }), lose);
     }
     if (step === 'made') return h(Made, { kind, id: made, form, app, isOwner, dates: L.datesOf(form).length + 1, onDone: finish });
     return h(React.Fragment, null,
-      h(window.Studio.Editor, { type: kind, item: { id: L.NEW_ID }, form, fresh: true, ask, covered: step === 'ready', onClose: closeCreate, onDraft: canDraft ? keep : null, onReady: (f) => { setForm(f); setStep('ready'); } }),
+      h(window.Studio.Editor, { type: kind, item: { id: L.NEW_ID }, form, fresh: true, ask, covered: step === 'ready' || losing, onClose: closeCreate, onLeave: quit, onForm: note, onReady: (f) => { setForm(f); setStep('ready'); } }),
       step === 'ready' ? h(Ready, {
         kind, form, app, manages, isOwner, busy, onClose: () => setStep('look'), onAdd: (part) => { setAsk({ part }); setStep('look'); }, onPublish: publish, onDraft: canDraft ? () => keep(form) : null,
-      }) : null);
+      }) : null, lose);
   }
 
   function CreateFlow({ kind, editing }) {

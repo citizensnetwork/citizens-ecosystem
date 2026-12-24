@@ -864,7 +864,7 @@
 
     portal: {
       label: 'Your portal',
-      back: 'Back to the map',
+      back: 'Back',
       close: 'Close',
       seeProfile: 'See and change your page',
       seeOnly: 'See the page',
@@ -1205,6 +1205,7 @@
       change: 'What you can change',
       undo: 'Undo',
       undone: 'Undone.',
+      keptPart: 'Kept. Undo takes it back.',
       live: (n) => (n === 1 ? 'Put 1 change live' : 'Put ' + n + ' changes live'),
       upToDate: 'Everything you see here is live.',
       saving: 'Saving',
@@ -1231,6 +1232,7 @@
       start: {
         event: 'A new event',
         place: 'A new place',
+        again: 'Carry on where you were',
         scratch: 'Start from scratch',
         scratchWhy: 'A name, a day and a place. The rest can wait.',
         copy: 'Copy one you have had',

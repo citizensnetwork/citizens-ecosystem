@@ -366,14 +366,14 @@
     return { app, ev, loading: !ev && app.entityStatus('event', id) === 'loading' };
   }
 
-  /** The Event as a screen of its own (a phone, or any narrow window). Back returns to the map. */
+  /** The Event as a screen of its own (a phone, or any narrow window). Back returns to the screen before it. */
   function EventPage({ id, part, update }) {
     const { app, ev, loading } = useEvent(id);
     const Parts = window.ProfileParts;
     if (!ev) return loading ? h(Parts.Loading) : h(window.UI.Empty, { icon: 'CalendarX', title: L().notFoundEvent });
     return h('div', { className: 'flex-1 flex flex-col min-h-0', 'data-screen': 'event', 'data-lp-screen': '' },
       h(Parts.Scroll, null,
-        h(EventBody, { id, ev, part, update, onBack: () => app.go('home') })));
+        h(EventBody, { id, ev, part, update, onBack: app.goBack })));
   }
 
   /**
@@ -384,11 +384,11 @@
     const { app, ev, loading } = useEvent(id);
     const Parts = window.ProfileParts;
     const card = useRef(null);
-    const close = () => app.go('home');
+    const close = () => app.goBack();
     useEffect(() => {
       const from = document.activeElement;
       if (card.current) card.current.focus({ preventScroll: true });
-      const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); app.go('home'); } };
+      const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); app.goBack(); } };
       document.addEventListener('keydown', onKey);
       return () => {
         document.removeEventListener('keydown', onKey);
@@ -407,7 +407,7 @@
           : h(EventBody, { id, ev, part, update, onClose: close })));
   }
 
-  /** The Place as a screen of its own, on every width. Back returns to the map. */
+  /** The Place as a screen of its own, on every width. Back returns to the screen before it. */
   function PlacePage({ id }) {
     const app = window.useApp();
     const Parts = window.ProfileParts;
@@ -415,7 +415,7 @@
     const pl = app.findPlace(id);
     if (!pl) return app.entityStatus('place', id) === 'loading' ? h(Parts.Loading) : h(window.UI.Empty, { icon: 'MapPinOff', title: L().notFoundPlace });
     return h('div', { className: 'flex-1 flex flex-col min-h-0', 'data-screen': 'place', 'data-lp-screen': '' },
-      h(Parts.Scroll, null, h(PlaceBody, { id, pl, onBack: () => app.go('home') })));
+      h(Parts.Scroll, null, h(PlaceBody, { id, pl, onBack: app.goBack })));
   }
 
   window.ListingPages = { PlacePage, EventPage, EventPopup, PlaceBody, EventBody, eventsHere, placeOfEvent, ownersOnlyPlace, whenLine, isDemo, DEMO_OWNER_ID };

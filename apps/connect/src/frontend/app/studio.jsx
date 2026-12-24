@@ -324,16 +324,26 @@
     cost: 'Ticket', booking: 'Ticket', know: 'Info',
   };
 
-  /** One part, open. Its changes are its own until Done; closing it another way leaves the page as it was. */
+  /**
+   * One part, open. Its changes are its own until Done; closing it leaves the page as it was. The phone's Back is no "no": what was typed
+   * goes with it to the page, where Undo takes it back (an address still waiting for its pin is the one thing that cannot).
+   */
   function Part({ part, type, form, ctx, view, onDone, onClose }) {
     const [f, setF] = useState(form);
     const set = (patch) => setF((was) => Object.assign({}, was, patch));
     const own = OWN_SAVE.indexOf(part) !== -1;
     const W = T();
+    const waits = part === 'where' && !!f.needsConfirm;
+    const back = () => {
+      if (own || L.same(f, form)) { onClose(); return; }
+      if (waits) { ctx.app.toast(W.first.pin, 'red'); onClose(); return; }
+      ctx.app.toast(W.keptPart, 'gold');
+      onDone(f);
+    };
     return h(Pull, {
-      title: W.parts[part], why: W.why[part], over: true, onClose,
+      title: W.parts[part], why: W.why[part], over: true, onClose, onBack: back,
       backdrop: h(K.PullPicture, { src: ctx.item.coverPhoto || ctx.item.profilePhoto, cat: window.DATA.getItemCategory(Object.assign({}, ctx.item, { type })) }),
-      foot: h('button', { type: 'button', 'data-mv2': 'cp-action', 'data-primary': '', disabled: part === 'where' && !!f.needsConfirm, onClick: () => { if (own) onClose(); else onDone(f); } }, W.done),
+      foot: h('button', { type: 'button', 'data-mv2': 'cp-action', 'data-primary': '', disabled: waits, onClick: () => { if (own) onClose(); else onDone(f); } }, W.done),
     }, h(EDITORS[part], { f, set, type, ctx, part, view }));
   }
 
@@ -364,9 +374,10 @@
   /**
    * type, item: the listing as it stands ({ id: 'new' } for one that is not up yet); form: what it starts from, when not from the item
    * part, view: what to open on; ask: { part } to open another one later; covered: something else is on top for now
-   * fresh: it is not up yet, so its button puts it on the map (onReady) and leaving can keep a draft (onDraft)
+   * fresh: it is not up yet, so its button puts it on the map (onReady(form)), leaving it is the maker's to answer (onLeave(form)), and so
+   * is Back, a step in the making (create.jsx). onForm(form): the form as it stands, for both
    */
-  function Studio({ type, item, form, part: firstPart, view: firstView, fresh, ask, covered, onClose, onReady, onDraft }) {
+  function Studio({ type, item, form, part: firstPart, view: firstView, fresh, ask, covered, onClose, onReady, onLeave, onForm }) {
     const app = window.useApp();
     const W = T();
     const start = useMemo(() => form || L.formOf(type, item), []);     // eslint-disable-line react-hooks/exhaustive-deps
@@ -428,17 +439,23 @@
       else app.updateContributorProfile(f, done);
     };
     const leave = () => {
-      if (!dirty) { onClose(); return; }
-      if (fresh && onDraft) { onDraft(f); return; }
-      setLeaving(true);
+      if (fresh) { onLeave(f); return; }
+      if (dirty) setLeaving(true); else onClose();
     };
+    // Back asks the same question while there are changes, and takes the question away again; the editor is open until it is answered
+    const back = () => {
+      if (leaving) { setLeaving(false); return 'stay'; }
+      if (dirty) { setLeaving(true); return 'stay'; }
+      return onClose();
+    };
+    useEffect(() => { if (onForm) onForm(f); }, [f]);     // eslint-disable-line react-hooks/exhaustive-deps
 
     // the other look, for as long as the editor is open
     useEffect(() => {
       document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
       return () => document.documentElement.setAttribute('data-theme', window.MapV2 ? window.MapV2.resolvedTheme() : 'light');
     }, [dark]);
-    const { card, heading } = K.useDialog({ onClose: leave, covered: !!open || leaving || covered });
+    const { card, heading } = K.useDialog({ onClose: leave, onBack: back, guarded: !fresh, covered: !!open || leaving || covered });
     // a part asked for opens once the editor itself is up, so it stands on top of it and hands the focus back to it
     useEffect(() => { const wanted = ask ? ask.part : firstPart; if (wanted) setOpen(wanted); }, [ask, firstPart]);
     const name = now.title || now.name || W.newOne[type];
@@ -466,11 +483,11 @@
         : dirty ? h('button', { type: 'button', 'data-mv2': 'cp-action', 'data-primary': '', disabled: busy, onClick: () => putLive() }, busy ? W.saving : W.live(changes))
           : h('p', { role: 'status' }, W.upToDate)),
       open ? h(Part, { key: open, part: open, type, form: f, ctx, view, onDone: change, onClose: () => { if (OWN_SAVE.indexOf(open) !== -1) setDrawn((n) => n + 1); setOpen(''); } }) : null,
-      leaving ? h(Pull, { title: fresh ? W.leave.loseTitle : W.leave.title, over: true, onClose: () => setLeaving(false) },
+      leaving ? h(Pull, { title: W.leave.title, over: true, guarded: false, onClose: () => setLeaving(false) },
         h('div', { 'data-mv2': 'portal-stack' },
-          fresh ? null : h('button', { type: 'button', 'data-mv2': 'cp-action', 'data-primary': '', disabled: busy, onClick: () => putLive(onClose) }, busy ? W.saving : W.leave.yes),
+          h('button', { type: 'button', 'data-mv2': 'cp-action', 'data-primary': '', disabled: busy, onClick: () => putLive(onClose) }, busy ? W.saving : W.leave.yes),
           h('button', { type: 'button', 'data-mv2': 'cp-action', onClick: () => setLeaving(false) }, W.leave.stay),
-          h('button', { type: 'button', 'data-mv2': 'cp-action', 'data-tone': 'stop', onClick: onClose }, fresh ? W.leave.lose : W.leave.no))) : null), document.body);
+          h('button', { type: 'button', 'data-mv2': 'cp-action', 'data-tone': 'stop', onClick: onClose }, W.leave.no))) : null), document.body);
   }
 
   window.Studio = { Editor: Studio, NameEdit, WhereEdit, KindEdit };

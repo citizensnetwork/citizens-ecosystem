@@ -68,16 +68,17 @@
 
   /**
    * What every full-height dialog here does: the page behind is out of reach, focus moves in, stays in and goes back, Escape and Back
-   * close it. covered: something else is on top of it for now. Returns the refs of the card and of its heading.
+   * close it. covered: something else is on top of it for now. onBack: when Back does something else than close it (store.jsx: it may
+   * answer 'stay'). guarded: false when what opened it answers Back itself. Returns the refs of the card and of its heading.
    */
-  function useDialog({ onClose, guarded, covered }) {
+  function useDialog({ onClose, onBack, guarded, covered }) {
     const card = useRef(null);
     const heading = useRef(null);
     const close = useRef(onClose);
     close.current = onClose;
     const isCovered = useRef(covered);
     isCovered.current = covered;
-    useBackGuard(guarded !== false, onClose);
+    useBackGuard(guarded !== false, onBack || onClose);
     const opener = useRef(document.activeElement);
     // the page behind is out of reach while this is on top; a form opened over it (it lives in the page) takes its place back
     useEffect(() => {
@@ -124,8 +125,8 @@
    * The pull-up every deeper thing opens in. why: what this is about, always in view under the title however far the rest is scrolled;
    * foot: the buttons that stay at the bottom; over: it belongs to the page editor, so it stands above it.
    */
-  function Pull({ title, why, onClose, children, backdrop, guarded, covered, foot, over }) {
-    const { card, heading } = useDialog({ onClose, guarded, covered });
+  function Pull({ title, why, onClose, onBack, children, backdrop, guarded, covered, foot, over }) {
+    const { card, heading } = useDialog({ onClose, onBack, guarded, covered });
     const id = React.useId();
     return ReactDOM.createPortal(h('div', {
       'data-mv2': 'portal-scrim', 'data-covered': covered ? '' : undefined, 'data-over': over ? '' : undefined, onClick: (e) => { if (e.target === e.currentTarget) onClose(); },
@@ -235,6 +236,10 @@
     const [text, setText] = useState(value);
     useEffect(() => setText(value), [value]);
     const keep = () => { const words = text.replace(/\s+/g, ' ').trim(); if (words !== value) onSave(words); };
+    // leaving the field saves it, and so does leaving with the field still open (Back closes the card without a blur)
+    const leave = useRef(keep);
+    leave.current = keep;
+    useEffect(() => () => leave.current(), []);
     return h(Field, { label, placeholder: usual, value: text, maxLength: TITLE_MAX, onChange: (e) => setText(e.target.value), onBlur: keep, onKeyDown: (e) => { if (e.key === 'Enter') keep(); } });
   }
   /** What stands above each row that shows, in the Contributor's own words. Nothing before migration 227 is live. */

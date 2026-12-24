@@ -188,12 +188,10 @@
   --nav-ico: var(--accent);                 /* the nav's icons: the logo's gold in both looks */
   --nav-ico-w: 56px;
   --nav-ico-h: 30px;
-  --nav-splash: var(--surface-1);           /* the soft white behind the screen you are on, */
-  --nav-splash-shade: 0 0 16px 2px color-mix(in srgb, var(--text-1) 16%, transparent); /* ...a faint shadow, because white on cream hardly shows, */
-  --nav-splash-w: 88px;                     /* ...its size, */
-  --nav-splash-most: 23vw;                  /* ...narrower on a small phone, so it never reaches the next word, */
-  --nav-splash-h: 52px;
-  --nav-splash-blur: 4px;                   /* ...and how softly it ends */
+  --nav-glow: color-mix(in srgb, var(--text-1) 9%, transparent); /* the soft glow round the icon of the screen you are on, */
+  --nav-glow-w: 96px;                       /* ...its size, */
+  --nav-glow-most: 24vw;                    /* ...narrower on a small phone, so it never reaches the next icon */
+  --nav-glow-h: 80px;
   --select-w: 3px;                          /* the gold ring of the nav button and a selected Explore card */
   --nav-btn: 56px;                          /* the folded nav: one round button */
   --nav-zone: calc(var(--nav-btn) + var(--space-3) * 2 + var(--safe-bottom));
@@ -257,6 +255,7 @@
   /* a phone's lowered Where to… strip: handle band + the app tabs + tiles + the arrow row (the safe-area inset is added where it is used) */
   --xp-strip-phone: calc(var(--space-2) + var(--space-1) + var(--space-1) + var(--xp-apps-h) + var(--space-1) + var(--space-1) + var(--xp-tile-size-phone) + var(--xp-arrow-h));
   --xp-dock-h: 64px;                        /* the sticky nav the crown becomes */
+  --nav-lift: 20px;                         /* a phone's nav stands this far above the foot on every screen: the room the map's gold arrow needs */
   /* lowered strip hugs the cards (handle + square); foot dock sits outside the peek, not as empty band under cards */
   --pp-card-w: 168px;                       /* unified square preview width */
   --pp-card-img: 96px;                      /* image band inside the square */
@@ -333,7 +332,7 @@
   --xs-preview-w: 520px;                    /* the preview on a wide screen */
   --xs-preview-img: 168px;
   --xs-refine-w: 380px;
-  --xs-dock-clear: 112px;                   /* room under Explore's last row for the floating nav */
+  --xs-dock-clear: 132px;                   /* room under Explore's last row for the floating nav */
   --pt-ico: 36px;                           /* the Contributor portal (4p): a row's round icon */
   --pt-pic: 44px;                           /* ...its picture */
   --pt-row: 56px;                           /* ...its height */
@@ -420,9 +419,7 @@
   --explore-bg: rgba(26, 23, 20, 0.96);
   --nav-dim: rgba(0, 0, 0, 0.32);
   --accent-soft: rgba(242, 189, 34, 0.3);
-  --nav-splash: color-mix(in srgb, var(--text-1) 18%, transparent);
-  --nav-splash-shade: none;
-  --nav-splash-blur: 7px;
+  --nav-glow: color-mix(in srgb, var(--text-1) 13%, transparent);
   --xp-sheet: transparent;
   --xp-tile: rgba(60, 63, 68, 0.6);
   --xp-tile-line: rgba(247, 246, 241, 0.14);
@@ -4419,7 +4416,7 @@ button[data-mv2='app-end-go']:disabled {
   /* none (not contain): at scroll-top a downward swipe must not chain to the page / reload */
   overscroll-behavior: none;
   touch-action: pan-y;
-  padding-bottom: calc(var(--xp-dock-h) + var(--space-8));
+  padding-bottom: calc(var(--xp-dock-h) + var(--nav-lift) + var(--space-8));
 }
 [data-mv2='explore'][data-open] [data-mv2='explore-scroll'] *,
 [data-mv2='explore'][data-open] [data-mv2='explore-scroll'] *::before,
@@ -5015,10 +5012,11 @@ button[data-mv2='app-end-go']:disabled {
   transform: translateX(-50%);
   animation: mv2-fade-in var(--dur-fast) linear;
 }
-/* the wide screens' pill has its buttons closer together than a phone's nav, so the splash is as wide as one of them */
+/* the wide screens' pill is small and its buttons are close together, so the glow stays within one of them */
 @media (min-width: 48rem) {
   [data-mv2='explore-dock'] {
-    --nav-splash-w: var(--nav-ico-w);
+    --nav-glow-w: var(--nav-ico-w);
+    --nav-glow-h: calc(var(--nav-ico-h) + var(--space-4));
   }
 }
 /* Peek / carousel owns the screen foot — hide the foot nav (founder mockup, 2026-12-13). */
@@ -5037,6 +5035,7 @@ button[data-mv2='app-end-go']:disabled {
   }
   [data-mv2='explore-dock'] {
     bottom: calc(var(--safe-bottom) + var(--space-1));
+    transform: translate(-50%, calc(var(--nav-lift) * -1));
     transition: transform var(--dur-slow) var(--ease-enter), opacity var(--dur-fast) linear;
   }
   [data-mv2='explore-dock'][data-ride] {
@@ -5044,7 +5043,7 @@ button[data-mv2='app-end-go']:disabled {
   }
   [data-mv2='explore-dock'][data-ride][data-rest] {
     /* dock sits just above the grip; grip hugs the screen foot */
-    transform: translate(-50%, calc((var(--nudge-room) + var(--space-4)) * -1));
+    transform: translate(-50%, calc(var(--nav-lift) * -1));
   }
   /* strokes on the riding nav and the nudge step the panel: the browser must not take them for a pan */
   [data-mv2='explore-dock'][data-ride] {
@@ -5125,10 +5124,10 @@ button[data-mv2='app-end-go']:disabled {
     top: calc(var(--space-2) * -1);
     -webkit-mask-image: linear-gradient(to top, black calc(100% - var(--space-4)), transparent 100%);
     mask-image: linear-gradient(to top, black calc(100% - var(--space-4)), transparent 100%);
-    bottom: calc((var(--safe-bottom) + var(--space-1)) * -1);
+    bottom: calc((var(--safe-bottom) + var(--space-1) + var(--nav-lift)) * -1);
   }
   [data-mv2='explore-dock'][data-ride][data-rest]::before {
-    bottom: calc((var(--safe-bottom) + var(--space-1) + var(--nudge-room) + var(--space-4)) * -1);
+    bottom: calc((var(--safe-bottom) + var(--space-1) + var(--nav-lift)) * -1);
   }
   [data-mv2='home']:has([data-mv2='explore-host'][data-mode='strip']) [data-mv2='explore-dock'][data-ride]::before {
     bottom: calc((var(--space-1) + var(--nudge-room)) * -1);
@@ -5259,8 +5258,8 @@ button[data-mv2='app-end-go']:disabled {
   color: var(--text-1);
   cursor: pointer;
 }
-/* The nav's gold is the logo's gold (founder, 2026-12-24): every icon in both looks. The screen you are on has a soft white splash
-   behind its icon and word; on cream a faint shadow shows its edge. Gold on cream is 1.6 to 1, so the word under each icon, always
+/* The nav's gold is the logo's gold (founder, 2026-12-24): every icon in both looks. The screen you are on has a soft glow
+   with its icon in the middle: one tone, deepest at the icon and the same on every side, never a rim. Gold on cream is 1.6 to 1, so the word under each icon, always
    --text-1, is what says where a button goes. */
 [data-mv2='explore-nav'] .inline-icon {
   display: grid;
@@ -5269,18 +5268,25 @@ button[data-mv2='app-end-go']:disabled {
   height: var(--nav-ico-h);
   color: var(--nav-ico);
 }
-[data-mv2='explore-nav'][aria-current='page']::before {
+[data-mv2='explore-nav'][aria-current='page'] .inline-icon {
+  position: relative;
+}
+[data-mv2='explore-nav'][aria-current='page'] .inline-icon::before {
   content: '';
   position: absolute;
   top: 50%;
   left: 50%;
   z-index: var(--z-under);
-  width: min(var(--nav-splash-w), var(--nav-splash-most));
-  height: var(--nav-splash-h);
-  border-radius: var(--radius-inner);
-  background: var(--nav-splash);
-  box-shadow: var(--nav-splash-shade);
-  filter: blur(var(--nav-splash-blur));
+  width: min(var(--nav-glow-w), var(--nav-glow-most));
+  height: var(--nav-glow-h);
+  background: radial-gradient(
+    closest-side,
+    var(--nav-glow),
+    color-mix(in srgb, var(--nav-glow) 85%, transparent) 25%,
+    color-mix(in srgb, var(--nav-glow) 50%, transparent) 50%,
+    color-mix(in srgb, var(--nav-glow) 15%, transparent) 75%,
+    transparent
+  );
   transform: translate(-50%, -50%);
   pointer-events: none;
 }

@@ -91,7 +91,9 @@
     const sb = window.CC_SUPABASE;
     const [scope, setScope] = useState(only || '');
     const [row, setRow] = useState(null);
-    const [values, setValues] = useState(fromRow(null));
+    // what is typed and not saved yet, page by page: it stays when the card closes (store.jsx)
+    const [typed, setTyped] = window.useKept('about:' + contributorId, {});
+    const values = Object.assign(fromRow(row), typed[scope]);
     const [state, setState] = useState('loading');
     const [busy, setBusy] = useState(false);
     const live = (places || []).filter((p) => p && p.status !== 'cancelled' && isUuid(p.id));
@@ -103,7 +105,6 @@
         const { data, error } = await readRow(sb, contributorId, scope || null);
         if (error) throw error;
         setRow(data || null);
-        setValues(fromRow(data));
         setState('ready');
       } catch (e) {
         setState(missingTable(e) ? 'soon' : 'error');
@@ -125,8 +126,7 @@
         }
         if (res.error) throw res.error;
         setRow(res.data);
-        const saved = fromRow(res.data);
-        setValues((now) => Object.fromEntries(KINDS.map((k) => [k, now[k] === values[k] ? saved[k] : now[k]])));   // what was typed meanwhile stays
+        setTyped((was) => Object.assign({}, was, { [scope]: Object.fromEntries(Object.entries(was[scope] || {}).filter(([k, words]) => words !== values[k])) }));   // what was typed meanwhile stays
         if (app.toast) app.toast('Your About sections are saved.', 'gold');
         if (window.MapV2Sheet && window.MapV2Sheet.forgetDetail && app.activeContributor && app.activeContributor.slug) window.MapV2Sheet.forgetDetail(app.activeContributor.slug);
       } catch (err) {
@@ -165,7 +165,7 @@
         h(Textarea, {
           rows: 3, maxLength: MAX, value: values[k], disabled: !canEdit,
           'aria-label': T.kinds[k], placeholder: T.hints[k],
-          onChange: (e) => { const val = e.target.value; setValues((s) => Object.assign({}, s, { [k]: val })); },
+          onChange: (e) => { const val = e.target.value; setTyped((was) => Object.assign({}, was, { [scope]: Object.assign({}, was[scope], { [k]: val }) })); },
         }))),
       canEdit && state === 'ready' ? h(Button, { variant: 'primary', type: 'submit', icon: 'Save', disabled: busy || !dirty, className: 'w-full' }, busy ? 'Saving…' : 'Save sections') : null));
   }
