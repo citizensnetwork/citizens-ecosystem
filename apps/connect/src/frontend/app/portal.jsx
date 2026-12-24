@@ -28,7 +28,7 @@
   const { useState, useEffect, useMemo, useRef, useCallback } = React;
   const P = window.CCPortal;
   const S = () => window.MapV2Strings.portal;
-  const { Glyph, Section, LinkButton, Row, Tog, Splash, Choice, Field, Pull, PullPicture, Plate, Menu, DisplayGroup, useDisplay, Drafts, num } = window.PortalKit;
+  const { Glyph, Section, LinkButton, Row, Tog, Splash, Choice, Pull, PullPicture, Plate, Menu, DisplayGroup, useDisplay, Drafts, num } = window.PortalKit;
 
   // ── data ──────────────────────────────────────────────────────────
 
