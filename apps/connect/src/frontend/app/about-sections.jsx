@@ -156,7 +156,7 @@
       live.length && !only ? h('label', { className: 'block space-y-1.5' },
         h('span', { className: 'text-xs font-bold text-foreground' }, 'Which page'),
         h('select', {
-          'aria-label': 'Which page are these sections for?', value: scope, onChange: (e) => setScope(e.target.value),
+          'aria-label': 'Which page are these sections for?', value: scope, disabled: busy, onChange: (e) => setScope(e.target.value),   // a save lands on the page it was made for
           className: 'w-full px-3.5 py-2.5 bg-card border border-border rounded-xl text-sm text-foreground',
         }, [h('option', { key: 'me', value: '' }, 'My Contributor page')].concat(live.map((p) => h('option', { key: p.id, value: p.id }, p.name || 'Place'))))) : null,
       state === 'loading' ? h('p', { className: 'text-xs text-muted-foreground' }, 'Loading…') : KINDS.map((k) => h('label', { key: k, className: 'block space-y-1.5' },

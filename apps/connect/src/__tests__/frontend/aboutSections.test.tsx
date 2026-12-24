@@ -194,6 +194,18 @@ describe('the owner editor', () => {
     await waitFor(() => expect((screen.getByRole('button', { name: 'Save sections' }) as HTMLButtonElement).disabled).toBe(false));
   });
 
+  it('the page cannot be switched while a save is on its way, so the answer lands on the page it was made for', async () => {
+    reply.select = { data: null, error: null };
+    reply.write = { data: { id: 'r9', history: 'Our story', beliefs: null, involved: null, vision: null, schedules: null }, error: null };
+    render(React.createElement(X.Card, { contributorId: C, places: [{ id: P, name: 'Hall', status: 'published' }], canEdit: true }));
+    fireEvent.change(await screen.findByRole('textbox', { name: 'History' }), { target: { value: 'Our story' } });
+    const page = screen.getByLabelText('Which page are these sections for?') as HTMLSelectElement;
+    expect(page.disabled).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Save sections' }));
+    expect(page.disabled).toBe(true);
+    await waitFor(() => expect(page.disabled).toBe(false));
+  });
+
   it('a viewer reads but cannot save, and a missing table says it is not available yet', async () => {
     reply.select = { data: { id: 'r1', history: 'Old', beliefs: null, involved: null, vision: null, schedules: null }, error: null };
     const a = render(React.createElement(X.Card, { contributorId: C, places: [], canEdit: false }));

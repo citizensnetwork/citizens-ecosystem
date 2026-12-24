@@ -40,7 +40,7 @@ test("five sections, each with its own picture and address, and Back walks them 
   }
   await page.goBack();
   await expect.poll(() => path(page)).toBe("/dashboard");
-  await hero(page).getByRole("button", { name: "Back", exact: true }).click();
+  await page.locator("[data-portal]").getByRole("button", { name: "Back", exact: true }).click();
   await expect(page.locator('[data-screen="discover"]')).toBeVisible();
 });
 

@@ -107,6 +107,8 @@ test.describe("The owner's editor", () => {
     expect(writes[0]).toMatchObject({ method: "POST", body: { contributor_id: OWNER.id, place_id: null, history: "We began in 1990", schedules: "Sundays 9:00" } });
     expect(Object.keys(writes[0].body as Row).sort()).toEqual(["contributor_id", "history", "place_id", "schedules"]);
 
+    // the save has come back: the box holds the words as they were saved, and only then are they cleared
+    await expect(card.getByRole("textbox", { name: "History" })).toHaveValue("We began in 1990");
     await card.getByRole("textbox", { name: "History" }).fill("");
     await save.click();
     await expect.poll(() => writes.length).toBe(2);
