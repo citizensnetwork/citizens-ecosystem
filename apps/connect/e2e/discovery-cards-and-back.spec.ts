@@ -259,6 +259,7 @@ test.describe("One card, both surfaces", () => {
     // "See full page" opens the event's own page (the same one a card opens).
     await page.locator("[data-mv2='view-full']").click();
     await expect(page.locator('[data-screen="event"]')).toBeVisible({ timeout: 10_000 });
+    await page.getByRole("tab", { name: "Socials" }).click();
     // The full profile lists every handle, with its brand mark. The chip shows
     // the handle as text, so its accessible name is "<Platform> — <handle>"
     // (the compact row on a card is icon-only and is named by the platform

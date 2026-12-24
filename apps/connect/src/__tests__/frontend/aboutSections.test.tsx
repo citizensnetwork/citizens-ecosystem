@@ -179,6 +179,20 @@ describe('the owner editor', () => {
     expect(up.filters).toEqual({ id: 'r1' });
   });
 
+  it('words typed while a save is on its way stay, ready for the next save', async () => {
+    reply.select = { data: null, error: null };
+    reply.write = { data: { id: 'r9', history: 'Our story', beliefs: null, involved: null, vision: null, schedules: null }, error: null };
+    render(React.createElement(X.Card, { contributorId: C, places: [], canEdit: true }));
+    const history = await screen.findByRole('textbox', { name: 'History' }) as HTMLTextAreaElement;
+    fireEvent.change(history, { target: { value: ' Our story ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save sections' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Vision' }), { target: { value: 'A united city' } });
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('Your About sections are saved.', 'gold'));
+    expect(history.value).toBe('Our story');
+    expect((screen.getByRole('textbox', { name: 'Vision' }) as HTMLTextAreaElement).value).toBe('A united city');
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Save sections' }) as HTMLButtonElement).disabled).toBe(false));
+  });
+
   it('a viewer reads but cannot save, and a missing table says it is not available yet', async () => {
     reply.select = { data: { id: 'r1', history: 'Old', beliefs: null, involved: null, vision: null, schedules: null }, error: null };
     const a = render(React.createElement(X.Card, { contributorId: C, places: [], canEdit: false }));

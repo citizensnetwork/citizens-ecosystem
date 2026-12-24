@@ -144,7 +144,8 @@ test("a past event keeps its numbers, can be edited, and takes an update that ev
   await expect(studio).toHaveCount(0);
   await expect(sheet).toBeVisible();
   await page.goto(`/e/${EVENTS.past}`);
-  await expect(page.locator("[data-section='updates'], [data-event-updates]").first()).toContainText("Thank you for coming.");
+  await page.getByRole("tab", { name: "Socials" }).click();
+  await expect(page.locator("[data-section='updates']")).toContainText("Thank you for coming.");
   expect(world.updates).toHaveLength(1);
 });
 

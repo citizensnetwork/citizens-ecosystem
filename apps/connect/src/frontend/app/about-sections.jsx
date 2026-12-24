@@ -125,7 +125,8 @@
         }
         if (res.error) throw res.error;
         setRow(res.data);
-        setValues(fromRow(res.data));
+        const saved = fromRow(res.data);
+        setValues((now) => Object.fromEntries(KINDS.map((k) => [k, now[k] === values[k] ? saved[k] : now[k]])));   // what was typed meanwhile stays
         if (app.toast) app.toast('Your About sections are saved.', 'gold');
         if (window.MapV2Sheet && window.MapV2Sheet.forgetDetail && app.activeContributor && app.activeContributor.slug) window.MapV2Sheet.forgetDetail(app.activeContributor.slug);
       } catch (err) {
