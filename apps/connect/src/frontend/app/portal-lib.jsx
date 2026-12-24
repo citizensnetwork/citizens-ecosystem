@@ -173,14 +173,14 @@
   // ── the numbers ───────────────────────────────────────────────────
   const PERIODS = [7, 30, 90];
   const SPLITS = ['all', 'event', 'place', 'contributor', 'social'];
-  // Counted by the daily job (contributor_analytics, migrations 110 and 116), and by taps (listing_taps, migration 225).
+  // Counted by the daily job (contributor_analytics, migrations 110 and 116), and by taps (listing_taps, migrations 225 and 226).
   const DAILY = {
     event: ['rsvps', 'cancellations', 'joins', 'convinces', 'comments', 'shares', 'broadcasts', 'reports'],
     place: ['follows', 'shares', 'broadcasts', 'reports'],
     contributor: ['follows', 'shares', 'reports'],
   };
   const TAPS = {
-    event: ['open', 'directions', 'website'],
+    event: ['open', 'updates', 'directions', 'website'],
     place: ['open', 'directions', 'website'],
     contributor: ['open', 'website', 'email'],
   };

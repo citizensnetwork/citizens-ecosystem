@@ -1,27 +1,24 @@
 /**
- * FEAT-05 broadcast updates — single-row endpoints.
+ * One update of an event (public.broadcast_messages, migration 226).
  *
- * DELETE /api/events/:id/updates/:updateId
- *   Authenticated. RLS (policy `event_updates_delete_author_or_admin` from
- *   migration 030) restricts removal to the row's author or a profile with
- *   role = 'admin'. We do not duplicate that check in the Node layer — the
- *   DB is the source of truth — but we DO translate RLS denial into a 403
- *   so the UI can show a clean error instead of a generic 500.
+ *   PATCH  /api/events/:id/updates/:updateId  { comments_open: boolean }   comments on or off
+ *   DELETE /api/events/:id/updates/:updateId                               taken down for good
  *
- * We also validate the URL UUIDs up front to avoid an obvious 22P02 cast
- * error from Postgres polluting telemetry.
+ * Row Level Security allows both only to those who look after the event: its owner, an active editor of their team, or an admin.
+ * It is not checked again here: a row the caller may not change simply does not match, which answers 404 and tells nobody
+ * whether the id exists. "Taken down" sets deleted_at once; its reactions, comments and map bubble are deleted by the database.
  */
 
 import { getRouteAuth } from "@/lib/supabase/route";
 import { NextResponse } from "next/server";
 import { isValidUUID } from "@/lib/validation";
+import { checkRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
+import { isRlsDenial } from "@/lib/eventUpdates";
 
-export async function DELETE(
-  request: Request,
-  { params }: { params: Promise<{ id: string; updateId: string }> },
-) {
+type Ctx = { params: Promise<{ id: string; updateId: string }> };
+
+async function change(request: Request, { params }: Ctx, patchOf: () => Promise<Record<string, unknown> | null>) {
   const { id, updateId } = await params;
-
   if (!isValidUUID(id) || !isValidUUID(updateId)) {
     return NextResponse.json({ error: "Invalid ID format" }, { status: 400 });
   }
@@ -30,38 +27,46 @@ export async function DELETE(
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+  const rl = await checkRateLimit(`event-updates:${user.id}`, RATE_LIMITS.mutation);
+  if (!rl.success) {
+    return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+  }
+  const patch = await patchOf();
+  if (!patch) {
+    return NextResponse.json({ error: "Nothing to change" }, { status: 400 });
+  }
 
-  // We scope the DELETE by both event_id and id so a malicious caller can't
-  // delete a row from a different event by guessing UUIDs. RLS would still
-  // block it, but pinning both columns also produces a deterministic
-  // "row not found" path when the IDs don't line up.
+  // Both ids, so an id from another event never matches.
   const { data, error } = await supabase
-    .from("event_updates")
-    .delete()
-    .eq("event_id", id)
+    .from("broadcast_messages")
+    .update(patch)
+    .eq("entity_type", "event")
+    .eq("entity_id", id)
     .eq("id", updateId)
+    .is("deleted_at", null)
     .select("id")
     .maybeSingle();
 
   if (error) {
-    // RLS denial surfaces as code 42501 or the readable message below.
-    const isRlsDenial =
-      error.code === "42501" || /row-level security/i.test(error.message);
-    if (isRlsDenial) {
-      return NextResponse.json(
-        { error: "You don't have permission to delete this update" },
-        { status: 403 },
-      );
+    if (isRlsDenial(error)) {
+      return NextResponse.json({ error: "You don't have permission to change this update" }, { status: 403 });
     }
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error("[API event-update]", error);
+    return NextResponse.json({ error: "Failed to change the update" }, { status: 500 });
   }
-
   if (!data) {
-    // Either the update didn't exist, or RLS hid it from the SELECT after
-    // delete. We treat both as 404 — the resource is gone from the caller's
-    // POV either way.
     return NextResponse.json({ error: "Update not found" }, { status: 404 });
   }
-
   return NextResponse.json({ success: true });
+}
+
+export async function PATCH(request: Request, ctx: Ctx) {
+  return change(request, ctx, async () => {
+    const body = (await request.json().catch(() => null)) as { comments_open?: unknown } | null;
+    return typeof body?.comments_open === "boolean" ? { comments_open: body.comments_open } : null;
+  });
+}
+
+export async function DELETE(request: Request, ctx: Ctx) {
+  return change(request, ctx, async () => ({ deleted_at: new Date().toISOString() }));
 }

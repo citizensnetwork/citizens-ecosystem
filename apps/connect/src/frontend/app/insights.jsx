@@ -233,8 +233,8 @@
   function ReportCard({ r, onResolve, onRemoveComment }) {
     const [confirming, setConfirming] = useState(false);
     const [busy, setBusy] = useState(false);
-    const noun = r.targetType === 'place_post' ? 'post' : 'comment';
-    const isComment = (r.targetType === 'comment' || r.targetType === 'place_post') && !!onRemoveComment;
+    const noun = { place_post: 'post', event_update: 'update' }[r.targetType] || 'comment';
+    const isComment = ['comment', 'place_post', 'event_update'].indexOf(r.targetType) !== -1 && !!onRemoveComment;
     const removeComment = async () => {
       setBusy(true);
       const ok = await onRemoveComment(r.id);

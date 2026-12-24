@@ -57,15 +57,16 @@ beforeAll(() => {
     ProfileParts: { Scroll: ({ children }: Any) => el("div", null, children), Loading: () => null },
     LocationPicker: ({ onChange }: Any) => el("button", { type: "button", "data-testid": "pin", onClick: () => onChange({ lat: -25.7, lng: 28.2, address: "Somewhere the map guessed", needsConfirm: false }) }, "pin"),
     CohostPanel: () => el("div", { "data-testid": "cohosts" }),
-    useAutomation: () => ({ pending: [] }), CCPlacePosts: { useWaiting: () => ({ waiting: [] }), Approvals: () => null },
+    useAutomation: () => ({ pending: [] }),
     uploadImage: vi.fn(async () => pic("new")),
   });
   [
     "routes.jsx", "map-v2-lib.jsx", "cohost-lib.jsx", "moments-lib.jsx", "serving-areas-lib.jsx", "location-lib.jsx", "data.jsx", "lets-lib.jsx", "event-extras.jsx", "listing-details.jsx", "portal-lib.jsx", "studio-lib.jsx", "pop-ups-lib.jsx", "map-v2-strings.jsx", "map-v2-time.jsx",
-    "map-v2-qr.jsx", "map-v2-gallery.jsx", "map-v2-news.jsx", "map-v2-card.jsx", "map-v2-row.jsx", "map-v2-nearby.jsx", "map-v2-sheet.jsx", "map-v2-switch.jsx", "page-hero.jsx", "event-updates.jsx",
+    "map-v2-qr.jsx", "map-v2-gallery.jsx", "map-v2-news.jsx", "map-v2-card.jsx", "map-v2-row.jsx", "map-v2-nearby.jsx", "map-v2-sheet.jsx", "map-v2-switch.jsx", "page-hero.jsx", "engagement.jsx", "place-posts.jsx", "event-updates.jsx",
     "pop-ups.jsx", "listing-actions.jsx", "pull-up.jsx", "map-v2-explore.jsx", "connect-me.jsx", "contributor-profile.jsx", "contact-connect.jsx", "profiles.jsx", "listing-pages.jsx",
     "portal-kit.jsx", "dashboard.jsx", "studio.jsx", "create.jsx", "portal.jsx",
   ].forEach(load);
+  Object.assign(w.CCPlacePosts, { useWaiting: () => ({ waiting: [] }), Approvals: () => null });
 });
 
 const answer = (json: unknown, ok = true) => ({ ok, status: ok ? 200 : 500, json: async () => json });
@@ -88,6 +89,7 @@ beforeEach(() => {
     fetched.push({ url, method: init.method || "GET", body });
     if (url.includes("/drafts")) return answer(init.method ? { id: "d1" } : { drafts });
     if (url.includes("/team")) return answer({ members: [{ id: "m1", role: "editor", status: "active", member: { full_name: "Thandi Example" } }] });
+    if (url.endsWith("/updates") && init.method === "POST") return answer({ update: { id: "77777777-7777-4777-8777-777777777777", body: body.body, comments_open: true, created_at: at(0).toISOString() }, told: 2 });
     if (url.includes("/analytics")) return answer({ totals: { rsvps: 7 }, series: {} });
     return answer({ data: [] });
   });
@@ -111,7 +113,8 @@ describe("an event's menu", () => {
     expect(q("[data-mv2='studio-card'][data-preview]", top())!.textContent).toContain("Open evening");
     expect(titles().slice(0, 4)).toEqual(["Edit", "Share", "Copy it", "Add to my own calendar"]);
     expect(headings()).toEqual(["Change", "Tell people", "People", "How it is going"]);
-    expect(titles().indexOf("Post an update")).toBe(titles().indexOf("Announce on the map") - 1);
+    expect(titles()).toContain("Post an update");
+    expect(titles().join()).not.toMatch(/announce/i);   // one kind of update (migration 226)
     expect(top().textContent).not.toMatch(/see it\b/i);
   });
   it("posts the update to the event itself and lists what was posted", async () => {
@@ -119,12 +122,12 @@ describe("an event's menu", () => {
     await press(q("[data-manage-card='e1']", top()));
     await press(row(/^Post an update/));
     const box = within(top()).getByRole("textbox", { name: "Your update" });
-    expect(row("Post the update")).toHaveProperty("disabled", true);
+    expect(row("Post update")).toHaveProperty("disabled", true);
     fireEvent.change(box, { target: { value: " Doors open at 17:30. " } });
-    await press(row("Post the update"));
+    await press(row("Post update"));
     expect(fetched.find((f) => f.method === "POST")).toMatchObject({ url: "/api/events/e1/updates", body: { body: "Doors open at 17:30." } });
-    expect(app.toast).toHaveBeenCalledWith("Your update is on the event page.", "green");
-    expect(q("[data-mv2='portal-pull-bar'] p", top())!.textContent).toContain("Shown on the event page.");
+    expect(app.toast).toHaveBeenCalledWith(expect.stringContaining("Your update is on the event."), "gold");
+    expect(q("[data-mv2='portal-pull-bar'] p", top())!.textContent).toContain("people going are told");
   });
   it("offers a past event thanks and photos, and a cancelled one only its way back", async () => {
     await portal("events");
@@ -145,11 +148,12 @@ describe("an event's menu", () => {
     await press(row("Yes, cancel it"));
     expect(app.setEventStatus).toHaveBeenCalledWith("e1", "cancelled");
   });
-  it("gives an editor no update, announcement or co-hosts (the database would refuse them), and a viewer nothing to change", async () => {
+  it("lets an editor post an update (migration 226) but not choose co-hosts (the database would refuse them), and gives a viewer nothing to change", async () => {
     await portal("events", { listingRole: "editor", realUser: { id: C2 } });
     await press(q("[data-manage-card='e1']", top()));
     expect(titles()).toContain("Edit");
-    for (const t of ["Post an update", "Announce on the map", "Co-hosts"]) expect(titles()).not.toContain(t);
+    expect(titles()).toContain("Post an update");
+    expect(titles()).not.toContain("Co-hosts");
     cleanup();
     await portal("events", { listingRole: "viewer" });
     await press(q("[data-manage-card='e1']", top()));
@@ -189,7 +193,7 @@ describe("the other menus", () => {
   it("Update is the first thing the Social section offers, about an event of theirs", async () => {
     await portal("social");
     const kinds = within(screen.getByRole("group", { name: "Kind of update" })).getAllByRole("button").map((b) => b.textContent);
-    expect(kinds).toEqual(["Update", "Moment", "Post", "Announce"]);
+    expect(kinds).toEqual(["Update", "Moment", "Post"]);
     expect(q("[data-updates-for='e1']")).not.toBeNull();
   });
   it("says of every number how it is counted", async () => {

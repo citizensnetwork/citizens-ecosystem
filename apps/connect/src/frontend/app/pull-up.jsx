@@ -5,7 +5,8 @@
 //  in it. The top is the portal's own hero, condensed (PageHero, size 'pull'), and the order never changes:
 //
 //    1. plate, name, one line, who runs it (or "Here now until"), and four buttons (ListingActions)
-//    2. the words, two lines; then the facts a person needs first: when and where, or open hours and address, or what is next
+//    2. the words, two lines; then the facts a person needs first: when and where, or open hours and address, or what is next.
+//       An event's Updates follow "What to bring" and open in place (EventUpdates.Strip and Feed; founder, 2026-12-24)
 //    3. the rows this listing's Contributor chose to show (the portal's Preferences, migration 225): gallery, events, posts,
 //       and at most two social accounts. A row with nothing in it is not drawn
 //    4. Report and "See full page"; then "Connecting the Kingdom" and Near and now
@@ -248,14 +249,37 @@
     return out.length ? h('div', { 'data-mv2': 'profile-carousels' }, out) : null;
   }
 
+  /**
+   * An event's Updates: the strip, and the frame it opens under itself. Opening it asks the panel for its full height (onFull)
+   * and brings the strip near the top, so the posts have room.
+   */
+  function Updates({ ev, onFull, onPage }) {
+    const U = window.EventUpdates;
+    const updates = U.useUpdates(ev.id);
+    const [open, setOpen] = useState(false);
+    const press = (next, el) => {
+      setOpen(next);
+      if (!next) return;
+      if (onFull) onFull();
+      const body = el.closest("[data-mv2='pinpeek-body']");
+      if (!body || !body.scrollTo) return;
+      const calm = !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.requestAnimationFrame(() => body.scrollTo({ top: body.scrollTop + el.getBoundingClientRect().top - body.getBoundingClientRect().top, behavior: calm ? 'auto' : 'smooth' }));
+    };
+    const frame = 'updates-' + ev.id;
+    return h(React.Fragment, null,
+      h(U.Strip, { updates, ownerId: ev.organizerId, open, controls: frame, onPress: press }),
+      open ? h(U.Feed, { id: frame, frame: true, eventId: ev.id, ownerId: ev.organizerId, updates, onFull: onPage }) : null);
+  }
+
   // ── the pull-up ───────────────────────────────────────────────────
 
   /**
    * One listing: another one is another PullUp (the caller keys it by type and id).
    * view: where distances are measured from ({ user, centre }); onPick(id, type) opens another listing here; onClose runs after a
-   * page has been opened; nest: Near and now (MapV2Explore.PeekExplore).
+   * page has been opened; onFull() gives the panel its full height; nest: Near and now (MapV2Explore.PeekExplore).
    */
-  function PullUp({ id, type, view, onPick, onClose, nest }) {
+  function PullUp({ id, type, view, onPick, onClose, onFull, nest }) {
     const app = window.useApp();
     const { go, contributors, events, places, newsPosts, realUser } = app;
     const Sheet = window.MapV2Sheet;
@@ -311,11 +335,14 @@
     const meters = from && N && typeof item.lat === 'number' && typeof item.lng === 'number' ? N.metersBetween(from, item) : NaN;
     const E = window.MapV2Strings.explore;
     const distance = Number.isFinite(meters) ? N.distanceText(meters, view.user ? E : E.centre) : '';
-    const openPage = () => { const t = window.EntityCardUtils.profileTarget({ type, id }); go(t.page, t.params); onClose(); };
+    const openPage = (part) => { const t = window.EntityCardUtils.profileTarget({ type, id }); go(t.page, typeof part === 'string' ? Object.assign({ part }, t.params) : t.params); onClose(); };
     const way = window.CCLocation ? window.CCLocation.directionsFor(item).url : '';
     const live = data ? (data.socials.find((a) => a.platform === 'youtube') || { items: [] }).items.find((v) => Sheet.videos.isLiveNow(v, now)) : null;
     const facts = (live && contributor ? [{ key: 'live', icon: 'Radio', title: Str.videos.liveNow, href: live.url }] : [])
       .concat(factsFor({ type, item, own, places, now, way, says, onPick, onPage: openPage }));
+    // Updates stand right after what to bring (founder, 2026-12-24); what is good to know and the count of people going follow them
+    const lead = type === 'event' ? facts.filter((f) => f.key !== 'know' && f.key !== 'who') : facts;
+    const after = facts.slice(lead.length);
     const day = type === 'event' ? T().dateParts(item.startsAt || item.date) : null;
     const words = contributor ? item.bio : item.description;
     const ownerName = owner ? owner.name : (!contributor && item.organizerName) || '';
@@ -345,7 +372,9 @@
         popUp ? h(window.PopUps.SpotCard, { popUp, contributor: stored, compact: true }) : null,
         contributor && item.openToCollaborate ? h('span', { 'data-mv2': 'collab-chip' }, Glyph({ name: 'Handshake', size: 14, 'aria-hidden': true }), Str.collaborate) : null,
         words ? h('p', { 'data-mv2': 'pull-words' }, words) : null,
-        facts.length ? h('div', { 'data-mv2': 'pull-facts' }, facts.map((f) => h(Fact, { key: f.key, f }))) : null,
+        facts.length || type === 'event' ? h('div', { 'data-mv2': 'pull-facts' }, lead.map((f) => h(Fact, { key: f.key, f })),
+          type === 'event' ? h(Updates, { key: 'updates', ev: item, onFull, onPage: () => openPage('socials') }) : null,
+          after.map((f) => h(Fact, { key: f.key, f }))) : null,
         moments.length ? h('section', { 'data-mv2': 'profile-row', 'data-row-kind': 'today', 'aria-label': Str.tabs.today },
           h('h3', { 'data-mv2': 'profile-row-title' }, Str.tabs.today), h(Sheet.Moments, { moments, ownerId: id, now })) : null,
         h(Rows, {

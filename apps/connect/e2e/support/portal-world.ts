@@ -25,7 +25,7 @@ export type World = {
   applied: boolean;                                   // is migration 225 live in this world?
   choices: { surface: string; part: string; keys: string[]; titles?: Record<string, string> }[];
   details: Record<string, Record<string, unknown>> | null;   // what each listing says (migration 227), or null before it is live
-  updates: { id: string; body: string; created_at: string }[];
+  updates: { id: string; body: string; image_url: string | null; image_alt: string | null; comments_open: boolean; created_at: string }[];
   calls: string[];
   events: Record<string, unknown>[];
 };
@@ -123,8 +123,9 @@ export async function openPortalWorld(page: Page, patch: Partial<World> = {}): P
   await page.route(/\/api\/events\/[^/]+\/updates(\/[^/]+)?$/, (route: Route) => {
     const r = route.request();
     if (r.method() === "POST") {
-      world.updates.unshift({ id: `u${world.updates.length + 1}`, body: (r.postDataJSON() as { body: string }).body, created_at: at(0) });
-      return route.fulfill({ status: 201, json: { ok: true } });
+      const update = { id: `f0000000-0000-4000-8000-00000000000${world.updates.length + 1}`, body: (r.postDataJSON() as { body: string }).body, image_url: null, image_alt: null, comments_open: true, created_at: at(0) };
+      world.updates.unshift(update);
+      return route.fulfill({ status: 201, json: { update, told: 2 } });
     }
     if (r.method() === "DELETE") { world.updates.shift(); return route.fulfill({ json: { ok: true } }); }
     return route.fulfill({ json: { updates: world.updates } });

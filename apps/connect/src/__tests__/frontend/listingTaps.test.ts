@@ -32,7 +32,10 @@ describe("counting a listing's taps", () => {
     expect(T.ENTITIES).toEqual([...TAP_ENTITIES]);
     expect(T.KINDS).toEqual([...TAP_KINDS]);
     const sql = readFileSync(join(process.cwd(), "../../supabase/migrations/225_pop_ups_taps_display.sql"), "utf8");
-    for (const k of TAP_KINDS) expect(sql).toContain(`'${k}'`);
+    expect(sql).toContain("create table if not exists public.listing_taps");
+    // migration 226 restates the list with the Updates of an event
+    const now = readFileSync(join(process.cwd(), "../../supabase/migrations/226_event_updates.sql"), "utf8").match(/listing_taps_kind_check check \(kind in \(([^)]*)\)\)/)![1];
+    expect(now.split(",").map((k) => k.trim().replace(/'/g, ""))).toEqual([...TAP_KINDS]);
   });
   it("sorts a link by where it goes", () => {
     expect(T.kindOf("https://www.google.com/maps/dir/?api=1&destination=1,2", HERE)?.kind).toBe("directions");

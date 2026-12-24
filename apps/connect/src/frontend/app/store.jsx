@@ -644,6 +644,8 @@
       photo: d.photo || d.avatar_url || '',
       // Deep-link targets for the in-app router (event profile / message thread).
       eventId: d.event_id || (evMatch ? evMatch[1] : null),
+      // An event's update opens the event at that post (a UUID only).
+      updateId: r.type === 'broadcast_sent' && d.entity_type === 'event' && /^[0-9a-f-]{36}$/i.test(String(d.broadcast_id || '')) ? d.broadcast_id : null,
       convId: d.conversation_id || (msgMatch ? msgMatch[1] : null),
       // The Contributor a followed-news notification points to (a UUID only; anything else is dropped).
       contributorId: r.type === 'followed_new_news' && /^[0-9a-f-]{36}$/i.test(String(d.contributor_id || '')) ? d.contributor_id : null,
@@ -1415,12 +1417,12 @@
       })();
     }, [reports, realUser, toast]);
 
-    // Delete the comment or visitor post a report is about (admin only, after the page's confirm step). The server deletes the comment, resolves
+    // Delete the comment, visitor post or event update a report is about (admin only, after the page's confirm step). The server deletes the comment, resolves
     // the report and logs it; the card changes only once the server has said yes, so the screen never claims a deletion that failed.
     const removeReportedComment = useCallback(async (id) => {
       const prevRow = reports.find((r) => r.id === id);
       if (!prevRow) return false;
-      const word = prevRow.targetType === 'place_post' ? 'Post' : 'Comment';
+      const word = { place_post: 'Post', event_update: 'Update' }[prevRow.targetType] || 'Comment';
       const done = () => {
         setReports((prev) => prev.map((r) => (r.id === id ? { ...r, status: 'removed', resolution: word + ' deleted for violating guidelines.', reviewedAt: today() } : r)));
         toast(word + ' deleted.', 'green');
@@ -1465,6 +1467,13 @@
       setNotifications((prev) => [{ id: uid('n'), type: 'broadcast', title: activeContributor.name + ' sent a broadcast', body: message, time: 'just now', read: false, photo: activeContributor.profilePhoto }, ...prev]);
       toast('Broadcast sent — bubble live on the map for 24h.', 'gold');
     }, [activeContributor, myContributor, realUser, toast]);
+
+    // An update was posted on an event (its first words stand over the pin for a day, as the database keeps them), or its newest
+    // one was removed (null). The rest of the app hears of it without a reload.
+    const noteUpdate = useCallback((eventId, words) => {
+      setEvents((prev) => prev.map((x) => (x.id === eventId
+        ? { ...x, broadcast: words && (x.visibility || 'public') === 'public' ? { message: Array.from(words).slice(0, 160).join(''), minsAgo: 0 } : null } : x)));
+    }, []);
 
     // Create event: demo mode stays local; a real signed-in user writes the
     // row through the supabase client (RLS: created_by = auth.uid()). The pin
@@ -3821,7 +3830,7 @@
       adminStats, myProfileMeta, saveProfile, setDiscoverable, saveNotificationPref,
       creationStyle, setCreationStyle, bubbleStyle, setBubbleStyle,
       submitApplication, reviewApplication, completeOnboarding, syncListingVisibility,
-      createEvent, createPlace, sendBroadcast, sendMessage, openConversation, startConversationWith,
+      createEvent, createPlace, sendBroadcast, noteUpdate, sendMessage, openConversation, startConversationWith,
       messagesPanelOpen, messagesPanelConvId, openMessagesPanel, closeMessagesPanel, toggleMessagesPanel,
       acceptRequest, rejectRequest, muteConversation, unmuteConversation, blockUser,
       toggleConnect, toggleConsider, toggleFollow, togglePlaceFollow, toggleSave, dismissBubble, markNotifsRead, readNotification,

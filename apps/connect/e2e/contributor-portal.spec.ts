@@ -96,8 +96,8 @@ test("an update: first on Social, and in the event's own menu", async ({ page })
   const box = page.locator(`[data-updates-for="${EVENTS.soon}"]`);
   await expect(box).toBeVisible();
   await box.getByLabel("Your update").fill("The kettle is on.");
-  await box.getByRole("button", { name: "Post the update" }).click();
-  await expect(box.locator("[data-event-updates]")).toContainText("The kettle is on.");
+  await box.getByRole("button", { name: "Post update" }).click();
+  await expect(box.locator("[data-updates='post']")).toContainText("The kettle is on.");
   expect(world.updates).toHaveLength(1);
   await test.info().attach("portal-update", { body: await page.screenshot(), contentType: "image/png" });
 });
@@ -127,8 +127,8 @@ test("a past event keeps its numbers, can be edited, and takes an update that ev
   await sheet.getByRole("button", { name: /^Thank the people who came/ }).click();
   const box = page.locator(`[data-updates-for="${EVENTS.past}"]`);
   await box.getByLabel("Your update").fill("Thank you for coming.");
-  await box.getByRole("button", { name: "Post the update" }).click();
-  await expect(box.locator("[data-event-updates]")).toContainText("Thank you for coming.");
+  await box.getByRole("button", { name: "Post update" }).click();
+  await expect(box.locator("[data-updates='post']")).toContainText("Thank you for coming.");
   await page.keyboard.press("Escape");
 
   // the editor opens over it, and closing it comes back to this event

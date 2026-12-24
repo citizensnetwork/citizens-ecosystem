@@ -46,9 +46,9 @@ export async function GET(request: NextRequest) {
   // profiles). Conversations and unknown types keep a generic label.
   const idsBy = (t: string) =>
     [...new Set(rows.filter((r) => r.target_type === t).map((r) => r.target_id))];
-  const [eventIds, placeIds, userIds, momentIds, commentIds, placePostIds] = [idsBy("event"), idsBy("place"), idsBy("user"), idsBy("moment"), idsBy("comment"), idsBy("place_post")];
+  const [eventIds, placeIds, userIds, momentIds, commentIds, placePostIds, updateIds] = [idsBy("event"), idsBy("place"), idsBy("user"), idsBy("moment"), idsBy("comment"), idsBy("place_post"), idsBy("event_update")];
 
-  const [eventsRes, placesRes, usersRes, momentsRes, commentsRes, placePostsRes] = await Promise.all([
+  const [eventsRes, placesRes, usersRes, momentsRes, commentsRes, placePostsRes, updatesRes] = await Promise.all([
     eventIds.length
       ? supabase.from("events").select("id, title").in("id", eventIds)
       : Promise.resolve({ data: [] as { id: string; title: string }[] }),
@@ -70,6 +70,10 @@ export async function GET(request: NextRequest) {
     placePostIds.length
       ? supabase.from("place_posts").select("id, body, author_name").in("id", placePostIds)
       : Promise.resolve({ data: [] as { id: string; body: string; author_name: string }[] }),
+    // A reported update of an event (migration 226): its words. An admin can read a removed one too.
+    updateIds.length
+      ? supabase.from("broadcast_messages").select("id, body").in("id", updateIds)
+      : Promise.resolve({ data: [] as { id: string; body: string }[] }),
   ]);
 
   const nameMap = new Map<string, string>();
@@ -84,6 +88,10 @@ export async function GET(request: NextRequest) {
 
   for (const p of placePostsRes.data ?? []) {
     nameMap.set(`place_post:${p.id}`, `Post by ${p.author_name}: ${String(p.body ?? "").slice(0, 120)}`);
+  }
+
+  for (const u of updatesRes.data ?? []) {
+    nameMap.set(`event_update:${u.id}`, `Event update: ${String(u.body ?? "").slice(0, 120)}`);
   }
 
   const reports = rows.map((r) => {

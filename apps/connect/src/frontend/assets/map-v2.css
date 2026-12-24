@@ -350,6 +350,13 @@
   --pt-look-max: 480px;                     /* the listing in the page editor, as wide as a phone shows it */
   --pt-look-h: 58dvh;                       /* ...and as tall on a phone, so the parts to change stay in reach */
   --pt-clock: 112px;                        /* an opening or a closing time */
+  --up-frame-h: min(420px, 56dvh);        /* the frame in the pull-up: part of the pull-up stays in view around it */
+  --up-face: 40px;                        /* the organiser's picture beside a post */
+  --up-face-sm: 28px;                     /* the picture or initial beside a comment */
+  --up-photo-h: 176px;
+  --up-line-w: 2px;                       /* the line that ties a post to its comments */
+  --up-say-max: 120px;
+  --up-form-min: 128px;
   --live-ring-w: 3px;                       /* "here now": the ring round a picture */
   --live-ring-gap: 2.5px;
   --live-stall: 34px;                       /* ...and the stall that breaks it */
@@ -8264,7 +8271,6 @@ main[data-mv2='xs-wrap'] {
 }
 [data-lp='close']:focus-visible,
 [data-lp='circle']:focus-visible,
-[data-lp='react']:focus-visible,
 [data-lp='host']:focus-visible,
 [data-lp='place-link']:focus-visible {
   outline: var(--focus-w) solid var(--focus-ring);
@@ -8413,28 +8419,6 @@ main[data-mv2='xs-wrap'] {
   display: inline-flex;
   padding-top: var(--space-1);
   color: var(--accent-ink);
-}
-[data-lp='reactions'] {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-[data-lp='react'] {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-height: var(--hit);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--divider);
-  border-radius: var(--radius-full);
-  background: var(--surface-1);
-  color: var(--text-1);
-  font-family: inherit;
-  cursor: pointer;
-}
-[data-lp='react'][aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
 }
 [data-lp='hosts'] {
   display: flex;
@@ -10541,4 +10525,414 @@ button[data-mv2='portal-row']:not(:disabled) {
 [data-mv2='stall-glyph'] {
   width: 65%;
   height: 65%;
+}
+
+/* ── 4v. An event's Updates (app/event-updates.jsx; founder, 2026-12-24) ─────────────────
+   The strip wears the pull-up's fact row (4t) and opens a frame of posts under it; the same posts stand in the page's Socials
+   part and in the portal. A post is laid out as a conversation: who on the left, the words, then react, comment and share. ── */
+[data-updates='first'] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-updates='new'] {
+  margin-left: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-size: var(--fs-1);
+  font-style: normal;
+  line-height: var(--lh-1);
+}
+[data-updates='strip'] > svg:last-child {
+  transition: transform var(--dur-base) var(--ease-enter);
+}
+[data-updates='strip'][aria-expanded='true'] > svg:last-child {
+  transform: rotate(180deg);
+}
+
+[data-updates='feed'] {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
+  color: var(--text-1);
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+}
+[data-updates='feed'] p {
+  margin: 0;
+}
+[data-updates='feed'] b {
+  font-weight: var(--fw-semibold);
+}
+[data-updates='scroll'] {
+  max-height: var(--up-frame-h);
+  overflow-y: auto;
+  outline-offset: calc(var(--focus-w) * -1);
+}
+[data-mv2='pinpeek'][data-raised] [data-mv2='pinpeek-body'] [data-updates='scroll'],
+[data-mv2='pinpeek'][data-raised] [data-mv2='pinpeek-body'] [data-updates='scroll'] * {
+  touch-action: pan-y pinch-zoom;
+}
+/* more posts wait below: the last lines fade into the button */
+[data-updates='feed'][data-more]::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: var(--hit);
+  height: var(--space-7);
+  pointer-events: none;
+  background: linear-gradient(to bottom, transparent, var(--surface-1));
+}
+[data-updates='all'] {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  width: 100%;
+  min-height: var(--hit);
+  border: 0;
+  border-top: 1px solid var(--divider);
+  background: var(--surface-1);
+  color: var(--accent-ink);
+  font: inherit;
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+}
+
+/* one post */
+[data-updates='post'] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  padding: var(--space-3) var(--space-2) var(--space-1) var(--space-3);
+  outline: none;
+}
+[data-updates='post'] + [data-updates='post'],
+[data-updates='ask'] + [data-updates='post'] {
+  border-top: 1px solid var(--divider);
+}
+[data-updates='side'] {
+  flex: 0 0 var(--up-face);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
+[data-updates='post'][data-open] [data-updates='side']::after {
+  content: '';
+  flex: 1;
+  width: var(--up-line-w);
+  border-radius: var(--radius-full);
+  background: var(--divider);
+}
+[data-updates='main'] {
+  flex: 1 1 0;
+  min-width: 0;
+}
+[data-updates='top'] {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+[data-updates='top'] b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-updates='top'] time {
+  flex: 1 0 auto;
+  color: var(--text-2);
+  font-size: var(--fs-1);
+}
+[data-updates='host'] {
+  flex: none;
+  color: var(--accent-ink);
+  font-size: var(--fs-1);
+  font-weight: var(--fw-semibold);
+}
+[data-updates='more'] {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--hit);
+  height: var(--hit);
+  margin: calc(var(--space-3) * -1) 0;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  cursor: pointer;
+}
+[data-updates='words'],
+[data-updates='comment'] p {
+  margin-right: var(--space-2);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+[data-updates='photo'] {
+  display: block;
+  width: calc(100% - var(--space-2));
+  height: var(--up-photo-h);
+  margin-top: var(--space-2);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-inner);
+  background: var(--surface-2);
+  cursor: pointer;
+}
+[data-updates='photo'] img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+[data-updates='do'] {
+  display: flex;
+  gap: var(--space-1);
+  margin-left: calc(var(--space-3) * -1);
+}
+[data-updates='do'] button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-width: var(--hit);
+  min-height: var(--hit);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+}
+[data-updates='do'] button[data-mine] {
+  color: var(--text-1);
+}
+[data-updates='emoji'] {
+  font-size: var(--fs-3);
+}
+[data-updates='tray'] {
+  display: flex;
+  width: max-content;
+  max-width: 100%;
+  margin-bottom: var(--space-2);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-full);
+  background: var(--surface-2);
+}
+[data-updates='tray'] button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--hit);
+  min-height: var(--hit);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: none;
+  cursor: pointer;
+}
+[data-updates='tray'] button[aria-pressed='true'] {
+  background: var(--accent-soft);
+}
+[data-updates='tally'] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  padding-bottom: var(--space-2);
+  color: var(--text-2);
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+}
+
+/* its comments */
+[data-updates='thread'] {
+  flex: 0 0 100%;
+  min-width: 0;
+}
+[data-updates='thread'] ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+[data-updates='comment'] {
+  display: flex;
+  gap: 0 var(--space-3);
+  padding: var(--space-2) 0;
+}
+/* a comment's picture stands in the middle of the post's own */
+[data-updates='comment'] > :first-child {
+  flex: none;
+  margin: 0 calc((var(--up-face) - var(--up-face-sm)) / 2);
+}
+[data-updates='comment'] > div:last-child {
+  flex: 1 1 0;
+  min-width: 0;
+}
+[data-updates='initial'] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--up-face-sm);
+  height: var(--up-face-sm);
+  border-radius: var(--radius-full);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: var(--fs-1);
+  font-weight: var(--fw-semibold);
+}
+[data-updates='say'] {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-1) var(--space-2) 0;
+}
+[data-updates='say'] textarea,
+[data-updates='form'] textarea,
+[data-updates='attach'] input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--hit);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+  color: var(--text-1);
+  font: inherit;
+}
+[data-updates='say'] textarea {
+  flex: 1;
+  max-height: var(--up-say-max);
+  resize: none;
+  field-sizing: content;
+}
+[data-updates='note'] {
+  color: var(--text-2);
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+}
+[data-updates='thread'] > [data-updates='note'],
+[data-updates='error'] {
+  padding: var(--space-2) var(--space-3);
+}
+[data-updates='go'],
+[data-updates='plain'],
+[data-updates='sign-in'],
+[data-updates='earlier'],
+[data-updates='ask'] > b {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  flex: none;
+  min-height: var(--hit);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-full);
+  background: var(--surface-1);
+  color: var(--text-1);
+  font: inherit;
+  font-size: var(--fs-2);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+}
+[data-updates='go'],
+[data-updates='ask'] > b {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+[data-updates='go']:disabled {
+  opacity: var(--disabled-opacity);
+  cursor: default;
+}
+[data-updates='sign-in'],
+[data-updates='earlier'] {
+  margin: var(--space-2) 0 var(--space-2) calc(var(--up-face) + var(--space-3));
+}
+
+/* the organiser's first line, and the form it opens */
+[data-updates='ask'] {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+[data-updates='ask'] > span:not(:first-child) {
+  flex: 1;
+}
+[data-updates='form'] {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-3);
+}
+[data-updates='form'] p {
+  margin: 0;
+}
+[data-updates='form'] > textarea {
+  min-height: var(--up-form-min);
+  resize: vertical;
+}
+[data-updates='form'] > [data-updates='plain'] {
+  align-self: flex-start;
+}
+[data-updates='attach'] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+[data-updates='attach'] img {
+  width: 100%;
+  height: var(--up-photo-h);
+  object-fit: cover;
+  border-radius: var(--radius-inner);
+}
+[data-updates='attach'] label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-weight: var(--fw-semibold);
+}
+[data-updates='told'] {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+[data-updates='told'] > svg {
+  flex: none;
+  color: var(--text-2);
+}
+
+:is([data-updates='feed'], [data-updates='form'], [data-updates='error']) :is(button, textarea, input):focus-visible,
+[data-updates='post']:focus-visible,
+[data-updates='scroll']:focus-visible {
+  outline: var(--focus-w) solid var(--focus-ring);
+  outline-offset: calc(var(--focus-w) * -1);
+}
+@media (hover: hover) {
+  [data-updates='do'] button:hover,
+  [data-updates='tray'] button:hover {
+    background: var(--surface-2);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-updates='strip'] > svg:last-child {
+    transition: none;
+  }
 }

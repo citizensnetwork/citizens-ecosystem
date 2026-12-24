@@ -199,6 +199,7 @@ const nextConfig: NextConfig = {
       toApp("/dashboard/:tab"),
       toApp("/admin/:tab"),
       toApp("/e/:id"),
+      toApp("/e/:id/updates/:update"),
       toApp("/p/:id"),
       toApp("/c/:slug"),
       toApp("/u/:handle"),

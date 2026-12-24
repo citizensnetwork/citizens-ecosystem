@@ -5,7 +5,7 @@
 //  pill switch. Five sections, each with its own atmosphere, whose picture is always one of the Contributor's own:
 //    Today     where we are now, what waits for an answer, start something, the calendar, this week
 //    Page      how others see you, events, places, your story
-//    Social    an update on an event, a Moment, a post or an announcement; posts; connected accounts
+//    Social    an update on an event, a Moment or a post; posts; connected accounts
 //    People    messages, people who want to help, what you are open to, who you host with, the team
 //    Numbers   what the database counted, by kind and by period, how each is counted, and a file to take along
 //  Every item, in every section, opens its own menu (portal-kit.jsx Menu), always in the same order: the item as visitors see it, the
@@ -145,7 +145,7 @@
   }));
 
   function EventMenu({ ev, ctx }) {
-    const { app, canEdit, isOwner, announce, open } = ctx;
+    const { app, canEdit, isOwner, open } = ctx;
     const E = S().event;
     const known = window.DATA.eventCounts(ev);
     const state = P.eventState(ev, Date.now());
@@ -153,7 +153,7 @@
     const ahead = state === 'upcoming' || state === 'live';
     const edit = (part) => app.openCreate('event', ev, { part });
     const photos = window.CCStudio.photosOf(ev).length;
-    const update = isOwner && !cancelled ? { icon: 'Megaphone', title: state === 'past' ? E.thank : E.update, sub: state === 'past' ? E.thankWhy : E.updateWhy, onClick: () => open('update', ev.id) } : null;
+    const update = canEdit && !cancelled ? { icon: 'Megaphone', title: state === 'past' ? E.thank : E.update, sub: state === 'past' ? E.thankWhy : E.updateWhy, onClick: () => open('update', ev.id) } : null;
     const calendar = ((window.__CC_ENV && window.__CC_ENV.API_BASE_URL) || (window.CC_ROUTES ? window.CC_ROUTES.appUrl('') : '')) + '/api/events/' + encodeURIComponent(ev.id) + '/ical';
     const dates = 1 + window.CCStudio.otherDates(ev, ctx.events, 0).length;
     return h(Menu, {
@@ -172,7 +172,7 @@
           { icon: 'Clock', title: E.when, sub: when(ev) || E.noDay, onClick: () => edit('when') },
           { icon: 'MapPin', title: E.where, sub: ev.location, onClick: () => edit('where') },
           { icon: 'Image', title: E.photos, sub: E.photosAdded(photos), onClick: () => edit('photos') }] } : null,
-        ahead ? { title: E.tell, rows: [update, isOwner ? { icon: 'Radio', title: E.announce, sub: E.announceWhy, onClick: () => announce(ev.id) } : null] } : null,
+        ahead ? { title: E.tell, rows: [update] } : null,
         ahead ? { title: E.people, rows: [
           canEdit ? { icon: 'Users', title: E.guests, sub: known ? E.guestsNow(num(known.connected), num(known.considering)) : '', onClick: () => edit('guests') } : null,
           isOwner ? { icon: 'Handshake', title: E.cohosts, sub: E.cohostsWhy, onClick: () => edit('cohosts') } : null] } : null,
@@ -231,24 +231,13 @@
       h('small', null, E.lastYear));
   }
 
-  /** An update about one event: on its own page, for whoever looks, and for the people connected to it. Only the owner can post one. */
+  /** Updates of one event: the form, then what is up, as people see it (event-updates.jsx). Whoever may change the event posts them. */
   function UpdateForm({ ev, ctx }) {
-    const E = S().event;
-    const [text, setText] = useState('');
     const [posted, setPosted] = useState(0);
-    const [busy, setBusy] = useState(false);
-    const post = async () => {
-      if (busy || !text.trim()) return;
-      setBusy(true);
-      const r = await window.authedFetch('/api/events/' + encodeURIComponent(ev.id) + '/updates', { method: 'POST', body: JSON.stringify({ body: text.trim() }) }).catch(() => null);
-      setBusy(false);
-      ctx.app.toast(r && r.ok ? E.updateDone : E.updateFailed, r && r.ok ? 'green' : 'red');
-      if (r && r.ok) { setText(''); setPosted((n) => n + 1); }
-    };
+    const U = window.EventUpdates;
     return h('div', { 'data-mv2': 'portal-stack', 'data-updates-for': ev.id },
-      h(Field, { label: E.updateLabel, area: 3, value: text, maxLength: 1000, placeholder: E.updatePlaceholder, onChange: (e) => setText(e.target.value) }),
-      h('button', { type: 'button', 'data-mv2': 'cp-action', 'data-primary': '', disabled: busy || !text.trim(), onClick: post }, E.updateSend),
-      h(window.EventUpdates, { eventId: ev.id, canRemove: true, version: posted, toast: ctx.app.toast }));
+      h(U.Composer, { eventId: ev.id, onPosted: () => setPosted((n) => n + 1) }),
+      h(U.Feed, { eventId: ev.id, ownerId: ctx.contributorId, version: posted, listOnly: true }));
   }
 
   function DraftMenu({ draft, ctx }) {
@@ -373,7 +362,7 @@
       .concat(waiting.updates ? [h(Row, { key: 'found', icon: 'Sparkles', title: T.found, sub: T.foundWhy, count: waiting.updates, menu: true, hook: { 'data-waiting': 'updates' }, onClick: () => open('suggestions') })] : []);
     const starts = [
       ['CalendarPlus', T.event, () => app.openCreate('event')], ['MapPin', T.place, () => app.openCreate('place')],
-      isOwner && events.length ? ['Megaphone', T.update, () => ctx.compose('update')] : null, isOwner ? ['Sparkles', T.moment, () => ctx.compose('moment')] : null, ['PenSquare', T.post, () => ctx.compose('post')],
+      canEdit && events.length ? ['Megaphone', T.update, () => ctx.compose('update')] : null, isOwner ? ['Sparkles', T.moment, () => ctx.compose('moment')] : null, ['PenSquare', T.post, () => ctx.compose('post')],
     ].filter(Boolean);
     const week = numbersWeek.daily;
     // null while a read is on its way or failed, so a week nobody counted never reads as a quiet one
@@ -450,22 +439,6 @@
       h(UpdateForm, { key: ev.id, ev, ctx }));
   }
 
-  function Announce({ ctx }) {
-    const { app, split } = ctx;
-    const T = S().social;
-    const list = split.upcoming;
-    const [event, setEvent] = useState(ctx.announceFor || (list[0] && list[0].id) || '');
-    const [text, setText] = useState('');
-    useEffect(() => { if (ctx.announceFor) setEvent(ctx.announceFor); }, [ctx.announceFor]);
-    if (!list.length) return h('p', { 'data-mv2': 'portal-empty' }, T.announceNone);
-    return h('div', { 'data-mv2': 'portal-stack' },
-      h('label', { 'data-mv2': 'portal-field' }, h('span', null, T.whichEvent),
-        h('select', { value: event, onChange: (e) => setEvent(e.target.value) }, list.map((e) => h('option', { key: e.id, value: e.id }, e.title)))),
-      h('label', { 'data-mv2': 'portal-field' }, h('span', null, T.announceText), h('textarea', { rows: 3, maxLength: 500, value: text, onChange: (e) => setText(e.target.value) })),
-      h('small', null, T.announceTold),
-      h(window.PageHero.Button, { primary: true, icon: 'Radio', label: T.announceSend, onClick: () => { if (!text.trim() || !event) return; app.sendBroadcast('event', event, text.trim()); setText(''); } }));
-  }
-
   function Social({ ctx }) {
     const { app, open, canEdit, isOwner, picture, cat, posts, contributor: c, contributorId } = ctx;
     const T = S().social;
@@ -475,11 +448,10 @@
     const own = !!(app.realUser && app.realUser.id === contributorId);
     const box = kind === 'update' ? h(UpdateBox, { ctx }) : kind === 'moment'
       ? (own && window.MomentsBox ? h(Plate, null, h(window.MomentsBox, { sb: window.CC_SUPABASE, me: app.realUser.id, toast: app.toast, onChanged: forget })) : h('p', { 'data-mv2': 'portal-empty' }, T.ownerMoment))
-      : kind === 'announce' ? (isOwner ? h(Announce, { ctx }) : h('p', { 'data-mv2': 'portal-empty' }, T.ownerAnnounce))
-        : canEdit ? h(window.PageHero.Button, { primary: true, icon: 'PenSquare', label: T.write, onClick: () => open('post') }) : h('p', { 'data-mv2': 'portal-empty' }, S().viewOnly);
+      : canEdit ? h(window.PageHero.Button, { primary: true, icon: 'PenSquare', label: T.write, onClick: () => open('post') }) : h('p', { 'data-mv2': 'portal-empty' }, S().viewOnly);
     return [
       h(Splash, { key: 'say', src: picture, cat }, h('h2', { 'data-mv2': 'portal-name' }, T.say),
-        h(Choice, { label: T.kindLabel, value: kind, onPick: ctx.setKind, options: (isOwner ? ['update', 'moment', 'post', 'announce'] : ['moment', 'post', 'announce']).map((id) => ({ id, label: T.kinds[id] })) }),
+        h(Choice, { label: T.kindLabel, value: kind, onPick: ctx.setKind, options: (canEdit ? ['update', 'moment', 'post'] : ['moment', 'post']).map((id) => ({ id, label: T.kinds[id] })) }),
         h('p', null, T[kind + 'Why']), box),
       h(Section, { key: 'posts', id: 'posts', title: T.posts }, posts.length
         ? h('div', { 'data-mv2': 'portal-list' }, posts.map((post) => h(PostRow, { key: post.id, post, ctx })))
@@ -715,7 +687,7 @@
       case 'draft': { const draft = of(ctx.drafts); return draft ? { title: draft.title, why: T.page.draftsWhy, body: h(DraftMenu, { draft, ctx }) } : null; }
       case 'update': { const ev = of(ctx.events); return ev ? { title: T.event.update, why: ev.title + '. ' + T.event.updateWhy, picture: ev.coverPhoto, body: h(UpdateForm, { ev, ctx }) } : null; }
       case 'counts': { const item = ctx.events.concat(ctx.places).find((x) => pull.of.endsWith(':' + x.id)); return item ? { title: item.title || item.name, why: item.startsAt && P.eventState(item, Date.now()) === 'past' ? T.event.numbersPast : T.event.numbers, body: h(Counts, { of: pull.of, ctx }) } : null; }
-      case 'how': return { title: T.numbers.howTitle, why: pull.of.name, body: h('div', { 'data-mv2': 'portal-stack' }, h('p', null, T.numbers.counted[pull.of.metric]), h('small', null, ['open', 'directions', 'website', 'email', 'social', 'considering'].indexOf(pull.of.metric) === -1 ? T.numbers.daily : T.numbers.live)) };
+      case 'how': return { title: T.numbers.howTitle, why: pull.of.name, body: h('div', { 'data-mv2': 'portal-stack' }, h('p', null, T.numbers.counted[pull.of.metric]), h('small', null, ['open', 'directions', 'website', 'email', 'social', 'updates', 'considering'].indexOf(pull.of.metric) === -1 ? T.numbers.daily : T.numbers.live)) };
       case 'photos': case 'words': case 'where': case 'reach': return { title: T.page[pull.id], why: T.page[pull.id + 'Why'], body: h(StoryCard, { id: pull.id, ctx }) };
       case 'about': return { title: T.page.about, why: T.page.aboutCardWhy, body: h(StoryCard, { id: 'about', ctx }) };
       case 'chat': { const chat = of(app.conversations || []); return chat ? { title: chat.participantName, body: h(ChatMenu, { chat, ctx }) } : null; }
@@ -738,7 +710,7 @@
       default: return null;
     }
   }
-  const OWNER_ONLY = ['inbox', 'volunteers', 'team', 'services', 'update', 'draft', 'chat', 'helper', 'member'];
+  const OWNER_ONLY = ['inbox', 'volunteers', 'team', 'services', 'draft', 'chat', 'helper', 'member'];
   const EDITORS = ['automatic', 'popup', 'post'];   // a viewer looks: these would have nothing to show them
 
   // ── the page ──────────────────────────────────────────────────────
@@ -783,8 +755,7 @@
     const drafts = Drafts.use(isOwner && app.realUser ? slug : '');
     const numbersWeek = useNumbers(slug, contributorId, 7);
     const [picked, setKind] = useState('');
-    const kind = picked || (isOwner && events.length ? 'update' : 'moment');     // an update on an event first, when there is one
-    const [announceFor, setAnnounceFor] = useState('');
+    const kind = picked || (canEdit && events.length ? 'update' : 'moment');     // an update on an event first, when there is one
     const [teamVersion, setTeamVersion] = useState(0);
 
     const split = useMemo(() => P.splitEvents(events, Date.now()), [events]);
@@ -803,13 +774,12 @@
     };
     const ctx = {
       app, contributor: c, contributorId, slug, role, canEdit, isOwner, events, places, posts, split, cat, waiting, auto, visitorPosts, pops, display, numbersWeek, drafts,
-      picture: (layers.find((l) => l.id === to.section) || {}).src, open, close, section, saveDisplay, saveTitle, kind, setKind, announceFor, teamVersion,
+      picture: (layers.find((l) => l.id === to.section) || {}).src, open, close, section, saveDisplay, saveTitle, kind, setKind, teamVersion,
       usualDisplay: async () => told(await display.usual()),
       setButton: (b) => saveDisplay('profile', 'button', P.toggled(display.value.profile.button.show, b)),
       teamChanged: () => setTeamVersion((n) => n + 1),
       openEvent: (ev) => open('event', ev.id), openPlace: (p) => open('place', p.id),
       compose: (what) => { setKind(what); if (what === 'post') open('post'); else section('social'); },
-      announce: (id) => { setAnnounceFor(id); setKind('announce'); section('social'); setStack([]); },
       how: (metric, name) => open('how', { metric, name }),
       // whoever can change the page sees it where they can; a viewer sees the page itself
       seePage: () => (canEdit ? app.openCreate('contributor', c, { view: 'page' }) : go('profile', { id: contributorId })),

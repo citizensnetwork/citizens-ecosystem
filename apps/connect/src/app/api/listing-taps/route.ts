@@ -2,9 +2,9 @@
  * POST /api/listing-taps
  * ----------------------------------------------------------------
  * Body: { entity_type: "contributor" | "event" | "place"; entity_id: uuid;
- *         kind: "open" | "directions" | "website" | "email" | "social"; platform?: "youtube" ... (social only) }
+ *         kind: "open" | "directions" | "website" | "email" | "social" | "updates"; platform?: "youtube" ... (social only) }
  *
- * Counts one tap on a listing (migration 225): that it was opened, or that one of its links was used. It keeps the listing,
+ * Counts one tap on a listing (migration 225): that it was opened, that one of its links was used, or that its Updates were opened. It keeps the listing,
  * the kind and the day only: no person, no device, no address. Guests count too, so no sign-in is needed.
  *
  * public.listing_taps grants nobody an insert: this route is the only writer, through count_listing_tap(), which looks up the

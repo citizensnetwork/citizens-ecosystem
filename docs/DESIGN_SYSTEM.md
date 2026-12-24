@@ -144,7 +144,7 @@ The Explore strip opens with one tab per app of the Citizens Economy (`app-tabs`
 - **What a card is about is always in view** (founder, 2026-12-24): a pull-up opens at least `--pt-pull-min` high, its title and one line of explaining text (`why`) stay above the scrolling part, and buttons that must stay in reach sit in its `foot`.
 - **Your story:** each part (photos, words, where, how to reach you, the longer story) opens as a card that shows the section as it stands, drawn by what the full page draws it with, and one button, Edit. There is no "See it".
 - **Every item has a menu** (`PortalKit.Menu`): events, places, drafts, posts, conversations, people who want to help, co-hosts and the team. The order is always the same: the item as visitors see it, the everyday things as tiles, Change, Tell people, People, How it is going, and last what takes it away, which asks once more. A row that opens one ends in three dots. An entry is there only when it does something for this person now, so an editor never sees what the database would refuse.
-- **Updates on an event:** first in the event's menu under Tell people, and the first kind in Social. Only the owner can post one (the policy on `event_updates`).
+- **Updates on an event:** first in the event's menu under Tell people, and the first kind in Social. The owner and the team's editors post them (`broadcasts_insert`, migration 226). There is one kind: an update is also the bubble over the pin for 24 hours, so there is no separate "Announce". Form and posts are `EventUpdates.Composer` and `Feed` (see "An event's Updates").
 - **The Calendar** (Today) marks the days that have something, walks back to any month, and offers "Add an event on this day" for today and later.
 - **Honest numbers:** a number that is not counted says "Not counted yet", never 0, and nothing is estimated. Each one has a small "i" that says how it is counted.
 - **The pieces** are in `app/portal-kit.jsx`; use them, do not draw your own.
@@ -179,7 +179,18 @@ What a pin's card, an Explore card and a listing's "by" line open on the map hom
 
 ### The place and event pages (founder, 2026-12-23)
 
-`app/listing-pages.jsx`, on the shared hero with a sticky switcher (section 5) and a background photo of its own for each part. **Place:** Visit, What's on, Socials. **Event:** Details, Who's going, Photos. A part with nothing in it is not drawn, and with one part there is no switcher. Co-hosts are rows under "Hosted by"; the note about who sees that you are considering, and friends to nudge, are under Who's going.
+`app/listing-pages.jsx`, on the shared hero with a sticky switcher (section 5) and a background photo of its own for each part. **Place:** Visit, What's on, Socials. **Event:** Details, Who's going, Photos. The event's Socials start with its Updates. A part with nothing in it is not drawn, and with one part there is no switcher. Co-hosts are rows under "Hosted by"; the note about who sees that you are considering, and friends to nudge, are under Who's going.
+
+### An event's Updates (founder, 2026-12-24)
+
+`app/event-updates.jsx`: what the organiser posts on an event (`broadcast_messages`, migration 226). Styles: `assets/map-v2.css`, 4v, with the `--up-*` tokens.
+
+- **The strip** is a fact row (`pull-fact`) right after What to bring: the word Updates, New for the first 24 hours, how old the newest one is and how it begins, on one line. In the pull-up it opens the frame under it and lifts the pull-up to its full height; on the full page it leads to Socials. With no update a visitor sees no strip.
+- **The frame** (pull-up only) has a fixed height, `--up-h`, and its own vertical scroll; the pull-up's drag leaves it alone. Its last line opens the full page. The page shows three posts, then "Show N more".
+- **A post:** the organiser's round picture with a line down to the next post, name and age, the words, at most one photo, then React, Comment and Share as icons with their real counts beside them. No count is shown at nothing. React opens the five reactions; Comment opens the comments under the post.
+- **More** (three dots) holds what is not for everyone: share, comments on or off, remove, being told, report. It is the pull-up's More dialog (`ListingActions.Dialog`, which also takes a form as its children).
+- **Its own address:** `/e/<event>/updates/<update>` opens the page on that post, scrolled to and focused.
+- **What the form says is what happens:** how many people hear of it, that some have switched that off, the bubble for 24 hours, and that it stays. A photo needs a description.
 
 ### Catch us here (founder, 2026-12-23)
 

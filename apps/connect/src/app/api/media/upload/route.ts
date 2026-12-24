@@ -20,11 +20,11 @@
  *     scopes (which the bucket allowlist alone can't distinguish).
  *
  * Body: JSON
- *   - scope:       "event-cover" | "place-cover" | "event-gallery" | "place-gallery" | "profile-post" | "place-post" (required)
+ *   - scope:       "event-cover" | "place-cover" | "event-gallery" | "place-gallery" | "profile-post" | "place-post" | "event-update" (required)
  *   - filename:    original file name — used only to derive a safe extension (required)
  *   - contentType: the file's MIME type (required)
  *   - size:        the file's size in bytes (required)
- *   - entityId:    UUID — required for *-gallery, profile-post (post id) and place-post (place id)
+ *   - entityId:    UUID — required for *-gallery, profile-post (post id), place-post (place id) and event-update (event id)
  *
  * Returns: { bucket, path, token, publicUrl, kind: "image" | "video" }
  */
@@ -47,7 +47,8 @@ type Scope =
   | "event-gallery"
   | "place-gallery"
   | "profile-post"
-  | "place-post";
+  | "place-post"
+  | "event-update";
 
 const PROFILE_POST_MAX_BYTES = 5 * 1024 * 1024;
 const PROFILE_POST_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
@@ -106,6 +107,15 @@ const SCOPE_CONFIG: Record<
     allowsVideo: false,
     requiresApprovedContributor: false,
     folder: (id) => `place-posts/${id}`,
+  },
+  // Migration 226: the photo of an event's update, under {uid}/event-updates/{event_id}/…
+  // The update itself is accepted by the database only from those who look after the event.
+  "event-update": {
+    bucket: "profile-media",
+    needsEntity: true,
+    allowsVideo: false,
+    requiresApprovedContributor: false,
+    folder: (id) => `event-updates/${id}`,
   },
 };
 

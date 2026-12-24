@@ -37,6 +37,7 @@ export async function mockAppShell(page: Page, env: { supabaseUrl: string; anonK
   // Registered first = matched LAST: a catch-all for the app's own API so
   // incidental dashboard/notification reads never reach a real backend.
   await page.route("**/api/**", (route: Route) => route.fulfill({ json: { data: [] } }));
+  await page.route(/\/api\/events\/[^/]+\/updates$/, (route: Route) => route.fulfill({ json: { updates: [] } }));   // none posted yet
   await page.route("**/api/v1/events**", (route: Route) => route.fulfill({ json: { data: [] } }));
   await page.route("**/api/v1/places**", (route: Route) => route.fulfill({ json: { data: [] } }));
   await page.route(/\/api\/v1\/contributors(\?|$)/, (route: Route) => route.fulfill({ json: { data: [] } }));

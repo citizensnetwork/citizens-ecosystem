@@ -298,6 +298,10 @@
     "225_pop_ups_taps_display.sql": {
       "verdict": "citizens-only",
       "reason": "Connect: Contributor portal (founder 2026-12-23): contributor_pop_ups and pop_up_reports (Catch us here, four definer functions), listing_taps (daily counts, service role writes), contributor_display (buttons and social rows), one notification kind. No engine twin."
+    },
+    "226_event_updates.sql": {
+      "verdict": "citizens-only",
+      "reason": "Connect: event Updates as posts (founder 2026-12-24): broadcast_messages gets a photo, a comments switch and tighter row policies; a third kind of target for the reactions and comments of migration 214, which the engine line does not have. If the engine line takes 214, it takes this one with it."
     }
   }
 }

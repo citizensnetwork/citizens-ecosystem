@@ -98,6 +98,7 @@ export async function mockMapNetwork(
       route.fulfill({ json: { data: rows, meta: { count: rows.length, limit: 100, offset: 0 } } }),
     );
   }
+  await page.route(/\/api\/events\/[^/]+\/updates$/, (route: Route) => route.fulfill({ json: { updates: [] } }));
   // Unread ring (mig 219/220): seed.has_moment → a live id for that Contributor. Catch-all **/api/** would
   // otherwise empty this and wipe hasMoment after refreshLive.
   await page.route("**/api/v1/moments/live**", (route: Route) => {

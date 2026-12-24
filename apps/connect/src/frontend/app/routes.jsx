@@ -12,6 +12,7 @@
 //    /lets                  Let's… gatherings
 //    /community             Kingdom Projects (linked from Let's…, not in the nav)
 //    /e/<uuid>              event              /p/<uuid>   place
+//    /e/<uuid>/updates/<uuid>  the event, opened at one of its updates
 //    /c/<slug>              Contributor        /me         my own profile
 //    /u/<handle>            citizen public profile (@handle; no @ in the path)
 //    /messages[/<uuid>]     inbox [+ thread]   /notifications  /settings
@@ -154,6 +155,12 @@
       return resolved({ page: head === 'e' ? 'event' : 'place', params: { id } }, '/' + head + '/' + id, trimmed || id !== seg[1]);
     }
 
+    if (head === 'e' && seg.length === 4 && seg[2] === 'updates' && isUuid(seg[1]) && isUuid(seg[3])) {
+      const id = seg[1].toLowerCase();
+      const update = seg[3].toLowerCase();
+      return resolved({ page: 'event', params: { id, update } }, '/e/' + id + '/updates/' + update, trimmed || id !== seg[1] || update !== seg[3]);
+    }
+
     if (head === 'c' && seg.length === 2) {
       if (isUuid(seg[1])) {
         const id = seg[1].toLowerCase();
@@ -195,7 +202,7 @@
       case 'dashboard': return tabbed('dashboard', '/dashboard', DASHBOARD_TABS, p.tab).canonical;
       case 'admin': return tabbed('admin', '/admin', ADMIN_TABS, p.tab).canonical;
       case 'messages': return isUuid(p.convId) ? '/messages/' + p.convId.toLowerCase() : '/messages';
-      case 'event': return isUuid(p.id) ? '/e/' + p.id.toLowerCase() : null;
+      case 'event': return isUuid(p.id) ? '/e/' + p.id.toLowerCase() + (isUuid(p.update) ? '/updates/' + p.update.toLowerCase() : '') : null;
       case 'place': return isUuid(p.id) ? '/p/' + p.id.toLowerCase() : null;
       case 'intake-upgrade': {
         const token = typeof p.token === 'string' ? p.token.toLowerCase() : '';
