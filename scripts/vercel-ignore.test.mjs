@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -429,6 +429,22 @@ describe('workspace graph', () => {
     expectActions(['packages/picomatch-4-patched/lib/parse.js'], all, live);
     expectActions(['packages/ecosystem/index.js'], all, live);
     expectActions(['apps/hub/next.config.js'], { ...none, hub: 'build' }, live);
+  });
+
+  it('keeps docs a workspace folder that nothing depends on, so Vercel can skip apps for a docs edit', () => {
+    const workspace = readFileSync(join(repoRoot, 'pnpm-workspace.yaml'), 'utf8');
+    assert.match(workspace, /^\s*-\s*["']?docs["']?\s*$/m);
+    const { name } = JSON.parse(readFileSync(join(repoRoot, 'docs/package.json'), 'utf8'));
+    const folders = ['apps', 'packages'].flatMap((parent) =>
+      readdirSync(join(repoRoot, parent)).map((dir) => join(repoRoot, parent, dir, 'package.json')),
+    );
+    for (const file of [join(repoRoot, 'package.json'), ...folders]) {
+      const pkg = JSON.parse(readFileSync(file, 'utf8'));
+      assert.notEqual(pkg.name, name, file);
+      for (const field of ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies']) {
+        assert.equal(pkg[field]?.[name], undefined, `${file} ${field}`);
+      }
+    }
   });
 });
 
