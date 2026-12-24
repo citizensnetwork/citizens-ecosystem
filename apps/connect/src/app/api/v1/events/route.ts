@@ -68,6 +68,9 @@ const FEED_COLUMNS = [
   "created_at",
   "community_contributor",
   "volunteer_openings",
+  // The other dates of the same event ({ series, frequency, count }): the event page links them (founder, 2026-12-24).
+  "is_recurring",
+  "recurring_pattern",
 ];
 
 function clampInt(raw: string | null, def: number, min: number, max: number) {

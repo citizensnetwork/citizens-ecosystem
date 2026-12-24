@@ -187,8 +187,8 @@
       }));
   }
 
-  /** The rows, in their one order. shows(part): whether this listing's Contributor chose it. */
-  function Rows({ type, item, own, photos, socials, shows, onPick, onPhoto, onPost, now }) {
+  /** The rows, in the order the Contributor chose. shows(part): whether they chose it; order: their choice as a list, or null for the usual one. */
+  function Rows({ type, item, own, photos, socials, shows, order, onPick, onPhoto, onPost, now }) {
     const Str = S();
     const V = window.MapV2Sheet.videos;
     const Card = window.MapV2Card;
@@ -234,6 +234,9 @@
         render: (v) => V.card(v, now, 'pull-' + acc.platform + '-', words.source),
       }));
     });
+    // an account's row stands where "socials" does in the choice
+    const place = (row) => { const i = order.indexOf(row.key); return i === -1 ? order.indexOf('socials') : i; };
+    if (order) out.sort((a, b) => place(a) - place(b));
     return out.length ? h('div', { 'data-mv2': 'profile-carousels' }, out) : null;
   }
 
@@ -262,9 +265,9 @@
     const owner = !contributor && item && item.organizerId ? contributors.find((c) => c.id === item.organizerId) || null : null;
     const who = contributor ? item : owner;
     const [detail] = Sheet.useDetail(who && who.slug, !!(who && who.slug));
-    const waiting = detail.status === 'loading';
+    const waiting = !app.preview && detail.status === 'loading';
     const data = detail.data || null;
-    const display = data ? data.display : null;
+    const display = app.previewDisplay || (data ? data.display : null);    // the page editor shows a choice as it is made (studio.jsx)
     const actions = window.ListingActions.useActions({ type, item, owner, display, waiting, onLeave: onClose });
 
     const own = useMemo(() => {
@@ -279,11 +282,11 @@
     const socials = useMemo(() => (data ? Sheet.socialsFor(data.socials.filter((a) => Sheet.videos.exploreItems(a).length), display, 'pull_up') : []), [data]);
     const moments = contributor && data && window.CCMoments ? window.CCMoments.live(data.moments, now) : [];
 
-    useEffect(() => { if (heading.current) heading.current.focus({ preventScroll: true }); }, []);
-    useEffect(() => { if (stored && window.CCTaps) window.CCTaps.opened(type, id); }, [type, id, !!stored]);
+    useEffect(() => { if (heading.current && !app.preview) heading.current.focus({ preventScroll: true }); }, []);
+    useEffect(() => { if (stored && window.CCTaps && !app.preview) window.CCTaps.opened(type, id); }, [type, id, !!stored]);
     // Its notes for today are on screen here, so they count as read (the gold ring goes quiet).
     useEffect(() => {
-      if (!stored || !window.CCMoments) return;
+      if (!stored || !window.CCMoments || app.preview) return;
       const by = { sb: window.CC_SUPABASE, viewerId: realUser && realUser.id };
       if (!contributor) window.CCMoments.markListingSeen(id, by);
       else if (moments.length) window.CCMoments.markContributorSeen(id, Object.assign({ ids: moments.map((m) => m.id).filter(Boolean) }, by));
@@ -339,6 +342,7 @@
         h(Rows, {
           type, item, own, photos, socials, now, onPick,
           shows: (part) => (waiting ? part === 'gallery' : window.CCPortal.shows(display, type, 'section', part)),
+          order: display && display[type] && display[type].section && display[type].section.chosen ? display[type].section.show : null,
           onPhoto: (index, opener) => setViewer({ index, from: opener }), onPost: (pid, opener) => setReading({ id: pid, from: opener }),
         }),
         h('div', { 'data-mv2': 'sheet-foot' },

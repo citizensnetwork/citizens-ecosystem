@@ -1693,7 +1693,8 @@
           return h('button', {
             key: item.id, type: 'button', 'data-mv2': 'explore-nav', 'data-nav': item.id,
             'data-emphasis': item.emphasis ? '' : undefined,
-            'aria-current': item.id === 'map' ? 'page' : undefined,
+            // the highlight says where you are: with the panel up on a phone, that is Explore
+            'aria-current': item.id === (phone && open ? 'explore' : 'map') ? 'page' : undefined,
             'aria-expanded': item.door ? (door ? 'true' : 'false') : undefined,
             onClick: () => {
               setMe('');

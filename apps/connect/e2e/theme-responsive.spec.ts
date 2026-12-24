@@ -18,7 +18,9 @@ type Hooks = { __cc: { go: (page: string) => void; openCreate: (kind: string) =>
 const go = (page: Page, to: string) => page.evaluate((p) => (window as unknown as Hooks).__cc.go(p), to);
 const create = (page: Page, kind: string) => page.evaluate((k) => (window as unknown as Hooks).__cc.openCreate(k), kind);
 const hero = (page: Page) => page.locator("[data-portal] [data-mv2='cp-hero']");
-const next = (page: Page) => page.locator("[data-overlay]").getByRole("button", { name: "Continue" }).click();
+
+/** A picture for the report, so somebody can look at the screen itself. */
+const picture = async (page: Page, name: string, fullPage = false) => test.info().attach(name, { body: await page.screenshot({ fullPage }), contentType: "image/png" });
 
 /** Nothing on this screen ignores the look. The switch's knob and a logo's white plate are meant (theme-scan.ts). */
 async function follows(page: Page, where: string) {
@@ -37,26 +39,83 @@ for (const look of ["dark", "light"] as const) {
       await page.goto("/dashboard");
       await expect(hero(page)).toBeVisible({ timeout: 20_000 });
       await create(page, "event");
-      for (const step of ["The basics", "When & where", "Media & links", "Options & launch"]) {
-        await expect(page.getByRole("heading", { name: step })).toBeVisible();
-        await follows(page, `event form, ${step}`);
-        if (step !== "Options & launch") await next(page);
+      const seen = async (name: string) => { await follows(page, name); await picture(page, `new-${look}-${name.replace(/\W+/g, "-")}`); };
+      const top = () => page.getByRole("dialog").last();
+      await expect(page.getByRole("heading", { name: "A new event" })).toBeVisible();
+      await seen("start");
+      await page.locator(`[data-copy="${EVENTS.past}"]`).click();
+      await top().getByLabel("Day").fill("2099-02-05");
+      await seen("essentials");
+      await top().getByRole("button", { name: "See your event" }).click();
+      const studio = page.locator("[data-studio='event']");
+      for (const view of ["Full page", "Card", "On the map"]) {
+        await studio.getByRole("button", { name: view, exact: true }).click();
+        await seen(`studio ${view}`);
       }
-      await page.locator("[data-overlay]").getByRole("button", { name: "Close" }).click();
+      const parts = await studio.locator("[data-part]").evaluateAll((l) => l.map((x) => (x as HTMLElement).dataset.part ?? ""));
+      expect(parts.length).toBeGreaterThan(8);
+      for (const part of parts) {
+        await studio.locator(`[data-part="${part}"]`).click();
+        await expect(page.locator("[data-mv2='portal-scrim'][data-over]")).toBeVisible();
+        await seen(`part ${part}`);
+        await top().getByRole("button", { name: "Done", exact: true }).click();
+        await expect(page.locator("[data-mv2='portal-scrim'][data-over]")).toHaveCount(0);
+      }
+      await studio.getByRole("button", { name: "Put it on the map" }).click();
+      await expect(page.getByRole("heading", { name: "Ready to go?" })).toBeVisible();
+      await seen("ready");
+      await page.reload();
+      await expect(hero(page)).toBeVisible({ timeout: 20_000 });
       await create(page, "place");
-      await expect(page.getByRole("heading", { name: "Add Place" })).toBeVisible();
-      await follows(page, "place form");
+      await expect(page.getByRole("heading", { name: "A new place" })).toBeVisible();
+      await seen("place start");
+      await top().getByRole("button", { name: /^People can visit it/ }).click();
+      await seen("place essentials");
+    });
+
+    test("a wide screen: the page editor side by side", async ({ page }) => {
+      await page.setViewportSize({ width: 1366, height: 820 });
+      await openPortalWorld(page);
+      await page.goto("/dashboard");
+      await page.locator("[data-mv2='cp-follow']").first().click();
+      const studio = page.locator("[data-studio='contributor']");
+      await expect(studio.locator("[data-mv2='studio-stage'] [data-mv2='cp']")).toBeVisible();
+      await follows(page, "page editor, wide");
+      await picture(page, `studio-${look}-wide`);
+    });
+
+    test("every item's menu", async ({ page }) => {
+      await openPortalWorld(page);
+      for (const [address, item] of [["events", EVENTS.soon], ["events", EVENTS.past], ["events", EVENTS.cancelled], ["events", PLACE]] as const) {
+        await page.goto(`/dashboard/${address}`);
+        await page.getByRole("dialog").locator(`[data-manage-card="${item}"]`).click();
+        await expect(page.locator("[data-manage-event], [data-manage-place]")).toBeVisible();
+        await follows(page, `menu ${item}`);
+        await picture(page, `menu-${look}-${item.slice(0, 1)}${item.slice(-1)}`);
+      }
+      for (const tab of ["today", "page", "social", "people", "numbers"]) {
+        await page.goto(`/dashboard/${tab === "today" ? "" : tab}`);
+        await expect(hero(page)).toBeVisible({ timeout: 20_000 });
+        await follows(page, `portal ${tab}`);
+        await picture(page, `portal-${look}-${tab}`, true);
+      }
     });
 
     test("the portal's forms", async ({ page }) => {
       await openPortalWorld(page);
       await page.goto("/dashboard/page");
       await expect(hero(page)).toBeVisible({ timeout: 20_000 });
-      for (const name of ["Logo, story and photos", "Contact, address and areas", "About", "Services"]) {
+      for (const name of ["Logo and photos", "In your words", "Where you are", "How to reach you", "Your longer story", "Services you offer"]) {
         await page.locator("[data-mv2='portal-row']").filter({ hasText: name }).first().click();
         const pull = page.getByRole("dialog").last();
         await expect(pull).toBeVisible();
+        // its title and what it is about are in view, with the whole card on the screen (founder, 2026-12-24)
+        const bar = (await pull.locator("[data-mv2='portal-pull-bar'] p").boundingBox())!;
+        expect(bar.y).toBeGreaterThan(0);
+        expect(bar.y + bar.height).toBeLessThan(844 * 0.6);
+        await expect(pull.getByRole("button", { name: "See it" })).toHaveCount(0);
         await follows(page, name);
+        await picture(page, `story-${look}-${name.replace(/\W+/g, "-")}`);
         await pull.getByRole("button", { name: "Close" }).click();
         await expect(page.getByRole("dialog")).toHaveCount(0);
       }

@@ -1422,8 +1422,6 @@
 .connect-app{--phone-crown-z:45;--phone-dock-clear:calc(var(--xp-dock-h) + var(--space-4) * 2 + env(safe-area-inset-bottom,0px));--phone-crown-clear:calc(max(var(--space-3),env(safe-area-inset-top,0px)) + var(--hit) + var(--space-3));--phone-word-ink:#272a25}
 [data-theme='dark'] .connect-app{--phone-word-ink:#f7f6f1}
 @media(max-width:767px){
-  [data-mv2='explore-nav'],[data-mv2='explore-nav'] svg,[data-mv2='explore-dock'] .inline-icon{color:var(--accent-ink)}
-  [data-mv2='explore-nav'] .inline-icon{inline-size:22px;width:22px;height:22px;display:grid;place-items:center}
   [data-mv2='explore-nav'] .inline-icon svg{width:22px;height:22px}
   [data-mv2='dock-door']{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);display:grid;gap:4px;min-width:180px;padding:8px;border-radius:18px;z-index:2}
   [data-mv2='dock-door'] button{border:0;background:transparent;text-align:left;padding:10px 12px;border-radius:12px;font-size:14px;font-weight:600;color:#272a25}

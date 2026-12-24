@@ -719,6 +719,8 @@ describe("Explore panel (founder, 2026-11-17: rest, strip, focus, open)", () => 
       // one element throughout, so it glides rather than swaps
       expect(dock()).toBe(first);
       expect(dock().hasAttribute("data-ride")).toBe(false);
+      // the highlight says where you are: Explore, while its panel is up
+      expect([...dock().querySelectorAll("[aria-current='page']")].map((b) => b.getAttribute("data-nav"))).toEqual(["explore"]);
       fireEvent.click(dock().querySelector("[data-nav='me']")!);
       expect(onGo).toHaveBeenLastCalledWith("profile", {});
     });
@@ -922,7 +924,7 @@ describe("the stylesheet and the wiring", () => {
   it("registers both modules after the sheet and before the home screen, in the page and in the build", () => {
     const html = read("src/frontend/index.html");
     const build = read("scripts/build-frontend.js");
-    for (const [f, v] of [["map-v2-explore.jsx", "20261224c"], ["map-v2-nav.jsx", "20261224c"]]) {
+    for (const [f, v] of [["map-v2-explore.jsx", "20261224f"], ["map-v2-nav.jsx", "20261224c"]]) {
       expect(html).toContain(`src="app/${f}?v=${v}"`);
       expect(html.indexOf("app/map-v2-sheet.jsx")).toBeLessThan(html.indexOf("app/" + f));
       expect(html.indexOf("app/" + f)).toBeLessThan(html.indexOf("app/home.jsx"));

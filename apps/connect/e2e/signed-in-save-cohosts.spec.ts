@@ -320,6 +320,7 @@ test.describe("Co-hosted events, signed in", () => {
     await goTo(page, "dashboard");
     await page.getByRole("tab", { name: "Page" }).click();
     await page.locator(`[data-manage-card="${EV}"]`).first().click();
+    await page.locator(`[data-manage-event="${EV}"]`).getByRole("button", { name: /^Co-hosts/ }).click();
     const toggle = page.locator(`[data-cohosts-toggle="${EV}"]`);
     await expect(toggle).toBeVisible({ timeout: 15_000 });
     await expect(toggle).toHaveAttribute("aria-expanded", "false");

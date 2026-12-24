@@ -88,9 +88,9 @@
       title ? h('h2', { 'data-lp': 'h' }, title) : null, children);
   }
 
-  function Fact({ icon, label, children }) {
+  function Fact({ icon, label, children, part }) {
     const Icon = window.Icon;
-    return h('div', { 'data-lp': 'fact' },
+    return h('div', { 'data-lp': 'fact', 'data-fact': part },
       h('span', { 'data-lp': 'fact-ico', 'aria-hidden': 'true' }, h(Icon, { name: icon, size: 16 })),
       h('div', null, h('small', null, label), h('div', { 'data-lp': 'fact-val' }, children)));
   }
@@ -245,10 +245,11 @@
 
   /** The choice the Contributor behind a place or an event made for its buttons, and their page's own data. */
   function useHost(type, item) {
-    const { contributors } = window.useApp();
+    const app = window.useApp();
+    const { contributors } = app;
     const org = item ? hostOf(item, contributors).org : null;
     const detail = window.ContributorProfile.useDetail(org && org.slug);
-    const actions = window.ListingActions.useActions({ type, item, owner: org, display: detail.data ? detail.data.display : null, waiting: detail.status === 'loading' });
+    const actions = window.ListingActions.useActions({ type, item, owner: org, display: app.previewDisplay || (detail.data ? detail.data.display : null), waiting: !app.preview && detail.status === 'loading' });
     return { org, detail: detail.data || {}, actions };
   }
 
@@ -281,8 +282,8 @@
       pl.description ? h('p', { 'data-lp': 'desc' }, pl.description) : null,
       h(Circles, { item: pl }),
       (pl.address || pl.openHours) ? h('div', { 'data-lp': 'facts' },
-        pl.address ? h(Fact, { icon: 'MapPin', label: Str.address }, pl.address) : null,
-        pl.openHours ? h(Fact, { icon: 'Clock', label: Str.hours },
+        pl.address ? h(Fact, { icon: 'MapPin', part: 'where', label: Str.address }, pl.address) : null,
+        pl.openHours ? h(Fact, { icon: 'Clock', part: 'hours', label: Str.hours },
           pl.openHours, openNow ? h('span', { 'data-lp': 'open', 'data-open': openNow.status }, ' \u00b7 ' + openNow.text) : null) : null) : null,
       pl.volunteeringEnabled && !closed ? h('div', { 'data-lp': 'serve' },
         h('p', null, Str.servePlace),
@@ -328,23 +329,23 @@
     const placeText = ev.location || '';
     const photos = window.MapV2Gallery.photosOf(ev);
     const real = UUID_RE.test(id);
-    const dates = Array.isArray(ev.upcomingDates) ? ev.upcomingDates : [];
+    const dates = window.CCStudio.otherDates(ev, app.events, Date.now());   // made together with this one (store.jsx addDates)
 
     const details = h(React.Fragment, null,
       ev.status === 'cancelled' ? h(Cancelled, { text: Str.cancelledEvent }) : null,
       isDemo(ev) ? h(DemoNote, { text: Str.demoEvent }) : null,
       ev.description ? h('p', { 'data-lp': 'desc' }, ev.description) : null,
       (when || placeText || ev.address || ev.purpose) ? h('div', { 'data-lp': 'facts' },
-        when ? h(Fact, { icon: 'Calendar', label: Str.when }, when) : null,
-        (placeText || ev.address) ? h(Fact, { icon: ev.isMobile ? 'Route' : 'MapPin', label: ev.isMobile ? Str.route : Str.where },
+        when ? h(Fact, { icon: 'Calendar', part: 'when', label: Str.when }, when) : null,
+        (placeText || ev.address) ? h(Fact, { icon: ev.isMobile ? 'Route' : 'MapPin', part: 'where', label: ev.isMobile ? Str.route : Str.where },
           place
             ? h('button', { type: 'button', 'data-lp': 'place-link', 'data-link': '', onClick: () => go('place', { id: place.id }) }, place.name)
             : placeText,
           ev.address && ev.address !== placeText ? h('small', { 'data-lp': 'sub' }, ev.address) : null) : null,
-        ev.purpose ? h(Fact, { icon: 'Target', label: Str.purposeLabel }, ev.purpose) : null) : null,
+        ev.purpose ? h(Fact, { icon: 'Target', part: 'purpose', label: Str.purposeLabel }, ev.purpose) : null) : null,
       Array.isArray(ev.bringItems) && ev.bringItems.length ? h(Block, { id: 'bring', title: Str.bringTitle },
         h('ul', { 'data-lp': 'bring' }, ev.bringItems.map((b, i) => h('li', { key: i }, b))),
-        window.CCEngagement && h(window.CCEngagement.Engagement, { type: 'event_bring', id: ev.id || id, ownerId: ev.organizerId })) : null,
+        real && window.CCEngagement && h(window.CCEngagement.Engagement, { type: 'event_bring', id: ev.id || id, ownerId: ev.organizerId })) : null,
       ev.broadcast ? h('div', { 'data-lp': 'broadcast' },
         h('span', { 'data-lp': 'broadcast-ico', 'aria-hidden': 'true' }, h(window.Icon, { name: 'Radio', size: 14 })),
         h('div', null, h('small', null, Str.latestBroadcast), h('p', null, ev.broadcast.message))) : null,
@@ -357,13 +358,13 @@
         h('span', null, h('b', null, c.name), h('small', null, word)))))) : null,
       h(window.UI.SocialLinks, { socials: ev.socials, label: Str.followEvent }),
       dates.length ? h(Block, { id: 'dates', title: Str.upcomingDates },
-        h('ul', { 'data-lp': 'dates', role: 'list' }, dates.map((d, i) => h('li', { key: i }, new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))))) : null);
+        h('ul', { 'data-lp': 'dates', role: 'list' }, dates.map((d) => h('li', { key: d.id }, h('button', { type: 'button', onClick: () => go('event', { id: d.id }) }, window.MapV2Time.dateLine(d.startsAt)))))) : null);
     const known = window.DATA.eventCounts(ev);
     const people = h(React.Fragment, null,
       known ? h('p', { 'data-lp': 'counts' }, Str.counts(known.connected, known.considering)) : null,
       nudgeable ? h(window.ConsiderNote, { shared: sharesConsidering, onOpenSettings: () => go('settings') }) : null,
       nudgeable ? h(window.FriendsConsidering, { sb: window.CC_SUPABASE, eventId: id, eventTitle: ev.title, me: realUser.id, myName: realUser.nameIsFallback ? '' : (user && user.name) || '', authedFetch: window.authedFetch, toast }) : null,
-      window.PeopleAttending ? h(window.PeopleAttending, { sb: window.CC_SUPABASE, eventId: id, go, startConversationWith, empty: Str.peopleNone }) : null);
+      real && window.PeopleAttending ? h(window.PeopleAttending, { sb: window.CC_SUPABASE, eventId: id, go, startConversationWith, empty: Str.peopleNone }) : null);
 
     return h(Shell, {
       type: 'event', id, item: ev, actions, photos, onBack, onClose,
@@ -435,5 +436,5 @@
       h(Parts.Scroll, null, h(PlaceBody, { id, pl, onBack: () => app.go('home') })));
   }
 
-  window.ListingPages = { PlacePage, EventPage, EventPopup, eventsHere, placeOfEvent, ownersOnlyPlace, whenLine, isDemo, DEMO_OWNER_ID };
+  window.ListingPages = { PlacePage, EventPage, EventPopup, PlaceBody, EventBody, eventsHere, placeOfEvent, ownersOnlyPlace, whenLine, isDemo, DEMO_OWNER_ID };
 })();

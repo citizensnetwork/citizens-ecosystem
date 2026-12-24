@@ -19,7 +19,7 @@
     events: { section: 'page', pull: 'events' },
     news: { section: 'social' },
     suggestions: { section: 'today', pull: 'suggestions' },
-    profile: { section: 'page', pull: 'profile' },
+    profile: { section: 'page' },
     messages: { section: 'people', pull: 'inbox' },
     tools: { section: 'numbers' },
     calendar: { section: 'today' },
@@ -29,6 +29,7 @@
     preferences: { section: 'page', pull: 'look' },
     automatic: { section: 'today', pull: 'automatic' },
     settings: { section: 'today', pull: 'gear' },
+    'catch-us-here': { section: 'today', pull: 'popup' },
   };
   function resolve(tab) {
     const to = Object.prototype.hasOwnProperty.call(DESTINATIONS, tab) ? DESTINATIONS[tab] : null;

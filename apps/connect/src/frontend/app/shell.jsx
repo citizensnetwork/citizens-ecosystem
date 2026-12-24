@@ -556,7 +556,7 @@
       React.createElement('main', { className: 'connect-app-main' },
         React.createElement(AssistBanner),
         React.createElement(CurrentPage)),
-      createKind && React.createElement(window.CreateFlow, { kind: createKind, editing: createEditing }),
+      createKind && React.createElement(window.CCLater.Page, { key: createKind + ((createEditing && createEditing.id) || ''), name: 'CreateFlow', over: true, props: { kind: createKind, editing: createEditing } }),
       window.MessagesPanelHost && React.createElement(window.MessagesPanelHost),
       window.CCtweaks && React.createElement(window.CCtweaks),
       window.CCListingClaim && React.createElement(window.CCListingClaim.Host),

@@ -57,8 +57,10 @@
 
   function S() { return window.MapV2Strings.sheet.lp.about; }
 
-  function View({ contributorId, placeId, Wrap }) {
+  /** empty: what to draw once they are read and there are none (the portal says so; the public page draws nothing). */
+  function View({ contributorId, placeId, Wrap, empty }) {
     const [row, setRow] = useState(null);
+    const [read, setRead] = useState(false);
     useEffect(() => {
       let live = true;
       const sb = window.CC_SUPABASE;
@@ -68,13 +70,14 @@
           const { data, error } = await readRow(sb, contributorId, placeId || null);
           if (live && !error && data) setRow(data);
         } catch (e) { /* the sections are optional */ }
+        if (live) setRead(true);
       })();
       return () => { live = false; };
     }, [contributorId, placeId]);
 
     const v = fromRow(row);
     const shown = KINDS.filter((k) => v[k]);
-    if (!shown.length) return null;
+    if (!shown.length) return (read && empty) || null;
     const T = S();
     const Box = Wrap || (({ children }) => h('section', { 'data-about': 'box' }, children));
     return h(Box, { id: 'about', title: T.title },
@@ -83,10 +86,10 @@
         h('p', { 'data-about': 'text' }, v[k])))));
   }
 
-  function Card({ contributorId, places, canEdit }) {
+  function Card({ contributorId, places, canEdit, only }) {      // only: the one place these are about
     const app = window.useApp ? window.useApp() : {};
     const sb = window.CC_SUPABASE;
-    const [scope, setScope] = useState('');
+    const [scope, setScope] = useState(only || '');
     const [row, setRow] = useState(null);
     const [values, setValues] = useState(fromRow(null));
     const [state, setState] = useState('loading');
@@ -149,7 +152,7 @@
     if (state === 'error') return shell(h('p', { className: 'text-xs text-muted-foreground' }, 'Your About sections could not be loaded.'));
 
     return shell(h('form', { className: 'space-y-4', onSubmit: save },
-      live.length ? h('label', { className: 'block space-y-1.5' },
+      live.length && !only ? h('label', { className: 'block space-y-1.5' },
         h('span', { className: 'text-xs font-bold text-foreground' }, 'Which page'),
         h('select', {
           'aria-label': 'Which page are these sections for?', value: scope, onChange: (e) => setScope(e.target.value),

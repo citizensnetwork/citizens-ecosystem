@@ -666,9 +666,9 @@ describe('where the picker appears', () => {
     expect(apply).toMatch(/title: 'Review & submit'/);
   });
   it('the Dashboard and the pending Dashboard show it only for no fixed location, and never to a viewer or in demo mode', () => {
-    expect(read('dashboard.jsx')).toMatch(
-      /!locked && window\.CCServing\.offersPicker\(f\) && window\.CCServing\.isUuid\(contributor\.id\)/,
-    );
+    // the page editor, where a Contributor changes their own page (a viewer is never given it: portal.jsx seePage)
+    expect(read('studio.jsx')).toMatch(/window\.CCServing\.offersPicker\(f\) && window\.CCServing\.isUuid\(ctx\.item\.id\)/);
+    expect(read('portal.jsx')).toContain("seePage: () => (canEdit ? app.openCreate('contributor'");
     expect(read('pending-application.jsx')).toMatch(
       /f\.noFixedLocation && realUser && h\(window\.ServingAreas\.Editor/,
     );

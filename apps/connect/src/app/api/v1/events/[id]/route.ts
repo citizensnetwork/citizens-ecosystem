@@ -51,6 +51,7 @@ export async function GET(
           // harvesting by scrapers. Viewers who open the event page in the app can see the creator's profile and message
           // them instead. (Architect audit H1.)
           "max_attendees", "latitude", "longitude", "created_by", "created_at", "community_contributor",
+          "is_recurring", "recurring_pattern",
           ...(withNew ? EVENT_PLACE_COLUMNS : []),
           ...(withLets ? ["lets_starter"] : []),
         ].join(","),

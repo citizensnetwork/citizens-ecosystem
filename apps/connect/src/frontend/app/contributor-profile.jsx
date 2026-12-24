@@ -262,6 +262,20 @@
         h(Icon, { name: 'HandHeart', size: 16, 'aria-hidden': true }), Str.volunteer));
   }
 
+  /** How to reach them: the website, the public e-mail address and where they are. Drawn on the page, and in the portal beside its Edit. */
+  function Contact({ c }) {
+    const Str = S();
+    const email = c.contactEmail && /^[^\s@<>"',;?&=]+@[^\s@<>"',;?&=]+\.[^\s@<>"',;?&=]+$/.test(c.contactEmail) ? c.contactEmail : '';
+    const website = httpsUrl(c.website);
+    if (!website && !email && !c.noFixedLocation && !c.location) return null;
+    return h(Section, { id: 'contact', title: Str.contact },
+      h('div', { 'data-mv2': 'cp-card' },
+        website ? h(Row, { icon: 'Globe', label: Str.website }, h('a', { href: website, target: '_blank', rel: 'noopener noreferrer' }, website.replace(/^https:\/\//, '').replace(/\/$/, ''))) : null,
+        email ? h(Row, { icon: 'Mail', label: Str.email }, h('a', { href: 'mailto:' + encodeURI(email) }, email)) : null,
+        c.noFixedLocation ? h(Row, { icon: 'Globe', label: Str.location }, Str.onlineOnly)
+          : (c.location ? h(Row, { icon: 'MapPin', label: Str.location }, c.location) : null)));
+  }
+
   function Page({ id }) {
     const app = window.useApp();
     const { contributors, events, places, newsPosts, createNewsPost, followedOrgs, toggleFollow, go, startConversationWith } = app;
@@ -274,7 +288,7 @@
     const popUpNow = window.PopUps ? window.PopUps.useRunning(id) : null;
     const listed = contributors.find((x) => x.id === id);
     const c = useMemo(() => (listed && popUpNow ? Object.assign({}, listed, { popUp: popUpNow }) : listed), [listed, popUpNow]);
-    useEffect(() => { if (listed && window.CCTaps) window.CCTaps.opened('contributor', listed.id); }, [listed && listed.id]);
+    useEffect(() => { if (listed && window.CCTaps && !app.preview) window.CCTaps.opened('contributor', listed.id); }, [listed && listed.id]);
     const detail = useDetail(c && c.slug);
     const ownId = app.realUser ? app.realUser.id : null;
     const ownPage = !!(c && ownId && c.id === ownId);
@@ -294,9 +308,9 @@
       return undefined;
     }, [reading, newsPosts, c]);
 
-    const d = detail.data || {};
+    const d = app.previewDisplay ? Object.assign({}, detail.data, { display: app.previewDisplay }) : detail.data || {};   // a choice as it is made (studio.jsx)
     // The platforms the Contributor chose for this page (migration 225); with no choice saved, every connected one.
-    const connected = useMemo(() => window.CCPortal.shownSocials(d.social, d.display, 'profile'), [detail.data]);
+    const connected = useMemo(() => window.CCPortal.shownSocials(d.social, d.display, 'profile'), [detail.data, app.previewDisplay]);
     const cEvents = c ? events.filter((e) => e.organizerId === c.id) : [];
     const upcoming = cEvents.filter((e) => !window.DATA.isPastEvent(e));
     const past = cEvents.filter((e) => window.DATA.isPastEvent(e));
@@ -317,7 +331,7 @@
     const active = atmos.indexOf(atmo) !== -1 ? atmo : 'profile';
     // Opening Socials with live notes marks them read for this viewer (quiets the avatar ring).
     useEffect(() => {
-      if (active !== 'socials' || !moments.length || !c || !window.CCMoments || !window.CCMoments.markContributorSeen) return undefined;
+      if (app.preview || active !== 'socials' || !moments.length || !c || !window.CCMoments || !window.CCMoments.markContributorSeen) return undefined;
       window.CCMoments.markContributorSeen(c.id, {
         ids: moments.map((m) => m && m.id).filter(Boolean),
         sb: window.CC_SUPABASE,
@@ -339,8 +353,6 @@
     const badges = badgesFor({ openToCollaborate: c.openToCollaborate, events: cEvents.length, onMap: !!onMap, createdAt: c.createdAt });
     const now = Date.now();
     const collabs = (c.collaborators || []).map((cid) => contributors.find((x) => x.id === cid)).filter(Boolean);
-    const email = c.contactEmail && /^[^\s@<>"',;?&=]+@[^\s@<>"',;?&=]+\.[^\s@<>"',;?&=]+$/.test(c.contactEmail) ? c.contactEmail : '';
-    const website = httpsUrl(c.website);
 
     const toServe = () => {
       setAtmo('profile');
@@ -381,12 +393,7 @@
       window.AboutSections ? h(window.AboutSections.View, { key: 'about', contributorId: c.id, Wrap: Section }) : null,
       serve.length && !isMe ? h(Section, { key: 'serve', id: 'serve', title: Str.serveWhere },
         h('div', { 'data-mv2': 'cp-serves' }, serve.map((sv) => h(ServeRow, { key: sv.type + sv.id, s: sv, go, onApply: (x) => app.applyToVolunteer(x.type, x.id, c.slug) })))) : null,
-      (website || email || c.noFixedLocation || c.location) ? h(Section, { key: 'contact', id: 'contact', title: Str.contact },
-        h('div', { 'data-mv2': 'cp-card' },
-          website ? h(Row, { icon: 'Globe', label: Str.website }, h('a', { href: website, target: '_blank', rel: 'noopener noreferrer' }, website.replace(/^https:\/\//, '').replace(/\/$/, ''))) : null,
-          email ? h(Row, { icon: 'Mail', label: Str.email }, h('a', { href: 'mailto:' + encodeURI(email) }, email)) : null,
-          c.noFixedLocation ? h(Row, { icon: 'Globe', label: Str.location }, Str.onlineOnly)
-            : (c.location ? h(Row, { icon: 'MapPin', label: Str.location }, c.location) : null))) : null,
+      h(Contact, { key: 'contact', c }),
       photos.length ? h(Section, { key: 'gallery', id: 'gallery', title: Str.photos },
         h(window.MapV2Gallery.Album, { images: photos })) : null,
     ];
@@ -455,7 +462,7 @@
     ];
 
     return h('div', { className: 'flex-1 flex flex-col min-h-0', 'data-screen': 'profile', 'data-mv2': 'cp-screen' },
-      h(Parts.Scroll, null,
+      h(app.preview ? 'div' : Parts.Scroll, null,
         h('article', { 'data-mv2': 'cp', 'data-atmosphere': active, 'data-listing': 'contributor:' + c.id },
           h(window.PageHero.Backdrop, { layers: [{ src: c.coverPhoto, cat }] }),
           h(window.PageHero.Hero, {
@@ -492,5 +499,5 @@
           window.CCReport && h('div', { 'data-mv2': 'cp-report' }, h(window.CCReport.Action, { targetType: 'user', targetId: c.id, ownerId: c.id })))));
   }
 
-  window.ContributorProfile = { Page, useDetail, Section, EventTile, SocialLogos, SocialStrip, httpsUrl, socialLinks, socialGalleryFrom, servicesFrom, areaOf, badgesFor, atmospheresFor, serveFrom };
+  window.ContributorProfile = { Page, Contact, useDetail, Section, EventTile, SocialLogos, SocialStrip, httpsUrl, socialLinks, socialGalleryFrom, servicesFrom, areaOf, badgesFor, atmospheresFor, serveFrom };
 })();

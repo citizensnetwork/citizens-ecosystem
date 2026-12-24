@@ -112,6 +112,7 @@ export async function openPortalWorld(page: Page, patch: Partial<World> = {}): P
     return route.fulfill({ json: { totals, series: { rsvps: kind === "event" ? [{ date: today, value: 12 }] : [] } } });
   });
   await page.route(/\/api\/contributor\/[^/]+\/team$/, (route: Route) => route.fulfill({ json: { members: [], volunteers: [] } }));
+  await page.route(/\/api\/contributor\/[^/]+\/drafts/, (route: Route) => route.fulfill({ json: { drafts: [] } }));
   await page.route(/\/api\/events\/[^/]+\/updates(\/[^/]+)?$/, (route: Route) => {
     const r = route.request();
     if (r.method() === "POST") {

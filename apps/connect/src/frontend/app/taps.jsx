@@ -95,7 +95,7 @@
 
   function onClick(e) {
     const link = e.target && e.target.closest ? e.target.closest('a[href]') : null;
-    const box = link && link.closest('[data-listing]');
+    const box = link && !link.closest('[data-preview]') && link.closest('[data-listing]');      // a listing shown to its owner while they change it
     const at = box && parse(box.getAttribute('data-listing'));
     const what = at && kindOf(link.href, window.location.href);
     if (what) count(at.type, at.id, what.kind, what.platform);

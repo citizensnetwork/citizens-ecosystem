@@ -46,7 +46,7 @@
   // The portal's five sections, then the addresses that open one of its pull-ups. The names of the dashboard before it (events,
   // news, suggestions, profile, messages, tools) keep working: e-mails and bookmarks hold them. Where each leads: CCPortal.DESTINATIONS.
   const DASHBOARD_TABS = ['today', 'page', 'social', 'people', 'numbers', 'events', 'news', 'suggestions', 'profile', 'messages', 'tools',
-    'calendar', 'about', 'accounts', 'volunteers', 'preferences', 'automatic', 'settings'];
+    'calendar', 'about', 'accounts', 'volunteers', 'preferences', 'automatic', 'settings', 'catch-us-here'];
   const ADMIN_TABS = ['applications', 'overview', 'contributors', 'citizens', 'reports'];
   // Old bookmarks. Replaced (legacy) with Contributors; Create also asks the screen to open its form.
   const ADMIN_LEGACY = { listings: false, create: true };

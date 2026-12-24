@@ -172,6 +172,43 @@
     return publicUrl;
   }
 
+  /** A web address as saved: https:// put in front of a bare one, null when empty. */
+  const webAddress = (v) => { const t = String(v == null ? '' : v).trim(); return t ? (/^https?:\/\//i.test(t) ? t : 'https://' + t) : null; };
+
+  // The columns the other dates of an event share with the first (addDates).
+  const SAME_ON_EACH_DATE = ['title', 'description', 'category', 'location', 'created_by', 'image_url', 'website_url', 'volunteer_openings', 'attendees_visible',
+    'latitude', 'longitude', 'place_id', 'purpose', 'bring_items', 'lets_starter', 'is_recurring', 'recurring_pattern'];
+
+  /**
+   * The other dates of one event: an event of its own for each, at the same time of day, so each has its own page and guest list.
+   * The database tells followers about every new public event. They hear about this one once: the others go in unlisted and are listed
+   * in one step after, which tells nobody. Whatever could not be listed is taken out again, so nothing half made stays behind.
+   * Returns the rows that are up, as the app holds them ([] when it failed).
+   */
+  async function addDates(first, days, gallery, userId) {
+    const sb = window.CC_SUPABASE;
+    const start = new Date(first.date);
+    const length = first.end_time ? new Date(first.end_time).getTime() - start.getTime() : 0;
+    const on = (day) => new Date(day + 'T' + to24(start));
+    const rows = days.map((day) => {
+      const row = { date: on(day).toISOString(), end_time: length ? new Date(on(day).getTime() + length).toISOString() : null, visibility: 'private' };
+      SAME_ON_EACH_DATE.concat(Object.values(window.DATA.SOCIAL_COLUMNS.event)).forEach((k) => { if (first[k] !== undefined && first[k] !== null) row[k] = first[k]; });
+      return row;
+    });
+    const made = await sb.from('events').insert(rows).select('id');
+    if (made.error) { console.warn('[addDates]', made.error); return []; }
+    const ids = (made.data || []).map((r) => r.id);
+    const listed = await sb.from('events').update({ visibility: 'public' }).in('id', ids).select('*');
+    const up = new Set((listed.data || []).map((r) => r.id));
+    const left = ids.filter((id) => !up.has(id));
+    if (left.length) {
+      console.warn('[addDates] not listed', listed.error || left.length);
+      await sb.from('events').delete().in('id', left);
+    }
+    const photos = await Promise.all((listed.data || []).map((r) => syncListingGallery(sb, 'event', r.id, gallery, userId)));
+    return (listed.data || []).map((r, i) => ({ ...adaptEvent(r), gallery: photos[i] }));
+  }
+
   // Slice C: keep event_photos / place_media in step with the create/edit form's
   // gallery URL list (https only, max 8). Returns the cleaned list; never throws.
   async function syncListingGallery(sb, kind, entityId, urls, userId) {
@@ -381,7 +418,9 @@
       socials: window.DATA.socialsFromRow(r, window.DATA.SOCIAL_COLUMNS.event),
       lat: typeof r.latitude === 'number' ? r.latitude : null,
       lng: typeof r.longitude === 'number' ? r.longitude : null,
-      tags: [], upcomingDates: [],
+      tags: [],
+      // One event of several made together (createEvent, addDates): the others carry the same id. '' for an event of its own.
+      seriesId: (r.is_recurring && r.recurring_pattern && typeof r.recurring_pattern.series === 'string') ? r.recurring_pattern.series : '',
       createdAt: r.created_at || '',
       // Issue #313. Empty unless the row carries a known Let's starter.
       letsStarter: (window.LETS && window.LETS.starterById(r.lets_starter)) ? r.lets_starter : '',
@@ -1042,10 +1081,11 @@
     }, []);
     // openCreate(kind) opens a blank create sheet; openCreate(kind, record)
     // opens the same sheet pre-filled to edit that record.
-    // openCreate('event', null, { letsStarter }) presets a Let's gathering; { date: 'YYYY-MM-DD' } presets the day.
+    // A new one: openCreate('event', null, { letsStarter }) presets a Let's gathering; { date: 'YYYY-MM-DD' } the day; { placeId } one of
+    // their places; { copy } another listing; { draft } one they kept. An old one: { part, view } is where the editor opens (create.jsx).
     const openCreate = useCallback((kind, record, preset) => {
       setCreateEditing(record || null);
-      setCreatePreset(record ? null : (preset || null));
+      setCreatePreset(preset || null);
       setCreateKind(kind);
     }, []);
     const closeCreate = useCallback(() => { setCreateKind(null); setCreateEditing(null); setCreatePreset(null); }, []);
@@ -1431,9 +1471,14 @@
       const finish = (ok, row) => { if (done) done(ok, row); };
       if (realUser && listingRole === 'viewer') { toast('You can view this listing, not change it.', 'gold'); finish(false); return; }
       if (!realUser || !window.CC_SUPABASE) {
+        const instant = (time) => { const d = form.date && time ? new Date(form.date + 'T' + time) : null; return d && !isNaN(d.getTime()) ? d : null; };
+        const from = instant(form.time);
+        const till = instant(form.endTime);
         const ev = {
           id: uid('e'), title: form.title, category: form.category, description: form.description,
-          date: form.date, time: form.time, endTime: form.endTime, location: form.location, address: form.address,
+          date: form.date, time: fmtTime(from), endTime: fmtTime(till), time24: form.time || '', endTime24: form.endTime || '',
+          startsAt: from ? from.toISOString() : '', endsAt: till ? till.toISOString() : '', status: 'published', visibility: 'public',
+          location: form.location, address: form.address,
           organizerName: activeContributor.name, organizerId: activeContributorId,
           isLive: false, isBusy: false, connectCount: 0, considerCount: 0,
           volunteeringEnabled: !!form.volunteeringEnabled,
@@ -1441,8 +1486,8 @@
           attendeesVisible: ['public', 'authenticated', 'count_only'].includes(form.attendeesVisible)
             ? form.attendeesVisible : 'authenticated',
           coverPhoto: form.coverPhoto || '',
-          gallery: form.gallery || [], broadcast: null, website: form.website || activeContributor.website,
-          socials: form.socials || {}, upcomingDates: form.upcomingDates || [], tags: form.tags || [],
+          gallery: form.gallery || [], broadcast: null, website: form.website || '',
+          socials: form.socials || {}, tags: form.tags || [],
           letsStarter: (window.LETS && window.LETS.starterById(form.letsStarter)) ? form.letsStarter : '',
           mapX: form.mapX || 48, mapY: form.mapY || 50,
         };
@@ -1451,13 +1496,13 @@
           ev.broadcast = { message: form.launchBroadcast, minsAgo: 0 };
           setNotifications((prev) => [{ id: uid('n'), type: 'broadcast', title: activeContributor.name + ' sent a broadcast', body: form.launchBroadcast, time: 'just now', read: false, photo: activeContributor.profilePhoto }, ...prev]);
         }
-        toast('Event created — now live on the map!', 'green');
-        finish(true);
+        toast('Your event is on the map.', 'green');
+        finish(true, ev);
         return;
       }
       (async () => {
         try {
-          const start = form.date ? new Date(form.date + 'T' + (form.time || '09:00')) : null;
+          const start = form.date && form.time ? new Date(form.date + 'T' + form.time) : null;
           if (!start || isNaN(start.getTime())) { toast('Please pick a date and start time.', 'red'); finish(false); return; }
           const end = form.endTime ? new Date(form.date + 'T' + form.endTime) : null;
           if (form.needsConfirm) { toast('Check the pin on the map first: is it the right spot?', 'gold'); finish(false); return; }
@@ -1467,12 +1512,13 @@
           const row = {
             title: form.title,
             description: form.description || '',
-            category: form.category || 'church-services',
+            category: form.category,
             date: start.toISOString(),
             end_time: end && !isNaN(end.getTime()) ? end.toISOString() : null,
             location: [form.location, form.address].filter(Boolean).join(', '),
             created_by: listingRole === 'editor' ? activeContributorId : realUser.id,
             image_url: form.coverPhoto || null,
+            website_url: webAddress(form.website),
             volunteer_openings: !!form.volunteeringEnabled,
             attendees_visible: ['public', 'authenticated', 'count_only'].includes(form.attendeesVisible)
               ? form.attendeesVisible : 'authenticated',
@@ -1482,11 +1528,16 @@
           };
           if (window.LETS && window.LETS.starterById(form.letsStarter)) row.lets_starter = form.letsStarter;
           Object.assign(row, window.EventExtras.rowFor(form));
+          const more = window.CCStudio.datesOf(form);
+          const series = more.length ? window.CCStudio.seriesFor(form, more.length + 1) : null;
+          if (series) Object.assign(row, { is_recurring: true, recurring_pattern: series });
           const { data, error } = await window.CC_SUPABASE.from('events').insert(row).select('*').single();
           if (error) throw error;
           const gallery = await syncListingGallery(window.CC_SUPABASE, 'event', data.id, form.gallery, realUser.id);
-          setEvents((prev) => [{ ...adaptEvent(data), gallery }, ...prev]);
-          toast(geo ? 'Event published — now live on the map!' : 'Event published! We couldn’t place that address on the map with confidence — edit it and set the pin.', 'green');
+          const rest = series ? await addDates(data, more, form.gallery, realUser.id) : [];
+          setEvents((prev) => [{ ...adaptEvent(data), gallery }, ...rest, ...prev]);
+          if (rest.length < more.length) toast('The first date is on the map, but not the others. Open the event to add them.', 'red');
+          else toast(geo ? (rest.length ? 'All ' + (rest.length + 1) + ' dates are on the map.' : 'Your event is on the map.') : 'Your event is published. We couldn’t place that address on the map with confidence, so edit it and set the pin.', 'green');
           if (form.launchBroadcast && role === 'contributor') sendBroadcast('event', data.id, form.launchBroadcast);
           finish(true, data);
         } catch (e) {
@@ -1515,7 +1566,7 @@
         setEvents((prev) => prev.map((e) => (e.id === id ? {
           ...e, title: form.title, category: form.category, description: form.description,
           date: form.date, time: form.time, endTime: form.endTime, location: form.location, address: form.address,
-          coverPhoto: form.coverPhoto || e.coverPhoto, socials: form.socials || {},
+          coverPhoto: form.coverPhoto || '', socials: form.socials || {}, website: form.website || '',
           volunteeringEnabled: !!form.volunteeringEnabled,
           placeId: form.placeId || '', purpose: window.EventExtras.cleanPurpose(form.purpose), bringItems: window.EventExtras.cleanBring(form.bring),
           attendeesVisible: ['public', 'authenticated', 'count_only'].includes(form.attendeesVisible)
@@ -1528,7 +1579,7 @@
       }
       (async () => {
         try {
-          const start = form.date ? new Date(form.date + 'T' + (form.time || '09:00')) : null;
+          const start = form.date && form.time ? new Date(form.date + 'T' + form.time) : null;
           if (!start || isNaN(start.getTime())) { toast('Please pick a date and start time.', 'red'); finish(false); return; }
           const end = form.endTime ? new Date(form.date + 'T' + form.endTime) : null;
           const existing = eventRows.find((e) => e.id === id);
@@ -1545,11 +1596,12 @@
           const row = {
             title: form.title,
             description: form.description || '',
-            category: form.category || 'church-services',
+            category: form.category,
             date: start.toISOString(),
             end_time: end && !isNaN(end.getTime()) ? end.toISOString() : null,
             location: newLocation,
             image_url: form.coverPhoto || null,
+            website_url: webAddress(form.website),
             volunteer_openings: !!form.volunteeringEnabled,
             attendees_visible: ['public', 'authenticated', 'count_only'].includes(form.attendeesVisible)
               ? form.attendeesVisible : 'authenticated',
@@ -1557,11 +1609,16 @@
           };
           if (picker ? pinChanged : locationChanged) { row.latitude = geo ? geo.lat : null; row.longitude = geo ? geo.lng : null; }
           Object.assign(row, window.EventExtras.rowFor(form, existing));
+          // more dates added to an event that is already up: it joins them as one series
+          const more = window.CCStudio.datesOf(form);
+          if (more.length) Object.assign(row, { is_recurring: true, recurring_pattern: window.CCStudio.seriesFor(form, more.length + 1, existing && existing.seriesId) });
           const { data, error } = await window.CC_SUPABASE.from('events').update(row).eq('id', id).select('*').single();
           if (error) throw error;
           const gallery = await syncListingGallery(window.CC_SUPABASE, 'event', id, form.gallery, realUser.id);
-          setEvents((prev) => prev.map((e) => (e.id === id ? { ...adaptEvent(data), status: e.status, gallery } : e)));
-          toast('Event updated.', 'green');
+          const rest = more.length ? await addDates(data, more, form.gallery, realUser.id) : [];
+          setEvents((prev) => rest.concat(prev.map((e) => (e.id === id ? { ...adaptEvent(data), status: e.status, gallery } : e))));
+          if (rest.length < more.length) toast('Your changes are saved, but the extra dates are not. Please add them again.', 'red');
+          else toast('Event updated.', 'green');
           finish(true);
         } catch (e) {
           console.warn('[updateEvent]', e);
@@ -1598,20 +1655,20 @@
     // needs a geocodable address — we refuse (with guidance) rather than
     // fabricate coordinates.
     const createPlace = useCallback((form, done) => {
-      const finish = (ok) => { if (done) done(ok); };
+      const finish = (ok, row) => { if (done) done(ok, row); };
       if (realUser && listingRole === 'viewer') { toast('You can view this listing, not change it.', 'gold'); finish(false); return; }
       if (!realUser || !window.CC_SUPABASE) {
         const pl = {
           id: uid('p'), name: form.name, category: form.category, description: form.description,
           address: form.address, organizerName: activeContributor.name, organizerId: activeContributorId,
           coverPhoto: form.coverPhoto || '',
-          gallery: form.gallery || [], openHours: form.openHours || '', website: form.website || activeContributor.website,
+          gallery: form.gallery || [], openHours: form.openHours || '', website: form.website || '', phone: form.phone || '', status: 'published',
           volunteeringEnabled: !!form.volunteeringEnabled, followerCount: 0,
           mapX: form.mapX || 52, mapY: form.mapY || 46, associatedEventIds: [], socials: form.socials || {},
         };
         setPlaces((prev) => [pl, ...prev]);
-        toast('Place added to the map!', 'green');
-        finish(true);
+        toast('Your place is on the map.', 'green');
+        finish(true, pl);
         return;
       }
       (async () => {
@@ -1627,6 +1684,9 @@
             category_id: categoryId,
             custom_category: categoryId ? null : (form.category || null),
             image_url: form.coverPhoto || null,
+            open_hours: form.openHours || null,
+            phone: (form.phone || '').trim() || null,
+            website: webAddress(form.website),
             latitude: geo.lat,
             longitude: geo.lng,
             created_by: listingRole === 'editor' ? activeContributorId : realUser.id,
@@ -1638,8 +1698,8 @@
           const gallery = await syncListingGallery(window.CC_SUPABASE, 'place', data.id, form.gallery, realUser.id);
           // The insert returns a raw row (no category embed); resolve the slug locally.
           setPlaces((prev) => [{ ...adaptPlace(data), category: form.category || '', gallery }, ...prev]);
-          toast('Place published — now live on the map!', 'green');
-          finish(true);
+          toast('Your place is on the map.', 'green');
+          finish(true, data);
         } catch (e) {
           console.warn('[createPlace]', e);
           toast('Could not publish the place — please try again.', 'red');
@@ -1657,8 +1717,8 @@
       if (!realUser || !window.CC_SUPABASE) {
         setPlaces((prev) => prev.map((p) => (p.id === id ? {
           ...p, name: form.name, category: form.category, description: form.description,
-          address: form.address, coverPhoto: form.coverPhoto || p.coverPhoto,
-          openHours: form.openHours || '', socials: form.socials || {},
+          address: form.address, coverPhoto: form.coverPhoto || '',
+          openHours: form.openHours || '', phone: form.phone || '', website: form.website || '', socials: form.socials || {},
           volunteeringEnabled: !!form.volunteeringEnabled,
           gallery: Array.isArray(form.gallery) ? form.gallery : (p.gallery || []),
         } : p)));
@@ -1687,6 +1747,8 @@
             custom_category: categoryId ? null : (form.category || null),
             image_url: form.coverPhoto || null,
             open_hours: form.openHours || null,
+            phone: (form.phone || '').trim() || null,
+            website: webAddress(form.website),
             volunteer_openings: !!form.volunteeringEnabled,
             ...window.DATA.socialsToRow(form.socials || {}, 'place'),
           };
@@ -3772,6 +3834,7 @@
 
   window.AppProvider = AppProvider;
   window.useApp = useApp;
+  window.AppContext = AppCtx;      // the page editor draws a listing as it will be, over the same app (studio.jsx)
   window.useBackGuard = useBackGuard;
   window.authedFetch = authedFetch;
   window.uploadImage = uploadImage;
