@@ -363,7 +363,7 @@
       known ? h('p', { 'data-lp': 'counts' }, Str.counts(known.connected, known.considering)) : null,
       nudgeable ? h(window.ConsiderNote, { shared: sharesConsidering, onOpenSettings: () => go('settings') }) : null,
       nudgeable ? h(window.FriendsConsidering, { sb: window.CC_SUPABASE, eventId: id, eventTitle: ev.title, me: realUser.id, myName: realUser.nameIsFallback ? '' : (user && user.name) || '', authedFetch: window.authedFetch, toast }) : null,
-      window.PeopleAttending ? h(window.PeopleAttending, { sb: window.CC_SUPABASE, eventId: id, go, startConversationWith }) : null);
+      window.PeopleAttending ? h(window.PeopleAttending, { sb: window.CC_SUPABASE, eventId: id, go, startConversationWith, empty: Str.peopleNone }) : null);
 
     return h(Shell, {
       type: 'event', id, item: ev, actions, photos, onBack, onClose,

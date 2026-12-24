@@ -15,7 +15,6 @@
 
   const COPY = {
     title: 'People attending',
-    emptyHint: 'Citizens who opt in to People attending appear here.',
     seeMore: 'See more',
     showFewer: 'Show fewer',
     loadingMore: 'Loading…',
@@ -55,7 +54,8 @@
     }
   }
 
-  function PeopleAttending({ sb, eventId, go, startConversationWith }) {
+  /** `empty`: what to say when nobody can be listed, for a place where nothing at all would read as broken. */
+  function PeopleAttending({ sb, eventId, go, startConversationWith, empty }) {
     const Avatar = window.UI && window.UI.Avatar;
     const [people, setPeople] = useState([]);
     const [ready, setReady] = useState(false);
@@ -99,7 +99,8 @@
       setExpanded(false);
     };
 
-    if (!ready || !people.length) return null;
+    if (!ready) return null;
+    if (!people.length) return empty ? h('p', { 'data-people-none': '', className: 'text-sm text-muted-foreground' }, empty) : null;
 
     return h('div', { className: 'people-attending', 'data-people-attending': eventId },
       h('p', { className: 'text-sm font-bold text-foreground mb-2' }, COPY.title),

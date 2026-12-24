@@ -45,6 +45,9 @@ test.describe("Event pages show the place, purpose and what to bring", () => {
     await page.screenshot({ path: "test-results/b-event-page.png", fullPage: true });
     // Nobody but the organiser can count who is connected, so a visitor sees no number (never "0 connected").
     await expect(screen.locator("[data-lp='counts']")).toHaveCount(0);
+    await screen.getByRole("tab", { name: "Who’s going" }).click();
+    await expect(screen.getByText("People who connect and choose to be seen show here.")).toBeVisible();
+    await screen.getByRole("tab", { name: "Details" }).click();
     await page.setViewportSize({ width: 390, height: 844 });
     await page.screenshot({ path: "test-results/b-phone-event-page.png", fullPage: true });
     // The page runs under the phone's nav to the foot of the screen; its end keeps clear of the nav.

@@ -272,6 +272,7 @@
         messageInApp: 'Message in the app',
         purposeLabel: 'Purpose',
         bringTitle: 'What to bring',
+        peopleNone: 'People who connect and choose to be seen show here.',
         addToCalendar: 'Add to calendar',
       },
       // C41: a listing that welcomes working with other contributors. Absent when the flag is off.

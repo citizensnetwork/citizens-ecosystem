@@ -5084,8 +5084,8 @@ button[data-mv2='app-end-go']:disabled {
   /* One veil from the nav down (founder, 2026-12-22): one band that fades in a little above the nav and runs, as one
      layer, to the screen's edge. At rest it reaches past the gold arrow to the foot; off the map (the shell's nav) it
      reaches the foot too. With the Where to… row up, the nav rides just above the panel: its band reaches down over that
-     gap, so the nav's glass runs straight into the panel's. With the panel open the nav sits on the panel's own veil, so
-     its band steps aside rather than doubling it. */
+     gap, so the nav's glass runs straight into the panel's. With the panel open the nav keeps
+     the low band it has off the map (founder, 2026-12-24): without one its words lay on whichever card was under them. */
   [data-mv2='explore-dock']::before {
     top: calc(var(--space-6) * -1);
   }
@@ -5104,9 +5104,6 @@ button[data-mv2='app-end-go']:disabled {
     bottom: calc((var(--space-1) + var(--nudge-room)) * -1);
     -webkit-mask-image: linear-gradient(to top, black calc(var(--fade-bar-mask) + var(--space-2)), transparent 100%);
     mask-image: linear-gradient(to top, black calc(var(--fade-bar-mask) + var(--space-2)), transparent 100%);
-  }
-  [data-mv2='home']:has([data-mv2='explore'][data-open]) [data-mv2='explore-dock']::before {
-    display: none;
   }
   /* Gold nudge: at rest it sits under the nav; with the Where-to tiles up it moves to the foot, under the tiles, and
      tugs every now and then. It is the panel's only arrow (the handle bar and the arrow above the title are gone). */
