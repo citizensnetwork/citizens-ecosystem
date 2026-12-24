@@ -185,15 +185,15 @@
   --glass-blur: 16px;
   --nav-dim: rgba(10, 9, 8, 0.18);          /* the map fades back a little while the nav is open */
   --accent-soft: rgba(242, 189, 34, 0.26);  /* a soft gold highlight behind a chosen thing */
-  --nav-ico: var(--accent);                 /* the nav's icons: the logo's gold in both looks, */
-  --nav-ico-on: var(--text-1);              /* ...and the screen you are on: near-black, or near-white in the dark look */
+  --nav-ico: var(--accent);                 /* the nav's icons: the logo's gold in both looks */
   --nav-ico-w: 56px;
   --nav-ico-h: 30px;
-  --nav-splash: color-mix(in srgb, var(--accent) 42%, transparent); /* the soft gold behind the screen you are on, */
+  --nav-splash: var(--surface-1);           /* the soft white behind the screen you are on, */
+  --nav-splash-shade: 0 0 16px 2px color-mix(in srgb, var(--text-1) 16%, transparent); /* ...a faint shadow, because white on cream hardly shows, */
   --nav-splash-w: 88px;                     /* ...its size, */
   --nav-splash-most: 23vw;                  /* ...narrower on a small phone, so it never reaches the next word, */
   --nav-splash-h: 52px;
-  --nav-splash-blur: 7px;                   /* ...and how softly it ends */
+  --nav-splash-blur: 4px;                   /* ...and how softly it ends */
   --select-w: 3px;                          /* the gold ring of the nav button and a selected Explore card */
   --nav-btn: 56px;                          /* the folded nav: one round button */
   --nav-zone: calc(var(--nav-btn) + var(--space-3) * 2 + var(--safe-bottom));
@@ -420,7 +420,9 @@
   --explore-bg: rgba(26, 23, 20, 0.96);
   --nav-dim: rgba(0, 0, 0, 0.32);
   --accent-soft: rgba(242, 189, 34, 0.3);
-  --nav-splash: color-mix(in srgb, var(--accent) 34%, transparent);
+  --nav-splash: color-mix(in srgb, var(--text-1) 18%, transparent);
+  --nav-splash-shade: none;
+  --nav-splash-blur: 7px;
   --xp-sheet: transparent;
   --xp-tile: rgba(60, 63, 68, 0.6);
   --xp-tile-line: rgba(247, 246, 241, 0.14);
@@ -5257,18 +5259,15 @@ button[data-mv2='app-end-go']:disabled {
   color: var(--text-1);
   cursor: pointer;
 }
-/* The nav's gold is the logo's gold (founder, 2026-12-24): every icon in both looks. The screen you are on has a soft gold splash
-   behind its icon and word, and its icon alone follows the look: near-black on cream, near-white on charcoal. Gold on cream is
-   1.6 to 1, so the word under each icon, always --text-1, is what says where a button goes. */
+/* The nav's gold is the logo's gold (founder, 2026-12-24): every icon in both looks. The screen you are on has a soft white splash
+   behind its icon and word; on cream a faint shadow shows its edge. Gold on cream is 1.6 to 1, so the word under each icon, always
+   --text-1, is what says where a button goes. */
 [data-mv2='explore-nav'] .inline-icon {
   display: grid;
   place-items: center;
   width: var(--nav-ico-w);
   height: var(--nav-ico-h);
   color: var(--nav-ico);
-}
-[data-mv2='explore-nav'][aria-current='page'] .inline-icon {
-  color: var(--nav-ico-on);
 }
 [data-mv2='explore-nav'][aria-current='page']::before {
   content: '';
@@ -5280,6 +5279,7 @@ button[data-mv2='app-end-go']:disabled {
   height: var(--nav-splash-h);
   border-radius: var(--radius-inner);
   background: var(--nav-splash);
+  box-shadow: var(--nav-splash-shade);
   filter: blur(var(--nav-splash-blur));
   transform: translate(-50%, -50%);
   pointer-events: none;
