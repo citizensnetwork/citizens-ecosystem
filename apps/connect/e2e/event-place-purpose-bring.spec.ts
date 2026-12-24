@@ -127,7 +127,7 @@ test.describe("Owner form", () => {
       await bring.getByRole("textbox").press("Enter");
     }
     await bring.getByRole("button", { name: "Done" }).click();
-    await studio.getByRole("button", { name: "Full page" }).click();
+    await studio.getByRole("button", { name: "Full page", exact: true }).click();
     await expect(studio.locator("[data-mv2='studio-stage'] [data-lp='bring'] li")).toHaveText(["A Bible", "Water to share"]);
     await page.screenshot({ path: "test-results/b-owner-studio.png" });
     await studio.getByRole("button", { name: "Put it on the map" }).click();

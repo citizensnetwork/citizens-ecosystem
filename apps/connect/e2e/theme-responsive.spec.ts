@@ -23,9 +23,9 @@ const hero = (page: Page) => page.locator("[data-portal] [data-mv2='cp-hero']");
 const picture = async (page: Page, name: string, fullPage = false) => test.info().attach(name, { body: await page.screenshot({ fullPage }), contentType: "image/png" });
 
 /** Nothing on this screen ignores the look. The switch's knob and a logo's white plate are meant (theme-scan.ts). */
-async function follows(page: Page, where: string) {
+async function follows(page: Page, where: string, within?: string) {
   await page.waitForTimeout(300); // the screen's own fade-in is over, so half-drawn words are not judged
-  await expect.poll(() => scanTheme(page), { message: where, timeout: 6_000 }).toEqual([]);
+  await expect.poll(() => scanTheme(page, within), { message: where, timeout: 6_000 }).toEqual([]);
 }
 
 for (const look of ["dark", "light"] as const) {
@@ -80,7 +80,8 @@ for (const look of ["dark", "light"] as const) {
       await page.locator("[data-mv2='cp-follow']").first().click();
       const studio = page.locator("[data-studio='contributor']");
       await expect(studio.locator("[data-mv2='studio-stage'] [data-mv2='cp']")).toBeVisible();
-      await follows(page, "page editor, wide");
+      // the editor covers the whole window; the sidebar under it (with the logo's own gold wordmark) is not on show
+      await follows(page, "page editor, wide", "[data-mv2='studio']");
       await picture(page, `studio-${look}-wide`);
     });
 
@@ -110,9 +111,9 @@ for (const look of ["dark", "light"] as const) {
         const pull = page.getByRole("dialog").last();
         await expect(pull).toBeVisible();
         // its title and what it is about are in view, with the whole card on the screen (founder, 2026-12-24)
-        const bar = (await pull.locator("[data-mv2='portal-pull-bar'] p").boundingBox())!;
-        expect(bar.y).toBeGreaterThan(0);
-        expect(bar.y + bar.height).toBeLessThan(844 * 0.6);
+        // (once it has finished sliding up)
+        const foot = async () => { const bar = (await pull.locator("[data-mv2='portal-pull-bar'] p").boundingBox())!; return bar.y > 0 ? bar.y + bar.height : 844; };
+        await expect.poll(foot).toBeLessThan(844 * 0.6);
         await expect(pull.getByRole("button", { name: "See it" })).toHaveCount(0);
         await follows(page, name);
         await picture(page, `story-${look}-${name.replace(/\W+/g, "-")}`);

@@ -6171,7 +6171,6 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   font-size: var(--fs-1);
   line-height: var(--lh-1);
   font-weight: var(--fw-regular);
-  opacity: 0.75;
 }
 [data-mv2='report-compact'] [data-mv2='action'] svg {
   width: var(--space-3);

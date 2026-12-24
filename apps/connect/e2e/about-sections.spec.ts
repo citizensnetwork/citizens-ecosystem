@@ -89,6 +89,8 @@ test.describe("The owner's editor", () => {
     await signInToFakeProject(page, { user: OWNER, profile: { role: "contributor", contributor_status: "approved" } });
     const writes = await install(page, []);
     await page.goto("/dashboard/about");
+    // the card shows the sections as visitors read them; its one button opens the editor
+    await page.getByRole("dialog").getByRole("button", { name: "Edit", exact: true }).click({ timeout: 20_000 });
     const card = page.locator("[data-card='about-sections']");
     await expect(card).toBeVisible({ timeout: 20_000 });
     const scope = card.getByLabel("Which page are these sections for?");
