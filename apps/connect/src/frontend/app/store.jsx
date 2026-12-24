@@ -361,7 +361,8 @@
       // still organizerId; window.CCCohosts.isHostOf asks "organiser or accepted co-host".
       coHostIds: Array.isArray(r.co_host_ids) ? r.co_host_ids.filter((x) => typeof x === 'string') : [],
       isLive: !!(validDt && validEnd && validDt <= now && now <= validEnd),
-      isBusy: false, connectCount: 0, considerCount: 0,
+      // Not known until the organiser's own read fills them (DATA.eventCounts); null is "not counted", never 0.
+      isBusy: false, connectCount: null, considerCount: null,
       // Unread Moment narrowed to this Event (mig 220); default false until refreshLive.
       hasMoment: false,
       volunteeringEnabled: !!r.volunteer_openings,
@@ -2929,9 +2930,9 @@
           const byId = new Map(((json && json.events) || []).map((e) => [e.id, e]));
           if (!active || !byId.size) return;
           setEvents((prev) => prev.map((e) => (byId.has(e.id)
-            ? { ...e, connectCount: byId.get(e.id).attendee_count || 0, considerCount: byId.get(e.id).consider_count || 0, viewCount: byId.get(e.id).view_count || 0 }
+            ? { ...e, connectCount: byId.get(e.id).attendee_count, considerCount: byId.get(e.id).consider_count, viewCount: byId.get(e.id).view_count }
             : e)));
-        } catch (e) { /* counts stay at honest 0 */ }
+        } catch (e) { /* counts stay unknown (null), so nothing shows a number nobody counted */ }
       })();
       // City reach: province snapshots of everyone connected to my events
       // (rsvps.location_snapshot, populated by safe_rsvp since migration 132).

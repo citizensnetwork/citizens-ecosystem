@@ -66,6 +66,7 @@ async function setUp(page: Page, baseURL: string, o: { gallery?: number } = {}) 
   const seed = smallSeed(FIXED_NOW) as Seed;
   seed.contributors[0].cover_photo_urls = [{ url: `${baseURL}/fixture-img/200.svg`, caption: "" }];
   seed.places[0].image_url = `${baseURL}/fixture-img/201.svg`;
+  Object.assign(seed.events[0], { bring_items: ["A Bible", "Water to share", "A folding chair", "A hat"] });
   await installNews(page, [...postsFor(seed.contributors[0].id, 6), ...postsFor(seed.contributors[2].id, 2)]);
   await mockMapNetwork(page, seed);
   await mockContributorDetail(page, seed, { gallery: o.gallery ?? 6 });
@@ -303,6 +304,10 @@ test.describe("pictures for the report", () => {
       const seed = await setUp(page, baseURL!);
       for (const [kind, l] of [["place", seed.places[0]], ["event", seed.events[0]], ["contributor", seed.contributors[0]]] as const) {
         await openPull(page, l);
+        if (kind === "event") {
+          await expect(sheet(page).locator("[data-fact='bring']")).toContainText("A Bible, Water to share, A folding chair and 1 more");
+          await expect(sheet(page).locator("[data-fact='who']")).toHaveCount(0);   // a visitor cannot count who is connected
+        }
         await keep(`${kind}-rest`);
         await page.locator("[data-mv2='pinpeek-bar'] [data-mv2='handle']").click();
         await stillTop(page);

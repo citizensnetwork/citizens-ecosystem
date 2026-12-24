@@ -6,7 +6,7 @@
  * overlap group, and that the glyph colour always reads on its fill.
  */
 import { describe, it, expect, beforeAll } from "vitest";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { loadFrontend } from "./support/loadFrontend";
 
@@ -15,6 +15,12 @@ type Label = Item & { w: number; h: number };
 type Pins = {
   photoShown: (zoom: number, photoZoom: number, selected: boolean) => boolean;
   isPhoto: (m: { kind?: string; profilePhoto?: string; coverPhoto?: string } | null) => boolean;
+  eventIcon: (m: { type?: string; category?: string; profilePhoto?: string; coverPhoto?: string } | null) => string | null;
+  EVENT_ICONS: string[];
+  PEEK_MS: number;
+  peekers: (o: { markers: Map<string, unknown>; selectedId?: string | null; litId?: string | null }) => { id: string }[];
+  duePeeks: (list: { id: string }[], times: Map<string, number>, now: number, random: () => number) => { id: string }[];
+  ensureLogo: (wrap: HTMLElement, chosen?: boolean) => void;
   glyphColor: (hex: string) => string;
   ariaLabelFor: (m: { title?: string; isLive?: boolean }, category: string, strings: { listing: string; live: string }) => string;
   comparePriority: (a: Item, b: Item) => number;
@@ -48,6 +54,122 @@ describe("a photo fills the disc, a logo stays whole (founder, 2026-12-23)", () 
     expect(css).toMatch(/\[data-mv2='logo-wrap'\]\[data-photo\] \[data-mv2='logo'\] \{[^}]*padding: 0;[^}]*object-fit: cover;/);
     // a photo fills the whole disc, its coloured ring included (founder, 2026-12-23)
     expect(css).toMatch(/\[data-mv2='logo-wrap'\]\[data-photo\] \{\s*inset: 0;\s*\}/);
+  });
+});
+
+describe("an event pin's drawn icon (founder, 2026-12-23: EmojiTwo, only a shadow beneath)", () => {
+  const dir = join(process.cwd(), "src/frontend/assets/event-icons");
+  const css = readFileSync(join(process.cwd(), "src/frontend/assets/map-v2.css"), "utf8");
+  const event = { type: "event", category: "kids" };
+
+  it("every event category has an icon, and there is no icon without a category", () => {
+    const data = readFileSync(join(process.cwd(), "src/frontend/app/data.jsx"), "utf8");
+    const block = data.slice(data.indexOf("const EVENT_CATEGORIES = ["), data.indexOf("];", data.indexOf("const EVENT_CATEGORIES = [")));
+    const slugs = [...block.matchAll(/\{ id: '([a-z-]+)'/g)].map((m) => m[1]);
+    expect(slugs).toHaveLength(17);
+    expect([...P.EVENT_ICONS].sort()).toEqual([...slugs].sort());
+    const files = readdirSync(dir).filter((f) => f.endsWith(".svg")).sort();
+    expect(files).toEqual(slugs.map((s) => `${s}.svg`).sort());
+  });
+
+  it("an icon file holds shapes and flat colours only: no script, link, style, handler or outside file", () => {
+    for (const f of readdirSync(dir).filter((n) => n.endsWith(".svg"))) {
+      const svg = readFileSync(join(dir, f), "utf8");
+      expect(svg, f).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 64 64">/);
+      expect(svg.replace('xmlns="http://www.w3.org/2000/svg"', ""), f).not.toMatch(/<script|<style|<image|<use|<foreignObject|href|url\(|https?:|\son[a-z]+=/i);
+    }
+  });
+
+  it("only an event with a known category gets one; places, ideas and an unknown category keep their pins", () => {
+    expect(P.eventIcon(event)).toMatch(/^\/assets\/event-icons\/kids\.svg\?v=/);
+    expect(P.eventIcon({ type: "place", category: "outreach-missions" })).toBeNull();
+    expect(P.eventIcon({ type: "event", category: "../secrets" })).toBeNull();
+    expect(P.eventIcon({ type: "event" })).toBeNull();
+    expect(P.eventIcon(null)).toBeNull();
+  });
+
+  it("an event with a photo has the icon too: the photo waits for the pin to be chosen", () => {
+    expect(P.eventIcon({ ...event, coverPhoto: "https://img.test/braai.jpg" })).not.toBeNull();
+    // the photo turns in only on a chosen pin whose photo has loaded; a broken one keeps the icon
+    const chosen = "\\.mv2-pin--icon\\.is-selected\\.is-loaded:not\\(\\.is-broken\\):not\\(\\.is-noicon\\)";
+    expect(css).toMatch(new RegExp(`${chosen} \\[data-mv2='disc'\\] \\{[^}]*visibility: visible;[^}]*animation: mv2-turn-in [^;]+ 1 both;`));
+    expect(css).toMatch(/\.mv2-pin--icon:not\(\.is-noicon\) :is\(\[data-mv2='disc'\], \[data-mv2='tail'\], \[data-mv2='badge'\]\) \{\s*visibility: hidden;/);
+  });
+
+  it("a pin in view fetches its photo at the photo zoom only when it has no icon; a chosen pin always does", () => {
+    const wrap = (icon: boolean) => {
+      const el = document.createElement("div");
+      el.innerHTML = `<div class="mv2-pin${icon ? " mv2-pin--icon" : ""}"><img data-mv2="logo" data-src="https://img.test/a.jpg"></div>`;
+      return el;
+    };
+    const src = (el: HTMLElement) => el.querySelector("img")!.getAttribute("src");
+    const [plain, seen, chosen] = [wrap(false), wrap(true), wrap(true)];
+    P.ensureLogo(plain);
+    P.ensureLogo(seen);
+    P.ensureLogo(chosen, true);
+    expect([src(plain), src(seen), src(chosen)]).toEqual(["https://img.test/a.jpg", null, "https://img.test/a.jpg"]);
+  });
+
+  it("the icon moves once when its pin is chosen, never in a loop, and not at all under reduced motion", () => {
+    const rules = [...css.matchAll(/^\s*(?:animation: )?mv2-(?:icon-hop|icon-shade|turn-out) ([^;,]+)[;,]$|^\s*animation: mv2-turn-in ([^;]+);$/gm)].map((m) => m[1] || m[2]);
+    expect(rules).toHaveLength(5);
+    for (const r of rules) {
+      expect(r).toMatch(/^var\(--dur-(hop|base)\) .* 1( forwards| both)?$/);
+      expect(r).not.toMatch(/infinite|\d(ms|s)\b/); // tokens only, so reduced motion takes them all to 0
+    }
+    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*:root \{[^}]*--dur-hop: 0ms;/);
+  });
+
+  it("the events in the focus circle peek past their neighbours; nobody else does", () => {
+    const mk = (id: string, o: { type?: string; dot?: boolean; dim?: boolean; hidden?: boolean; noicon?: boolean } = {}) => {
+      const el = document.createElement("div");
+      if (o.hidden) el.style.display = "none";
+      el.innerHTML = `<div class="mv2-pin mv2-pin--icon${o.noicon ? " is-noicon" : ""}"${o.dim ? " data-dim" : ""}></div>`;
+      return [id, { _ccId: id, _ccType: o.type ?? "event", _ccDot: !!o.dot, getElement: () => el }] as const;
+    };
+    const markers = new Map<string, unknown>([
+      mk("a"), mk("b"), mk("place", { type: "place" }), mk("dot", { dot: true }),
+      mk("faded", { dim: true }), mk("gated", { hidden: true }), mk("disc", { noicon: true }),
+    ]);
+    const ids = (o = {}) => P.peekers({ markers, ...o }).map((p) => p.id);
+    expect(ids()).toEqual(["a", "b"]);
+    expect(ids({ selectedId: "place" })).toEqual([]);
+    expect(ids({ litId: "a" })).toEqual([]);
+    expect(css).toMatch(new RegExp(`--dur-peek: ${P.PEEK_MS}ms;`));
+    expect(css).toMatch(/\.maplibregl-marker\[data-peek\] \[data-mv2='icon'\] \{\s*animation: mv2-icon-peek var\(--dur-peek\) var\(--ease-enter\) 1;/);
+    expect(css).toMatch(/\.maplibregl-marker\[data-peek\] \{\s*z-index: var\(--z-pin-peek\);/);
+  });
+
+  it("each event peeks first at a random moment 0 to 3 s in, then every 5 s, in its own time (founder, 2026-12-23)", () => {
+    const [a, b] = [{ id: "a" }, { id: "b" }];
+    const times = new Map<string, number>();
+    const picks = [0, 1];
+    const due = (list: { id: string }[], now: number) => P.duePeeks(list, times, now, () => picks.shift() ?? 0.5).map((p) => p.id);
+    expect(due([a, b], 0)).toEqual([]);
+    expect([times.get("a"), times.get("b")]).toEqual([0, 3000]); // the two ends of the random range
+    expect(due([a, b], 250)).toEqual(["a"]);
+    expect(due([a, b], 2999)).toEqual([]);
+    expect(due([a, b], 3100)).toEqual(["b"]);
+    expect(due([a, b], 4999)).toEqual([]);
+    expect(due([a, b], 5100)).toEqual(["a"]); // 5 s after its first
+    expect(due([a, b], 8000)).toEqual(["b"]); // a late tick never drifts the 5 s
+    // out of the circle and back: a new first peek
+    expect(due([b], 9000)).toEqual([]);
+    expect(times.has("a")).toBe(false);
+    expect(due([a, b], 9100)).toEqual([]);
+    expect(times.get("a")).toBe(10600);
+    // long overdue (the map was moving, the page was hidden): new first peeks, not everyone at once
+    expect(due([a, b], 60000)).toEqual([]);
+    expect([times.get("a"), times.get("b")]).toEqual([61500, 61500]);
+  });
+
+  it("the map credits the icons, and the credits page names the makers and the licence", () => {
+    const map = readFileSync(join(process.cwd(), "src/frontend/app/map.jsx"), "utf8");
+    expect(map).toContain("'/legal/credits.html'");
+    expect(map).toContain("customAttribution: MAP_CREDITS");
+    const page = readFileSync(join(process.cwd(), "src/frontend/legal/credits.html"), "utf8");
+    for (const href of ["https://www.ranks.com/", "https://github.com/EmojiTwo/emojitwo", "https://creativecommons.org/licenses/by/4.0/"]) expect(page).toContain(`href="${href}"`);
+    expect(page).not.toMatch(/<script|<style|\sstyle=|\son[a-z]+=/i);
   });
 });
 

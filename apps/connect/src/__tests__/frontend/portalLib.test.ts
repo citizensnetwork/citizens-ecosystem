@@ -123,6 +123,7 @@ describe("pictures and numbers", () => {
     const v = (m: string) => rows.find((r) => r.metric === m)?.value;
     expect([v("rsvps"), v("considering"), v("comments"), v("open")]).toEqual([4, 3, 0, null]);
     expect(rows[rows.length - 1].value).toBeNull();
+    expect(P.rowsFor("event", { daily: {}, taps: null, events: [{ considerCount: 3 }, { considerCount: null }] }).find((r) => r.metric === "considering")?.value).toBeNull();
     expect(P.rowsFor("place", { daily: {}, taps: [], events: [] }).find((r) => r.metric === "follows")?.value).toBeNull();
     expect(P.socialRows(null)).toBeNull();
     expect(P.socialRows([{ kind: "social", platform: "x", taps: 2 }, { kind: "social", platform: "y", taps: 5 }, { kind: "open", platform: "", taps: 9 }])).toMatchObject([{ platform: "y", value: 5 }, { platform: "x", value: 2 }]);

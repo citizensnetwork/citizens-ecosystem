@@ -196,7 +196,8 @@
     noFixedLocation: !!c.noFixedLocation, openToCollaborate: !!c.openToCollaborate, socials: c.socials || {}, gallery: c.gallery || [], category: c.category || '',
   });
   const when = (e) => (window.MapV2Time && e.startsAt ? window.MapV2Time.dateLine(e.startsAt) : '');
-  const num = (n) => Number(n || 0).toLocaleString('en-ZA').replace(/\u00a0/g, ' ');
+  // null is a number that has not arrived: never drawn as 0
+  const num = (n) => (n == null ? '\u2026' : Number(n)).toLocaleString('en-ZA').replace(/\u00a0/g, ' ');
 
   // ── events and places ─────────────────────────────────────────────
 
@@ -205,17 +206,19 @@
     return state === 'upcoming' ? null : h('span', { 'data-mv2': 'portal-tag', 'data-state': state }, S().event.state[state]);
   }
   function EventTile({ ev, onOpen, counted }) {
+    const known = window.DATA.eventCounts(ev);
     return h('button', { type: 'button', 'data-mv2': 'cp-tile', 'data-kind': 'event', 'data-manage-card': ev.id, 'data-status': ev.status || 'published', onClick: () => onOpen(ev) },
       h('span', { 'data-mv2': 'cp-tile-media' }, h(window.UI.SmartImage, { src: ev.coverPhoto, cat: window.DATA.getEventCategory(ev.category), alt: '', className: 'w-full h-full' })),
       h('span', { 'data-mv2': 'cp-tile-body' }, h('b', null, ev.title), h('small', null, when(ev)),
-        counted ? h('small', null, num(ev.connectCount) + ' ' + S().event.connected.toLocaleLowerCase('en')) : null, h(StateTag, { ev })));
+        counted && known ? h('small', null, num(known.connected) + ' ' + S().event.connected.toLocaleLowerCase('en')) : null, h(StateTag, { ev })));
   }
   function EventRow({ ev, onOpen, counted }) {
+    const known = window.DATA.eventCounts(ev);
     const picture = h('span', { 'data-mv2': 'portal-pic' }, h(window.UI.SmartImage, { src: ev.coverPhoto, cat: window.DATA.getEventCategory(ev.category), alt: '', className: 'w-full h-full' }));
     const state = P.eventState(ev, Date.now());
     return h(Row, {
       media: picture, title: ev.title, tag: state === 'upcoming' ? '' : S().event.state[state], onClick: () => onOpen(ev),
-      sub: [when(ev), counted ? num(ev.connectCount) + ' ' + S().event.connected.toLocaleLowerCase('en') : ''].filter(Boolean).join(', '),
+      sub: [when(ev), counted && known ? num(known.connected) + ' ' + S().event.connected.toLocaleLowerCase('en') : ''].filter(Boolean).join(', '),
       hook: { 'data-manage-card': ev.id, 'data-status': ev.status || 'published' },
     });
   }
@@ -223,7 +226,7 @@
     const off = place.status === 'cancelled';
     return h(Row, {
       media: h(window.UI.Avatar, { src: place.coverPhoto, name: place.name, size: 44, rounded: 'xl' }), title: place.name, tag: off ? S().place.off : '',
-      sub: S().page.followers(place.followerCount || 0), onClick: () => onOpen(place),
+      sub: place.address || '', onClick: () => onOpen(place),
       hook: { 'data-manage-card': place.id, 'data-status': place.status || 'published' },
     });
   }
@@ -283,6 +286,7 @@
   function EventPull({ ev, ctx }) {
     const { app, slug, contributorId, canEdit, isOwner, announce } = ctx;
     const E = S().event;
+    const known = window.DATA.eventCounts(ev);
     const state = P.eventState(ev, Date.now());
     const cancelled = state === 'cancelled';
     const numbers = useNumbers(slug, contributorId, 365, useMemo(() => ({ type: 'event', id: ev.id }), [ev.id]));
@@ -313,9 +317,9 @@
       isOwner && !cancelled && hosts ? h(Plate, null, h(window.CohostPanel, { sb: window.CC_SUPABASE, event: ev, contributors: app.contributors, selfId: app.user.id, toast: app.toast })) : null,
       h('section', { 'data-mv2': 'portal-card', 'aria-label': state === 'past' ? E.numbersPast : E.numbers },
         h('h3', { 'data-mv2': 'cp-h' }, state === 'past' ? E.numbersPast : E.numbers),
-        isOwner ? h('div', { 'data-mv2': 'portal-figs' },
-          h('div', null, h('b', null, num(ev.connectCount)), h('small', null, E.connected)),
-          h('div', null, h('b', null, num(ev.considerCount)), h('small', null, E.considering))) : null,
+        isOwner && known ? h('div', { 'data-mv2': 'portal-figs' },
+          h('div', null, h('b', null, num(known.connected)), h('small', null, E.connected)),
+          h('div', null, h('b', null, num(known.considering)), h('small', null, E.considering))) : null,
         h(NumberRows, { rows, label: (r) => S().numbers.metric[r.metric] }), h('small', null, E.lastYear)),
       canEdit && !cancelled ? h('div', { 'data-mv2': 'portal-group' },
         h('label', { 'data-mv2': 'portal-field' }, h('span', null, E.update),
@@ -343,7 +347,6 @@
         h(Button, { icon: 'Eye', label: T.view, onClick: () => app.go('place', { id: place.id }) })),
       h('section', { 'data-mv2': 'portal-card', 'aria-label': S().event.numbers },
         h('h3', { 'data-mv2': 'cp-h' }, S().event.numbers),
-        h('div', { 'data-mv2': 'portal-figs' }, h('div', null, h('b', null, num(place.followerCount)), h('small', null, S().page.followers(place.followerCount || 0).replace(/^\S+ /, '')))),
         h(NumberRows, { rows: P.rowsFor('place', { daily: numbers.daily, taps: numbers.taps, events: [] }), label: (r) => S().numbers.metric[r.metric] }),
         h('small', null, S().event.lastYear)),
       !canEdit ? null : off
@@ -367,7 +370,8 @@
       isOwner ? ['Sparkles', T.moment, () => ctx.compose('moment')] : null, ['PenSquare', T.post, () => ctx.compose('post')],
     ].filter(Boolean);
     const week = numbersWeek.daily;
-    const total = (kind, metric) => (week[kind] && week[kind].totals ? Number(week[kind].totals[metric]) || 0 : 0);
+    // null while a read is on its way or failed, so a week nobody counted never reads as a quiet one
+    const total = (metric, ...kinds) => (kinds.every((k) => week[k] && week[k].totals) ? kinds.reduce((n, k) => n + (Number(week[k].totals[metric]) || 0), 0) : null);
     const activity = ((app.contributorDash && app.contributorDash.recentActivity) || []).slice(0, 5).map(window.PortalTools.activityRow);
     return [
       h(Splash, { key: 'pop', src: picture, cat }, h(window.PopUps.Switch, { mine: pops, canRun: canEdit, toast: app.toast, onOpen: () => open('popup'), onSeen: ctx.showOnMap })),
@@ -377,8 +381,8 @@
       canEdit ? h(Section, { key: 'start', id: 'start', title: T.start }, h('div', { 'data-mv2': 'portal-tiles' }, starts.map(([icon, label, onClick]) => h('button', { key: label, type: 'button', 'data-mv2': 'portal-tile', onClick }, Glyph({ name: icon, size: 22 }), label)))) : null,
       h(Section, { key: 'cal', id: 'calendar', title: T.calendar }, h(Calendar, { events, onOpen: ctx.openEvent, onAdd: canEdit ? (day) => app.openCreate('event', null, { date: day }) : null })),
       h(Section, { key: 'week', id: 'week', title: T.week, link: h(LinkButton, { label: T.allNumbers, onClick: () => ctx.section('numbers') }) },
-        h('div', { 'data-mv2': 'portal-card' }, h('div', { 'data-mv2': 'portal-figs' },
-          [[total('event', 'rsvps'), S().numbers.metric.rsvps], [total('contributor', 'follows') + total('place', 'follows'), S().numbers.metric.follows], [total('event', 'shares') + total('place', 'shares') + total('contributor', 'shares'), S().numbers.metric.shares]]
+        numbersWeek.status === 'error' ? h('p', { 'data-mv2': 'portal-empty' }, S().numbers.error) : h('div', { 'data-mv2': 'portal-card' }, h('div', { 'data-mv2': 'portal-figs' },
+          [[total('rsvps', 'event'), S().numbers.metric.rsvps], [total('follows', 'contributor', 'place'), S().numbers.metric.follows], [total('shares', 'event', 'place', 'contributor'), S().numbers.metric.shares]]
             .map(([n, label]) => h('div', { key: label }, h('b', null, num(n)), h('small', null, label)))))),
       h(Section, { key: 'act', id: 'activity', title: T.activity }, activity.length
         ? h('ul', { 'data-mv2': 'portal-activity', role: 'list' }, activity.map((a, i) => h('li', { key: i }, Glyph({ name: a.icon, size: 16 }), h('span', null, a.text), h('small', null, a.time))))
@@ -528,7 +532,8 @@
     const [split, setSplit] = useState('all');
     const [making, setMaking] = useState('');
     const data = useNumbers(slug, contributorId, period);
-    const connects = (data.daily.event && data.daily.event.totals && Number(data.daily.event.totals.rsvps)) || 0;
+    const counted = !!(data.daily.event && data.daily.event.totals);
+    const connects = counted ? Number(data.daily.event.totals.rsvps) || 0 : null;
     const bars = P.bars(data.daily.event && data.daily.event.series && data.daily.event.series.rsvps, period, Date.now(), 7);
     const most = Math.max(1, ...bars.map((b) => b.value));
     const social = P.socialRows(data.taps);
@@ -553,7 +558,7 @@
       h(Choice, { key: 'p', label: N.period, value: period, onPick: setPeriod, options: P.PERIODS.map((d) => ({ id: d, label: N.days(d) })) }),
       h(Splash, { key: 'top', src: picture, cat },
         h('p', { 'data-mv2': 'portal-big' }, num(connects)), h('p', null, N.headline(period)),
-        h('div', { 'data-mv2': 'portal-bars', role: 'img', 'aria-label': N.chart(bars[0].from, bars[bars.length - 1].to) + ': ' + bars.map((b) => b.value).join(', ') },
+        !counted ? null : h('div', { 'data-mv2': 'portal-bars', role: 'img', 'aria-label': N.chart(bars[0].from, bars[bars.length - 1].to) + ': ' + bars.map((b) => b.value).join(', ') },
           bars.map((b, i) => h('span', { key: b.from }, h('b', null, b.value), h('i', { style: { height: (b.value / most) * 100 + '%' } }), h('small', null, i === 0 ? N.earlier : i === bars.length - 1 ? N.latest : '\u00a0'))))),
       h(Section, { key: 'close', id: 'closer', title: N.closer },
         h('div', { 'data-mv2': 'portal-chips' }, P.SPLITS.map((id) => h('button', { key: id, type: 'button', 'data-mv2': 'portal-chip', 'aria-pressed': split === id ? 'true' : 'false', onClick: () => setSplit(id) }, N.split[id]))),
@@ -756,7 +761,7 @@
     const Hero = window.PageHero;
     const Body = { today: Today, page: PageSection, social: Social, people: People, numbers: Numbers }[to.section];
     const dash = app.contributorDash;
-    const followers = dash && dash.stats ? dash.stats.total_followers : c.followerCount || 0;
+    const followers = dash && dash.stats ? dash.stats.total_followers : null;
     const counts = { today: (isOwner ? waiting.messages + waiting.helpers.length : 0) + waiting.posts + waiting.updates, people: 0 };
     const Str = window.MapV2Strings.sheet.cp;
     const creating = !!app.createKind;
@@ -776,7 +781,7 @@
             live: pops.popUp && !pops.popUp.hidden ? { icon: 'Store', text: window.MapV2Strings.popUp.hereUntil(window.CCPopUps.clock(pops.popUp.endsAt)) } : null,
             title: c.name, verified: { label: Str.verified, why: Str.verifiedWhy }, note,
             meta: [{ id: 'kind', text: window.MapV2Strings.pin.kind[c.kind] || '' }, { id: 'cat', text: cat ? cat.name : '' }, { id: 'area', text: c.noFixedLocation ? Str.online : window.ContributorProfile.areaOf(c.location) }],
-            facts: [{ id: 'f', part: 'followers', text: T.page.followers(followers) }, { id: 'u', text: split.upcoming.length ? T.upcoming(split.upcoming.length) : '' }, { id: 'p', text: places.length ? T.places(places.length) : '' }],
+            facts: [{ id: 'f', part: 'followers', text: followers == null ? '' : T.page.followers(followers) }, { id: 'u', text: split.upcoming.length ? T.upcoming(split.upcoming.length) : '' }, { id: 'p', text: places.length ? T.places(places.length) : '' }],
             actions: [
               h(Hero.Button, { part: 'cp-follow', primary: true, icon: 'Eye', label: T.seeProfile, onClick: ctx.seeProfile }),
               h(Hero.Button, { part: 'cp-share', round: true, icon: 'Share2', label: T.share, onClick: () => app.shareLink({ page: 'profile', params: { id: contributorId } }) }),

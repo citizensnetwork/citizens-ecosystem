@@ -30,7 +30,7 @@
       image: e.coverPhoto || '', online: !e.lat && !e.location, host: e.organizerName || '',
       hostId: e.organizerId, lat: e.lat, lng: e.lng,       website: e.website || '', phone: e.phone || '', email: e.email || '',
       connected: !!(app.connected && app.connected.has && app.connected.has(e.id)),
-      connectCount: e.connectCount || 0, considerCount: e.considerCount || 0,
+      connectCount: e.connectCount, considerCount: e.considerCount,
       gallery: e.gallery || e.photos || [],
     }));
     (app.places || []).forEach((p) => rows.push({

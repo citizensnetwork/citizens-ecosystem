@@ -64,7 +64,7 @@ Drafted by Claude on 2026-10-05 from the project's stated direction. **Stephen: 
 
 1. Legible at arm's length: body text ≥ 14 px; labels ≥ 11 px with a text halo.
 2. Thumb zone: primary actions sit in the lower 40 % of the screen.
-3. Calm motion: 120–320 ms, transform and opacity only; the only looping animation is the skeleton shimmer.
+3. Calm motion: 120–320 ms, transform and opacity only; the only looping animation is the skeleton shimmer. Two exceptions (founder, 2026-12-23): a chosen event's icon hops once for 1.1 s, then turns to the event's photo; and every 5 s each event inside the focus circle peeks past its neighbours for 1.6 s, still in between.
 4. Real people, real places: contributor photos only, no stock faces; flyers open uncropped.
 5. One accent colour, three status colours (open, closed, error), the existing category colours. Nothing else.
 6. Sentence-case copy in South African English ("colour"), plain words, ≤ 12 words per label.

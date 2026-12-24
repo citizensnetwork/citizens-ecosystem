@@ -23,6 +23,7 @@
   const Glyph = (props) => (window.Icon ? h(window.Icon, props) : null);
   const S = () => window.MapV2Strings.sheet;
   const T = () => window.MapV2Time;
+  const BRING_CAP = 3;    // things to bring named in the pull-up's one line: the full page lists them all
   const ROW_CAP = 8;      // events and posts in one sideways row: the full page has them all
 
   // ── the colour behind it ──────────────────────────────────────────
@@ -125,7 +126,7 @@
   const placeWord = (s) => (s && s.status !== 'unknown' ? s : null);
 
   /** The facts under the words: [{ key, icon, title, sub, status, href, onClick }]. Only what is known; pure but for the words. */
-  function factsFor({ type, item, own, places, now, way, onPick }) {
+  function factsFor({ type, item, own, places, now, way, onPick, onPage }) {
     const Str = S().pull;
     const out = [];
     if (type === 'event') {
@@ -134,7 +135,10 @@
       if (when) out.push({ key: 'when', icon: 'Clock', title: when, sub: T().eventStartsIn(item.startsAt, now, item.endsAt) || '' });
       const where = item.location || item.address;
       if (where) out.push({ key: 'where', icon: item.isMobile ? 'Route' : 'MapPin', title: where, sub: item.address && item.address !== where ? item.address : '', href: way });
-      out.push({ key: 'who', icon: 'Users', title: S().counts((item.connectCount || 0).toLocaleString(), (item.considerCount || 0).toLocaleString()) });
+      const bring = Array.isArray(item.bringItems) ? item.bringItems : [];
+      if (bring.length) out.push({ key: 'bring', icon: 'ListChecks', title: S().lp.bringTitle, sub: Str.bring(bring.slice(0, BRING_CAP).join(', '), bring.length - BRING_CAP), onClick: onPage });
+      const known = window.DATA.eventCounts(item);
+      if (known) out.push({ key: 'who', icon: 'Users', title: S().counts(known.connected.toLocaleString(), known.considering.toLocaleString()) });
       return out;
     }
     if (type === 'place') {
@@ -299,7 +303,7 @@
     const way = window.CCLocation ? window.CCLocation.directionsFor(item).url : '';
     const live = data ? (data.socials.find((a) => a.platform === 'youtube') || { items: [] }).items.find((v) => Sheet.videos.isLiveNow(v, now)) : null;
     const facts = (live && contributor ? [{ key: 'live', icon: 'Radio', title: Str.videos.liveNow, href: live.url }] : [])
-      .concat(factsFor({ type, item, own, places, now, way, onPick }));
+      .concat(factsFor({ type, item, own, places, now, way, onPick, onPage: openPage }));
     const day = type === 'event' ? T().dateParts(item.startsAt || item.date) : null;
     const words = contributor ? item.bio : item.description;
     const ownerName = owner ? owner.name : (!contributor && item.organizerName) || '';

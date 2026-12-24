@@ -425,6 +425,14 @@ export async function stillBox(page: Page, locator: Locator, { samples = 4, gapM
 }
 
 /**
+ * An event pin stands on the map as its category's icon (map-v2-pins.jsx, eventIcon; founder, 2026-12-23). When the icon
+ * cannot load, the pin is the older disc: a glyph, and the photo at the photo zoom. The specs of the disc refuse the icons.
+ */
+export async function refuseEventIcons(page: Page) {
+  await page.route("**/assets/event-icons/**", (route) => route.fulfill({ status: 404, body: "" }));
+}
+
+/**
  * The map's side arrows are hidden behind one switch (founder, 2026-12-22: the nav's double tap and sideways swipe
  * replace them; ConnectExplore.edgeArrowsOn). The specs of the arrows themselves turn the switch on before the page loads.
  */

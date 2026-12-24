@@ -89,6 +89,7 @@
         events: { contributor: 'Coming up', place: 'What\u2019s on here', event: 'More from them' },
         nextUp: (title) => title + ' is next',
         morePlaces: (n) => (n === 1 ? 'and 1 more place' : 'and ' + n + ' more places'),
+        bring: (items, more) => items + (more > 0 ? ' and ' + more + ' more' : ''),
         open: 'Show more',
         rest: 'Show less',
       },
@@ -270,7 +271,7 @@
         followEvent: 'Follow this event',
         messageInApp: 'Message in the app',
         purposeLabel: 'Purpose',
-        bringTitle: 'Bring or prepare',
+        bringTitle: 'What to bring',
         addToCalendar: 'Add to calendar',
       },
       // C41: a listing that welcomes working with other contributors. Absent when the flag is off.

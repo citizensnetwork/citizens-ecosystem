@@ -212,9 +212,9 @@
     const stat = (icon, value, label) => h('span', { key: label, className: 'flex items-center gap-1' },
       h(Icon, { name: icon, size: 11, style: { color: ink } }),
       h('b', { className: 'text-foreground' }, value), label);
+    const known = isEvent ? window.DATA.eventCounts(item) : null;
     const stats = isEvent
-      ? [stat('Users', (item.connectCount || 0).toLocaleString(), ' connected'),
-         stat('Star', (item.considerCount || 0).toLocaleString(), ' considering')]
+      ? (known ? [stat('Users', known.connected.toLocaleString(), ' connected'), stat('Star', known.considering.toLocaleString(), ' considering')] : [])
       : [window.UI.followerBucket(item.followerCount) && stat('Heart', window.UI.followerBucket(item.followerCount), ' followers')].filter(Boolean);
 
     // ── organiser line ────────────────────────────────────────────────

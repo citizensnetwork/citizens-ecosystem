@@ -14,6 +14,7 @@ type Data = {
   publicRows: (rows: Row[] | null | undefined) => Row[];
   ownedRows: (rows: Row[] | null | undefined, ownerId: string | null | undefined) => Row[];
   mergeRowsById: (prev: Row[], incoming: Row[] | null | undefined) => Row[];
+  eventCounts: (e: { connectCount: number | null; considerCount: number | null }) => { connected: number; considering: number } | null;
 };
 
 let DATA: Data;
@@ -101,6 +102,8 @@ describe("mergeRowsById — an owner read lands beside the public feed without c
   });
 
   it("does not let a stale kept value beat a fresh non-empty one", () => {
+    expect(DATA.eventCounts({ connectCount: 0, considerCount: 2 })).toEqual({ connected: 0, considering: 2 });
+    expect(DATA.eventCounts({ connectCount: null, considerCount: null })).toBeNull();
     const [row] = DATA.mergeRowsById([{ ...live, connectCount: 5 }], [{ ...live, connectCount: 7 }]);
     expect(row.connectCount).toBe(7);
   });

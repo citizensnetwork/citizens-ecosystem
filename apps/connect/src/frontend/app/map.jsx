@@ -123,6 +123,13 @@
     alt: 'MapTiler logo',
     plate: 'display:inline-block;line-height:0;padding:3px 6px;border-radius:999px;background:rgba(23,19,16,0.62);',
   };
+  // The rest of the credit line, after the tiles' own © MapTiler / © OpenStreetMap: MapLibre's link (its default, which a list
+  // of our own replaces) and the event icons' (CC BY 4.0 asks for it wherever they show). legal/credits.html has the full
+  // credit: the line stays short enough to sit beside the zoom hint on a 360 px phone.
+  const MAP_CREDITS = [
+    '<a href="https://maplibre.org/" target="_blank">MapLibre</a>',
+    '<a href="' + (window.CC_ROUTES ? window.CC_ROUTES.appUrl : (u) => u)('/legal/credits.html') + '" target="_blank">Icons: EmojiTwo</a>',
+  ];
   function MapTilerLogo() {
     return React.createElement('a', {
       href: MAPTILER_LOGO.href, target: '_blank', rel: 'noopener noreferrer', 'data-cc-maptiler-logo': '',
@@ -453,6 +460,21 @@
       };
     }, [mapReady, scheduleDots]);
 
+    // Events inside the focus circle peek past the pins around them, each in its own time (founder, 2026-12-23; MapV2Pins.peek). Skipped
+    // while the page is hidden, the map moves or a pin is chosen, and never run for someone who asked for less motion.
+    useEffect(() => {
+      const P = window.MapV2Pins;
+      if (!mapReady || !P || !P.peek) return undefined;
+      const times = new Map();
+      const id = setInterval(() => {
+        const mp = mapRef.current;
+        if (!mp || document.hidden || mp.isMoving() || !(dotBox.current.r > 0)) return;
+        if (window.MapV2 && window.MapV2.dur && window.MapV2.dur('base') === 0) return;
+        P.peek({ markers: markerObjs.current, selectedId: selectedRef.current, litId: litRef.current, times, now: performance.now() });
+      }, P.PEEK_TICK);
+      return () => clearInterval(id);
+    }, [mapReady]);
+
     // Keyboard and screen-reader reach (QA 2026-11-25, CCQA-0004). Only pins a sighted person can see are Tab stops
     // (MapV2Pins.chooseTabStops), worked out from the live layout: a pin counts as shown when it is displayed, its centre
     // is inside the map and the window, and the topmost element there is the pin itself (so a pin under the Explore
@@ -523,7 +545,7 @@
             style,
             center: SOUTH_AFRICA,
             zoom: COUNTRY_ZOOM,
-            attributionControl: { compact: true },
+            attributionControl: { compact: true, customAttribution: MAP_CREDITS },
             ...(tilt ? { pitch: tilt, minPitch: tilt, maxPitch: tilt, touchPitch: false, pitchWithRotate: false } : {}),
           });
         } catch (err) {

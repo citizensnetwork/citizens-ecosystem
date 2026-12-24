@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { mockMapNetwork, openMap, smallSeed, FIXED_NOW, openListing } from "./support/map-v2";
+import { mockMapNetwork, openMap, smallSeed, FIXED_NOW, openListing, refuseEventIcons } from "./support/map-v2";
 
 // ════════════════════════════════════════════════════════════════════
 //  Map v2 (tracker docs/MAP_UX_TRACKER.md): the only map since the old one was deleted (issue #179).
@@ -76,7 +76,81 @@ test.describe("P1-03 motion tokens and reduced motion", () => {
 });
 
 test.describe("P1-04 the pin", () => {
-  test("an Event pin wears the disc: a glyph below zoom 15 and a logo at and above it", async ({ page }) => {
+  test("an Event pin is its category's icon on a shadow, in full colour; chosen, it turns over to the photo", async ({ page }) => {
+    const seed = smallSeed(FIXED_NOW) as Seed;
+    (seed.events[0] as { image_url: string }).image_url = "data:image/svg+xml," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64'><rect width='64' height='64' fill='#7040b5'/></svg>");
+    await mockMapNetwork(page, seed);
+    await openMap(page, "/", 5);
+    const ev = seed.events[0] as { longitude: number; latitude: number; id: string; category: string };
+    const wrap = page.locator(`.maplibregl-marker[data-cc-id="${ev.id}"]`);
+    const pin = wrap.locator(".mv2-pin");
+    const icon = pin.locator("[data-mv2='icon-img']");
+    const disc = pin.locator("[data-mv2='disc']");
+    const css = (l: typeof disc, p: string) => l.evaluate((e, k) => getComputedStyle(e).getPropertyValue(k), p);
+
+    await jump(page, ev.longitude, ev.latitude, 15.5);
+    await idle(page);
+    await expect(icon).toHaveAttribute("src", new RegExp(`/assets/event-icons/${ev.category}\\.svg`));
+    await expect.poll(() => icon.evaluate((e) => (e as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    await expect(disc).toBeHidden();
+    // the photo is not fetched before a tap
+    await expect(pin.locator("[data-mv2='logo']")).not.toHaveAttribute("src", /./);
+
+    await wrap.focus();
+    await page.keyboard.press("Enter");
+    await expect(pin).toHaveClass(/is-selected/);
+    await expect(pin).toHaveClass(/is-loaded/);
+    // the turn is over: the photo faces front, the icon is edge-on
+    await expect.poll(() => disc.evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).a), { timeout: 8_000 }).toBeCloseTo(1, 2);
+    expect(await css(disc, "visibility")).toBe("visible");
+    await expect.poll(() => pin.locator("[data-mv2='icon']").evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).a)).toBeCloseTo(0, 2);
+  });
+
+  test("an Event in the focus circle peeks over the place on top of it, settles, and peeks again 5 s later; not while a pin is chosen", async ({ page }) => {
+    const seed = smallSeed(FIXED_NOW) as Seed;
+    const ev = seed.events[0] as { longitude: number; latitude: number; id: string };
+    const place = seed.places[0] as { longitude: number; latitude: number; id: string };
+    Object.assign(place, { longitude: ev.longitude, latitude: ev.latitude });
+    await mockMapNetwork(page, seed);
+    await openMap(page, "/", 5);
+    await jump(page, ev.longitude, ev.latitude, 15.5);
+    await idle(page);
+    const wrap = page.locator(`.maplibregl-marker[data-cc-id="${ev.id}"]`);
+    const over = page.locator(`.maplibregl-marker[data-cc-id="${place.id}"]`);
+    const z = (l: typeof wrap) => l.evaluate((e) => Number(getComputedStyle(e).zIndex) || 0);
+    await expect(wrap.locator(".mv2-pin")).not.toHaveAttribute("data-dot", /.*/);
+    await expect(wrap).toHaveAttribute("data-peek", "", { timeout: 15_000 });
+    expect(await z(wrap)).toBeGreaterThan(await z(over));
+    await expect(wrap).not.toHaveAttribute("data-peek", /.*/, { timeout: 5_000 });
+    await expect(wrap).toHaveAttribute("data-peek", "", { timeout: 10_000 });
+
+    await wrap.focus();
+    await page.keyboard.press("Enter");
+    await expect(wrap.locator(".mv2-pin")).toHaveClass(/is-selected/);
+    await expect(wrap).not.toHaveAttribute("data-peek", /.*/, { timeout: 5_000 }); // the peek under way ends
+    await page.waitForTimeout(6_000); // longer than the wait between two peeks
+    await expect(wrap).not.toHaveAttribute("data-peek", /.*/);
+  });
+
+  test("an Event with no photo keeps its icon when chosen", async ({ page }) => {
+    const seed = smallSeed(FIXED_NOW) as Seed;
+    (seed.events[0] as { image_url: string | null }).image_url = null;
+    await mockMapNetwork(page, seed);
+    await openMap(page, "/", 5);
+    const ev = seed.events[0] as { longitude: number; latitude: number; id: string };
+    await jump(page, ev.longitude, ev.latitude, 15.5);
+    await idle(page);
+    const wrap = page.locator(`.maplibregl-marker[data-cc-id="${ev.id}"]`);
+    await wrap.focus();
+    await page.keyboard.press("Enter");
+    const pin = wrap.locator(".mv2-pin");
+    await expect(pin).toHaveClass(/is-selected/);
+    await expect(pin.locator("[data-mv2='icon-img']")).toBeVisible();
+    await expect(pin.locator("[data-mv2='disc']")).toBeHidden();
+  });
+
+  test("an Event pin whose icon cannot load wears the disc: a glyph below zoom 15 and a logo at and above it", async ({ page }) => {
+    await refuseEventIcons(page);
     const seed = smallSeed(FIXED_NOW) as Seed;
     const photo = "data:image/svg+xml," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64'><rect width='64' height='64' fill='#7040b5'/></svg>");
     (seed.events[0] as { image_url: string }).image_url = photo;
@@ -116,6 +190,7 @@ test.describe("P1-04 the pin", () => {
   });
 
   test("a logo that fails to load leaves the category glyph, never a dead image", async ({ page }) => {
+    await refuseEventIcons(page);
     const seed = smallSeed(FIXED_NOW) as Seed;
     (seed.events[0] as { image_url: string }).image_url = "https://xyiajtrvhlxaeplsiajj.supabase.co/storage/v1/object/public/missing-logo.png";
     await page.route("**/missing-logo.png", (route) => route.fulfill({ status: 404, body: "" }));

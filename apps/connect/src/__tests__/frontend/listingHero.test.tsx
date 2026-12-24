@@ -117,6 +117,24 @@ describe("the pull-up", () => {
     expect(all("[data-mv2='pull-fact']").map((f) => f.dataset.fact)).toEqual(["when", "where", "who"]);
   });
 
+  it("names what to bring among an event's rows, and leads to the full list", async () => {
+    app.events = [{ ...event, bringItems: ["A Bible", "Water", "A chair", "A hat", "Sunscreen"] }, later];
+    const { onClose } = await pull("event", "e1");
+    expect(all("[data-mv2='pull-fact']").map((f) => f.dataset.fact)).toEqual(["when", "where", "bring", "who"]);
+    expect(q("[data-fact='bring'] b")!.textContent).toBe("What to bring");
+    expect(q("[data-fact='bring'] small")!.textContent).toBe("A Bible, Water, A chair and 2 more");
+    fireEvent.click(q("[data-fact='bring']")!);
+    expect(app.go).toHaveBeenCalledWith("event", { id: "e1" });
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("shows no count to someone the database does not let count", async () => {
+    app.events = [{ ...event, connectCount: null, considerCount: null }, later];
+    await pull("event", "e1");
+    expect(q("[data-fact='who']")).toBeNull();
+    expect(document.body.textContent).not.toMatch(/\d+ (connected|considering)/);
+  });
+
   it("follows the Contributor's own choice of rows", async () => {
     detail.display = { ...defaults(), event: surface(["events"], ["website"]), place: surface([], []) };
     await pull("event", "e1");

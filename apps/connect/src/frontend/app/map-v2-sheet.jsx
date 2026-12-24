@@ -252,7 +252,8 @@
     if (!isEvent && item.openHours) facts.push({ key: 'hours', icon: 'Clock', text: item.openHours });
     if (isEvent && item.purpose) facts.push({ key: 'purpose', icon: 'Target', text: Str.lp.purposeLabel + ': ' + item.purpose });
     if (isEvent && Array.isArray(item.bringItems) && item.bringItems.length) facts.push({ key: 'bring', icon: 'ListChecks', text: Str.lp.bringTitle + ': ' + item.bringItems.join(', ') });
-    if (isEvent) facts.push({ key: 'counts', icon: 'Users', text: Str.counts((item.connectCount || 0).toLocaleString(), (item.considerCount || 0).toLocaleString()) });
+    const known = isEvent ? window.DATA.eventCounts(item) : null;
+    if (known) facts.push({ key: 'counts', icon: 'Users', text: Str.counts(known.connected.toLocaleString(), known.considering.toLocaleString()) });
     const bucket = !isEvent && window.UI.followerBucket ? window.UI.followerBucket(item.followerCount) : '';
     if (bucket) facts.push({ key: 'fol', icon: 'Heart', text: Str.followers(bucket) });
 

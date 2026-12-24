@@ -1437,6 +1437,10 @@
   /* Off the map the page's own scroller runs under the floating nav; other screens keep a clear band for it. */
   .connect-app[data-phone][data-placed] .connect-scroll{padding-bottom:var(--phone-dock-clear)}
   .connect-app[data-phone]:not([data-placed]):not([data-flow]):not([data-page='home']):not([data-over]) .connect-app-main{padding-bottom:var(--phone-dock-clear)}
+  /* A page with a scroller of its own runs under the nav to the foot of the screen, and only its end keeps clear of the nav (founder,
+     2026-12-24: the band's colour stood high above the nav, over whatever was behind it). */
+  .connect-app[data-phone]:not([data-placed]):not([data-flow]):not([data-page='home']):not([data-over]) .connect-app-main:has(#main-scroll){padding-bottom:0}
+  .connect-app[data-phone]:not([data-placed]):not([data-flow]):not([data-page='home']):not([data-over]) .connect-app-main #main-scroll{padding-bottom:var(--phone-dock-clear)}
   /* Off the map the crown has a band of its own (founder, 2026-11-25): the screen, and everything that scrolls in it,
      starts below the crown, with the same space under the crown as above it. Nothing slides beneath it. Explore and Me
      are the exception (founder's design, 2026-11-26): they float over the map edge to edge and keep clear of the crown

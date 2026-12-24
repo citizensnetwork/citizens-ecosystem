@@ -10,8 +10,6 @@
   const { Avatar, SmartImage, Button, Segmented, Empty } = window.UI;
   const Icon = window.Icon;
 
-  // deterministic pseudo-random for synthetic series
-
   // ── tiny charts ─────────────────────────────────────────────────────
   function Bars({ groups, series, height = 130 }) {
     // groups: [label...], series: [{name,color,data:[]}]

@@ -202,7 +202,10 @@
       const totals = daily && daily[kind] ? daily[kind].totals || {} : null;
       DAILY[kind].forEach((metric) => add(metric, totals ? Number(totals[metric]) || 0 : null));
       TAPS[kind].forEach((metric) => add(metric, taps ? sum(taps.filter((t) => t.entity_type === kind && t.kind === metric).map((t) => t.taps)) : null));
-      if (kind === 'event') add('considering', sum((events || []).filter((e) => (e.status || 'published') === 'published').map((e) => e.considerCount || 0)));
+      if (kind === 'event') {
+        const live = (events || []).filter((e) => (e.status || 'published') === 'published').map((e) => e.considerCount);
+        add('considering', live.every((n) => Number.isFinite(n)) ? sum(live) : null);
+      }
     });
     const rows = [];
     values.forEach((value, metric) => rows.push({ id: metric, metric, value }));

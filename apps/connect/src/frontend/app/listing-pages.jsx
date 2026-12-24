@@ -358,8 +358,9 @@
       h(window.UI.SocialLinks, { socials: ev.socials, label: Str.followEvent }),
       dates.length ? h(Block, { id: 'dates', title: Str.upcomingDates },
         h('ul', { 'data-lp': 'dates', role: 'list' }, dates.map((d, i) => h('li', { key: i }, new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))))) : null);
+    const known = window.DATA.eventCounts(ev);
     const people = h(React.Fragment, null,
-      h('p', { 'data-lp': 'counts' }, Str.counts(ev.connectCount || 0, ev.considerCount || 0)),
+      known ? h('p', { 'data-lp': 'counts' }, Str.counts(known.connected, known.considering)) : null,
       nudgeable ? h(window.ConsiderNote, { shared: sharesConsidering, onOpenSettings: () => go('settings') }) : null,
       nudgeable ? h(window.FriendsConsidering, { sb: window.CC_SUPABASE, eventId: id, eventTitle: ev.title, me: realUser.id, myName: realUser.nameIsFallback ? '' : (user && user.name) || '', authedFetch: window.authedFetch, toast }) : null,
       window.PeopleAttending ? h(window.PeopleAttending, { sb: window.CC_SUPABASE, eventId: id, go, startConversationWith }) : null);

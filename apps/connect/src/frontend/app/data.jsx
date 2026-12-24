@@ -136,6 +136,9 @@
   // Fields that live on a row but arrive from other sources (map bubbles, the
   // per-event counts), so a fresh read of the row must not zero them.
   const KEEP_ON_MERGE = ['broadcast', 'connectCount', 'considerCount', 'viewCount'];
+  // How many people are connected to an event and considering it, or null when this viewer cannot know: the database lets only
+  // its organiser count them, so for everybody else there is no number to show (and never a 0 that nobody counted).
+  const eventCounts = (e) => (e && Number.isFinite(e.connectCount) && Number.isFinite(e.considerCount) ? { connected: e.connectCount, considering: e.considerCount } : null);
   // Merge freshly read rows into the list by id: the fresh row wins, the KEEP_ON_MERGE
   // fields of the row it replaces survive, rows the read did not mention stay, and new
   // rows go in front (newest first, like a create). Returns `prev` untouched when
@@ -324,6 +327,7 @@
     publicRows,
     ownedRows,
     mergeRowsById,
+    eventCounts,
     SOCIAL_PLATFORMS,
     SOCIAL_COLUMNS,
     getSocialPlatform,

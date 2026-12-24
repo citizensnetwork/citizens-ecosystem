@@ -25,9 +25,9 @@ export async function GET(request: NextRequest) {
 
   // Fetch all stats in parallel
   const [
-    { data: rsvps },
-    { data: considers },
-    { data: views },
+    { data: rsvps, error: rsvpsError },
+    { data: considers, error: considersError },
+    { data: views, error: viewsError },
   ] = await Promise.all([
     supabase
       .from("rsvps")
@@ -52,9 +52,10 @@ export async function GET(request: NextRequest) {
 
     return {
       ...event,
-      attendee_count: attendees.length,
-      consider_count: considering.length,
-      view_count: eventViews.length,
+      // null when the read failed: a screen then shows no number rather than a 0 nobody counted
+      attendee_count: rsvpsError ? null : attendees.length,
+      consider_count: considersError ? null : considering.length,
+      view_count: viewsError ? null : eventViews.length,
       attendees: attendees.map((a) => ({
         full_name: ((a as Record<string, unknown>).profiles as { full_name: string } | null)?.full_name ?? "Anonymous",
         created_at: a.created_at,

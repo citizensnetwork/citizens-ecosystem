@@ -62,6 +62,7 @@
   --elev-2: 0 8px 28px rgba(10, 9, 8, 0.22);
   --pin-shadow: drop-shadow(0 3px 5px rgba(10, 9, 8, 0.32));
   --pin-lift: 0 3px 6px rgba(10, 9, 8, 0.3);
+  --pin-icon-shade: rgba(10, 9, 8, 0.5);
   --live: #d32f2f;
 
   /* ── scales (the same in both looks) ── */
@@ -94,6 +95,7 @@
   --z-pin: 10;
   --z-pin-kept: 3;           /* where pins overlap: a pin the filter keeps sits over the faded ones (founder, 2026-12-22) */
   --z-pin-lit: 4;            /* ...the lit pin (a Where to… card's) over those */
+  --z-pin-peek: 4;           /* ...a peeking event over its neighbours (never while a pin is lit or chosen) */
   --z-pin-chosen: 5;         /* ...and the chosen pin over everything */
   --z-controls: 20;
   --z-sheet: 120;
@@ -104,6 +106,8 @@
   --dur-morph: 480ms;          /* the crown opening into the sticky nav */
   --dur-base: 200ms;
   --dur-slow: 320ms;
+  --dur-hop: 1100ms;           /* a chosen event's icon hops and sways once, then rests */
+  --dur-peek: 1600ms;          /* an event in the focus circle peeks past its neighbours (every 5 s, MapV2Pins.PEEK_EVERY) */
   --dur-nudge-idle: 8s;                     /* the Where-to arrow: one tug pair, then a long rest */
   --dur-nudge-first: 3s;
   --ease-enter: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -125,6 +129,9 @@
   --pin-ring-w: 3px;               /* the category-colour ring around a logo */
   --pin-badge: 14px;             /* category glyph badge on a logo pin */
   --pin-tail: 8px;
+  --pin-icon-lift: 4px;             /* an event's icon stands this far above its point, on its shadow */
+  --pin-icon-shade-w: 34px;
+  --pin-icon-shade-h: 10px;
   --pin-dot-size: 12px;          /* a pin outside the focus circle: a dot in its category colour */
   --pin-dot-scale: 0.25;         /* the full pin shrinks to this on its way to a dot */
   --pp-tug-dur: 3600ms;          /* one hint cycle: two small tugs, then a rest */
@@ -420,6 +427,8 @@
     --dur-fast: 0ms;
     --dur-base: 0ms;
     --dur-slow: 0ms;
+    --dur-hop: 0ms;
+    --dur-peek: 0ms;
     --dur-morph: 0ms;
     --shimmer-dur: 0ms;
   }
@@ -450,6 +459,9 @@
 }
 .maplibregl-marker[data-layer='kept'] {
   z-index: var(--z-pin-kept);
+}
+.maplibregl-marker[data-peek] {
+  z-index: var(--z-pin-peek);
 }
 .maplibregl-marker[data-layer='lit'] {
   z-index: var(--z-pin-lit);
@@ -552,7 +564,7 @@
 .mv2-pin[data-dot] :is([data-mv2='label'], [data-mv2='count'], [data-mv2='live'], [data-mv2='bubble']) {
   display: none;
 }
-/* Every pin is neutral until it is tapped (founder, 2026-11-25): cream with a black outline and glyph on the light map,
+/* Every pin but an event icon is neutral until it is tapped (founder, 2026-11-25): cream with a black outline and glyph on the light map,
    charcoal with a white one on the dark map. Only the chosen pin (and the one a card lights) wears its category colour, the same
    colour its card takes. The pin's colour is set inline on .mv2-pin; its parts read it from the body, so the body holds
    the outline look instead. */
@@ -663,6 +675,144 @@
 .cc-map[data-cc-photo='1'] .mv2-pin.is-loaded:not(.is-broken) [data-mv2='badge'],
 .mv2-pin.is-selected.is-loaded:not(.is-broken) [data-mv2='badge'] {
   opacity: 1;
+}
+
+/* An event's category icon (app/map-v2-pins.jsx, eventIcon; founder, 2026-12-23): EmojiTwo's drawing standing on a soft
+   shadow, with no disc, tail or colour behind it. Always in full colour, so an event is
+   seen among the neutral places. The disc is only hidden: it carries the photo a chosen icon turns over to, and it comes back
+   whole if the icon fails to load (is-noicon). */
+.mv2-pin--icon:not(.is-noicon) :is([data-mv2='disc'], [data-mv2='tail'], [data-mv2='badge']) {
+  visibility: hidden;
+}
+.mv2-pin--icon.is-noicon :is([data-mv2='icon'], [data-mv2='icon-shade']) {
+  display: none;
+}
+[data-mv2='icon'] {
+  position: absolute;
+  left: 0;
+  bottom: var(--pin-icon-lift);
+  width: var(--pin-size);
+  height: var(--pin-size);
+  transform-origin: 50% 100%;
+}
+[data-mv2='icon-img'] {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+}
+[data-mv2='icon-shade'] {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: var(--pin-icon-shade-w);
+  height: var(--pin-icon-shade-h);
+  margin-left: calc(var(--pin-icon-shade-w) / -2);
+  background: radial-gradient(closest-side, var(--pin-icon-shade), transparent);
+}
+/* every 5 s an event in the focus circle rises over the pins around it, looks both ways and settles (MapV2Pins.peek sets
+   data-peek for one pass) */
+.maplibregl-marker[data-peek] [data-mv2='icon'] {
+  animation: mv2-icon-peek var(--dur-peek) var(--ease-enter) 1;
+}
+.maplibregl-marker[data-peek] [data-mv2='icon-shade'] {
+  animation: mv2-icon-peek-shade var(--dur-peek) var(--ease-enter) 1;
+}
+/* chosen: one hop and a sway once the pin has grown, then still. With a photo that has loaded, the icon then turns edge-on
+   and the photo turns in, in a plain white ring. Reduced motion takes every duration and delay to 0: the photo just shows. */
+.mv2-pin--icon.is-selected [data-mv2='icon'] {
+  animation: mv2-icon-hop var(--dur-hop) var(--ease-enter) var(--dur-base) 1;
+}
+.mv2-pin--icon.is-selected [data-mv2='icon-shade'] {
+  animation: mv2-icon-shade var(--dur-hop) var(--ease-enter) var(--dur-base) 1;
+}
+.mv2-pin--icon.is-selected.is-loaded:not(.is-broken):not(.is-noicon) [data-mv2='icon'] {
+  animation:
+    mv2-icon-hop var(--dur-hop) var(--ease-enter) var(--dur-base) 1,
+    mv2-turn-out var(--dur-base) var(--ease-exit) calc(var(--dur-base) + var(--dur-hop)) 1 forwards;
+}
+.mv2-pin--icon.is-selected.is-loaded:not(.is-broken):not(.is-noicon) [data-mv2='disc'] {
+  visibility: visible;
+  top: auto;
+  bottom: var(--pin-icon-lift);
+  background: var(--pin-border);
+  box-shadow: 0 0 0 1px var(--pin-hairline);
+  animation: mv2-turn-in var(--dur-base) var(--ease-enter) calc(var(--dur-base) + var(--dur-hop) + var(--dur-base)) 1 both;
+}
+@keyframes mv2-turn-out {
+  to {
+    transform: scaleX(0);
+  }
+}
+@keyframes mv2-turn-in {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes mv2-icon-hop {
+  0%,
+  100% {
+    transform: none;
+  }
+  12% {
+    transform: scale(1.08, 0.9);
+  }
+  32% {
+    transform: translateY(-24%) scale(0.97, 1.05) rotate(-7deg);
+  }
+  52% {
+    transform: scale(1.05, 0.94) rotate(4deg);
+  }
+  70% {
+    transform: translateY(-7%) rotate(-3deg);
+  }
+  86% {
+    transform: scale(1.02, 0.98) rotate(1deg);
+  }
+}
+@keyframes mv2-icon-peek {
+  0%,
+  100% {
+    transform: none;
+  }
+  25% {
+    transform: translateY(-32%) rotate(-9deg);
+  }
+  50% {
+    transform: translateY(-32%) rotate(9deg);
+  }
+  75% {
+    transform: translateY(-26%) rotate(-4deg);
+  }
+}
+@keyframes mv2-icon-peek-shade {
+  0%,
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+  25%,
+  75% {
+    transform: scale(0.66);
+    opacity: 0.6;
+  }
+}
+@keyframes mv2-icon-shade {
+  0%,
+  52%,
+  86%,
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+  32% {
+    transform: scale(0.66);
+    opacity: 0.6;
+  }
+  70% {
+    transform: scale(0.88);
+    opacity: 0.85;
+  }
 }
 
 /* place / event / idea silhouettes */
@@ -4939,7 +5089,12 @@ button[data-mv2='app-end-go']:disabled {
   [data-mv2='explore-dock']::before {
     top: calc(var(--space-6) * -1);
   }
+  /* Off the map the band ends just above the nav's own buttons: over a picture or a card the tall one read as a slab (founder,
+     2026-12-24). It is solid behind the buttons, so the page running under them never makes their words hard to read. */
   [data-mv2='explore-dock']:not([data-ride])::before {
+    top: calc(var(--space-2) * -1);
+    -webkit-mask-image: linear-gradient(to top, black calc(100% - var(--space-4)), transparent 100%);
+    mask-image: linear-gradient(to top, black calc(100% - var(--space-4)), transparent 100%);
     bottom: calc((var(--safe-bottom) + var(--space-1)) * -1);
   }
   [data-mv2='explore-dock'][data-ride][data-rest]::before {
