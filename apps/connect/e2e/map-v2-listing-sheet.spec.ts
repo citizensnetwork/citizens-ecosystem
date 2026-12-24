@@ -1,26 +1,31 @@
 import { test, expect, type Page, type BrowserContext } from "@playwright/test";
-import { mockMapNetwork, mockContributorDetail, openMap, openListing, openExploreAll, openPinSheet, ownedBy, smallSeed, FIXED_NOW, type MapSeed } from "./support/map-v2";
-import { touchSession, swipe, tapTouch, type Pt } from "./support/touch";
+import { mockMapNetwork, mockContributorDetail, openMap, openListing, openExploreAll, openPinSheet, smallSeed, FIXED_NOW, type MapSeed } from "./support/map-v2";
+import { touchSession, swipe, type Pt } from "./support/touch";
+import { scanTheme } from "./support/theme-scan";
 
 // ════════════════════════════════════════════════════════════════════
-//  Issue #210 part 2: the expanded listing sheet. An Explore card opens the sheet at FULL with a header of
-//  cover, name, category chip (group colour) and distance; then Events, News, Gallery (only those with content);
-//  a sideways swipe switches tab, a swipe on the News row scrolls the row; X, a swipe down or Back returns to
-//  the Explore row with the card still outlined and focused. Hermetic, clock frozen, real touch through CDP.
-//  Set LISTING_SHOTS_DIR to also write the PR screenshots (docs/listing-sheet/ is where they are kept).
+//  The listing pull-up (founder, 2026-12-23): one design for a Contributor, a place and an event, in the raised pin carousel. It rests
+//  with a third of the map in view above it and opens to the full height; its top is the portal's hero, condensed (plate or logo,
+//  name, category and distance, who runs it, four equal buttons); then the facts and the rows its Contributor chose to show.
+//  The clean map (the nav's Map) keeps the half sheet with tabs. Hermetic, clock frozen, real touch through CDP.
 // ════════════════════════════════════════════════════════════════════
 
 type C = { id: string; contributor_slug: string; physical_longitude: number; physical_latitude: number; full_name: string; cover_photo_urls: unknown };
-type Seed = MapSeed & { contributors: C[] };
+type L = { id: string; longitude: number; latitude: number; name?: string; title?: string; image_url?: string | null; created_by: string };
+type Seed = MapSeed & { contributors: C[]; places: L[]; events: L[] };
 type Post = { id: string; contributor_id: string; title: string; body: string; image_url: string | null; post_date: string; created_at: string };
 
+const peek = (page: Page) => page.locator("[data-mv2='pinpeek']");
 const sheet = (page: Page) => page.locator("[data-mv2='sheet']");
 const head = (page: Page) => sheet(page).locator("[data-mv2='xhead']");
+const name = (page: Page) => head(page).locator("[data-mv2='name']");
+const tile = (page: Page, key: string) => head(page).locator(`[data-mv2='hero-tile'][data-action='${key}']`);
+const dialog = (page: Page) => page.locator("[data-mv2='la-dialog']");
+const body = (page: Page) => page.locator("[data-mv2='pinpeek-body']");
+const rowKinds = (page: Page) => sheet(page).locator("[data-row-kind]").evaluateAll((els) => els.map((e) => e.getAttribute("data-row-kind")));
 const explore = (page: Page) => page.locator("[data-mv2='explore']");
 const cardOf = (page: Page, id: string) => explore(page).locator(`[data-explore-id="${id}"]`);
 const tabNames = (page: Page) => sheet(page).getByRole("tab").allInnerTexts();
-const selectedTab = (page: Page) => sheet(page).locator("[role='tab'][aria-selected='true']").innerText();
-const newsRow = (page: Page) => sheet(page).locator("[data-mv2='panel'] [data-mv2='hrow'] [data-layout='row']");
 
 type MapHook = { jumpTo: (o: object, d: object) => void };
 const jump = (page: Page, lng: number, lat: number) =>
@@ -54,12 +59,14 @@ const postsFor = (contributorId: string, n: number): Post[] =>
   }));
 
 /**
- * Contributor 0 hosts Fixture Gathering 1 (Events), has 6 posts (News) and gallery photos (Gallery), and a cover;
- * Contributor 2 has posts only, no cover. The seed's own cover URL is same-origin, so the app's CSP lets it draw.
+ * Contributor 0 runs places[0] and events[0], has 6 posts and gallery photos; Contributor 2 has posts only. The first place has a
+ * photo of its own. Every photo's address is same-origin, so the app's CSP lets it draw.
  */
 async function setUp(page: Page, baseURL: string, o: { gallery?: number } = {}) {
   const seed = smallSeed(FIXED_NOW) as Seed;
   seed.contributors[0].cover_photo_urls = [{ url: `${baseURL}/fixture-img/200.svg`, caption: "" }];
+  seed.places[0].image_url = `${baseURL}/fixture-img/201.svg`;
+  Object.assign(seed.events[0], { bring_items: ["A Bible", "Water to share", "A folding chair", "A hat"] });
   await installNews(page, [...postsFor(seed.contributors[0].id, 6), ...postsFor(seed.contributors[2].id, 2)]);
   await mockMapNetwork(page, seed);
   await mockContributorDetail(page, seed, { gallery: o.gallery ?? 6 });
@@ -67,272 +74,204 @@ async function setUp(page: Page, baseURL: string, o: { gallery?: number } = {}) 
   return seed;
 }
 
-/** Open a listing the #210 way (pin outlines the card, the card opens the sheet) and wait for it to settle at full. */
-async function openCard(page: Page, c: C, how: "click" | "tap" = "click") {
-  await jump(page, c.physical_longitude, c.physical_latitude);
-  await openListing(page, c.id, how);
-  await expect(sheet(page)).toHaveAttribute("data-expanded", "");
-  // at rest: high up, and no longer moving (on a slow CI runner the slide-in is still running when it first passes 20 %)
-  const limit = await page.evaluate(() => window.innerHeight * 0.2);
+/** The panel's top edge once it has stopped moving. */
+async function stillTop(page: Page) {
   let last = NaN;
+  let same = 0;
   await expect.poll(async () => {
-    const now = await sheet(page).evaluate((e) => Math.round(e.getBoundingClientRect().top));
-    const still = now === last && now < limit;
+    const now = await peek(page).evaluate((e) => Math.round(e.getBoundingClientRect().top));
+    same = now === last ? same + 1 : 0;
     last = now;
-    return still;
-  }, { timeout: 5000, intervals: [150] }).toBe(true);
+    return same;
+  }, { timeout: 8_000, intervals: [80] }).toBeGreaterThanOrEqual(3);
+  return last;
 }
-
+async function openPull(page: Page, l: { id: string; longitude?: number; latitude?: number; physical_longitude?: number; physical_latitude?: number }, how: "click" | "tap" = "click") {
+  await jump(page, (l.longitude ?? l.physical_longitude)!, (l.latitude ?? l.physical_latitude)!);
+  await openListing(page, l.id, how);
+  await expect(sheet(page)).toHaveAttribute("data-listing", new RegExp(`:${l.id}$`));
+  return stillTop(page);
+}
 const centreOf = async (page: Page, sel: string): Promise<Pt> => {
   const b = (await page.locator(sel).first().boundingBox())!;
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
 };
 
-test.describe("#210 the expanded listing sheet (375 x 812, touch)", () => {
+test.describe("the listing pull-up (375 x 812, touch)", () => {
   test.use({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
 
-  test("a card opens the sheet at full, higher than half: cover, name, the group-coloured chip and km", async ({ page, baseURL }) => {
+  test("a place rests with a third of the map above it: plate, name, category, distance, who runs it, its photo behind", async ({ page, baseURL }) => {
     const seed = await setUp(page, baseURL!);
-    const c = seed.contributors[0];
-    await jump(page, c.physical_longitude, c.physical_latitude);
-    await openListing(page, c.id);
-    await expect(sheet(page)).toHaveAttribute("data-snap", "full");
-    await expect(sheet(page)).toHaveAttribute("data-expanded", "");
-    const h = await page.evaluate(() => window.innerHeight);
-    await expect.poll(() => sheet(page).evaluate((e) => e.getBoundingClientRect().top), { timeout: 3000 }).toBeLessThan(h * 0.54 - 100);
-
-    // cover: the seed's photo, 16:9, at the top of the content
-    const cover = head(page).locator("[data-mv2='card-media'][data-cover]");
-    await expect(cover.locator("img")).toHaveAttribute("src", /fixture-img\/200\.svg$/);
-    const box = (await cover.boundingBox())!;
-    expect(box.width / box.height).toBeCloseTo(16 / 9, 1);
-    await expect(head(page).locator("[data-mv2='name']")).toHaveText("Fixture Fellowship 1");
-
-    // the chip names the category, with the group's dot and outline (--cat-<group>); a Contributor has no card of its own
-    // to compare with since PR 365 (it is reached through a place's owner line)
-    const chip = head(page).locator("[data-mv2='card-chip']");
-    await expect(chip.locator("[data-mv2='card-chip-label']")).not.toHaveText("");
-    const group = await head(page).getAttribute("data-cat");
-    expect(group).toBeTruthy();
-    const colours = await chip.evaluate((el, g) => {
-      const probe = document.createElement("span");
-      probe.style.color = `var(--cat-${g})`;
-      el.appendChild(probe);
-      const want = getComputedStyle(probe).color;
-      probe.remove();
-      return { dot: getComputedStyle(el.querySelector("[data-mv2='card-dot']")!).backgroundColor, edge: getComputedStyle(el).borderTopColor, want };
-    }, group);
-    expect(colours.dot).toBe(colours.want);
-    expect(colours.edge).toBe(colours.want);
-
-    // km, in the row's own words (nobody shared a position: measured from the map centre)
+    const p = seed.places[0];
+    const top = await openPull(page, p);
+    expect(top).toBeGreaterThan(812 * 0.3);
+    expect(top).toBeLessThan(812 * 0.4);
+    await expect(name(page)).toHaveText(p.name!);
+    await expect(name(page)).toBeFocused();
+    await expect(head(page).locator("[data-mv2='cp-plate'][data-kind='icon'] svg")).toHaveCount(1);
     await expect(head(page).locator("[data-mv2='distance']")).toHaveText(/^(Under 100 m|\d+ m|\d+(\.\d)? km) from( the map)? centre$/);
+    await expect(head(page).getByRole("button", { name: `Open ${seed.contributors[0].full_name}` })).toBeVisible();
+    await expect(sheet(page).locator("[data-mv2='pull-photo'] img")).toHaveAttribute("src", /fixture-img\/201\.svg$/);
+    // the name, who runs it and the four buttons are in view without a pull
+    const tiles = (await head(page).locator("[data-mv2='hero-tiles']").boundingBox())!;
+    expect(tiles.y + tiles.height).toBeLessThan(812);
   });
 
-  test("the distance on the sheet is the one on the card", async ({ page, baseURL }) => {
+  test("the distance is the one on the card", async ({ page, baseURL }) => {
     const seed = await setUp(page, baseURL!);
-    const p = seed.places[1] as unknown as { id: string };
+    const p = seed.places[1];
     await jump(page, seed.contributors[0].physical_longitude, seed.contributors[0].physical_latitude);
     await openExploreAll(page);
     const card = () => cardOf(page, p.id).first();
-    // the card's first tap chooses it (its row takes the panel over, the map moves to its pin); the row keeps measuring
-    // from where it measured, so the card's words do not change under the finger
     await card().click();
     await expect(card()).toHaveAttribute("data-selected", "");
-    // Preview foot distance (xcard-dist); raised sheet keeps a distance line (may re-measure after the pin snap)
-    const meta = card().locator("[data-mv2='xcard-dist']");
-    await expect(meta).toHaveText(/^(Under 100 m|\d+ m|\d+(\.\d)? km)( from( the map)? centre)?$/);
+    await expect(card().locator("[data-mv2='xcard-dist']")).toHaveText(/^(Under 100 m|\d+ m|\d+(\.\d)? km)( from( the map)? centre)?$/);
     await card().click();
-    // Raised pinpeek puts distance on a cover-tile; the expanded sheet still uses [data-mv2=distance].
-    const sheetDist = head(page).locator("[data-mv2='distance'], [data-mv2='cover-tile'][data-kind='distance']");
-    await expect(sheetDist).toHaveText(/^(Under 100 m|\d+ m|\d+(\.\d)? km)( from( the map)? centre)?$/);
+    await expect(head(page).locator("[data-mv2='distance']")).toHaveText(/^(Under 100 m|\d+ m|\d+(\.\d)? km)( from( the map)? centre)?$/);
   });
 
-  test("a listing without a cover gets the neutral tile with its category icon", async ({ page, baseURL }) => {
+  test("four equal buttons, each at least 44 px, on one line; More holds the rest and gives focus back", async ({ page, baseURL }) => {
     const seed = await setUp(page, baseURL!);
-    await openCard(page, seed.contributors[2]);
-    const tile = head(page).locator("[data-mv2='card-media'][data-tile]");
-    await expect(tile).toBeVisible();
-    await expect(tile.locator("svg")).toHaveCount(1);
-    await expect(tile).toHaveAttribute("aria-hidden", "true");
-  });
-
-  test("tabs are exactly the ones with content, in the order Events, News, Gallery; only News shows only News", async ({ page, baseURL }) => {
-    const seed = await setUp(page, baseURL!, { gallery: 0 });
-    await openCard(page, seed.contributors[2]);
-    await expect.poll(() => tabNames(page)).toEqual(["News"]);
-    await page.getByRole("button", { name: "Close details" }).click();
-    await expect(sheet(page)).toHaveCount(0);
-
-    await openCard(page, seed.contributors[0]);
-    // the cover counts as a photo, so the Gallery tab is there even with an empty gallery
-    await expect.poll(() => tabNames(page)).toEqual(["Events", "News", "Gallery"]);
-  });
-
-  test("the first item of the default tab is in view as the sheet opens", async ({ page, baseURL }) => {
-    const seed = await setUp(page, baseURL!);
-    for (const [c, sel] of [
-      [seed.contributors[0], "[data-mv2='panel'] li"],
-      [seed.contributors[2], "[data-mv2='panel'] [data-mv2='hrow-item']"],
-    ] as const) {
-      await openCard(page, c);
-      const first = sheet(page).locator(sel).first();
-      await expect(first).toBeVisible();
-      const b = (await first.boundingBox())!;
-      const h = await page.evaluate(() => window.innerHeight);
-      expect(b.y).toBeGreaterThanOrEqual(0);
-      expect(b.y + b.height).toBeLessThanOrEqual(h);
-      expect(await sheet(page).locator("[data-mv2='scroller']").evaluate((e) => e.scrollTop)).toBe(0);
-      await page.getByRole("button", { name: "Close details" }).click();
-      await expect(sheet(page)).toHaveCount(0);
-    }
-  });
-
-  test("real touch: a sideways swipe switches tab, a swipe on the News row scrolls the row, a tap on a tab switches", async ({ page, baseURL }) => {
-    const seed = await setUp(page, baseURL!);
-    await openCard(page, seed.contributors[0], "tap");
-    await expect.poll(() => tabNames(page)).toEqual(["Events", "News", "Gallery"]);
-    const cdp = await touchSession(page);
-    expect(await selectedTab(page)).toBe("Events");
-
-    // finger to the left on the Events list: the next tab
-    const onList = await centreOf(page, "[data-mv2='panel'] li");
-    await swipe(cdp, { x: 300, y: onList.y }, 0, { dx: -200, steps: 10, ms: 200 });
-    await expect.poll(() => selectedTab(page)).toBe("News");
-    await expect(sheet(page)).toHaveAttribute("data-snap", "full");
-
-    // on the News row the same swipe is the row's: it scrolls, the tab stays
-    await expect(newsRow(page)).toBeVisible();
-    const onRow = await centreOf(page, "[data-mv2='panel'] [data-mv2='hrow-item']");
-    await swipe(cdp, { x: 320, y: onRow.y }, 0, { dx: -220, steps: 10, ms: 200 });
-    await expect.poll(() => newsRow(page).evaluate((e) => e.scrollLeft), { timeout: 3000 }).toBeGreaterThan(50);
-    // let the row's momentum settle on its card edge (a tap during a fling only stops the fling)
-    let x = -1;
-    await expect.poll(async () => { const now = await newsRow(page).evaluate((e) => e.scrollLeft); const still = now === x; x = now; return still; }, { intervals: [250] }).toBe(true);
-    expect(await selectedTab(page)).toBe("News");
-
-    // a tap on Gallery
-    await tapTouch(cdp, await centreOf(page, "[role='tab']:has-text('Gallery')"));
-    await expect.poll(() => selectedTab(page)).toBe("Gallery");
-
-    // finger to the right on the grid: back one tab (no wrap past the first)
-    const onGrid = await centreOf(page, "[data-mv2='panel'] [data-mv2='grid']");
-    await swipe(cdp, { x: 60, y: onGrid.y }, 0, { dx: 220, steps: 10, ms: 200 });
-    await expect.poll(() => selectedTab(page)).toBe("News");
-    await expect(page.locator("[data-mv2='viewer']")).toHaveCount(0); // the swipe opened no photo
+    await openPull(page, seed.places[0]);
+    const boxes = await head(page).locator("[data-mv2='hero-tile']").evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { top: Math.round(r.top), w: Math.round(r.width), h: r.height, right: r.right }; }));
+    expect(boxes).toHaveLength(4);
+    expect(new Set(boxes.map((b) => b.top)).size).toBe(1);
+    expect(Math.max(...boxes.map((b) => b.w)) - Math.min(...boxes.map((b) => b.w))).toBeLessThanOrEqual(1);
+    for (const b of boxes) { expect(b.h).toBeGreaterThanOrEqual(44); expect(b.w).toBeGreaterThanOrEqual(44); expect(b.right).toBeLessThanOrEqual(375); }
+    await tile(page, "more").tap();
+    await expect(dialog(page)).toBeVisible();
+    await expect(dialog(page).getByRole("button", { name: "See full page" })).toBeVisible();
+    await expect(dialog(page).getByRole("button", { name: "Share" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog(page)).toHaveCount(0);
+    await expect(sheet(page)).toBeVisible();          // Escape closed the dialog, not the pull-up under it
+    await expect(tile(page, "more")).toBeFocused();
+    await tile(page, "more").tap();
+    await page.goBack();                              // and so does Back
+    await expect(dialog(page)).toHaveCount(0);
     await expect(sheet(page)).toBeVisible();
   });
 
-  test("X closes to the Explore row: the card is still outlined and has focus", async ({ page, baseURL }) => {
-    const seed = await setUp(page, baseURL!);
+  test("real touch: up opens it, down rests it, down again goes back to the cards; a sideways swipe on a row is the row's", async ({ page, baseURL }) => {
+    const seed = await setUp(page, baseURL!, { gallery: 8 });
     const c = seed.contributors[0];
-    await openCard(page, c, "tap");
-    // a Contributor's sheet opens from the owner line of a place they run: that place's card is the one it closes to
-    const opener = ownedBy(page, c.id)!.id;
-    await page.getByRole("button", { name: "Close details" }).tap();
+    const rest = await openPull(page, c, "tap");
+    const cdp = await touchSession(page);
+    await swipe(cdp, await centreOf(page, "[data-mv2='xhead'] [data-mv2='name']"), -180, { steps: 12, ms: 300 });
+    const open = await stillTop(page);
+    expect(open).toBeLessThan(812 * 0.2);
+    expect(await body(page).evaluate((e) => e.scrollTop)).toBe(0);   // the swipe moved the panel, not the words in it
+    // open, the same swipe reads on
+    await swipe(cdp, { x: 180, y: 620 }, -300, { steps: 12, ms: 300 });
+    await expect.poll(() => body(page).evaluate((e) => e.scrollTop)).toBeGreaterThan(100);
+    expect(await stillTop(page)).toBe(open);
+    await body(page).evaluate((e) => { e.scrollTop = 0; });
+    // a row keeps its own sideways swipe
+    const row = sheet(page).locator("[data-row-kind='gallery'] [data-layout='row']");
+    await expect(row.locator("[data-mv2='shot']").first()).toBeVisible();
+    await row.scrollIntoViewIfNeeded();
+    const on = await centreOf(page, "[data-row-kind='gallery'] [data-mv2='shot']");
+    await swipe(cdp, { x: 320, y: on.y }, 0, { dx: -220, steps: 10, ms: 200 });
+    await expect.poll(() => row.evaluate((e) => e.scrollLeft)).toBeGreaterThan(50);
+    await expect(page.locator("[data-mv2='viewer']")).toHaveCount(0);
+    await body(page).evaluate((e) => { e.scrollTop = 0; });
+    await swipe(cdp, { x: 180, y: open + 160 }, 150, { steps: 12, ms: 500 });
+    expect(await stillTop(page)).toBe(rest);
+    // this Contributor was opened from their place's "by" line, so the first step down is that place again
+    await swipe(cdp, { x: 180, y: rest + 120 }, 200, { steps: 12, ms: 400 });
+    await expect(sheet(page)).toHaveAttribute("data-listing", `place:${seed.places[0].id}`);
+    const back = await stillTop(page);
+    await swipe(cdp, { x: 180, y: back + 120 }, 200, { steps: 12, ms: 400 });
     await expect(sheet(page)).toHaveCount(0);
-    await expect(page.locator("[data-mv2='pinpeek']")).toHaveCount(0);
-    await expect(explore(page)).toBeVisible();
-    await expect(cardOf(page, opener)).toHaveAttribute("data-selected", "");
+    await expect(peek(page)).toBeVisible();
   });
 
-  test("a swipe down at the top closes to the Explore row; a short one springs back", async ({ page, baseURL }) => {
+  test("a Contributor opens in the same pull-up from a place, and Back returns to that place, then to the cards", async ({ page, baseURL }) => {
     const seed = await setUp(page, baseURL!);
+    const p = seed.places[0];
     const c = seed.contributors[0];
-    await openCard(page, c, "tap");
-    const cdp = await touchSession(page);
-    const top = () => sheet(page).evaluate((e) => Math.round(e.getBoundingClientRect().top));
-    const rest = await top();
-
-    // 60 px, slowly: not far enough (a quarter of the sheet), back to full
-    const onCover = await centreOf(page, "[data-mv2='xhead'] [data-mv2='card-media']");
-    await swipe(cdp, onCover, 60, { steps: 12, ms: 600 });
-    await expect(sheet(page)).toHaveAttribute("data-snap", "full");
-    await expect.poll(top, { timeout: 3000 }).toBe(rest);
-
-    // from the cover (content at its top: the scroll hand-off), a long way down
-    await swipe(cdp, onCover, 320, { steps: 16, ms: 640 });
-    await expect(sheet(page)).toHaveCount(0);
-    const opener = ownedBy(page, c.id)!.id; // the place whose owner line opened it
-    await expect(cardOf(page, opener)).toHaveAttribute("data-selected", "");
-  });
-
-  test("a swipe up on the content scrolls it; the sheet does not move", async ({ page, baseURL }) => {
-    const seed = await setUp(page, baseURL!, { gallery: 30 });
-    await openCard(page, seed.contributors[0], "tap");
-    const cdp = await touchSession(page);
-    const scroller = sheet(page).locator("[data-mv2='scroller']");
-    await swipe(cdp, await centreOf(page, "[data-mv2='xhead'] [data-mv2='name']"), -300, { steps: 12, ms: 300 });
-    await expect.poll(() => scroller.evaluate((e) => e.scrollTop), { timeout: 3000 }).toBeGreaterThan(100);
-    await expect(sheet(page)).toHaveAttribute("data-snap", "full");
-  });
-
-  test("Back closes it to the row; raised pinpeek adds two history entries", async ({ page, baseURL }) => {
-    const seed = await setUp(page, baseURL!);
-    // A place opens raised pinpeek directly (two guards). A Contributor goes through the owner line and replaces them.
-    const p = seed.places[0] as unknown as { id: string; longitude: number; latitude: number };
     await jump(page, p.longitude, p.latitude);
     const before = await page.evaluate(() => history.length);
     await openListing(page, p.id);
-    await expect(sheet(page)).toBeVisible();
+    await expect(name(page)).toHaveText(p.name!);
     expect(await page.evaluate(() => history.length)).toBe(before + 2);
+    await sheet(page).locator(`[data-owner="${c.id}"]`).click();
+    await expect(name(page)).toHaveText(c.full_name);
+    await expect(name(page)).toBeFocused();
+    await expect(sheet(page)).toHaveCount(1);
+    await expect(head(page).locator("[data-mv2='cp-tick']")).toBeVisible();
+    await expect(head(page).locator("[data-mv2='cp-plate']")).toHaveCount(0);   // its logo
+    await expect.poll(() => rowKinds(page)).toEqual(["gallery", "events", "posts"]);
+    await page.goBack();
+    await expect(name(page)).toHaveText(p.name!);
     await page.goBack();
     await expect(sheet(page)).toHaveCount(0);
+    await expect(peek(page)).toBeVisible();
     await page.goBack();
-    await expect(page.locator("[data-mv2='pinpeek']")).toHaveCount(0);
+    await expect(peek(page)).toHaveCount(0);
     expect(new URL(page.url()).pathname).toBe("/");
   });
 
-  test("keyboard: Enter on the card opens it, the owner line opens its owner, the arrows move between tabs, Escape returns focus to the card", async ({ page, baseURL }) => {
+  test("only what a listing has is drawn: a Contributor with posts alone shows posts alone", async ({ page, baseURL }) => {
+    const seed = await setUp(page, baseURL!, { gallery: 0 });
+    await openPull(page, seed.contributors[2]);
+    await expect.poll(() => rowKinds(page)).toEqual(["posts"]);
+    await expect(sheet(page).locator("[data-mv2='pull-photo']")).toHaveCount(0);
+  });
+
+  test("a photo opens over the whole screen, and closing it comes back to the pull-up", async ({ page, baseURL }) => {
+    const seed = await setUp(page, baseURL!);
+    await openPull(page, seed.places[0]);
+    await page.locator("[data-mv2='pinpeek-bar'] [data-mv2='handle']").click();
+    const shot = sheet(page).locator("[data-mv2='shot']").first();
+    await shot.scrollIntoViewIfNeeded();
+    await shot.tap();
+    await expect(page.locator("[data-mv2='viewer']")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("[data-mv2='viewer']")).toHaveCount(0);
+    await expect(sheet(page)).toBeVisible();
+    await expect(shot).toBeFocused();
+  });
+
+  test("X closes every level at once: nothing stays chosen and no history entry is left behind", async ({ page, baseURL }) => {
+    const seed = await setUp(page, baseURL!);
+    const at = () => page.evaluate(() => (history.state as { idx?: number } | null)?.idx ?? 0);
+    const before = await at();
+    await openPull(page, seed.contributors[0], "tap");
+    await page.getByRole("button", { name: "Close details" }).tap();
+    await expect(peek(page)).toHaveCount(0);
+    await expect(explore(page)).toBeVisible();
+    await expect(page.locator(".mv2-pin.is-selected")).toHaveCount(0);
+    await expect.poll(at).toBe(before);
+  });
+
+  test("keyboard: the owner line and the handle work with Enter, and Escape steps back one at a time", async ({ page, baseURL }) => {
     const seed = await setUp(page, baseURL!);
     const c = seed.contributors[0];
-    const own = ownedBy(page, c.id)!;
-    await jump(page, own.lng, own.lat);
-    await openExploreAll(page);
-    const card = () => cardOf(page, own.id).first();
-    // Two clicks raise pinpeek (inline full sheet)
-    await card().click();
-    await expect(card()).toHaveAttribute("data-selected", "");
-    await card().click();
-    await expect(page.locator("[data-mv2='pinpeek']")).toHaveAttribute("data-raised", "");
-    await expect(sheet(page)).toBeVisible();
-    // the place's owner line, by keyboard, opens the Contributor in the same sheet
+    await openPull(page, seed.places[0]);
+    await page.locator("[data-mv2='pinpeek-bar'] [data-mv2='handle']").focus();
+    await page.keyboard.press("Enter");
+    expect(await stillTop(page)).toBeLessThan(812 * 0.2);
     await sheet(page).locator(`[data-owner="${c.id}"]`).focus();
     await page.keyboard.press("Enter");
-    await expect(head(page).locator("[data-mv2='name']")).toHaveText("Fixture Fellowship 1");
-    await page.getByRole("tab", { name: "Events" }).focus();
-    await page.keyboard.press("ArrowRight");
-    await expect.poll(() => selectedTab(page)).toBe("News");
+    await expect(name(page)).toHaveText(c.full_name);
+    await page.keyboard.press("Escape");
+    await expect(name(page)).toHaveText(seed.places[0].name!);
     await page.keyboard.press("Escape");
     await expect(sheet(page)).toHaveCount(0);
     await page.keyboard.press("Escape");
-    await expect(page.locator("[data-mv2='pinpeek']")).toHaveCount(0);
+    await expect(peek(page)).toHaveCount(0);
   });
 
-  test("every control in the header bar and the tab bar is at least 44 px", async ({ page, baseURL }) => {
-    const seed = await setUp(page, baseURL!);
-    await openCard(page, seed.contributors[0]);
-    await expect.poll(() => tabNames(page)).toEqual(["Events", "News", "Gallery"]);
-    const sizes = await sheet(page).locator("[data-mv2='xbar'] button, [role='tab']").evaluateAll((els) =>
-      els.map((e) => { const r = e.getBoundingClientRect(); return Math.min(r.width, r.height); }));
-    expect(sizes.length).toBe(4);
-    // to 1/100 px: a box under the sheet's translate can measure 43.99999 in floating point
-    for (const s of sizes) expect(Math.round(s * 100) / 100).toBeGreaterThanOrEqual(44);
-  });
-
-  test("reduced motion: the sheet and a newly chosen tab's panel arrive at once", async ({ page, baseURL }) => {
+  test("reduced motion: the panel arrives and changes height at once", async ({ page, baseURL }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     const seed = await setUp(page, baseURL!);
-    await openCard(page, seed.contributors[0]);
-    await page.getByRole("tab", { name: "News" }).click();
-    const panel = sheet(page).locator("[data-mv2='panel']");
-    await expect(panel).toHaveAttribute("data-enter", "next");
-    expect(await panel.evaluate((e) => getComputedStyle(e).animationDuration)).toBe("0s");
-    expect(await sheet(page).evaluate((e) => getComputedStyle(e).transitionDuration)).toBe("0s");
+    await openPull(page, seed.places[0]);
+    expect(await peek(page).evaluate((e) => getComputedStyle(e).transitionDuration)).toBe("0s");
   });
 });
 
-test.describe("#210 the clean map keeps the half sheet", () => {
+test.describe("the clean map keeps the half sheet", () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
   test("on the nav's Map a pin still opens the sheet at half, with the avatar header and the handle", async ({ page, baseURL }) => {
@@ -343,44 +282,59 @@ test.describe("#210 the clean map keeps the half sheet", () => {
     // a Contributor has no pin: its place's pin opens the half sheet, and the place's owner line opens theirs, still at half
     await openPinSheet(page, c.id);
     await expect(sheet(page)).toHaveAttribute("data-snap", "half");
-    await expect(sheet(page)).not.toHaveAttribute("data-expanded", "");
     await expect(sheet(page).locator("[data-mv2='handle']")).toBeVisible();
-    await expect(sheet(page).locator("[data-mv2='xhead']")).toHaveCount(0);
+    await expect(head(page)).toHaveCount(0);
     await expect.poll(() => tabNames(page)).toEqual(["Events", "News", "Gallery"]);
   });
 });
 
 // ────────────────────────────────────────────────────────────────────
-// The screenshots for the pull request. Off unless LISTING_SHOTS_DIR is set.
-test.describe("screenshots (LISTING_SHOTS_DIR)", () => {
-  const dir = process.env.LISTING_SHOTS_DIR;
-  test.skip(!dir, "set LISTING_SHOTS_DIR to write the screenshots");
-
+// Pictures of every kind, resting and open, and of the two full pages. They are kept in the Playwright report, so a change to the
+// design can be looked at without a deployment.
+test.describe("pictures for the report", () => {
   for (const look of ["light", "dark"] as const) {
-    test(`375 px, ${look}`, async ({ browser, baseURL }) => {
+    test(`375 px, ${look}`, async ({ browser, baseURL }, info) => {
+      test.slow();
       const ctx: BrowserContext = await browser.newContext({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2, colorScheme: look, baseURL });
       const page = await ctx.newPage();
+      const keep = async (name: string) => {
+        await page.waitForTimeout(500);
+        await info.attach(`${name}-${look}`, { body: await page.screenshot(), contentType: "image/png" });
+      };
       const seed = await setUp(page, baseURL!);
-      await openCard(page, seed.contributors[0], "tap");
-      await expect.poll(() => tabNames(page)).toEqual(["Events", "News", "Gallery"]);
-      await page.waitForTimeout(500);
-      await page.screenshot({ path: `${dir}/open-events-375-${look}.png` });
-      const cdp = await touchSession(page);
-      const onList = await centreOf(page, "[data-mv2='panel'] li");
-      await swipe(cdp, { x: 300, y: onList.y }, 0, { dx: -200, steps: 10, ms: 200 });
-      await expect.poll(() => selectedTab(page)).toBe("News");
-      await page.waitForTimeout(500);
-      await page.screenshot({ path: `${dir}/after-swipe-news-375-${look}.png` });
-      await page.getByRole("tab", { name: "Gallery" }).tap();
-      await page.waitForTimeout(500);
-      await page.screenshot({ path: `${dir}/gallery-375-${look}.png` });
-      await page.getByRole("button", { name: "Close details" }).tap();
-      await expect(sheet(page)).toHaveCount(0);
-      await page.waitForTimeout(300);
-      await page.screenshot({ path: `${dir}/closed-row-375-${look}.png` });
-      await openCard(page, seed.contributors[2], "tap");
-      await page.waitForTimeout(500);
-      await page.screenshot({ path: `${dir}/news-only-no-cover-375-${look}.png` });
+      for (const [kind, l] of [["place", seed.places[0]], ["event", seed.events[0]], ["contributor", seed.contributors[0]]] as const) {
+        await openPull(page, l);
+        if (kind === "event") {
+          await expect(sheet(page).locator("[data-fact='bring']")).toContainText("A Bible, Water to share, A folding chair and 1 more");
+          await expect(sheet(page).locator("[data-fact='who']")).toHaveCount(0);   // a visitor cannot count who is connected
+        }
+        await keep(`${kind}-rest`);
+        await page.locator("[data-mv2='pinpeek-bar'] [data-mv2='handle']").click();
+        await stillTop(page);
+        await keep(`${kind}-open`);
+      }
+      for (const [path, screen, id] of [["p", "place", seed.places[0].id], ["e", "event", seed.events[0].id]] as const) {
+        await page.goto(`/${path}/${id}`);
+        await expect(page.locator(`[data-screen='${screen}'] h1`)).toBeVisible({ timeout: 15_000 });
+        await keep(`${screen}-page`);
+        const last = page.locator(`[data-screen='${screen}'] [role='tab']`).last();
+        await last.click();
+        await last.scrollIntoViewIfNeeded();
+        await keep(`${screen}-page-last-part`);
+        expect(await scanTheme(page, `[data-screen='${screen}']`), `${screen}, last part`).toEqual([]);
+      }
+      await page.route("**/api/citizens/*", (route) => route.fulfill({ json: { data: {
+        id: "c0000000-0000-4000-8000-0000000000c1", full_name: "Fixture Citizen", avatar_url: `${baseURL}/fixture-img/200.svg`, bio: "A fictional person used only for this picture.",
+        handle: "fixture_citizen", discoverable: true, profile_video_url: null, is_self: false,
+        moments: [{ id: "m1", body: "A short note for the fixture.", image_url: null, created_at: new Date(FIXED_NOW - 3_600_000).toISOString(), expires_at: new Date(FIXED_NOW + 3_600_000).toISOString() }],
+      } } }));
+      await page.goto("/u/fixture_citizen");
+      await expect(page.locator("[data-citizen='fixture_citizen'] h1")).toBeVisible({ timeout: 15_000 });
+      await keep("citizen-page");
+      expect(await scanTheme(page, "[data-citizen='fixture_citizen']"), "citizen").toEqual([]);
+      // it starts below the crown, as every page does: Back is in reach (Me itself is the one that floats over the map)
+      await page.locator("[data-citizen='fixture_citizen']").getByRole("button", { name: "Back", exact: true }).click();
+      await expect.poll(() => new URL(page.url()).pathname).toBe("/");
       await ctx.close();
     });
   }

@@ -24,8 +24,6 @@
   --surface-1: #ffffff;          /* the sheet */
   --surface-2: #f5f1e8;          /* raised elements, tile placeholders */
   --logo-bg: #ffffff;            /* logos are drawn for a light page: they sit on white in BOTH looks */
-  --card-bg: transparent;        /* a surface for text that is drawn dark (Convince's note and row): light in the dark look */
-  --card-ink: #0a0908;           /* ...and that dark text, in either look */
   --map-base: #f9f9f6;           /* the live base style's background, for contrast checks */
 
   /* text */
@@ -41,6 +39,10 @@
   --ok: #1e6b3c;
   --closed: #a32d22;
   --error: #a32d22;
+  --warn: #8a4b00;               /* waiting, needs a look */
+  --info: #1f56b0;               /* a place, a message, a neutral fact */
+  --plum: #6f3f8f;               /* a team, the Connect team's own tools */
+  --cat-ink: 72%;                /* a category's own colour as text: this much of it, the rest --text-1 */
 
   /* pins: white border plus a dark hairline and the shadow, so a pin separates from a light map */
   --pin-border: #ffffff;
@@ -60,6 +62,7 @@
   --elev-2: 0 8px 28px rgba(10, 9, 8, 0.22);
   --pin-shadow: drop-shadow(0 3px 5px rgba(10, 9, 8, 0.32));
   --pin-lift: 0 3px 6px rgba(10, 9, 8, 0.3);
+  --pin-icon-shade: rgba(10, 9, 8, 0.5);
   --live: #d32f2f;
 
   /* ── scales (the same in both looks) ── */
@@ -92,6 +95,7 @@
   --z-pin: 10;
   --z-pin-kept: 3;           /* where pins overlap: a pin the filter keeps sits over the faded ones (founder, 2026-12-22) */
   --z-pin-lit: 4;            /* ...the lit pin (a Where to… card's) over those */
+  --z-pin-peek: 4;           /* ...a peeking event over its neighbours (never while a pin is lit or chosen) */
   --z-pin-chosen: 5;         /* ...and the chosen pin over everything */
   --z-controls: 20;
   --z-sheet: 120;
@@ -102,6 +106,8 @@
   --dur-morph: 480ms;          /* the crown opening into the sticky nav */
   --dur-base: 200ms;
   --dur-slow: 320ms;
+  --dur-hop: 1100ms;           /* a chosen event's icon hops and sways once, then rests */
+  --dur-peek: 1600ms;          /* an event in the focus circle peeks past its neighbours (every 5 s, MapV2Pins.PEEK_EVERY) */
   --dur-nudge-idle: 8s;                     /* the Where-to arrow: one tug pair, then a long rest */
   --dur-nudge-first: 3s;
   --ease-enter: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -123,6 +129,9 @@
   --pin-ring-w: 3px;               /* the category-colour ring around a logo */
   --pin-badge: 14px;             /* category glyph badge on a logo pin */
   --pin-tail: 8px;
+  --pin-icon-lift: 4px;             /* an event's icon stands this far above its point, on its shadow */
+  --pin-icon-shade-w: 34px;
+  --pin-icon-shade-h: 10px;
   --pin-dot-size: 12px;          /* a pin outside the focus circle: a dot in its category colour */
   --pin-dot-scale: 0.25;         /* the full pin shrinks to this on its way to a dot */
   --pp-tug-dur: 3600ms;          /* one hint cycle: two small tugs, then a rest */
@@ -146,13 +155,6 @@
   --font-body: 'Plus Jakarta Sans', ui-sans-serif, sans-serif;
   --viewer-bg: rgba(10, 9, 8, 0.94);
   --viewer-fg: #f7f4ee;
-  --on-media: #ffffff;                 /* text/icons on a dark photo cover */
-  --on-media-muted: rgba(255, 255, 255, 0.55);
-  --on-media-chip: rgba(0, 0, 0, 0.28);
-  --cover-text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --cover-scrim: linear-gradient(180deg, rgba(0, 0, 0, 0.02) 40%, rgba(0, 0, 0, 0.5) 100%);
-  --cover-foot-inset: 10px;            /* title / tiles sit this far above the cover bottom edge */
-
   --handle-stack-gap: 1px;             /* bar + chevron in the grab handle */
   --report-compact-h: calc(var(--space-6) + var(--space-1)); /* 28px: quiet Report under hero */
   --qr-paper: #ffffff;               /* a QR code is always black on white, in either look */
@@ -226,16 +228,21 @@
   --xp-tile-size-phone: 72px;               /* ...on a phone: still two thumbs wide (>= --hit), 12 px less foot */
   --cp-max: 720px;                          /* the full Contributor profile page: reading width */
   --cp-bg-h: 72vh;                          /* its backdrop photo, fading out from the top to about the middle of the page */
-  --lp-cover-h: 208px;                      /* the Place and Event pages: the cover */
-  --lp-face: 56px;                          /* the poster's picture on a cover */
   --lp-circle: 40px;                        /* a circular social button */
   --lp-popup-w: 720px;                      /* the Event pop-up on a wide window */
   --lp-popup-h: 90vh;
   --cp-logo: 88px;                          /* its logo plate */
+  --cp-plate-ico: 46%;                      /* a place's category icon on its plate */
+  --hero-tile-h: 60px;                      /* one of the four equal buttons (4t) */
+  --pp-rest: 66dvh;                         /* the raised pull-up at rest: a third of the map stays in view above it */
+  --pull-air: 76px;                         /* the photo in the clear, above the listing's plate */
+  --pull-photo-h: 248px;                    /* the photo behind the listing's top */
+  --pull-plate: 72px;                       /* the plate in the pull-up */
+  --citizen-video-h: 256px;                 /* a Citizen's intro video */
+  --pull-shot: 132px;                       /* a photo in the pull-up's row */
   --cp-tick: 22px;                          /* the verified tick inside its circle */
   --cp-tile-w: 152px;                       /* an event tile on the profile */
   --cp-tile-h: 96px;
-  --cp-photo: 112px;                        /* a gallery photo */
   --xl-media: 56px;                         /* the picture or glyph at the left of an Events / Places / Contributors list row */
   --xp-arrow-h: 20px;                       /* a phone's pull-up arrow row under the Where to… tiles */
   /* a phone's lowered Where to… strip: handle band + the app tabs + tiles + the arrow row (the safe-area inset is added where it is used) */
@@ -318,6 +325,28 @@
   --xs-preview-img: 168px;
   --xs-refine-w: 380px;
   --xs-dock-clear: 112px;                   /* room under Explore's last row for the floating nav */
+  --pt-ico: 36px;                           /* the Contributor portal (4p): a row's round icon */
+  --pt-pic: 44px;                           /* ...its picture */
+  --pt-row: 56px;                           /* ...its height */
+  --pt-tile: 76px;                          /* a Start tile */
+  --pt-count: 24px;                         /* a waiting count */
+  --pt-track-w: 46px;                       /* a switch */
+  --pt-track-h: 28px;
+  --pt-knob: 22px;
+  --pt-track: #cfc9bb;                      /* ...while it is off */
+  --pt-knob-bg: #ffffff;
+  --pt-cover-h: 180px;                      /* the picture on an event's or a place's pull-up */
+  --pt-bars-h: 120px;
+  --pt-bar: 6px;
+  --pt-splash-h: 300px;
+  --pt-max: 560px;                          /* a pull-up's width on a wide screen */
+  --live-ring-w: 3px;                       /* "here now": the ring round a picture */
+  --live-ring-gap: 2.5px;
+  --live-stall: 34px;                       /* ...and the stall that breaks it */
+  --live-out: 9px;                          /* how far the stall hangs over the picture's corner */
+  --pin-stall: 20px;
+  --pin-live-ring: 56px;
+  --dur-live: 5s;                           /* one slow turn of the live ring, most of it at rest */
 }
 
 /* ── 2. Tokens: dark (the setting, built from the same brand tokens) ── */
@@ -325,7 +354,6 @@
   --surface-0: #0a0908;
   --surface-1: #1a1714;
   --surface-2: #26221d;
-  --card-bg: #ffffff;
   --map-bg: #292929;              /* what the map shows before its tiles arrive (the old map's was warm beige) */
   --map-base: #292929;           /* dataviz-dark background hsl(0,0%,16%) */
 
@@ -339,6 +367,10 @@
   --ok: #62d68f;
   --closed: #ff8f80;
   --error: #ff8f80;
+  --warn: #ffb961;
+  --info: #93b3e0;
+  --plum: #cfabe8;
+  --cat-ink: 42%;
 
   --pin-border: #ffffff;
   --pin-line: #f7f6f1;
@@ -385,6 +417,7 @@
   --float-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
   --wash: 22%;
   --veil-rgb: 12 11 10;
+  --pt-track: #4a443b;
 }
 
 /* ── 3. Reduced motion: every duration collapses, so no transition or
@@ -394,6 +427,8 @@
     --dur-fast: 0ms;
     --dur-base: 0ms;
     --dur-slow: 0ms;
+    --dur-hop: 0ms;
+    --dur-peek: 0ms;
     --dur-morph: 0ms;
     --shimmer-dur: 0ms;
   }
@@ -424,6 +459,9 @@
 }
 .maplibregl-marker[data-layer='kept'] {
   z-index: var(--z-pin-kept);
+}
+.maplibregl-marker[data-peek] {
+  z-index: var(--z-pin-peek);
 }
 .maplibregl-marker[data-layer='lit'] {
   z-index: var(--z-pin-lit);
@@ -526,7 +564,7 @@
 .mv2-pin[data-dot] :is([data-mv2='label'], [data-mv2='count'], [data-mv2='live'], [data-mv2='bubble']) {
   display: none;
 }
-/* Every pin is neutral until it is tapped (founder, 2026-11-25): cream with a black outline and glyph on the light map,
+/* Every pin but an event icon is neutral until it is tapped (founder, 2026-11-25): cream with a black outline and glyph on the light map,
    charcoal with a white one on the dark map. Only the chosen pin (and the one a card lights) wears its category colour, the same
    colour its card takes. The pin's colour is set inline on .mv2-pin; its parts read it from the body, so the body holds
    the outline look instead. */
@@ -637,6 +675,144 @@
 .cc-map[data-cc-photo='1'] .mv2-pin.is-loaded:not(.is-broken) [data-mv2='badge'],
 .mv2-pin.is-selected.is-loaded:not(.is-broken) [data-mv2='badge'] {
   opacity: 1;
+}
+
+/* An event's category icon (app/map-v2-pins.jsx, eventIcon; founder, 2026-12-23): EmojiTwo's drawing standing on a soft
+   shadow, with no disc, tail or colour behind it. Always in full colour, so an event is
+   seen among the neutral places. The disc is only hidden: it carries the photo a chosen icon turns over to, and it comes back
+   whole if the icon fails to load (is-noicon). */
+.mv2-pin--icon:not(.is-noicon) :is([data-mv2='disc'], [data-mv2='tail'], [data-mv2='badge']) {
+  visibility: hidden;
+}
+.mv2-pin--icon.is-noicon :is([data-mv2='icon'], [data-mv2='icon-shade']) {
+  display: none;
+}
+[data-mv2='icon'] {
+  position: absolute;
+  left: 0;
+  bottom: var(--pin-icon-lift);
+  width: var(--pin-size);
+  height: var(--pin-size);
+  transform-origin: 50% 100%;
+}
+[data-mv2='icon-img'] {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+}
+[data-mv2='icon-shade'] {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: var(--pin-icon-shade-w);
+  height: var(--pin-icon-shade-h);
+  margin-left: calc(var(--pin-icon-shade-w) / -2);
+  background: radial-gradient(closest-side, var(--pin-icon-shade), transparent);
+}
+/* every 5 s an event in the focus circle rises over the pins around it, looks both ways and settles (MapV2Pins.peek sets
+   data-peek for one pass) */
+.maplibregl-marker[data-peek] [data-mv2='icon'] {
+  animation: mv2-icon-peek var(--dur-peek) var(--ease-enter) 1;
+}
+.maplibregl-marker[data-peek] [data-mv2='icon-shade'] {
+  animation: mv2-icon-peek-shade var(--dur-peek) var(--ease-enter) 1;
+}
+/* chosen: one hop and a sway once the pin has grown, then still. With a photo that has loaded, the icon then turns edge-on
+   and the photo turns in, in a plain white ring. Reduced motion takes every duration and delay to 0: the photo just shows. */
+.mv2-pin--icon.is-selected [data-mv2='icon'] {
+  animation: mv2-icon-hop var(--dur-hop) var(--ease-enter) var(--dur-base) 1;
+}
+.mv2-pin--icon.is-selected [data-mv2='icon-shade'] {
+  animation: mv2-icon-shade var(--dur-hop) var(--ease-enter) var(--dur-base) 1;
+}
+.mv2-pin--icon.is-selected.is-loaded:not(.is-broken):not(.is-noicon) [data-mv2='icon'] {
+  animation:
+    mv2-icon-hop var(--dur-hop) var(--ease-enter) var(--dur-base) 1,
+    mv2-turn-out var(--dur-base) var(--ease-exit) calc(var(--dur-base) + var(--dur-hop)) 1 forwards;
+}
+.mv2-pin--icon.is-selected.is-loaded:not(.is-broken):not(.is-noicon) [data-mv2='disc'] {
+  visibility: visible;
+  top: auto;
+  bottom: var(--pin-icon-lift);
+  background: var(--pin-border);
+  box-shadow: 0 0 0 1px var(--pin-hairline);
+  animation: mv2-turn-in var(--dur-base) var(--ease-enter) calc(var(--dur-base) + var(--dur-hop) + var(--dur-base)) 1 both;
+}
+@keyframes mv2-turn-out {
+  to {
+    transform: scaleX(0);
+  }
+}
+@keyframes mv2-turn-in {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes mv2-icon-hop {
+  0%,
+  100% {
+    transform: none;
+  }
+  12% {
+    transform: scale(1.08, 0.9);
+  }
+  32% {
+    transform: translateY(-24%) scale(0.97, 1.05) rotate(-7deg);
+  }
+  52% {
+    transform: scale(1.05, 0.94) rotate(4deg);
+  }
+  70% {
+    transform: translateY(-7%) rotate(-3deg);
+  }
+  86% {
+    transform: scale(1.02, 0.98) rotate(1deg);
+  }
+}
+@keyframes mv2-icon-peek {
+  0%,
+  100% {
+    transform: none;
+  }
+  25% {
+    transform: translateY(-32%) rotate(-9deg);
+  }
+  50% {
+    transform: translateY(-32%) rotate(9deg);
+  }
+  75% {
+    transform: translateY(-26%) rotate(-4deg);
+  }
+}
+@keyframes mv2-icon-peek-shade {
+  0%,
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+  25%,
+  75% {
+    transform: scale(0.66);
+    opacity: 0.6;
+  }
+}
+@keyframes mv2-icon-shade {
+  0%,
+  52%,
+  86%,
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+  32% {
+    transform: scale(0.66);
+    opacity: 0.6;
+  }
+  70% {
+    transform: scale(0.88);
+    opacity: 0.85;
+  }
 }
 
 /* place / event / idea silhouettes */
@@ -1237,13 +1413,8 @@
 [data-mv2='socials'] {
   margin: 0 0 var(--space-3);
 }
-/* Convince's own text is drawn for a light surface, so it keeps one under it in either look */
 [data-mv2='convince'] {
   margin: 0 0 var(--space-3);
-  padding: var(--space-3);
-  border-radius: var(--radius-md);
-  background: var(--card-bg);
-  color: var(--card-ink);
 }
 
 /* each tab is a full --hit tall; the bar's underline sits below them (#210: it used to take 1 px from the tabs) */
@@ -3232,7 +3403,7 @@ button[data-mv2='quiet-main'] {
   border-color: var(--accent-ink);
   box-shadow: 0 0 0 var(--select-w) var(--accent-ink);
 }
-/* the chip's outline in the group colour: 4m (shared with the expanded sheet's header) */
+/* the chip's outline in the group colour: 4m (shared with the clean map's sheet) */
 [data-mv2='card-media'][data-tile] {
   display: flex;
   align-items: center;
@@ -3436,52 +3607,12 @@ button[data-mv2='quiet-main'] {
     transform: none;
   }
 }
-
-/* ── 4n. The expanded listing sheet (app/map-v2-sheet.jsx `expanded`, issue #210) ──────────────
-   An Explore card opens the sheet at full: a fixed bar (the grab bar to the eye, X at --hit to a thumb), then a header
-   at the top of the content that scrolls with it: the cover in the card's own 16:9 media box (a neutral tile with the
-   category icon when there is none), the name, the card's category chip in its group colour (--cat-c from data-cat)
-   and the facts (distance in km, open state, followers). A newly chosen tab's panel slides in from the side it came
-   from, over --dur-base, so reduced motion shows it at once. */
-[data-mv2='xbar'] {
-  display: grid;
-  grid-template-columns: var(--hit) 1fr var(--hit);
-  align-items: center;
-  min-height: var(--hit);
-  padding: 0 var(--space-2);
-}
-[data-mv2='xbar'] > [data-mv2='handle-bar'] {
-  grid-column: 2;
-  justify-self: center;
-}
-[data-mv2='xbar'] > [data-mv2='icon-btn'] {
-  grid-column: 3;
-}
+/* ── 4n. The pull-up's header and a sheet panel's way in ── */
 [data-mv2='xhead'] {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   padding: 0 0 var(--space-3);
-  font-family: var(--font-body);
-}
-[data-mv2='xhead'] > [data-mv2='card-media'] {
-  border-radius: var(--radius-md);
-}
-/* raised pin-peek / expanded card: PR 383 body font + spacing (not the old display serif) */
-[data-mv2='sheet'][data-inline] [data-mv2='xhead'] [data-mv2='name'],
-[data-mv2='sheet'][data-expanded] [data-mv2='xhead'] [data-mv2='name'] {
-  font-family: var(--font-body);
-  font-size: var(--fs-3);
-  line-height: var(--lh-3);
-  font-weight: var(--fw-semibold);
-  letter-spacing: -0.01em;
-}
-[data-mv2='xmeta'] {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0;
   font-family: var(--font-body);
 }
 /* C41: "Open to collaborate". Gold fill with the contrast label (never white on gold).
@@ -3503,8 +3634,7 @@ button[data-mv2='quiet-main'] {
 [data-mv2='collab-chip'] svg {
   flex: none;
 }
-[data-mv2='explore-card'] [data-mv2='card-chip'],
-[data-mv2='xhead'] [data-mv2='card-chip'] {
+[data-mv2='explore-card'] [data-mv2='card-chip'] {
   align-self: flex-start;
   padding: 0 var(--space-2);
   border: 1px solid var(--cat-c, var(--divider));
@@ -4959,7 +5089,12 @@ button[data-mv2='app-end-go']:disabled {
   [data-mv2='explore-dock']::before {
     top: calc(var(--space-6) * -1);
   }
+  /* Off the map the band ends just above the nav's own buttons: over a picture or a card the tall one read as a slab (founder,
+     2026-12-24). It is solid behind the buttons, so the page running under them never makes their words hard to read. */
   [data-mv2='explore-dock']:not([data-ride])::before {
+    top: calc(var(--space-2) * -1);
+    -webkit-mask-image: linear-gradient(to top, black calc(100% - var(--space-4)), transparent 100%);
+    mask-image: linear-gradient(to top, black calc(100% - var(--space-4)), transparent 100%);
     bottom: calc((var(--safe-bottom) + var(--space-1)) * -1);
   }
   [data-mv2='explore-dock'][data-ride][data-rest]::before {
@@ -5608,6 +5743,19 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   overflow: hidden;
   touch-action: auto;
   transform: translateY(0);
+  --pp-ta: pan-y;
+  --pp-ta-row: pan-x pan-y;
+}
+/* Raised, at rest (founder, 2026-12-23): --pp-rest tall. The body holds only what shows, so nothing focused is off the screen, and
+   a vertical swipe belongs to the panel (it opens or lowers) while the rows keep their sideways one. */
+[data-mv2='pinpeek'][data-raised][data-rest] {
+  --pp-ta: pan-x;
+  --pp-ta-row: pan-x;
+  transform: translateY(max(0px, calc(100% - var(--pp-rest))));
+}
+[data-mv2='pinpeek'][data-raised][data-rest]:not([data-drag]) [data-mv2='pinpeek-body'] {
+  flex: 0 0 auto;
+  height: calc(min(100%, var(--pp-rest)) - var(--hit));
 }
 [data-mv2='pinpeek'][data-raised]::before {
   content: '';
@@ -5658,20 +5806,20 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   /* none: at scroll-top a continued downward swipe lowers the drawer (JS), not the page */
   overscroll-behavior: none;
   -webkit-overflow-scrolling: touch;
-  touch-action: pan-y;
+  touch-action: var(--pp-ta);
 }
 /* Descendants: pan-y so a vertical swipe anywhere in the body scrolls it. Horizontal rows add pan-x
    (pan-x pan-y). pan-x alone intersects the body's pan-y to none and kills vertical swipe on cards/rows. */
 [data-mv2='pinpeek'][data-raised] [data-mv2='pinpeek-body'] *,
 [data-mv2='pinpeek'][data-raised] [data-mv2='pinpeek-body'] *::before,
 [data-mv2='pinpeek'][data-raised] [data-mv2='pinpeek-body'] *::after {
-  touch-action: pan-y;
+  touch-action: var(--pp-ta);
 }
 [data-mv2='pinpeek'][data-raised] [data-mv2='pinpeek-body'] [data-mv2='xrow'],
 [data-mv2='pinpeek'][data-raised] [data-mv2='pinpeek-body'] [data-mv2='xrow'] *,
 [data-mv2='pinpeek'][data-raised] [data-mv2='pinpeek-body'] [data-mv2='hrow'] [data-layout='row'],
 [data-mv2='pinpeek'][data-raised] [data-mv2='pinpeek-body'] [data-mv2='hrow'] [data-layout='row'] * {
-  touch-action: pan-x pan-y;
+  touch-action: var(--pp-ta-row);
 }
 [data-mv2='home']:not([data-narrow]) [data-mv2='pinpeek'] {
   left: 50%;
@@ -5682,6 +5830,9 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 }
 [data-mv2='home']:not([data-narrow]) [data-mv2='pinpeek'][data-raised] {
   transform: translateX(-50%);
+}
+[data-mv2='home']:not([data-narrow]) [data-mv2='pinpeek'][data-raised][data-rest] {
+  transform: translateX(-50%) translateY(max(0px, calc(100% - var(--pp-rest))));
 }
 [data-mv2='pinpeek'] > [data-mv2='pinpeek-bar'] {
   position: relative;
@@ -5952,193 +6103,6 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   text-align: center;
   white-space: nowrap;
 }
-[data-mv2='handle-row'] {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  padding-top: var(--space-1);
-}
-[data-mv2='handle-chip'] {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: calc(var(--space-6) + var(--space-1));
-  height: calc(var(--space-6) + var(--space-1));
-  border: 1px solid var(--divider);
-  border-radius: var(--radius-full);
-  background: var(--surface-0);
-  color: var(--accent);
-  text-decoration: none;
-}
-[data-mv2='handle-chip']:hover,
-[data-mv2='handle-chip']:focus-visible {
-  border-color: var(--accent);
-  outline: var(--focus-w) solid var(--focus-ring);
-  outline-offset: var(--focus-offset);
-}
-/* Raised pinpeek: 16:9 cover; avatar + copy ~10px above bottom; tiles bottom-right (founder, 2026-11-22) */
-[data-mv2='xhead'][data-hero] {
-  gap: 0;
-  padding: 0 0 var(--space-2);
-}
-[data-mv2='cover-hero'] {
-  position: relative;
-  width: 100%;
-  margin: 0;
-  border-radius: var(--radius-md);
-  overflow: visible;
-  isolation: isolate;
-}
-[data-mv2='cover-hero'] > [data-mv2='card-media'] {
-  display: block;
-  width: 100%;
-  height: auto;
-  min-height: 0;
-  max-height: none;
-  aspect-ratio: 16 / 9;
-  border-radius: var(--radius-md);
-  overflow: hidden;
-  background: var(--surface-2);
-}
-[data-mv2='cover-hero'] > [data-mv2='card-media'][data-blank] {
-  background: linear-gradient(135deg, var(--surface-2) 0%, var(--surface-1) 100%);
-}
-[data-mv2='cover-hero'] > [data-mv2='card-media'] img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-[data-mv2='cover-hero'] > [data-mv2='card-media'] svg {
-  display: none;
-}
-[data-mv2='cover-scrim'] {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  bottom: 0;
-  border-radius: var(--radius-md);
-  background: var(--cover-scrim);
-  pointer-events: none;
-  z-index: var(--z-sticky);
-}
-[data-mv2='cover-foot'] {
-  position: absolute;
-  left: var(--space-3);
-  right: var(--space-3);
-  bottom: var(--cover-foot-inset);
-  z-index: var(--z-xp-layer);
-  display: flex;
-  flex-direction: row;
-  align-items: flex-end;
-  gap: var(--space-3);
-  pointer-events: none;
-}
-[data-mv2='cover-avatar'] {
-  flex: none;
-  /* slightly larger again (~60 → ~64) */
-  width: calc(var(--space-8) + var(--space-4));
-  height: calc(var(--space-8) + var(--space-4));
-  margin: 0;
-  border-radius: var(--radius-full);
-  border: var(--pin-ring-w) solid var(--surface-0);
-  box-shadow: var(--elev-2);
-  background: var(--surface-0);
-  overflow: hidden;
-  /* gentle hang under the cover edge — kept low so it does not climb the sticky nav */
-  transform: translateY(18%);
-}
-[data-mv2='cover-avatar'] [data-mv2='avatar'] {
-  width: 100%;
-  height: 100%;
-}
-[data-mv2='cover-copy'] {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  gap: var(--space-1);
-  padding-bottom: var(--space-1);
-  color: var(--viewer-fg);
-  text-shadow: var(--cover-text-shadow);
-  pointer-events: none;
-}
-[data-mv2='cover-copy'] [data-mv2='name'] {
-  margin: 0;
-  color: inherit;
-  font-family: var(--font-body);
-  font-size: var(--fs-3);
-  line-height: var(--lh-3);
-  font-weight: var(--fw-semibold);
-  letter-spacing: -0.015em;
-}
-[data-mv2='cover-meta'] {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1);
-  margin: 0;
-}
-[data-mv2='cover-meta'] > [data-mv2='card-chip'] {
-  border-color: var(--on-media-muted);
-  background: var(--on-media-chip);
-  color: var(--viewer-fg);
-}
-[data-mv2='cover-meta'] > [data-mv2='cover-by'] {
-  display: block;
-  width: 100%;
-  padding-left: var(--space-3);
-  color: var(--on-media-muted);
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  font-weight: var(--fw-regular);
-  text-shadow: var(--cover-text-shadow);
-}
-/* The distance and the date sit in the cover's top-right corner, clear of the name, the category and the host at its foot
-   (founder, 2026-12-23: at the foot the date covered "by Citizens Builder", and a long host name had nowhere to go). */
-[data-mv2='cover-rail'] {
-  position: absolute;
-  right: var(--space-3);
-  top: var(--space-3);
-  z-index: var(--z-xp-layer);
-  display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: center;
-  gap: var(--space-1);
-  max-width: 55%;
-  pointer-events: none;
-}
-[data-mv2='cover-tile'] {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  max-width: 100%;
-  padding: var(--space-1) var(--space-2);
-  border-radius: var(--radius-full);
-  background: color-mix(in srgb, var(--surface-0) 88%, transparent);
-  color: var(--text-1);
-  font-family: var(--font-body);
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  font-weight: var(--fw-semibold);
-  -webkit-backdrop-filter: blur(var(--cover-tile-blur));
-  backdrop-filter: blur(var(--cover-tile-blur));
-  text-shadow: none;
-}
-[data-mv2='cover-tile'] svg {
-  flex: none;
-  color: var(--accent-ink);
-}
-[data-mv2='xhead'][data-hero] > [data-mv2='handle-row'] {
-  /* room for the slight avatar hang only — no large empty gap */
-  margin-top: calc(var(--space-4) + var(--space-1));
-  padding-right: var(--space-4);
-}
 [data-mv2='sheet-foot'] {
   display: flex;
   flex-direction: column;
@@ -6317,7 +6281,7 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 }
 /* The same colour carries on above the cover, into the raised pin carousel's top bar, fading in from the bar's top
    (founder, 2026-12-23: "seep into the area above the cover photo and not stop dead on that top line"). The sheet hands
-   its photo and colour up as --peek-glow and --peek-glow-c (map-v2-sheet.jsx, Splash), because the scrolling body clips
+   its photo and colour up as --peek-glow and --peek-glow-c (pull-up.jsx, Splash), because the scrolling body clips
    the splash. This glow is the carousel's own layer, under the bar and the body (their --z-sticky), --pp-glow-h tall
    from the carousel's top: it fades in over the bar and out below it, where the splash, itself fading in at its top,
    takes over, so there is no line. Both start at the top of the photo. */
@@ -6379,8 +6343,8 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 [data-mv2='sheet'][data-inline] [data-mv2='scroller'][data-top] {
   overflow: visible;
   padding-inline: 0;
-  --mv2-ta: pan-y;
-  --mv2-ta-row: pan-x pan-y;
+  --mv2-ta: var(--pp-ta);
+  --mv2-ta-row: var(--pp-ta-row);
 }
 [data-mv2='sheet'][data-inline] [data-mv2='scroller'],
 [data-mv2='sheet'][data-inline] [data-mv2='scroller'] * {
@@ -7398,7 +7362,6 @@ main[data-mv2='xs-wrap'] {
   color: var(--accent-contrast);
 }
 
-[data-mv2='pinpeek'] [data-mv2='cover-hero'],
 [data-mv2='pinpeek'] [data-mv2='card-media'] {
   border-radius: var(--radius-card);
 }
@@ -7737,7 +7700,7 @@ main[data-mv2='xs-wrap'] {
   font-size: var(--fs-2);
   line-height: var(--lh-2);
 }
-[data-mv2='cp'] > :not([data-mv2='cp-bg']):not([data-mv2='cp-back']) {
+[data-mv2='cp'] > :not([data-mv2='cp-bg']):not([data-mv2='cp-back']):not([data-lp='close']) {
   position: relative;
 }
 /* The cover is the page's backdrop: it fills the top of the page and fades into the page colour by about the middle. */
@@ -7758,6 +7721,25 @@ main[data-mv2='xs-wrap'] {
     color-mix(in srgb, var(--surface-0) 30%, transparent) 0%,
     color-mix(in srgb, var(--surface-0) 78%, transparent) 45%,
     var(--surface-0) 100%);
+}
+/* on a phone the app's top bar sits above the page: the picture fades into it, as it does in the pull-up */
+@media (max-width: 47.9375rem) {
+  [data-mv2='cp-bg'] {
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, black var(--space-8));
+    mask-image: linear-gradient(to bottom, transparent 0, black var(--space-8));
+  }
+}
+/* only the picture's colours (a Citizen's page), blurred like the pull-up's */
+[data-mv2='cp-bg'][data-soft] > * {
+  filter: blur(var(--sheet-splash-blur)) saturate(var(--sheet-splash-sat)) brightness(var(--sheet-splash-bright));
+  transform: scale(1.2);
+}
+[data-mv2='citizen-video'] {
+  display: block;
+  width: 100%;
+  max-height: var(--citizen-video-h);
+  border-radius: var(--radius-lg);
+  background: var(--viewer-bg);
 }
 [data-mv2='cp-hero'] {
   padding: calc(var(--space-8) + var(--space-5)) var(--space-4) 0;
@@ -7828,8 +7810,8 @@ main[data-mv2='xs-wrap'] {
   margin: 0;
   color: var(--text-2);
 }
-[data-mv2='cp-meta'] > * + *::before,
-[data-mv2='cp-facts'] > * + *::before {
+[data-mv2='cp-meta'] > *:not(:last-child)::after,
+[data-mv2='cp-facts'] > *:not(:last-child)::after {
   content: '\00b7';
   padding: 0 var(--space-2);
 }
@@ -8144,17 +8126,6 @@ main[data-mv2='xs-wrap'] {
 [data-mv2='cp-open'][data-open='closed'] {
   color: var(--closed);
 }
-[data-mv2='cp-photos'] {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(var(--cp-photo), 1fr));
-  gap: var(--space-2);
-}
-[data-mv2='cp-photos'] img {
-  width: 100%;
-  aspect-ratio: 1 / 1;
-  object-fit: cover;
-  border-radius: var(--radius-sm);
-}
 [data-mv2='cp-post-card'] {
   display: flex;
   flex-direction: column;
@@ -8245,76 +8216,16 @@ main[data-mv2='xs-wrap'] {
   font-weight: var(--fw-semibold);
   cursor: pointer;
 }
-
 /* ── 4p. The pull-up's owner links and Contact choices (the raised pin sheet) ── */
-[data-mv2='cover-avatar'][data-link] {
-  padding: 0;
-  pointer-events: auto;
-  cursor: pointer;
-}
-[data-mv2='cover-meta'] > [data-mv2='cover-by'][data-link] {
-  width: auto;
-  padding: 0 0 0 var(--space-3);
-  border: 0;
-  background: transparent;
-  font-family: inherit;
-  text-align: left;
-  text-decoration: underline;
-  text-underline-offset: var(--space-1);
-  pointer-events: auto;
-  cursor: pointer;
-}
-[data-mv2='cover-avatar'][data-link]:focus-visible,
-[data-mv2='cover-by'][data-link]:focus-visible {
-  outline: var(--focus-w) solid var(--focus-ring);
-  outline-offset: var(--focus-offset);
-}
-[data-mv2='contact-list'] {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin: 0;
-  padding: var(--space-1) var(--space-4) var(--space-2);
-  list-style: none;
-}
-[data-mv2='volunteer-row'] {
-  display: flex;
-  padding-top: var(--space-2);
-}
 
-/* ── 4q. The full Place page and Event page, and the Event pop-up (app/listing-pages.jsx) ── */
+/* ── 4q. The full Place page and Event page, and the Event pop-up (app/listing-pages.jsx): the parts under the shared top (4o, 4p) ── */
 [data-lp-screen] > div {
   background: var(--surface-0);
 }
-[data-lp='page'] {
-  position: relative;
-  max-width: var(--cp-max);
-  margin: 0 auto;
-  padding-bottom: var(--space-8);
-  color: var(--text-1);
-  font-family: var(--font-body);
-  font-size: var(--fs-2);
-  line-height: var(--lh-2);
-}
-[data-lp='hero'] {
-  position: relative;
-}
-[data-lp='cover'] {
-  position: relative;
-  height: var(--lp-cover-h);
-  overflow: hidden;
-  background: var(--surface-2);
-}
-[data-lp='scrim'] {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--scrim) 60%, transparent) 0%, transparent 35%, var(--scrim) 100%);
-}
-[data-lp='back'],
 [data-lp='close'] {
   position: absolute;
   top: var(--space-3);
+  right: var(--space-3);
   z-index: var(--z-sticky);
   display: inline-flex;
   align-items: center;
@@ -8329,131 +8240,13 @@ main[data-mv2='xs-wrap'] {
   color: var(--text-1);
   cursor: pointer;
 }
-[data-lp='back'] {
-  left: var(--space-3);
-}
-[data-lp='close'] {
-  right: var(--space-3);
-}
-[data-lp='foot'] {
-  position: absolute;
-  left: var(--space-4);
-  right: var(--space-4);
-  bottom: var(--space-3);
-  display: flex;
-  align-items: flex-end;
-  gap: var(--space-3);
-  color: var(--on-media);
-  text-shadow: var(--cover-text-shadow);
-}
-/* The picture sits in the middle of the ring: the ring's border leaves less room than the picture's own size, and a
-   picture kept at the start overflowed to the right, so initials sat off centre (founder, 2026-12-23). Centred, any
-   overflow is cut evenly from both sides. */
-[data-lp='face'] {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--lp-face);
-  height: var(--lp-face);
-  padding: 0;
-  border: var(--pin-ring-w) solid var(--surface-0);
-  border-radius: var(--radius-full);
-  background: var(--surface-0);
-  box-shadow: var(--elev-2);
-  overflow: hidden;
-}
-button[data-lp='face'] {
-  cursor: pointer;
-}
-[data-lp='copy'] {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-[data-lp='title'] {
-  margin: 0;
-  color: inherit;
-  font-size: var(--fs-3);
-  line-height: var(--lh-3);
-  font-weight: var(--fw-semibold);
-  overflow-wrap: anywhere;
-}
-[data-lp='by'] {
-  align-self: flex-start;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--on-media-muted);
-  font-family: inherit;
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  text-align: left;
-}
-button[data-lp='by'] {
-  min-height: var(--hit);
-  text-decoration: underline;
-  text-underline-offset: var(--space-1);
-  cursor: pointer;
-}
-[data-lp='chips'] {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-}
-[data-lp='chip'] {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: 0 var(--space-2);
-  border: 1px solid var(--on-media-muted);
-  border-radius: var(--radius-full);
-  background: var(--on-media-chip);
-  color: var(--on-media);
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  text-shadow: none;
-}
-[data-lp='chip-dot'] {
-  width: var(--space-2);
-  height: var(--space-2);
-  border-radius: var(--radius-full);
-  background: var(--cat-c, var(--on-media));
-}
-[data-lp='chip'][data-live] {
-  background: var(--closed);
-  border-color: var(--closed);
-}
-[data-lp='back']:focus-visible,
 [data-lp='close']:focus-visible,
-[data-lp='face']:focus-visible,
-[data-lp='by']:focus-visible,
-[data-lp='btn']:focus-visible,
 [data-lp='circle']:focus-visible,
-[data-lp='visit']:focus-visible,
-[data-lp='collapse']:focus-visible,
 [data-lp='react']:focus-visible,
 [data-lp='host']:focus-visible,
 [data-lp='place-link']:focus-visible {
   outline: var(--focus-w) solid var(--focus-ring);
   outline-offset: var(--focus-offset);
-}
-[data-lp='body'] {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
-  padding: var(--space-4);
-}
-[data-lp='under-cover'] {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-[data-lp='under-cover']:empty {
-  display: none;
 }
 [data-lp='circles'] {
   display: flex;
@@ -8471,20 +8264,6 @@ button[data-lp='by'] {
   background: var(--surface-1);
   color: var(--accent-ink);
 }
-[data-lp='visit'] {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--lp-circle);
-  padding: 0 var(--space-4);
-  border: 1px solid var(--divider);
-  border-radius: var(--radius-full);
-  background: var(--surface-1);
-  color: var(--text-1);
-  font-weight: var(--fw-semibold);
-  text-decoration: none;
-}
-[data-lp='meta'],
 [data-lp='counts'] {
   margin: 0;
   color: var(--text-2);
@@ -8564,65 +8343,6 @@ button[data-lp='by'] {
 [data-lp='serve'] p {
   margin: 0;
 }
-[data-lp='actions'] {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-[data-lp='btn'] {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  min-height: var(--hit);
-  padding: 0 var(--space-4);
-  border: 1px solid var(--divider);
-  border-radius: var(--radius-full);
-  background: var(--surface-1);
-  color: var(--text-1);
-  font-family: inherit;
-  font-size: var(--fs-2);
-  font-weight: var(--fw-semibold);
-  text-decoration: none;
-  cursor: pointer;
-}
-[data-lp='btn'][data-primary] {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--accent-contrast);
-}
-[data-lp='btn'][data-on]:not([data-primary]) {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-[data-lp='contact-list'] {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-[data-lp='collapsible'] {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-[data-lp='collapse'] {
-  align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--hit);
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--text-2);
-  font-family: inherit;
-  font-size: var(--fs-2);
-  font-weight: var(--fw-semibold);
-  cursor: pointer;
-}
 [data-lp='section'] {
   display: flex;
   flex-direction: column;
@@ -8636,22 +8356,10 @@ button[data-lp='by'] {
   font-weight: var(--fw-semibold);
   color: var(--text-2);
 }
-[data-lp='photos'] {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(var(--cp-photo), 1fr));
-  gap: var(--space-2);
-}
-[data-lp='photos'] img {
-  width: 100%;
-  aspect-ratio: 1 / 1;
-  object-fit: cover;
-  border-radius: var(--radius-sm);
-}
 [data-lp='notice'] {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  margin: var(--space-4) var(--space-4) 0;
   padding: var(--space-3);
   border: 1px solid var(--divider);
   border-radius: var(--radius-md);
@@ -8766,12 +8474,9 @@ button[data-lp='by'] {
   box-shadow: var(--reader-elev);
   outline: none;
 }
-[data-lp='popup'] [data-lp='page'] {
-  padding-bottom: var(--space-4);
-}
 [data-lp='popup-empty'] {
   position: relative;
-  min-height: var(--lp-cover-h);
+  min-height: var(--pull-photo-h);
 }
 @media (prefers-reduced-motion: no-preference) {
   [data-lp='popup'] {
@@ -9131,4 +8836,1329 @@ button[data-lp='by'] {
   color: var(--text-1);
   white-space: pre-line;
   overflow-wrap: anywhere;
+}
+
+/* ── 4t. The shared top of a listing: who runs it, the four buttons (app/listing-actions.jsx) and the pull-up (app/pull-up.jsx).
+      Founder, 2026-12-23: the portal's top across Connect, condensed for the map ── */
+
+/* a place's plate is its category, an event's is its day; a Contributor's stays the logo (4o) */
+[data-mv2='cp-plate'] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: var(--cp-logo);
+  height: var(--cp-logo);
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
+  color: var(--text-1);
+}
+[data-mv2='cp-plate'][data-kind='icon'] {
+  color: var(--cat-c, var(--accent-ink));
+}
+[data-mv2='cp-plate'][data-kind='icon'] svg {
+  width: var(--cp-plate-ico);
+  height: var(--cp-plate-ico);
+}
+[data-mv2='cp-plate'] b {
+  font-family: var(--font-display);
+  font-size: var(--fs-4);
+  line-height: var(--lh-4);
+  font-weight: var(--fw-semibold);
+}
+[data-mv2='cp-plate'] span {
+  color: var(--cat-c, var(--accent-ink));
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  font-weight: var(--fw-semibold);
+}
+[data-mv2='cp-by'] {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  min-height: var(--space-6);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-1);
+  font-family: inherit;
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  text-align: left;
+}
+[data-mv2='cp-by'] > :first-child {
+  flex: none;
+}
+[data-mv2='cp-by'] > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+[data-mv2='cp-by'] b {
+  font-weight: var(--fw-semibold);
+}
+[data-mv2='cp-by'][data-link] {
+  min-height: var(--hit);
+  cursor: pointer;
+}
+[data-mv2='cp-by'][data-link] b {
+  text-decoration: underline;
+  text-decoration-color: var(--text-2);
+  text-underline-offset: var(--space-1);
+}
+
+/* the four equal buttons: Connect, two of the Contributor's choice, More */
+[data-mv2='hero-tiles'] {
+  display: flex;
+  gap: var(--space-2);
+  width: 100%;
+}
+[data-mv2='hero-tile'] {
+  flex: 1 1 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: 0;
+  min-height: var(--hero-tile-h);
+  padding: var(--space-1);
+  border: 1px solid var(--theme-line);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--surface-1) 78%, transparent);
+  color: var(--text-1);
+  font-family: inherit;
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  font-weight: var(--fw-semibold);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-enter);
+}
+[data-mv2='hero-tile'] > svg {
+  flex: none;
+}
+[data-mv2='hero-tile'] > span {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-mv2='hero-tile'][data-primary] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+[data-mv2='hero-tile'][data-on]:not([data-primary]) {
+  border-color: var(--accent-ink);
+  background: var(--accent-soft);
+}
+[data-mv2='hero-tile'][data-skeleton] {
+  cursor: default;
+}
+[data-mv2='hero-tile']:active,
+[data-mv2='shot']:active {
+  transform: scale(0.97);
+}
+@media (hover: hover) {
+  [data-mv2='hero-tile']:hover {
+    border-color: var(--accent-ink);
+  }
+  [data-mv2='la-row']:hover,
+  button[data-mv2='pull-fact']:hover,
+  a[data-mv2='pull-fact']:hover {
+    background: var(--surface-2);
+  }
+}
+
+/* what More and Contact list */
+[data-mv2='la-dialog'] {
+  max-width: var(--qr-card-w);
+}
+[data-mv2='la-head'] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+[data-mv2='la-head'] h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  outline: none;
+}
+[data-mv2='la-list'] {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+[data-mv2='la-list'] > li + li {
+  border-top: 1px solid var(--divider);
+}
+[data-mv2='la-row'] {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--hit);
+  padding: var(--space-2) 0;
+  border: 0;
+  background: none;
+  color: var(--text-1);
+  font-family: inherit;
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  font-weight: var(--fw-semibold);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+[data-mv2='la-row'] > svg {
+  flex: none;
+  color: var(--text-2);
+}
+[data-mv2='la-row'][data-on] > svg {
+  color: var(--accent-ink);
+}
+
+/* the pull-up: the photo stands clear above the plate, then fades behind the words. It starts where the bar's glow ends (4k), so
+   there is no line between them. */
+[data-mv2='pull-photo'] {
+  position: absolute;
+  top: 0;
+  left: calc(var(--space-4) * -1);
+  right: calc(var(--space-4) * -1);
+  z-index: var(--z-under);
+  height: var(--pull-photo-h);
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, black var(--space-6), black 60%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, black var(--space-6), black 60%, transparent 100%);
+}
+[data-mv2='pull-photo'] img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+[data-mv2='pull-photo']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom,
+    transparent 0,
+    color-mix(in srgb, var(--theme-base) 6%, transparent) var(--space-8),
+    color-mix(in srgb, var(--theme-base) 72%, transparent) var(--pull-air),
+    color-mix(in srgb, var(--theme-base) 88%, transparent) 60%,
+    var(--theme-base) 100%);
+}
+[data-mv2='sheet'][data-inline] [data-mv2='xhead'] {
+  padding: var(--pull-air) 0 var(--space-3);
+}
+[data-mv2='cp-pull'] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  --cp-logo: var(--pull-plate);
+}
+[data-mv2='cp-pull-line'] {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+[data-mv2='cp-pull-line'] > [data-mv2='cp-logo'] {
+  flex: none;
+}
+[data-mv2='cp-pull-text'] {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+[data-mv2='cp-pull'] [data-mv2='cp-title'] {
+  max-width: 100%;
+}
+[data-mv2='cp-pull'] [data-mv2='cp-meta'] {
+  color: var(--text-1);
+}
+[data-mv2='cp-pull'] [data-mv2='name'] {
+  font-family: var(--font-body);
+}
+[data-mv2='name-link'] {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+[data-mv2='sheet'][data-inline] [data-mv2='scroller'] > [data-mv2='collab-chip'] {
+  margin: 0 0 var(--space-3);
+}
+[data-mv2='pull-words'] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin: 0 0 var(--space-3);
+  color: var(--text-1);
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+}
+[data-mv2='pull-facts'] {
+  margin: 0 0 var(--space-4);
+}
+[data-mv2='pull-fact'] {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--hit);
+  padding: var(--space-1) 0;
+  border: 0;
+  background: none;
+  color: var(--text-1);
+  font-family: inherit;
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  text-align: left;
+  text-decoration: none;
+}
+[data-mv2='pull-fact'] + [data-mv2='pull-fact'] {
+  border-top: 1px solid var(--divider);
+}
+button[data-mv2='pull-fact'],
+a[data-mv2='pull-fact'] {
+  cursor: pointer;
+}
+[data-mv2='pull-fact'] > svg {
+  flex: none;
+  color: var(--text-2);
+}
+[data-mv2='pull-fact-text'] {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+[data-mv2='pull-fact-text'] b {
+  font-weight: var(--fw-semibold);
+}
+[data-mv2='pull-fact-text'] small {
+  display: block;
+  color: var(--text-2);
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+}
+[data-mv2='pull-fact-text'] [data-status='open'] {
+  color: var(--ok);
+}
+[data-mv2='pull-fact-text'] [data-status='closed'] {
+  color: var(--closed);
+}
+[data-mv2='sheet'][data-inline] [data-mv2='profile-row-title'] {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 0;
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+}
+[data-mv2='profile-row-title'] small {
+  flex: none;
+  color: var(--text-2);
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+}
+[data-mv2='shot'] {
+  flex: none;
+  display: block;
+  width: var(--pull-shot);
+  height: var(--pull-shot);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-enter);
+}
+[data-mv2='shot'] img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+[data-mv2='cp-by']:focus-visible,
+[data-mv2='hero-tile']:focus-visible,
+[data-mv2='la-row']:focus-visible,
+[data-mv2='name-link']:focus-visible,
+[data-mv2='pull-fact']:focus-visible {
+  outline: var(--focus-w) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+/* inside its own edge: the row it sits in clips what stands outside */
+[data-mv2='shot']:focus-visible {
+  outline: var(--focus-w) solid var(--focus-ring);
+  outline-offset: calc(var(--focus-w) * -1);
+}
+
+/* ── 4p. Contributor portal (app/portal.jsx), the shared hero's live and layered parts (app/page-hero.jsx) and "Catch us here"
+      (app/pop-ups.jsx): founder, 2026-12-23 ── */
+
+/* the hero: one picture for each section, cross-fading */
+[data-mv2='cp-bg-layer'] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity var(--dur-morph) var(--ease-enter);
+}
+[data-mv2='cp-bg-layer'][data-on] {
+  opacity: 1;
+}
+/* here now: the ring, and the stall that breaks it */
+[data-mv2='cp-logo'][data-live] {
+  position: relative;
+  box-shadow: 0 0 0 var(--live-ring-gap) var(--surface-0), 0 0 0 calc(var(--live-ring-gap) + var(--live-ring-w)) var(--ok), var(--elev-2);
+}
+[data-mv2='cp-logo-live'] {
+  position: absolute;
+  z-index: var(--z-sticky);
+  right: calc(var(--live-out) * -1);
+  bottom: calc(var(--live-out) * -1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--live-stall);
+  height: var(--live-stall);
+  border-radius: var(--radius-full);
+  background: var(--surface-1);
+  color: var(--ok);
+}
+[data-mv2='cp-head'] [data-mv2='collab-chip'] {
+  align-self: flex-start;
+}
+[data-mv2='live-line'] {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--ok);
+  font-weight: var(--fw-semibold);
+}
+[data-mv2='live-line'] i {
+  flex: none;
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-full);
+  background: currentColor;
+}
+[data-mv2='cp-action'] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--hit);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-full);
+  background: var(--surface-1);
+  color: var(--text-1);
+  font-family: inherit;
+  font-size: var(--fs-2);
+  font-weight: var(--fw-semibold);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+[data-mv2='cp-action'][data-primary] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+[data-mv2='cp-action'][data-tone='stop'] {
+  color: var(--error);
+}
+[data-mv2='cp-action']:disabled {
+  opacity: var(--disabled-opacity);
+  cursor: default;
+}
+[data-mv2='cp-action']:focus-visible,
+[data-mv2='portal-row']:focus-visible,
+[data-mv2='portal-tile']:focus-visible,
+[data-mv2='portal-link']:focus-visible,
+[data-mv2='portal-chip']:focus-visible,
+[data-mv2='portal-toggle']:focus-visible,
+[data-mv2='portal-round']:focus-visible,
+[data-mv2='portal-close']:focus-visible,
+[data-mv2='portal-choice'] button:focus-visible,
+[data-mv2='portal-cal-grid'] button:focus-visible,
+[data-mv2='portal-pick']:focus-visible,
+[data-mv2='portal-field'] :focus-visible {
+  outline: var(--focus-w) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+/* five sections across a phone: they share the row, and stay in reach while the page scrolls */
+[data-mv2='cp-tabs'][data-sticky] {
+  position: sticky;
+  z-index: var(--z-controls);
+  top: var(--space-2);
+  width: auto;
+  max-width: calc(100% - var(--space-6));
+  margin-inline: var(--space-3);
+  background: var(--explore-bg);
+}
+[data-mv2='cp'] > [data-mv2='cp-tabs'][data-sticky] {
+  position: sticky;
+}
+[data-mv2='cp-tabs'][data-sticky] button {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 var(--space-1);
+  white-space: nowrap;
+}
+[data-mv2='cp-tab-count'],
+[data-mv2='portal-count'] {
+  flex: none;
+  display: inline-block;
+  min-width: var(--pt-count);
+  height: var(--pt-count);
+  padding: 0 var(--space-2);
+  box-sizing: border-box;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-size: var(--fs-1);
+  line-height: var(--pt-count);
+  font-weight: var(--fw-semibold);
+  text-align: center;
+}
+[data-mv2='cp-tab-count'] {
+  min-width: var(--space-5);
+  height: var(--space-5);
+  margin-left: var(--space-1);
+  padding: 0 var(--space-1);
+  line-height: var(--space-5);
+}
+
+/* the portal's own pieces */
+[data-portal] small,
+[data-mv2='portal-toggle'] small,
+[data-mv2='portal-pull'] small,
+[data-mv2='spot-card'] small,
+[data-mv2='pop-switch'] small {
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  color: var(--text-2);
+}
+[data-portal] p,
+[data-mv2='portal-pull'] p {
+  margin: 0;
+}
+[data-mv2='portal-h'] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+[data-mv2='portal-link'] {
+  min-height: var(--hit);
+  margin: calc(var(--space-3) * -1) 0;
+  padding: 0 var(--space-1);
+  border: 0;
+  background: none;
+  color: var(--accent-ink);
+  font-family: inherit;
+  font-size: var(--fs-2);
+  font-weight: var(--fw-semibold);
+  text-decoration: underline;
+  text-underline-offset: var(--space-1);
+  cursor: pointer;
+}
+[data-mv2='portal-stack'],
+[data-mv2='pop-switch'],
+[data-mv2='spot-card'] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+[data-mv2='portal-group'],
+[data-mv2='portal-list'],
+[data-mv2='portal-activity'] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+[data-mv2='portal-name'] {
+  margin: 0;
+  font-size: var(--fs-3);
+  line-height: var(--lh-3);
+  font-weight: var(--fw-semibold);
+  color: var(--text-1);
+  overflow-wrap: anywhere;
+}
+[data-mv2='portal-card'],
+[data-mv2='spot-card'] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-inner);
+  background: var(--surface-1);
+}
+/* the portal and the admin screens, while their script is on its way (later.jsx) */
+[data-mv2='later'] {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-3);
+  min-height: 60vh;
+  padding: var(--space-5);
+  color: var(--text-2);
+  text-align: center;
+}
+[data-mv2='portal-splash'] {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--theme-line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--float-shadow);
+  overflow: hidden;
+}
+[data-mv2='portal-splash'] [data-mv2='portal-row'] {
+  background: transparent;
+  border-color: transparent;
+  padding: 0;
+}
+[data-mv2='portal-splash-bg'] {
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-under);
+  pointer-events: none;
+}
+[data-mv2='portal-splash-bg'] > * {
+  filter: blur(var(--sheet-splash-blur)) saturate(var(--sheet-splash-sat)) brightness(var(--sheet-splash-bright));
+  transform: scale(1.3);
+}
+[data-mv2='portal-splash-bg']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--theme-base) calc(var(--sheet-splash-veil) + 20%), transparent);
+}
+[data-mv2='portal-lead'] {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+[data-mv2='portal-lead'] > span:last-child,
+[data-mv2='portal-row-text'] {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+[data-mv2='portal-lead'] b,
+[data-mv2='portal-row-text'] b {
+  font-weight: var(--fw-semibold);
+  overflow-wrap: anywhere;
+}
+[data-mv2='portal-row-text'] small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-mv2='portal-ico'] {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--pt-ico);
+  height: var(--pt-ico);
+  border-radius: var(--radius-full);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+[data-mv2='portal-ico'][data-tone='ok'] {
+  width: var(--pt-pic);
+  height: var(--pt-pic);
+  background: var(--surface-1);
+  color: var(--ok);
+}
+[data-mv2='portal-pic'] {
+  flex: none;
+  width: var(--pt-pic);
+  height: var(--pt-pic);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+[data-mv2='portal-row'] {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  box-sizing: border-box;
+  min-height: var(--pt-row);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+  color: var(--text-1);
+  font-family: inherit;
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  text-align: left;
+}
+button[data-mv2='portal-row']:not(:disabled) {
+  cursor: pointer;
+}
+[data-mv2='portal-row'] > svg {
+  flex: none;
+  color: var(--text-2);
+}
+[data-mv2='portal-tag'] {
+  flex: none;
+  align-self: center;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+}
+[data-mv2='portal-tag'][data-state='live'] {
+  color: var(--ok);
+}
+[data-mv2='portal-tag'][data-state='cancelled'] {
+  color: var(--error);
+}
+[data-mv2='cp-tile-body'] [data-mv2='portal-tag'] {
+  align-self: flex-start;
+  margin-top: var(--space-1);
+}
+[data-mv2='portal-tiles'] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--pt-tile), 1fr));
+  gap: var(--space-2);
+}
+[data-mv2='portal-tile'] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--pt-tile);
+  padding: var(--space-2) var(--space-1);
+  border: 1px solid var(--theme-line);
+  border-radius: var(--radius-inner);
+  background: var(--xp-tile);
+  color: var(--text-1);
+  font-family: inherit;
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+}
+[data-mv2='portal-strip'] {
+  display: flex;
+  gap: var(--space-3);
+  margin: 0 calc(var(--space-4) * -1);
+  padding: 0 var(--space-4) var(--space-1);
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-padding-left: var(--space-4);
+  scrollbar-width: none;
+}
+[data-mv2='portal-strip'] > * {
+  flex: none;
+  width: var(--cp-tile-w);
+  scroll-snap-align: start;
+}
+[data-mv2='portal-empty'],
+[data-mv2='portal-view-only'] {
+  color: var(--text-2);
+}
+[data-mv2='portal-view-only'] {
+  padding: 0 var(--space-4) var(--space-3);
+}
+[data-mv2='portal-note'] {
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  color: var(--text-1);
+}
+[data-mv2='portal-error'] {
+  color: var(--error);
+}
+[data-mv2='portal-ask'] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+[data-mv2='portal-chips'] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+[data-mv2='portal-chip'] {
+  min-height: var(--hit);
+  padding: 0 var(--space-4);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-full);
+  background: var(--surface-1);
+  color: var(--text-1);
+  font-family: inherit;
+  font-size: var(--fs-2);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+}
+[data-mv2='portal-chip'][aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+[data-mv2='portal-choice'] {
+  display: flex;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-full);
+  background: var(--glass-bg);
+}
+[data-mv2='portal-choice'] button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: var(--hit);
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--text-2);
+  font-family: inherit;
+  font-size: var(--fs-2);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+}
+/* more choices than fit side by side: each keeps its words, and the row scrolls */
+[data-mv2='portal-choice'][data-scroll] {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+[data-mv2='portal-choice'][data-scroll] button {
+  flex: 1 0 auto;
+  padding: 0 var(--space-3);
+  white-space: nowrap;
+}
+[data-mv2='portal-choice'] button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--text-1);
+}
+[data-mv2='portal-field'] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-weight: var(--fw-semibold);
+}
+[data-mv2='portal-field'] input,
+[data-mv2='portal-field'] textarea,
+[data-mv2='portal-field'] select,
+[data-mv2='portal-pick'] {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: var(--hit);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+  color: var(--text-1);
+  font-family: inherit;
+  font-size: var(--fs-3);
+  line-height: var(--lh-3);
+  font-weight: var(--fw-regular);
+}
+[data-mv2='portal-pick'] {
+  width: auto;
+  max-width: 100%;
+}
+[data-mv2='portal-toggle'] {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--hit);
+  padding: var(--space-1) 0;
+  border: 0;
+  background: none;
+  color: var(--text-1);
+  font-family: inherit;
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  text-align: left;
+  cursor: pointer;
+}
+[data-mv2='portal-toggle'] + [data-mv2='portal-toggle'] {
+  border-top: 1px solid var(--divider);
+}
+/* the switch alone, beside words of its own */
+[data-mv2='portal-toggle'][data-bare] {
+  flex: none;
+  width: auto;
+}
+[data-mv2='portal-toggle'] > span {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+[data-mv2='portal-toggle'] b {
+  font-weight: var(--fw-semibold);
+}
+[data-mv2='portal-toggle'] > i {
+  flex: none;
+  position: relative;
+  width: var(--pt-track-w);
+  height: var(--pt-track-h);
+  border-radius: var(--radius-full);
+  background: var(--pt-track);
+  transition: background var(--dur-base) var(--ease-enter);
+}
+[data-mv2='portal-toggle'] > i::after {
+  content: '';
+  position: absolute;
+  top: calc((var(--pt-track-h) - var(--pt-knob)) / 2);
+  left: calc((var(--pt-track-h) - var(--pt-knob)) / 2);
+  width: var(--pt-knob);
+  height: var(--pt-knob);
+  border-radius: var(--radius-full);
+  background: var(--pt-knob-bg);
+  box-shadow: var(--elev-1);
+  transition: transform var(--dur-base) var(--ease-enter);
+}
+[data-mv2='portal-toggle'][aria-checked='true'] > i {
+  background: var(--accent);
+}
+[data-mv2='portal-toggle'][aria-checked='true'] > i::after {
+  transform: translateX(calc(var(--pt-track-w) - var(--pt-track-h)));
+}
+[data-mv2='portal-toggle'][aria-disabled='true'] {
+  opacity: var(--disabled-opacity);
+  cursor: default;
+}
+[data-mv2='portal-figs'] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--pt-tile), 1fr));
+  gap: var(--space-2);
+}
+[data-mv2='portal-figs'] > div {
+  display: flex;
+  flex-direction: column;
+}
+[data-mv2='portal-figs'] b {
+  font-family: var(--font-display);
+  font-size: var(--fs-4);
+  line-height: var(--lh-4);
+  font-weight: var(--fw-semibold);
+}
+[data-mv2='portal-activity'] li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--hit);
+}
+[data-mv2='portal-activity'] li > svg {
+  flex: none;
+  color: var(--accent-ink);
+}
+[data-mv2='portal-activity'] li > span {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* the calendar: one month, past and to come */
+[data-mv2='portal-cal'] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-inner);
+  background: var(--surface-1);
+}
+[data-mv2='portal-cal-bar'] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  text-align: center;
+}
+[data-mv2='portal-cal-bar'] h3 {
+  margin: 0;
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  font-weight: var(--fw-semibold);
+}
+[data-mv2='portal-round'],
+[data-mv2='portal-close'] {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--hit);
+  height: var(--hit);
+  padding: 0;
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-full);
+  background: var(--glass-bg);
+  color: var(--text-1);
+  cursor: pointer;
+}
+[data-mv2='portal-cal-grid'] {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  justify-items: center;
+}
+[data-mv2='portal-cal-wd'] {
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  color: var(--text-2);
+}
+[data-mv2='portal-cal-grid'] button {
+  position: relative;
+  width: 100%;
+  max-width: var(--hit);
+  height: var(--hit);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: none;
+  color: var(--text-1);
+  font-family: inherit;
+  font-size: var(--fs-2);
+  cursor: pointer;
+}
+[data-mv2='portal-cal-grid'] button b {
+  font-weight: var(--fw-regular);
+}
+[data-mv2='portal-cal-grid'] button[data-has] b,
+[data-mv2='portal-cal-grid'] button[aria-current] b {
+  font-weight: var(--fw-semibold);
+}
+[data-mv2='portal-cal-grid'] button[data-past]:not([data-has]) {
+  color: var(--text-2);
+}
+[data-mv2='portal-cal-grid'] button[aria-current] {
+  box-shadow: inset 0 0 0 1px var(--accent-ink);
+}
+[data-mv2='portal-cal-grid'] button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+[data-mv2='portal-cal-grid'] button i {
+  position: absolute;
+  left: 50%;
+  bottom: var(--space-1);
+  width: var(--space-1);
+  height: var(--space-1);
+  transform: translateX(-50%);
+  border-radius: var(--radius-full);
+  background: var(--accent-ink);
+}
+[data-mv2='portal-cal-grid'] button[aria-pressed='true'] i {
+  background: var(--accent-contrast);
+}
+
+/* the numbers */
+[data-mv2='portal-big'] {
+  font-family: var(--font-display);
+  font-size: var(--fs-display);
+  line-height: var(--lh-display);
+  font-weight: var(--fw-semibold);
+}
+[data-mv2='portal-bars'] {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  height: var(--pt-bars-h);
+}
+[data-mv2='portal-bars'] > span {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  height: 100%;
+}
+[data-mv2='portal-bars'] b {
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  font-weight: var(--fw-regular);
+}
+[data-mv2='portal-bars'] i {
+  width: 100%;
+  min-height: 1px;
+  flex: none;
+  max-height: calc(100% - var(--lh-1) * 2 - var(--space-2));
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  background: var(--cat-learn);
+}
+[data-mv2='portal-bars'] > span:last-child i {
+  background: var(--accent);
+}
+[data-mv2='portal-numbers'] {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+[data-mv2='portal-numbers'] li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-2) 0;
+}
+[data-mv2='portal-numbers'] li + li {
+  border-top: 1px solid var(--divider);
+}
+[data-mv2='portal-numbers'] b {
+  font-weight: var(--fw-semibold);
+}
+[data-mv2='portal-numbers'] u {
+  grid-column: 1 / -1;
+  height: var(--pt-bar);
+  border-radius: var(--radius-full);
+  background: var(--surface-2);
+  text-decoration: none;
+  overflow: hidden;
+}
+[data-mv2='portal-numbers'] u i {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: var(--cat-learn);
+}
+
+/* a pull-up */
+[data-mv2='portal-scrim'] {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-sheet);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: var(--scrim);
+}
+[data-mv2='portal-pull'] {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: var(--pt-max);
+  max-height: var(--sheet-full-h);
+  border-radius: var(--radius-card) var(--radius-card) 0 0;
+  background: var(--theme-base);
+  color: var(--text-1);
+  box-shadow: var(--elev-2);
+  font-family: var(--font-body);
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-mv2='portal-pull'] {
+    animation: portal-up var(--dur-slow) var(--ease-enter);
+  }
+}
+@keyframes portal-up {
+  from { opacity: 0; transform: translateY(40%); }
+  to { opacity: 1; transform: translateY(0); }
+}
+[data-mv2='portal-pull-bg'] {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--pt-splash-h);
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(black 40%, transparent);
+  mask-image: linear-gradient(black 40%, transparent);
+  overflow: hidden;
+}
+[data-mv2='portal-pull-bg'] > * {
+  filter: blur(var(--sheet-splash-blur)) saturate(var(--sheet-splash-sat)) brightness(var(--sheet-splash-bright));
+  transform: scale(1.3);
+}
+[data-mv2='portal-pull-bg']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--theme-base) calc(var(--sheet-splash-veil) + 20%), transparent);
+}
+[data-mv2='portal-pull-bar'] {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-3) var(--space-2) var(--space-4);
+}
+[data-mv2='portal-pull-bar'] h2 {
+  margin: 0;
+  font-size: var(--fs-3);
+  line-height: var(--lh-3);
+  font-weight: var(--fw-semibold);
+  outline: none;
+}
+[data-mv2='portal-pull-body'] {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-1) var(--space-4) calc(var(--space-6) + var(--safe-bottom));
+}
+[data-mv2='portal-pull-body'] > [data-mv2='portal-stack'] {
+  gap: var(--space-5);
+}
+/* a tool or a form inside a section: its parts, evenly spaced */
+[data-mv2='portal-plate'] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+[data-mv2='portal-cover'] {
+  position: relative;
+  height: var(--pt-cover-h);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+[data-mv2='portal-cover'] [data-mv2='portal-tag'] {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-3);
+}
+
+/* Catch us here: on the pull-up and the page */
+[data-mv2='sheet-spot'] {
+  padding: 0 var(--space-4) var(--space-3);
+}
+[data-mv2='spot-where'],
+[data-mv2='spot-note'] {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+[data-mv2='xcard-live'][data-here] {
+  color: var(--ok);
+}
+[data-mv2='xcard-live'][data-here] i {
+  background: var(--ok);
+}
+
+/* ...and on the map: the Contributor's own picture in a thin live ring, broken by the stall, over a soft shadow */
+.mv2-pin--popup {
+  position: relative;
+  width: var(--pin-size);
+  height: var(--pin-size);
+  filter: var(--pin-shadow);
+}
+.mv2-pin--popup [data-mv2='body'] {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 50%;
+}
+.mv2-pin--popup.is-selected [data-mv2='body'] {
+  --pin-scale: var(--pin-selected-scale-shape);
+}
+.mv2-pin--popup [data-mv2='tail'] {
+  display: none;
+}
+.mv2-pin--popup [data-mv2='disc'],
+.mv2-pin--popup:not(.is-selected):not(.is-lit) [data-mv2='disc'] {
+  border-color: transparent;
+  background: var(--logo-bg);
+  background-clip: padding-box;
+  color: var(--pin-hex);
+  box-shadow: none;
+}
+.mv2-pin--popup.is-loaded:not(.is-broken) [data-mv2='logo-wrap'] {
+  opacity: 1;
+}
+.mv2-pin--popup [data-mv2='label'] {
+  margin-top: var(--space-4);
+}
+[data-mv2='live-ring'] {
+  position: absolute;
+  top: calc((var(--pin-size) - var(--pin-live-ring)) / 2);
+  left: calc((var(--pin-size) - var(--pin-live-ring)) / 2);
+  width: var(--pin-live-ring);
+  height: var(--pin-live-ring);
+  overflow: visible;
+  pointer-events: none;
+}
+[data-mv2='live-ring'] circle {
+  fill: none;
+  stroke: var(--ok);
+  stroke-width: var(--live-ring-gap);
+  stroke-linecap: round;
+}
+/* the gap at the lower right, where the stall stands (the circle starts at three o'clock and runs clockwise) */
+[data-mv2='live-ring-line'] {
+  stroke-dasharray: 75 25;
+  stroke-dashoffset: -25;
+}
+[data-mv2='live-ring'] [data-mv2='live-ring-sweep'] {
+  stroke: var(--surface-1);
+  stroke-dasharray: 8 92;
+  stroke-dashoffset: -25;
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-mv2='live-ring-sweep'] {
+    transform-origin: 50% 50%;
+    animation: live-sweep var(--dur-live) linear infinite;
+  }
+}
+@keyframes live-sweep {
+  0% { opacity: 0; transform: rotate(0deg); }
+  4% { opacity: 0.9; }
+  26% { opacity: 0.9; }
+  32%, 100% { opacity: 0; transform: rotate(240deg); }
+}
+[data-mv2='stall'] {
+  position: absolute;
+  right: calc(var(--space-1) * -1.5);
+  bottom: calc(var(--space-1) * -1.5);
+  z-index: var(--z-sticky);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--pin-stall);
+  height: var(--pin-stall);
+  border-radius: var(--radius-full);
+  background: var(--surface-1);
+  color: var(--ok);
+}
+[data-mv2='stall-glyph'] {
+  width: 65%;
+  height: 65%;
 }

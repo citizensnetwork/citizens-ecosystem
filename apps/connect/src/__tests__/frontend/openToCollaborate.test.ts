@@ -21,16 +21,18 @@ describe("open to collaborate", () => {
   });
 
   it("draws the chip only when the flag is on, and not as a button", () => {
+    const pull = read("src/frontend/app/pull-up.jsx");
+    expect(pull).toContain("contributor && item.openToCollaborate ? h('span', { 'data-mv2': 'collab-chip' }");
     const sheet = read("src/frontend/app/map-v2-sheet.jsx");
     expect(sheet).toContain("isContributor && item.openToCollaborate");
     expect(sheet).toContain("'data-mv2': 'collab-chip'");
     expect(sheet).toContain("Str.collaborate");
-    expect(sheet).toContain("if (collabChip && !expanded && !inline) actions.unshift(collabChip)");
-    expect(sheet).toContain("(expanded || inline) && collabChip");
+    expect(sheet).toContain("if (collabChip) actions.unshift(collabChip)");
     expect(sheet).not.toMatch(/collab-chip'[^)]*<button/);
 
     const profile = read("src/frontend/app/contributor-profile.jsx");
-    expect(profile).toContain("c.openToCollaborate ? h('span', { 'data-mv2': 'collab-chip' }");
+    expect(profile).toContain("c.openToCollaborate ? { id: 'collab', icon: 'Handshake', label: W.collaborate }");
+    expect(read("src/frontend/app/page-hero.jsx")).toContain("h('span', { key: c.id, 'data-mv2': c.part || 'collab-chip' }");
     expect(profile).toContain("W.collaborate");
   });
 

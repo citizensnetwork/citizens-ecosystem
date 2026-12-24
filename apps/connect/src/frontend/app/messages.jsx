@@ -46,25 +46,25 @@
         h(Avatar, { src: conv.participantPhoto, name: conv.participantName, size: 38, rounded: 'xl' }),
         h('div', { className: 'flex-1 min-w-0' },
           h('div', { className: 'flex items-center gap-1.5' }, h('p', { className: 'text-sm font-bold text-foreground truncate' }, conv.participantName), conv.isOrg && h(Icon, { name: 'BadgeCheck', size: 13, className: 'text-gold' })),
-          h('p', { className: 'text-[11px] text-muted-foreground' }, isPending ? 'Message request' : (conv.isOrg ? window.WORLD.t('screen.role.partner') : window.WORLD.t('screen.role.user')))),
+          h('p', { className: 'text-xs text-muted-foreground' }, isPending ? 'Message request' : (conv.isOrg ? window.WORLD.t('screen.role.partner') : window.WORLD.t('screen.role.user')))),
         // ── More menu ────────────────────────────────────────────────
         h('div', { ref: menuRef, className: 'relative' },
           h('button', { onClick: () => setMenuOpen((o) => !o), className: 'w-8 h-8 rounded-lg hover:bg-accent/60 flex items-center justify-center text-muted-foreground' }, h(Icon, { name: 'MoreVertical', size: 16 })),
-          menuOpen && h('div', { className: 'absolute right-0 top-9 z-50 w-48 bg-white border border-border rounded-xl shadow-lg overflow-hidden py-1' },
+          menuOpen && h('div', { className: 'absolute right-0 top-9 z-50 w-48 bg-card border border-border rounded-xl shadow-lg overflow-hidden py-1' },
             h('button', { onClick: handleMuteToggle, className: 'w-full flex items-center gap-3 px-4 py-2.5 text-sm text-foreground hover:bg-accent/40 text-left' },
               h(Icon, { name: conv.muted ? 'BellRing' : 'BellOff', size: 15, className: 'text-muted-foreground shrink-0' }),
               conv.muted ? 'Unmute conversation' : 'Mute conversation'),
             h('div', { className: 'my-1 border-t border-border' }),
-            h('button', { onClick: handleBlock, className: 'w-full flex items-center gap-3 px-4 py-2.5 text-sm text-red-600 hover:bg-red-50 text-left' },
+            h('button', { onClick: handleBlock, className: 'w-full flex items-center gap-3 px-4 py-2.5 text-sm text-destructive hover:bg-destructive/10 text-left' },
               h(Icon, { name: 'Ban', size: 15, className: 'shrink-0' }),
               'Block ' + conv.participantName)))),
-      isPending && h('div', { className: 'mx-3 sm:mx-4 mt-3 px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 shrink-0' },
+      isPending && h('div', { className: 'mx-3 sm:mx-4 mt-3 px-4 py-3 rounded-xl bg-warn/10 border border-warn/30 text-xs text-warn shrink-0' },
         iAmRecipient
           ? h('div', null,
               h('p', { className: 'font-semibold mb-2' }, conv.participantName + ' sent you a message request.'),
               h('div', { className: 'flex gap-2' },
-                h('button', { onClick: () => acceptRequest(conv.id), className: 'flex-1 py-1.5 rounded-lg bg-gold text-white text-xs font-semibold' }, 'Accept'),
-                h('button', { onClick: () => rejectRequest(conv.id), className: 'flex-1 py-1.5 rounded-lg bg-white border border-amber-300 text-amber-800 text-xs font-semibold' }, 'Decline')))
+                h('button', { onClick: () => acceptRequest(conv.id), className: 'flex-1 py-1.5 rounded-lg bg-gold text-secondary-foreground text-xs font-semibold' }, 'Accept'),
+                h('button', { onClick: () => rejectRequest(conv.id), className: 'flex-1 py-1.5 rounded-lg bg-card border border-warn/30 text-warn text-xs font-semibold' }, 'Decline')))
           : h('p', null, 'Awaiting ' + conv.participantName + '\u2019s response to your message request.')),
       h('div', { ref: endRef, className: 'flex-1 overflow-y-auto px-3 sm:px-4 py-4 space-y-2' },
         conv.messages.length === 0 && h('p', { className: 'text-center text-xs text-muted-foreground py-8' },
@@ -73,19 +73,19 @@
           const mine = m.from === 'me';
           const showDate = i === 0 || conv.messages[i - 1].date !== m.date;
           return h(F, { key: m.id },
-            showDate && h('div', { className: 'flex justify-center my-2' }, h('span', { className: 'text-[10px] font-semibold text-muted-foreground bg-muted px-2.5 py-0.5 rounded-full' }, m.date)),
+            showDate && h('div', { className: 'flex justify-center my-2' }, h('span', { className: 'text-xs font-semibold text-muted-foreground bg-muted px-2.5 py-0.5 rounded-full' }, m.date)),
             h('div', { className: cx('flex items-end gap-1', mine ? 'justify-end' : 'justify-start'), 'data-message': m.id },
               !mine && window.CCReport && h(window.CCReport.Action, {
                 variant: 'overflow', targetType: 'conversation', targetId: conv.id, ownerId: m.senderId || null,
               }),
-              h('div', { className: cx('max-w-[78%] px-3.5 py-2 rounded-2xl text-sm leading-relaxed', mine ? 'gold-gradient text-white rounded-br-sm' : 'bg-card border border-border text-foreground rounded-bl-sm') },
+              h('div', { className: cx('max-w-[78%] px-3.5 py-2 rounded-2xl text-sm leading-relaxed', mine ? 'gold-gradient rounded-br-sm' : 'bg-card border border-border text-foreground rounded-bl-sm') },
                 m.text,
-                h('span', { className: cx('block text-[9px] mt-0.5', mine ? 'text-white/70' : 'text-muted-foreground') }, m.time))));
+                h('span', { className: cx('block text-[9px] mt-0.5', mine ? 'text-secondary-foreground' : 'text-muted-foreground') }, m.time))));
         })),
       h('div', { className: 'px-3 sm:px-4 py-3 border-t border-border glass-strong shrink-0 flex items-center gap-2' },
         h('button', { className: 'w-9 h-9 rounded-xl bg-muted flex items-center justify-center text-muted-foreground shrink-0' }, h(Icon, { name: 'Plus', size: 18 })),
-        h('input', { value: text, onChange: (e) => setText(e.target.value), onKeyDown: (e) => e.key === 'Enter' && send(), disabled: iAmRecipient, placeholder: iAmRecipient ? 'Accept the request to reply…' : 'Write a message…', className: cx('flex-1 px-4 py-2.5 bg-white/70 border border-border rounded-full text-sm outline-none focus:border-gold/60', iAmRecipient && 'opacity-50 cursor-not-allowed') }),
-        h('button', { onClick: send, disabled: !text.trim() || iAmRecipient, className: 'w-10 h-10 rounded-full gold-gradient text-white flex items-center justify-center shrink-0 disabled:opacity-40' }, h(Icon, { name: 'Send', size: 16 }))));
+        h('input', { value: text, onChange: (e) => setText(e.target.value), onKeyDown: (e) => e.key === 'Enter' && send(), disabled: iAmRecipient, placeholder: iAmRecipient ? 'Accept the request to reply…' : 'Write a message…', className: cx('flex-1 px-4 py-2.5 bg-card border border-border rounded-full text-sm outline-none focus:border-gold/60', iAmRecipient && 'opacity-50 cursor-not-allowed') }),
+        h('button', { onClick: send, disabled: !text.trim() || iAmRecipient, className: 'w-10 h-10 rounded-full gold-gradient flex items-center justify-center shrink-0 disabled:opacity-40' }, h(Icon, { name: 'Send', size: 16 }))));
   }
 
   function MessagesPage() {
@@ -100,8 +100,8 @@
 
     const List = h('div', { className: cx('flex flex-col min-h-0 border-r border-border bg-background', active ? 'hidden md:flex md:w-80 lg:w-96 shrink-0' : 'flex flex-1 md:w-80 lg:w-96 md:flex-none') },
       h('div', { className: 'px-4 pt-5 pb-3 border-b border-border glass-strong shrink-0' },
-        h('h2', { className: 'text-xl text-foreground mb-3' }, 'Messages'),
-        h('div', { className: 'flex items-center gap-2 px-3 py-2 bg-white/70 border border-border rounded-xl' },
+        h('h2', { className: 'text-xl text-foreground mb-3 font-semibold' }, 'Messages'),
+        h('div', { className: 'flex items-center gap-2 px-3 py-2 bg-card border border-border rounded-xl' },
           h(Icon, { name: 'Search', size: 14, className: 'text-muted-foreground' }),
           h('input', { value: searchQuery, onChange: (e) => setSearchQuery(e.target.value), placeholder: 'Search conversations…', className: 'flex-1 text-sm bg-transparent outline-none' }))),
       h('div', { className: 'flex-1 overflow-y-auto pb-24 md:pb-0' },
@@ -115,10 +115,10 @@
               h('p', { className: 'text-sm font-bold text-foreground truncate' }, c.participantName),
               h('div', { className: 'flex items-center gap-1 shrink-0' },
                 c.muted && h(Icon, { name: 'BellOff', size: 10, className: 'text-muted-foreground' }),
-                h('span', { className: 'text-[10px] text-muted-foreground' }, c.lastTime))),
+                h('span', { className: 'text-xs text-muted-foreground' }, c.lastTime))),
             h('div', { className: 'flex items-center justify-between gap-2 mt-0.5' }, h('p', { className: cx('text-xs truncate', c.unread ? 'text-foreground font-medium' : 'text-muted-foreground') }, c.lastMessage),
-              c.unread > 0 && h('span', { className: 'w-4 h-4 bg-gold text-white text-[8px] font-bold rounded-full flex items-center justify-center shrink-0' }, c.unread),
-              c.status === 'pending' && h('span', { className: 'text-[9px] font-bold bg-amber-100 text-amber-700 border border-amber-200 px-1.5 py-0.5 rounded-full shrink-0' }, 'Request')))))));
+              c.unread > 0 && h('span', { className: 'w-4 h-4 bg-gold text-secondary-foreground text-[8px] font-bold rounded-full flex items-center justify-center shrink-0' }, c.unread),
+              c.status === 'pending' && h('span', { className: 'text-[9px] font-bold bg-warn/10 text-warn border border-warn/30 px-1.5 py-0.5 rounded-full shrink-0' }, 'Request')))))));
 
     return h('div', { className: 'flex-1 flex min-h-0', 'data-screen': 'messages' },
       List,

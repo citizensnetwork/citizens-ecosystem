@@ -123,6 +123,13 @@
     alt: 'MapTiler logo',
     plate: 'display:inline-block;line-height:0;padding:3px 6px;border-radius:999px;background:rgba(23,19,16,0.62);',
   };
+  // The rest of the credit line, after the tiles' own © MapTiler / © OpenStreetMap: MapLibre's link (its default, which a list
+  // of our own replaces) and the event icons' (CC BY 4.0 asks for it wherever they show). legal/credits.html has the full
+  // credit: the line stays short enough to sit beside the zoom hint on a 360 px phone.
+  const MAP_CREDITS = [
+    '<a href="https://maplibre.org/" target="_blank">MapLibre</a>',
+    '<a href="' + (window.CC_ROUTES ? window.CC_ROUTES.appUrl : (u) => u)('/legal/credits.html') + '" target="_blank">Icons: EmojiTwo</a>',
+  ];
   function MapTilerLogo() {
     return React.createElement('a', {
       href: MAPTILER_LOGO.href, target: '_blank', rel: 'noopener noreferrer', 'data-cc-maptiler-logo': '',
@@ -419,7 +426,7 @@
         const w = mk.getElement();
         if (!w || w.style.display === 'none') return;
         const p = mp.project(mk.getLngLat());
-        const keep = mk._ccId === selectedRef.current || mk._ccId === litRef.current;
+        const keep = mk._ccPopUp || mk._ccId === selectedRef.current || mk._ccId === litRef.current;   // somebody who is out right now is never a dot
         P.applyDot(mk, P.isDot(p.x, p.y, box.cx, box.cy, box.r, keep));
       });
     }, []);
@@ -452,6 +459,21 @@
         dotFrame.current = 0;
       };
     }, [mapReady, scheduleDots]);
+
+    // Events inside the focus circle peek past the pins around them, each in its own time (founder, 2026-12-23; MapV2Pins.peek). Skipped
+    // while the page is hidden, the map moves or a pin is chosen, and never run for someone who asked for less motion.
+    useEffect(() => {
+      const P = window.MapV2Pins;
+      if (!mapReady || !P || !P.peek) return undefined;
+      const times = new Map();
+      const id = setInterval(() => {
+        const mp = mapRef.current;
+        if (!mp || document.hidden || mp.isMoving() || !(dotBox.current.r > 0)) return;
+        if (window.MapV2 && window.MapV2.dur && window.MapV2.dur('base') === 0) return;
+        P.peek({ markers: markerObjs.current, selectedId: selectedRef.current, litId: litRef.current, times, now: performance.now() });
+      }, P.PEEK_TICK);
+      return () => clearInterval(id);
+    }, [mapReady]);
 
     // Keyboard and screen-reader reach (QA 2026-11-25, CCQA-0004). Only pins a sighted person can see are Tab stops
     // (MapV2Pins.chooseTabStops), worked out from the live layout: a pin counts as shown when it is displayed, its centre
@@ -523,7 +545,7 @@
             style,
             center: SOUTH_AFRICA,
             zoom: COUNTRY_ZOOM,
-            attributionControl: { compact: true },
+            attributionControl: { compact: true, customAttribution: MAP_CREDITS },
             ...(tilt ? { pitch: tilt, minPitch: tilt, maxPitch: tilt, touchPitch: false, pitchWithRotate: false } : {}),
           });
         } catch (err) {
@@ -651,7 +673,7 @@
         const S = window.MapV2Strings, P = window.MapV2Pins;
         const catLabel = cat ? cat.name : ((m.type === 'contributor' && S.pin.kind[m.kind]) || S.pin.type[m.type] || '');
         const label = P.ariaLabelFor(m, catLabel, S.pin);
-        const sig = [m.type, m.title, m.category, m.kind, m.profilePhoto, m.coverPhoto, !!m.isLive, !!m.isBusy, !!m.hasMoment,
+        const sig = [m.type, m.title, m.category, m.kind, m.profilePhoto, m.coverPhoto, !!m.isLive, !!m.isBusy, !!m.hasMoment, !!m.popUp,
           m.broadcast ? m.broadcast.message + '|' + m.broadcast.bubbleId : '', catLabel].join('');
         // Category colour, as on main. Ideas stay on the brand gold.
         const fill = m.type === 'idea' ? '#F2BD22' : (cat ? cat.hex : '#F2BD22');
@@ -678,6 +700,7 @@
         mk._ccType = m.type;
         mk._ccId = m.id;
         mk._ccKeep = typeof filterCategory === 'function' && !!filterCategory(m);
+        mk._ccPopUp = !!m.popUp;
         mk._ccMeta = { title: m.title, nextEventAt: m.nextEventAt, lastActivityAt: m.lastActivityAt };
         P.applyDim(mk.getElement(), dim);
         // a filter from the Explore panel (a Where to… tile, a row, a group) makes its matching pins glow
@@ -696,7 +719,8 @@
         // Map v2's pills (#210) pass a test per marker (a group, or "Events"); the old map passes one category id.
         const passes = typeof filterCategory === 'function' ? filterCategory(m) : m.category === filterCategory;
         const dim = !!(filterCategory && !passes && m.type !== 'idea');
-        if (m.type === 'contributor') return;
+        // A Contributor is a pin only while they are out: "Catch us here" (pop-ups-lib.jsx marker).
+        if (m.type === 'contributor' && !m.popUp) { seenPins.delete(m.id); return; }
         const selected = selectedId === m.id;
         // Events wear the tailed disc, so they hang from the point. Place circles sit on it.
         const anchor = m.type === 'event' ? 'bottom' : 'center';
@@ -1069,31 +1093,31 @@
 
     const doubt = !!(confirmMode && value.needsConfirm && hasPin);
     const trust = doubt ? window.CCLocation.pinTrust({ lat: value.lat, lng: value.lng, address: value.address }) : null;
-    const confirmBox = doubt && h('div', { role: 'status', 'data-cc': 'pin-confirm', className: 'mt-2 p-3 rounded-xl border border-gold/50 bg-accent/60 text-xs leading-relaxed text-foreground' },
+    const confirmBox = doubt && h('div', { role: 'status', 'data-cc': 'pin-confirm', className: 'mt-2 p-3 rounded-xl border border-gold bg-accent text-xs leading-relaxed text-foreground' },
       h('p', { className: 'font-semibold' }, 'Is this the right spot?'),
       h('p', null, (trust && trust.level !== 'ok' ? window.CCLocation.describeTrust(trust) + ' ' : 'We are not sure the map found the right place. ')
         + 'Drag the map until the pin sits on the venue, or confirm it.'),
       h('button', { type: 'button', 'data-cc': 'pin-confirm-yes', onClick: () => onChangeRef.current({ needsConfirm: false }),
-        className: 'mt-2 px-3 py-1.5 rounded-lg border border-gold text-gold-dark font-semibold hover:bg-white/70' }, 'This is the right spot'));
+        className: 'mt-2 min-h-[44px] px-4 rounded-full border border-border bg-card text-foreground font-semibold hover:bg-muted' }, 'This is the right spot'));
     return h(React.Fragment, null, h('div', { className: 'rounded-2xl overflow-hidden border border-border relative', style: { height: height || 190 } },
       h('div', { ref: containerRef, className: 'absolute inset-0', style: { background: 'var(--map-bg)' } }),
-      !styleUrl() && h('div', { className: 'absolute inset-0 flex items-center justify-center text-center text-[11px] text-muted-foreground bg-accent/30 px-4' }, 'Map unavailable — MapTiler key not configured.'),
+      !styleUrl() && h('div', { className: 'absolute inset-0 flex items-center justify-center text-center text-xs text-muted-foreground bg-muted px-4' }, 'Map unavailable — MapTiler key not configured.'),
       // fixed center pin (the map moves under it, not the other way round)
       h('div', { className: 'absolute left-1/2 top-1/2 pointer-events-none', style: { transform: 'translate(-50%, -100%)', filter: 'drop-shadow(0 3px 6px rgba(0,0,0,.35))' } },
         h('svg', { width: 28, height: 36, viewBox: '0 0 30 38' },
-          h('path', { d: 'M15 0C6.7 0 0 6.7 0 15c0 10.5 15 23 15 23s15-12.5 15-23C30 6.7 23.3 0 15 0z', fill: '#F2BD22' }),
-          h('circle', { cx: 15, cy: 15, r: 6, fill: '#fff' }))),
+          h('path', { d: 'M15 0C6.7 0 0 6.7 0 15c0 10.5 15 23 15 23s15-12.5 15-23C30 6.7 23.3 0 15 0z', fill: 'var(--accent)' }),
+          h('circle', { cx: 15, cy: 15, r: 6, fill: 'var(--accent-contrast)' }))),
       h('button', {
         type: 'button', onClick: useMyLocation, disabled: busy === 'locate',
-        className: 'absolute right-2 top-2 w-8 h-8 rounded-xl bg-white/90 shadow-md border border-border flex items-center justify-center hover:bg-white transition-colors disabled:opacity-60',
+        className: 'absolute left-2 top-2 w-11 h-11 rounded-full bg-card shadow-md border border-border flex items-center justify-center hover:bg-muted transition-colors disabled:opacity-60',
         title: 'Use my current location',
       }, busy === 'locate'
         ? h('span', { className: 'w-3.5 h-3.5 rounded-full border-2 border-gold border-t-transparent spin' })
         : h(window.Icon, { name: 'LocateFixed', size: 15, className: 'text-gold-dark' })),
-      (busy === 'geocode' || busy === 'reverse') && h('div', { className: 'absolute left-2 top-2 px-2 py-1 rounded-lg bg-white/90 shadow-sm text-[10px] font-semibold text-muted-foreground flex items-center gap-1.5' },
+      (busy === 'geocode' || busy === 'reverse') && h('div', { className: 'absolute left-16 top-4 px-2 py-1 rounded-lg bg-card shadow-sm text-xs font-semibold text-muted-foreground flex items-center gap-1.5' },
         h('span', { className: 'w-2.5 h-2.5 rounded-full border-2 border-gold border-t-transparent spin' }),
         busy === 'geocode' ? 'Finding address…' : 'Reading location…'),
-      !hasPin && !busy && h('div', { className: 'absolute left-2 bottom-11 px-2 py-1 rounded-lg bg-white/90 shadow-sm text-[10px] font-semibold text-muted-foreground' }, 'Drag the map to drop your pin')),
+      !hasPin && !busy && h('div', { className: 'absolute left-2 bottom-11 px-2 py-1 rounded-lg bg-card shadow-sm text-xs font-semibold text-muted-foreground' }, 'Drag the map to drop your pin')),
       confirmBox);
   }
 

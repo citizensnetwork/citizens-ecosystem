@@ -88,7 +88,7 @@ test.describe("The owner's editor", () => {
     await mockAppShell(page, { supabaseUrl: FAKE_PROJECT, anonKey: "e2e-anon-key" });
     await signInToFakeProject(page, { user: OWNER, profile: { role: "contributor", contributor_status: "approved" } });
     const writes = await install(page, []);
-    await page.goto("/dashboard/profile");
+    await page.goto("/dashboard/about");
     const card = page.locator("[data-card='about-sections']");
     await expect(card).toBeVisible({ timeout: 20_000 });
     const scope = card.getByLabel("Which page are these sections for?");

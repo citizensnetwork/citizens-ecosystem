@@ -10,6 +10,7 @@
  *
  * Response envelope:
  *   { data: { profile, upcoming_events, past_events, places, services (names), moments, posts, social: { youtube, instagram, facebook },
+ *             display (migration 225: { surface: { part: { show, most, chosen } } } or null: what the listing chose to show),
  *             counts: { followers, events_total, places_total } },
  *   `counts.followers` is the public number from follower_count_public: 0 below 1,000 (migration 211; until it is applied,
  *   the older bucket 0 / 100 / 250 ...). The app abbreviates it and never prints the digits.
@@ -114,7 +115,7 @@ export async function GET(
   // P2-09: the events they created PLUS the ones they co-host (an accepted invitation), in the same lists.
   const hostFilter = createdByOrIn(profileRow.id, await acceptedCohostEventIds(supabase, profileRow.id));
 
-  const [upcomingRes, pastRes, placesRes, followersRes, momentsRes, postsRes, servicesRes, socialRes, socialPostsRes] = await Promise.all([
+  const [upcomingRes, pastRes, placesRes, followersRes, momentsRes, postsRes, servicesRes, socialRes, socialPostsRes, displayRes] = await Promise.all([
     supabase
       .from("events")
       .select("id,title,date,end_time,location,category,image_url,visibility,status")
@@ -169,6 +170,8 @@ export async function GET(
       .eq("contributor_id", profileRow.id)
       .in("platform", [...SHOWN_PLATFORMS]),
     readPosts(supabase, profileRow.id, SOCIAL_POSTS_CAP),
+    // Migration 225: which sections, buttons and social rows this listing shows. An error (not applied yet) = everything shows.
+    supabase.rpc("display_for", { _contributor: profileRow.id }),
   ]);
 
   const posts = postsRes.error ? [] : await attachPostMedia(supabase, postsRes.data ?? [], momentsRes.error ? [] : (momentsRes.data ?? []), now);
@@ -191,6 +194,7 @@ export async function GET(
           socialRes.error || socialPostsRes.error ? [] : ((socialRes.data ?? []) as AccountRow[]),
           socialPostsRes.error ? [] : ((socialPostsRes.data ?? [])),
         ),
+        display: displayRes?.error ? null : (displayRes?.data ?? null),
         counts: {
           followers: Number(followersRes.data ?? 0) || 0,
           events_total:

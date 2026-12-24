@@ -7,7 +7,6 @@
 //    window.CCPlacePosts.Section      the Place page: approved posts, one's own waiting ones, and the form
 //    window.CCPlacePosts.useWaiting   the Dashboard: what waits for this Contributor, and what already shows
 //    window.CCPlacePosts.Approvals    the Dashboard's Suggestions tab: Approve, Decline, Take down
-//    window.CCPlacePosts.WaitingLine  the Dashboard's Overview: "2 visitor posts wait for you"
 //
 //  The database is the wall (Row Level Security): a waiting post is readable only by its author, the Place's owner and team
 //  and an admin, the status is set by the database, and only decide_place_post() changes it. This file only asks and paints.
@@ -71,8 +70,6 @@
     takenDown: 'Taken down.',
     about: (name) => 'About ' + name,
     showing: 'Showing now',
-    line: (n) => (n === 1 ? '1 visitor post waits for you' : n + ' visitor posts wait for you'),
-    lineSub: 'Approve or decline what people shared about your places.',
   };
 
   // ── pure helpers ──────────────────────────────────────────────────
@@ -193,7 +190,7 @@
       h('div', { 'data-engage': 'comment-head' },
         h('strong', null, post.name),
         when ? h('time', { dateTime: post.createdAt }, when) : null,
-        tag ? h('span', { 'data-pp': 'tag', className: 'px-2 py-0.5 rounded-full bg-accent text-gold-dark text-[11px] font-semibold' }, tag) : null),
+        tag ? h('span', { 'data-pp': 'tag', className: 'px-2 py-0.5 rounded-full bg-accent text-gold-dark text-xs font-semibold' }, tag) : null),
       h('p', { 'data-engage': 'comment-body' }, post.body),
       post.image ? h('img', { src: post.image, alt: post.alt, loading: 'lazy', decoding: 'async', className: 'w-full max-h-80 object-cover rounded-2xl' }) : null);
   }
@@ -356,7 +353,7 @@
     const btn = (label, variant, icon, post, action) => h(Button, { key: action, variant, size: 'sm', icon, className: 'min-h-[44px]', disabled: posts.busy, onClick: () => posts.act(post, action) }, label);
     return h('section', { className: 'space-y-3 mb-6', 'data-pp': 'approvals', 'aria-label': STR.queueTitle },
       h('div', null,
-        h('h3', { className: 'text-foreground text-base' }, STR.queueTitle),
+        h('h3', { className: 'text-foreground text-base font-semibold' }, STR.queueTitle),
         h('p', { className: 'text-xs text-muted-foreground leading-relaxed' }, STR.queueLead)),
       posts.waiting.length ? h('ul', { className: 'space-y-3', role: 'list' }, posts.waiting.map((p) => row(p, [
         btn(STR.approve, 'primary', 'Check', p, 'approve'), btn(STR.decline, 'outline', 'X', p, 'decline')]))) : null,
@@ -365,17 +362,8 @@
         h('ul', { className: 'space-y-3', role: 'list' }, posts.showing.map((p) => row(p, [btn(STR.takeDown, 'outline', 'X', p, 'decline')])))) : null);
   }
 
-  function WaitingLine({ count, onOpen }) {
-    if (!count) return null;
-    return h('button', { type: 'button', onClick: onOpen, 'data-pp': 'waiting-line', className: 'w-full flex items-center gap-3 p-4 bg-card rounded-2xl border border-gold/40 text-left' },
-      h('div', { className: 'flex-1' },
-        h('p', { className: 'text-sm font-bold text-foreground' }, STR.line(count)),
-        h('p', { className: 'text-xs text-muted-foreground' }, STR.lineSub)),
-      window.Icon ? h(window.Icon, { name: 'ChevronRight', size: 16, className: 'text-gold' }) : null);
-  }
-
   window.CCPlacePosts = {
-    STR, Section, useWaiting, Approvals, WaitingLine,
+    STR, Section, useWaiting, Approvals,
     cleanBody, cleanAlt, photoProblem, ready, reasonFor, fromRow, looksAfter, missingTable, BODY_MAX,
   };
 })();

@@ -20,6 +20,21 @@
   const TILE_LIMIT = 12;      // tiles in the page before "Show more"; also the cap on first-scroll image requests
   const SWIPE_PX = 48;        // horizontal travel that counts as a swipe
 
+  /** A listing's own photos, each once: its covers first, then its gallery. `detail` adds a Contributor's from their detail fetch. */
+  function photosOf(item, detail) {
+    const seen = new Set();
+    const out = [];
+    if (!item) return out;
+    const add = (p) => {
+      const url = window.UI.safeUrl(typeof p === 'string' ? p : p && p.url);
+      if (!url || seen.has(url)) return;
+      seen.add(url);
+      out.push({ url, caption: (p && typeof p === 'object' && p.caption) || '' });
+    };
+    [item.coverPhotos, [item.coverPhoto], detail && detail.covers, detail && detail.gallery, item.gallery].forEach((list) => (Array.isArray(list) ? list : []).forEach(add));
+    return out;
+  }
+
   // images: [{ url, caption }]
   function Grid({ images, onOpen, strings }) {
     const [all, setAll] = useState(false);
@@ -99,5 +114,16 @@
       n > 1 && h('p', { 'data-mv2': 'viewer-count', 'aria-hidden': 'true' }, (index + 1) + ' / ' + n));
   }
 
-  window.MapV2Gallery = { Grid, GridSkeleton, Viewer, TILE_LIMIT, SWIPE_PX };
+  /** The grid with its viewer: a page's photos, each opening full screen (rendered into <body>, over everything). */
+  function Album({ images }) {
+    const strings = window.MapV2Strings.sheet.gallery;
+    const [at, setAt] = useState(null);   // { index, from }
+    return h(React.Fragment, null,
+      h(Grid, { images, strings, onOpen: (index, from) => setAt({ index, from }) }),
+      at && images[at.index] ? ReactDOM.createPortal(h(Viewer, {
+        images, index: at.index, strings, returnFocus: at.from, onClose: () => setAt(null), onIndex: (index) => setAt((was) => ({ index, from: was && was.from })),
+      }), document.body) : null);
+  }
+
+  window.MapV2Gallery = { Grid, Album, photosOf, GridSkeleton, Viewer, TILE_LIMIT, SWIPE_PX };
 })();

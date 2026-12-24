@@ -64,4 +64,9 @@ describe("GET /api/contributor/[handle]/dashboard: total_followers", () => {
     expect(j.stats.total_followers).toBe(0);
     expect(j.stats.active_places).toBe(0);
   });
+
+  it("is null when the count could not be read, never a 0 nobody counted", async () => {
+    rpcAnswer = { data: null, error: { message: "timeout" } };
+    expect((await (await get()).json()).stats.total_followers).toBeNull();
+  });
 });

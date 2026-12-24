@@ -64,6 +64,9 @@ test("a visitor's post on a place is sent without a status and shows to them as 
   await signInToFakeProject(page, { user: VISITOR, profile: { role: "citizen", contributor_status: "not_applied" } });
   const { inserts } = await install(page, [post({ author_id: "44444444-4444-4444-8444-444444444444", author_name: "Thabo" })]);
   await page.goto(`/p/${PLACE_ID}`);
+  const socials = page.locator("[data-screen='place']").getByRole("tab", { name: "Socials" });
+  await expect(socials).toBeVisible({ timeout: 15_000 });
+  await socials.click();
   const section = page.locator("[data-screen='place'] [data-section='visitor-posts']");
   await expect(section).toBeVisible({ timeout: 15_000 });
   await expect(section.locator("[data-pp='post']")).toHaveCount(1);
@@ -84,8 +87,8 @@ test("the owner sees what waits on the Dashboard, approves it, and can take it d
   const rows = [post({ status: "pending" })];
   const { decisions } = await install(page, rows);
   await page.goto("/dashboard");
-  const line = page.locator("[data-pp='waiting-line']");
-  await expect(line).toContainText("1 visitor post waits for you", { timeout: 20_000 });
+  const line = page.locator("[data-waiting='posts']");
+  await expect(line).toContainText("1", { timeout: 20_000 });
   await line.click();
   const queue = page.locator("[data-pp='approvals']");
   await expect(queue).toContainText("About Brooklyn Anchor Campus");

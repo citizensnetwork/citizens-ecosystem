@@ -43,8 +43,19 @@ test.describe("Event pages show the place, purpose and what to bring", () => {
     const bring = screen.locator("[data-lp='bring'] li");
     await expect(bring).toHaveText(["A Bible", "Water to share"]);
     await page.screenshot({ path: "test-results/b-event-page.png", fullPage: true });
+    // Nobody but the organiser can count who is connected, so a visitor sees no number (never "0 connected").
+    await expect(screen.locator("[data-lp='counts']")).toHaveCount(0);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.screenshot({ path: "test-results/b-phone-event-page.png", fullPage: true });
+    // The page runs under the phone's nav to the foot of the screen; its end keeps clear of the nav.
+    const nav = page.locator("[data-mv2='explore-dock']");
+    await expect(nav).toBeVisible();
+    const foot = await page.locator("#main-scroll").evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+      return { bottom: Math.round(el.getBoundingClientRect().bottom), screen: window.innerHeight, clear: parseFloat(getComputedStyle(el).paddingBottom) };
+    });
+    expect(foot.bottom).toBe(foot.screen);
+    expect(foot.clear).toBeGreaterThanOrEqual(foot.screen - (await nav.boundingBox())!.y);
   });
 
   test("the place page lists the event that chose it, with no guess from the place's own list", async ({ page }) => {
@@ -52,6 +63,7 @@ test.describe("Event pages show the place, purpose and what to bring", () => {
     await page.goto(`/p/${PLACE_ID}`);
     const screen = page.locator('[data-screen="place"]');
     await expect(screen).toBeVisible({ timeout: 15_000 });
+    await screen.getByRole("tab", { name: "What’s on" }).click();
     await expect(screen.locator("[data-section='events-here']")).toContainText("Hatfield Sunday Celebration");
   });
 

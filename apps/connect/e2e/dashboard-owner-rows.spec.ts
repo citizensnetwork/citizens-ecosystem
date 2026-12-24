@@ -119,14 +119,16 @@ async function openAsOwner(page: Page, db: { events: Row[]; places: Row[] }) {
 }
 
 const pins = (page: Page, kind: "event" | "place") => page.locator(`[data-cc-pin="${kind}"]`);
-const card = (page: Page, id: string) => page.locator(`[data-manage-card="${id}"]`);
+/** The row in the portal's "All events" pull-up (events of every state, and the places). */
+const card = (page: Page, id: string) => page.getByRole("dialog").locator(`[data-manage-card="${id}"]`);
+/** The listing's own pull-up, which opens over it: everything the owner can do with it. */
+const sheet = (page: Page, id: string) => page.locator(`[data-manage-event="${id}"], [data-manage-place="${id}"]`);
 
 async function openDashboard(page: Page, tab = "events") {
   await page.goto("/");
   await expect(page.locator('[data-screen="discover"]')).toBeVisible({ timeout: 15_000 });
-  await page.evaluate(() => window.__cc.go("dashboard"));
+  await page.evaluate((t) => window.__cc.go("dashboard", { tab: t }), tab);
   await expect(page.locator('[data-screen="dashboard"]')).toBeVisible();
-  await page.getByRole("button", { name: new RegExp(`^${tab}$`, "i") }).click();
 }
 
 test.describe("Dashboard keeps every status; the map shows published only", () => {
@@ -141,13 +143,16 @@ test.describe("Dashboard keeps every status; the map shows published only", () =
 
     // C1: the public feed never returns the cancelled row; the owner read does.
     await expect(card(page, CANCELLED_EVENT)).toBeVisible({ timeout: 15_000 });
-    await expect(card(page, CANCELLED_EVENT).getByText("CANCELLED", { exact: true })).toBeVisible();
-    await expect(card(page, CANCELLED_EVENT).getByRole("button", { name: "Restore" })).toBeVisible();
-    await expect(card(page, LIVE_EVENT).getByRole("button", { name: "Cancel" })).toBeVisible();
+    await expect(card(page, CANCELLED_EVENT).getByText("Cancelled", { exact: true })).toBeVisible();
+    await card(page, CANCELLED_EVENT).click();
+    await expect(sheet(page, CANCELLED_EVENT).getByRole("button", { name: "Restore this event" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await card(page, LIVE_EVENT).click();
+    await expect(sheet(page, LIVE_EVENT).getByRole("button", { name: "Cancel this event" })).toBeVisible();
     expect(requests).toContain(`GET events eq.${OWNER.id}`);
 
-    // The stat card counts what is live, not the cancelled one.
-    await expect(page.locator("p", { hasText: /^Events$/ }).locator("xpath=preceding-sibling::p[1]")).toHaveText("1");
+    // The top counts what is live, not the cancelled one.
+    await expect(page.locator("[data-mv2='cp-facts']")).toContainText("1 upcoming");
 
     // And only the published event is on the map.
     await page.evaluate(() => window.__cc.go("home"));
@@ -162,10 +167,12 @@ test.describe("Dashboard keeps every status; the map shows published only", () =
     await expect(pins(page, "event")).toHaveCount(1, { timeout: 15_000 });
 
     // C1b: cancel from the Dashboard, then look at the map WITHOUT reloading.
-    await page.evaluate(() => window.__cc.go("dashboard"));
-    await page.getByRole("button", { name: /^events$/i }).click();
-    await card(page, LIVE_EVENT).getByRole("button", { name: "Cancel" }).click();
-    await expect(card(page, LIVE_EVENT)).toHaveAttribute("data-status", "cancelled");
+    await page.evaluate(() => window.__cc.go("dashboard", { tab: "events" }));
+    await card(page, LIVE_EVENT).click();
+    await sheet(page, LIVE_EVENT).getByRole("button", { name: "Cancel this event" }).click();
+    expect(requests.some((r) => r.startsWith("PATCH"))).toBe(false); // asking is not doing
+    await sheet(page, LIVE_EVENT).getByRole("button", { name: "Yes, cancel it" }).click();
+    await expect(sheet(page, LIVE_EVENT)).toHaveAttribute("data-status", "cancelled");
     expect(requests).toContain(`PATCH events ${LIVE_EVENT} cancelled`);
     await page.evaluate(() => window.__cc.go("home"));
     await expect(page.locator('[data-screen="discover"]')).toBeVisible();
@@ -175,14 +182,14 @@ test.describe("Dashboard keeps every status; the map shows published only", () =
     await page.reload();
     await expect(page.locator('[data-screen="discover"]')).toBeVisible({ timeout: 15_000 });
     await expect(pins(page, "event")).toHaveCount(0);
-    await page.evaluate(() => window.__cc.go("dashboard"));
-    await page.getByRole("button", { name: /^events$/i }).click();
+    await page.evaluate(() => window.__cc.go("dashboard", { tab: "events" }));
     await expect(card(page, LIVE_EVENT)).toBeVisible({ timeout: 15_000 });
-    await expect(card(page, LIVE_EVENT).getByText("CANCELLED", { exact: true })).toBeVisible();
+    await expect(card(page, LIVE_EVENT).getByText("Cancelled", { exact: true })).toBeVisible();
 
     // Restore: the pin comes straight back, no reload.
-    await card(page, LIVE_EVENT).getByRole("button", { name: "Restore" }).click();
-    await expect(card(page, LIVE_EVENT)).toHaveAttribute("data-status", "published");
+    await card(page, LIVE_EVENT).click();
+    await sheet(page, LIVE_EVENT).getByRole("button", { name: "Restore this event" }).click();
+    await expect(sheet(page, LIVE_EVENT)).toHaveAttribute("data-status", "published");
     expect(requests).toContain(`PATCH events ${LIVE_EVENT} published`);
     await page.evaluate(() => window.__cc.go("home"));
     await expect(pins(page, "event")).toHaveCount(1, { timeout: 15_000 });
@@ -195,10 +202,11 @@ test.describe("Dashboard keeps every status; the map shows published only", () =
     await expect(page.locator('[data-screen="discover"]')).toBeVisible({ timeout: 15_000 });
     await expect(pins(page, "place")).toHaveCount(1, { timeout: 15_000 });
 
-    await page.evaluate(() => window.__cc.go("dashboard"));
-    await page.getByRole("button", { name: /^events$/i }).click();
-    await card(page, LIVE_PLACE).getByRole("button", { name: "Cancel" }).click();
-    await expect(card(page, LIVE_PLACE)).toHaveAttribute("data-status", "cancelled");
+    await page.evaluate(() => window.__cc.go("dashboard", { tab: "events" }));
+    await card(page, LIVE_PLACE).click();
+    await sheet(page, LIVE_PLACE).getByRole("button", { name: "Take this place off the map" }).click();
+    await sheet(page, LIVE_PLACE).getByRole("button", { name: "Yes, take it off" }).click();
+    await expect(sheet(page, LIVE_PLACE)).toHaveAttribute("data-status", "cancelled");
     expect(requests).toContain(`PATCH places ${LIVE_PLACE} cancelled`);
     await page.evaluate(() => window.__cc.go("home"));
     await expect(pins(page, "place")).toHaveCount(0);
@@ -206,11 +214,12 @@ test.describe("Dashboard keeps every status; the map shows published only", () =
     await page.reload();
     await expect(page.locator('[data-screen="discover"]')).toBeVisible({ timeout: 15_000 });
     await expect(pins(page, "place")).toHaveCount(0);
-    await page.evaluate(() => window.__cc.go("dashboard"));
-    await page.getByRole("button", { name: /^events$/i }).click();
-    await expect(card(page, LIVE_PLACE).getByText("CANCELLED", { exact: true })).toBeVisible({ timeout: 15_000 });
+    await page.evaluate(() => window.__cc.go("dashboard", { tab: "events" }));
+    await expect(card(page, LIVE_PLACE).getByText("Off the map", { exact: true })).toBeVisible({ timeout: 15_000 });
 
-    await card(page, LIVE_PLACE).getByRole("button", { name: "Restore" }).click();
+    await card(page, LIVE_PLACE).click();
+    await sheet(page, LIVE_PLACE).getByRole("button", { name: "Put it back on the map" }).click();
+    await expect(sheet(page, LIVE_PLACE)).toHaveAttribute("data-status", "published");
     await page.evaluate(() => window.__cc.go("home"));
     await expect(pins(page, "place")).toHaveCount(1, { timeout: 15_000 });
   });

@@ -300,18 +300,18 @@ async function openOwner(page: Page, db: Db, path = "/dashboard/suggestions") {
 
 const callsTo = (db: Db, fn: string) => db.calls.filter((c) => c.fn === fn);
 const card = (page: Page, kind: string) => page.locator(`[data-suggestion="${kind}"]`);
+/** The portal's own line under "Waiting for you", with the count on it; the suggestions open over it. */
+const waitingRow = (page: Page) => page.locator('[data-waiting="updates"] [data-mv2="portal-count"]');
 
 test.describe("Suggestions tab", () => {
   test("lists what is waiting, grouped, with the pending count on the tab and a link to where it came from", async ({ page }) => {
     const db = seed();
     await openOwner(page, db);
-    await expect(page.getByRole("button", { name: "suggestions (3)", exact: true })).toBeVisible({
-      timeout: 15_000,
-    });
+    await expect(waitingRow(page)).toContainText("3", { timeout: 15_000 });
     await expect(page).toHaveURL(/\/dashboard\/suggestions$/);
 
     // (the stat cards above also say "Events", so look at the group headings)
-    await expect(page.locator("p.uppercase").filter({ hasText: /^Events$/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Events", exact: true })).toBeVisible();
     await expect(page.getByText("News posts", { exact: true })).toBeVisible();
     await expect(page.getByText("Profile updates", { exact: true })).toBeVisible();
     await expect(card(page, "event").getByText("Sunday Celebration")).toBeVisible();
@@ -359,7 +359,7 @@ test.describe("Suggestions tab", () => {
       _ref: db.events[0].id,
     });
     await expect(card(page, "event")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "suggestions (2)", exact: true })).toBeVisible();
+    await expect(waitingRow(page)).toContainText("2");
   });
 
   test("Edit changes what is published, and only what is published", async ({ page }) => {
@@ -436,10 +436,9 @@ test.describe("Suggestions tab", () => {
     const db = seed({ level: "off", suggestions: [] });
     await openOwner(page, db);
     await expect(page.getByText("Automatic updates are off, so nothing new will arrive.")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByText("Nothing is waiting for you")).toBeVisible();
+    await expect(page.getByText("Nothing is waiting for you", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Change your automatic updates" }).click();
-    await expect(page).toHaveURL(/\/dashboard\/profile$/);
-    await expect(page.locator('[data-card="automatic-updates"]')).toBeVisible();
+    await expect(page.locator('[data-card="automatic-updates"]')).toBeVisible(); // over the suggestions, which stay underneath
   });
 
   test("if the feature is not available yet (the tables are missing) the dashboard still works and says so", async ({ page }) => {
@@ -448,9 +447,9 @@ test.describe("Suggestions tab", () => {
     await expect(page.getByText("Suggestions are not available right now")).toBeVisible({
       timeout: 15_000,
     });
-    await expect(page.getByRole("button", { name: "suggestions", exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "events", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Create Event" })).toBeVisible();
+    await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+    await page.getByRole("tab", { name: "Page" }).click();
+    await expect(page.getByRole("button", { name: "New event" })).toBeVisible();
   });
 });
 
@@ -492,7 +491,7 @@ test.describe("Suggestions tab: choosing several at once", () => {
         { _id: SUG_PROFILE, _action: "dismiss", _ref: null },
       ]),
     );
-    await expect(page.getByText("Nothing is waiting for you")).toBeVisible();
+    await expect(page.getByText("Nothing is waiting for you", { exact: true })).toBeVisible();
     await expect(bar(page)).toHaveCount(0);
     await expect(page.getByText("Dismissed 3 suggestions.")).toBeVisible();
     // Nothing was published or deleted: the rows stay (as dismissed), so their fingerprints still say "already known".
@@ -581,7 +580,7 @@ test.describe("Suggestions tab: choosing several at once", () => {
     await bar(page).getByRole("button", { name: "Dismiss selected (3)" }).click();
     await confirmBox(page).getByRole("button", { name: "Yes, dismiss 3" }).click();
     await expect(page.getByText("Dismissed 3 suggestions.")).toBeVisible();
-    await expect(page.getByText("Nothing is waiting for you")).toBeVisible();
+    await expect(page.getByText("Nothing is waiting for you", { exact: true })).toBeVisible();
   });
 
   test("works from the keyboard alone, with the count announced politely and Escape to back out", async ({ page }) => {
@@ -677,7 +676,7 @@ test.describe("Suggestions tab: editing before publishing", () => {
     expect(callsTo(db, "insert events")).toHaveLength(0);
     expect(callsTo(db, "decide_listing_suggestion")).toHaveLength(0);
     expect(db.suggestions.find((s) => s.id === SUG_EVENT)?.status).toBe("pending");
-    await expect(page.getByRole("button", { name: "suggestions (3)", exact: true })).toBeVisible();
+    await expect(waitingRow(page)).toContainText("3");
   });
 
   test("a saved edit can be published later, exactly as saved", async ({ page }) => {
@@ -834,12 +833,12 @@ test.describe("Suggestions tab: editing before publishing", () => {
   });
 });
 
-test.describe("Automatic updates card (Profile tab)", () => {
+test.describe("Automatic updates card", () => {
   const cardLoc = (page: Page) => page.locator('[data-card="automatic-updates"]');
 
   test("shows the owner's choice, when it was made and where, and what we will never import", async ({ page }) => {
     const db = seed();
-    await openOwner(page, db, "/dashboard/profile");
+    await openOwner(page, db, "/dashboard/automatic");
     await expect(cardLoc(page)).toBeVisible({ timeout: 15_000 });
     await expect(cardLoc(page).getByRole("radio", { name: /Suggest updates for my approval/ })).toHaveAttribute("aria-checked", "true");
     await expect(cardLoc(page).getByRole("radio", { name: /^Off/ })).toHaveAttribute("aria-checked", "false");
@@ -849,7 +848,7 @@ test.describe("Automatic updates card (Profile tab)", () => {
 
   test("changing the level goes through the server function, and the card follows", async ({ page }) => {
     const db = seed();
-    await openOwner(page, db, "/dashboard/profile");
+    await openOwner(page, db, "/dashboard/automatic");
     await cardLoc(page)
       .getByRole("radio", { name: /Publish events automatically/ })
       .click();
@@ -861,7 +860,7 @@ test.describe("Automatic updates card (Profile tab)", () => {
 
   test("Pause everything asks first, explains what it clears, then switches automation off and clears the inbox", async ({ page }) => {
     const db = seed({ level: "events_auto" });
-    await openOwner(page, db, "/dashboard/profile");
+    await openOwner(page, db, "/dashboard/automatic");
     await cardLoc(page).getByRole("button", { name: "Pause everything" }).click();
     await expect(cardLoc(page).getByText(/switches off every source and clears the suggestions waiting for you/)).toBeVisible();
     expect(callsTo(db, "set_my_automation_level")).toHaveLength(0);
@@ -877,7 +876,7 @@ test.describe("Automatic updates card (Profile tab)", () => {
 
   test("'Keep it on' backs out without changing anything", async ({ page }) => {
     const db = seed();
-    await openOwner(page, db, "/dashboard/profile");
+    await openOwner(page, db, "/dashboard/automatic");
     await cardLoc(page).getByRole("button", { name: "Pause everything" }).click();
     await cardLoc(page).getByRole("button", { name: "Keep it on" }).click();
     expect(callsTo(db, "set_my_automation_level")).toHaveLength(0);
@@ -886,7 +885,7 @@ test.describe("Automatic updates card (Profile tab)", () => {
 
   test("lists the sources with when they were last checked; Facebook, Instagram and TikTok are 'coming soon' and cannot be switched on", async ({ page }) => {
     const db = seed();
-    await openOwner(page, db, "/dashboard/profile");
+    await openOwner(page, db, "/dashboard/automatic");
     const web = cardLoc(page).locator('[data-source="website"]');
     await expect(web.getByText("Website")).toBeVisible({ timeout: 15_000 });
     await expect(web.getByText("church.example")).toBeVisible();
@@ -901,7 +900,7 @@ test.describe("Automatic updates card (Profile tab)", () => {
 
   test("a source can be switched off and on", async ({ page }) => {
     const db = seed();
-    await openOwner(page, db, "/dashboard/profile");
+    await openOwner(page, db, "/dashboard/automatic");
     await cardLoc(page).locator('[data-source="website"] button').first().click(); // the switch
     await expect.poll(() => callsTo(db, "update listing_sources").length).toBe(1);
     expect(callsTo(db, "update listing_sources")[0].body).toEqual({ id: SRC_WEB, enabled: false });
@@ -909,7 +908,7 @@ test.describe("Automatic updates card (Profile tab)", () => {
 
   test("adds a source from what a person types, and refuses something that is not a web link", async ({ page }) => {
     const db = seed();
-    await openOwner(page, db, "/dashboard/profile");
+    await openOwner(page, db, "/dashboard/automatic");
     await cardLoc(page).getByLabel("Source type").selectOption("youtube");
     await cardLoc(page).getByLabel("Source link").fill("javascript:alert(1)");
     await cardLoc(page).getByRole("button", { name: "Add" }).click();
@@ -930,7 +929,7 @@ test.describe("Automatic updates card (Profile tab)", () => {
 
   test("a source added while automation is off is saved switched off", async ({ page }) => {
     const db = seed({ level: "off" });
-    await openOwner(page, db, "/dashboard/profile");
+    await openOwner(page, db, "/dashboard/automatic");
     await cardLoc(page).getByLabel("Source link").fill("https://church.example/events.ics");
     await cardLoc(page).getByLabel("Source type").selectOption("calendar");
     await cardLoc(page).getByRole("button", { name: "Add" }).click();
@@ -943,7 +942,7 @@ test.describe("Automatic updates card (Profile tab)", () => {
 
   test("a source can be removed", async ({ page }) => {
     const db = seed();
-    await openOwner(page, db, "/dashboard/profile");
+    await openOwner(page, db, "/dashboard/automatic");
     await cardLoc(page).getByRole("button", { name: "Remove Facebook page" }).click();
     await expect.poll(() => callsTo(db, "delete listing_sources").length).toBe(1);
     expect(callsTo(db, "delete listing_sources")[0].body).toEqual({ id: SRC_FB });

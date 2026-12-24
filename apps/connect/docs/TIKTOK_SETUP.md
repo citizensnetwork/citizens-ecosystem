@@ -87,7 +87,7 @@ While the app is not yet approved, only the TikTok accounts you add as **target 
 
 1. In the TikTok app, open **Sandbox**, create one, and add your own TikTok account as a target user. Use the sandbox's own Client key and secret in Vercel for this test (step 5), then swap in the production ones after approval.
 2. Sign in to Citizens Connect as the owner of a listing.
-3. Go to **Dashboard › Profile › Connected accounts** and press **Connect with TikTok**.
+3. Go to **Dashboard › Social › Connected accounts** and press **Connect with TikTok**.
 4. Allow everything TikTok asks for.
 5. Back on Citizens, the card says **TikTok is connected**. Open the listing's **Socials** tab: the latest videos are listed (title and date, no pictures, see below).
 6. Press **Disconnect TikTok** on the card, then connect again. Both should work.

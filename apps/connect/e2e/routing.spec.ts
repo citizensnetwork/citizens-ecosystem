@@ -375,10 +375,10 @@ test.describe("Browser Back and Forward", () => {
     await page.goto("/");
     await expect(page.locator('[data-cc-pin="event"]')).toHaveCount(1, { timeout: 15_000 });
     await openEventCard(page);
-    await expect(page.locator('[data-entity-card="event"]')).toBeVisible();
+    await expect(page.locator("[data-mv2='sheet'][data-listing^='event:']")).toBeVisible();
 
     await page.goBack();
-    await expect(page.locator('[data-entity-card="event"]')).toBeHidden();
+    await expect(page.locator("[data-mv2='sheet'][data-listing^='event:']")).toBeHidden();
     await expect.poll(() => screen(page)).toBe("discover");
     expect(path(page)).toBe("/");
     // Raised pinpeek has two levels: one more Back closes the cards, then leave Connect
@@ -483,12 +483,12 @@ test.describe("Back is built from taps only (Chrome's history-manipulation inter
 
     // tap a card: raised pinpeek pushes two guards (cards + raised) while the tap's user activation is live
     await openListing(page, EVENT_ID);
-    await expect(page.locator('[data-entity-card="event"]')).toBeVisible();
+    await expect(page.locator("[data-mv2='sheet'][data-listing^='event:']")).toBeVisible();
     await expect.poll(async () => (await pushes(page)).length).toBe(2);
     expect((await pushes(page))[0]).toMatchObject({ active: true, guard: true });
     expect((await pushes(page))[1]).toMatchObject({ active: true, guard: true });
 
-    // "View Full Profile" clears the peek (guards drop) and moves on: no extra push
+    // "See full page" clears the peek (guards drop) and moves on: no extra push
     await page.locator("[data-mv2='view-full']").click();
     await expect(page.locator('[data-screen="event"]')).toBeVisible();
     expect(path(page)).toBe(`/e/${EVENT_ID}`);
@@ -496,7 +496,7 @@ test.describe("Back is built from taps only (Chrome's history-manipulation inter
     // one Back = the map again with the card closed; a second leaves Connect
     await page.goBack();
     await expect.poll(() => screen(page)).toBe("discover");
-    await expect(page.locator('[data-entity-card="event"]')).toBeHidden();
+    await expect(page.locator("[data-mv2='sheet'][data-listing^='event:']")).toBeHidden();
     await expect(page.locator("[data-mv2='pinpeek']")).toHaveCount(0);
     expect(path(page)).toBe("/");
     await page.goBack();
@@ -532,9 +532,9 @@ test.describe("Back is built from taps only (Chrome's history-manipulation inter
     await expect(page.locator('[data-cc-pin="event"]')).toHaveCount(1, { timeout: 15_000 });
 
     await openListing(page, EVENT_ID);
-    await expect(page.locator('[data-entity-card="event"]')).toBeVisible();
+    await expect(page.locator("[data-mv2='sheet'][data-listing^='event:']")).toBeVisible();
     await page.getByRole("button", { name: "Close details" }).click();
-    await expect(page.locator('[data-entity-card="event"]')).toBeHidden();
+    await expect(page.locator("[data-mv2='sheet'][data-listing^='event:']")).toBeHidden();
     // the card's own entry is taken back off the stack (async), so one Back leaves
     await page.waitForTimeout(300);
     await page.goBack();
@@ -566,7 +566,7 @@ test.describe("Back is built from taps only (Chrome's history-manipulation inter
     await page.goto("/manifest.json");
     await page.goto("/");
     await expect(page.locator('[data-cc-pin="event"]')).toHaveCount(1, { timeout: 15_000 });
-    const card = page.locator('[data-entity-card="event"]');
+    const card = page.locator("[data-mv2='sheet'][data-listing^='event:']");
     const peek = page.locator("[data-mv2='pinpeek']");
 
     await openListing(page, EVENT_ID);
@@ -598,7 +598,7 @@ test.describe("Back is built from taps only (Chrome's history-manipulation inter
     await page.goto("/manifest.json");
     await page.goto("/");
     await expect(page.locator('[data-cc-pin="event"]')).toHaveCount(1, { timeout: 15_000 });
-    const card = page.locator('[data-entity-card="event"]');
+    const card = page.locator("[data-mv2='sheet'][data-listing^='event:']");
     const sheet = page.getByRole("heading", { name: "Create Event" });
 
     await openListing(page, EVENT_ID);
@@ -625,7 +625,7 @@ test.describe("Back is built from taps only (Chrome's history-manipulation inter
     await openDemo(page);
     await page.goto("/");
     await expect(page.locator('[data-cc-pin="event"]')).toHaveCount(1, { timeout: 15_000 });
-    const card = page.locator('[data-entity-card="event"]');
+    const card = page.locator("[data-mv2='sheet'][data-listing^='event:']");
     await openEventCard(page);
     await expect(card).toBeVisible();
     await page.goBack();
@@ -643,20 +643,21 @@ test.describe("Dashboard and Admin tabs live in the URL", () => {
   test("/dashboard/<tab> keeps its tab across a reload, and switching tabs updates the address without piling up history", async ({ page }) => {
     await openDemo(page, "contributor");
     await page.goto("/dashboard/events");
-    await expect(page.getByRole("button", { name: "Create Event" })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("dialog", { name: "All events" })).toBeVisible({ timeout: 15_000 });
     expect(path(page)).toBe("/dashboard/events");
 
     await page.reload();
-    await expect(page.getByRole("button", { name: "Create Event" })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("dialog", { name: "All events" })).toBeVisible({ timeout: 15_000 });
     expect(path(page)).toBe("/dashboard/events");
 
-    await page.getByRole("button", { name: "news", exact: true }).click();
-    await expect(page.getByRole("button", { name: "+ New post" })).toBeVisible();
-    expect(path(page)).toBe("/dashboard/news");
+    await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+    await page.getByRole("tab", { name: "Social" }).click();
+    await expect(page.getByRole("tab", { name: "Social" })).toHaveAttribute("aria-selected", "true");
+    expect(path(page)).toBe("/dashboard/social");
     await page.reload();
-    await expect(page.getByRole("button", { name: "+ New post" })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("tab", { name: "Social" })).toHaveAttribute("aria-selected", "true", { timeout: 15_000 });
 
-    await page.getByRole("button", { name: "overview", exact: true }).click();
+    await page.getByRole("tab", { name: "Today" }).click();
     await expect.poll(() => path(page)).toBe("/dashboard");
 
     // tabs are views of one screen: Back leaves the Dashboard, it does not replay every tab
@@ -771,9 +772,9 @@ test.describe("Signed-in-only screens reached by link", () => {
     await realShell(page);
     await signInToFakeProject(page, { user: MEMBER, profile: { role: "contributor", contributor_status: "approved" } });
     await page.goto("/dashboard/events");
-    await expect(page.getByRole("button", { name: "Create Event" })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("dialog", { name: "All events" })).toBeVisible({ timeout: 15_000 });
     await page.reload();
-    await expect(page.getByRole("button", { name: "Create Event" })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("dialog", { name: "All events" })).toBeVisible({ timeout: 15_000 });
     expect(path(page)).toBe("/dashboard/events");
   });
 
@@ -818,7 +819,7 @@ test.describe("Sign-in redirects are fixed and safe", () => {
     });
     await signInToFakeProject(page, { user: MEMBER, profile: { role: "contributor", contributor_status: "approved" } });
     await page.goto("/");
-    await expect(page.getByRole("button", { name: "Create Event" })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("dialog", { name: "All events" })).toBeVisible({ timeout: 15_000 });
     await expect.poll(() => path(page)).toBe("/dashboard/events");
     // it is single-use
     expect(await page.evaluate(() => sessionStorage.getItem("cc_return_to"))).toBeNull();
@@ -925,9 +926,9 @@ test.describe("The Capacitor hardware Back button", () => {
     // an open overlay is dismissed before the screen changes (raised pinpeek = two levels)
     await go(page, "home");
     await openEventCard(page);
-    await expect(page.locator('[data-entity-card="event"]')).toBeVisible();
+    await expect(page.locator("[data-mv2='sheet'][data-listing^='event:']")).toBeVisible();
     await back();
-    await expect(page.locator('[data-entity-card="event"]')).toBeHidden();
+    await expect(page.locator("[data-mv2='sheet'][data-listing^='event:']")).toBeHidden();
     expect(await exited()).toBe(false);
     await back();
     await expect(page.locator("[data-mv2='pinpeek']")).toHaveCount(0);
@@ -957,7 +958,8 @@ test.describe("Sharing a link", () => {
     await openDemo(page);
     await page.goto(`/e/${EVENT_ID}`);
     await expect(page.locator('[data-screen="event"]')).toBeVisible({ timeout: 15_000 });
-    await page.locator('[data-screen="event"]').getByRole("button", { name: "Share" }).click();
+    await page.locator('[data-screen="event"]').getByRole("button", { name: "More", exact: true }).click();
+    await page.locator("[data-mv2='la-dialog']").getByRole("button", { name: "Share" }).click();
     await expect(page.getByText("Link copied")).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${ORIGIN}/e/${EVENT_ID}`);
   });

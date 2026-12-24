@@ -93,7 +93,7 @@ Set them for **Production**. Then **Redeploy** the latest production deployment,
 While the app is in **Development** mode, only people with a role on the app can log in: you, plus anyone you add under **App roles → Roles** as Tester or Developer.
 
 1. Sign in to Citizens Connect as the owner of a listing.
-2. Go to **Dashboard › Profile › Connected accounts** and press **Connect with Facebook**.
+2. Go to **Dashboard › Social › Connected accounts** and press **Connect with Facebook**.
 3. Allow the Page (and its Instagram account) when Facebook asks.
 4. Back on Citizens, choose the Page and press **Connect this Page**.
 5. Open the listing's **Socials** tab. The posts show there; the next day's refresh keeps them current (03:41 UTC).

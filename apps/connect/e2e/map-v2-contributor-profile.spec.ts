@@ -339,7 +339,7 @@ test.describe("Contributor profile page", () => {
     await expect(profile.getByRole("tab")).toHaveText(["Profile", "Socials"]);
     await expect(profile.getByRole("heading", { name: /^Events \(\d+\)$/ })).toBeVisible();
     await expect(profile.locator("[data-section='places']")).toBeVisible();
-    await expect(profile.locator("[data-mv2='cp-photos'] img")).toHaveCount(2);
+    await expect(profile.locator("[data-section='gallery'] [data-mv2='tile-img']")).toHaveCount(2);
     await profile.getByRole("tab", { name: "Profile" }).focus();
     await page.keyboard.press("ArrowRight");
     await expect(profile.getByRole("tab", { name: "Socials" })).toBeFocused();

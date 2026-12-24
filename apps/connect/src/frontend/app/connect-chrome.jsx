@@ -239,7 +239,7 @@ const SLUGS={"worship-prayer": "praying-hands", "church-services": "church", "co
       if (id === 'do') return drawer || DO_PAGES.indexOf(page) !== -1;
       if (id === 'central') return !!state.central;
       if (id === 'map') return page === 'home' && !state.central;
-      if (id === 'me') return page === 'profile' && !params.id;
+      if (id === 'me') return page === 'profile' && !params.id && !params.handle;
       if (id === 'explore') return page === 'explore';
       return false;
     };

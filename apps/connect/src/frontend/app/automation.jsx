@@ -452,42 +452,42 @@
         LEVELS.map((l) => h('button', {
           key: l.value, type: 'button', role: 'radio', 'aria-checked': level === l.value, disabled: auto.busy,
           onClick: () => { if (level !== l.value) auto.setLevel(l.value); },
-          className: cx('w-full text-left p-3 rounded-xl border-2 transition-all disabled:opacity-60', level === l.value ? 'border-gold bg-accent/50' : 'border-border bg-white/60 hover:border-gold/40'),
+          className: cx('w-full text-left p-3 rounded-xl border-2 transition-all disabled:opacity-60', level === l.value ? 'border-gold bg-accent/50' : 'border-border bg-card hover:border-gold/40'),
         },
           h('span', { className: 'flex items-center gap-2' },
             h('span', { className: cx('w-4 h-4 rounded-full border-2 shrink-0', level === l.value ? 'border-gold bg-gold' : 'border-muted-foreground/40') }),
             h('span', { className: 'text-sm font-bold text-foreground' }, l.title)),
           h('span', { className: 'block text-xs text-muted-foreground mt-1 ml-6 leading-relaxed' }, l.desc)))),
-      auto.canManageConsent && consentLine && h('p', { key: 'consent', className: 'text-[11px] text-muted-foreground' }, consentLine),
-      h('p', { key: 'privacy', className: 'text-[11px] text-muted-foreground leading-relaxed' },
+      auto.canManageConsent && consentLine && h('p', { key: 'consent', className: 'text-xs text-muted-foreground' }, consentLine),
+      h('p', { key: 'privacy', className: 'text-xs text-muted-foreground leading-relaxed' },
         'We only read what your organisation has already made public. We never import personal phone numbers or email addresses, and you can pause everything at any time.'),
 
       h('div', { key: 'sources', className: 'space-y-2' },
-        h('p', { className: 'text-xs font-bold text-muted-foreground uppercase tracking-widest' }, 'Where we look'),
+        h('p', { className: 'text-xs font-bold text-muted-foreground' }, 'Where we look'),
         auto.sources.length === 0 && h('p', { className: 'text-xs text-muted-foreground' }, 'No sources yet. Add your website, YouTube channel or calendar link below.'),
         auto.sources.map((s) => {
           const ki = kindInfo(s.kind);
-          return h('div', { key: s.id, className: 'flex items-center gap-3 p-3 rounded-xl border border-border bg-white/60', 'data-source': s.kind },
+          return h('div', { key: s.id, className: 'flex items-center gap-3 p-3 rounded-xl border border-border bg-card', 'data-source': s.kind },
             h('div', { className: 'flex-1 min-w-0' },
               h('p', { className: 'text-sm font-semibold text-foreground' }, ki.label),
               h('p', { className: 'text-xs text-muted-foreground truncate' }, sourceDomain(s.url) + (s.url.replace(/^https:\/\/[^/]+/, '').length > 1 ? ' …' : '')),
               ki.readable
-                ? h('p', { className: 'text-[11px] text-muted-foreground mt-0.5' }, timeAgo(s.last_checked_at) + (s.last_status ? ' · ' + s.last_status : ''))
-                : h('p', { className: 'text-[11px] text-gold-dark mt-0.5' }, 'Coming soon — needs a page connection')),
+                ? h('p', { className: 'text-xs text-muted-foreground mt-0.5' }, timeAgo(s.last_checked_at) + (s.last_status ? ' · ' + s.last_status : ''))
+                : h('p', { className: 'text-xs text-gold-dark mt-0.5' }, 'Coming soon — needs a page connection')),
             ki.readable && h('div', { className: 'shrink-0', title: on ? '' : 'Turn automatic updates on first' },
               h(Toggle, { checked: !!s.enabled && on, onChange: (v) => { if (on) auto.toggleSource(s.id, v); } })),
             h('button', { type: 'button', 'aria-label': 'Remove ' + ki.label, disabled: auto.busy, onClick: () => auto.removeSource(s.id), className: 'w-8 h-8 rounded-lg border border-border flex items-center justify-center text-muted-foreground hover:text-foreground disabled:opacity-50' },
               h(Icon, { name: 'Trash2', size: 14 })));
         }),
         h('div', { className: 'flex flex-col sm:flex-row gap-2 pt-1' },
-          h('select', { value: kind, onChange: (e) => setKind(e.target.value), 'aria-label': 'Source type', className: 'px-3 py-2.5 bg-white/70 border border-border rounded-xl text-sm text-foreground' },
+          h('select', { value: kind, onChange: (e) => setKind(e.target.value), 'aria-label': 'Source type', className: 'px-3 py-2.5 bg-card border border-border rounded-xl text-sm text-foreground' },
             SOURCE_KINDS.map((k) => h('option', { key: k.value, value: k.value }, k.label))),
           h(Input, { value: url, onChange: (e) => setUrl(e.target.value), placeholder: info.placeholder, 'aria-label': 'Source link', className: 'flex-1' }),
           h(Button, { variant: 'outline', size: 'sm', icon: 'Plus', disabled: auto.busy || !url.trim(), onClick: async () => { if (await auto.addSource(kind, url)) setUrl(''); } }, 'Add'))),
 
       auto.canManageConsent && on && h('div', { key: 'pause', className: 'pt-1' },
         confirmPause
-          ? h('div', { className: 'p-3 rounded-xl border border-border bg-white/60 space-y-2' },
+          ? h('div', { className: 'p-3 rounded-xl border border-border bg-card space-y-2' },
               h('p', { className: 'text-xs text-foreground leading-relaxed' }, 'Pausing switches off every source and clears the suggestions waiting for you. Pause now?'),
               h('div', { className: 'flex gap-2' },
                 h(Button, { variant: 'danger', size: 'sm', disabled: auto.busy, onClick: async () => { await auto.setLevel('off'); setConfirmPause(false); } }, 'Pause everything'),
@@ -512,13 +512,13 @@
       h('input', {
         type: 'checkbox', checked, disabled, 'aria-label': label,
         onChange: (e) => onChange(e.target.checked),
-        className: 'w-5 h-5 accent-[#A67C00] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A67C00]',
+        className: 'w-5 h-5 accent-gold cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-dark',
       }));
   }
 
   function SourceLine({ url }) {
     if (!url) return null;
-    return h('a', { href: url, target: '_blank', rel: 'noopener noreferrer', className: 'inline-flex items-center gap-1 text-[11px] text-gold-dark hover:underline' },
+    return h('a', { href: url, target: '_blank', rel: 'noopener noreferrer', className: 'inline-flex items-center gap-1 text-xs text-gold-dark hover:underline' },
       h(Icon, { name: 'ExternalLink', size: 11 }), 'From ' + sourceDomain(url));
   }
 
@@ -573,7 +573,7 @@
           h(PickBox, { checked: pick.checked, disabled: pick.disabled, onChange: pick.onChange, label: 'Select ' + suggestionTitle(s) })),
         h('div', { className: cx('flex-1 min-w-0', pick && 'pt-0.5') }, head)),
       !editing && body && h('p', { className: 'text-xs text-muted-foreground leading-relaxed line-clamp-4 whitespace-pre-line' }, body),
-      editing && h('div', { className: 'space-y-2', onKeyDown: (e) => { if (e.key === 'Escape') stopEditing(); }, 'data-editing': s.kind },
+      editing && h('div', { className: 'space-y-2', onKeyDown: (e) => { if (e.key === 'Escape') { e.stopPropagation(); stopEditing(); } }, 'data-editing': s.kind },
         s.kind !== 'profile' && h(Field, { label: 'Title' }, h(Input, { value: draft.title, onChange: set('title'), maxLength: 120, 'aria-label': 'Title', autoFocus: true, className: tall })),
         s.kind === 'event' && h('div', { className: 'grid grid-cols-2 gap-2' },
           h(Field, { label: 'Date' }, h(Input, { type: 'date', value: draft.date, onChange: set('date'), 'aria-label': 'Date', className: tall })),
@@ -583,7 +583,7 @@
         s.kind === 'news' && h(Field, { label: 'Post' }, h(Textarea, { value: draft.body, onChange: set('body'), rows: 5, maxLength: 4000, 'aria-label': 'Post' })),
         s.kind === 'profile' && h(Field, { label: valueLabel }, h(Textarea, { value: draft.value, onChange: set('value'), rows: 3, maxLength: 1000, 'aria-label': valueLabel, autoFocus: true })),
         problem && h('p', { role: 'alert', className: 'text-xs font-semibold text-destructive' }, problem),
-        h('p', { className: 'text-[11px] text-muted-foreground leading-relaxed' },
+        h('p', { className: 'text-xs text-muted-foreground leading-relaxed' },
           auto.saveOff
             ? 'Saving changes is not switched on yet. Publish this when it looks right, or dismiss it.'
             : 'Save keeps your changes here and nothing is published yet. You can publish or dismiss it later.')),
@@ -641,7 +641,7 @@
             h('input', {
               ref: allRef, type: 'checkbox', checked: sel.all, disabled: auto.busy,
               onChange: (e) => setPicked(e.target.checked ? auto.pending.map((s) => s.id) : []),
-              className: 'w-5 h-5 accent-[#A67C00] cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A67C00]',
+              className: 'w-5 h-5 accent-gold cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-dark',
             })),
           h('span', { className: 'text-xs font-bold text-foreground' }, 'Select all (' + sel.total + ')')),
         h('p', { role: 'status', 'aria-live': 'polite', 'data-selection-count': sel.count, className: 'text-xs text-muted-foreground flex-1' }, selectionText(sel.count, sel.total)),
@@ -649,8 +649,8 @@
           h(Button, { 'data-focus': 'open', variant: 'danger', size: 'sm', icon: 'Trash2', className: 'min-h-[44px]', disabled: auto.busy, 'aria-expanded': confirming, onClick: () => setConfirming(true) }, 'Dismiss selected (' + sel.count + ')'),
           h(Button, { variant: 'ghost', size: 'sm', className: 'min-h-[44px]', disabled: auto.busy, onClick: () => setPicked([]) }, 'Clear'))),
       confirming && sel.count > 0 && h('div', {
-        role: 'group', 'aria-label': question, onKeyDown: (e) => { if (e.key === 'Escape') cancel(); },
-        className: 'p-3 rounded-xl border border-border bg-white/60 space-y-2', 'data-confirm': 'dismiss',
+        role: 'group', 'aria-label': question, onKeyDown: (e) => { if (e.key === 'Escape') { e.stopPropagation(); cancel(); } },
+        className: 'p-3 rounded-xl border border-border bg-card space-y-2', 'data-confirm': 'dismiss',
       },
         h('p', { className: 'text-sm font-bold text-foreground' }, question),
         h('p', { className: 'text-xs text-muted-foreground leading-relaxed' }, 'They leave this list, and we will not suggest these same items again. Nothing is deleted from your listing.'),
@@ -680,14 +680,14 @@
         const rows = auto.pending.filter((s) => s.kind === kind);
         if (!rows.length) return null;
         return h(F, { key: kind },
-          h('p', { className: 'text-xs font-bold text-muted-foreground uppercase tracking-widest pt-1' }, label),
+          h('h4', { className: 'text-sm font-semibold text-foreground pt-1' }, label),
           rows.map((s) => h(SuggestionCard, {
             key: s.id, s, auto,
             pick: { checked: sel.ids.indexOf(s.id) !== -1, disabled: auto.busy, onChange: (on) => setPicked((cur) => toggled(cur, s.id, on)) },
           })));
       }),
       auto.autoPublished.length > 0 && h(F, null,
-        h('p', { className: 'text-xs font-bold text-muted-foreground uppercase tracking-widest pt-2' }, 'Published automatically'),
+        h('p', { className: 'text-xs font-bold text-muted-foreground pt-2' }, 'Published automatically'),
         auto.autoPublished.map((s) => h(Card, { key: s.id, kind: 'auto' },
           h('div', null,
             h('p', { className: 'text-sm font-bold text-foreground' }, (s.payload && s.payload.title) || 'Event'),

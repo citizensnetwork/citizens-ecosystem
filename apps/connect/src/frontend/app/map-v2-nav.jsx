@@ -35,7 +35,7 @@
     const params = (nav && nav.params) || {};
     if (!page || page === 'home') return params.view === 'map' ? 'map' : 'home';
     if (page === 'explore') return 'explore';
-    if (page === 'profile') return params.id ? '' : 'profile';
+    if (page === 'profile') return params.id || params.handle ? '' : 'profile';
     return UNDER_PROFILE.indexOf(page) !== -1 ? 'profile' : '';
   }
 

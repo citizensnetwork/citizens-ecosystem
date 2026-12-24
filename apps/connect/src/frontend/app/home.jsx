@@ -46,7 +46,7 @@
         className: 'fixed z-[120] left-0 right-0 bottom-16 md:bottom-4 md:left-[280px] md:right-auto md:w-[370px]',
       },
         React.createElement('div', {
-          className: 'shadow-2xl rounded-t-3xl md:rounded-3xl overflow-hidden md:max-h-none max-h-[78vh] overflow-y-auto bg-white',
+          className: 'shadow-2xl rounded-t-3xl md:rounded-3xl overflow-hidden md:max-h-none max-h-[78vh] overflow-y-auto bg-card',
         }, children));
     }
   }
@@ -86,6 +86,7 @@
   function HomePage({ under } = {}) {
     const app = window.useApp();
     const { events, places, contributors, ideas, newsPosts, dismissBubble, trackImpression } = app;
+    const popUps = window.PopUps.useLive();   // Contributors who are out right now ("Catch us here", migration 225)
     const [selected, setSelected] = useState(null);
     // The sheet reports how much of the map it covers; the map keeps the selected pin clear of it
     const mapApi = useRef(null);
@@ -123,7 +124,8 @@
     // back one level, and each level keeps what it was entered with (the camera, the card) so Back puts it all back. The
     // crown, the carousel's Close and a tap on empty map go straight to level 0 and take every entry off at once.
     // peek: { ids (the cards, in order), index, camera + view (as level 2 was entered), raised, raisedAt ({ index, camera }
-    // as level 3 was entered), focusCard (a counter: a pin chosen from the keyboard takes focus into the cards) }
+    // as level 3 was entered), from (the peek a Contributor was opened from, which Back returns to), focusCard (a counter: a
+    // pin chosen from the keyboard takes focus into the cards) }
     const [peek, setPeek] = useState(null);
     const peekRef = useRef(null);
     peekRef.current = peek;
@@ -172,10 +174,11 @@
       }
     }
     const town = townHold.current.town;
-    // A Contributor chosen in the Explore list (first tap): only their own places and events stay lit. They are never pins themselves.
+    // A Contributor chosen in the Explore list (first tap): only their own places and events stay lit, and their own pin while they
+    // are out (Catch us here); at any other time a Contributor is not a pin.
     const contribFocus = focus && focus.kind === 'contrib' ? focus.id : '';
     const focusTest = useMemo(() => {
-      if (contribFocus) return (m) => m.ownerId === contribFocus;
+      if (contribFocus) return (m) => m.ownerId === contribFocus;   // a pop-up's marker carries its Contributor as owner
       if (appFocus && X.appMatches) return (m) => X.appMatches(appFocus, m);
       if (tileRec && !tileRec.ideas && X.tileMatches) return (m) => X.tileMatches(tile, m);
       if (secKey) { const set = new Set(secKey.split('|')); return (m) => set.has(m.id); }
@@ -250,6 +253,7 @@
       // (it stays on its organiser's profile and dashboard, under "Past events").
       ...events.filter((e) => !window.DATA.isPastEvent(e, now)).filter(matches).map((e) => ({ id: e.id, type: 'event', title: e.title, category: e.category, lat: e.lat, lng: e.lng, mapX: e.mapX, mapY: e.mapY, isLive: e.isLive, isBusy: e.isBusy, broadcast: e.broadcast, coverPhoto: e.coverPhoto, startsAt: e.startsAt, endsAt: e.endsAt, createdAt: e.createdAt, location: e.location, address: e.address, ownerId: e.organizerId || null, ownerName: ownerName(e.organizerId, e.organizerName) })),
       ...places.filter(matches).map((p) => ({ id: p.id, type: 'place', title: p.name, category: p.category, volunteering: !!p.volunteeringEnabled, lat: p.lat, lng: p.lng, mapX: p.mapX, mapY: p.mapY, broadcast: p.broadcast, coverPhoto: p.coverPhoto, openHours: p.openHours, createdAt: p.createdAt, location: p.location, address: p.address, ownerId: p.organizerId || null, ownerName: ownerName(p.organizerId, p.organizerName) })),
+      ...popUps.map((p) => { const c = contributors.find((x) => x.id === p.contributorId); return c ? window.CCPopUps.marker(c, p) : null; }).filter(Boolean).filter(matches),
       ...(showIdeas ? ideas.filter((i) => i.status === 'voting' && (i.lat != null || i.mapX != null)).map((i) => ({ id: i.id, type: 'idea', title: i.title, category: i.category, lat: i.lat, lng: i.lng, mapX: i.mapX, mapY: i.mapY, createdAt: i.createdAt })) : []),
     ];
     // What decides which pin keeps its name label when two collide, and who heads a "+N" group:
@@ -308,6 +312,20 @@
         mapApi.current.revealSelected(foot, id, minZoom);
       }));
     };
+    // What the pull-up can show under an id: a pin of this map, or a Contributor, who has no pin but the same pull-up.
+    const listingAt = (id) => {
+      const pin = byId.get(id);
+      if (pin) return pin;
+      const c = contributors.find((x) => x.id === id);
+      return c ? { id: c.id, type: 'contributor', title: c.name, category: c.category, coverPhoto: c.coverPhoto, lat: c.lat, lng: c.lng } : null;
+    };
+    // The "by" line of a place or an event: its Contributor in the same pull-up. The listing that led there stays the chosen pin,
+    // and Back returns to it (one step: whatever is opened from the Contributor starts again at the cards).
+    const openContributor = (id) => {
+      const cur = peekRef.current;
+      if (!cur || !listingAt(id)) return;
+      setPeek(Object.assign({}, cur, { ids: [id], index: 0, raised: true, raisedAt: null, from: cur.from || cur }));
+    };
     // Level 2 (or 3 when raised): pin or Explore 2nd tap. Carousel among province pool; pin snapped into the
     // search↔drawer mid-band (revealChosen). Raised = same drawer chrome as pin 2nd tap (founder, 2026-11-22).
     const openPeek = (id, t, byKey, opts) => {
@@ -338,7 +356,7 @@
       const entryCam = cur ? cur.camera : cam;
       if (cur) {
         setPeek(Object.assign({}, cur, {
-          ids, index, focusCard: byKey ? cur.focusCard + 1 : cur.focusCard,
+          ids, index, focusCard: byKey ? cur.focusCard + 1 : cur.focusCard, from: null,
           raised: raised, raisedAt: raised ? { index: index, camera: cam } : null,
         }));
         if (!raised) revealChosen(id, zoomTo);
@@ -414,10 +432,12 @@
         mapApi.current.centreOnScreen(target);
       }
     };
-    // Back from level 3: the cards again, on the card and the map the details were opened from.
+    // Back from level 3: the cards again, on the card and the map the details were opened from; from a Contributor reached
+    // through a listing's "by" line, that listing again.
     const lowerPeek = () => {
       const cur = peekRef.current;
       if (!cur || !cur.raised) return;
+      if (cur.from) { setPeek(cur.from); return; }
       const at = cur.raisedAt || { index: cur.index, camera: null };
       setPeek(Object.assign({}, cur, { raised: false, raisedAt: null, index: at.index }));
       choose(cur.ids[at.index]);
@@ -451,7 +471,8 @@
     // One history entry per level: raised Back/Escape steps down; cards-only Back closes (handle tap still uses peekBack).
     useBackGuard(!!peek, closePeek);
     useBackGuard(!!(peek && peek.raised), lowerPeek);
-    const peekItems = peek ? peek.ids.map((id) => byId.get(id)).filter(Boolean) : [];
+    useBackGuard(!!(peek && peek.from), lowerPeek);
+    const peekItems = peek ? peek.ids.map(listingAt).filter(Boolean) : [];
     // Words typed into the search can take every card's listing off the map: the carousel then has nothing to show, so it
     // steps back as Back would.
     const peekEmpty = !!peek && peekItems.length === 0;
@@ -466,15 +487,11 @@
       if (target && target.focus) target.focus({ preventScroll: true });
     };
 
-    // #210: where the map is looking as the sheet opens, so its distance says what the card said (the map moves under the sheet)
-    const openSheet = (id, t, from) => {
-      const view = from || (mapApi.current && mapApi.current.view ? mapApi.current.view() : null);
-      // A Contributor (reached by a place's or an event's owner line) has no pin and no card: the listing that led there
-      // stays the chosen one, so closing the sheet comes back to that card, still outlined.
-      if (t !== 'contributor') { setSelected(id); setSelType(t); }
-      // Full sheet replaces the raised pinpeek (do not leave a hidden inline sheet with the same hooks in the DOM).
-      setPeek(null);
-      setSheet({ id, type: t, view }); if (t === 'event') trackImpression(id);
+    // The clean map's half sheet. A Contributor who is not out right now (reached by an owner line) has no pin: the listing that
+    // led there stays the chosen one.
+    const openSheet = (id, t) => {
+      if (t !== 'contributor' || byId.get(id)) { setSelected(id); setSelType(t); }
+      setSheet({ id, type: t }); if (t === 'event') trackImpression(id);
     };
     const closeSheet = () => setSheet(null);
     // Two-tap for every preview (founder, 2026-12-09): 1st centres the map icon; 2nd raises the shared
@@ -734,8 +751,7 @@
       }),
       padUp && window.MapOneHand && React.createElement(window.MapOneHand.Pad, { hand: oneHand.hand, view: () => (mapApi.current ? mapApi.current.view() : null) }),
 
-      // ONE bottom area: the Explore panel, or the full listing of the card that was tapped twice, never both. The panel
-      // stays mounted (hidden) under the listing, so it keeps its place and the card that opened it gets focus back.
+      // ONE bottom area: the Explore panel, or the pull-up of the card that was tapped twice, never both.
       // covered by Explore or Me (under): the panel and its nav are not drawn at all, so there is one nav on screen
       !clean && !under && React.createElement(X.Explore, {
         hidden: !!sheet,
@@ -751,8 +767,7 @@
         onFull: (id, t) => openPeek(id, t, false, { raised: true }),
         onGo: (page, params) => app.go(page, params),
       }),
-      // Levels 2 and 3: the pin carousel, and the chosen card's details below it once raised (the listing sheet, inline).
-      // Under a full sheet (a Nearby row or an owner line picked in the details) it stays mounted, hidden, as it was.
+      // Levels 2 and 3: the pin carousel, and once raised the chosen listing's own pull-up (pull-up.jsx).
       peek && !clean && !under && React.createElement(X.PinCarousel, {
         items: peekItems, index: Math.max(0, peekItems.findIndex((m) => m.id === peek.ids[peek.index])), raised: peek.raised,
         hidden: !!sheet, focusCard: peek.focusCard,
@@ -762,14 +777,13 @@
         sources,
         onIndex: (i) => { if (peekItems[i]) peekTo(peek.ids.indexOf(peekItems[i].id)); },
         onRaise: raisePeek, onDive: divePeek, onBack: peekBack, onClose: closePeek, returnFocus: peekReturn,
-        // the inline sheet only calls onClose right after it navigated away (a link to the full page): nothing to undo here
-        details: (m) => React.createElement(window.MapV2Sheet, {
-          id: m.id, type: m.type, inline: true, view: peek.view, nearby: markers,
-          // Places/events stay on the map-as-panel pinpeek; Contributors (no pin) need the full sheet
-          // (owner-line / openListing e2e — openPeek early-returns when byId misses).
+        details: (m) => React.createElement(window.ListingPullUp.PullUp, {
+          key: m.type + ':' + m.id, id: m.id, type: m.type, view: peek.view,
+          // it only calls onClose right after it navigated away (a link to the full page): nothing to undo here
           onClose: () => {}, onPick: (id, t) => {
-            if (t === 'contributor' || !byId.get(id)) openSheet(id, t, peek.view);
-            else openPeek(id, t, false, { raised: true });
+            if (t === 'contributor') openContributor(id);
+            else if (byId.get(id)) openPeek(id, t, false, { raised: true });
+            else app.go(t, { id });   // not on this map (a filter hides it, or it has no spot): its own page
           },
           nest: {
             markers: rowMarkers, sources, selectedId: selected, focus, loaded: feedsLoaded,
@@ -784,14 +798,12 @@
           },
         }),
       }),
-      // a chosen card tapped again opens the expanded sheet (#210: full, its cover and distance, swipe down back to the
-      // panel; it never moves the map); the clean map's pin opens today's half sheet
+      // the clean map (the nav's Map) has no panel: there a pin opens the half sheet
       sheet && React.createElement(window.MapV2Sheet, {
-        id: sheet.id, type: sheet.type, expanded: !clean, view: sheet.view,
+        id: sheet.id, type: sheet.type,
         onClose: closeSheet, onOccupy: (pad) => { if (mapApi.current) mapApi.current.focusSelected(pad); },
         nearby: markers,
-        // a Nearby pick keeps the place the distances were measured from (the map has moved under the sheet since)
-        onPick: (id, t) => openSheet(id, t, sheet.view),
+        onPick: openSheet,
       }),
       selected && selType === 'idea' && React.createElement(IdeaPanel, { id: selected, onClose: () => setSelected(null) }));
   

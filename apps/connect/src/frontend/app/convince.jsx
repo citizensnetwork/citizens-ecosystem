@@ -80,7 +80,7 @@
               : h('button', { type: 'button', 'data-convince-send': f.id, disabled: !!busy, 'aria-label': 'Nudge ' + name + ' to go to ' + (eventTitle || 'this event'), onClick: () => nudge(f),
                   className: btn + ' shrink-0 border-gold/50 bg-accent/60 text-gold-dark hover:bg-accent' }, busy === f.id ? '…' : C.COPY.nudge));
         })),
-      h('p', { 'data-convince': 'preview', className: 'text-[11px] text-muted-foreground' }, 'They will read: “' + C.previewLine(myName, eventTitle) + '”.'));
+      h('p', { 'data-convince': 'preview', className: 'text-xs text-muted-foreground' }, 'They will read: “' + C.previewLine(myName, eventTitle) + '”.'));
   }
 
   /** The disclosure under Consider. Draws nothing when the person has already switched sharing off. */

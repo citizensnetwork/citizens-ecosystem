@@ -1,5 +1,5 @@
 /**
- * The Place and Event pages (`src/frontend/app/listing-pages.jsx`): the pure helpers behind them (safe links, which events belong
+ * The Place and Event pages (`src/frontend/app/listing-pages.jsx`): the pure helpers behind them (which events belong
  * to a place, the date line) and the circular link row the pull-up and the pages share (`MapV2Sheet.circleLinks`).
  */
 import React from 'react';
@@ -8,9 +8,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 type Api = {
-  webHref: (u: unknown) => string;
-  telHref: (p: unknown) => string;
-  mailHref: (e: unknown) => string;
   eventsHere: (
     place: unknown,
     events: unknown,
@@ -31,7 +28,13 @@ const load = (file: string) =>
     document,
   );
 const w = window as unknown as Record<string, unknown>;
+type Links = {
+  webHref: (u: unknown) => string;
+  telHref: (p: unknown) => string;
+  mailHref: (e: unknown) => string;
+};
 let L: Api;
+let A: Links;
 
 beforeAll(() => {
   w.UI = {
@@ -46,23 +49,25 @@ beforeAll(() => {
   w.MapV2Strings = { sheet: { lp: {} } };
   load('listing-pages.jsx');
   L = w.ListingPages as Api;
+  load('listing-actions.jsx');
+  A = w.ListingActions as Links;
 });
 
 describe('links', () => {
   it('webHref adds https and refuses other schemes', () => {
-    expect(L.webHref('example.org/x')).toBe('https://example.org/x');
-    expect(L.webHref('http://example.org')).toBe('https://example.org');
-    expect(L.webHref('javascript:alert(1)')).toBe('');
-    expect(L.webHref('')).toBe('');
-    expect(L.webHref(null)).toBe('');
+    expect(A.webHref('example.org/x')).toBe('https://example.org/x');
+    expect(A.webHref('http://example.org')).toBe('https://example.org');
+    expect(A.webHref('javascript:alert(1)')).toBe('');
+    expect(A.webHref('')).toBe('');
+    expect(A.webHref(null)).toBe('');
   });
 
   it('telHref and mailHref accept only real numbers and addresses', () => {
-    expect(L.telHref('+27 12 555-0100')).toBe('tel:+27125550100');
-    expect(L.telHref('call me')).toBe('');
-    expect(L.mailHref('hi@example.org')).toBe('mailto:hi@example.org');
-    expect(L.mailHref('hi@example.org?bcc=x@y.z')).toBe('');
-    expect(L.mailHref('nope')).toBe('');
+    expect(A.telHref('+27 12 555-0100')).toBe('tel:+27125550100');
+    expect(A.telHref('call me')).toBe('');
+    expect(A.mailHref('hi@example.org')).toBe('mailto:hi@example.org');
+    expect(A.mailHref('hi@example.org?bcc=x@y.z')).toBe('');
+    expect(A.mailHref('nope')).toBe('');
   });
 });
 

@@ -10,12 +10,28 @@
   --gold:#F2BD22; --gold-light:#FCDD6C; --gold-deep:#E3A00A; --gold-dark:#836100; --map-bg:#EDE5D4;
   /* the crown mark's old, separate gold: now the same gold (kept so nothing that reads them breaks) */
   --gold-crown:var(--gold); --gold-crown-light:var(--gold-light); --gold-crown-dark:var(--gold-dark);
+  /* The boot screen, the splash and the sign-in screen: they paint before map-v2.css has loaded, so their wash and
+     ink live here, light and dark. */
+  --boot-wash:radial-gradient(120% 70% at 50% 0%, #FBF8F1 0%, #F3ECDB 55%, #ECE1C4 100%);
+  --boot-ink:#836100; --boot-ring:rgba(242,189,34,0.25); --boot-base:#F7F4EE; --boot-text:#0A0908;
+}
+/* Dark: the choice in Settings (data-theme, set by viewport.js before the first paint it can catch, then by
+   map-v2-lib.jsx), or the phone's own setting until either has run. The two blocks hold the same values. */
+[data-theme='dark'] {
+  --boot-wash:radial-gradient(120% 70% at 50% 0%, #2C281F 0%, #1B1C18 55%, #11100E 100%);
+  --boot-ink:#F2BD22; --boot-base:#0A0908; --boot-text:#F7F4EE; color-scheme:dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --boot-wash:radial-gradient(120% 70% at 50% 0%, #2C281F 0%, #1B1C18 55%, #11100E 100%);
+    --boot-ink:#F2BD22; --boot-base:#0A0908; --boot-text:#F7F4EE; color-scheme:dark;
+  }
 }
 * { -webkit-tap-highlight-color: transparent; }
 html, body, #root { height: 100%; }
 html { overscroll-behavior: none; }
 body {
-  margin: 0; background: #F7F4EE; color: #0A0908;
+  margin: 0; background: var(--surface-0, var(--boot-base)); color: var(--text-1, var(--boot-text));
   font-family: 'Plus Jakarta Sans', sans-serif; -webkit-font-smoothing: antialiased;
   overscroll-behavior: none;
 }
@@ -23,38 +39,34 @@ body {
 .font-display { font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif; }
 h1,h2,h3,h4 { font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif; font-weight: 600; line-height: 1.25; margin: 0; }
 
-/* glassmorphism */
-.glass {
-  background: rgba(255,255,255,0.72);
+/* frosted panels: the theme's own glass (map-v2.css) */
+.glass, .glass-strong {
+  background: var(--glass-bg, rgba(255,255,255,0.82));
   backdrop-filter: blur(20px) saturate(180%);
   -webkit-backdrop-filter: blur(20px) saturate(180%);
-  border: 1px solid rgba(255,255,255,0.5);
 }
-.glass-strong {
-  background: rgba(255,255,255,0.9);
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-}
-/* A gold fill: light, then the crown, then amber (no brown end stop). Its label is NEAR-BLACK, never white:
-   white on these stops is 1.5 to 2.3:1, near-black is 8.8 to 14.9:1. The rules after it make that true for every
-   existing `text-white` on a gold fill (the shared Button, avatars, the hero cards, badges) without touching them. */
-.gold-gradient { background: linear-gradient(135deg,var(--gold-light) 0%,var(--gold) 55%,var(--gold-deep) 100%); }
+.glass { border: 1px solid var(--divider, rgba(10,9,8,0.12)); }
+/* A gold fill: one flat gold, as on every main button since the portal (founder, 2026-12-23). Its label is
+   NEAR-BLACK, never white: white on it is 1.7:1, near-black is 11.6:1. The rules after it make that true for every
+   existing `text-white` on a gold fill (avatars, badges) without touching them. */
+.gold-gradient { background: var(--accent, var(--gold)); }
 .gold-gradient, .bg-gold, .bg-secondary { color: var(--accent-contrast, #0A0908); }
 .gold-gradient.text-white, .bg-gold.text-white, .bg-secondary.text-white,
 .gold-gradient [class*="text-white"], .bg-gold [class*="text-white"], .bg-secondary [class*="text-white"] { color: var(--accent-contrast, #0A0908); }
 /* Gold TEXT is the ink: a vivid gold on white or cream is 1.5 to 1.7:1. The gradient-filled text classes keep
    their names and are now flat ink; `text-gold` (small icons, labels, the required star) reads as the ink too. */
-.gold-text, .crown-gold-text { color: var(--gold-dark); background: none; -webkit-text-fill-color: currentColor; }
-:root .text-gold { color: var(--gold-dark); }
+.gold-text, .crown-gold-text { color: var(--accent-ink, var(--boot-ink)); background: none; -webkit-text-fill-color: currentColor; }
+:root .text-gold { color: var(--accent-ink, var(--boot-ink)); }
 /* a gold border that marks focus on an input is the ink too (3:1 or more), not the vivid gold (1.74:1) */
-:root [class*="focus:border-gold"]:focus, :root [class*="focus-within:border-gold"]:focus-within { border-color: var(--gold-dark); }
+:root [class*="focus:border-gold"]:focus, :root [class*="focus-within:border-gold"]:focus-within { border-color: var(--accent-ink, var(--boot-ink)); }
 
 .scrollbar-none::-webkit-scrollbar { display: none; }
 .scrollbar-none { scrollbar-width: none; }
 ::-webkit-scrollbar { width: 5px; height: 5px; }
 ::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: rgba(242,189,34,0.4); border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: rgba(242,189,34,0.7); }
+/* quiet, in the look's own ink: a gold bar beside every form read as part of the old look */
+::-webkit-scrollbar-thumb { background: var(--divider, rgba(10,9,8,0.12)); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--text-2, #5C5444); }
 
 /* animations */
 @keyframes pinPulse { 0%{transform:scale(1);opacity:.4} 100%{transform:scale(2.4);opacity:0} }
@@ -79,6 +91,10 @@ h1,h2,h3,h4 { font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif; font
 .maplibregl-map .maplibregl-ctrl-attrib.maplibregl-compact { font-size:9px; line-height:14px; background-color:rgba(23,19,16,.62); color:#fff; }
 .maplibregl-map .maplibregl-ctrl-attrib a { color:#fff; }
 .maplibregl-map .maplibregl-ctrl-attrib .maplibregl-ctrl-attrib-button { background-color:transparent; filter:invert(1); }
+/* The small pin map in the forms keeps MapLibre's zoom buttons: on the theme's own surface, with its ink */
+.maplibregl-ctrl-group { background: var(--surface-1, #FFFFFF); }
+.maplibregl-ctrl-group button + button { border-top-color: var(--divider, rgba(10,9,8,0.12)); }
+[data-theme='dark'] .maplibregl-ctrl-group .maplibregl-ctrl-icon { filter: invert(1); }
 .bubble-bob { animation: bubbleBob .9s ease-in-out infinite alternate; }
 @keyframes bubbleBob { from{transform:translateY(0)} to{transform:translateY(-4px)} }
 .fade-in { animation: fadeIn .3s ease-out; }

@@ -241,18 +241,19 @@ test.describe("Every kind of screen opens directly and survives a reload, under 
     const seen = watch(page, new URL(baseURL!).origin);
     await openDemo(page, "contributor");
     await page.goto(`${BASE}/dashboard/events`);
-    await expect(page.getByRole("button", { name: "Create Event" })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("dialog", { name: "All events" })).toBeVisible({ timeout: 15_000 });
     expect(path(page)).toBe(`${BASE}/dashboard/events`);
     await mapLibreLoaded(page);
 
     await page.reload();
-    await expect(page.getByRole("button", { name: "Create Event" })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("dialog", { name: "All events" })).toBeVisible({ timeout: 15_000 });
     expect(path(page)).toBe(`${BASE}/dashboard/events`);
 
     // a tab switch rewrites the address inside the prefix
-    await page.getByRole("button", { name: "news", exact: true }).click();
-    await expect(page.getByRole("button", { name: "+ New post" })).toBeVisible();
-    expect(path(page)).toBe(`${BASE}/dashboard/news`);
+    await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+    await page.getByRole("tab", { name: "Social" }).click();
+    await expect(page.getByRole("tab", { name: "Social" })).toHaveAttribute("aria-selected", "true");
+    expect(path(page)).toBe(`${BASE}/dashboard/social`);
     await mapLibreLoaded(page);
     seen.expectClean();
   });
@@ -370,10 +371,10 @@ test.describe("In-app navigation, Back and Forward never leave the prefix", () =
     await page.goto(`${BASE}/`);
     await expect(page.locator('[data-cc-pin="event"]')).toHaveCount(1, { timeout: 15_000 });
     await openListing(page, EVENT_ID);
-    await expect(page.locator('[data-entity-card="event"]')).toBeVisible();
+    await expect(page.locator("[data-mv2='sheet'][data-listing^='event:']")).toBeVisible();
 
     await page.goBack();
-    await expect(page.locator('[data-entity-card="event"]')).toBeHidden();
+    await expect(page.locator("[data-mv2='sheet'][data-listing^='event:']")).toBeHidden();
     await expect.poll(() => screen(page)).toBe("discover");
     expect(underBase(path(page))).toBe(true);
   });
@@ -386,7 +387,8 @@ test.describe("Share links carry the prefix", () => {
     await openDemo(page);
     await page.goto(`${BASE}/e/${EVENT_ID}`);
     await expect(page.locator('[data-screen="event"]')).toBeVisible({ timeout: 15_000 });
-    await page.locator('[data-screen="event"]').getByRole("button", { name: "Share" }).click();
+    await page.locator('[data-screen="event"]').getByRole("button", { name: "More", exact: true }).click();
+    await page.locator("[data-mv2='la-dialog']").getByRole("button", { name: "Share" }).click();
     await expect(page.getByText("Link copied")).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${new URL(baseURL!).origin}${BASE}/e/${EVENT_ID}`);
   });
@@ -431,7 +433,7 @@ test.describe("Sign-in comes back to the right screen", () => {
     });
     await signInToFakeProject(page, { user: MEMBER, profile: { role: "contributor", contributor_status: "approved" } });
     await page.goto(`${BASE}/`);
-    await expect(page.getByRole("button", { name: "Create Event" })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("dialog", { name: "All events" })).toBeVisible({ timeout: 15_000 });
     await expect.poll(() => path(page)).toBe(`${BASE}/dashboard/events`);
     expect(await page.evaluate(() => sessionStorage.getItem("cc_return_to"))).toBeNull(); // single-use
     seen.expectClean(NOTHING_TO_CLAIM);

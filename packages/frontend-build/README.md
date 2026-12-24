@@ -34,6 +34,9 @@ What one `buildFrontend()` call does for an app:
 8. Optional `scripts` (Connect: React, react-dom, supabase-js and its trimmed lucide,
    `[{ src: "vendor/react.js", code }]`): the same for scripts, served from our own origin
    as `vendor/react.<hash>.js` where the page's one `<script src="vendor/react.js">` stands.
+9. Optional `laterFiles` (Connect: its portal and admin screens): `app/*.jsx` files compiled into
+   a second bundle, `app/later.<hash>.js`, that no tag loads. Its address stands as `data-later`
+   on the app bundle's own tag; the host app fetches it when one of those screens opens.
 
 ## Usage (a host app's `scripts/build-frontend.js`)
 

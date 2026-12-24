@@ -2,9 +2,9 @@ import { test, expect } from "@playwright/test";
 import { smallSeed, mockMapNetwork, mockContributorDetail, openMap, openListing, FIXED_NOW, type MapSeed } from "./support/map-v2";
 
 // ════════════════════════════════════════════════════════════════════
-//  "View Full Profile" on a selected pin (founder spec, 2026-12-17): a Contributor opens their page; a Place opens its own full page
-//  and an Event its own full page (a pop-up over the blurred map on a wide window, a screen of its own on a phone). Each one's cover
-//  carries the owner's picture and name as the link to the Contributor's page.
+//  "See full page" in the pull-up of a selected pin (founder spec, 2026-12-17): a Contributor opens their page; a Place opens its own full page
+//  and an Event its own full page (a pop-up over the blurred map on a wide window, a screen of its own on a phone). Each one
+//  says who runs it, with their picture and name as the link to the Contributor's page.
 // ════════════════════════════════════════════════════════════════════
 function seedOwned(): MapSeed {
   const seed = smallSeed(FIXED_NOW);
@@ -20,7 +20,7 @@ async function openWith(page: import("@playwright/test").Page, seed: MapSeed) {
   await openMap(page, "/?map=v2", 5);
 }
 
-test.describe("View Full Profile", () => {
+test.describe("See full page", () => {
   for (const kind of ["place", "event"] as const) {
     test(`a ${kind} run by a Contributor opens its own page, with a link to the Contributor`, async ({ page }) => {
       const seed = seedOwned();
@@ -56,6 +56,6 @@ test.describe("View Full Profile", () => {
     await page.locator("[data-mv2='view-full']").click();
     await expect(page.locator("[data-screen='place']")).toBeVisible();
     await expect(page).toHaveURL(/\/p\//);
-    await expect(page.locator("[data-screen='place'] [data-lp='face'][data-link]")).toHaveCount(0);
+    await expect(page.locator("[data-screen='place'] [data-mv2='cp-by'][data-link]")).toHaveCount(0);
   });
 });

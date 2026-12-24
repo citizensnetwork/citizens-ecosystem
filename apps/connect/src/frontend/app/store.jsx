@@ -361,7 +361,8 @@
       // still organizerId; window.CCCohosts.isHostOf asks "organiser or accepted co-host".
       coHostIds: Array.isArray(r.co_host_ids) ? r.co_host_ids.filter((x) => typeof x === 'string') : [],
       isLive: !!(validDt && validEnd && validDt <= now && now <= validEnd),
-      isBusy: false, connectCount: 0, considerCount: 0,
+      // Not known until the organiser's own read fills them (DATA.eventCounts); null is "not counted", never 0.
+      isBusy: false, connectCount: null, considerCount: null,
       // Unread Moment narrowed to this Event (mig 220); default false until refreshLive.
       hasMoment: false,
       volunteeringEnabled: !!r.volunteer_openings,
@@ -576,6 +577,8 @@
     followed_new_event: 'event', followed_new_news: 'news',
     // Migration 223: a visitor's post waits for the owner (opens the Dashboard), or was approved (opens the Place)
     place_post_waiting: 'news', place_post_approved: 'news',
+    // Migration 225: "Are you still there?" on a running Catch us here (opens the portal)
+    pop_up_check: 'event',
     contributor_approved: 'admin', contributor_rejected: 'admin',
     admin_elevation_request: 'admin', admin_on_behalf_action: 'admin',
     spam_flag: 'admin', broadcast_flood: 'admin',
@@ -741,7 +744,7 @@
     const [nav, setNav] = useState(boot.current.nav);
     const [createKind, setCreateKind] = useState(null); // null | 'event' | 'place'
     const [createEditing, setCreateEditing] = useState(null); // null | the existing event/place object being edited
-    const [createPreset, setCreatePreset] = useState(null); // null | { letsStarter } for a fresh Let's event
+    const [createPreset, setCreatePreset] = useState(null); // null | { letsStarter } for a fresh Let's event | { date } from the calendar
     const [creationStyle, setCreationStyle] = useState('sheet'); // sheet | modal | side  (tweakable)
     const [bubbleStyle, setBubbleStyle] = useState('speech'); // speech | tag | minimal (tweakable)
 
@@ -1039,7 +1042,7 @@
     }, []);
     // openCreate(kind) opens a blank create sheet; openCreate(kind, record)
     // opens the same sheet pre-filled to edit that record.
-    // openCreate('event', null, { letsStarter }) presets a Let's gathering.
+    // openCreate('event', null, { letsStarter }) presets a Let's gathering; { date: 'YYYY-MM-DD' } presets the day.
     const openCreate = useCallback((kind, record, preset) => {
       setCreateEditing(record || null);
       setCreatePreset(record ? null : (preset || null));
@@ -1113,6 +1116,12 @@
     // (cancelled ones stay listed, with Restore). Dashboard only; never a public list.
     const ownEvents = useMemo(() => DATA.ownedRows(eventRows, activeContributorId), [eventRows, activeContributorId]);
     const ownPlaces = useMemo(() => DATA.ownedRows(placeRows, activeContributorId), [placeRows, activeContributorId]);
+    // What a person does on a listing they look after is not counted as interest in it (taps.jsx).
+    useEffect(() => {
+      if (!window.CCTaps) return;
+      window.CCTaps.setOwner((type, id) => (type === 'contributor' ? !!realUser && (id === realUser.id || id === activeContributorId)
+        : (type === 'event' ? ownEvents : ownPlaces).some((r) => r.id === id)));
+    }, [realUser, activeContributorId, ownEvents, ownPlaces]);
     // Look one up by id for its own page. Searches every row we hold, cancelled
     // included: a cancelled row is only ever in memory for its owner (or an admin
     // assisting them), so this cannot hand one to the public.
@@ -2921,9 +2930,9 @@
           const byId = new Map(((json && json.events) || []).map((e) => [e.id, e]));
           if (!active || !byId.size) return;
           setEvents((prev) => prev.map((e) => (byId.has(e.id)
-            ? { ...e, connectCount: byId.get(e.id).attendee_count || 0, considerCount: byId.get(e.id).consider_count || 0, viewCount: byId.get(e.id).view_count || 0 }
+            ? { ...e, connectCount: byId.get(e.id).attendee_count, considerCount: byId.get(e.id).consider_count, viewCount: byId.get(e.id).view_count }
             : e)));
-        } catch (e) { /* counts stay at honest 0 */ }
+        } catch (e) { /* counts stay unknown (null), so nothing shows a number nobody counted */ }
       })();
       // City reach: province snapshots of everyone connected to my events
       // (rsvps.location_snapshot, populated by safe_rsvp since migration 132).
@@ -3272,12 +3281,16 @@
       // (PUBLIC_ORIGIN + PUBLIC_BASE_PATH; today's https://www.citizenscentral.co.za until a build sets them).
       const url = ROUTES.publicUrl(path, { native: isNative, webOrigin: window.location.origin });
       if (url === null) { toast('This page has no shareable link yet.', 'red'); return; }
+      // Counted on the listing once the link has really been handed over (a closed share sheet is no share).
+      const at = n || navRef.current;
+      const kind = at && { profile: 'contributor', event: 'event', place: 'place' }[at.page];
+      const handed = () => { if (kind && at.params && at.params.id && window.CCTaps) window.CCTaps.shared(kind, at.params.id); };
       try {
-        if (navigator.share && /Android|iPhone|iPad|Mobi/i.test(navigator.userAgent)) { await navigator.share({ url }); return; }
+        if (navigator.share && /Android|iPhone|iPad|Mobi/i.test(navigator.userAgent)) { await navigator.share({ url }); handed(); return; }
       } catch (e) {
         if (e && e.name === 'AbortError') return; // the person closed the share sheet
       }
-      try { await navigator.clipboard.writeText(url); toast('Link copied', 'gold'); }
+      try { await navigator.clipboard.writeText(url); handed(); toast('Link copied', 'gold'); }
       catch (e) { toast('Copy this link: ' + url, 'gold'); }
     }, [pathOf, toast]);
 

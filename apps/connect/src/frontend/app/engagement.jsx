@@ -2,7 +2,7 @@
 //  Citizens Connect — Reactions and comments (migration 214)
 //  ------------------------------------------------------------------
 //  One row of five fixed reactions and one comment thread, under a news post
-//  and under an event's "Bring or prepare" list. The database is the wall:
+//  and under an event's "What to bring" list. The database is the wall:
 //  Row Level Security decides who may read and write (a person acts only as
 //  themselves, only on something they can already see); this file only asks
 //  and paints. Comments are plain text, React escapes them, and an author

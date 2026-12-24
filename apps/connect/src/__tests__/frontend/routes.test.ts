@@ -105,7 +105,12 @@ describe("pathFor ↔ navFromPath: every row of the route table", () => {
   });
 
   it("covers every tab the screens offer", () => {
-    expect(R.DASHBOARD_TABS).toEqual(["overview", "events", "news", "suggestions", "profile", "messages", "tools"]);
+    // the portal's addresses are the ones its own table leads somewhere (portal-lib.jsx), its first section is /dashboard
+    const P = loadFrontend("portal-lib.jsx").CCPortal as { DESTINATIONS: Record<string, unknown>; SECTIONS: string[] };
+    expect(R.DASHBOARD_TABS[0]).toBe(P.SECTIONS[0]);
+    expect([...R.DASHBOARD_TABS].sort()).toEqual(Object.keys(P.DESTINATIONS).sort());
+    // every tab of the dashboard before the portal still opens: e-mails and bookmarks hold them ("overview" was /dashboard itself)
+    for (const old of ["events", "news", "suggestions", "profile", "messages", "tools"]) expect(R.DASHBOARD_TABS).toContain(old);
     expect(R.ADMIN_TABS).toEqual(["applications", "overview", "contributors", "citizens", "reports"]);
   });
 });

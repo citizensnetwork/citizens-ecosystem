@@ -71,7 +71,7 @@
 
   // The landing's warm-paper wash, shared with LoadingSplash so the hand-over
   // from one to the other doesn't flash a different colour.
-  const LANDING_WASH = 'radial-gradient(120% 70% at 50% 0%, #FBF8F1 0%, #F3ECDB 55%, #ECE1C4 100%)';
+  const LANDING_WASH = 'var(--boot-wash)';
 
   // ── Loading splash — shown instead of the landing while a session that is
   //    probably there is still being resolved (see `authResolved` in store.jsx),
@@ -90,7 +90,7 @@
       h(CrownMark, { size: 72 }),
       h('div', {
         className: 'spin',
-        style: { width: 24, height: 24, borderRadius: '50%', border: '2.5px solid rgba(242,189,34,0.25)', borderTopColor: '#F2BD22' },
+        style: { width: 24, height: 24, borderRadius: '50%', border: '2.5px solid var(--boot-ring)', borderTopColor: 'var(--gold)' },
       }));
   }
 
@@ -171,7 +171,7 @@
       }
     };
 
-    const panel = 'w-full rounded-2xl border border-border bg-white/70 backdrop-blur-sm shadow-sm p-4 font-brand text-left fade-in';
+    const panel = 'w-full rounded-2xl border border-border bg-card shadow-sm p-4 font-brand text-left fade-in';
     const labelCls = 'block text-xs font-semibold text-foreground/80 mb-1.5';
     const errorEl = error && h('p', { role: 'alert', className: 'text-xs font-semibold text-destructive leading-relaxed' }, error);
     const noticeEl = notice && h('p', { role: 'status', className: 'text-xs font-semibold text-gold-dark leading-relaxed' }, notice);
@@ -186,7 +186,7 @@
       return h('form', { onSubmit: verify, noValidate: true, className: cx(panel, 'space-y-3') },
         h('p', { className: 'text-sm text-foreground leading-relaxed' },
           'We sent a 6-digit code to ', h('strong', { className: 'break-words' }, email), '.'),
-        h('p', { className: 'text-[11px] text-muted-foreground -mt-1' }, 'It can take a minute. Check your junk folder too.'),
+        h('p', { className: 'text-xs text-muted-foreground -mt-1' }, 'It can take a minute. Check your junk folder too.'),
         h('div', null,
           h('label', { htmlFor: 'cc-email-code', className: labelCls }, '6-digit code'),
           h('input', {
@@ -223,7 +223,7 @@
           onChange: (e) => setEmail(e.target.value),
           className: cx(inputCls, '!text-base'),
         }),
-        h('p', { className: 'text-[11px] text-muted-foreground mt-1.5' }, 'We’ll email you a 6-digit code. No password needed.')),
+        h('p', { className: 'text-xs text-muted-foreground mt-1.5' }, 'We’ll email you a 6-digit code. No password needed.')),
       errorEl,
       h(Button, { type: 'submit', variant: 'gold', size: 'lg', disabled: busy, className: 'w-full' },
         busy ? h(F, null, spinner('border-white'), 'Sending…') : 'Send code'),
@@ -279,7 +279,7 @@
           h(CrownMark, { size: 84 }),
 
           // epigraph — small gap below the crown; a world without one shows none
-          W.t('screen.signIn.epigraph') && h('p', { className: 'font-brand italic text-[12px] sm:text-[13px] text-foreground/60 text-center leading-relaxed mt-7 px-2' },
+          W.t('screen.signIn.epigraph') && h('p', { className: 'font-brand italic text-[12px] sm:text-[13px] text-muted-foreground text-center leading-relaxed mt-7 px-2' },
             W.t('screen.signIn.epigraphNumber') && h('sup', { className: 'crown-gold-text font-bold not-italic text-[9px] mr-0.5' }, W.t('screen.signIn.epigraphNumber')),
             W.t('screen.signIn.epigraph')),
 
@@ -298,7 +298,7 @@
           h('div', { className: 'flex flex-col items-center gap-4 mt-12 w-full' },
             h('button', {
               onClick: onGoogle, disabled: loading, type: 'button', 'aria-label': 'Continue with Google',
-              className: 'w-14 h-14 rounded-full bg-white border border-border shadow-lg flex items-center justify-center hover:shadow-xl hover:scale-105 active:scale-95 transition-all disabled:opacity-60 disabled:hover:scale-100',
+              className: 'w-14 h-14 rounded-full bg-card border border-border shadow-lg flex items-center justify-center hover:shadow-xl hover:scale-105 active:scale-95 transition-all disabled:opacity-60 disabled:hover:scale-100',
             },
               loading
                 ? h('span', { className: 'w-5 h-5 rounded-full border-2 border-gold border-t-transparent spin' })
@@ -318,7 +318,7 @@
 
           // Privacy and Terms, visible without opening a menu: TikTok's app review looks for them on the site's
           // front door, and anyone should be able to read them before signing in.
-          h('p', { className: 'font-brand text-[11px] text-muted-foreground mt-10', 'data-legal-links': '' },
+          h('p', { className: 'font-brand text-xs text-muted-foreground mt-10', 'data-legal-links': '' },
             legalLink('/privacy', 'Privacy'), ' · ', legalLink('/terms', 'Terms'))
 
         )));

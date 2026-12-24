@@ -120,11 +120,15 @@ async function main() {
     // <script type="text/babel"> tags loaded them (later files reference
     // `window.X` set by earlier ones).
     appFileOrder: [
-      'icons.jsx', 'routes.jsx', 'map-v2-lib.jsx', 'saved-lib.jsx', 'cohost-lib.jsx', 'moments-lib.jsx', 'convince-lib.jsx', 'serving-areas-lib.jsx', 'services-lib.jsx', 'location-lib.jsx', 'onboarding-presets-lib.jsx', 'data.jsx', 'lets-lib.jsx', 'event-extras.jsx', 'store.jsx', 'ui.jsx', 'report.jsx', 'engagement.jsx', 'listing-claim.jsx', 'auth.jsx', 'cohosts.jsx', 'moments.jsx', 'posts-composer.jsx', 'convince.jsx', 'people-attending.jsx', 'map-v2-strings.jsx', 'serving-areas.jsx', 'map-v2-time.jsx', 'map-v2-qr.jsx', 'map-v2-pins.jsx', 'map.jsx',
-      'entity-card.jsx', 'map-v2-gallery.jsx', 'map-v2-news.jsx', 'map-v2-card.jsx', 'map-v2-row.jsx', 'map-v2-nearby.jsx', 'map-v2-online.jsx', 'map-v2-sheet.jsx', 'map-v2-switch.jsx', 'map-v2-explore.jsx', 'connect-chrome.jsx', 'connect-previews.jsx', 'connect-explore.jsx', 'map-one-hand.jsx', 'connect-quiet.jsx', 'connect-me.jsx', 'map-v2-nav.jsx', 'home.jsx', 'apply.jsx', 'pending-application.jsx', 'admin.jsx', 'dashboard.jsx', 'automation.jsx', 'connected-accounts.jsx', 'about-sections.jsx', 'services.jsx', 'place-posts.jsx', 'insights.jsx',
+      'icons.jsx', 'routes.jsx', 'map-v2-lib.jsx', 'saved-lib.jsx', 'cohost-lib.jsx', 'moments-lib.jsx', 'convince-lib.jsx', 'serving-areas-lib.jsx', 'services-lib.jsx', 'location-lib.jsx', 'onboarding-presets-lib.jsx', 'data.jsx', 'lets-lib.jsx', 'event-extras.jsx', 'taps.jsx', 'portal-lib.jsx', 'pop-ups-lib.jsx', 'store.jsx', 'ui.jsx', 'later.jsx', 'report.jsx', 'engagement.jsx', 'listing-claim.jsx', 'auth.jsx', 'cohosts.jsx', 'moments.jsx', 'posts-composer.jsx', 'convince.jsx', 'people-attending.jsx', 'map-v2-strings.jsx', 'serving-areas.jsx', 'map-v2-time.jsx', 'map-v2-qr.jsx', 'map-v2-pins.jsx', 'map.jsx',
+      'entity-card.jsx', 'map-v2-gallery.jsx', 'map-v2-news.jsx', 'map-v2-card.jsx', 'map-v2-row.jsx', 'map-v2-nearby.jsx', 'map-v2-online.jsx', 'map-v2-sheet.jsx', 'map-v2-switch.jsx', 'page-hero.jsx', 'event-updates.jsx', 'pop-ups.jsx', 'listing-actions.jsx', 'pull-up.jsx', 'map-v2-explore.jsx', 'connect-chrome.jsx', 'connect-previews.jsx', 'connect-explore.jsx', 'map-one-hand.jsx', 'connect-quiet.jsx', 'connect-me.jsx', 'map-v2-nav.jsx', 'home.jsx', 'apply.jsx', 'pending-application.jsx', 'connected-accounts.jsx', 'about-sections.jsx', 'services.jsx', 'place-posts.jsx',
       'create.jsx', 'messages.jsx', 'messages-panel.jsx', 'inbox.jsx', 'contributor-profile.jsx', 'profiles.jsx', 'contact-connect.jsx', 'apply-team.jsx', 'listing-pages.jsx', 'pages.jsx', 'lets.jsx', 'intake-upgrade.jsx',
       'tweaks-panel.jsx', 'tweaks.jsx', 'shell.jsx', 'app.jsx',
     ],
+
+    // Only a Contributor or an admin needs these: a script of their own, fetched when one of their pages opens (app/later.jsx),
+    // so a visitor's phone never reads or parses them before its first button (e2e/cold-entry.spec.ts holds the budget).
+    laterFiles: ['admin.jsx', 'dashboard.jsx', 'portal.jsx', 'automation.jsx', 'insights.jsx'],
 
     // Real-ESM entries bundled beside the screens: the world (words, categories, switches)
     // from @engine/config (engine step E7). index.html loads it before auth-client.js.

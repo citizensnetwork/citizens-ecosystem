@@ -212,9 +212,9 @@
     const stat = (icon, value, label) => h('span', { key: label, className: 'flex items-center gap-1' },
       h(Icon, { name: icon, size: 11, style: { color: ink } }),
       h('b', { className: 'text-foreground' }, value), label);
+    const known = isEvent ? window.DATA.eventCounts(item) : null;
     const stats = isEvent
-      ? [stat('Users', (item.connectCount || 0).toLocaleString(), ' connected'),
-         stat('Star', (item.considerCount || 0).toLocaleString(), ' considering')]
+      ? (known ? [stat('Users', known.connected.toLocaleString(), ' connected'), stat('Star', known.considering.toLocaleString(), ' considering')] : [])
       : [window.UI.followerBucket(item.followerCount) && stat('Heart', window.UI.followerBucket(item.followerCount), ' followers')].filter(Boolean);
 
     // ── organiser line ────────────────────────────────────────────────
@@ -231,14 +231,14 @@
       return org
         ? h('button', {
             type: 'button', onClick: stop(() => go('profile', { id: org.id })),
-            className: 'w-full flex items-center gap-1 text-[11px] min-w-0 text-left hover:opacity-80 transition-opacity',
+            className: 'w-full flex items-center gap-1 text-xs min-w-0 text-left hover:opacity-80 transition-opacity',
           }, inner)
-        : h('div', { className: 'flex items-center gap-1 text-[11px] min-w-0' }, inner);
+        : h('div', { className: 'flex items-center gap-1 text-xs min-w-0' }, inner);
     })() : null;
 
     // P2-09: an event two Contributors run together names the others who ACCEPTED the invitation, each a link to their own profile.
     const coHosts = isEvent && Array.isArray(item.coHostIds) ? item.coHostIds.map((cid) => contributors.find((c) => c.id === cid)).filter(Boolean) : [];
-    const coHostLine = coHosts.length ? h('div', { 'data-cohosts': '', className: 'flex flex-wrap items-center gap-x-1 gap-y-0.5 text-[11px] min-w-0' },
+    const coHostLine = coHosts.length ? h('div', { 'data-cohosts': '', className: 'flex flex-wrap items-center gap-x-1 gap-y-0.5 text-xs min-w-0' },
       h('span', { className: 'text-muted-foreground' }, 'with '),
       coHosts.map((c, i) => h(F, { key: c.id },
         i > 0 && h('span', { className: 'text-muted-foreground' }, ', '),
@@ -261,7 +261,7 @@
       key: icon, type: 'button', onClick, 'aria-label': label, title: label,
       className: cx('rounded-full flex items-center justify-center shrink-0 border transition-colors',
         'w-8 h-8',
-        active ? 'border-transparent' : 'border-border bg-white/60 text-muted-foreground hover:text-foreground hover:bg-accent/60'),
+        active ? 'border-transparent' : 'border-border bg-card text-muted-foreground hover:text-foreground hover:bg-accent/60'),
       style: active ? { background: hex + '1f', color: ink, borderColor: hex + '4d' } : undefined,
     }, h(Icon, { name: icon, size: 14 }));
 
@@ -281,7 +281,7 @@
       h('button', {
         type: 'button', onClick: onPrimary,
         className: cx('flex-1 min-w-0 rounded-full font-bold flex items-center justify-center gap-1.5 px-3 transition-transform active:scale-[0.98]',
-          'h-8 text-[11px]',
+          'h-8 text-xs',
           (isConnected || (!isEvent && saved)) ? 'bg-accent text-gold-dark' : ''),
         style: (isConnected || (!isEvent && saved)) ? undefined : { background: grad, color: btnLabel, boxShadow: `0 6px 16px ${mix(hex, 38, 'transparent')}` },
       }, h(Icon, { name: primaryIcon, size: 12, fill: (!isEvent && saved) ? 'currentColor' : 'none' }),
@@ -291,7 +291,7 @@
     const openProfile = () => { const t = profileTarget(item); go(t.page, t.params); };
     const viewBtn = h('button', {
       type: 'button', onClick: stop(openProfile),
-      className: 'w-full rounded-full font-bold flex items-center justify-center gap-2 transition-opacity hover:opacity-90 h-8 text-[11px]',
+      className: 'w-full rounded-full font-bold flex items-center justify-center gap-2 transition-opacity hover:opacity-90 h-8 text-xs',
       style: { background: soft, color: softInk },
     }, h(Icon, { name: 'Eye', size: 12 }), 'View Full Profile');
 
@@ -304,8 +304,8 @@
     const head = h('button', { type: 'button', onClick: stop(open), className: 'block w-full text-left' }, band, titleBlock);
 
     const body = h('div', { className: 'flex flex-col mt-2 px-3 pb-3 gap-2' },
-      meta.length > 0 && h('div', { className: 'flex items-center gap-x-2.5 gap-y-1 text-[11px] text-muted-foreground flex-wrap' }, meta),
-      stats.length > 0 && h('div', { className: 'flex items-center gap-3 text-[11px] text-foreground/70' }, stats),
+      meta.length > 0 && h('div', { className: 'flex items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground flex-wrap' }, meta),
+      stats.length > 0 && h('div', { className: 'flex items-center gap-3 text-xs text-foreground/70' }, stats),
       organiser,
       coHostLine,
       socials && h(SocialLinks, { socials, variant: 'compact', accent: ink }),

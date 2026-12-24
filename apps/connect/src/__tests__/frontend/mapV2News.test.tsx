@@ -265,9 +265,9 @@ describe("where the reader is wired", () => {
     expect(build.indexOf("'map-v2-gallery.jsx'")).toBeLessThan(build.indexOf("'map-v2-news.jsx'"));
     expect(build.indexOf("'map-v2-news.jsx'")).toBeLessThan(build.indexOf("'map-v2-sheet.jsx'"));
     expect(html).toContain("app/map-v2-news.jsx?v=20261217h");
-    expect(html).toContain("app/profiles.jsx?v=20261217c");
-    expect(html).toContain("app/contributor-profile.jsx?v=20261217m");
-    expect(html).toContain("app/map-v2-strings.jsx?v=20261223h");
+    expect(html).toContain("app/profiles.jsx?v=20261224c");
+    expect(html).toContain("app/contributor-profile.jsx?v=20261224c");
+    expect(html).toContain("app/map-v2-strings.jsx?v=20261224d");
   });
 
   it("adds only the scrim blur and the reading width, and the card motion follows the duration token", () => {
@@ -299,15 +299,11 @@ describe("where the reader is wired", () => {
   });
 
   it("raised pinpeek keeps the reader open for place/event posts (newsPosts, not only contributor posts)", () => {
-    const sheet = read("src/frontend/app/map-v2-sheet.jsx");
-    // ProfileCarousels on every inline sheet (places, events, and contributors)
-    expect(sheet).toMatch(/inline \? h\(ProfileCarousels/);
-    expect(sheet).toContain("org: isContributor ? item : org");
-    // Deletion cleanup must consult newsPosts so a place peek does not wipe reading on mount
-    expect(sheet).toMatch(
-      /Array\.isArray\(newsPosts\)[\s\S]*some\(\(p\) => p && p\.id === reading\.id\)/,
-    );
-    expect(sheet).not.toMatch(/if \(reading && !posts\.some/);
+    const pull = read("src/frontend/app/pull-up.jsx");
+    // every kind draws its posts from the store's own list, and the reader looks its post up there too, so nothing wipes it on mount
+    expect(pull).toContain("events, newsPosts, places, now)");
+    expect(pull).toContain("const post = reading && (newsPosts || []).find((p) => p.id === reading.id);");
+    expect(pull).toContain("h(window.MapV2News.Reader, {");
   });
 
   it("puts reactions and comments under the post for its id and owner, and nothing when the module is absent", () => {

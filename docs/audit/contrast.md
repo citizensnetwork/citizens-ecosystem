@@ -17,6 +17,22 @@ Computed with the WCAG 2.x relative-luminance formula by `apps/connect/scripts/m
 | Open (green) text on the sheet (`--ok` on `--surface-1`)                                                  | 4.5:1 | 6.51  | 9.80  |
 | Closed (red) text on the sheet (`--closed` on `--surface-1`)                                              | 4.5:1 | 7.10  | 8.07  |
 | Error text on the sheet (`--error` on `--surface-1`)                                                      | 4.5:1 | 7.10  | 8.07  |
+| Status colour (ok) as text on the app background (`--ok` on `--surface-0`)                                | 4.5:1 | 5.93  | 10.93 |
+| Status colour (ok) as text on a raised surface (`--ok` on `--surface-2`)                                  | 4.5:1 | 5.78  | 8.68  |
+| Label on the ok fill (`--surface-0` on `--ok`)                                                            | 4.5:1 | 5.93  | 10.93 |
+| Status colour (error) as text on the app background (`--error` on `--surface-0`)                          | 4.5:1 | 6.47  | 8.99  |
+| Status colour (error) as text on a raised surface (`--error` on `--surface-2`)                            | 4.5:1 | 6.30  | 7.14  |
+| Label on the error fill (`--surface-0` on `--error`)                                                      | 4.5:1 | 6.47  | 8.99  |
+| Status colour (warn) as text on the app background (`--warn` on `--surface-0`)                            | 4.5:1 | 6.20  | 11.71 |
+| Status colour (warn) as text on a raised surface (`--warn` on `--surface-2`)                              | 4.5:1 | 6.03  | 9.30  |
+| Label on the warn fill (`--surface-0` on `--warn`)                                                        | 4.5:1 | 6.20  | 11.71 |
+| Status colour (info) as text on the app background (`--info` on `--surface-0`)                            | 4.5:1 | 6.34  | 9.25  |
+| Status colour (info) as text on a raised surface (`--info` on `--surface-2`)                              | 4.5:1 | 6.18  | 7.35  |
+| Label on the info fill (`--surface-0` on `--info`)                                                        | 4.5:1 | 6.34  | 9.25  |
+| Status colour (plum) as text on the app background (`--plum` on `--surface-0`)                            | 4.5:1 | 6.87  | 10.08 |
+| Status colour (plum) as text on a raised surface (`--plum` on `--surface-2`)                              | 4.5:1 | 6.69  | 8.01  |
+| Label on the plum fill (`--surface-0` on `--plum`)                                                        | 4.5:1 | 6.87  | 10.08 |
+| Waiting (amber) text on the sheet (`--warn` on `--surface-1`)                                             | 4.5:1 | 6.80  | 10.51 |
 | Pin name label on the map base (`--pin-label` on `--map-base`)                                            | 4.5:1 | 17.51 | 13.25 |
 | Gold ink as an icon or ring on the sheet (`--accent-ink` on `--surface-1`)                                | 3:1   | 5.71  | 10.26 |
 | Focus ring on the sheet (`--focus-ring` on `--surface-1`)                                                 | 3:1   | 5.71  | 10.26 |

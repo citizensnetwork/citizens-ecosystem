@@ -48,6 +48,10 @@ beforeAll(() => {
   load("map-v2-lib.jsx");
   load("moments-lib.jsx");
   load("map-v2-switch.jsx");
+  load("portal-lib.jsx");
+  load("pop-ups-lib.jsx");
+  load("page-hero.jsx");
+  load("pop-ups.jsx");
   load("contributor-profile.jsx");
   P = w.ContributorProfile as Api;
 });

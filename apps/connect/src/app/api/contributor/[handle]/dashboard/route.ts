@@ -131,7 +131,8 @@ export async function GET(
     stats: {
       active_places: placesResult.count ?? 0,
       upcoming_events: eventsResult.count ?? 0,
-      total_followers: Number(followersResult.data ?? 0) || 0,
+      // null when the count could not be read: the portal then shows no number rather than a 0 nobody counted
+      total_followers: followersResult.error ? null : Number(followersResult.data ?? 0) || 0,
       rsvps_in_period: rsvpsResult.count ?? 0,
       active_team_members: teamResult.count ?? 0,
       unread_inbox: unreadInboxResult.count ?? 0,
