@@ -777,8 +777,8 @@
         sources,
         onIndex: (i) => { if (peekItems[i]) peekTo(peek.ids.indexOf(peekItems[i].id)); },
         onRaise: raisePeek, onDive: divePeek, onBack: peekBack, onClose: closePeek, returnFocus: peekReturn,
-        details: (m) => React.createElement(window.ListingPullUp.PullUp, {
-          key: m.type + ':' + m.id, id: m.id, type: m.type, view: peek.view,
+        details: (m, onFull) => React.createElement(window.ListingPullUp.PullUp, {
+          key: m.type + ':' + m.id, id: m.id, type: m.type, view: peek.view, onFull,
           // it only calls onClose right after it navigated away (a link to the full page): nothing to undo here
           onClose: () => {}, onPick: (id, t) => {
             if (t === 'contributor') openContributor(id);

@@ -75,12 +75,19 @@
         h('input', { value: socials[s.key] || '', onChange: (e) => onChange(s.key, e.target.value), placeholder: s.placeholder || s.label, 'aria-label': s.label, className: 'flex-1 text-sm bg-transparent outline-none text-foreground placeholder:text-muted-foreground' }))));
   }
 
+  /** One step further than the first: Back goes to the step before it, with everything still filled in. */
+  function StepBack({ onBack }) {
+    window.useBackGuard(true, onBack);
+    return null;
+  }
+
   // ── Shared wizard shell ──
   function Wizard({ hero, steps, step, setStep, onClose, onComplete, completeLabel, busy }) {
     const cur = steps[step];
     const last = step === steps.length - 1;
     const canNext = (cur.valid ? cur.valid() : true) && !(last && busy);
     return h('div', { className: 'flex-1 flex flex-col h-full bg-background', 'data-screen': 'apply' },
+      Array.from({ length: step }, (_, i) => h(StepBack, { key: i, onBack: () => setStep(i) })),
       h('div', { id: 'main-scroll', className: 'flex-1 overflow-y-auto' },
         h('div', { className: 'max-w-xl mx-auto px-4 sm:px-6 pt-5 pb-40 md:pb-8' },
           // header

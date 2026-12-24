@@ -300,7 +300,7 @@
       React.createElement('div', { 'data-mv2': 'me-veil', 'aria-hidden': 'true' }),
       placed(wide, React.createElement(window.ConnectMe.Page)));
   }
-  function MapStage({ over, wide, eventId }) {
+  function MapStage({ over, wide, eventId, eventAt }) {
     const app = window.useApp();
     const X = window.ConnectExplore;
     // Focus comes back where the screen came from (INNOV-01, 2026-11-28). The edge handle that opened Explore or Me is not
@@ -328,7 +328,7 @@
         React.createElement(window.HomePage, { under: !!over }),
         over ? React.createElement(X.MapSnapshot) : null),
       over === 'explore' ? React.createElement(X.Page)
-        : over === 'event' ? React.createElement(window.ListingPages.EventPopup, { id: eventId })
+        : over === 'event' ? React.createElement(window.ListingPages.EventPopup, Object.assign({ id: eventId }, eventAt))
         : over === 'me' ? React.createElement(MeOver, { wide })
           : React.createElement(React.Fragment, null,
             // the side arrows are hidden behind one switch (founder, 2026-12-22): ConnectExplore.edgeArrowsOn
@@ -356,9 +356,12 @@
       case 'apply': return React.createElement(window.ApplyPage);
       case 'onboarding': return React.createElement(window.OnboardingPage);
       // An Event is a block pop-up over the blurred map on a wide window, and a screen of its own on a phone (founder spec, 2026-12-17).
-      case 'event': return wide
-        ? React.createElement(MapStage, { over: 'event', wide, eventId: nav.params.id })
-        : React.createElement(window.ListingPages.EventPage, { id: nav.params.id });
+      case 'event': {
+        const eventAt = { part: nav.params.part, update: nav.params.update };   // opened at a part of the page, or at one update
+        return wide
+          ? React.createElement(MapStage, { over: 'event', wide, eventId: nav.params.id, eventAt })
+          : React.createElement(window.ListingPages.EventPage, Object.assign({ id: nav.params.id }, eventAt));
+      }
       case 'place': return React.createElement(window.ListingPages.PlacePage, { id: nav.params.id });
       case 'profile':
         if (nav.params.handle) return React.createElement(window.CitizenProfilePage, { handle: nav.params.handle });
@@ -556,7 +559,7 @@
       React.createElement('main', { className: 'connect-app-main' },
         React.createElement(AssistBanner),
         React.createElement(CurrentPage)),
-      createKind && React.createElement(window.CreateFlow, { kind: createKind, editing: createEditing }),
+      createKind && React.createElement(window.CCLater.Page, { key: createKind + ((createEditing && createEditing.id) || ''), name: 'CreateFlow', over: true, props: { kind: createKind, editing: createEditing } }),
       window.MessagesPanelHost && React.createElement(window.MessagesPanelHost),
       window.CCtweaks && React.createElement(window.CCtweaks),
       window.CCListingClaim && React.createElement(window.CCListingClaim.Host),

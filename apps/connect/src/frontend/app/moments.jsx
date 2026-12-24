@@ -27,8 +27,8 @@
   function MomentsBox({ sb, me, toast, onChanged }) {
     const M = window.CCMoments;
     const [mine, setMine] = useState(null);      // null = loading; [] none; { error: true } the read failed
-    const [text, setText] = useState('');
-    const [image, setImage] = useState('');
+    const [text, setText, forgetText] = window.useKept('moment:' + me, '');
+    const [image, setImage, forgetImage] = window.useKept('moment-photo:' + me, '');
     const [busy, setBusy] = useState('');        // 'post' | the id being taken down
 
     const refresh = useCallback(() => {
@@ -53,7 +53,7 @@
         const r = await M.post(sb, me, text, image);
         if (r.status === 'posted') {
           toast('Your note is up. It clears itself after a day.', 'gold');
-          setText(''); setImage('');
+          setText(''); setImage(''); forgetText(); forgetImage();
           await refresh();
           if (onChanged) onChanged();
         } else if (r.status === 'limit') {

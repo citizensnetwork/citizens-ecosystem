@@ -137,12 +137,12 @@
     const p = mine.popUp;
     const now = useMemo(() => Date.now(), []);
     const offered = useMemo(() => L().choices(now), [now]);
-    const [f, setF] = useState(() => ({
-      lat: p ? p.lat : null, lng: p ? p.lng : null, spot: p ? p.spot : '',
-      endsAt: p ? Date.parse(p.endsAt) : offered.find((c) => c.isDefault).at, typed: '',
-    }));
+    // the spot stays when the form closes before it is saved (store.jsx); the time does not, it would soon be over
+    const [spot, setSpot, forgetSpot] = window.useKept('pop-up:' + contributor.id + ':' + (p ? p.id : 'new'), () => ({ lat: p ? p.lat : null, lng: p ? p.lng : null, spot: p ? p.spot : '' }));
+    const [time, setTime] = useState(() => ({ endsAt: p ? Date.parse(p.endsAt) : offered.find((c) => c.isDefault).at, typed: '' }));
+    const f = Object.assign({}, spot, time);
     const [busy, setBusy] = useState(false);
-    const up = (patch) => setF((was) => Object.assign({}, was, patch));
+    const up = (patch) => ('endsAt' in patch ? setTime : setSpot)((was) => Object.assign({}, was, patch));
     const placed = Number.isFinite(f.lat) && Number.isFinite(f.lng);
     const times = offered.map((c) => c.at);
     const all = times.indexOf(f.endsAt) === -1 && !f.typed ? [f.endsAt].concat(times) : times;
@@ -152,6 +152,7 @@
       const r = await L().start(window.CC_SUPABASE, contributor.id, f);
       setBusy(false);
       if (!r.ok) { toast(say(r.reason), 'red'); return; }
+      forgetSpot();
       toast(S().on(L().clock(f.endsAt)), 'green');
       await mine.reload();
       onDone();

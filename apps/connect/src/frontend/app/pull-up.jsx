@@ -5,7 +5,8 @@
 //  in it. The top is the portal's own hero, condensed (PageHero, size 'pull'), and the order never changes:
 //
 //    1. plate, name, one line, who runs it (or "Here now until"), and four buttons (ListingActions)
-//    2. the words, two lines; then the facts a person needs first: when and where, or open hours and address, or what is next
+//    2. the words, two lines; then the facts a person needs first: when and where, or open hours and address, or what is next.
+//       An event's Updates follow "What to bring" and open in place (EventUpdates.Strip and Feed; founder, 2026-12-24)
 //    3. the rows this listing's Contributor chose to show (the portal's Preferences, migration 225): gallery, events, posts,
 //       and at most two social accounts. A row with nothing in it is not drawn
 //    4. Report and "See full page"; then "Connecting the Kingdom" and Near and now
@@ -125,8 +126,10 @@
 
   const placeWord = (s) => (s && s.status !== 'unknown' ? s : null);
 
+  const knowFact = (says, onPage) => ({ key: 'know', icon: 'Info', title: S().lp.knowTitle, sub: says.know.join(', '), onClick: onPage });
+
   /** The facts under the words: [{ key, icon, title, sub, status, href, onClick }]. Only what is known; pure but for the words. */
-  function factsFor({ type, item, own, places, now, way, onPick, onPage }) {
+  function factsFor({ type, item, own, places, now, way, says, onPick, onPage }) {
     const Str = S().pull;
     const out = [];
     if (type === 'event') {
@@ -135,8 +138,12 @@
       if (when) out.push({ key: 'when', icon: 'Clock', title: when, sub: T().eventStartsIn(item.startsAt, now, item.endsAt) || '' });
       const where = item.location || item.address;
       if (where) out.push({ key: 'where', icon: item.isMobile ? 'Route' : 'MapPin', title: where, sub: item.address && item.address !== where ? item.address : '', href: way });
+      if (says && (says.cost || says.booking)) {
+        out.push({ key: 'cost', icon: 'Ticket', title: says.costWords || says.cost || Str.book, sub: says.booking && says.cost ? Str.book : '', href: says.booking || undefined });
+      }
       const bring = Array.isArray(item.bringItems) ? item.bringItems : [];
       if (bring.length) out.push({ key: 'bring', icon: 'ListChecks', title: S().lp.bringTitle, sub: Str.bring(bring.slice(0, BRING_CAP).join(', '), bring.length - BRING_CAP), onClick: onPage });
+      if (says && says.know.length) out.push(knowFact(says, onPage));
       const known = window.DATA.eventCounts(item);
       if (known) out.push({ key: 'who', icon: 'Users', title: S().counts(known.connected.toLocaleString(), known.considering.toLocaleString()) });
       return out;
@@ -145,6 +152,8 @@
       const open = placeWord(T().openState(item.openHours, now));
       if (item.openHours) out.push({ key: 'hours', icon: 'Clock', title: open ? open.text : item.openHours, sub: open ? item.openHours : '', status: open ? open.status : undefined });
       if (item.address) out.push({ key: 'where', icon: 'MapPin', title: item.address, href: way });
+      if (says && says.booking) out.push({ key: 'booking', icon: 'Ticket', title: Str.book, href: says.booking });
+      if (says && says.know.length) out.push(knowFact(says, onPage));
       return out;
     }
     const next = own.events[0];
@@ -187,15 +196,15 @@
       }));
   }
 
-  /** The rows, in their one order. shows(part): whether this listing's Contributor chose it. */
-  function Rows({ type, item, own, photos, socials, shows, onPick, onPhoto, onPost, now }) {
+  /** The rows, in the order the Contributor chose. shows(part): whether they chose it; order: their choice as a list, or null for the usual one; titles: their own words above a row. */
+  function Rows({ type, item, own, photos, socials, shows, order, titles, onPick, onPhoto, onPost, now }) {
     const Str = S();
     const V = window.MapV2Sheet.videos;
     const Card = window.MapV2Card;
     const out = [];
     if (shows('gallery') && photos.length) {
       out.push(h(Row, {
-        key: 'gallery', kind: 'gallery', title: Str.tabs.gallery, count: Str.pull.photos(photos.length),
+        key: 'gallery', kind: 'gallery', title: titles.gallery || Str.tabs.gallery, count: Str.pull.photos(photos.length),
         items: photos.map((p, i) => ({ id: 'p' + i, i, url: p.url, caption: p.caption })),
         render: (p) => h('button', {
           type: 'button', 'data-mv2': 'shot', 'aria-label': Str.gallery.photoOf(p.i + 1, photos.length) + (p.caption ? ': ' + p.caption : ''),
@@ -205,7 +214,7 @@
     }
     if (shows('events') && own.events.length) {
       out.push(h(Row, {
-        key: 'events', kind: 'events', title: Str.pull.events[type], items: own.events,
+        key: 'events', kind: 'events', title: titles.events || Str.pull.events[type], items: own.events,
         render: (e) => h(Card, {
           variant: 'event', item: { type: 'event', category: e.category }, kind: window.MapV2Strings.pin.type.event, title: e.title,
           meta: [T().eventStartsIn(e.startsAt, now, e.endsAt), e.location, e.withHosts ? { text: e.withHosts, host: true } : ''].filter(Boolean),
@@ -215,7 +224,7 @@
     }
     if (shows('posts') && own.posts.length) {
       out.push(h(Row, {
-        key: 'posts', kind: 'posts', title: Str.tabs.posts, items: own.posts,
+        key: 'posts', kind: 'posts', title: titles.posts || Str.tabs.posts, items: own.posts,
         render: (p) => {
           const img = window.UI.safeUrl(p.image || p.image_url);
           const ago = T().postedAgo(p.createdAt || p.date, now);
@@ -234,7 +243,33 @@
         render: (v) => V.card(v, now, 'pull-' + acc.platform + '-', words.source),
       }));
     });
+    // an account's row stands where "socials" does in the choice
+    const place = (row) => { const i = order.indexOf(row.key); return i === -1 ? order.indexOf('socials') : i; };
+    if (order) out.sort((a, b) => place(a) - place(b));
     return out.length ? h('div', { 'data-mv2': 'profile-carousels' }, out) : null;
+  }
+
+  /**
+   * An event's Updates: the strip, and the frame it opens under itself. Opening it asks the panel for its full height (onFull)
+   * and brings the strip near the top, so the posts have room.
+   */
+  function Updates({ ev, onFull, onPage }) {
+    const U = window.EventUpdates;
+    const updates = U.useUpdates(ev.id);
+    const [open, setOpen] = useState(false);
+    const press = (next, el) => {
+      setOpen(next);
+      if (!next) return;
+      if (onFull) onFull();
+      const body = el.closest("[data-mv2='pinpeek-body']");
+      if (!body || !body.scrollTo) return;
+      const calm = !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.requestAnimationFrame(() => body.scrollTo({ top: body.scrollTop + el.getBoundingClientRect().top - body.getBoundingClientRect().top, behavior: calm ? 'auto' : 'smooth' }));
+    };
+    const frame = 'updates-' + ev.id;
+    return h(React.Fragment, null,
+      h(U.Strip, { updates, ownerId: ev.organizerId, open, controls: frame, onPress: press }),
+      open ? h(U.Feed, { id: frame, frame: true, eventId: ev.id, ownerId: ev.organizerId, updates, onFull: onPage }) : null);
   }
 
   // ── the pull-up ───────────────────────────────────────────────────
@@ -242,9 +277,9 @@
   /**
    * One listing: another one is another PullUp (the caller keys it by type and id).
    * view: where distances are measured from ({ user, centre }); onPick(id, type) opens another listing here; onClose runs after a
-   * page has been opened; nest: Near and now (MapV2Explore.PeekExplore).
+   * page has been opened; onFull() gives the panel its full height; nest: Near and now (MapV2Explore.PeekExplore).
    */
-  function PullUp({ id, type, view, onPick, onClose, nest }) {
+  function PullUp({ id, type, view, onPick, onClose, onFull, nest }) {
     const app = window.useApp();
     const { go, contributors, events, places, newsPosts, realUser } = app;
     const Sheet = window.MapV2Sheet;
@@ -262,10 +297,11 @@
     const owner = !contributor && item && item.organizerId ? contributors.find((c) => c.id === item.organizerId) || null : null;
     const who = contributor ? item : owner;
     const [detail] = Sheet.useDetail(who && who.slug, !!(who && who.slug));
-    const waiting = detail.status === 'loading';
+    const waiting = !app.preview && detail.status === 'loading';
     const data = detail.data || null;
-    const display = data ? data.display : null;
+    const display = app.previewDisplay || (data ? data.display : null);    // the page editor shows a choice as it is made (studio.jsx)
     const actions = window.ListingActions.useActions({ type, item, owner, display, waiting, onLeave: onClose });
+    const says = window.CCDetails.useDetails(type, item);      // cost, booking and good to know (listing-details.jsx)
 
     const own = useMemo(() => {
       const rows = ownRows(item, type, who ? who.id : item && item.organizerId, events, newsPosts, places, now);
@@ -279,11 +315,11 @@
     const socials = useMemo(() => (data ? Sheet.socialsFor(data.socials.filter((a) => Sheet.videos.exploreItems(a).length), display, 'pull_up') : []), [data]);
     const moments = contributor && data && window.CCMoments ? window.CCMoments.live(data.moments, now) : [];
 
-    useEffect(() => { if (heading.current) heading.current.focus({ preventScroll: true }); }, []);
-    useEffect(() => { if (stored && window.CCTaps) window.CCTaps.opened(type, id); }, [type, id, !!stored]);
+    useEffect(() => { if (heading.current && !app.preview) heading.current.focus({ preventScroll: true }); }, []);
+    useEffect(() => { if (stored && window.CCTaps && !app.preview) window.CCTaps.opened(type, id); }, [type, id, !!stored]);
     // Its notes for today are on screen here, so they count as read (the gold ring goes quiet).
     useEffect(() => {
-      if (!stored || !window.CCMoments) return;
+      if (!stored || !window.CCMoments || app.preview) return;
       const by = { sb: window.CC_SUPABASE, viewerId: realUser && realUser.id };
       if (!contributor) window.CCMoments.markListingSeen(id, by);
       else if (moments.length) window.CCMoments.markContributorSeen(id, Object.assign({ ids: moments.map((m) => m.id).filter(Boolean) }, by));
@@ -299,11 +335,14 @@
     const meters = from && N && typeof item.lat === 'number' && typeof item.lng === 'number' ? N.metersBetween(from, item) : NaN;
     const E = window.MapV2Strings.explore;
     const distance = Number.isFinite(meters) ? N.distanceText(meters, view.user ? E : E.centre) : '';
-    const openPage = () => { const t = window.EntityCardUtils.profileTarget({ type, id }); go(t.page, t.params); onClose(); };
+    const openPage = (part) => { const t = window.EntityCardUtils.profileTarget({ type, id }); go(t.page, typeof part === 'string' ? Object.assign({ part }, t.params) : t.params); onClose(); };
     const way = window.CCLocation ? window.CCLocation.directionsFor(item).url : '';
     const live = data ? (data.socials.find((a) => a.platform === 'youtube') || { items: [] }).items.find((v) => Sheet.videos.isLiveNow(v, now)) : null;
     const facts = (live && contributor ? [{ key: 'live', icon: 'Radio', title: Str.videos.liveNow, href: live.url }] : [])
-      .concat(factsFor({ type, item, own, places, now, way, onPick, onPage: openPage }));
+      .concat(factsFor({ type, item, own, places, now, way, says, onPick, onPage: openPage }));
+    // Updates stand right after what to bring (founder, 2026-12-24); what is good to know and the count of people going follow them
+    const lead = type === 'event' ? facts.filter((f) => f.key !== 'know' && f.key !== 'who') : facts;
+    const after = facts.slice(lead.length);
     const day = type === 'event' ? T().dateParts(item.startsAt || item.date) : null;
     const words = contributor ? item.bio : item.description;
     const ownerName = owner ? owner.name : (!contributor && item.organizerName) || '';
@@ -333,12 +372,16 @@
         popUp ? h(window.PopUps.SpotCard, { popUp, contributor: stored, compact: true }) : null,
         contributor && item.openToCollaborate ? h('span', { 'data-mv2': 'collab-chip' }, Glyph({ name: 'Handshake', size: 14, 'aria-hidden': true }), Str.collaborate) : null,
         words ? h('p', { 'data-mv2': 'pull-words' }, words) : null,
-        facts.length ? h('div', { 'data-mv2': 'pull-facts' }, facts.map((f) => h(Fact, { key: f.key, f }))) : null,
+        facts.length || type === 'event' ? h('div', { 'data-mv2': 'pull-facts' }, lead.map((f) => h(Fact, { key: f.key, f })),
+          type === 'event' ? h(Updates, { key: 'updates', ev: item, onFull, onPage: () => openPage('socials') }) : null,
+          after.map((f) => h(Fact, { key: f.key, f }))) : null,
         moments.length ? h('section', { 'data-mv2': 'profile-row', 'data-row-kind': 'today', 'aria-label': Str.tabs.today },
           h('h3', { 'data-mv2': 'profile-row-title' }, Str.tabs.today), h(Sheet.Moments, { moments, ownerId: id, now })) : null,
         h(Rows, {
           type, item, own, photos, socials, now, onPick,
           shows: (part) => (waiting ? part === 'gallery' : window.CCPortal.shows(display, type, 'section', part)),
+          order: display && display[type] && display[type].section && display[type].section.chosen ? display[type].section.show : null,
+          titles: (display && display[type] && display[type].section && display[type].section.titles) || {},
           onPhoto: (index, opener) => setViewer({ index, from: opener }), onPost: (pid, opener) => setReading({ id: pid, from: opener }),
         }),
         h('div', { 'data-mv2': 'sheet-foot' },

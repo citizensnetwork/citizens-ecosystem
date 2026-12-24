@@ -23,8 +23,9 @@ const at = (days: number, hours = 0) => new Date(Date.now() + days * DAY + hours
 export type World = {
   popUp: Record<string, unknown> | null;
   applied: boolean;                                   // is migration 225 live in this world?
-  choices: { surface: string; part: string; keys: string[] }[];
-  updates: { id: string; body: string; created_at: string }[];
+  choices: { surface: string; part: string; keys: string[]; titles?: Record<string, string> }[];
+  details: Record<string, Record<string, unknown>> | null;   // what each listing says (migration 227), or null before it is live
+  updates: { id: string; body: string; image_url: string | null; image_alt: string | null; comments_open: boolean; created_at: string }[];
   calls: string[];
   events: Record<string, unknown>[];
 };
@@ -40,6 +41,12 @@ const OPTIONS: Record<string, { most: number | null; keys: string[]; off?: strin
   "event.section": { most: null, keys: ["gallery", "events", "posts", "socials"], off: ["events", "posts", "socials"] },
   "event.button": { most: 2, keys: ["consider", "directions", "volunteer", "message", "website"] },
 };
+const detail = (kind: string, part: string, list: [string, string][]) => list.map(([key, label], sort) => ({ kind, part, key, label, sort }));
+const DETAIL_OPTIONS = [
+  ...detail("event", "cost", [["free", "Free"], ["paid", "Costs money"], ["gift", "Donation"]]),
+  ...detail("event", "know", [["parking", "Parking"], ["step_free", "Step-free"], ["kids", "Kids welcome"]]),
+  ...detail("place", "know", [["parking", "Parking"], ["wifi", "Wi-Fi"], ["toilets", "Toilets"]]),
+];
 const split = (k: string) => { const [surface, part] = k.split("."); return { surface, part }; };
 
 /** What display_for(contributor) answers. */
@@ -48,7 +55,7 @@ export function displayFor(world: World) {
   for (const [k, g] of Object.entries(OPTIONS)) {
     const { surface, part } = split(k);
     const own = world.choices.find((c) => c.surface === surface && c.part === part);
-    (out[surface] ??= {})[part] = { show: own ? own.keys : g.keys.filter((x) => !g.off?.includes(x)), most: g.most, chosen: !!own };
+    (out[surface] ??= {})[part] = { show: own ? own.keys : g.keys.filter((x) => !g.off?.includes(x)), most: g.most, chosen: !!own, ...(world.details ? { titles: own?.titles ?? {} } : {}) };
   }
   return out;
 }
@@ -60,7 +67,7 @@ export async function openPortalWorld(page: Page, patch: Partial<World> = {}): P
     created_at: at(-40), status, visibility: "public", volunteering_enabled: true, ...extra,
   });
   const world: World = {
-    popUp: null, applied: true, choices: [], updates: [], calls: [],
+    popUp: null, applied: true, choices: [], details: null, updates: [], calls: [],
     events: [event(EVENTS.soon, "Carols and coffee", 2, "published"), event(EVENTS.past, "Latte art evening", -20, "published"), event(EVENTS.cancelled, "Rained-out brunch", 5, "cancelled")],
     ...patch,
   };
@@ -112,11 +119,13 @@ export async function openPortalWorld(page: Page, patch: Partial<World> = {}): P
     return route.fulfill({ json: { totals, series: { rsvps: kind === "event" ? [{ date: today, value: 12 }] : [] } } });
   });
   await page.route(/\/api\/contributor\/[^/]+\/team$/, (route: Route) => route.fulfill({ json: { members: [], volunteers: [] } }));
+  await page.route(/\/api\/contributor\/[^/]+\/drafts/, (route: Route) => route.fulfill({ json: { drafts: [] } }));
   await page.route(/\/api\/events\/[^/]+\/updates(\/[^/]+)?$/, (route: Route) => {
     const r = route.request();
     if (r.method() === "POST") {
-      world.updates.unshift({ id: `u${world.updates.length + 1}`, body: (r.postDataJSON() as { body: string }).body, created_at: at(0) });
-      return route.fulfill({ status: 201, json: { ok: true } });
+      const update = { id: `f0000000-0000-4000-8000-00000000000${world.updates.length + 1}`, body: (r.postDataJSON() as { body: string }).body, image_url: null, image_alt: null, comments_open: true, created_at: at(0) };
+      world.updates.unshift(update);
+      return route.fulfill({ status: 201, json: { update, told: 2 } });
     }
     if (r.method() === "DELETE") { world.updates.shift(); return route.fulfill({ json: { ok: true } }); }
     return route.fulfill({ json: { updates: world.updates } });
@@ -127,7 +136,7 @@ export async function openPortalWorld(page: Page, patch: Partial<World> = {}): P
   const table = (name: string, get: (url: URL) => unknown, write?: (route: Route) => unknown) => page.route(`${FAKE_PROJECT}/rest/v1/${name}**`, (route: Route) => {
     const r = route.request();
     if (r.method() === "OPTIONS") return route.fallback();
-    if (["contributor_pop_ups", "display_groups", "display_options", "contributor_display", "listing_taps"].includes(name) && !world.applied) return route.fulfill(missing);
+    if (["contributor_pop_ups", "display_groups", "display_options", "contributor_display", "listing_taps"].includes(name) && !world.applied || name.startsWith("listing_detail") && !world.details) return route.fulfill(missing);
     if (r.method() !== "GET") { world.calls.push(`${r.method()} ${name} ${r.postData() ?? ""}`); if (write) write(route); return route.fulfill({ status: 201, headers: FAKE_PROJECT_CORS, json: [] }); }
     return route.fulfill({ headers: FAKE_PROJECT_CORS, json: get(new URL(r.url())) });
   });
@@ -147,7 +156,25 @@ export async function openPortalWorld(page: Page, patch: Partial<World> = {}): P
   await table("contributor_display", () => world.choices, (route) => {
     if (route.request().method() === "DELETE") { world.choices = []; return; }
     const row = route.request().postDataJSON() as World["choices"][number];
-    world.choices = world.choices.filter((c) => c.surface !== row.surface || c.part !== row.part).concat({ surface: row.surface, part: row.part, keys: row.keys });
+    world.choices = world.choices.filter((c) => c.surface !== row.surface || c.part !== row.part).concat({ surface: row.surface, part: row.part, keys: row.keys, titles: row.titles });
+  });
+  await table("listing_detail_options", () => DETAIL_OPTIONS);
+  // one row for each listing that says something: an update finds it or answers with nothing, and then the app makes one
+  await page.route(`${FAKE_PROJECT}/rest/v1/listing_details**`, (route: Route) => {
+    const r = route.request();
+    if (r.method() === "OPTIONS") return route.fallback();
+    const says = world.details;
+    if (!says) return route.fulfill(missing);
+    const url = new URL(r.url());
+    const id = (url.searchParams.get("event_id") ?? url.searchParams.get("place_id") ?? "").replace(/^eq\./, "");
+    const one = (r.headers().accept ?? "").includes("vnd.pgrst.object");
+    if (r.method() === "GET") return route.fulfill({ headers: FAKE_PROJECT_CORS, json: one ? says[id] ?? null : says[id] ? [says[id]] : [] });
+    const row = r.postData() ? r.postDataJSON() as Record<string, unknown> : {};
+    world.calls.push(`${r.method()} listing_details ${r.postData() ?? ""}`);
+    if (r.method() === "PATCH") { if (!says[id]) return route.fulfill({ headers: FAKE_PROJECT_CORS, json: [] }); Object.assign(says[id], row); return route.fulfill({ headers: FAKE_PROJECT_CORS, json: [{ id }] }); }
+    if (r.method() === "DELETE") delete says[id];
+    if (r.method() === "POST") says[String(row.event_id ?? row.place_id)] = row;
+    return route.fulfill({ status: 201, headers: FAKE_PROJECT_CORS, json: [] });
   });
   await table("listing_taps", () => [
     { entity_type: "event", entity_id: EVENTS.past, kind: "open", platform: "", taps: 31 },

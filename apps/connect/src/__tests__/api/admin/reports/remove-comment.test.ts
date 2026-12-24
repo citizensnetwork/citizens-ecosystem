@@ -30,6 +30,7 @@ function from(table: string) {
   chain.update = (p: unknown) => { call.op = "update"; call.payload = p; return chain; };
   chain.delete = () => { call.op = "delete"; return chain; };
   chain.eq = (k: string, v: unknown) => { call.filters[k] = v; return chain; };
+  chain.is = chain.eq;
   chain.maybeSingle = done;
   chain.then = (res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) => done().then(res, rej);
   return chain;
@@ -135,6 +136,21 @@ describe("POST /api/admin/reports/[id]/remove-comment", () => {
     const entry = logAdminAction.mock.calls[0][1] as { metadata: Record<string, unknown> };
     expect(entry).toMatchObject({ action: "place_post.removed", targetType: "place_post", targetId: COMMENT });
     expect(entry.metadata).toMatchObject({ comment_target_type: "place", comment_target_id: PLACE, excerpt: "Bad words" });
+  });
+
+  it("takes a reported update of an event down for good, without erasing it (migration 226)", async () => {
+    const EVENT = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+    replies["reports.select"] = { data: { ...openReport.data, target_type: "event_update" }, error: null };
+    replies["broadcast_messages.select"] = { data: { id: COMMENT, user_id: AUTHOR, target_id: EVENT, body: "Bad words" }, error: null };
+    const res = await call();
+    expect(res.status).toBe(200);
+    expect(ops.map((o) => `${o.table}.${o.op}`)).toEqual(["reports.select", "broadcast_messages.select", "broadcast_messages.update", "reports.update"]);
+    expect(ops[1].filters).toEqual({ id: COMMENT, deleted_at: null });
+    expect(Object.keys(ops[2].payload as object)).toEqual(["deleted_at"]);
+    expect(ops[2].filters).toEqual({ id: COMMENT });
+    const entry = logAdminAction.mock.calls[0][1] as { metadata: Record<string, unknown> };
+    expect(entry).toMatchObject({ action: "event_update.removed", targetType: "event_update", targetId: COMMENT });
+    expect(entry.metadata).toMatchObject({ comment_target_type: "event", comment_target_id: EVENT, excerpt: "Bad words" });
   });
 
   it("409 when another admin resolved the report between the read and the update", async () => {

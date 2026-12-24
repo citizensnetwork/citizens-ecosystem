@@ -320,11 +320,9 @@ test.describe("Co-hosted events, signed in", () => {
     await goTo(page, "dashboard");
     await page.getByRole("tab", { name: "Page" }).click();
     await page.locator(`[data-manage-card="${EV}"]`).first().click();
-    const toggle = page.locator(`[data-cohosts-toggle="${EV}"]`);
-    await expect(toggle).toBeVisible({ timeout: 15_000 });
-    await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await toggle.click();
+    await page.locator(`[data-manage-event="${EV}"]`).getByRole("button", { name: /^Co-hosts/ }).click();
     const panel = page.locator(`[data-cohosts-panel="${EV}"]`);
+    await expect(panel).toBeVisible({ timeout: 15_000 });
     await expect(panel).toContainText("Co-hosts (0 of 3)");
     const other = seed.contributors[1];
     await panel.locator("[data-cohost-search]").fill("fellowship 2");
@@ -335,7 +333,7 @@ test.describe("Co-hosted events, signed in", () => {
     await panel.locator(`[data-cohost-remove="${other.id}"]`).click();
     await expect(panel.locator("[data-cohost-row]")).toHaveCount(0);
     expect(db.bodies[1]).toEqual({ fn: "remove_event_cohost", body: { p_event_id: EV, p_contributor_id: other.id } });
-    await toggle.click();
+    await page.getByRole("button", { name: "Done", exact: true }).click();
     await expect(panel).toHaveCount(0);
   });
 });
@@ -355,6 +353,7 @@ test.describe("Moments, signed in: Post a note", () => {
     await openMapSignedIn(page, 1);
     await goTo(page, "dashboard");
     await page.getByRole("tab", { name: "Social" }).click();
+    await page.locator("[data-choice='moment']").click();
     await expect(page.locator("[data-moments-box]")).toBeVisible({ timeout: 15_000 });
     return me;
   }
@@ -403,6 +402,7 @@ test.describe("Moments, signed in: Post a note", () => {
     await openMapSignedIn(page, 1);
     await goTo(page, "dashboard");
     await page.getByRole("tab", { name: "Social" }).click();
+    await page.locator("[data-choice='moment']").click();
     await expect(page.locator("[data-moments-list] [data-moment-body]")).toHaveText(["Mine, newest", "Mine, older"]);
     expect(db.log.some((l) => l.startsWith("GET moments") && l.includes(`contributor_id=eq.${me.id}`) && l.includes("expires_at=gt."))).toBe(true);
     await page.locator(`[data-moment-takedown="${live(2, "", me.id).id}"]`).click();
@@ -420,6 +420,7 @@ test.describe("Moments, signed in: Post a note", () => {
     await openMapSignedIn(page, 1);
     await goTo(page, "dashboard");
     await page.getByRole("tab", { name: "Social" }).click();
+    await page.locator("[data-choice='moment']").click();
     await expect(page.locator("[data-moments-list] li")).toHaveCount(4);
     db.momentsFail = { status: 400, body: { code: "P0001", message: "moments_limit", details: null, hint: null } };   // another device filled the fifth slot meanwhile
     await page.locator("[data-moments-text]").fill("A fifth note");
@@ -430,6 +431,7 @@ test.describe("Moments, signed in: Post a note", () => {
     await page.reload();                                         // the address is /dashboard/social: the portal comes back
     await expect(page.locator('[data-screen="dashboard"]')).toBeVisible({ timeout: 20_000 });
     await page.getByRole("tab", { name: "Social" }).click();
+    await page.locator("[data-choice='moment']").click();
     await expect(page.locator("[data-moments-full]")).toBeVisible({ timeout: 15_000 });
     await expect(page.locator("[data-moments-text]")).toHaveCount(0);
   });
@@ -453,6 +455,7 @@ test.describe("Moments, signed in: Post a note", () => {
     await openMapSignedIn(page, 1);
     await goTo(page, "dashboard");
     await page.getByRole("tab", { name: "Social" }).click();
+    await page.locator("[data-choice='moment']").click();
     const box = page.locator("[data-moments-box]");
     await expect(box).toContainText("This clears itself after a day.");
     const text = (await box.innerText()).toLowerCase().replace(/\d+ (left|too many)/g, "");   // the character counter is the one "left"

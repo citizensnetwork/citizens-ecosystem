@@ -1,16 +1,15 @@
 // ════════════════════════════════════════════════════════════════════
 //  Citizens Connect — the Contributor portal's tools: the forms the owner of a listing fills in.
 //  ------------------------------------------------------------------
-//  The screen itself is portal.jsx (founder, 2026-12-23); it opens these inside its sections and pull-ups. What each one saves,
-//  and every check it makes, is the same as before.
-//  Public surface: window.PortalTools = { ProfileForm, NewsPostForm, NewsPostRow, activityRow }.
+//  The screen itself is portal.jsx (founder, 2026-12-23); it opens these inside its sections and pull-ups. A listing's own words,
+//  pictures and details are changed on the page itself since 2026-12-24 (studio.jsx).
+//  Public surface: window.PortalTools = { CoverPhotoManager, GALLERY_MAX, NewsPostForm, activityRow }.
 // ════════════════════════════════════════════════════════════════════
 (function () {
   const h = React.createElement;
-  const W = window.WORLD; // words and categories of this world (engine-world.js)
   const F = React.Fragment;
   const { useState, useEffect } = React;
-  const { cx, Avatar, Button, MediaPicker, Field, Input, Textarea, Toggle } = window.UI;
+  const { cx, Button, MediaPicker, Field, Input, Textarea } = window.UI;
   const Icon = window.Icon;
 
   const timeAgo = (iso) => {
@@ -33,26 +32,10 @@
     return { icon: ic, color: c, text: who + label + (a.entity_type ? ' (' + a.entity_type + ')' : ''), time: timeAgo(a.created_at) };
   }
 
-  // ── Gallery editor — up to `max` real uploads via the same signed-URL path
-  // used everywhere else (never a raw browser Storage write). One picker that
-  // always shows empty (never fed back as `value`) so it reads as "add
-  // another" rather than "replace the last one".
-  function GalleryEditor({ value, onChange, max = 6 }) {
-    const gallery = value || [];
-    return h('div', { className: 'space-y-2' },
-      gallery.length > 0 && h('div', { className: 'grid grid-cols-3 gap-2' },
-        gallery.map((g, i) => h('div', { key: i, className: 'relative aspect-square rounded-lg overflow-hidden group' },
-          h('img', { src: g, className: 'w-full h-full object-cover' }),
-          h('button', { type: 'button', onClick: () => onChange(gallery.filter((_, j) => j !== i)), className: 'absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-black/55 text-white flex items-center justify-center' }, h(Icon, { name: 'X', size: 10 }))))),
-      gallery.length < max
-        ? h(MediaPicker, { value: '', onChange: (url) => onChange([...gallery, url]), aspect: '3/1', label: 'a gallery photo', scope: 'event-cover' })
-        : h('p', { className: 'text-xs text-muted-foreground text-center py-2' }, 'Maximum ' + max + ' photos.'));
-  }
-
   // ── Cover photo manager — /api/contributor/cover-photos already existed,
   // fully built and tested (upload, caption, reorder, delete, 5-photo cap);
   // it just had no dashboard UI calling it. Saves eagerly on each action
-  // (its own API, distinct from the batched "Save Profile" button below) so
+  // (its own API, apart from the page's own save) so
   // there's nothing to lose by navigating away mid-edit.
   function CoverPhotoManager({ photos }) {
     const { addCoverPhoto, deleteCoverPhoto, updateCoverPhotoCaption } = window.useApp();
@@ -88,88 +71,6 @@
       h('p', { className: 'text-xs text-muted-foreground' }, 'The first photo is your public cover image. Up to 5.'));
   }
 
-  // ── Profile form — the missing "edit later" surface. Every field here is
-  // already accepted and validated by POST /api/contributor/profile; that
-  // route just had no UI calling it after the one-time onboarding wizard.
-  // `part` shows one half of the form ('basics': pictures and words; 'contact': where and how to reach them); without it, all of it.
-  // Either way it saves the whole form, so nothing the other half holds is lost.
-  function ProfileForm({ contributor, onSave, mode = 'owner', part }) {
-    const { toast } = window.useApp();
-    const locked = mode === 'viewer';
-    const basics = part !== 'contact';
-    const contact = part !== 'basics';
-    const [f, setF] = useState({
-      profilePhoto: contributor.profilePhoto || '',
-      bio: contributor.bio || '',
-      website: contributor.website || '',
-      contactEmail: contributor.contactEmail || '',
-      location: contributor.location || '',
-      noFixedLocation: !!contributor.noFixedLocation,
-      openToCollaborate: !!contributor.openToCollaborate,
-      socials: contributor.socials || {},
-      gallery: contributor.gallery || [],
-      category: contributor.category || '',
-    });
-    const [saving, setSaving] = useState(false);
-    const up = (k, v) => setF((s) => ({ ...s, [k]: v }));
-    const ups = (k, v) => setF((s) => ({ ...s, socials: { ...s.socials, [k]: v } }));
-    const setNoFixedLocation = (v) => setF((s) => ({ ...s, noFixedLocation: v, location: v ? '' : s.location }));
-    const save = () => { if (saving) return; setSaving(true); onSave(f, () => setSaving(false)); };
-    return h('div', { className: 'fade-in' },
-      h('div', { className: 'space-y-5' },
-        basics && h('div', { className: 'flex gap-4 items-start' },
-          h('div', { className: 'w-24 shrink-0' }, h(Field, { label: 'Logo' }, locked
-            ? h(Avatar, { src: f.profilePhoto, name: contributor.name, size: 72, rounded: 'xl' })
-            : h(MediaPicker, { value: f.profilePhoto, onChange: (v) => up('profilePhoto', v), aspect: '1/1', label: 'logo', scope: 'event-cover' }))),
-          h('div', { className: 'flex-1 space-y-1' },
-            h(Field, { label: 'Bio' }, h(Textarea, { value: f.bio, rows: 3, readOnly: locked, onChange: (e) => up('bio', e.target.value), placeholder: 'Tell citizens who you are…' })))),
-        basics && mode === 'owner' && h(Field, { label: 'Cover photos', hint: 'Shown at the top of your public listing and on ' + W.term('discovery') + ' cards.' },
-          h(CoverPhotoManager, { photos: contributor.coverPhotos })),
-        basics && mode === 'editor' && h(Field, { label: 'Category', hint: 'Shown on the public listing.' },
-          h(Input, { value: f.category, onChange: (e) => up('category', e.target.value), placeholder: 'e.g. Church' })),
-        contact && h('div', { className: 'grid grid-cols-1 sm:grid-cols-2 gap-3' },
-          h(Field, { label: 'Website' }, h(Input, { value: f.website, readOnly: locked, onChange: (e) => up('website', e.target.value), placeholder: 'yourministry.org' })),
-          h(Field, { label: 'Public contact email', hint: 'Shown to ' + W.term('user', 'many').toLocaleLowerCase('en') + ' — different from your sign-in email.' }, h(Input, { type: 'email', value: f.contactEmail, readOnly: locked, onChange: (e) => up('contactEmail', e.target.value), placeholder: 'hello@yourministry.org' }))),
-        contact && h('div', { className: 'grid grid-cols-1 sm:grid-cols-2 gap-3' },
-          !f.noFixedLocation && h(Field, { label: 'Physical address' }, h(Input, { value: f.location, readOnly: locked, onChange: (e) => up('location', e.target.value), placeholder: 'Street, suburb, city' }))),
-        contact && h(Toggle, {
-          checked: f.noFixedLocation, onChange: locked ? () => {} : setNoFixedLocation,
-          label: "No fixed physical location",
-          desc: "We're online, mobile, or serve without a permanent office — no map pin.",
-        }),
-        !part && h(Toggle, {
-          checked: f.openToCollaborate,
-          onChange: locked ? () => {} : (v) => up('openToCollaborate', v),
-          disabled: locked,
-          label: window.MapV2Strings.sheet.collaborate,
-          desc: window.MapV2Strings.sheet.collaborateHint,
-        }),
-        // #259: a Contributor with no fixed location says where they serve; it saves on its own button (owner or editor, never a viewer)
-        contact && !locked && window.CCServing.offersPicker(f) && window.CCServing.isUuid(contributor.id)
-          && h(window.ServingAreas.Editor, { contributorId: contributor.id, authedFetch: window.authedFetch, toast }),
-        // Driven by window.DATA.SOCIAL_PLATFORMS so this form, the apply
-        // wizard, the create-listing form and the public chips can never again
-        // disagree about which channels exist. Each field takes a handle OR a
-        // link — the server accepts both now, so typing "@ourchurch" into a
-        // "…_url" column no longer 400s and takes the whole save with it.
-        contact && h(Field, { label: 'Social media', hint: 'A link or just the handle — either works. Shown publicly on your listing.' },
-          h('div', { className: 'grid grid-cols-1 sm:grid-cols-2 gap-2' },
-            window.DATA.SOCIAL_PLATFORMS.map((p) => h('div', {
-              key: p.key,
-              className: 'flex items-center gap-2 min-h-[44px] px-3 py-1 bg-card border border-border rounded-xl focus-within:border-gold-dark',
-            },
-              h('span', { className: 'w-7 h-7 rounded-full bg-accent flex items-center justify-center shrink-0' },
-                h(Icon, { name: p.icon, size: 14, className: 'text-gold-dark' })),
-              h('input', {
-                value: f.socials[p.key] || '', onChange: (e) => ups(p.key, e.target.value), readOnly: locked,
-                placeholder: p.placeholder || p.label, 'aria-label': p.label,
-                className: 'flex-1 min-w-0 text-base bg-transparent outline-none text-foreground placeholder:text-muted-foreground',
-              }))))),
-        basics && !locked && h(Field, { label: 'Gallery', hint: 'Shown on your public listing.' }, h(GalleryEditor, { value: f.gallery, onChange: (v) => up('gallery', v), max: 6 })),
-        !locked && h(Button, { variant: 'gold', icon: 'Check', disabled: saving, onClick: save, className: 'w-full' }, saving ? 'Saving…' : 'Save Profile'),
-        locked && h('p', { className: 'text-xs text-muted-foreground' }, 'You can view this listing. Only an editor or the owner can change it.')));
-  }
-
   // ── News — a contributor-authored update feed on their own public listing.
   // Distinct from the Broadcast tool above: broadcasts are a 24h map bubble
   // tied to one event/place; news posts are persistent stories/updates on the
@@ -199,23 +100,8 @@
         h(Button, { variant: 'gold', className: 'flex-1', disabled: !canSave || saving, icon: 'Check', onClick: save }, saving ? 'Saving…' : 'Publish')));
   }
 
-  function NewsPostRow({ post, onEdit, onDelete, canEdit = true }) {
-    const media = Array.isArray(post.media) && post.media.length
-      ? post.media
-      : (post.image ? [{ url: post.image, alt: '' }] : []);
-    return h('div', { className: 'bg-card rounded-2xl border border-border p-4', 'data-posts-row': '' },
-      h('div', { className: 'flex items-start justify-between gap-2 mb-1' },
-        h('p', { className: 'text-sm font-bold text-foreground' }, post.title),
-        h('span', { className: 'text-xs text-muted-foreground shrink-0' }, post.date ? new Date(post.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '')),
-      post.momentLive && h('p', { className: 'text-xs font-bold text-gold-dark mb-1', 'data-moment-live': '' }, 'Moment live'),
-      media.length === 1 && h('img', { src: media[0].url, alt: media[0].alt || '', className: 'w-full h-32 object-cover rounded-xl my-2' }),
-      media.length > 1 && h('div', { className: 'grid grid-cols-3 gap-1 my-2' }, media.map((m, i) =>
-        h('img', { key: i, src: m.url, alt: m.alt || '', className: 'w-full h-20 object-cover rounded-lg' }))),
-      h('p', { className: 'text-xs text-muted-foreground leading-relaxed mb-3 line-clamp-3' }, post.body),
-      canEdit && h('div', { className: 'flex gap-2' },
-        h(Button, { variant: 'outline', size: 'sm', className: 'flex-1', icon: 'Pencil', onClick: onEdit }, 'Edit'),
-        h(Button, { variant: 'outline', size: 'sm', className: 'flex-1', icon: 'Trash2', onClick: onDelete }, 'Remove')));
-  }
+  // as many as the profile save keeps (api/contributor/profile)
+  const GALLERY_MAX = 6;
 
-  window.PortalTools = { ProfileForm, NewsPostForm, NewsPostRow, activityRow };
+  window.PortalTools = { CoverPhotoManager, GALLERY_MAX, NewsPostForm, activityRow };
 })();

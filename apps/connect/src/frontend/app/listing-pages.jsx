@@ -8,8 +8,9 @@
 //    Place   Visit: words, round social links, address and open hours, serving, About, photos. What's on: events here, coming and
 //            past. Socials: the owner's connected accounts, their posts, and what visitors shared once the owner approved it
 //            (place-posts.jsx, migration 223)
-//    Event   Details: words, when, where and what for, what to bring, the latest update with its reactions, who hosts, more dates.
-//            Who's going: the counts, friends who are considering, people attending. Photos
+//    Event   Details: words, when, where and what for, what to bring, the newest update in one line, who hosts, more dates.
+//            Socials: the organiser's updates (event-updates.jsx, migration 226), their connected accounts, where to follow the
+//            event. Who's going: the counts, friends who are considering, people attending. Photos
 //
 //  WHERE IT SHOWS. On a phone (and on any narrow window) the Event is a screen of its own with a way back. On a wide window it is a
 //  block pop-up over the blurred map (the same stage and cheap snapshot blur Explore and Me use: shell.jsx MapStage over='event').
@@ -28,9 +29,8 @@
   const { useState, useEffect, useRef, useMemo } = React;
 
   const L = () => window.MapV2Strings.sheet.lp;
-  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-  const REACT_EMOJI = ['\u{1F64F}', '\u2764\uFE0F', '\u{1F389}', '\u{1F64C}', '\u{1F525}'];
   const EVENTS_CAP = 24;
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;   // a saved listing; one being written has no such id yet
 
   // ── pure helpers ──────────────────────────────────────────────────
 
@@ -88,12 +88,23 @@
       title ? h('h2', { 'data-lp': 'h' }, title) : null, children);
   }
 
-  function Fact({ icon, label, children }) {
+  function Fact({ icon, label, children, part }) {
     const Icon = window.Icon;
-    return h('div', { 'data-lp': 'fact' },
+    return h('div', { 'data-lp': 'fact', 'data-fact': part },
       h('span', { 'data-lp': 'fact-ico', 'aria-hidden': 'true' }, h(Icon, { name: icon, size: 16 })),
       h('div', null, h('small', null, label), h('div', { 'data-lp': 'fact-val' }, children)));
   }
+
+  /** Cost and the page to book on, among an event's or a place's facts (listing-details.jsx). */
+  function CostFact({ says, part }) {
+    if (!says.cost && !says.booking) return null;
+    const Str = L();
+    return h(Fact, { icon: 'Ticket', part, label: says.cost ? Str.cost : Str.booking },
+      says.cost ? h('span', null, [says.cost, says.costWords].filter(Boolean).join(' \u00b7 ')) : null,
+      says.booking ? h('a', { 'data-lp': 'place-link', 'data-link': '', href: says.booking, target: '_blank', rel: 'noopener noreferrer' }, window.MapV2Strings.sheet.pull.book) : null);
+  }
+  const Know = ({ says }) => (says.know.length ? h(Block, { id: 'know', title: L().knowTitle },
+    h('ul', { 'data-lp': 'bring' }, says.know.map((k) => h('li', { key: k }, k)))) : null);
 
   /** The circular social and web buttons under the cover (the pull-up's own list, so the two never drift). */
   function Circles({ item }) {
@@ -121,53 +132,6 @@
 
   function DemoNote({ text }) {
     return h('p', { role: 'note', 'data-lp': 'notice', 'data-demo': '' }, h(window.Icon, { name: 'Info', size: 16, 'aria-hidden': true }), text);
-  }
-
-  /** Reactions on the event's latest broadcast: counts only, no one's identity stored (migration 128). Signed-in taps go through the rate-limited API. */
-  function BroadcastReactions({ eventId }) {
-    const { realUser, toast } = window.useApp();
-    const [bc, setBc] = useState(null);
-    const [counts, setCounts] = useState({});
-    const [tapped, setTapped] = useState({});
-    useEffect(() => {
-      let active = true;
-      (async () => {
-        try {
-          const base = (window.__CC_ENV && window.__CC_ENV.API_BASE_URL) || '';
-          const res = await fetch(base + '/api/contributor/x/broadcasts?entity_type=event&entity_id=' + eventId);
-          if (!res.ok) return;
-          const json = await res.json();
-          const b = (json.broadcasts || [])[0];
-          if (!active || !b) return;
-          setBc(b);
-          const sb = window.CC_SUPABASE;
-          if (sb) {
-            const { data } = await sb.from('broadcast_reactions').select('emoji, count').eq('broadcast_id', b.id);
-            if (active && Array.isArray(data)) setCounts(Object.fromEntries(data.map((r) => [r.emoji, r.count])));
-          }
-        } catch (e) { /* reactions are optional */ }
-      })();
-      return () => { active = false; };
-    }, [eventId]);
-    if (!bc) return null;
-    const react = (emoji) => {
-      if (!realUser) { toast(window.MapV2Strings.sheet.lp.signInToReact, 'gold'); return; }
-      if (tapped[emoji]) return;
-      setTapped((t) => Object.assign({}, t, { [emoji]: true }));
-      setCounts((c) => Object.assign({}, c, { [emoji]: (c[emoji] || 0) + 1 }));
-      (async () => {
-        try {
-          const res = await window.authedFetch('/api/broadcasts/' + bc.id + '/react', { method: 'POST', body: JSON.stringify({ emoji }) });
-          if (!res.ok) throw new Error('react');
-        } catch (e) {
-          setCounts((c) => Object.assign({}, c, { [emoji]: Math.max(0, (c[emoji] || 1) - 1) }));
-          setTapped((t) => Object.assign({}, t, { [emoji]: false }));
-        }
-      })();
-    };
-    return h('div', { 'data-lp': 'reactions', role: 'group', 'aria-label': L().reactions },
-      REACT_EMOJI.map((e) => h('button', { key: e, type: 'button', 'data-lp': 'react', 'aria-pressed': tapped[e] ? 'true' : 'false', onClick: () => react(e) },
-        e, (counts[e] || 0) > 0 ? h('span', null, counts[e]) : null)));
   }
 
   /** The photos of a page, each opening full screen. */
@@ -208,11 +172,13 @@
 
   /**
    * The one page both kinds use: backdrop, hero, switch, panel. `parts`: [{ id, label, body }], already without the empty ones;
-   * `plate`, `live`, `note`: see PageHero.Hero. A page in the pop-up closes (onClose), any other goes back (onBack).
+   * `plate`, `live`, `note`: see PageHero.Hero. `start`: the part it opens at; `onPart`: a ref that is given the way to open one. A page in the pop-up closes (onClose), any other goes back (onBack).
    */
-  function Shell({ type, id, item, plate, meta, live, chips, actions, parts, photos, onBack, onClose }) {
+  function Shell({ type, id, item, plate, meta, live, chips, actions, parts, photos, onBack, onClose, start, onPart }) {
     const { go, contributors } = window.useApp();
-    const [at, setAt] = useState('');
+    const [at, setAt] = useState(start || '');
+    useEffect(() => { if (start) setAt(start); }, [start]);
+    if (onPart) onPart.current = setAt;
     const Str = L();
     const Hero = window.PageHero;
     const { org, name } = hostOf(item, contributors);
@@ -245,10 +211,11 @@
 
   /** The choice the Contributor behind a place or an event made for its buttons, and their page's own data. */
   function useHost(type, item) {
-    const { contributors } = window.useApp();
+    const app = window.useApp();
+    const { contributors } = app;
     const org = item ? hostOf(item, contributors).org : null;
     const detail = window.ContributorProfile.useDetail(org && org.slug);
-    const actions = window.ListingActions.useActions({ type, item, owner: org, display: detail.data ? detail.data.display : null, waiting: detail.status === 'loading' });
+    const actions = window.ListingActions.useActions({ type, item, owner: org, display: app.previewDisplay || (detail.data ? detail.data.display : null), waiting: !app.preview && detail.status === 'loading' });
     return { org, detail: detail.data || {}, actions };
   }
 
@@ -259,6 +226,7 @@
     const CP = window.ContributorProfile;
     const [reading, setReading] = useState(null);
     const { org, detail, actions } = useHost('place', pl);
+    const says = window.CCDetails.useDetails('place', pl);
     const cat = window.DATA.getCategory(pl.category);
     // A post belongs to its owner, not to one of their places (news_posts has no place_id), so a Place shows its owner's
     // posts only when it is the owner's one place; otherwise they stay on the owner's own page (QA review, 2026-12-22).
@@ -280,10 +248,12 @@
       demo ? h(DemoNote, { text: Str.demoPlace }) : null,
       pl.description ? h('p', { 'data-lp': 'desc' }, pl.description) : null,
       h(Circles, { item: pl }),
-      (pl.address || pl.openHours) ? h('div', { 'data-lp': 'facts' },
-        pl.address ? h(Fact, { icon: 'MapPin', label: Str.address }, pl.address) : null,
-        pl.openHours ? h(Fact, { icon: 'Clock', label: Str.hours },
-          pl.openHours, openNow ? h('span', { 'data-lp': 'open', 'data-open': openNow.status }, ' \u00b7 ' + openNow.text) : null) : null) : null,
+      (pl.address || pl.openHours || says.booking) ? h('div', { 'data-lp': 'facts' },
+        pl.address ? h(Fact, { icon: 'MapPin', part: 'where', label: Str.address }, pl.address) : null,
+        pl.openHours ? h(Fact, { icon: 'Clock', part: 'hours', label: Str.hours },
+          pl.openHours, openNow ? h('span', { 'data-lp': 'open', 'data-open': openNow.status }, ' \u00b7 ' + openNow.text) : null) : null,
+        h(CostFact, { says, part: 'booking' })) : null,
+      h(Know, { says }),
       pl.volunteeringEnabled && !closed ? h('div', { 'data-lp': 'serve' },
         h('p', null, Str.servePlace),
         h(window.PageHero.Button, { icon: 'HandHeart', label: Str.volunteer, onClick: () => app.applyToVolunteer('place', id, org && org.slug) })) : null,
@@ -311,13 +281,17 @@
 
   // ── the Event ─────────────────────────────────────────────────────
 
-  const UpdatesBlock = ({ children }) => h(Block, { id: 'updates', title: window.MapV2Strings.portal.event.updatesPublic }, children);
-
-  function EventBody({ id, ev, onBack, onClose }) {
+  /** `part`: the part of the page to open at; `update`: the one update someone was sent a link to (it opens Socials). */
+  function EventBody({ id, ev, onBack, onClose, part, update }) {
     const app = window.useApp();
     const { contributors, places, startConversationWith, realUser, myProfileMeta, user, toast, go } = app;
     const Str = L();
-    const { org, actions } = useHost('event', ev);
+    const { org, detail, actions } = useHost('event', ev);
+    const says = window.CCDetails.useDetails('event', ev);
+    const CP = window.ContributorProfile;
+    const accounts = useMemo(() => CP.socialGalleryFrom(detail.social), [detail]);
+    const updates = window.EventUpdates.useUpdates(id);
+    const toPart = useRef(null);
     const cat = window.DATA.getCategory(ev.category);
     const coHosts = (Array.isArray(ev.coHostIds) ? ev.coHostIds : []).map((cid) => contributors.find((c) => c.id === cid)).filter(Boolean);
     const hosts = (org ? [{ c: org, word: Str.host }] : []).concat(coHosts.map((c) => ({ c, word: Str.coHost })));
@@ -328,42 +302,50 @@
     const placeText = ev.location || '';
     const photos = window.MapV2Gallery.photosOf(ev);
     const real = UUID_RE.test(id);
-    const dates = Array.isArray(ev.upcomingDates) ? ev.upcomingDates : [];
+    const dates = window.CCStudio.otherDates(ev, app.events, Date.now());   // made together with this one (store.jsx addDates)
 
     const details = h(React.Fragment, null,
       ev.status === 'cancelled' ? h(Cancelled, { text: Str.cancelledEvent }) : null,
       isDemo(ev) ? h(DemoNote, { text: Str.demoEvent }) : null,
       ev.description ? h('p', { 'data-lp': 'desc' }, ev.description) : null,
-      (when || placeText || ev.address || ev.purpose) ? h('div', { 'data-lp': 'facts' },
-        when ? h(Fact, { icon: 'Calendar', label: Str.when }, when) : null,
-        (placeText || ev.address) ? h(Fact, { icon: ev.isMobile ? 'Route' : 'MapPin', label: ev.isMobile ? Str.route : Str.where },
+      (when || placeText || ev.address || ev.purpose || says.cost || says.booking) ? h('div', { 'data-lp': 'facts' },
+        when ? h(Fact, { icon: 'Calendar', part: 'when', label: Str.when }, when) : null,
+        (placeText || ev.address) ? h(Fact, { icon: ev.isMobile ? 'Route' : 'MapPin', part: 'where', label: ev.isMobile ? Str.route : Str.where },
           place
             ? h('button', { type: 'button', 'data-lp': 'place-link', 'data-link': '', onClick: () => go('place', { id: place.id }) }, place.name)
             : placeText,
           ev.address && ev.address !== placeText ? h('small', { 'data-lp': 'sub' }, ev.address) : null) : null,
-        ev.purpose ? h(Fact, { icon: 'Target', label: Str.purposeLabel }, ev.purpose) : null) : null,
+        ev.purpose ? h(Fact, { icon: 'Target', part: 'purpose', label: Str.purposeLabel }, ev.purpose) : null,
+        h(CostFact, { says, part: 'cost' }),
+        says.live && ev.maxGuests ? h(Fact, { icon: 'Users', part: 'room', label: Str.room }, Str.roomFor(Number(ev.maxGuests))) : null) : null,
       Array.isArray(ev.bringItems) && ev.bringItems.length ? h(Block, { id: 'bring', title: Str.bringTitle },
         h('ul', { 'data-lp': 'bring' }, ev.bringItems.map((b, i) => h('li', { key: i }, b))),
-        window.CCEngagement && h(window.CCEngagement.Engagement, { type: 'event_bring', id: ev.id || id, ownerId: ev.organizerId })) : null,
-      ev.broadcast ? h('div', { 'data-lp': 'broadcast' },
+        real && window.CCEngagement && h(window.CCEngagement.Engagement, { type: 'event_bring', id: ev.id || id, ownerId: ev.organizerId })) : null,
+      h(window.EventUpdates.Strip, { updates, ownerId: ev.organizerId, onPress: () => { if (toPart.current) toPart.current('socials'); } }),
+      h(Know, { says }),
+      // the note over the pin that is not an update: Connect's own line when the time or the place changed
+      ev.broadcast && updates.state !== 'loading' && !updates.rows.some((u) => u.body.indexOf(ev.broadcast.message) === 0) ? h('div', { 'data-lp': 'broadcast' },
         h('span', { 'data-lp': 'broadcast-ico', 'aria-hidden': 'true' }, h(window.Icon, { name: 'Radio', size: 14 })),
         h('div', null, h('small', null, Str.latestBroadcast), h('p', null, ev.broadcast.message))) : null,
-      real ? h(window.EventUpdates, { eventId: id, version: 0, Wrap: UpdatesBlock }) : null,
-      real ? h(BroadcastReactions, { eventId: id }) : null,
       hosts.length ? h(Block, { id: 'hosts', title: Str.hostedBy }, h('div', { 'data-lp': 'hosts' }, hosts.map(({ c, word }, i) => h('button', {
         key: c.id, type: 'button', 'data-cohost-row': org && !i ? undefined : c.id, 'data-lp': 'host', onClick: () => go('profile', { id: c.id }),
       },
         h(window.UI.Avatar, { src: c.profilePhoto, name: c.name, size: 40, rounded: 'full', fit: window.UI.logoFit(c.kind) }),
         h('span', null, h('b', null, c.name), h('small', null, word)))))) : null,
-      h(window.UI.SocialLinks, { socials: ev.socials, label: Str.followEvent }),
       dates.length ? h(Block, { id: 'dates', title: Str.upcomingDates },
-        h('ul', { 'data-lp': 'dates', role: 'list' }, dates.map((d, i) => h('li', { key: i }, new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }))))) : null);
+        h('ul', { 'data-lp': 'dates', role: 'list' }, dates.map((d) => h('li', { key: d.id }, h('button', { type: 'button', onClick: () => go('event', { id: d.id }) }, window.MapV2Time.dateLine(d.startsAt)))))) : null);
+    const posts = updates.rows.length > 0 || updates.state === 'error' || window.EventUpdates.roleOn(app, ev.organizerId).runs;
+    const links = Object.keys(ev.socials || {}).some((k) => ev.socials[k]);
+    const socials = updates.state !== 'loading' && ((posts && updates.state !== 'off') || accounts.length || links) ? h(React.Fragment, null,
+      posts ? h(Block, { id: 'updates', title: window.MapV2Strings.sheet.updates.heading }, h(window.EventUpdates.Feed, { eventId: id, ownerId: ev.organizerId, updates, focusId: update })) : null,
+      accounts.length ? h(CP.SocialStrip, { items: accounts }) : null,
+      h(window.UI.SocialLinks, { socials: ev.socials, label: Str.followEvent })) : null;
     const known = window.DATA.eventCounts(ev);
     const people = h(React.Fragment, null,
       known ? h('p', { 'data-lp': 'counts' }, Str.counts(known.connected, known.considering)) : null,
       nudgeable ? h(window.ConsiderNote, { shared: sharesConsidering, onOpenSettings: () => go('settings') }) : null,
       nudgeable ? h(window.FriendsConsidering, { sb: window.CC_SUPABASE, eventId: id, eventTitle: ev.title, me: realUser.id, myName: realUser.nameIsFallback ? '' : (user && user.name) || '', authedFetch: window.authedFetch, toast }) : null,
-      window.PeopleAttending ? h(window.PeopleAttending, { sb: window.CC_SUPABASE, eventId: id, go, startConversationWith, empty: Str.peopleNone }) : null);
+      real && window.PeopleAttending ? h(window.PeopleAttending, { sb: window.CC_SUPABASE, eventId: id, go, startConversationWith, empty: Str.peopleNone }) : null);
 
     return h(Shell, {
       type: 'event', id, item: ev, actions, photos, onBack, onClose,
@@ -371,7 +353,8 @@
       meta: [{ id: 'kind', text: Str.eventLabel }, { id: 'cat', text: cat ? cat.name : '' }],
       live: ev.isLive ? { text: Str.live } : null,
       chips: [ev.isMobile ? { id: 'route', icon: 'Route', label: Str.route } : null],
-      parts: [{ id: 'details', label: page().details, body: details }, { id: 'people', label: page().people, body: people },
+      start: update ? 'socials' : part, onPart: toPart,
+      parts: [{ id: 'details', label: page().details, body: details }, socials && { id: 'socials', label: page().socials, body: socials }, { id: 'people', label: page().people, body: people },
         photos.length ? { id: 'photos', label: page().photos, body: h(Photos, { images: photos, title: Str.gallery }) } : null].filter(Boolean),
     });
   }
@@ -383,29 +366,29 @@
     return { app, ev, loading: !ev && app.entityStatus('event', id) === 'loading' };
   }
 
-  /** The Event as a screen of its own (a phone, or any narrow window). Back returns to the map. */
-  function EventPage({ id }) {
+  /** The Event as a screen of its own (a phone, or any narrow window). Back returns to the screen before it. */
+  function EventPage({ id, part, update }) {
     const { app, ev, loading } = useEvent(id);
     const Parts = window.ProfileParts;
     if (!ev) return loading ? h(Parts.Loading) : h(window.UI.Empty, { icon: 'CalendarX', title: L().notFoundEvent });
     return h('div', { className: 'flex-1 flex flex-col min-h-0', 'data-screen': 'event', 'data-lp-screen': '' },
       h(Parts.Scroll, null,
-        h(EventBody, { id, ev, onBack: () => app.go('home') })));
+        h(EventBody, { id, ev, part, update, onBack: app.goBack })));
   }
 
   /**
    * The Event as a block pop-up over the blurred map (a wide window). Escape, the X or a press on the veil close it; focus goes into
    * the pop-up and comes back to where it was.
    */
-  function EventPopup({ id }) {
+  function EventPopup({ id, part, update }) {
     const { app, ev, loading } = useEvent(id);
     const Parts = window.ProfileParts;
     const card = useRef(null);
-    const close = () => app.go('home');
+    const close = () => app.goBack();
     useEffect(() => {
       const from = document.activeElement;
       if (card.current) card.current.focus({ preventScroll: true });
-      const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); app.go('home'); } };
+      const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); app.goBack(); } };
       document.addEventListener('keydown', onKey);
       return () => {
         document.removeEventListener('keydown', onKey);
@@ -421,10 +404,10 @@
           ? h('div', { 'data-lp': 'popup-empty' },
             loading ? h(Parts.Loading) : h(window.UI.Empty, { icon: 'CalendarX', title: L().notFoundEvent }),
             h('button', { type: 'button', 'data-lp': 'close', 'aria-label': L().close, onClick: close }, h(window.Icon, { name: 'X', size: 18 })))
-          : h(EventBody, { id, ev, onClose: close })));
+          : h(EventBody, { id, ev, part, update, onClose: close })));
   }
 
-  /** The Place as a screen of its own, on every width. Back returns to the map. */
+  /** The Place as a screen of its own, on every width. Back returns to the screen before it. */
   function PlacePage({ id }) {
     const app = window.useApp();
     const Parts = window.ProfileParts;
@@ -432,8 +415,8 @@
     const pl = app.findPlace(id);
     if (!pl) return app.entityStatus('place', id) === 'loading' ? h(Parts.Loading) : h(window.UI.Empty, { icon: 'MapPinOff', title: L().notFoundPlace });
     return h('div', { className: 'flex-1 flex flex-col min-h-0', 'data-screen': 'place', 'data-lp-screen': '' },
-      h(Parts.Scroll, null, h(PlaceBody, { id, pl, onBack: () => app.go('home') })));
+      h(Parts.Scroll, null, h(PlaceBody, { id, pl, onBack: app.goBack })));
   }
 
-  window.ListingPages = { PlacePage, EventPage, EventPopup, eventsHere, placeOfEvent, ownersOnlyPlace, whenLine, isDemo, DEMO_OWNER_ID };
+  window.ListingPages = { PlacePage, EventPage, EventPopup, PlaceBody, EventBody, eventsHere, placeOfEvent, ownersOnlyPlace, whenLine, isDemo, DEMO_OWNER_ID };
 })();

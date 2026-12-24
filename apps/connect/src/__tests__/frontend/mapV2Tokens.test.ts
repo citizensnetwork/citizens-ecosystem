@@ -76,6 +76,38 @@ describe("Map v2 tokens", () => {
     }
   });
 
+  it("the nav's icons are the logo's gold in both looks; the screen you are on has a bordered pill round it", () => {
+    expect(css.match(/--nav-ico:/g)).toHaveLength(1); // one value: the dark look does not change it
+    expect(css).toContain("--nav-ico: var(--accent);");
+    expect(css).not.toContain("--nav-ico-on");
+    for (const token of ["--nav-pill:", "--nav-pill-line:"]) expect(css.match(new RegExp(token, "g")), token).toHaveLength(2); // light and dark
+    expect(css).toContain("--nav-pill: transparent;"); // no fill on cream: the border alone says where you are
+    const pill = css.slice(css.indexOf("[data-mv2='explore-nav'][aria-current='page']::before {")).split("}")[0];
+    expect(pill).toContain("width: min(var(--nav-pill-w), var(--nav-pill-most));");
+    expect(pill).toContain("border: 1px solid var(--nav-pill-line);");
+    expect(pill).toContain("border-radius: var(--radius-full);");
+    expect(pill).toContain("background: var(--nav-pill);");
+    expect(pill).toContain("pointer-events: none;");
+  });
+
+  it("a phone's nav stands at one height on every screen: the map's (founder, 2026-12-24)", () => {
+    expect(css.match(/--nav-lift:/g)).toHaveLength(1);
+    const phone = css.slice(css.indexOf("@media (max-width: 47.9375rem) {\n  [data-mv2='explore-host']"));
+    const lifted = "transform: translate(-50%, calc(var(--nav-lift) * -1));";
+    const rule = (sel: string) => phone.slice(phone.indexOf(`  ${sel} {`)).split("}")[0];
+    expect(rule("[data-mv2='explore-dock']")).toContain(lifted);                             // Me, Do, the portal, Explore's open panel
+    expect(rule("[data-mv2='explore-dock'][data-ride][data-rest]")).toContain(lifted);       // the map
+    const shell = readFileSync(join(process.cwd(), "src/frontend/assets/connect-shell.css"), "utf8");
+    expect(shell).toMatch(/--phone-dock-clear:calc\(var\(--xp-dock-h\) \+ var\(--nav-lift\)/);   // and the end of a page clears it there
+  });
+
+  it("the nav's band runs past the foot of the screen, so no line of the page shows under it (founder, 2026-12-24)", () => {
+    expect(css).toContain("--nav-over: var(--space-2);");
+    const past = "bottom: calc((var(--safe-bottom) + var(--space-1) + var(--nav-lift) + var(--nav-over)) * -1);";
+    for (const sel of ["[data-mv2='explore-dock']:not([data-ride])::before", "[data-mv2='explore-dock'][data-ride][data-rest]::before"])
+      expect(css.slice(css.indexOf(`  ${sel} {`)).split("}")[0], sel).toContain(past);   // every screen off the map, and the map
+  });
+
   it("component rules (everything after the token blocks) use no raw hex or px values", () => {
     // Components start after the reduced-motion block's closing brace (section 4).
     const marker = "/* ── 4. Components";

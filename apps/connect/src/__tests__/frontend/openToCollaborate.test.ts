@@ -37,10 +37,8 @@ describe("open to collaborate", () => {
   });
 
   it("puts a disabled-for-viewers switch on the edit form and sends a boolean", () => {
-    const dash = read("src/frontend/app/dashboard.jsx");
-    expect(dash).toContain("checked: f.openToCollaborate");
-    expect(dash).toContain("disabled: locked");
-    expect(dash).toContain("window.MapV2Strings.sheet.collaborate");
+    const portal = read("src/frontend/app/portal.jsx");
+    expect(portal).toContain("on: !!c.openToCollaborate, disabled: !canEdit");
     const store = read("src/frontend/app/store.jsx");
     expect(store).toContain("openToCollaborate: r.open_to_collaborate === true");
     expect(store).toContain(

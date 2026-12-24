@@ -1,5 +1,5 @@
 // ════════════════════════════════════════════════════════════════════
-//  Citizens Connect — what is counted on a listing (migration 225): it was opened, or one of its links was tapped.
+//  Citizens Connect — what is counted on a listing (migrations 225 and 226): it was opened, one of its links was tapped, or its Updates were opened.
 //  ------------------------------------------------------------------
 //  One listener for the whole app. A page or panel that shows a listing marks its box with data-listing="event:<id>" (or place,
 //  contributor); a tap on a link inside it is sorted by where the link goes: directions, a social platform, an e-mail address,
@@ -14,7 +14,7 @@
 // ════════════════════════════════════════════════════════════════════
 (function () {
   const ENTITIES = ['contributor', 'event', 'place'];
-  const KINDS = ['open', 'directions', 'website', 'email', 'social'];
+  const KINDS = ['open', 'directions', 'website', 'email', 'social', 'updates'];
   const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   const DIRECTIONS = /^https:\/\/(www\.)?google\.com\/maps\/dir\//i;
   const seen = new Set();          // listings already counted as opened in this visit
@@ -73,14 +73,15 @@
   }
   /**
    * A listing's page or panel came up. Once per listing in one visit, and a moment later: by then the app knows who is signed in, so
-   * a Contributor's look at their own listing is never counted.
+   * a Contributor's look at their own listing is never counted. `kind` 'updates': the event's Updates came up.
    */
   const SETTLE = 2000;
-  function opened(type, id) {
-    const key = type + ':' + id;
-    if (seen.has(key) || !parse(key)) return false;
+  function opened(type, id, kind) {
+    const what = kind || 'open';
+    const key = what + '|' + type + ':' + id;
+    if (seen.has(key) || !parse(type + ':' + id)) return false;
     seen.add(key);
-    setTimeout(() => count(type, id, 'open'), SETTLE);
+    setTimeout(() => count(type, id, what), SETTLE);
     return true;
   }
   function shared(type, id) {
@@ -95,7 +96,7 @@
 
   function onClick(e) {
     const link = e.target && e.target.closest ? e.target.closest('a[href]') : null;
-    const box = link && link.closest('[data-listing]');
+    const box = link && !link.closest('[data-preview]') && link.closest('[data-listing]');      // a listing shown to its owner while they change it
     const at = box && parse(box.getAttribute('data-listing'));
     const what = at && kindOf(link.href, window.location.href);
     if (what) count(at.type, at.id, what.kind, what.platform);

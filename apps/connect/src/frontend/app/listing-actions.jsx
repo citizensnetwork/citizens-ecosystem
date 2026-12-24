@@ -7,7 +7,8 @@
 //    ListingActions.useActions   every button this listing really has, in one shape, and where each one stands. A button with
 //                                nothing behind it (no website, no pin, no phone) is not in the list
 //    ListingActions.Tiles        the four buttons, with the dialogs they open: More, Contact, the QR code, Connect's own question
-//    ListingActions.Dialog       the centred dialog More and Contact share (docs/DESIGN_SYSTEM.md, "The centred reader")
+//    ListingActions.Dialog       the centred dialog More and Contact share (docs/DESIGN_SYSTEM.md, "The centred reader"); an update's
+//                                menu and its writing form use it too (event-updates.jsx)
 //
 //  The keys are the ones the database knows (display_options): a new button is a row there, an entry in `make` here, and a word
 //  in MapV2Strings. Links that leave Connect are https with rel="noopener noreferrer". Styles: assets/map-v2.css, 4t.
@@ -143,7 +144,8 @@
     }, own), inside);
   }
 
-  function Dialog({ title, listing, actions, onClose, returnFocus }) {
+  /** `actions`: the lines it lists; `children`: a form or a few words instead of them. */
+  function Dialog({ title, listing, actions, onClose, returnFocus, children }) {
     const card = useRef(null);
     const head = useRef(null);
     const back = useRef(returnFocus);
@@ -170,7 +172,7 @@
           h('div', { 'data-mv2': 'la-head' },
             h('h2', { id: 'la-title', tabIndex: -1, ref: head }, title),
             h('button', { type: 'button', 'data-mv2': 'icon-btn', 'aria-label': S().lp.close, onClick: onClose }, Glyph({ name: 'X', size: 20 }))),
-          h('ul', { 'data-mv2': 'la-list', role: 'list' },
+          children || h('ul', { 'data-mv2': 'la-list', role: 'list' },
             actions.map((a) => h('li', { key: a.key }, h(Press, { action: a, part: 'la-row', after: onClose })))))),
       document.body);
   }

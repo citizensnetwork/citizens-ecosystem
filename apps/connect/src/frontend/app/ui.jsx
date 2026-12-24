@@ -295,17 +295,7 @@
         children));
   }
 
-  // ── Media picker (stand-in for upload) ──
-  const STOCK = [
-    'https://images.unsplash.com/photo-1511795409834-ef04bbd61622?w=800&h=500&fit=crop',
-    'https://images.unsplash.com/photo-1438232992991-995b7058bbb3?w=800&h=500&fit=crop',
-    'https://images.unsplash.com/photo-1501699169021-3759ee435d66?w=800&h=500&fit=crop',
-    'https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?w=800&h=500&fit=crop',
-    'https://images.unsplash.com/photo-1460661419201-fd4cecdf8a8b?w=800&h=500&fit=crop',
-    'https://images.unsplash.com/photo-1504052434569-70ad5836ab65?w=800&h=500&fit=crop',
-    'https://images.unsplash.com/photo-1556761175-b413da4baf72?w=800&h=500&fit=crop',
-    'https://images.unsplash.com/photo-1543269865-cbf427effbad?w=800&h=500&fit=crop',
-  ];
+  // ── Media picker: a picture of their own, uploaded or by its address (founder, 2026-12-24: no stock pictures to pass off as theirs) ──
   //  `scope` routes the device upload to the right backend path / Storage bucket:
   //  'avatar' (persists profiles.avatar_url) · 'cover' (persists cover_photo_urls[0])
   //  · 'event-cover' · 'place-cover' · 'contributor-cover'.
@@ -358,12 +348,6 @@
         }, React.createElement(Icon, { name: 'Upload', size: 13 }), uploading ? 'Uploading…' : 'Upload from device'),
         err && React.createElement('p', { className: 'text-xs text-destructive font-semibold px-1 flex items-center gap-1' },
           React.createElement(Icon, { name: 'AlertCircle', size: 11 }), err),
-        React.createElement('p', { className: 'text-xs font-bold text-muted-foreground px-1' }, 'Or choose a stock image'),
-        React.createElement('div', { className: 'grid grid-cols-4 gap-1.5' },
-          STOCK.map((s) => React.createElement('button', {
-            key: s, type: 'button', onClick: () => { onChange(s); setOpen(false); },
-            className: cx('rounded-lg overflow-hidden aspect-square border-2 transition-all', value === s ? 'border-gold' : 'border-transparent hover:border-gold/40'),
-          }, React.createElement('img', { src: s, alt: '', className: 'w-full h-full object-cover' })))),
         React.createElement('div', { className: 'flex gap-2 items-center pt-1' },
           React.createElement('input', {
             placeholder: 'or paste an image URL…',
@@ -418,5 +402,5 @@
   // today this is '' everywhere; it starts showing the moment one does.
   const followerBucket = (n) => (window.MapV2 && window.MapV2.countBucket ? window.MapV2.countBucket(n) : '');
 
-  window.UI = { followerBucket, cx, safeUrl, SocialLinks, Avatar, logoFit, SmartImage, Button, Field, Input, Textarea, Toggle, Segmented, CategoryBadge, CategoryGrid, Overlay, CloseButton, catInk, tint, TONE, MediaPicker, Toasts, Empty, Stepper, inputCls, STOCK, initials };
+  window.UI = { followerBucket, cx, safeUrl, SocialLinks, Avatar, logoFit, SmartImage, Button, Field, Input, Textarea, Toggle, Segmented, CategoryBadge, CategoryGrid, Overlay, CloseButton, catInk, tint, TONE, MediaPicker, Toasts, Empty, Stepper, inputCls, initials };
 })();

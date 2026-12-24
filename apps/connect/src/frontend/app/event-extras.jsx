@@ -10,6 +10,7 @@
   const PURPOSE_MAX = 280;
   const BRING_MAX = 12;
   const BRING_ITEM_MAX = 80;
+  const GUESTS_MAX = 100000;
   // control and bidi-override characters: refused by the database too
   const BAD = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u202A-\u202E\u2066-\u2069]/g;
 
@@ -31,6 +32,12 @@
     return out;
   }
 
+  /** How many people an event has room for, as '' (no limit) or a whole number from 1. The database counts and refuses (migration 227). */
+  function guestLimit(v) {
+    const n = Math.floor(Number(v));
+    return Number.isFinite(n) && n >= 1 && n <= GUESTS_MAX ? String(n) : '';
+  }
+
   const sameList = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 
   /**
@@ -46,6 +53,8 @@
     if (place !== String(prev.placeId || '')) row.place_id = place || null;
     const bring = cleanBring(form && form.bring);
     if (!sameList(bring, cleanBring(prev.bringItems))) row.bring_items = bring;
+    const most = guestLimit(form && form.maxGuests);
+    if (form && form.maxGuests !== undefined && most !== guestLimit(prev.maxGuests)) row.max_attendees = most ? Number(most) : null;
     return row;
   }
 
@@ -58,5 +67,5 @@
     };
   }
 
-  window.EventExtras = { PURPOSE_MAX, BRING_MAX, BRING_ITEM_MAX, cleanPurpose, cleanBring, rowFor, fromRow };
+  window.EventExtras = { PURPOSE_MAX, BRING_MAX, BRING_ITEM_MAX, GUESTS_MAX, guestLimit, cleanPurpose, cleanBring, rowFor, fromRow };
 })();

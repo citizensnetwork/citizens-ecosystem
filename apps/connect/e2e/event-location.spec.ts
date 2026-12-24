@@ -52,11 +52,12 @@ test.describe("event location truth", () => {
       cc.openCreate("event");
     });
 
-    await page.getByPlaceholder("e.g. Sunday Glory Service").fill("Evening of worship");
-    // The map's own filter list has a button of the same name: take the one in the form's category grid.
-    await page.locator("[data-overlay] button[aria-pressed]", { hasText: "Worship & Prayer" }).click();
-    const next = page.getByRole("button", { name: "Continue" });
-    await next.click();
+    await page.getByRole("button", { name: /^Start from scratch/ }).click();
+    const form = page.getByRole("dialog", { name: "The essentials" });
+    await form.getByLabel("What is it called?").fill("Evening of worship");
+    await form.getByLabel("Day").fill("2027-02-05");
+    await form.getByLabel("Starts").fill("18:00");
+    await form.locator("[data-kind='worship-prayer']").click();
     await page.getByPlaceholder("Where is it held?").fill("Woodlands Mall");
     await page.getByPlaceholder("Street, suburb, city").fill("Olympus, Pretoria");
 
@@ -65,15 +66,16 @@ test.describe("event location truth", () => {
     await expect(box).toContainText("Is this the right spot?");
     await expect(box).toContainText(/The pin is 5\d\d km from Pretoria, which the address names\./);
     expect(asked.some((u) => new URL(u).searchParams.get("limit") === "5")).toBe(true);
-    // The wizard cannot leave the "When & where" step, and so cannot reach Publish, while the pin is in doubt.
-    await expect(next).toBeDisabled();
+    // It goes no further, and so cannot reach the map, while the pin is in doubt.
+    const next = form.getByRole("button", { name: "See your event" });
+    await next.click();
+    await expect(form.getByRole("alert")).toHaveText("Check the pin on the map first.");
 
     await box.getByRole("button", { name: "This is the right spot" }).click();
     await expect(box).toHaveCount(0);
-    await expect(next).toBeEnabled();
     await next.click();
-    await next.click();
-    await expect(page.getByRole("button", { name: "Publish" })).toBeEnabled();
+    await page.getByRole("button", { name: "Put it on the map" }).click();
+    await expect(page.getByRole("button", { name: "Put it on the map now" })).toBeEnabled();
   });
 
   test("editing an event whose saved pin is far starts with the question, and new words that find nothing drop the guess", async ({ page }) => {
@@ -86,10 +88,12 @@ test.describe("event location truth", () => {
       cc.openCreate("event", { id: "e2e-far-event", title: "Evening of worship", category: "worship-prayer", location: loc, lat, lng });
     }, [FAR.lng, FAR.lat, ADDRESS] as const);
 
-    await page.getByRole("button", { name: "Continue" }).click();
+    await page.locator("[data-studio='event'] [data-part='where']").click();
     const box = page.locator("[data-cc='pin-confirm']");
     await expect(box).toBeVisible();
     await expect(box).toContainText(/The pin is 5\d\d km from Pretoria, which the address names\./);
+
+    await expect(page.getByRole("button", { name: "Done" })).toBeDisabled();
 
     // The owner corrects the words; the geocoder finds nothing for them, so the doubtful old pin is not kept.
     await page.getByPlaceholder("Where is it held?").fill("Community hall, Olympus, Pretoria");

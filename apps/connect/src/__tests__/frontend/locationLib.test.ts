@@ -237,6 +237,6 @@ describe("wiring", () => {
     const src = read("src/frontend/app/map-v2-sheet.jsx");
     expect(src).toContain("CCLocation.directionsFor(");
     expect(src).not.toContain("openstreetmap.org/?mlat");
-    expect(read("src/frontend/app/create.jsx")).toContain("confirmMode: true");
+    expect(read("src/frontend/app/studio.jsx")).toContain("confirmMode: true");
   });
 });

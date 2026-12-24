@@ -57,8 +57,10 @@
 
   function S() { return window.MapV2Strings.sheet.lp.about; }
 
-  function View({ contributorId, placeId, Wrap }) {
+  /** empty: what to draw once they are read and there are none (the portal says so; the public page draws nothing). */
+  function View({ contributorId, placeId, Wrap, empty }) {
     const [row, setRow] = useState(null);
+    const [read, setRead] = useState(false);
     useEffect(() => {
       let live = true;
       const sb = window.CC_SUPABASE;
@@ -68,13 +70,14 @@
           const { data, error } = await readRow(sb, contributorId, placeId || null);
           if (live && !error && data) setRow(data);
         } catch (e) { /* the sections are optional */ }
+        if (live) setRead(true);
       })();
       return () => { live = false; };
     }, [contributorId, placeId]);
 
     const v = fromRow(row);
     const shown = KINDS.filter((k) => v[k]);
-    if (!shown.length) return null;
+    if (!shown.length) return (read && empty) || null;
     const T = S();
     const Box = Wrap || (({ children }) => h('section', { 'data-about': 'box' }, children));
     return h(Box, { id: 'about', title: T.title },
@@ -83,12 +86,14 @@
         h('p', { 'data-about': 'text' }, v[k])))));
   }
 
-  function Card({ contributorId, places, canEdit }) {
+  function Card({ contributorId, places, canEdit, only }) {      // only: the one place these are about
     const app = window.useApp ? window.useApp() : {};
     const sb = window.CC_SUPABASE;
-    const [scope, setScope] = useState('');
+    const [scope, setScope] = useState(only || '');
     const [row, setRow] = useState(null);
-    const [values, setValues] = useState(fromRow(null));
+    // what is typed and not saved yet, page by page: it stays when the card closes (store.jsx)
+    const [typed, setTyped] = window.useKept('about:' + contributorId, {});
+    const values = Object.assign(fromRow(row), typed[scope]);
     const [state, setState] = useState('loading');
     const [busy, setBusy] = useState(false);
     const live = (places || []).filter((p) => p && p.status !== 'cancelled' && isUuid(p.id));
@@ -100,7 +105,6 @@
         const { data, error } = await readRow(sb, contributorId, scope || null);
         if (error) throw error;
         setRow(data || null);
-        setValues(fromRow(data));
         setState('ready');
       } catch (e) {
         setState(missingTable(e) ? 'soon' : 'error');
@@ -122,7 +126,7 @@
         }
         if (res.error) throw res.error;
         setRow(res.data);
-        setValues(fromRow(res.data));
+        setTyped((was) => Object.assign({}, was, { [scope]: Object.fromEntries(Object.entries(was[scope] || {}).filter(([k, words]) => words !== values[k])) }));   // what was typed meanwhile stays
         if (app.toast) app.toast('Your About sections are saved.', 'gold');
         if (window.MapV2Sheet && window.MapV2Sheet.forgetDetail && app.activeContributor && app.activeContributor.slug) window.MapV2Sheet.forgetDetail(app.activeContributor.slug);
       } catch (err) {
@@ -149,10 +153,10 @@
     if (state === 'error') return shell(h('p', { className: 'text-xs text-muted-foreground' }, 'Your About sections could not be loaded.'));
 
     return shell(h('form', { className: 'space-y-4', onSubmit: save },
-      live.length ? h('label', { className: 'block space-y-1.5' },
+      live.length && !only ? h('label', { className: 'block space-y-1.5' },
         h('span', { className: 'text-xs font-bold text-foreground' }, 'Which page'),
         h('select', {
-          'aria-label': 'Which page are these sections for?', value: scope, onChange: (e) => setScope(e.target.value),
+          'aria-label': 'Which page are these sections for?', value: scope, disabled: busy, onChange: (e) => setScope(e.target.value),   // a save lands on the page it was made for
           className: 'w-full px-3.5 py-2.5 bg-card border border-border rounded-xl text-sm text-foreground',
         }, [h('option', { key: 'me', value: '' }, 'My Contributor page')].concat(live.map((p) => h('option', { key: p.id, value: p.id }, p.name || 'Place'))))) : null,
       state === 'loading' ? h('p', { className: 'text-xs text-muted-foreground' }, 'Loading…') : KINDS.map((k) => h('label', { key: k, className: 'block space-y-1.5' },
@@ -161,7 +165,7 @@
         h(Textarea, {
           rows: 3, maxLength: MAX, value: values[k], disabled: !canEdit,
           'aria-label': T.kinds[k], placeholder: T.hints[k],
-          onChange: (e) => { const val = e.target.value; setValues((s) => Object.assign({}, s, { [k]: val })); },
+          onChange: (e) => { const val = e.target.value; setTyped((was) => Object.assign({}, was, { [scope]: Object.assign({}, was[scope], { [k]: val }) })); },
         }))),
       canEdit && state === 'ready' ? h(Button, { variant: 'primary', type: 'submit', icon: 'Save', disabled: busy || !dirty, className: 'w-full' }, busy ? 'Saving…' : 'Save sections') : null));
   }

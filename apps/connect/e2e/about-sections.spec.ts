@@ -89,6 +89,8 @@ test.describe("The owner's editor", () => {
     await signInToFakeProject(page, { user: OWNER, profile: { role: "contributor", contributor_status: "approved" } });
     const writes = await install(page, []);
     await page.goto("/dashboard/about");
+    // the card shows the sections as visitors read them; its one button opens the editor
+    await page.getByRole("dialog").getByRole("button", { name: "Edit", exact: true }).click({ timeout: 20_000 });
     const card = page.locator("[data-card='about-sections']");
     await expect(card).toBeVisible({ timeout: 20_000 });
     const scope = card.getByLabel("Which page are these sections for?");
@@ -105,6 +107,8 @@ test.describe("The owner's editor", () => {
     expect(writes[0]).toMatchObject({ method: "POST", body: { contributor_id: OWNER.id, place_id: null, history: "We began in 1990", schedules: "Sundays 9:00" } });
     expect(Object.keys(writes[0].body as Row).sort()).toEqual(["contributor_id", "history", "place_id", "schedules"]);
 
+    // the save has come back: the box holds the words as they were saved, and only then are they cleared
+    await expect(card.getByRole("textbox", { name: "History" })).toHaveValue("We began in 1990");
     await card.getByRole("textbox", { name: "History" }).fill("");
     await save.click();
     await expect.poll(() => writes.length).toBe(2);

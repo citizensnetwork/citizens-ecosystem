@@ -1,3 +1,6 @@
 packages:
   - "apps/*"
   - "packages/*"
+  # docs is a workspace folder so that Vercel can see that no app depends on it.
+  # Outside the workspace, one edited doc counts as a change to every app.
+  - "docs"

@@ -173,12 +173,16 @@ test.describe("Every public screen has its own URL and survives a reload", () =>
 
     await page.goto("/lets");
     await screen.getByRole("button", { name: "Let's Pray" }).click();
-    await expect(page.getByRole("heading", { name: "Create Event" })).toBeVisible();
-    await expect(page.locator("[data-mv2='lets-pick']").getByRole("button", { name: "Let's Pray" })).toHaveAttribute("aria-pressed", "true");
-    await page.getByPlaceholder("e.g. Sunday Glory Service").fill("Station prayer");
-    // The default create layout is the wizard (tweaks.jsx). Continue through it, then publish.
-    for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Continue" }).click();
-    await page.getByRole("button", { name: "Publish", exact: true }).click();
+    const form = page.getByRole("dialog", { name: "The essentials" });
+    await expect(form.getByLabel("What is it called?")).toHaveValue("Let's Pray");
+    await form.getByLabel("What is it called?").fill("Station prayer");
+    await form.getByLabel("Day").fill("2099-02-05");
+    await form.getByLabel("Starts").fill("18:00");
+    await form.getByPlaceholder("Where is it held?").fill("Hatfield station");
+    await form.getByRole("button", { name: "See your event" }).click();
+    await page.getByRole("button", { name: "Put it on the map" }).click();
+    await page.getByRole("button", { name: "Put it on the map now" }).click();
+    await page.getByRole("button", { name: "Done" }).click();
     await expect(page.locator("[data-mv2='lets-card']")).toContainText("Station prayer");
     expect(path(page)).toBe("/lets");
   });
@@ -599,7 +603,7 @@ test.describe("Back is built from taps only (Chrome's history-manipulation inter
     await page.goto("/");
     await expect(page.locator('[data-cc-pin="event"]')).toHaveCount(1, { timeout: 15_000 });
     const card = page.locator("[data-mv2='sheet'][data-listing^='event:']");
-    const sheet = page.getByRole("heading", { name: "Create Event" });
+    const sheet = page.getByRole("heading", { name: "A new event" });
 
     await openListing(page, EVENT_ID);
     await expect(card).toBeVisible();
@@ -640,7 +644,7 @@ test.describe("Back is built from taps only (Chrome's history-manipulation inter
 });
 
 test.describe("Dashboard and Admin tabs live in the URL", () => {
-  test("/dashboard/<tab> keeps its tab across a reload, and switching tabs updates the address without piling up history", async ({ page }) => {
+  test("/dashboard/<tab> keeps its tab across a reload, and switching sections updates the address and is a step for Back", async ({ page }) => {
     await openDemo(page, "contributor");
     await page.goto("/dashboard/events");
     await expect(page.getByRole("dialog", { name: "All events" })).toBeVisible({ timeout: 15_000 });
@@ -660,11 +664,14 @@ test.describe("Dashboard and Admin tabs live in the URL", () => {
     await page.getByRole("tab", { name: "Today" }).click();
     await expect.poll(() => path(page)).toBe("/dashboard");
 
-    // tabs are views of one screen: Back leaves the Dashboard, it does not replay every tab
+    // Back returns to the section that was open, then to the one before it (founder, 2026-12-24)
     await go(page, "explore");
     await page.goBack();
     await expect.poll(() => screen(page)).toBe("dashboard");
     expect(path(page)).toBe("/dashboard");
+    await page.goBack();
+    await expect(page.getByRole("tab", { name: "Social" })).toHaveAttribute("aria-selected", "true");
+    expect(path(page)).toBe("/dashboard/social");
   });
 
   test("/admin/<tab> keeps its tab", async ({ page }) => {

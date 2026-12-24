@@ -22,14 +22,16 @@
   function Form({ initial, listings, onSave, onCancel, editing }) {
     const { Field, Input, Textarea, Button, Toggle } = window.UI;
     const Icon = window.Icon;
-    const [f, setF] = useState({
+    // what is written and not published yet stays when the form closes (store.jsx); Cancel and Publish let it go
+    const about = initial && initial.id ? initial.id : 'new';
+    const [f, setF, forgetForm] = window.useKept('post:' + about, () => ({
       title: (initial && initial.title) || '',
       body: (initial && initial.body) || '',
       date: (initial && initial.date) || new Date().toISOString().slice(0, 10),
       asMoment: false,
       aboutKey: '', // '' | 'place:<id>' | 'event:<id>'
-    });
-    const [photos, setPhotos] = useState([]); // { id, file, alt, preview }
+    }));
+    const [photos, setPhotos, forgetPhotos] = window.useKept('post-photos:' + about, []); // { id, file, alt, preview }
     const [saving, setSaving] = useState(false);
     const [err, setErr] = useState('');
     const fileRef = useRef(null);
@@ -70,6 +72,8 @@
       return copy;
     });
 
+    const forget = () => { forgetForm(); forgetPhotos(); };
+
     const save = () => {
       if (!canSave) return;
       const missingAlt = photos.some((p) => !String(p.alt || '').trim());
@@ -92,6 +96,7 @@
         aboutEventId,
       }, (ok) => {
         setSaving(false);
+        if (ok) forget();
         if (!ok) setErr('Could not publish. Please try again.');
       });
     };
@@ -152,7 +157,7 @@
       err && h('p', { role: 'alert', className: 'text-xs text-destructive font-semibold flex items-center gap-1' },
         Icon ? h(Icon, { name: 'AlertCircle', size: 12 }) : null, err),
       h('div', { className: 'flex gap-2' },
-        h(Button, { variant: 'outline', className: 'flex-1', onClick: onCancel, disabled: saving }, 'Cancel'),
+        h(Button, { variant: 'outline', className: 'flex-1', onClick: () => { forget(); onCancel(); }, disabled: saving }, 'Cancel'),
         h(Button, { variant: 'gold', className: 'flex-1', disabled: !canSave, icon: 'Check', onClick: save, 'data-posts-publish': '' },
           saving ? 'Publishing…' : (editing ? 'Save' : 'Publish'))));
   }

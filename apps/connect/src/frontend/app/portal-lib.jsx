@@ -19,7 +19,7 @@
     events: { section: 'page', pull: 'events' },
     news: { section: 'social' },
     suggestions: { section: 'today', pull: 'suggestions' },
-    profile: { section: 'page', pull: 'profile' },
+    profile: { section: 'page' },
     messages: { section: 'people', pull: 'inbox' },
     tools: { section: 'numbers' },
     calendar: { section: 'today' },
@@ -29,6 +29,7 @@
     preferences: { section: 'page', pull: 'look' },
     automatic: { section: 'today', pull: 'automatic' },
     settings: { section: 'today', pull: 'gear' },
+    'catch-us-here': { section: 'today', pull: 'popup' },
   };
   function resolve(tab) {
     const to = Object.prototype.hasOwnProperty.call(DESTINATIONS, tab) ? DESTINATIONS[tab] : null;
@@ -84,7 +85,7 @@
       const own = (choices || []).find(same);
       const usual = all.filter((o) => o.is_default).map((o) => o.key);
       return {
-        surface: g.surface, part: g.part, most: g.most || null, chosen: !!own, options: all.map((o) => o.key),
+        surface: g.surface, part: g.part, most: g.most || null, chosen: !!own, titles: (own && own.titles) || {}, options: all.map((o) => o.key),
         show: own ? own.keys : (g.most ? usual.slice(0, g.most) : usual),
       };
     });
@@ -92,7 +93,7 @@
   /** The same list in the shape of `display`. */
   function displayOf(list) {
     const out = {};
-    list.forEach((g) => { (out[g.surface] = out[g.surface] || {})[g.part] = { show: g.show, most: g.most, chosen: g.chosen }; });
+    list.forEach((g) => { (out[g.surface] = out[g.surface] || {})[g.part] = { show: g.show, most: g.most, chosen: g.chosen, titles: g.titles }; });
     return out;
   }
 
@@ -172,14 +173,14 @@
   // ── the numbers ───────────────────────────────────────────────────
   const PERIODS = [7, 30, 90];
   const SPLITS = ['all', 'event', 'place', 'contributor', 'social'];
-  // Counted by the daily job (contributor_analytics, migrations 110 and 116), and by taps (listing_taps, migration 225).
+  // Counted by the daily job (contributor_analytics, migrations 110 and 116), and by taps (listing_taps, migrations 225 and 226).
   const DAILY = {
     event: ['rsvps', 'cancellations', 'joins', 'convinces', 'comments', 'shares', 'broadcasts', 'reports'],
     place: ['follows', 'shares', 'broadcasts', 'reports'],
     contributor: ['follows', 'shares', 'reports'],
   };
   const TAPS = {
-    event: ['open', 'directions', 'website'],
+    event: ['open', 'updates', 'directions', 'website'],
     place: ['open', 'directions', 'website'],
     contributor: ['open', 'website', 'email'],
   };

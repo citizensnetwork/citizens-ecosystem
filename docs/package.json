@@ -1,0 +1,6 @@
+{
+  "name": "@citizens/docs",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Repo documentation. No app may depend on it: that is how Vercel skips apps for a docs edit."
+}

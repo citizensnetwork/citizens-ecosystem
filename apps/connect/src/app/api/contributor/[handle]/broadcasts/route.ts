@@ -1,45 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getRouteAuth } from "@/lib/supabase/route";
-import { createAdminClient } from "@/lib/supabase/admin";
 import { checkDashboardAccess } from "@/lib/dashboard/access";
 import { canAdministerListing } from "@/lib/dashboard/permissions";
 import { recordContributorMutation } from "@/lib/dashboard/activity";
 import { checkRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 import { isValidUUID } from "@/lib/validation";
-import { isSourceMuted } from "@/lib/notifications/sourceMutes";
+import { UPDATE_MAX } from "@/lib/eventUpdates";
+import { tellPeople } from "@/lib/notifications/broadcastFanOut";
 
-const BROADCAST_MAX = 500;
-
-async function filterMutedRecipients(
-  admin: ReturnType<typeof createAdminClient>,
-  recipientIds: string[],
-  entityType: "event" | "place",
-  entityId: string,
-  contributorId: string,
-) {
-  if (recipientIds.length === 0) return [];
-
-  const { data: profiles, error } = await admin
-    .from("profiles")
-    .select("id, muted_source_ids")
-    .in("id", recipientIds);
-
-  if (error || !profiles) {
-    if (error) console.error("[API broadcasts POST] muted source lookup failed", error);
-    return recipientIds;
-  }
-
-  const muted = new Set(
-    profiles
-      .filter((profile: { muted_source_ids?: unknown }) =>
-        isSourceMuted(profile.muted_source_ids, entityType, entityId, contributorId),
-      )
-      .map((profile: { id: string }) => profile.id),
-  );
-
-  return recipientIds.filter((id) => !muted.has(id));
-}
 
 /**
  * GET /api/contributor/[handle]/broadcasts?entity_type=event|place&entity_id=uuid
@@ -113,7 +82,7 @@ export async function POST(
   const entityType = raw.entity_type as string;
   const entityId = raw.entity_id as string;
   const text = typeof raw.body === "string"
-    ? raw.body.replace(/[\x00-\x1F\x7F]/g, " ").trim().slice(0, BROADCAST_MAX)
+    ? raw.body.replace(/[\x00-\x1F\x7F]/g, " ").replace(/[\u202A-\u202E\u2066-\u2069]/g, "").trim().slice(0, UPDATE_MAX)
     : "";
 
   if (!["event", "place"].includes(entityType)) {
@@ -174,102 +143,14 @@ export async function POST(
     metadata: { broadcast_id: data.id },
   });
 
-  // Insert in-app notifications for recipients synchronously. Notifications
-  // are service-role inserted because their RLS INSERT policy is admin-only.
-  const admin = createAdminClient();
-  const notifyPromise = entityType === "event"
-    ? supabase
-        .from("rsvps")
-        .select("user_id")
-        .eq("event_id", entityId)
-        .in("status", ["attending", "considering"])
-    : Promise.all([
-        // S13: `follows` and `place_follows` can be read only by the person who owns a row (and the
-        // server's admin key), so the follower lookups run as `admin`. The caller was already proven to
-        // own this Contributor and entity above; a Contributor still never learns WHO follows them
-        // outside this fan-out, which writes notifications and returns no list.
-        admin
-          .from("place_follows")
-          .select("user_id")
-          .eq("place_id", entityId),
-        admin
-          .from("follows")
-          .select("follower_id")
-          .eq("followee_id", contributorId),
-      ]).then(([placeFollowers, contributorFollowers]) => ({
-        data: [
-          ...(placeFollowers.data ?? []),
-          ...(contributorFollowers.data ?? []),
-        ],
-        error: placeFollowers.error ?? contributorFollowers.error,
-      }));
-
-  const { data: recipients, error: recipientError } = await notifyPromise;
-  if (recipientError) {
-    console.error("[API broadcasts POST] recipient lookup failed", recipientError);
-  }
-  if (recipients && recipients.length > 0) {
-    const entityPath = entityType === "event" ? `/events/${entityId}` : `/places/${entityId}`;
-    const recipientIds = [
-      ...new Set(
-        recipients
-          .map((r: Record<string, string>) => ("user_id" in r ? r.user_id : r.follower_id))
-          .filter((id) => id && id !== contributorId),
-      ),
-    ];
-    const unmutedRecipientIds = await filterMutedRecipients(
-      admin,
-      recipientIds,
-      entityType as "event" | "place",
-      entityId,
-      contributorId,
-    );
-    const notifications = unmutedRecipientIds
-      .map((userId) => ({
-        user_id: userId,
-        type: "broadcast_sent" as const,
-        title: "Message from the organiser",
-        body: text.length > 100 ? text.slice(0, 97) + "..." : text,
-        image_url: null,
-        data: {
-          broadcast_id: data.id,
-          entity_type: entityType,
-          entity_id: entityId,
-          url: entityPath,
-        },
-      }));
-
-    // Batch insert in chunks to avoid Supabase payload limits
-    for (let i = 0; i < notifications.length; i += 100) {
-      const { error: notificationError } = await admin
-        .from("notifications")
-        .insert(notifications.slice(i, i + 100));
-      if (notificationError) {
-        console.error("[API broadcasts POST] notification insert failed", notificationError);
-      }
-    }
-  }
-
-  // Fire-and-forget: edge function handles FCM push delivery (skipInApp=true)
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  if (supabaseUrl) {
-    fetch(`${supabaseUrl}/functions/v1/notify-broadcast`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        record: {
-          id: data.id,
-          entity_type: entityType,
-          entity_id: entityId,
-          contributor_id: contributorId,
-          body: text,
-          deleted_at: null,
-        },
-      }),
-    }).catch((err) =>
-      console.error("[broadcasts POST] notify-broadcast fire-and-forget failed:", err)
-    );
-  }
+  await tellPeople({
+    id: data.id,
+    body: text,
+    entityType: entityType as "event" | "place",
+    entityId,
+    contributorId,
+    actorId: user.id,
+  });
 
   return NextResponse.json(data, { status: 201 });
 }

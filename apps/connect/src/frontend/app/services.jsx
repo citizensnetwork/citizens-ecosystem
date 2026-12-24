@@ -197,9 +197,9 @@
 
   // ── Me: what I offer ──────────────────────────────────────────────
 
-  function ServiceForm({ initial, areas, busy, onSave, onCancel }) {
+  function ServiceForm({ id, initial, areas, busy, onSave, onCancel }) {
     const Lib = L();
-    const [f, setF] = useState(() => Object.assign(blank(), initial || {}));
+    const [f, setF, forget] = window.useKept('service:' + (id || 'new'), () => Object.assign(blank(), initial || {}));   // not lost when the card closes
     const up = (k, v) => setF((s) => Object.assign({}, s, { [k]: v }, k === 'categoryId' ? { nicheId: '' } : null));
     const category = Lib.category(f.categoryId);
     const sel = 'w-full px-3.5 py-2.5 bg-card border border-border rounded-xl text-sm text-foreground';
@@ -217,7 +217,7 @@
     });
     return h('form', {
       className: 'space-y-3', 'data-svc': 'form',
-      onSubmit: (e) => { e.preventDefault(); if (Lib.formReady(f) && !busy) onSave(f); },
+      onSubmit: (e) => { e.preventDefault(); if (Lib.formReady(f) && !busy) onSave(f, forget); },
     },
       label(STR.category, h('select', { className: sel, value: f.categoryId, onChange: (e) => up('categoryId', e.target.value), 'aria-label': STR.category },
         [h('option', { key: '', value: '' }, STR.pick)].concat(Lib.CATEGORIES.map((c) => h('option', { key: c.id, value: c.id }, c.name))))),
@@ -236,7 +236,7 @@
         [h('option', { key: '', value: '' }, STR.areaNone)].concat(areaGroups))) : null,
       h('div', { className: 'flex gap-2' },
         h(window.UI.Button, { type: 'submit', disabled: busy || !Lib.formReady(f), className: 'flex-1' }, busy ? STR.saving : STR.save),
-        h(window.UI.Button, { type: 'button', variant: 'outline', onClick: onCancel }, STR.cancel)));
+        h(window.UI.Button, { type: 'button', variant: 'outline', onClick: () => { forget(); onCancel(); } }, STR.cancel)));
   }
 
   function MyServices({ app }) {
@@ -245,8 +245,8 @@
     const uid = app && app.realUser ? app.realUser.id : '';
     const [list, setList] = useState([]);
     const [state, setState] = useState('loading');
-    const [open, setOpen] = useState(false);       // the switch, before anything is saved
-    const [editing, setEditing] = useState(null);  // null | 'new' | a service
+    const [open, setOpen] = window.useKept('services:open', false);       // the switch, before anything is saved
+    const [editing, setEditing] = window.useKept('services:editing', null);  // null | 'new' | a service
     const [busy, setBusy] = useState(false);
     const [areas, setAreas] = useState([]);
 
@@ -284,12 +284,13 @@
       } catch (e) { toast(app, STR.failed, 'error'); }
       setBusy(false);
     };
-    const saveOne = async (form) => {
+    const saveOne = async (form, saved) => {
       if (state === 'preview') { toast(app, STR.previewSave); return; }
       setBusy(true);
       try {
         await Lib.save(sb, uid, form, editing && editing !== 'new' ? editing : null);
         toast(app, STR.saved);
+        saved();
         setEditing(null);
         await load();
       } catch (e) { toast(app, STR.failed, 'error'); }
@@ -320,7 +321,7 @@
         const n = Lib.niche(s.nicheId);
         if (editing && editing !== 'new' && editing.id === s.id) {
           return h('li', { key: s.id }, h(ServiceForm, {
-            initial: { categoryId: (Lib.categoryOfNiche(s.nicheId) || {}).id || '', nicheId: s.nicheId, headline: s.headline, details: s.details, areaId: s.areaId },
+            id: s.id, initial: { categoryId: (Lib.categoryOfNiche(s.nicheId) || {}).id || '', nicheId: s.nicheId, headline: s.headline, details: s.details, areaId: s.areaId },
             areas, busy, onSave: saveOne, onCancel: () => setEditing(null),
           }));
         }

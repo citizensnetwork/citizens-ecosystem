@@ -7,6 +7,15 @@ import { checkRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 import { isValidUUID } from "@/lib/validation";
 
 const VALID_DRAFT_TYPES = ["event", "place"] as const;
+/** The form of one listing is a few kilobytes; anything far beyond that is not one. */
+const MAX_FORM_BYTES = 60_000;
+
+/** The form a draft holds: a plain object of a sensible size. undefined: there is none, or it is not one. */
+function formFrom(value: unknown): Record<string, unknown> | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  if (Buffer.byteLength(JSON.stringify(value), "utf8") > MAX_FORM_BYTES) return undefined;
+  return value as Record<string, unknown>;
+}
 
 /** GET /api/contributor/[handle]/drafts */
 export async function GET(
@@ -26,7 +35,8 @@ export async function GET(
 
   let query = supabase
     .from("contributor_drafts")
-    .select("id, draft_type, title, body, created_at, updated_at")
+    // the column is `data`; the app has always called it the draft's `body`
+    .select("id, draft_type, title, body:data, created_at, updated_at")
     .eq("contributor_id", contributorId)
     .order("updated_at", { ascending: false })
     .limit(50);
@@ -85,10 +95,9 @@ export async function POST(
     return NextResponse.json({ error: "Title required" }, { status: 400 });
   }
 
-  // body field stores JSON of the form data snapshot
-  let draftBody: Record<string, unknown> | null = null;
-  if (raw.body && typeof raw.body === "object" && !Array.isArray(raw.body)) {
-    draftBody = raw.body as Record<string, unknown>;
+  const form = formFrom(raw.body);
+  if (!form) {
+    return NextResponse.json({ error: "Invalid draft" }, { status: 400 });
   }
 
   const { data, error } = await supabase
@@ -97,7 +106,7 @@ export async function POST(
       contributor_id: contributorId,
       draft_type: draftType,
       title,
-      body: draftBody,
+      data: form,
     })
     .select("id")
     .single();
@@ -158,8 +167,10 @@ export async function PATCH(
   if (typeof raw.title === "string") {
     patch.title = raw.title.replace(/[\x00-\x1F\x7F]/g, " ").trim().slice(0, 200);
   }
-  if (raw.body !== undefined && typeof raw.body === "object" && !Array.isArray(raw.body)) {
-    patch.body = raw.body;
+  if (raw.body !== undefined) {
+    const form = formFrom(raw.body);
+    if (!form) return NextResponse.json({ error: "Invalid draft" }, { status: 400 });
+    patch.data = form;
   }
 
   const { error } = await supabase

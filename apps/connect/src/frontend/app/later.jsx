@@ -6,7 +6,7 @@
 //  (`laterFiles` in scripts/build-frontend.js) and names it on the app's own script tag as data-later.
 //
 //    window.CCLater.load()            fetches it once; a failed fetch may be asked for again
-//    window.CCLater.Page({ name })    window[name] as a page, with a waiting line until it is here
+//    window.CCLater.Page({ name, props })    window[name] with those props, and a waiting line until it is here
 //
 //  Without the attribute (the page run from source) every file is already on the page, so there is nothing to fetch.
 // ════════════════════════════════════════════════════════════════════
@@ -29,7 +29,8 @@
     return asked;
   }
 
-  function Page({ name }) {
+  /** over: it opens on top of what is there, so its waiting line does too. */
+  function Page({ name, props, over }) {
     const [state, setState] = useState(window[name] ? 'here' : 'waiting');
     useEffect(() => {
       if (state !== 'waiting') return undefined;
@@ -37,9 +38,9 @@
       load().then(() => on && setState(window[name] ? 'here' : 'failed'), () => on && setState('failed'));
       return () => { on = false; };
     }, [state, name]);
-    if (state === 'here') return h(window[name]);
+    if (state === 'here') return h(window[name], props);
     const T = window.MapV2Strings.later;
-    return h('div', { 'data-mv2': 'later', 'data-state': state, role: 'status' },
+    return h('div', { 'data-mv2': 'later', 'data-state': state, 'data-over': over ? '' : undefined, role: 'status' },
       h('p', null, state === 'failed' ? T.failed : T.waiting),
       state === 'failed' ? h('button', { type: 'button', 'data-mv2': 'cp-action', onClick: () => setState('waiting') }, T.retry) : null);
   }

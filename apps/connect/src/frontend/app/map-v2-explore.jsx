@@ -1058,6 +1058,7 @@
         const sc = scrollRef.current;
         // Fresh gesture only: must already be at top when the finger goes down (founder, 2026-11-23).
         if (sc && sc.scrollTop >= 6) return;
+        if (innerScroll(e.target)) return;   // a mouse in an event's posts selects text and presses buttons
         startPanelPull(e, { onlyDown: true });
         return;
       }
@@ -1693,7 +1694,8 @@
           return h('button', {
             key: item.id, type: 'button', 'data-mv2': 'explore-nav', 'data-nav': item.id,
             'data-emphasis': item.emphasis ? '' : undefined,
-            'aria-current': item.id === 'map' ? 'page' : undefined,
+            // the highlight says where you are: with the panel up on a phone, that is Explore
+            'aria-current': item.id === (phone && open ? 'explore' : 'map') ? 'page' : undefined,
             'aria-expanded': item.door ? (door ? 'true' : 'false') : undefined,
             onClick: () => {
               setMe('');
@@ -1774,12 +1776,15 @@
     return h('div', { ref: own, 'data-mv2': 'pinpeek-details', role: 'region', 'aria-label': label }, children);
   }
 
+  /** The frame with an event's Updates, when the finger or the wheel is in it (event-updates.jsx). */
+  const innerScroll = (el) => (el && el.closest ? el.closest("[data-updates='scroll']") : null);
+
   const SWIPE_SETTLE_MS = 140;   // a swipe has ended once the row has been still this long (snap and momentum included)
   const PULL_PX = 36;            // a vertical pull this long on the panel raises it or steps back
   /**
    * props: items (markers, in order), index, raised, origin + distWords (the cards' distance), sources (indexSources()),
    *        hidden, focusCard (a counter: move focus to the chosen card, for a pin chosen from the keyboard), onIndex(i),
-   *        onRaise(), onBack(), onClose(), details(m) (the node under the cards when raised), returnFocus(id) (it closed
+   *        onRaise(), onBack(), onClose(), details(m, openFull) (the node under the cards when raised; openFull() opens the panel to its full height), returnFocus(id) (it closed
    *        with focus inside: `id` is the card that was chosen last).
    */
   function PinCarousel(props) {
@@ -2058,6 +2063,8 @@
         const api = touchApi.current;
         const sc = body.current;
         if (api.raised && sc && sc.scrollTop > 0) return;
+        const inner = innerScroll(e.target);
+        if (inner && inner.scrollTop > 0) return;   // the posts of an event scroll by themselves
         const p0 = e.touches[0];
         const H = el.offsetHeight;
         t = {
@@ -2126,6 +2133,8 @@
         const dy = e.deltaY;
         if (!dy || Math.abs(e.deltaX) > Math.abs(dy)) return;
         const sc = body.current;
+        const inner = innerScroll(e.target);
+        if (inner && (dy < 0 ? inner.scrollTop > 0 : api.opened)) return;
         if (api.raised) {
           if (dy < 0 && sc && sc.scrollTop <= 0) {
             e.preventDefault();
@@ -2251,7 +2260,7 @@
         })(),
         raised && current && props.details ? h(PeekDetails, {
           label: P.details ? P.details(current.title || '') : '', onLeave: () => { fromDetails.current = true; },
-        }, props.details(current)) : null));
+        }, props.details(current, () => setOpened(true))) : null));
   }
 
   // An id inside an attribute selector: listing ids are uuids or slugs, but never trust that.

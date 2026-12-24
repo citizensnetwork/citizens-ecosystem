@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { EVENTS, OWNER, PLACE, SLUG, openPortalWorld } from "./support/portal-world";
+import { EVENTS, OWNER, PLACE, openPortalWorld } from "./support/portal-world";
 
 // ════════════════════════════════════════════════════════════════════
 //  The Contributor portal (founder, 2026-12-23): five sections under the
@@ -18,7 +18,7 @@ async function open(page: Page, address = "/dashboard") {
   await expect(hero(page)).toBeVisible({ timeout: 20_000 });
 }
 
-test("five sections, each with its own picture and address, and Back leaves the portal", async ({ page }) => {
+test("five sections, each with its own picture and address, and Back walks them one by one before it leaves the portal", async ({ page }) => {
   await openPortalWorld(page);
   await page.goto("/");
   await expect(page.locator('[data-screen="discover"]')).toBeVisible({ timeout: 20_000 });
@@ -33,16 +33,92 @@ test("five sections, each with its own picture and address, and Back leaves the 
   await page.getByRole("tab", { name: "Numbers" }).press("Home");
   await expect(page.getByRole("tab", { name: "Today" })).toBeFocused();
   await expect.poll(() => path(page)).toBe("/dashboard");
+  for (const id of ["numbers", "people", "social", "page"]) {
+    await page.goBack();
+    await expect(page.locator(`[data-portal][data-atmosphere="${id}"]`)).toBeVisible();
+    expect(path(page)).toBe(`/dashboard/${id}`);
+  }
   await page.goBack();
+  await expect.poll(() => path(page)).toBe("/dashboard");
+  await page.locator("[data-portal]").getByRole("button", { name: "Back", exact: true }).click();
   await expect(page.locator('[data-screen="discover"]')).toBeVisible();
 });
 
-test("See full profile opens the page others see", async ({ page }) => {
-  await openPortalWorld(page);
+test("the page others see is where it is changed: press a part, change it, and put it live", async ({ page }) => {
+  const world = await openPortalWorld(page);
+  const saves: Record<string, unknown>[] = [];
+  await page.route("**/api/contributor/profile", (route) => { saves.push(route.request().postDataJSON() as Record<string, unknown>); return route.fulfill({ json: { ok: true } }); });
   await open(page);
-  await page.getByRole("button", { name: "See full profile" }).click();
-  await expect.poll(() => path(page)).toBe(`/c/${SLUG}`);
-  await expect(page.locator("[data-mv2='cp']").getByRole("heading", { name: OWNER.fullName })).toBeVisible();
+  await page.getByRole("button", { name: "See and change your page" }).first().click();
+  const studio = page.locator("[data-studio='contributor']");
+  const stage = studio.locator("[data-mv2='studio-stage']");
+  await expect(stage.getByRole("heading", { name: OWNER.fullName })).toBeVisible();
+  expect(path(page)).toBe("/dashboard");
+  await stage.locator("[data-mv2='cp-bio']").first().click();
+  const part = dialog(page, "In your words");
+  await part.getByRole("textbox").fill("Coffee from a blue trailer.");
+  await part.getByRole("button", { name: "Done" }).click();
+  await expect(stage).toContainText("Coffee from a blue trailer.");
+  expect(saves).toHaveLength(0);
+  await studio.getByRole("button", { name: "Put 1 change live" }).click();
+  await expect.poll(() => saves.length).toBe(1);
+  expect(saves[0]).toMatchObject({ bio: "Coffee from a blue trailer." });
+  await expect(studio.getByText("Everything you see here is live.")).toBeVisible();
+  // looking at the preview is not a visit: nothing was counted
+  expect(world.calls.filter((c) => c.startsWith("listing-taps"))).toEqual([]);
+  await studio.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("cost, booking, good to know and room for so many: changed on the page, saved beside the event, and shown to visitors", async ({ page }, info) => {
+  const world = await openPortalWorld(page, { details: {} });
+  await open(page, "/dashboard/events");
+  await dialog(page).locator(`[data-manage-card="${EVENTS.soon}"]`).click();
+  await page.locator(`[data-manage-event="${EVENTS.soon}"]`).getByRole("button", { name: "Edit", exact: true }).click();
+  const studio = page.locator("[data-studio='event']");
+  await studio.locator("[data-part='cost']").click();
+  const cost = dialog(page, "Cost and booking");
+  await cost.getByRole("button", { name: "Costs money" }).click();
+  await cost.getByRole("textbox", { name: "How much, in a few words" }).fill("R50 at the door");
+  await cost.getByRole("textbox", { name: "Page to book on" }).fill("tickets.example/carols");
+  await info.attach("studio-cost", { body: await page.screenshot(), contentType: "image/png" });
+  await cost.getByRole("button", { name: "Done" }).click();
+  await studio.locator("[data-part='know']").click();
+  await dialog(page, "Good to know").getByRole("switch", { name: "Parking" }).click();
+  await info.attach("studio-know", { body: await page.screenshot(), contentType: "image/png" });
+  await dialog(page, "Good to know").getByRole("button", { name: "Done" }).click();
+  await expect(studio.locator("[data-fact='cost']")).toContainText("R50 at the door");
+  await studio.getByRole("button", { name: "Put 2 changes live" }).click();
+  await expect.poll(() => world.details?.[EVENTS.soon]).toMatchObject({ event_id: EVENTS.soon, cost: "paid", cost_words: "R50 at the door", booking_url: "https://tickets.example/carols", know: ["parking"] });
+  await page.goto(`/e/${EVENTS.soon}`);
+  const says = page.locator("[data-listing]");
+  await expect(says.locator("[data-fact='cost'] a")).toHaveAttribute("href", "https://tickets.example/carols");
+  await expect(says.locator("[data-section='know']")).toContainText("Parking");
+  await info.attach("event-page-cost", { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
+});
+
+test("an update: first on Social, and in the event's own menu", async ({ page }) => {
+  const world = await openPortalWorld(page);
+  await open(page, "/dashboard/social");
+  const box = page.locator(`[data-updates-for="${EVENTS.soon}"]`);
+  await expect(box).toBeVisible();
+  await box.getByLabel("Your update").fill("The kettle is on.");
+  await box.getByRole("button", { name: "Post update" }).click();
+  await expect(box.locator("[data-updates='post']")).toContainText("The kettle is on.");
+  expect(world.updates).toHaveLength(1);
+  await test.info().attach("portal-update", { body: await page.screenshot(), contentType: "image/png" });
+});
+
+test("your story: a card shows the section itself, and its one button edits it", async ({ page }) => {
+  await openPortalWorld(page);
+  await open(page, "/dashboard/page");
+  await page.locator("[data-story-row='words']").click();
+  const card = dialog(page, "In your words");
+  await expect(card).toContainText("Small-batch coffee from a trailer.");
+  await expect(card.getByText("The lines under your name, wherever people find you.")).toBeInViewport();
+  await expect(card.locator("[data-story]").getByRole("button")).toHaveText(["Edit"]);
+  await card.getByRole("button", { name: "Edit" }).click();
+  await expect(dialog(page, "In your words").getByRole("textbox")).toHaveValue("Small-batch coffee from a trailer.");
 });
 
 test("a past event keeps its numbers, can be edited, and takes an update that everyone can read", async ({ page }) => {
@@ -50,21 +126,33 @@ test("a past event keeps its numbers, can be edited, and takes an update that ev
   await open(page, "/dashboard/events");
   await dialog(page).locator(`[data-manage-card="${EVENTS.past}"]`).click();
   const sheet = page.locator(`[data-manage-event="${EVENTS.past}"]`);
-  await expect(sheet.locator("[data-metric='open'] b")).toHaveText("31");
-  await expect(sheet.locator("[data-metric='rsvps'] b")).toHaveText("12");
+  await sheet.getByRole("button", { name: /^Numbers for this event/ }).click();
+  await expect(page.locator("[data-counts] [data-metric='open'] b")).toHaveText("31");
+  await expect(page.locator("[data-counts] [data-metric='rsvps'] b")).toHaveText("12");
+  await page.keyboard.press("Escape");
 
-  await sheet.getByRole("textbox", { name: "Post an update" }).fill("Thank you for coming.");
-  await sheet.getByRole("button", { name: "Post the update" }).click();
-  await expect(sheet.locator("[data-event-updates]")).toContainText("Thank you for coming.");
+  await sheet.getByRole("button", { name: /^Thank the people who came/ }).click();
+  const box = page.locator(`[data-updates-for="${EVENTS.past}"]`);
+  await box.getByLabel("Your update").fill("Thank you for coming.");
+  await box.getByRole("button", { name: "Post update" }).click();
+  await expect(box.locator("[data-updates='post']")).toContainText("Thank you for coming.");
+  await page.keyboard.press("Escape");
 
-  // the form opens over it, and closing the form comes back to this event
-  await sheet.getByRole("button", { name: "Edit this past event" }).click();
+  // the editor opens over it, and closing it comes back to this event
+  await sheet.getByRole("button", { name: "Edit", exact: true }).click();
+  const studio = page.locator("[data-studio='event']");
+  await studio.locator("[data-part='name']").click();
   const title = page.locator('input[value="Latte art evening"]');
   await expect(title).toBeVisible();
   await title.focus();
   await expect(title).toBeFocused();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(studio).toHaveCount(0);
+  await expect(sheet).toBeVisible();
   await page.goto(`/e/${EVENTS.past}`);
-  await expect(page.locator("[data-section='updates'], [data-event-updates]").first()).toContainText("Thank you for coming.");
+  await page.getByRole("tab", { name: "Socials" }).click();
+  await expect(page.locator("[data-section='updates']")).toContainText("Thank you for coming.");
   expect(world.updates).toHaveLength(1);
 });
 
@@ -84,13 +172,14 @@ test("the calendar walks back to a past event and offers to add one on a day to 
   for (let i = 0; i < 3 && !(await day(soon).count()); i++) await cal.getByRole("button", { name: "Next month" }).click();
   await day(soon).click();
   await cal.getByRole("button", { name: "Add an event on this day" }).click();
-  await expect.poll(() => page.evaluate(() => document.body.innerText.toLowerCase().includes("event"))).toBe(true);
+  await page.getByRole("button", { name: /^Start from scratch/ }).click();
+  await expect(dialog(page, "The essentials").getByLabel("Day")).toHaveValue(soon);
 });
 
 test("Preferences: events start with only their gallery, places with everything; a choice is saved and the pull-up follows it", async ({ page }) => {
   const world = await openPortalWorld(page);
   await open(page, "/dashboard/preferences");
-  const box = dialog(page, "Preferences");
+  const box = dialog(page, "Buttons and rows");
   const show = box.locator("[data-group$='.section']");
   const on = async () => show.getByRole("switch").evaluateAll((l) => l.filter((x) => x.getAttribute("aria-checked") === "true").map((x) => x.textContent));
   await expect(show.getByRole("switch")).toHaveCount(4);
@@ -118,7 +207,7 @@ test("before the database change is live nothing breaks: preferences and the swi
   await page.goto("/dashboard/numbers");
   await expect(page.locator("[data-metric='open']")).toContainText("Not counted yet", { timeout: 20_000 });
   await page.goto("/dashboard/preferences");
-  await expect(dialog(page, "Preferences")).toContainText("once the database change is live", { timeout: 20_000 });
+  await expect(dialog(page, "Buttons and rows")).toContainText("once the database change is live", { timeout: 20_000 });
 });
 
 test("Catch us here: running, it rings the portal and the page, stands on the map, and leaves when switched off", async ({ page }) => {
@@ -154,7 +243,7 @@ test("the pull-up is a real dialog: focus stays in, Escape and Back close it, an
   await open(page, "/dashboard/page");
   const row = page.locator(`[data-section='places'] [data-manage-card="${PLACE}"]`);
   await row.click();
-  await expect(dialog(page, "Manage this place")).toBeVisible();
+  await expect(dialog(page, "The roastery")).toBeVisible();
   expect(await page.evaluate(() => (document.getElementById("root") as HTMLElement & { inert: boolean }).inert)).toBe(true);
   for (let i = 0; i < 12; i++) await page.keyboard.press("Tab");
   expect(await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]'))).toBe(true);
@@ -165,6 +254,55 @@ test("the pull-up is a real dialog: focus stays in, Escape and Back close it, an
   await page.goBack();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(path(page)).toBe("/dashboard/page");
+});
+
+test("Back goes one step at a time through the portal, and what was typed is still there (founder, 2026-12-24)", async ({ page }) => {
+  await openPortalWorld(page);
+  await page.goto("/");
+  await expect(page.locator('[data-screen="discover"]')).toBeVisible({ timeout: 20_000 });
+  await page.evaluate(() => (window as unknown as { __cc: { go: (p: string) => void } }).__cc.go("dashboard"));
+  await expect(hero(page)).toBeVisible();
+  await page.getByRole("tab", { name: "Page" }).click();
+  // a menu, the editor over it, a part of the listing over that
+  await page.locator(`[data-section='places'] [data-manage-card="${PLACE}"]`).click();
+  await dialog(page).getByRole("button", { name: "Edit", exact: true }).click();
+  const studio = page.locator("[data-studio='place']");
+  await studio.locator("[data-part='name']").click();
+  await dialog(page).getByRole("textbox", { name: "What is it called?" }).fill("The old roastery");
+  await page.goBack();
+  await expect(studio.locator("[data-mv2='studio-stage']")).toContainText("The old roastery");
+  // the question comes, goes, and comes again: the editor never slips away underneath it
+  for (let i = 0; i < 2; i++) {
+    await page.goBack();
+    await expect(page.getByRole("heading", { name: "Your changes are not live yet" })).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole("heading", { name: "Your changes are not live yet" })).toHaveCount(0);
+    await expect(studio).toBeVisible();
+  }
+  await page.goBack();
+  await dialog(page).getByRole("button", { name: "Leave them out" }).click();
+  await expect(studio).toHaveCount(0);
+  await expect(dialog(page, "The roastery")).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(path(page)).toBe("/dashboard/page");
+  // a page opened from the portal leads back to it
+  await page.evaluate((id) => (window as unknown as { __cc: { go: (p: string, q: object) => void } }).__cc.go("event", { id }), EVENTS.soon);
+  await page.locator('[data-screen="event"]').getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page.locator("[data-portal][data-atmosphere='page']")).toBeVisible();
+  // words that were not posted wait for their form
+  await page.getByRole("tab", { name: "Social" }).click();
+  await page.getByRole("textbox", { name: "Your update" }).fill("Bring a chair.");
+  await page.goBack();
+  await expect(page.locator("[data-portal][data-atmosphere='page']")).toBeVisible();
+  await page.getByRole("tab", { name: "Social" }).click();
+  await expect(page.getByRole("textbox", { name: "Your update" })).toHaveValue("Bring a chair.");
+  for (const id of ["page", "today"]) {
+    await page.goBack();
+    await expect(page.locator(`[data-portal][data-atmosphere="${id}"]`)).toBeVisible();
+  }
+  await page.goBack();
+  await expect(page.locator('[data-screen="discover"]')).toBeVisible();
 });
 
 test("a dropped connection on the way to the portal offers to try again", async ({ page }) => {

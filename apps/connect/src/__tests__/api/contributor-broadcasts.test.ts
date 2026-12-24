@@ -108,7 +108,8 @@ describe("POST /api/contributor/[handle]/broadcasts notification fan-out", () =>
       data: [{ user_id: USER_ID }, { user_id: CONTRIBUTOR_ID }],
       error: null,
     });
-    setupBase({ events: eventChain, broadcast_messages: broadcastChain, rsvps: rsvpChain });
+    setupBase({ events: eventChain, broadcast_messages: broadcastChain });
+    adminTables.rsvps = rsvpChain;
 
     const res = await POST(
       req({ entity_type: "event", entity_id: EVENT_ID, body: "Update" }),

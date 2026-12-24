@@ -62,6 +62,7 @@ beforeAll(() => {
     Button: function Button({ children, icon, variant, ...rest }: Record<string, unknown> & { children?: React.ReactNode }) { void icon; void variant; return React.createElement('button', rest, children); },
     Textarea: function Textarea(props: Record<string, unknown>) { return React.createElement('textarea', props); },
   };
+  new Function('window', 'React', readFileSync(join(process.cwd(), 'src/frontend/app/kept-lib.jsx'), 'utf8'))(window, React);
   new Function('window', 'React', readFileSync(join(process.cwd(), 'src/frontend/app/about-sections.jsx'), 'utf8'))(window, React);
   X = (window as unknown as { AboutSections: Api }).AboutSections;
 });
@@ -177,6 +178,32 @@ describe('the owner editor', () => {
     const up = calls.find((c) => c.op === 'update')!;
     expect(up.payload).toEqual({ history: null });
     expect(up.filters).toEqual({ id: 'r1' });
+  });
+
+  it('words typed while a save is on its way stay, ready for the next save', async () => {
+    reply.select = { data: null, error: null };
+    reply.write = { data: { id: 'r9', history: 'Our story', beliefs: null, involved: null, vision: null, schedules: null }, error: null };
+    render(React.createElement(X.Card, { contributorId: C, places: [], canEdit: true }));
+    const history = await screen.findByRole('textbox', { name: 'History' }) as HTMLTextAreaElement;
+    fireEvent.change(history, { target: { value: ' Our story ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save sections' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Vision' }), { target: { value: 'A united city' } });
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('Your About sections are saved.', 'gold'));
+    expect(history.value).toBe('Our story');
+    expect((screen.getByRole('textbox', { name: 'Vision' }) as HTMLTextAreaElement).value).toBe('A united city');
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Save sections' }) as HTMLButtonElement).disabled).toBe(false));
+  });
+
+  it('the page cannot be switched while a save is on its way, so the answer lands on the page it was made for', async () => {
+    reply.select = { data: null, error: null };
+    reply.write = { data: { id: 'r9', history: 'Our story', beliefs: null, involved: null, vision: null, schedules: null }, error: null };
+    render(React.createElement(X.Card, { contributorId: C, places: [{ id: P, name: 'Hall', status: 'published' }], canEdit: true }));
+    fireEvent.change(await screen.findByRole('textbox', { name: 'History' }), { target: { value: 'Our story' } });
+    const page = screen.getByLabelText('Which page are these sections for?') as HTMLSelectElement;
+    expect(page.disabled).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Save sections' }));
+    expect(page.disabled).toBe(true);
+    await waitFor(() => expect(page.disabled).toBe(false));
   });
 
   it('a viewer reads but cannot save, and a missing table says it is not available yet', async () => {
