@@ -7,6 +7,7 @@
   const h = React.createElement;
   const { useState, useEffect, useRef } = React;
 
+  const W = () => window.MapV2Strings.portal.door;
   function initials(name) {
     const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
     return ((parts[0] || 'C')[0] + (parts[1] ? parts[1][0] : '')).toUpperCase();
@@ -78,25 +79,20 @@
     return { open, busy, input };
   }
 
-  function RoleSwitch({ sides, side, onSide }) {
-    if (sides.length < 2) return null;
-    const listing = (sides.find((s) => s[0] === 'contributor') || ['', 'your listing'])[1];
-    const note = side === 'admin' ? 'Looking after Connect · Admin'
-      : side === 'contributor' ? 'Editing ' + listing + ' · what people see on Connect'
-      : 'Your personal Me · friends, messages and settings';
+  /** Whose corner this is: Me, the listing somebody looks after (a press opens its portal), and an admin's side. */
+  function RoleSwitch({ listing, isAdmin, side, onSide, onListing }) {
+    if (!listing && !isAdmin) return null;
     const chrome = window.ConnectChrome;
+    const own = (id, mark, label) => h('button', {
+      key: id, type: 'button', 'aria-pressed': side === id ? 'true' : 'false', className: 'me-role-' + id + (side === id ? ' on' : ''), onClick: () => onSide(id),
+    }, mark, label);
     return h('div', { className: 'me-role' },
-      h('div', { className: 'me-role-seg cn-glass', role: 'tablist', 'aria-label': 'What you are looking after' },
-        sides.map((s) => h('button', {
-          key: s[0], type: 'button', role: 'tab', 'aria-selected': side === s[0],
-          className: 'me-role-' + s[0] + (side === s[0] ? ' on' : ''),
-          onClick: () => onSide(s[0]),
-        },
-        s[0] === 'me' && chrome ? h('span', { className: 'inline-icon' }, h(chrome.Icon, { kind: 'Me' })) : null,
-        s[0] === 'contributor' ? h('span', { className: 'me-role-mark', style: { '--rc': '#7040b5' } }, initials(s[1])) : null,
-        s[0] === 'admin' ? h(Glyph, { name: 'shield' }) : null,
-        s[0] === 'me' ? 'Me' : s[0] === 'admin' ? 'Admin' : s[1]))),
-      h('p', { className: 'me-role-note' }, note));
+      h('div', { className: 'me-role-seg cn-glass', role: 'group', 'aria-label': 'What you are looking after' },
+        own('me', chrome ? h('span', { className: 'inline-icon' }, h(chrome.Icon, { kind: 'Me' })) : null, 'Me'),
+        listing ? h('button', { type: 'button', className: 'me-role-contributor', 'data-door': 'switch', 'aria-label': W().open(listing.name), onClick: onListing },
+          h('span', { className: 'me-role-mark', style: { '--rc': '#7040b5' } }, initials(listing.name)), listing.name) : null,
+        isAdmin ? own('admin', h(Glyph, { name: 'shield' }), 'Admin') : null),
+      h('p', { className: 'me-role-note' }, side === 'admin' ? 'Looking after Connect · Admin' : 'Your personal Me · friends, messages and settings'));
   }
 
   function agendaGroups(events) {
@@ -201,7 +197,7 @@
       months);
   }
 
-  function Personal({ app, listing, shown, onSpace, onEdit, onStatus, onExplore, onContrib, vibe, setVibe, statusLabel }) {
+  function Personal({ app, listing, shown, onSpace, onEdit, onStatus, onExplore, onListing, vibe, setVibe, statusLabel }) {
     // A phone shows Me or the calendar, switched under the name; a wide screen shows both side by side (CSS).
     const [view, setView] = useState('me');
     const fallbackName = (window.WORLD && window.WORLD.term) ? window.WORLD.term('user', 'One') : 'Someone';
@@ -287,14 +283,15 @@
                 h('b', null, c[0], c[0] === 'Messages' && unread ? h('span', { className: 'count-dot' }, String(unread)) : null),
                 h('small', null, c[1])))),
           listing
-            ? h('button', { type: 'button', className: 'me-contrib cn-glass', onClick: onContrib },
+            ? h('button', { type: 'button', className: 'me-contrib cn-glass', 'data-door': 'row', onClick: onListing },
               h('span', { className: 'me-role-mark', style: { '--rc': '#7040b5' } }, initials(listing.name)),
-              h('span', null, h('b', null, listing.name + ' · your listing'), h('small', null, 'Edit what people see, from the switch above')),
-              h('span', null, '→'))
+              h('span', null, h('b', null, listing.name), h('small', null, W().portal)),
+              h('span', { 'aria-hidden': 'true' }, '→'))
             : h('div', null,
               h('button', { type: 'button', className: 'me-contrib cn-glass', onClick: () => app.go('apply') },
                 h('span', null, h('b', null, 'Become a Contributor'), h('small', null, 'Put your church, ministry or business on the map'))),
-              h('button', { type: 'button', className: 'me-contrib-link cn-text', onClick: () => app.go('dashboard') }, 'Already approved? Open your listing home →')),
+              // the portal asks a guest to sign in and then opens (store.jsx, go); somebody signed in without a listing has none to open
+              app.authed ? null : h('button', { type: 'button', className: 'me-contrib-link cn-text', onClick: onListing }, W().already)),
           // Offer services (migration 222): anyone lists what they offer and stays a citizen; a guest sees it and signs in to use it
           window.CCServices ? h(window.CCServices.MyServices, { app }) : null,
           app.isAdmin ? h('button', { type: 'button', className: 'me-contrib-link cn-text', onClick: () => app.go('admin') }, 'Admin Panel') : null,
@@ -833,39 +830,6 @@
       seg === 'Friends' ? h(Friends, { app, onBack }) : seg === 'Settings' ? h(Settings, { app, onBack }) : h(Messages, { app, onBack }));
   }
 
-  function ContributorSide({ app, listing }) {
-    const [edit, setEdit] = useState(true);
-    const [about, setAbout] = useState((listing && (listing.bio || listing.about)) || '');
-    const [name, setName] = useState(listing ? listing.name : '');
-    const events = app.ownEvents || [];
-    const gallery = (listing && listing.gallery) || [];
-    return h('div', { className: 'me-c', style: listing && listing.category ? { '--category': (window.ConnectChrome && window.ConnectChrome.groupHex && window.ConnectChrome.groupHex(listing.category)) || '#7040b5' } : null },
-      h('div', { className: 'mc-bar' },
-        h('small', null, edit ? 'Editing what people see on Connect' : 'Exactly as Citizens see it'),
-        h('div', { className: 'mc-toggle cn-glass' },
-          h('button', { type: 'button', className: edit ? 'on' : '', onClick: () => setEdit(true) }, 'Edit'),
-          h('button', { type: 'button', className: edit ? '' : 'on', onClick: () => setEdit(false) }, 'Preview'))),
-      listing && listing.verified ? h('span', { className: 'cs-status' }, 'Verified contributor') : null,
-      h('div', { className: 'mc-columns' },
-        h('div', { className: 'mc-left' },
-          h('section', { className: 'mc-sec cn-glass' },
-            h('label', { className: 'ev-f' }, 'Listing name', edit ? h('input', { value: name, onChange: (e) => setName(e.target.value) }) : h('p', null, name || 'Your listing')),
-            h('label', { className: 'ev-f' }, 'About', edit ? h('textarea', { value: about, onChange: (e) => setAbout(e.target.value) }) : h('p', null, about))),
-          h('section', { className: 'mc-sec cn-glass' },
-            h('div', { className: 'mc-sec-head' }, h('h2', null, 'Gallery', h('small', null, 'Change logo'))),
-            gallery.length ? h('div', { className: 'mc-gallery sm' }, gallery.map((src, n) => h('span', { key: n, className: 'mc-thumb' }, h('img', { src, alt: '' }))))
-              : h('p', { className: 'mc-empty' }, 'Let’s add a few photos, so people can picture being there.')),
-          h('section', { className: 'mc-sec cn-glass' },
-            h('h2', null, 'Your events'),
-            events.length ? h('div', { className: 'mc-evlist' }, events.slice(0, 6).map((e) => h('div', { key: e.id, className: 'mc-ev' }, h('i'), h('span', null, h('b', null, e.title), h('small', null, [e.date, e.time].filter(Boolean).join(' · ')))))) : h('p', { className: 'mc-empty' }, '＋ New event'),
-            edit ? h('p', { className: 'mc-empty' }, 'Drafts stay private until you schedule them.') : null))),
-      h('div', { className: 'mc-dash cn-glass' },
-        h('div', null,
-          h('b', null, 'Calendar · places · team · submissions · insights · inbox · collaborations'),
-          h('small', null, 'Open the listing home for the full tools.')),
-        h('button', { type: 'button', className: 'cn-primary', onClick: () => app.go('dashboard') }, 'Open full dashboard →')));
-  }
-
   function AdminSide({ app }) {
     const [edit, setEdit] = useState(false);
     const waiting = (app.applications || []).filter((a) => a.status === 'pending').length;
@@ -911,11 +875,10 @@
 
   function Page({ space }) {
     const app = window.useApp();
-    const listing = (app.myContributor && app.myContributor.id && app.myContributor.name) ? app.myContributor
-      : (app.contributors || []).find((c) => c.id && app.user && (c.id === app.user.id || c.slug === app.user.slug)) || null;
-    const sides = [['me', 'Me']];
-    if (listing) sides.push(['contributor', listing.name]);
-    if (app.isAdmin) sides.push(['admin', 'Admin']);
+    // the listing they look after: their own, or one whose team they are on. Its row is read a moment after they are
+    const kept = app.activeContributor;
+    const listing = app.isContributor || app.listingRole ? { name: (kept && kept.id === app.activeContributorId && kept.name) || W().mine } : null;
+    const openPortal = () => app.go('dashboard');
     const [side, setSide] = useState('me');
     const [panel, setPanel] = useState(space || '');
     const [edit, setEdit] = useState(false);
@@ -949,13 +912,12 @@
         h(Space, { start: panel, app, onBack: () => setPanel('') }));
     }
     return h('div', { className: 'connect-scroll', 'data-screen': 'profile' },
-      h('div', { className: 'cn-page me-page' + (side === 'admin' ? ' me-a' : side === 'contributor' ? ' me-c' : '') },
-        h(RoleSwitch, { sides, side, onSide: setSide }),
+      h('div', { className: 'cn-page me-page' + (side === 'admin' ? ' me-a' : '') },
+        h(RoleSwitch, { listing, isAdmin: app.isAdmin, side, onSide: setSide, onListing: openPortal }),
         side === 'admin' ? h(AdminSide, { app })
-          : side === 'contributor' ? h(ContributorSide, { app, listing })
           : h(Personal, {
             app, listing, shown, onSpace: setPanel, onEdit: () => setEdit(true), onStatus: () => setStatusOpen(true),
-            onExplore: () => app.go('explore'), onContrib: () => setSide('contributor'), vibe, setVibe, statusLabel,
+            onExplore: () => app.go('explore'), onListing: openPortal, vibe, setVibe, statusLabel,
           }),
         edit ? h(Editor, {
           app, shown, onClose: () => setEdit(false),

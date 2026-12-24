@@ -338,7 +338,7 @@
   }
 
   function CurrentPage() {
-    const { nav, isPendingApplicant, listingRole } = window.useApp();
+    const { nav, isPendingApplicant, isContributor, listingRole } = window.useApp();
     const wide = window.ConnectChrome && window.ConnectChrome.useWide ? window.ConnectChrome.useWide() : false;
     const p = nav.page;
     switch (p) {
@@ -348,7 +348,9 @@
       case 'community': return React.createElement(window.CommunityPage);
       case 'messages': return React.createElement(window.MessagesPage);
       case 'notifications': return React.createElement(window.NotificationsPage);
-      case 'dashboard': return isPendingApplicant && listingRole !== 'editor' && listingRole !== 'viewer'
+      // Without a listing of their own there is no portal to draw: whoever arrives by its address is sent on (store.jsx, settleRoute).
+      case 'dashboard': if (window.CC_AUTH && !isContributor && !listingRole && !isPendingApplicant) return React.createElement(window.LoadingSplash);
+        return isPendingApplicant && listingRole !== 'editor' && listingRole !== 'viewer'
         ? React.createElement(window.PendingApplicationPage) : React.createElement(window.CCLater.Page, { key: 'dashboard', name: 'DashboardPage' });
       case 'admin': return React.createElement(window.CCLater.Page, { key: 'admin', name: 'AdminPage' });
       case 'settings': return placed(wide, React.createElement(window.ConnectMe.Page, { space: 'Settings' }));

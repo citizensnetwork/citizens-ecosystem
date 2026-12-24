@@ -904,6 +904,8 @@
     // mode (no CC_AUTH at all, incl. the Playwright fallback) is untouched —
     // window.CC_AUTH is null there, so this guard never fires.
     const AUTH_REQUIRED_PAGES = new Set(['apply', 'onboarding']);
+    // a guest's own press opened the sign-in screen over the page they were on: Back takes them there again
+    const askedFrom = useRef(false);
 
     // ── Navigation = the browser's own history ───────────────────────────
     //  Every screen has a real URL (routes.jsx), so the browser's stack does the
@@ -1043,6 +1045,17 @@
         showSignIn();
         return;
       }
+      // The portal belongs to a Contributor. A guest signs in first and then lands on it, as with a link to it (settleRoute, below).
+      if (window.CC_AUTH && !realUser && ROUTES.accessFor({ page, params }) === 'contributor') {
+        pressed.current = true;
+        commitNav({ page, params }, false, true);
+        gatePending.current = true;
+        askedFrom.current = true;
+        showSignIn();
+        return;
+      }
+      // Whether they have a listing to open is asked once this press has settled: approval or an admin's assist may come with it.
+      if (ROUTES.accessFor({ page, params }) === 'contributor') gatePending.current = true;
       pressed.current = true;
       commitNav({ page, params }, !!(opts && opts.replace), !(opts && opts.keepScroll));
     }, [realUser, commitNav]);
@@ -1090,8 +1103,14 @@
       // A link to a signed-in-only screen (/messages, /dashboard...) shows the sign-in
       // landing; choosing "browse as guest" there must land on the map, not that screen.
       if (window.CC_AUTH && ROUTES.accessFor(navRef.current) !== 'public') commitNav(HOME_NAV, true, true);
+      askedFrom.current = false;
       setGuestMode(true);
     }, [commitNav]);
+    const stayGuest = useCallback(() => {
+      try { sessionStorage.setItem(GUEST_KEY, '1'); } catch (e) {}
+      gatePending.current = false;
+      setGuestMode(true);
+    }, []);
     // The way back: leave guest browsing and show the landing screen, where
     // every way in lives (Google, emailed code). In-app "sign in" prompts use
     // this rather than jumping straight to Google, so a person without a Google
@@ -3624,7 +3643,14 @@
         navRef.current = next;
         setNav(next);
         if (!sameScreen) scrollTop();
-        gatePending.current = ROUTES.accessFor(next) !== 'public';
+        if (askedFrom.current) {
+          askedFrom.current = false;
+          if (!authRef.current.authed) { stayGuest(); return; }
+        }
+        // A guest walks back to a screen they were already shown (Me, Settings) without being asked to sign in for it.
+        const need = ROUTES.accessFor(next);
+        const seen = need === 'auth' && authRef.current.guest && !authRef.current.authed && !!(state && state.cc);
+        gatePending.current = need !== 'public' && !seen;
         settleRoute(authRef.current);
       };
       window.addEventListener('popstate', onPop);
@@ -3738,10 +3764,10 @@
     }, []);
 
     // The screen the address named is checked against who the person is as soon as
-    // that is known (and again if they sign in later from the landing).
+    // that is known (and again if they sign in later from the landing), and so is the portal when a press opens it.
     useEffect(() => {
       if (authResolved) settleRoute({ authed, role, contributorStatus, guest: guestMode, teamPortalKnown, hasTeamPortal: teamListings.length > 0 });
-    }, [authResolved, authed, role, contributorStatus, guestMode, teamPortalKnown, teamListings, settleRoute]);
+    }, [authResolved, authed, role, contributorStatus, guestMode, teamPortalKnown, teamListings, nav.page, settleRoute]);
 
     // ── A Contributor listing link: /c/<slug> (and the old /index.html?c=<slug>) ──
     //  The route carries a slug until we know whose it is. Resolve it directly (so it

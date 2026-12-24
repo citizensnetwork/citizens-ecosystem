@@ -864,6 +864,13 @@
 
     portal: {
       label: 'Your portal',
+      // the ways in, on Me
+      door: {
+        mine: 'Your listing',
+        portal: 'Open your portal',
+        open: (name) => name + ': open your portal',
+        already: 'Already have a listing? Sign in to open your portal',
+      },
       back: 'Back',
       close: 'Close',
       seeProfile: 'See and change your page',

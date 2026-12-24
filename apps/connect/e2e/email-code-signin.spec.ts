@@ -263,4 +263,33 @@ test.describe("Email-code sign-in", () => {
     await expect(continueWithEmail(page)).toBeVisible();
     await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
   });
+
+  test("a guest who opens the portal signs in first, and lands on their own", async ({ page }) => {
+    await openSignedOut(page, OWNER, { role: "contributor", contributor_status: "approved" });
+    await page.goto("/");
+    await page.getByRole("button", { name: "Browse as Guest" }).click();
+    await openMe(page);
+    const door = page.getByRole("button", { name: "Already have a listing? Sign in to open your portal" });
+    await door.click();
+    await expect(continueWithEmail(page)).toBeVisible();
+
+    // Back is the page they were on, still looking around as a guest
+    await page.goBack();
+    await expect(door).toBeVisible();
+
+    await door.click();
+    await continueWithEmail(page).click();
+    await emailField(page).fill(OWNER.email);
+    await sendCode(page).click();
+    await codeField(page).fill(CODE);
+    await signIn(page).click();
+    await expect(page.locator('[data-screen="dashboard"]')).toBeVisible({ timeout: 15_000 });
+    await expect(page).toHaveURL(/\/dashboard$/);
+
+    // and from Me, their listing opens the same portal
+    await page.goBack();
+    await expect(page.locator(".me-page")).toBeVisible();
+    await page.locator("[data-door='switch']").click();
+    await expect(page.locator('[data-screen="dashboard"]')).toBeVisible();
+  });
 });
