@@ -21,6 +21,9 @@ export const PLACE = "a0000000-0000-4000-8000-000000000001";
 export const POP_UP = "b0000000-0000-4000-8000-000000000001";
 const DAY = 86_400_000;
 const at = (days: number, hours = 0) => new Date(Date.now() + days * DAY + hours * 3_600_000).toISOString();
+// An event starts at ten in the morning, whatever the hour the suite runs: two hours on from a late evening is the next day, and the form
+// rightly refuses an end before the start (every run between 22:00 and midnight failed on it).
+const tenOn = (days: number, hours = 0) => { const d = new Date(Date.now() + days * DAY); d.setUTCHours(8 + hours, 0, 0, 0); return d.toISOString(); };
 
 export type World = {
   popUp: Record<string, unknown> | null;
@@ -64,7 +67,7 @@ export function displayFor(world: World) {
 
 export async function openPortalWorld(page: Page, patch: Partial<World> = {}): Promise<World> {
   const event = (id: string, title: string, days: number, status: string, extra = {}) => ({
-    id, title, description: "Coffee, cinnamon and a long table.", date: at(days), end_time: at(days, 2), location: "Hatfield, Pretoria",
+    id, title, description: "Coffee, cinnamon and a long table.", date: tenOn(days), end_time: tenOn(days, 2), location: "Hatfield, Pretoria",
     category: "church-services", image_url: `https://img.example/${id}.svg`, latitude: -25.75, longitude: 28.23, created_by: OWNER.id,
     created_at: at(-40), status, visibility: "public", volunteering_enabled: true, ...extra,
   });
