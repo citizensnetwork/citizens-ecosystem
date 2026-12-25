@@ -21,9 +21,9 @@ export const PLACE = "a0000000-0000-4000-8000-000000000001";
 export const POP_UP = "b0000000-0000-4000-8000-000000000001";
 const DAY = 86_400_000;
 const at = (days: number, hours = 0) => new Date(Date.now() + days * DAY + hours * 3_600_000).toISOString();
-// An event starts at ten in the morning, whatever the hour the suite runs: two hours on from a late evening is the next day, and the form
+// An event starts at ten in the morning in South Africa, whatever the hour the suite runs: two hours on from a late evening is the next day, and the form
 // rightly refuses an end before the start (every run between 22:00 and midnight failed on it).
-const tenOn = (days: number, hours = 0) => { const d = new Date(Date.now() + days * DAY); d.setUTCHours(8 + hours, 0, 0, 0); return d.toISOString(); };
+const tenOn = (days: number, hours = 0) => { const d = new Date(Date.now() + days * DAY + 7_200_000); d.setUTCHours(8 + hours, 0, 0, 0); return d.toISOString(); };
 
 export type World = {
   popUp: Record<string, unknown> | null;
