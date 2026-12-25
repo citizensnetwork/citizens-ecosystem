@@ -306,6 +306,10 @@
     "227_listing_details.sql": {
       "verdict": "not-yet",
       "reason": "Connect: cost, booking, good to know and own row titles (founder 2026-12-24) are Connect's own. Waiting for the engine line: its safe_rsvp still counts people who only consider an event as seats taken, and has no trigger that keeps the limit on a direct insert."
+    },
+    "228_contributors_table.sql": {
+      "verdict": "not-yet",
+      "reason": "Connect: organisations get their own table, apart from logins (founder 2026-12-25). First step, additive: contributors, contributor_id on events and places, and triggers that keep them equal to profiles. The engine line takes the finished split, not this halfway state."
     }
   }
 }
