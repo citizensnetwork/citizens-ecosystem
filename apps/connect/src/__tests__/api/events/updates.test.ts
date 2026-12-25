@@ -37,6 +37,8 @@ function client(name: string) {
   };
 }
 
+const own = await vi.hoisted(async () => (await import("../../helpers/own-contributor")).mockOwn());
+vi.mock("@/lib/contributors/own", () => own.module);
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn(async () => client("user")) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => client("admin")) }));
 
@@ -45,6 +47,8 @@ const { PATCH, DELETE } = await import("@/app/api/events/[id]/updates/[updateId]
 
 const EVENT = "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11";
 const OWNER = "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22";
+const ORG = "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a24";
+const CO_OWNER = "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a25";
 const EDITOR = "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a23";
 const UPDATE = "c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33";
 const row = { id: UPDATE, body: "Gates open at 5:30", image_url: null, image_alt: null, comments_open: true, created_at: "2026-12-24T06:00:00Z" };
@@ -59,7 +63,9 @@ beforeEach(() => {
   ops = [];
   me = { id: OWNER };
   resetRateLimitStore();
-  replies = { "events.select": { data: { created_by: OWNER } }, "broadcast_messages.insert": { data: row }, "broadcast_messages.update": { data: { id: UPDATE } } };
+  own.owns(ORG);
+  own.contributorOwnerIds.mockResolvedValue([OWNER, CO_OWNER]);
+  replies = { "events.select": { data: { created_by: OWNER, contributor_id: ORG } }, "broadcast_messages.insert": { data: row }, "broadcast_messages.update": { data: { id: UPDATE } } };
   vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}"));
 });
 
@@ -90,7 +96,7 @@ describe("POST /api/events/[id]/updates", () => {
 
   it("writes the organiser's post, logs it, and tells the people who want to hear", async () => {
     const [going, quiet, muted, off] = [1, 2, 3, 4].map((n) => `d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a4${n}`);
-    replies["rsvps.select"] = { data: [{ user_id: going, notify_updates: true }, { user_id: quiet, notify_updates: false }, { user_id: muted, notify_updates: true }, { user_id: off, notify_updates: true }, { user_id: OWNER, notify_updates: true }] };
+    replies["rsvps.select"] = { data: [{ user_id: going, notify_updates: true }, { user_id: quiet, notify_updates: false }, { user_id: muted, notify_updates: true }, { user_id: off, notify_updates: true }, { user_id: OWNER, notify_updates: true }, { user_id: CO_OWNER, notify_updates: true }] };
     replies["profiles.select"] = { data: [
       { id: going, muted_source_ids: [], notification_prefs: {} },
       { id: muted, muted_source_ids: [{ type: "event", id: EVENT }], notification_prefs: {} },
@@ -101,7 +107,7 @@ describe("POST /api/events/[id]/updates", () => {
     expect(await res.json()).toEqual({ update: row, told: 1 });
     expect(did("broadcast_messages", "insert")[0]).toMatchObject({
       client: "user",
-      payload: { contributor_id: OWNER, entity_type: "event", entity_id: EVENT, body: "Gates open at 5:30", image_url: photo(OWNER), image_alt: "The gate" },
+      payload: { contributor_id: ORG, entity_type: "event", entity_id: EVENT, body: "Gates open at 5:30", image_url: photo(OWNER), image_alt: "The gate" },
     });
     expect(did("activity_log", "insert")[0].payload).toMatchObject({ action: "broadcast_sent", entity_id: EVENT });
     const told = did("notifications", "insert")[0];
@@ -112,8 +118,9 @@ describe("POST /api/events/[id]/updates", () => {
 
   it("writes an editor's post in the owner's name, and leaves the log to the database", async () => {
     me = { id: EDITOR };
+    own.owns(null);
     expect((await send({ body: "Hello" })).status).toBe(201);
-    expect(did("broadcast_messages", "insert")[0].payload).toMatchObject({ contributor_id: OWNER });
+    expect(did("broadcast_messages", "insert")[0].payload).toMatchObject({ contributor_id: ORG });
     expect(did("activity_log", "insert")).toHaveLength(0);
   });
 

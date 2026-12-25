@@ -290,16 +290,15 @@
     const c = useMemo(() => (listed && popUpNow ? Object.assign({}, listed, { popUp: popUpNow }) : listed), [listed, popUpNow]);
     useEffect(() => { if (listed && window.CCTaps && !app.preview) window.CCTaps.opened('contributor', listed.id); }, [listed && listed.id]);
     const detail = useDetail(c && c.slug);
-    const ownId = app.realUser ? app.realUser.id : null;
-    const ownPage = !!(c && ownId && c.id === ownId);
+    const ownPage = !!(c && window.DATA.isMine(app, c.id));
     const [earlier, setEarlier] = useState([]);
     useEffect(() => {
       const sb = window.CC_SUPABASE;
       if (!ownPage || !sb || !window.CCMoments) { setEarlier([]); return undefined; }
       let live = true;
-      window.CCMoments.listEarlier(sb, ownId).then((rows) => { if (live) setEarlier(rows); }).catch(() => { if (live) setEarlier([]); });
+      window.CCMoments.listEarlier(sb, { contributorId: id }).then((rows) => { if (live) setEarlier(rows); }).catch(() => { if (live) setEarlier([]); });
       return () => { live = false; };
-    }, [ownPage, ownId]);
+    }, [ownPage, id]);
 
     useEffect(() => {
       if (!reading) return undefined;
@@ -344,7 +343,7 @@
 
     const W = window.MapV2Strings.sheet;
     const isFollowing = followedOrgs.has(id);
-    const isMe = !!(app.realUser && app.realUser.id === c.id);
+    const isMe = window.DATA.isMine(app, c.id);
     const cat = window.DATA.getItemCategory({ type: 'contributor', category: c.category });
     const kindWord = window.MapV2Strings.pin.kind[c.kind] || '';
     const area = c.noFixedLocation ? Str.online : areaOf(c.location);

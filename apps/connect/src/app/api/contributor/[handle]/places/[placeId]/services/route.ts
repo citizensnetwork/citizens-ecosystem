@@ -72,11 +72,11 @@ export async function POST(
   // Verify place ownership
   const { data: place } = await supabase
     .from("places")
-    .select("created_by")
+    .select("contributor_id")
     .eq("id", placeId)
-    .maybeSingle<{ created_by: string }>();
+    .maybeSingle<{ contributor_id: string | null }>();
 
-  if (!place || place.created_by !== contributorId) {
+  if (!place || place.contributor_id !== contributorId) {
     return NextResponse.json({ error: "Place not owned by this contributor" }, { status: 403 });
   }
 
@@ -166,11 +166,11 @@ export async function DELETE(
   // Verify place ownership before deleting
   const { data: place } = await supabase
     .from("places")
-    .select("created_by")
+    .select("contributor_id")
     .eq("id", placeId)
-    .maybeSingle<{ created_by: string }>();
+    .maybeSingle<{ contributor_id: string | null }>();
 
-  if (!place || place.created_by !== contributorId) {
+  if (!place || place.contributor_id !== contributorId) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 

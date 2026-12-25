@@ -97,7 +97,8 @@ async function installStub(page: Page) {
       rpc: async (fn: string, args: Record<string, unknown>) => { stub.calls.push({ fn, args }); return { data: stub.answer(fn, args), error: null }; },
       from: () => ({
         select: () => ({
-          eq: (col: string) => Promise.resolve({ data: col === "event_id" ? stub.rows : stub.mine, error: null }),
+          in: () => Promise.resolve({ data: stub.mine.map((r) => ({ contributor_id: "org-1", ...r })), error: null }),
+          eq: (col: string) => Promise.resolve({ data: col === "event_id" ? stub.rows : [], error: null }),
         }),
       }),
     };
@@ -204,7 +205,7 @@ test.describe("P2-09 the organiser's panel (mounted on its own, real touch)", ()
 });
 
 test.describe("P2-09 the invited Contributor's Accept and Decline (mounted on their own, real touch)", () => {
-  const props = `{ sb, me: 'me-1', eventId: 'ev-1', toast: (m, k) => stub.toasts.push([m, k]), onAnswered: () => stub.toasts.push(['answered', 'x']) }`;
+  const props = `{ sb, mine: ['org-1'], eventId: 'ev-1', toast: (m, k) => stub.toasts.push([m, k]), onAnswered: () => stub.toasts.push(['answered', 'x']) }`;
   test.beforeEach(async ({ page }) => {
     await mockMapNetwork(page, seed0());
     await openMap(page, "/?map=v2", 1);
@@ -222,7 +223,7 @@ test.describe("P2-09 the invited Contributor's Accept and Decline (mounted on th
     await tapTouch(await touchSession(page), { x: box.x + box.width / 2, y: box.y + box.height / 2 });
     await expect(page.locator("[data-cohost-invite-state='accepted']")).toHaveText("You are co-hosting this event.");
     await expect(accept).toHaveCount(0);
-    expect(await page.evaluate(() => window.__stub.calls)).toEqual([{ fn: "respond_event_cohost", args: { p_event_id: "ev-1", p_accept: true } }]);
+    expect(await page.evaluate(() => window.__stub.calls)).toEqual([{ fn: "respond_event_cohost", args: { p_event_id: "ev-1", p_accept: true, p_contributor_id: "org-1" } }]);
     expect(await page.evaluate(() => window.__stub.toasts)).toEqual([["You are now a co-host.", "gold"], ["answered", "x"]]);
   });
 
@@ -231,7 +232,7 @@ test.describe("P2-09 the invited Contributor's Accept and Decline (mounted on th
     await mount(page, "CohostInviteActions", props);
     await page.locator("[data-cohost-decline]").click();
     await expect(page.locator("[data-cohost-invite-state='declined']")).toHaveText("You declined this invitation.");
-    expect(await page.evaluate(() => window.__stub.calls)).toEqual([{ fn: "respond_event_cohost", args: { p_event_id: "ev-1", p_accept: false } }]);
+    expect(await page.evaluate(() => window.__stub.calls)).toEqual([{ fn: "respond_event_cohost", args: { p_event_id: "ev-1", p_accept: false, p_contributor_id: "org-1" } }]);
   });
 
   test("already answered or gone: no buttons, only what became of it (control for the open case)", async ({ page }) => {

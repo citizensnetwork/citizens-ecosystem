@@ -73,7 +73,7 @@ const LIVE_PLACE = "a0000000-0000-4000-8000-000000000001";
 /**
  * Wires the app to a fake project with a tiny stateful database. The public
  * feed (`/api/v1/*`) answers like the real route: published, public rows only,
- * from everyone. The owner read (Supabase REST, `created_by=eq.<me>`) answers
+ * from everyone. The owner read (Supabase REST, `contributor_id=eq.<my organisation>`) answers
  * like RLS: my rows of every status. PATCH changes a row's status.
  */
 async function openAsOwner(page: Page, db: { events: Row[]; places: Row[] }) {
@@ -98,8 +98,8 @@ async function openAsOwner(page: Page, db: { events: Row[]; places: Row[] }) {
     const rows = table === "events" ? db.events : db.places;
     const url = new URL(request.url());
     if (request.method() === "GET") {
-      requests.push(`GET ${table} ${url.searchParams.get("created_by") ?? ""}`);
-      const owner = url.searchParams.get("created_by");
+      requests.push(`GET ${table} ${url.searchParams.get("contributor_id") ?? ""}`);
+      const owner = url.searchParams.get("contributor_id");
       const mine = owner?.startsWith("eq.") ? rows.filter((r) => r.created_by === owner.slice(3)) : [];
       return route.fulfill({ json: mine, headers: FAKE_PROJECT_CORS });
     }

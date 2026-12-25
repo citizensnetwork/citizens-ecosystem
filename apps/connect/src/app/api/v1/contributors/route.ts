@@ -52,12 +52,11 @@ export async function GET(request: Request) {
   const supabase = await createClient();
 
   let query = supabase
-    .from("profiles")
+    .from("contributors")
     .select(
       [
         "id",
         "full_name",
-        "role",
         "contributor_kind",
         "category:contributor_category",
         "contributor_slug",
@@ -83,9 +82,9 @@ export async function GET(request: Request) {
       ].join(","),
       { count: "exact" },
     )
-    .eq("role", "contributor")
     .eq("contributor_status", "approved")
-    .eq("contributor_hidden", false);
+    .eq("contributor_hidden", false)
+    .is("deleted_at", null);
 
   if (kind) query = query.eq("contributor_kind", kind);
   if (q) {
@@ -130,7 +129,7 @@ export async function GET(request: Request) {
 
   return NextResponse.json(
     {
-      data: rows.map((r, i) => ({ ...r, followers: followers[i], has_moment: live.has(r.id) })),
+      data: rows.map((r, i) => ({ ...r, role: "contributor", followers: followers[i], has_moment: live.has(r.id) })),
       meta: {
         count: count ?? 0,
         limit,

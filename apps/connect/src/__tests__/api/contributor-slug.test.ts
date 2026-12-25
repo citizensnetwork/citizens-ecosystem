@@ -5,6 +5,7 @@ import { resetRateLimitStore } from "@/lib/rate-limit";
 
 const mockClient = createMockSupabaseClient();
 
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => mockClient) }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue(mockClient),
 }));

@@ -102,78 +102,36 @@ describe("POST /api/contributor/claim — Confirm", () => {
     expect(mockClient.rpc).not.toHaveBeenCalled();
   });
 
-  it("attach: the owner has their own account, so the listing is copied onto it", async () => {
+  it("attach: the person becomes an owner of the listing that was made for their email", async () => {
     signedIn();
-    mockClient.rpc
-      .mockResolvedValueOnce({ data: { success: false, reason: "nothing_to_mark" }, error: null })
-      .mockResolvedValueOnce({ data: { success: true, slug: "grace-outreach" }, error: null });
+    mockClient.rpc.mockResolvedValueOnce({ data: { success: true, slug: "grace-outreach", contributor_id: "org-1" }, error: null });
     const res = await POST(postReq());
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ success: true, mode: "attach", slug: "grace-outreach" });
-    expect(rpcCalls()).toEqual(["mark_own_listing_claimed", "claim_admin_created_contributor"]);
+    expect(await res.json()).toEqual({ success: true, mode: "attach", slug: "grace-outreach", contributor_id: "org-1" });
+    expect(rpcCalls()).toEqual(["claim_admin_created_contributor"]);
   });
 
-  it("self: the owner signed in AS the listing's account, so it is only recorded (and no attach runs)", async () => {
+  it.each([
+    ["nothing_to_claim", 404],
+    ["email_not_verified", 403],
+    ["not_eligible", 409],
+  ])("passes on the refusal %s as %i", async (reason, status) => {
     signedIn();
-    mockClient.rpc.mockResolvedValueOnce({ data: { success: true, slug: "grace-outreach" }, error: null });
-    const json = await (await POST(postReq())).json();
-    expect(json).toEqual({ success: true, mode: "self", slug: "grace-outreach" });
-    expect(rpcCalls()).toEqual(["mark_own_listing_claimed"]);
-  });
-
-  it("404 nothing_to_claim when there is nothing for this person", async () => {
-    signedIn();
-    mockClient.rpc
-      .mockResolvedValueOnce({ data: { success: false, reason: "nothing_to_mark" }, error: null })
-      .mockResolvedValueOnce({ data: { success: false, reason: "nothing_to_claim" }, error: null });
+    mockClient.rpc.mockResolvedValueOnce({ data: { success: false, reason }, error: null });
     const res = await POST(postReq());
-    expect(res.status).toBe(404);
-    expect((await res.json()).error).toBe("nothing_to_claim");
+    expect(res.status).toBe(status);
+    expect((await res.json()).error).toBe(reason);
   });
 
-  it("403 email_not_verified, and the attach is never tried after the self check refused", async () => {
-    signedIn();
-    mockClient.rpc.mockResolvedValueOnce({ data: { success: false, reason: "email_not_verified" }, error: null });
-    const res = await POST(postReq());
-    expect(res.status).toBe(403);
-    expect((await res.json()).error).toBe("email_not_verified");
-    expect(rpcCalls()).toEqual(["mark_own_listing_claimed"]);
-  });
-
-  it("403 when the attach itself says the address is unverified", async () => {
-    signedIn();
-    mockClient.rpc
-      .mockResolvedValueOnce({ data: { success: false, reason: "nothing_to_mark" }, error: null })
-      .mockResolvedValueOnce({ data: { success: false, reason: "email_not_verified" }, error: null });
-    expect((await POST(postReq())).status).toBe(403);
-  });
-
-  it("409 when the caller is not eligible (already a Contributor)", async () => {
-    signedIn();
-    mockClient.rpc
-      .mockResolvedValueOnce({ data: { success: false, reason: "nothing_to_mark" }, error: null })
-      .mockResolvedValueOnce({ data: { success: false, reason: "not_eligible" }, error: null });
-    const res = await POST(postReq());
-    expect(res.status).toBe(409);
-    expect((await res.json()).error).toBe("not_eligible");
-  });
-
-  it("returns 500 when either RPC errors", async () => {
+  it("returns 500 when the RPC errors", async () => {
     signedIn();
     mockClient.rpc.mockResolvedValueOnce({ data: null, error: { message: "boom" } });
-    expect((await POST(postReq())).status).toBe(500);
-    signedIn();
-    mockClient.rpc
-      .mockResolvedValueOnce({ data: { success: false, reason: "nothing_to_mark" }, error: null })
-      .mockResolvedValueOnce({ data: null, error: { message: "boom" } });
     expect((await POST(postReq())).status).toBe(500);
   });
 
   it("takes no input: nothing in the request can choose which listing is claimed", async () => {
     signedIn();
-    mockClient.rpc
-      .mockResolvedValueOnce({ data: { success: false, reason: "nothing_to_mark" }, error: null })
-      .mockResolvedValueOnce({ data: { success: true, slug: "s" }, error: null });
+    mockClient.rpc.mockResolvedValueOnce({ data: { success: true, slug: "s" }, error: null });
     await POST(new Request("http://localhost/api/contributor/claim?id=victim&slug=other", { method: "POST", headers: { Authorization: "Bearer test-token" }, body: JSON.stringify({ placeholder_id: "victim", email: "v@example.com" }) }));
     for (const call of mockClient.rpc.mock.calls) expect(call).toHaveLength(1); // the name only: no arguments
   });
@@ -182,9 +140,7 @@ describe("POST /api/contributor/claim — Confirm", () => {
     let limited = false;
     for (let i = 0; i < 40 && !limited; i++) {
       signedIn();
-      mockClient.rpc
-        .mockResolvedValueOnce({ data: { success: false, reason: "nothing_to_mark" }, error: null })
-        .mockResolvedValueOnce({ data: { success: false, reason: "nothing_to_claim" }, error: null });
+      mockClient.rpc.mockResolvedValueOnce({ data: { success: false, reason: "nothing_to_claim" }, error: null });
       limited = (await POST(postReq())).status === 429;
     }
     expect(limited).toBe(true);

@@ -12,6 +12,7 @@
  * (S13) and a team editor may not read `rsvps`. The caller has already proved that the writer looks after the listing. No list
  * of people is ever returned: only how many were told.
  */
+import { contributorOwnerIds } from "@/lib/contributors/own";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isSourceMuted } from "./sourceMutes";
 
@@ -22,7 +23,7 @@ export interface Broadcast {
   body: string;
   entityType: "event" | "place";
   entityId: string;
-  contributorId: string;
+  contributorId: string | null;
   /** The signed-in writer: the Contributor, one of their editors, or an admin. */
   actorId: string;
 }
@@ -43,7 +44,7 @@ async function audience(admin: Admin, b: Broadcast): Promise<string[]> {
   }
   const [placeFollowers, contributorFollowers] = await Promise.all([
     admin.from("place_follows").select("user_id").eq("place_id", b.entityId),
-    admin.from("follows").select("follower_id").eq("followee_id", b.contributorId),
+    b.contributorId ? admin.from("follows").select("follower_id").eq("followee_id", b.contributorId) : Promise.resolve({ data: [], error: null }),
   ]);
   const failed = placeFollowers.error ?? contributorFollowers.error;
   if (failed) console.error("[broadcastFanOut] audience lookup failed", failed);
@@ -63,7 +64,7 @@ async function wanting(admin: Admin, ids: string[], b: Broadcast): Promise<strin
       .in("id", ids.slice(i, i + BATCH));
     if (error) console.error("[broadcastFanOut] preference lookup failed", error);
     for (const p of (data ?? []) as { id: string; muted_source_ids?: unknown; notification_prefs?: { contributor_updates?: unknown } | null }[]) {
-      if (p.notification_prefs?.contributor_updates === false || isSourceMuted(p.muted_source_ids, b.entityType, b.entityId, b.contributorId)) {
+      if (p.notification_prefs?.contributor_updates === false || isSourceMuted(p.muted_source_ids, b.entityType, b.entityId, b.contributorId ?? "")) {
         out.delete(p.id);
       }
     }
@@ -73,7 +74,9 @@ async function wanting(admin: Admin, ids: string[], b: Broadcast): Promise<strin
 
 export async function tellPeople(b: Broadcast): Promise<number> {
   const admin = createAdminClient();
-  const everyone = [...new Set(await audience(admin, b))].filter((id) => id && id !== b.contributorId && id !== b.actorId);
+  // Not the person who wrote it, nor the people whose listing it is
+  const senders = new Set([b.contributorId, b.actorId, ...(b.contributorId ? await contributorOwnerIds(admin, b.contributorId) : [])]);
+  const everyone = [...new Set(await audience(admin, b))].filter((id) => id && !senders.has(id));
   const ids = await wanting(admin, everyone, b);
 
   let told = 0;

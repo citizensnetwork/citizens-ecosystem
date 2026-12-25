@@ -202,6 +202,9 @@ const SERVICE_ROLE_READS: Record<string, string[]> = {
   // createAdminClient() after the HMAC resend check: the address is read only
   // to send the rotated link. The response has no address and no profile id.
   "app/api/intake/google-form/resend/route.ts": ["email"],
+  // createAdminClient() after requireAdmin() or the HMAC intake check: which account, if any, holds the owner's address. The caller
+  // typed that address; the answer decides what the owner is asked and is never returned.
+  "lib/listingClaim.ts": ["email"],
 };
 
 function sourceFiles(dir: string): string[] {

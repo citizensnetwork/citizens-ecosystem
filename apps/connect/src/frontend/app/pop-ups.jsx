@@ -79,7 +79,7 @@
   function SpotCard({ popUp, contributor, compact }) {
     const app = window.useApp();
     const [sent, setSent] = useState('');
-    const own = !!(app.realUser && (app.realUser.id === contributor.id || (app.listingRole && app.activeContributorId === contributor.id)));
+    const own = !!(app.realUser && (window.DATA.isMine(app, contributor.id) || (app.listingRole && app.activeContributorId === contributor.id)));
     const way = window.CCLocation.directionsFor({ lat: popUp.lat, lng: popUp.lng }).url;
     const left = async () => {
       if (!app.realUser) { app.toast(S().signIn, 'gold'); if (app.showSignIn) app.showSignIn(); return; }

@@ -140,7 +140,6 @@ export async function POST(
           .from("profiles")
           .select("id, full_name, avatar_url")
           .eq("id", idQuery)
-          .neq("id", contributorId)
           .limit(1)
           .returns<ProfileSearchRow[]>()
       );
@@ -155,7 +154,6 @@ export async function POST(
           .from("profiles")
           .select("id, full_name, avatar_url")
           .eq("email", emailQuery)
-          .neq("id", contributorId)
           .limit(1)
           .returns<ProfileSearchRow[]>()
       );
@@ -166,7 +164,6 @@ export async function POST(
           .from("profiles")
           .select("id, full_name, avatar_url")
           .ilike("full_name", `%${nameQuery}%`)
-          .neq("id", contributorId)
           .limit(10)
           .returns<ProfileSearchRow[]>()
       );
@@ -438,7 +435,7 @@ async function sendInviteNotification(input: SendInviteNotificationInput): Promi
   try {
     const admin = createAdminClient();
     const { data: contributor } = await admin
-      .from("profiles")
+      .from("contributors")
       .select("full_name")
       .eq("id", contributorId)
       .maybeSingle<{ full_name: string | null }>();

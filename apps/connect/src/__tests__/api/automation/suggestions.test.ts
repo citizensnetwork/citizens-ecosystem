@@ -7,8 +7,8 @@ const OTHER = "22222222-2222-4222-8222-222222222222";
 const SRC_ID = "33333333-3333-4333-8333-333333333333";
 const OTHER_SRC = "44444444-4444-4444-8444-444444444444";
 
-const fake = createFakeTables(["profiles", "listing_sources", "listing_suggestions", "events"]);
-const state = fake.state as { profiles: Row[]; listing_sources: Row[]; listing_suggestions: Row[]; events: Row[] };
+const fake = createFakeTables(["contributors", "listing_sources", "listing_suggestions", "events"]);
+const state = fake.state as { contributors: Row[]; listing_sources: Row[]; listing_suggestions: Row[]; events: Row[] };
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => ({ from: (table: string) => fake.from(table) })) }));
 
 const gate = vi.fn();
@@ -37,12 +37,12 @@ const req = (body: unknown, raw?: string) =>
     body: raw ?? JSON.stringify(body),
   });
 
-const profile = (over: Row = {}) => ({ id: CONTRIB, role: "contributor", contributor_status: "approved", contributor_hidden: false, deleted_at: null, auto_update_level: "suggest", ...over });
+const listing = (over: Row = {}) => ({ id: CONTRIB, contributor_status: "approved", contributor_hidden: false, deleted_at: null, auto_update_level: "suggest", ...over });
 
 beforeEach(() => {
   vi.clearAllMocks();
   resetRateLimitStore();
-  state.profiles = [profile()];
+  state.contributors = [listing()];
   state.listing_sources = [{ id: SRC_ID, contributor_id: CONTRIB, kind: "website", url: "https://www.church.example/", enabled: true, last_checked_at: null, last_status: null }];
   state.listing_suggestions = [];
   state.events = [];
@@ -81,21 +81,21 @@ describe("POST /api/automation/suggestions: who may call it", () => {
 });
 
 describe("POST /api/automation/suggestions: the rules, in order", () => {
-  it("refuses a Contributor who is not approved, is hidden, deleted, not a Contributor, or unknown (409)", async () => {
-    for (const over of [{ contributor_status: "pending" }, { contributor_hidden: true }, { deleted_at: "2026-01-01" }, { role: "citizen" }]) {
-      state.profiles = [profile(over)];
+  it("refuses a Contributor who is not approved, is hidden, deleted, or unknown (409)", async () => {
+    for (const over of [{ contributor_status: "pending" }, { contributor_hidden: true }, { deleted_at: "2026-01-01" }]) {
+      state.contributors = [listing(over)];
       const res = await POST(req(event()));
       expect(res.status, JSON.stringify(over)).toBe(409);
       expect((await res.json()).error).toBe("contributor_not_eligible");
     }
-    state.profiles = [];
+    state.contributors = [];
     expect((await POST(req(event()))).status).toBe(409);
     expect(state.listing_suggestions).toHaveLength(0);
   });
 
   it("consent_off: a Contributor at level 'off' receives nothing (409), and an unknown level counts as off", async () => {
     for (const level of ["off", "yes", null]) {
-      state.profiles = [profile({ auto_update_level: level })];
+      state.contributors = [listing({ auto_update_level: level })];
       const res = await POST(req(event()));
       expect(res.status, String(level)).toBe(409);
       expect((await res.json()).error).toBe("consent_off");
@@ -223,15 +223,15 @@ describe("POST /api/automation/suggestions: storing", () => {
   it("an empty batch stamps nothing for someone else's, a switched-off or an opted-out source, or without a contributor_id", async () => {
     const src = (over: Row = {}): Row[] => [{ id: SRC_ID, contributor_id: CONTRIB, kind: "website", url: "https://a.example/", enabled: true, last_status: null, ...over }];
     const cases: [Row, Row[], Row[], string][] = [
-      [{ contributor_id: CONTRIB }, [profile()], src({ contributor_id: OTHER }), "source_disabled"],
-      [{ contributor_id: CONTRIB }, [profile()], src({ enabled: false }), "source_disabled"],
-      [{ contributor_id: CONTRIB }, [profile()], [], "source_disabled"],
-      [{ contributor_id: CONTRIB }, [profile({ auto_update_level: "off" })], src(), "consent_off"],
-      [{ contributor_id: CONTRIB }, [profile({ contributor_hidden: true })], src(), "contributor_not_eligible"],
-      [{}, [profile()], src(), "invalid_id"],
+      [{ contributor_id: CONTRIB }, [listing()], src({ contributor_id: OTHER }), "source_disabled"],
+      [{ contributor_id: CONTRIB }, [listing()], src({ enabled: false }), "source_disabled"],
+      [{ contributor_id: CONTRIB }, [listing()], [], "source_disabled"],
+      [{ contributor_id: CONTRIB }, [listing({ auto_update_level: "off" })], src(), "consent_off"],
+      [{ contributor_id: CONTRIB }, [listing({ contributor_hidden: true })], src(), "contributor_not_eligible"],
+      [{}, [listing()], src(), "invalid_id"],
     ];
-    for (const [extra, profiles, sources, reason] of cases) {
-      state.profiles = profiles;
+    for (const [extra, listings, sources, reason] of cases) {
+      state.contributors = listings;
       state.listing_sources = sources;
       const res = await POST(req({ source_id: SRC_ID, source_status: "nothing new", items: [], ...extra }));
       expect(res.status, reason).toBe(200);
@@ -253,7 +253,7 @@ describe("POST /api/automation/suggestions: storing", () => {
 
 describe("POST /api/automation/suggestions: automatic publishing is for future events at 'events_auto' only", () => {
   beforeEach(() => {
-    state.profiles = [profile({ auto_update_level: "events_auto" })];
+    state.contributors = [listing({ auto_update_level: "events_auto" })];
   });
 
   it("publishes a future event now, labelled with its source, and stores the suggestion as auto_published", async () => {
@@ -263,7 +263,7 @@ describe("POST /api/automation/suggestions: automatic publishing is for future e
     expect(state.events).toHaveLength(1);
     expect(state.events[0]).toMatchObject({
       title: "Sunday Celebration",
-      created_by: CONTRIB,
+      contributor_id: CONTRIB,
       category: "church-services",
       source_url: "https://www.church.example/events",
       latitude: -25.75,
@@ -286,7 +286,7 @@ describe("POST /api/automation/suggestions: automatic publishing is for future e
   });
 
   it("a Care / Recovery Contributor's event waits for them, even at events_auto (#202)", async () => {
-    state.profiles = [profile({ auto_update_level: "events_auto", contributor_category: "clinic" })];
+    state.contributors = [listing({ auto_update_level: "events_auto", contributor_category: "clinic" })];
     const res = await POST(req(event()));
     expect((await res.json()).results[0].status).toBe("pending");
     expect(state.events).toHaveLength(0);
@@ -306,7 +306,7 @@ describe("POST /api/automation/suggestions: automatic publishing is for future e
   });
 
   it("at level 'suggest' a future event is only a suggestion", async () => {
-    state.profiles = [profile({ auto_update_level: "suggest" })];
+    state.contributors = [listing({ auto_update_level: "suggest" })];
     await POST(req(event()));
     expect(state.events).toHaveLength(0);
     expect(state.listing_suggestions[0].status).toBe("pending");

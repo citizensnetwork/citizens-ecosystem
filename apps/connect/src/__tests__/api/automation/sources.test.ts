@@ -7,9 +7,9 @@ type Row = Record<string, unknown>;
  * "is null or older than" or-filter, order, range, limit), so the paging and the database-side
  * narrowing are tested for real. Every call is recorded.
  */
-type Table = "profiles" | "listing_sources" | "contributor_social_accounts" | "contributor_social_posts";
+type Table = "contributors" | "listing_sources" | "contributor_social_accounts" | "contributor_social_posts";
 const db: Record<Table, Row[]> & { fail: Set<string>; queries: { table: string; calls: unknown[][] }[] } = {
-  profiles: [],
+  contributors: [],
   listing_sources: [],
   contributor_social_accounts: [],
   contributor_social_posts: [],
@@ -106,9 +106,8 @@ const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const C = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
 
-const profile = (id: string, over: Row = {}): Row => ({
+const listing = (id: string, over: Row = {}): Row => ({
   id,
-  role: "contributor",
   contributor_status: "approved",
   contributor_hidden: false,
   deleted_at: null,
@@ -134,7 +133,7 @@ const req = () => new Request("http://localhost/api/automation/sources", { heade
 
 beforeEach(() => {
   vi.clearAllMocks();
-  db.profiles = [profile(A)];
+  db.contributors = [listing(A)];
   db.listing_sources = [];
   db.contributor_social_accounts = [];
   db.contributor_social_posts = [];
@@ -179,15 +178,14 @@ describe("GET /api/automation/sources: what it returns", () => {
     for (const secret of ["office@church.example", "Grace Fellowship", "suggest", "created_at"]) expect(text).not.toContain(secret);
   });
 
-  it("only eligible Contributors' sources: not approved, hidden, deleted, a Citizen, or automation off are all left out", async () => {
+  it("only eligible Contributors' sources: not approved, hidden, deleted, or automation off are all left out", async () => {
     const owners = [
-      profile(B, { contributor_status: "pending" }),
-      profile(C, { contributor_hidden: true }),
-      profile("dddddddd-dddd-4ddd-8ddd-dddddddddddd", { deleted_at: "2026-01-01T00:00:00Z" }),
-      profile("eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", { role: "citizen" }),
-      profile("ffffffff-ffff-4fff-8fff-ffffffffffff", { auto_update_level: "off" }),
+      listing(B, { contributor_status: "pending" }),
+      listing(C, { contributor_hidden: true }),
+      listing("dddddddd-dddd-4ddd-8ddd-dddddddddddd", { deleted_at: "2026-01-01T00:00:00Z" }),
+      listing("ffffffff-ffff-4fff-8fff-ffffffffffff", { auto_update_level: "off" }),
     ];
-    db.profiles = [profile(A), ...owners];
+    db.contributors = [listing(A), ...owners];
     db.listing_sources = [source(A), ...owners.map((p) => source(p.id as string))];
     const { sources } = await (await GET(req())).json();
     expect(sources.map((s: Row) => s.contributor_id)).toEqual([A]);
@@ -197,10 +195,9 @@ describe("GET /api/automation/sources: what it returns", () => {
     db.listing_sources = [source(A)];
     await GET(req());
     const [p, s] = db.queries;
-    expect(p.table).toBe("profiles");
+    expect(p.table).toBe("contributors");
     expect(p.calls).toEqual(
       expect.arrayContaining([
-        ["eq", "role", "contributor"],
         ["eq", "contributor_status", "approved"],
         ["in", "auto_update_level", ["suggest", "events_auto"]],
       ]),
@@ -233,14 +230,14 @@ describe("GET /api/automation/sources: what it returns", () => {
   });
 
   it("with nobody opted in, answers an empty list without reading the sources table", async () => {
-    db.profiles = [profile(A, { auto_update_level: "off" })];
+    db.contributors = [listing(A, { auto_update_level: "off" })];
     db.listing_sources = [source(A)];
     expect(await (await GET(req())).json()).toEqual({ sources: [], count: 0 });
-    expect(db.queries.map((q) => q.table)).toEqual(["profiles"]);
+    expect(db.queries.map((q) => q.table)).toEqual(["contributors"]);
   });
 
   it("caps at 200, and pages past rows of ineligible owners to find them", async () => {
-    db.profiles = [profile(A), profile(B, { contributor_hidden: true, auto_update_level: "suggest" })];
+    db.contributors = [listing(A), listing(B, { contributor_hidden: true, auto_update_level: "suggest" })];
     // 600 never-checked rows of a hidden listing sort first (lower ids), then 250 of an eligible one.
     db.listing_sources = [
       ...Array.from({ length: 600 }, () => source(B)),
@@ -253,7 +250,7 @@ describe("GET /api/automation/sources: what it returns", () => {
   });
 
   it("500 with a fixed message if either read fails", async () => {
-    db.fail.add("profiles");
+    db.fail.add("contributors");
     let res = await GET(req());
     expect(res.status).toBe(500);
     expect(await res.json()).toEqual({ error: "read_failed" });
@@ -277,7 +274,7 @@ describe("GET /api/automation/sources: YouTube sources carry the connected chann
   });
 
   it("a connected channel's future streams, soonest first; an unconnected listing gets null; a website is untouched", async () => {
-    db.profiles = [profile(A), profile(B)];
+    db.contributors = [listing(A), listing(B)];
     const ytA = source(A, { kind: "youtube", url: "https://www.youtube.com/@a" });
     const ytB = source(B, { kind: "youtube", url: "https://www.youtube.com/@b" });
     const web = source(A);

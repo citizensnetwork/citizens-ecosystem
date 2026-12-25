@@ -35,9 +35,8 @@ serve(async (req) => {
 
     // Get all approved contributors (excluding soft-deleted accounts)
     const { data: contributors, error: contribErr } = await supabase
-      .from("profiles")
+      .from("contributors")
       .select("id")
-      .eq("role", "contributor")
       .eq("contributor_status", "approved")
       .is("deleted_at", null);
 
@@ -54,8 +53,8 @@ serve(async (req) => {
 
       // Get this contributor's event + place IDs
       const [eventsRes, placesRes] = await Promise.all([
-        supabase.from("events").select("id").eq("created_by", cid).eq("status", "published"),
-        supabase.from("places").select("id").eq("created_by", cid),
+        supabase.from("events").select("id").eq("contributor_id", cid).eq("status", "published"),
+        supabase.from("places").select("id").eq("contributor_id", cid),
       ]);
 
       const eventIds = (eventsRes.data ?? []).map((e: { id: string }) => e.id);
@@ -64,10 +63,20 @@ serve(async (req) => {
       // Pre-fetch conversation IDs for the DM count.
       // Supabase JS .in() requires an array — nested subqueries silently return 0.
       const { data: convs } = await supabase
-        .from("conversation_participants")
-        .select("conversation_id")
-        .eq("user_id", cid);
-      const convIds = (convs ?? []).map((c: { conversation_id: string }) => c.conversation_id);
+        .from("conversations")
+        .select("id")
+        .eq("contributor_id", cid);
+      const convIds = (convs ?? []).map((c: { id: string }) => c.id);
+
+      // The people who run it: they get the digest, and what they wrote themselves is not news to them.
+      const { data: ownerRows } = await supabase
+        .from("team_memberships")
+        .select("member_id")
+        .eq("contributor_id", cid)
+        .eq("role", "owner")
+        .eq("status", "active");
+      const ownerIds = (ownerRows ?? []).map((o: { member_id: string }) => o.member_id);
+      if (ownerIds.length === 0) continue;
 
       // Count activity since the weekly digest window opened.
       const [
@@ -124,7 +133,7 @@ serve(async (req) => {
           ? supabase
               .from("messages")
               .select("id", { count: "exact", head: true })
-              .neq("sender_id", cid)
+              .not("sender_id", "in", `(${ownerIds.join(",")})`)
               .gte("created_at", since)
               .in("conversation_id", convIds)
           : Promise.resolve({ count: 0 }),
@@ -173,13 +182,13 @@ serve(async (req) => {
       const summaryBody = lines.join(" · ");
 
       // Insert in-app notification
-      await supabase.from("notifications").insert({
-        user_id: cid,
+      const notice = {
         type: "event_update",
         title: "Your weekly contributor update",
         body: summaryBody,
         data: {
           digest: true,
+          contributor_id: cid,
           period: "weekly",
           window_days: 7,
           new_connects: newConnects,
@@ -193,7 +202,8 @@ serve(async (req) => {
           summary: summaryBody,
         },
         read: false,
-      });
+      };
+      await supabase.from("notifications").insert(ownerIds.map((user_id: string) => ({ user_id, ...notice })));
 
       digestsSent++;
     }

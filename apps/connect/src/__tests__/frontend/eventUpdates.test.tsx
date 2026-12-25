@@ -7,6 +7,7 @@ import ReactDOM from "react-dom";
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
 import { render, cleanup, fireEvent, act, screen, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
+import { isMine } from "./support/loadFrontend";
 import { join } from "node:path";
 
 const w = window as unknown as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -58,7 +59,7 @@ beforeAll(() => {
     Icon: ({ name }: { name: string }) => React.createElement("svg", { "data-icon": name }),
     useApp: () => app,
     UI: { safeUrl: (u: unknown) => (/^https:\/\//.test(String(u || "")) ? String(u) : ""), logoFit: () => "contain", Avatar: ({ name }: { name: string }) => React.createElement("span", { "data-avatar": name }) },
-    DATA: { eventCounts: (e: Row) => (Number.isFinite(e.connectCount) ? { connected: e.connectCount, considering: e.considerCount } : null) },
+    DATA: { isMine: isMine(), eventCounts: (e: Row) => (Number.isFinite(e.connectCount) ? { connected: e.connectCount, considering: e.considerCount } : null) },
     CCReport: { signedIn: (a: Row) => !!a.realUser, Dialog: ({ targetType, targetId }: { targetType: string; targetId: string }) => React.createElement("div", { "data-reporting": targetType + ":" + targetId }) },
     ContributorProfile: { httpsUrl: (u: string) => u },
   });

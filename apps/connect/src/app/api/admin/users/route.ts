@@ -1,11 +1,11 @@
 /**
  * GET   /api/admin/users?q=&page=&status=&role= — paginated user list (admin-only)
- * PATCH /api/admin/users                     — update role + contributor_status
+ * PATCH /api/admin/users                     — update a person's role
  *
  * Guards:
  *   - admin-only (server role check)
  *   - block self-demotion from admin (avoid org lockout)
- *   - validates role + contributor_status against the canonical enums
+ *   - validates role against the canonical enum
  *   - role=admin elevations go through dual-admin approval (Batch F) —
  *     the PATCH returns `{ pending: true, request_id }` rather than
  *     applying the change directly.
@@ -19,18 +19,12 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { requireAdmin, logAdminAction } from "@/lib/adminGuard";
 import { checkRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 import { isValidUUID } from "@/lib/validation";
-import { isContributorKind } from "@/types/db";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const ALLOWED_ROLES = ["citizen", "contributor", "admin"] as const;
-const ALLOWED_CONTRIB_STATUS = [
-  "not_applied",
-  "pending",
-  "approved",
-  "rejected",
-] as const;
+/** What a person can be. Running an organisation is a team membership, not a role (migration 229). */
+const ALLOWED_ROLES = ["citizen", "admin"] as const;
 const PAGE_SIZE = 20;
 
 export async function GET(request: NextRequest) {
@@ -140,10 +134,13 @@ export async function GET(request: NextRequest) {
   // read. The hidden/claim columns feed the admin Listings tab (hide a
   // listing, see whether its owner has signed in yet).
   const admin = createAdminClient();
+  const listings = role === "contributor";
   let query = admin
-    .from("profiles")
+    .from(listings ? "contributors" : "profiles")
     .select(
-      "id, email, full_name, avatar_url, role, contributor_kind, contributor_status, contributor_slug, contributor_hidden, contributor_claim_email, contributor_claimed_at, created_at",
+      listings
+        ? "id, full_name, avatar_url, logo_url, contributor_kind, contributor_status, contributor_slug, contributor_hidden, contributor_claim_email, contributor_claimed_at, created_at"
+        : "id, email, full_name, avatar_url, role, contributor_status, created_at",
       { count: "exact" },
     )
     .order("created_at", { ascending: false })
@@ -153,12 +150,15 @@ export async function GET(request: NextRequest) {
     // Use explicit ilike with the escaped-or() pattern. PostgREST's or()
     // parser requires commas only as operator separators — our allowlist
     // already removed them from q.
-    query = query.or(`full_name.ilike.%${q}%,email.ilike.%${q}%`);
+    query = query.or(listings ? `full_name.ilike.%${q}%,contributor_claim_email.ilike.%${q}%` : `full_name.ilike.%${q}%,email.ilike.%${q}%`);
   }
   if (status === "pending" || status === "approved" || status === "rejected") {
     query = query.eq("contributor_status", status);
   }
-  if (ALLOWED_ROLES.includes(role as (typeof ALLOWED_ROLES)[number])) {
+  if (listings) {
+    query = query.is("deleted_at", null);
+    if (!status) query = query.eq("contributor_status", "approved");
+  } else if (ALLOWED_ROLES.includes(role as (typeof ALLOWED_ROLES)[number])) {
     query = query.eq("role", role as (typeof ALLOWED_ROLES)[number]);
   }
 
@@ -167,7 +167,22 @@ export async function GET(request: NextRequest) {
     console.error("[admin/users GET]", error);
     return NextResponse.json({ error: "Query failed" }, { status: 500 });
   }
-  const rows = (data ?? []) as { id: string; role?: string | null }[];
+  type Row = { id: string; role?: string | null; email?: string | null };
+  const rows: Row[] = ((data ?? []) as unknown as Row[]).map((r) => (listings ? { ...r, role: "contributor" } : r));
+
+  // Who runs each organisation. Best-effort, like the lookups below: without it the list only shows no address.
+  if (listings && rows.length > 0) {
+    const { data: owners } = await admin
+      .from("team_memberships")
+      .select("contributor_id, member:profiles!team_memberships_member_id_fkey(email)")
+      .eq("role", "owner")
+      .eq("status", "active")
+      .in("contributor_id", rows.map((r) => r.id));
+    for (const o of (owners ?? []) as unknown as { contributor_id: string; member: { email: string | null } | null }[]) {
+      const row = rows.find((r) => r.id === o.contributor_id);
+      if (row && !row.email) row.email = o.member?.email ?? null;
+    }
+  }
 
   // Listing automation (mig 181), for the Listings tab: each Contributor's level and how many
   // suggestions wait for them. BEST-EFFORT and separate from the list above on purpose: if the
@@ -178,7 +193,7 @@ export async function GET(request: NextRequest) {
   if (contributorIds.length > 0) {
     try {
       const [levels, pending] = await Promise.all([
-        admin.from("profiles").select("id, auto_update_level").in("id", contributorIds),
+        admin.from("contributors").select("id, auto_update_level").in("id", contributorIds),
         admin
           .from("listing_suggestions")
           .select("contributor_id")
@@ -255,8 +270,6 @@ export async function PATCH(request: NextRequest) {
   let body: {
     user_id?: string;
     role?: string;
-    contributor_status?: string;
-    contributor_kind?: string | null;
   };
   try {
     body = await request.json();
@@ -395,30 +408,6 @@ export async function PATCH(request: NextRequest) {
     }
 
     patch.role = body.role;
-  }
-
-  if (body.contributor_status !== undefined) {
-    if (
-      !ALLOWED_CONTRIB_STATUS.includes(
-        body.contributor_status as (typeof ALLOWED_CONTRIB_STATUS)[number],
-      )
-    ) {
-      return NextResponse.json(
-        { error: "Invalid contributor_status" },
-        { status: 400 },
-      );
-    }
-    patch.contributor_status = body.contributor_status;
-  }
-
-  if (body.contributor_kind !== undefined) {
-    if (body.contributor_kind !== null && !isContributorKind(body.contributor_kind)) {
-      return NextResponse.json(
-        { error: "Invalid contributor_kind" },
-        { status: 400 },
-      );
-    }
-    patch.contributor_kind = body.contributor_kind;
   }
 
   if (Object.keys(patch).length === 0) {

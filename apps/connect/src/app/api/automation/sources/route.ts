@@ -55,9 +55,8 @@ export async function GET(request: Request) {
 
   // 1. Who may be read. The database narrows; the shared rule decides (it also drops hidden and deleted).
   const { data: profiles, error: profilesErr } = await admin
-    .from("profiles")
-    .select("id, role, contributor_status, contributor_hidden, deleted_at, auto_update_level")
-    .eq("role", "contributor")
+    .from("contributors")
+    .select("id, contributor_status, contributor_hidden, deleted_at, auto_update_level")
     .eq("contributor_status", "approved")
     .in("auto_update_level", [...ELIGIBLE_LEVELS])
     .limit(MAX_ELIGIBLE_CONTRIBUTORS);

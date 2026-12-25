@@ -46,6 +46,8 @@ const mockAdmin = vi.hoisted(() => ({
 const accessMock = vi.hoisted(() => vi.fn());
 const activityMock = vi.hoisted(() => vi.fn());
 
+const own = await vi.hoisted(async () => (await import("../helpers/own-contributor")).mockOwn());
+vi.mock("@/lib/contributors/own", () => own.module);
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue(mockClient),
 }));
@@ -63,6 +65,8 @@ const { POST } = await import("@/app/api/contributor/[handle]/broadcasts/route")
 
 const CONTRIBUTOR_ID = "11111111-1111-4111-8111-111111111111";
 const USER_ID = "22222222-2222-4222-8222-222222222222";
+const CO_OWNER_ID = "88888888-8888-4888-8888-888888888888";
+const OWNER_ID = "77777777-7777-4777-8777-777777777777";
 const EVENT_ID = "33333333-3333-4333-8333-333333333333";
 const PLACE_ID = "44444444-4444-4444-8444-444444444444";
 const BROADCAST_ID = "55555555-5555-4555-8555-555555555555";
@@ -87,11 +91,12 @@ function setupBase(tableMap: Record<string, ReturnType<typeof chain>>) {
     contributorId: CONTRIBUTOR_ID,
   });
   mockClient.auth.getUser.mockResolvedValue({
-    data: { user: { id: CONTRIBUTOR_ID } },
+    data: { user: { id: OWNER_ID } },
     error: null,
   });
   mockClient.from.mockImplementation((table: string) => tableMap[table] ?? chain());
   activityMock.mockResolvedValue(undefined);
+  own.contributorOwnerIds.mockResolvedValue([OWNER_ID, CO_OWNER_ID]);
   vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
 }
 
@@ -102,10 +107,10 @@ beforeEach(() => {
 
 describe("POST /api/contributor/[handle]/broadcasts notification fan-out", () => {
   it("notifies attending and considering event users through the admin client", async () => {
-    const eventChain = chain({ data: { created_by: CONTRIBUTOR_ID }, error: null });
+    const eventChain = chain({ data: { created_by: OWNER_ID, contributor_id: CONTRIBUTOR_ID }, error: null });
     const broadcastChain = chain({ data: { id: BROADCAST_ID, body: "Update", created_at: "now" }, error: null });
     const rsvpChain = chain({
-      data: [{ user_id: USER_ID }, { user_id: CONTRIBUTOR_ID }],
+      data: [{ user_id: USER_ID }, { user_id: OWNER_ID }, { user_id: CO_OWNER_ID }],
       error: null,
     });
     setupBase({ events: eventChain, broadcast_messages: broadcastChain });
@@ -130,7 +135,7 @@ describe("POST /api/contributor/[handle]/broadcasts notification fan-out", () =>
   });
 
   it("notifies place followers and contributor followers once", async () => {
-    const placeChain = chain({ data: { created_by: CONTRIBUTOR_ID }, error: null });
+    const placeChain = chain({ data: { created_by: OWNER_ID, contributor_id: CONTRIBUTOR_ID }, error: null });
     const broadcastChain = chain({ data: { id: BROADCAST_ID, body: "Place update", created_at: "now" }, error: null });
     const placeFollowChain = chain({ data: [{ user_id: USER_ID }], error: null });
     const contributorFollowChain = chain({

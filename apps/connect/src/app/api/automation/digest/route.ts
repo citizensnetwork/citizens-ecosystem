@@ -45,19 +45,16 @@ const MIN_HOURS_BETWEEN = 20;
 
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status });
 
-type Profile = {
+type Listing = {
   id: string;
   full_name: string | null;
-  email: string | null;
-  notification_email: string | null;
-  role: string | null;
   contributor_status: string | null;
   contributor_hidden: boolean | null;
   deleted_at: string | null;
   auto_update_level: string | null;
   auto_update_nudged_at: string | null;
-  notification_prefs: { contributor_updates?: unknown } | null;
 };
+type Owner = { email: string | null; notification_email: string | null; notification_prefs: { contributor_updates?: unknown } | null };
 
 export async function POST(request: Request) {
   const gate = await gateV1(request, { bucket: "automation-digest" });
@@ -100,19 +97,29 @@ export async function POST(request: Request) {
     considered++;
 
     const { data } = await admin
-      .from("profiles")
-      .select(
-        "id, full_name, email, notification_email, role, contributor_status, contributor_hidden, deleted_at, auto_update_level, auto_update_nudged_at, notification_prefs",
-      )
+      .from("contributors")
+      .select("id, full_name, contributor_status, contributor_hidden, deleted_at, auto_update_level, auto_update_nudged_at")
       .eq("id", contributorId)
       .maybeSingle();
-    const p = data as Profile | null;
+    const p = data as Listing | null;
     const who = contributorEligibility(p);
     if (!p || "reason" in who) {
       skip("reason" in who && who.reason === "consent_off" ? "automation_off" : "not_eligible");
       continue;
     }
-    if (p.notification_prefs && p.notification_prefs.contributor_updates === false) {
+    // Everybody who owns it gets the mail, unless they switched this kind off.
+    const { data: owners } = await admin
+      .from("team_memberships")
+      .select("member:profiles!team_memberships_member_id_fkey(email, notification_email, notification_prefs)")
+      .eq("contributor_id", contributorId)
+      .eq("role", "owner")
+      .eq("status", "active");
+    const mailTo = ((owners ?? []) as unknown as { member: Owner | null }[])
+      .map((o) => o.member)
+      .filter((m): m is Owner => !!m && m.notification_prefs?.contributor_updates !== false)
+      .map((m) => m.notification_email || m.email || "")
+      .filter(Boolean);
+    if (mailTo.length === 0) {
       skip("opted_out");
       continue;
     }
@@ -132,11 +139,13 @@ export async function POST(request: Request) {
       count: fresh,
       url: `${origin}/dashboard/suggestions`,
     });
-    const outcome = await sendEmail({ to: p.notification_email || p.email || "", ...mail });
+    const outcomes = [];
+    for (const to of new Set(mailTo)) outcomes.push(await sendEmail({ to, ...mail }));
+    const outcome = outcomes.includes("sent") ? "sent" : outcomes.includes("failed") ? "failed" : "skipped";
     if (outcome === "sent") {
       sent++;
       const { error: stampErr } = await admin
-        .from("profiles")
+        .from("contributors")
         .update({ auto_update_nudged_at: now.toISOString() })
         .eq("id", contributorId);
       if (stampErr) console.error("[/api/automation/digest] stamp", stampErr);

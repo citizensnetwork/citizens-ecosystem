@@ -84,7 +84,7 @@ beforeEach(() => {
     "contributor_social_accounts.select": { data: account, error: null },
     "contributor_social_posts.select": { data: [], error: null },
     "listing_sources.select": { data: [], error: null },
-    "profiles.select": { data: { auto_update_level: "suggest" }, error: null },
+    "contributors.select": { data: { auto_update_level: "suggest" }, error: null },
   };
   checkRateLimit.mockReset();
   checkRateLimit.mockResolvedValue({ success: true, resetMs: 0 });
@@ -114,7 +114,7 @@ describe("GET: anyone with dashboard access reads the card", () => {
     const body = await (await send(GET, "GET")).json();
     expect(body.can_manage).toBe(false);
     expect(body).not.toHaveProperty("automation_on");
-    expect(ops.some((o) => o.table === "profiles")).toBe(false);
+    expect(ops.some((o) => o.table === "contributors")).toBe(false);
   });
 
   it("says when the server has no YouTube key", async () => {
@@ -194,7 +194,7 @@ describe("PATCH: suggest livestreams as events", () => {
     answers["contributor_social_accounts.select"] = { data: null, error: null };
     expect((await send(PATCH, "PATCH", { platform: "youtube", livestreams: true })).status).toBe(409);
     answers["contributor_social_accounts.select"] = { data: account, error: null };
-    answers["profiles.select"] = { data: { auto_update_level: "off" }, error: null };
+    answers["contributors.select"] = { data: { auto_update_level: "off" }, error: null };
     const res = await send(PATCH, "PATCH", { platform: "youtube", livestreams: true });
     expect(res.status).toBe(409);
     expect((await res.json()).code).toBe("automation_off");

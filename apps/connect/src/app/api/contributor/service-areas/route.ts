@@ -16,6 +16,7 @@
  * Auth: Bearer through getRouteAuth(). The RPC runs on the caller's session; service_role is never used here.
  */
 
+import { ownContributor } from "@/lib/contributors/own";
 import { NextResponse, type NextRequest } from "next/server";
 import { getRouteAuth } from "@/lib/supabase/route";
 import { checkRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
@@ -43,7 +44,9 @@ export async function GET(request: NextRequest) {
   if (asked !== null && !isValidUUID(asked)) {
     return NextResponse.json({ error: "invalid_contributor_id" }, { status: 400 });
   }
-  const contributorId = (asked ?? user.id).toLowerCase();
+  // Without an id it is about their own organisation, also while it waits for an admin
+  const contributorId = (asked ?? (await ownContributor(request, supabase, user.id, { anyStatus: true }))?.id)?.toLowerCase();
+  if (!contributorId) return NextResponse.json({ error: "no_contributor" }, { status: 404 });
 
   const [areas, radius, presence] = await Promise.all([
     supabase.from("contributor_service_areas").select("area_id").eq("contributor_id", contributorId),
@@ -84,7 +87,8 @@ export async function PUT(request: NextRequest) {
   const parsed = parseSelectionPayload(body);
   if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
 
-  const contributorId = parsed.contributorId ?? user.id;
+  const contributorId = parsed.contributorId ?? (await ownContributor(request, supabase, user.id, { anyStatus: true }))?.id;
+  if (!contributorId) return NextResponse.json({ error: "no_contributor" }, { status: 404 });
   const { selection } = parsed;
   const { data, error } = await supabase.rpc("set_service_areas", {
     p_contributor_id: contributorId,

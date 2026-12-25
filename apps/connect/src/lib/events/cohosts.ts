@@ -44,10 +44,12 @@ export async function acceptedCohostEventIds(client: CohostClient, contributorId
  * The PostgREST `or` filter for "created by this Contributor, or one of these events". Every id is re-checked as a UUID
  * before it is put into the filter text, so nothing but a UUID can ever reach it.
  */
-export function createdByOrIn(contributorId: string, eventIds: string[]): string {
-  if (!isValidUUID(contributorId)) throw new Error("createdByOrIn: contributorId must be a UUID");
+export function ownedByOrIn(contributorId: string, eventIds: string[]): string {
+  if (!isValidUUID(contributorId)) throw new Error("ownedByOrIn: contributorId must be a UUID");
   const ids = eventIds.filter((id) => isValidUUID(id));
-  return ids.length ? `created_by.eq.${contributorId},id.in.(${ids.join(",")})` : `created_by.eq.${contributorId}`;
+  // An organisation's, or a person's own (the public feed takes either id).
+  const own = `contributor_id.eq.${contributorId},and(created_by.eq.${contributorId},contributor_id.is.null)`;
+  return ids.length ? `${own},id.in.(${ids.join(",")})` : own;
 }
 
 /** Adds `co_host_ids` (the accepted co-hosts, in a stable order) to each event row. A failed read adds empty lists. */
@@ -75,4 +77,14 @@ export async function attachCoHostIds<T extends object>(client: CohostClient, ro
     const id = idOf(r);
     return { ...r, co_host_ids: (typeof id === "string" ? by.get(id) : undefined)?.slice().sort() ?? [] };
   });
+}
+
+/**
+ * Who a listing belongs to, for a consumer: `created_by` is the organisation, or the person when it has none. That is what the
+ * public API has always meant by it (migration 229 keeps the two apart in the table). The person who typed an organisation's
+ * listing in is nobody else's business, so their id does not leave here.
+ */
+export function withOwner<T extends object>(row: T): T {
+  const r = row as { created_by?: string | null; contributor_id?: string | null };
+  return { ...row, created_by: r.contributor_id ?? r.created_by ?? null };
 }

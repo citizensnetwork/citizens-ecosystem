@@ -9,6 +9,7 @@ import React from 'react';
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
+import { isMine } from './support/loadFrontend';
 import { join } from 'node:path';
 
 type Post = { id: string; name: string; body: string; image: string; status: string; placeName: string };
@@ -92,6 +93,7 @@ beforeAll(() => {
     inputCls: '', safeUrl: (u: string) => (/^https:\/\//.test(u) ? u : ''),
     Button: ({ children, onClick, disabled }: { children: React.ReactNode; onClick: () => void; disabled?: boolean }) => React.createElement('button', { type: 'button', onClick, disabled }, children),
   };
+  w.DATA = { isMine: isMine() };
   w.CCReport = { Action: ({ targetType, targetId }: { targetType: string; targetId: string }) => React.createElement('button', { 'data-report': targetType, 'data-id': targetId }, 'Report') };
   new Function('window', 'React', readFileSync(join(process.cwd(), 'src/frontend/app/place-posts.jsx'), 'utf8'))(window, React);
   X = (window as unknown as { CCPlacePosts: Api }).CCPlacePosts;
@@ -138,6 +140,7 @@ describe('helpers', () => {
   });
   it('knows who looks after a place: its owner, its editor, an admin', () => {
     expect(X.looksAfter({ realUser: { id: OWNER } }, OWNER)).toBe(true);
+    expect(X.looksAfter({ realUser: { id: ME, ownListingIds: [OWNER] } }, OWNER)).toBe(true);   // their organisation (migration 229)
     expect(X.looksAfter({ realUser: { id: ME } }, OWNER)).toBe(false);
     expect(X.looksAfter({ realUser: { id: ME }, isAdmin: true }, OWNER)).toBe(true);
     expect(X.looksAfter({ realUser: { id: ME }, listingRole: 'editor', activeContributorId: OWNER }, OWNER)).toBe(true);

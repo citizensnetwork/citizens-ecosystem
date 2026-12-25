@@ -4,6 +4,9 @@ import { resetRateLimitStore } from "@/lib/rate-limit";
 
 const mockClient = createMockSupabaseClient();
 
+const own = await vi.hoisted(async () => (await import("../helpers/own-contributor")).mockOwn());
+vi.mock("@/lib/contributors/own", () => own.module);
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => mockClient) }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue(mockClient),
 }));
@@ -11,6 +14,7 @@ vi.mock("@/lib/supabase/server", () => ({
 const { POST } = await import("@/app/api/contributor/profile/route");
 
 const USER_ID = "11111111-2222-3333-4444-555555555555";
+const ORG_ID = "99999999-2222-4333-8444-555555555555";
 
 function req(body: unknown) {
   return new Request("http://localhost/api/contributor/profile", {
@@ -25,10 +29,7 @@ function mockApprovedContributor() {
     data: { user: { id: USER_ID } },
     error: null,
   });
-  mockClient._chain.single.mockResolvedValueOnce({
-    data: { role: "contributor", contributor_status: "approved" },
-    error: null,
-  });
+  own.owns(ORG_ID);
 }
 
 beforeEach(() => {
@@ -48,10 +49,7 @@ describe("POST /api/contributor/profile", () => {
       data: { user: { id: USER_ID } },
       error: null,
     });
-    mockClient._chain.single.mockResolvedValueOnce({
-      data: { role: "citizen", contributor_status: null },
-      error: null,
-    });
+    own.owns(null);
     const res = await POST(req({ bio: "Hello" }));
     expect(res.status).toBe(403);
   });
@@ -76,6 +74,10 @@ describe("POST /api/contributor/profile", () => {
     expect(mockClient._chain.update).toHaveBeenCalledWith(
       expect.objectContaining({ contributor_contact_email: "hello@examplechurch.org" }),
     );
+    // the organisation's row, never the person's
+    expect(mockClient.from).toHaveBeenCalledWith("contributors");
+    expect(mockClient._chain.eq).toHaveBeenCalledWith("id", ORG_ID);
+    expect(mockClient._chain.eq).not.toHaveBeenCalledWith("id", USER_ID);
   });
 
   it("200 and clears the contact email when sent empty", async () => {
@@ -115,10 +117,7 @@ describe("POST /api/contributor/profile", () => {
       data: { user: { id: USER_ID } },
       error: null,
     });
-    mockClient._chain.single.mockResolvedValueOnce({
-      data: { role: "citizen", contributor_status: "not_applied" },
-      error: null,
-    });
+    own.owns(null);
     const res = await POST(req({ open_to_collaborate: true }));
     expect(res.status).toBe(403);
     expect(mockClient._chain.update).not.toHaveBeenCalled();

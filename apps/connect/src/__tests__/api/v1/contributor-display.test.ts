@@ -6,8 +6,8 @@ let answer: { data: unknown; error: unknown };
 const rpc = vi.fn((name: string) => Promise.resolve(name === "display_for" ? answer : { data: 0, error: null }));
 function from(table: string) {
   const chain: Record<string, unknown> = {};
-  for (const op of ["select", "eq", "gt", "gte", "lt", "lte", "in", "or", "not", "order", "range", "limit"]) chain[op] = () => chain;
-  chain.maybeSingle = () => Promise.resolve({ data: table === "profiles" ? { id: A, full_name: "Probe Org" } : null, error: null });
+  for (const op of ["select", "eq", "is", "gt", "gte", "lt", "lte", "in", "or", "not", "order", "range", "limit"]) chain[op] = () => chain;
+  chain.maybeSingle = () => Promise.resolve({ data: table === "contributors" ? { id: A, full_name: "Probe Org" } : null, error: null });
   chain.then = (res: (v: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(res);
   return chain;
 }

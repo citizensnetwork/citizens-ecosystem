@@ -24,11 +24,11 @@ async function install(page: Page, rows: Row[]) {
   await page.route("**/api/v1/events**", (r: Route) => r.fulfill({ json: { data: [], meta: {} } }));
   await page.route("**/api/v1/places**", (r: Route) => r.fulfill({ json: { data: [PLACE], meta: {} } }));
   await page.route("**/api/contributor/about-owner/social-accounts", (r: Route) => r.fulfill({ status: 404, json: { error: "none" } }));
-  await page.route(`${FAKE_PROJECT}/rest/v1/profiles**`, (r: Route) => {
+  await page.route(`${FAKE_PROJECT}/rest/v1/contributors**`, (r: Route) => {
     const req = r.request();
     if (req.method() === "OPTIONS") return r.fallback();
     const wantsObject = (req.headers().accept ?? "").includes("vnd.pgrst.object");
-    const row = { id: OWNER.id, full_name: OWNER.fullName, role: "contributor", contributor_status: "approved", contributor_slug: "about-owner", contributor_kind: "ministry", category: "churches-ministries" };
+    const row = { id: OWNER.id, full_name: OWNER.fullName, contributor_status: "approved", contributor_slug: "about-owner", contributor_kind: "ministry", category: "churches-ministries" };
     return r.fulfill({ json: wantsObject ? row : [row], headers: FAKE_PROJECT_CORS });
   });
   await page.route(`${FAKE_PROJECT}/rest/v1/listing_about**`, (r: Route) => {

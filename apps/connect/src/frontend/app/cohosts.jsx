@@ -86,23 +86,30 @@
 
   /**
    * Accept / Decline under a co-host invitation notification.
-   *   sb, me (the signed-in person's id), eventId, toast, onAnswered (optional)
+   *   sb, mine (the ids of the organisations the signed-in person owns), eventId, toast, onAnswered (optional)
    * Shows the buttons only while the invitation is still open; otherwise it says what became of it.
    */
-  function CohostInviteActions({ sb, me, eventId, toast, onAnswered }) {
+  function CohostInviteActions({ sb, mine, eventId, toast, onAnswered }) {
     const C = window.CCCohosts;
     const [status, setStatus] = useState(undefined);   // undefined = loading; null = none / gone; 'invited' | 'accepted' | 'declined'
+    const [invited, setInvited] = useState(null);      // the organisation the invitation is for
     const [busy, setBusy] = useState(false);
+    const ids = (mine || []).join(',');
     useEffect(() => {
       let live = true;
-      if (!sb || !me || !eventId) { setStatus(null); return undefined; }
-      C.myInvitations(sb, me).then((m) => { if (live) setStatus(m.get(eventId) || null); }).catch(() => { if (live) setStatus(null); });
+      if (!sb || !ids || !eventId) { setStatus(null); return undefined; }
+      C.myInvitations(sb, ids.split(',')).then((m) => {
+        if (!live) return;
+        const found = m.get(eventId);
+        setInvited(found ? found.contributorId : null);
+        setStatus(found ? found.status : null);
+      }).catch(() => { if (live) setStatus(null); });
       return () => { live = false; };
-    }, [sb, me, eventId]);
+    }, [sb, ids, eventId]);
 
     const answer = async (accept) => {
       setBusy(true);
-      const r = await C.respond(sb, eventId, accept);
+      const r = await C.respond(sb, eventId, accept, invited);
       setBusy(false);
       if (r.ok) {
         setStatus(r.status || (accept ? 'accepted' : 'declined'));

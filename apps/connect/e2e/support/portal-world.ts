@@ -9,6 +9,8 @@ import { FAKE_PROJECT, FAKE_PROJECT_CORS, mockAppShell, signInToFakeProject } fr
 // ════════════════════════════════════════════════════════════════════
 
 export const OWNER = { id: "55555555-5555-4555-8555-555555555555", email: "owner@owner.example", fullName: "Copper Kettle Coffee" };
+/** The person who signs in. They own the organisation above, which has an id and a name of its own (migration 229). */
+export const PERSON = { id: "66666666-6666-4666-8666-666666666666", email: OWNER.email, fullName: "Ann Baker" };
 export const SLUG = "copper-kettle-coffee";
 export const EVENTS = {
   soon: "e0000000-0000-4000-8000-000000000001",
@@ -86,7 +88,7 @@ export async function openPortalWorld(page: Page, patch: Partial<World> = {}): P
 
   await mockAppShell(page, { supabaseUrl: FAKE_PROJECT, anonKey: "e2e-anon-key" });
   await signInToFakeProject(page, {
-    user: OWNER, profile: { role: "contributor", contributor_status: "approved" },
+    user: PERSON, profile: { role: "contributor", contributor_status: "approved" }, listing: profile,
     rpc: (fn) => {
       world.calls.push(`rpc ${fn}`);
       if (fn === "start_pop_up") {
@@ -141,8 +143,8 @@ export async function openPortalWorld(page: Page, patch: Partial<World> = {}): P
     return route.fulfill({ headers: FAKE_PROJECT_CORS, json: get(new URL(r.url())) });
   });
   const mine = (rows: Record<string, unknown>[]) => (url: URL) => {
-    const owner = url.searchParams.get("created_by");
-    return owner?.startsWith("eq.") ? rows.filter((r) => r.created_by === owner.slice(3)) : [];
+    const owner = url.searchParams.get("contributor_id");
+    return owner?.startsWith("eq.") ? rows.filter((r) => r.created_by === owner.slice(3)).map((r) => ({ ...r, created_by: PERSON.id, contributor_id: OWNER.id })) : [];
   };
   await table("events", mine(world.events), (route) => {
     const id = new URL(route.request().url()).searchParams.get("id")?.replace(/^eq\./, "");

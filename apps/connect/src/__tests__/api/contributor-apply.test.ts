@@ -43,11 +43,9 @@ function mockUser(user: { id: string } | null) {
   mockGetRouteAuth.mockResolvedValueOnce({ supabase: mockClient, user });
 }
 
-/** The two pre-flight reads: the caller's profile, then any existing pending application. */
-function preflight(profile: Record<string, unknown> = { contributor_status: "not_applied", role: "citizen" }) {
-  mockClient._chain.maybeSingle
-    .mockResolvedValueOnce({ data: profile, error: null })
-    .mockResolvedValueOnce({ data: null, error: null });
+/** The one pre-flight read: any existing pending application. */
+function preflight() {
+  mockClient._chain.maybeSingle.mockResolvedValueOnce({ data: null, error: null });
 }
 
 function insertedRow(): Record<string, unknown> | undefined {
@@ -78,26 +76,17 @@ describe("POST /api/contributor/apply", () => {
     expect(res.status).toBe(401);
   });
 
-  it("returns 409 when already approved contributor", async () => {
+  it("lets someone who already runs an organisation apply for another one (migration 229)", async () => {
     mockUser({ id: USER_ID });
-    // first maybySingle → profile.contributor_status = "approved", role = "contributor"
-    mockClient._chain.maybeSingle.mockResolvedValueOnce({
-      data: { contributor_status: "approved", role: "contributor" },
-      error: null,
-    });
-    const res = await POST(makeReq({ display_name: "Hope Ministries" }));
-    expect(res.status).toBe(409);
-    const json = await res.json();
-    expect(json.error).toBe("already_approved");
+    preflight();
+    const res = await POST(makeReq({ display_name: "Second Ministry" }));
+    expect(res.status).toBe(200);
+    expect(insertedRow()).toMatchObject({ user_id: USER_ID, display_name: "Second Ministry", status: "pending" });
   });
 
   it("returns 409 when pending application already exists", async () => {
     mockUser({ id: USER_ID });
-    mockClient._chain.maybeSingle
-      // profiles.contributor_status
-      .mockResolvedValueOnce({ data: { contributor_status: "pending" }, error: null })
-      // existing pending
-      .mockResolvedValueOnce({ data: { id: "app-1" }, error: null });
+    mockClient._chain.maybeSingle.mockResolvedValueOnce({ data: { id: "app-1" }, error: null });
     const res = await POST(makeReq({ display_name: "Kingdom Hub" }));
     expect(res.status).toBe(409);
     const json = await res.json();
@@ -367,7 +356,7 @@ describe("POST /api/contributor/apply", () => {
 
     it("lets a previously rejected applicant apply again", async () => {
       mockUser({ id: USER_ID });
-      preflight({ contributor_status: "rejected", role: "citizen" });
+      preflight();
       const res = await POST(makeReq({ display_name: "Grace Hub" }));
       expect(res.status).toBe(200);
       expect(adminClient._chain.insert).toHaveBeenCalledTimes(1);

@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getRouteAuth } from "@/lib/supabase/route";
+import { contributorOwnerIds, ownContributors } from "@/lib/contributors/own";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { checkRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 import { isValidUUID } from "@/lib/validation";
 
@@ -8,6 +10,13 @@ import { isValidUUID } from "@/lib/validation";
  * Contributor: see pending + active requests.
  * Admin: see their own requests to this contributor.
  */
+/** Every owner of the organisation hears of it. */
+async function notifyOwners(contributorId: string, notice: Record<string, unknown>) {
+  const admin = createAdminClient();
+  const owners = await contributorOwnerIds(admin, contributorId);
+  if (owners.length) await admin.from("notifications").insert(owners.map((user_id) => ({ user_id, ...notice })));
+}
+
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ handle: string }> }
@@ -17,10 +26,10 @@ export async function GET(
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { data: contributor } = await supabase
-    .from("profiles")
-    .select("id, role")
+    .from("contributors")
+    .select("id")
     .eq("contributor_slug", handle)
-    .maybeSingle<{ id: string; role: string }>();
+    .maybeSingle<{ id: string }>();
 
   if (!contributor) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
@@ -30,7 +39,7 @@ export async function GET(
     .eq("id", user.id)
     .maybeSingle<{ role: string }>();
 
-  const isOwner = user.id === contributor.id;
+  const isOwner = (await ownContributors(supabase, user.id)).some((c) => c.id === contributor.id);
   const isAdmin = viewerProfile?.role === "admin";
 
   if (!isOwner && !isAdmin) {
@@ -92,7 +101,7 @@ export async function POST(
   }
 
   const { data: contributor } = await supabase
-    .from("profiles")
+    .from("contributors")
     .select("id")
     .eq("contributor_slug", handle)
     .maybeSingle<{ id: string }>();
@@ -144,8 +153,7 @@ export async function POST(
   }
 
   // Notify the contributor
-  await supabase.from("notifications").insert({
-    user_id: contributor.id,
+  await notifyOwners(contributor.id, {
     type: "admin_elevation_request",
     title: "Dashboard access requested",
     body: "An admin has requested access to your dashboard. Review in your dashboard settings.",
@@ -170,7 +178,7 @@ export async function PATCH(
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { data: contributor } = await supabase
-    .from("profiles")
+    .from("contributors")
     .select("id")
     .eq("contributor_slug", handle)
     .maybeSingle<{ id: string }>();
@@ -183,7 +191,7 @@ export async function PATCH(
     .eq("id", user.id)
     .maybeSingle<{ role: string }>();
 
-  const isOwner = user.id === contributor.id;
+  const isOwner = (await ownContributors(supabase, user.id)).some((c) => c.id === contributor.id);
   const isAdmin = viewerProfile?.role === "admin";
 
   if (!isOwner && !isAdmin) {
@@ -304,8 +312,7 @@ export async function PATCH(
     });
 
     // Notify the contributor that their admin session ended
-    await supabase.from("notifications").insert({
-      user_id: contributor.id,
+    await notifyOwners(contributor.id, {
       type: "admin_on_behalf_action",
       title: "Admin ended their dashboard session",
       body: "An admin has ended their access session to your dashboard.",

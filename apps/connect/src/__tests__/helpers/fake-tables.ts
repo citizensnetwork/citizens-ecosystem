@@ -4,7 +4,8 @@
  *
  * Supports the chains the automation routes use: select / eq / gte / limit,
  * insert / upsert (with ignoreDuplicates + onConflict) / update, and the
- * maybeSingle / single / awaited-array terminals. Not a database: no joins, no
+ * maybeSingle / single / awaited-array terminals. Not a database: no joins (an embed
+ * `member:profiles!fk(…)` hands back the value a test stored under `member`), no
  * ordering, string comparison for gte (fine for ISO timestamps).
  */
 
@@ -19,6 +20,7 @@ export function createFakeTables(tableNames: string[]) {
   function from(table: string) {
     const eqs: [string, unknown][] = [];
     const gtes: [string, string][] = [];
+    const iss: [string, unknown][] = [];
     const ins: [string, unknown[]][] = [];
     let op: "select" | "insert" | "upsert" | "update" = "select";
     let payload: Row = {};
@@ -31,7 +33,7 @@ export function createFakeTables(tableNames: string[]) {
 
     const matching = () =>
       state[table].filter(
-        (r) => eqs.every(([c, v]) => r[c] === v) && gtes.every(([c, v]) => String(r[c] ?? "") >= v) && ins.every(([c, vs]) => vs.includes(r[c])),
+        (r) => eqs.every(([c, v]) => r[c] === v) && gtes.every(([c, v]) => String(r[c] ?? "") >= v) && ins.every(([c, vs]) => vs.includes(r[c])) && iss.every(([c, v]) => (r[c] ?? null) === v),
       );
 
     const run = (mode: "many" | "maybe" | "single") => {
@@ -57,13 +59,14 @@ export function createFakeTables(tableNames: string[]) {
     const b: Record<string, unknown> = {
       select: (cols?: string) => {
         selected = true;
-        const list = typeof cols === "string" && cols.trim() !== "*" ? cols.split(",").map((c) => c.trim()).filter(Boolean) : null;
+        const list = typeof cols === "string" && cols.trim() !== "*" ? cols.replace(/\([^)]*\)/g, "").split(",").map((c) => c.trim().split(":")[0]).filter(Boolean) : null;
         if (list) columns = list;
         return b;
       },
       eq: (c: string, v: unknown) => (eqs.push([c, v]), b),
       gte: (c: string, v: string) => (gtes.push([c, v]), b),
       in: (c: string, vs: unknown[]) => (ins.push([c, vs]), b),
+      is: (c: string, v: unknown) => (iss.push([c, v]), b),
       limit: () => b,
       // ordering, paging and free-text filters are not modelled: they pass straight through
       order: () => b,

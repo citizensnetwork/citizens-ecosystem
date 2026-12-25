@@ -13,6 +13,7 @@
 import { getRouteAuth } from "@/lib/supabase/route";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { NextResponse } from "next/server";
+import { ownContributor } from "@/lib/contributors/own";
 import { checkRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 import { CONTRIBUTOR_KIND_LABELS, isContributorKind, type ContributorKind } from "@/types/db";
 
@@ -32,13 +33,12 @@ export async function POST(request: Request) {
   }
 
   // 3. Fetch profile and verify contributor + approved
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role, contributor_status, contributor_kind, full_name")
-    .eq("id", user.id)
-    .maybeSingle();
+  const own = await ownContributor(request, supabase, user.id, { anyStatus: true });
+  const { data: profile } = own
+    ? await supabase.from("contributors").select("contributor_status, contributor_kind, full_name").eq("id", own.id).maybeSingle()
+    : { data: null };
 
-  if (!profile || profile.role !== "contributor") {
+  if (!own || !profile) {
     return NextResponse.json({ error: "Contributor only" }, { status: 403 });
   }
   if (profile.contributor_status !== "approved") {
@@ -88,13 +88,14 @@ export async function POST(request: Request) {
     .upsert(
       {
         user_id: user.id,
+        contributor_id: own.id,
         current_kind: profile.contributor_kind,
         requested_kind,
         reason: reason || null,
         status: "pending",
         created_at: new Date().toISOString(),
       },
-      { onConflict: "user_id" }
+      { onConflict: "contributor_id" }
     );
 
   if (insertError) {
@@ -121,7 +122,7 @@ export async function POST(request: Request) {
           title: "Contributor type-change request",
           body: `${profile.full_name ?? "A contributor"} has requested to change their type to ${kindLabel}.`,
           link_url: "/admin/contributors",
-          metadata: { requester_id: user.id, requested_kind },
+          metadata: { requester_id: user.id, contributor_id: own.id, requested_kind },
         }))
       );
     }

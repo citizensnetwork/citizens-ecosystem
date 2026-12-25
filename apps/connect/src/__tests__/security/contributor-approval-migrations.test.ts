@@ -91,7 +91,7 @@ describe("approve_contributor_application (live definition)", () => {
   it("keeps SECURITY DEFINER with search_path = '' and the null-uid guard", () => {
     const h = flat(def!.header);
     expect(h).toContain("security definer");
-    expect(h).toMatch(/set search_path to ''/);
+    expect(h).toMatch(/set search_path (to|=) ''/);
     expect(flat(def!.body)).toContain("auth.uid() is null or not public.is_admin()");
   });
 
@@ -101,7 +101,7 @@ describe("approve_contributor_application (live definition)", () => {
 
   it("copies no_fixed_location, and drops the pin for an online-only applicant", () => {
     const b = flat(def!.body);
-    expect(b).toContain("contributor_no_fixed_location = coalesce(app.no_fixed_location");
+    expect(b).toContain("contributor_no_fixed_location = app.no_fixed_location");
     expect(b).toMatch(/physical_latitude = case when app\.no_fixed_location then null/);
   });
 
@@ -119,7 +119,7 @@ describe("reject_contributor_application (live definition)", () => {
 
   it("keeps SECURITY DEFINER with search_path = '' and the null-uid guard", () => {
     expect(def).not.toBeNull();
-    expect(flat(def!.header)).toMatch(/set search_path to ''/);
+    expect(flat(def!.header)).toMatch(/set search_path (to|=) ''/);
     expect(flat(def!.body)).toContain("auth.uid() is null or not public.is_admin()");
   });
 
@@ -132,12 +132,23 @@ describe("reject_contributor_application (live definition)", () => {
   });
 });
 
-describe("every other path that approves an account also resets contributor_hidden", () => {
-  it("claim_admin_created_contributor resets the flag and keeps search_path = ''", () => {
-    const def = liveDefinition("claim_admin_created_contributor");
-    expect(def).not.toBeNull();
-    expect(flat(def!.header)).toMatch(/set search_path to ''/);
-    expect(flat(def!.body)).toMatch(/contributor_status = 'approved',\s*contributor_hidden = false/);
+describe("claiming a listing that was made for somebody (migration 229)", () => {
+  const def = liveDefinition("claim_admin_created_contributor");
+  const b = flat(def!.body);
+
+  it("keeps search_path = '' and asks for a verified address", () => {
+    expect(flat(def!.header)).toMatch(/set search_path (to|=) ''/);
+    expect(b).toContain("email_not_verified");
+  });
+
+  it("adds an owner to the listing and changes nothing on the person's own profile", () => {
+    expect(b).toMatch(/insert into public\.team_memberships \(contributor_id, member_id, role, status\) values \(ledger\.placeholder_id, auth\.uid\(\), 'owner', 'active'\)/);
+    expect(b).not.toContain("public.profiles");
+  });
+
+  it("only reaches a listing that is live: one an admin hid stays hidden, and is not handed out", () => {
+    expect(b).toContain("public.live_contributor(lc.placeholder_id)");
+    expect(b).not.toContain("contributor_hidden");
   });
 });
 
@@ -157,7 +168,7 @@ describe("D-12: no self-approval path is left", () => {
     expect(guard).not.toBeNull();
     const h = flat(guard!.header);
     expect(h).not.toContain("security definer"); // current_user would always be the owner
-    expect(h).toMatch(/set search_path to ''/);
+    expect(h).toMatch(/set search_path (to|=) ''/);
     expect(flat(guard!.body)).toContain("current_user not in ('anon', 'authenticated')");
   });
 

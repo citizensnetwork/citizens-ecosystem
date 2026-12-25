@@ -110,7 +110,7 @@ export async function filterContributorPlaceIds(
   const { data } = await supabase
     .from("places")
     .select("id")
-    .eq("created_by", contributorId)
+    .eq("contributor_id", contributorId)
     .in("id", placeIds);
   return ((data ?? []) as Array<{ id: string }>).map((r) => r.id);
 }

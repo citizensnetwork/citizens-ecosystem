@@ -657,6 +657,9 @@
         h('button', { type: 'button', className: 'cn-primary', onClick: () => app.go('apply') }, 'Apply again')) : null,
       !app.isContributor && !app.isPendingApplicant && app.contributorStatus !== 'rejected' ? h('section', { className: 'ps-section' },
         h('button', { type: 'button', className: 'cn-primary', onClick: () => app.go('apply') }, applyLabel)) : null,
+      // One person can run several (migration 229). Each one waits for an admin, like the first.
+      app.isContributor ? h('section', { className: 'ps-section' },
+        h('button', { type: 'button', className: 'cn-text', 'data-setting': 'another-listing', onClick: () => app.go('apply') }, 'Add another listing')) : null,
       h('section', { className: 'ps-section' }, h('h2', null, 'Account'),
         h('button', { type: 'button', className: 'ps-row cn-glass', onClick: () => setDetail('Cover and profile photo') },
           h('span', null, h('b', null, 'Cover and profile photo'), h('small', null, 'Tap the cover or photo on Me, or change them here.'))),

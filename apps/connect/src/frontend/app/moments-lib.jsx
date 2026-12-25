@@ -62,18 +62,21 @@
       .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
   }
 
-  /** The signed-in Contributor's own live notes, newest first. Throws when the read fails. */
-  async function listMine(sb, userId, nowIso) {
-    const { data, error } = await sb.from(TABLE).select(COLS).eq('contributor_id', userId)
+  // Whose note is it? A person's own (`who` is their id) or an organisation's ({ contributorId }): exactly one of the two columns is set.
+  const whose = (who) => (who && typeof who === 'object' ? ['contributor_id', who.contributorId] : ['author_id', who]);
+
+  /** One person's, or one organisation's, own live notes, newest first. Throws when the read fails. */
+  async function listMine(sb, who, nowIso) {
+    const { data, error } = await sb.from(TABLE).select(COLS).eq(...whose(who))
       .gt('expires_at', nowIso || new Date().toISOString()).order('created_at', { ascending: false });
     if (error) throw error;
     return data || [];
   }
 
   /** The signed-in person's own ended notes still inside the keep window, newest first. Row-level security hides others'. Throws on failure. */
-  async function listEarlier(sb, userId, nowIso) {
+  async function listEarlier(sb, who, nowIso) {
     const nowMs = nowIso ? Date.parse(nowIso) : Date.now();
-    const { data, error } = await sb.from(TABLE).select(COLS).eq('contributor_id', userId)
+    const { data, error } = await sb.from(TABLE).select(COLS).eq(...whose(who))
       .lte('expires_at', new Date(nowMs).toISOString())
       .gt('expires_at', new Date(nowMs - KEEP_DAYS * 86400000).toISOString())
       .order('created_at', { ascending: false }).limit(EARLIER_LIMIT);
@@ -82,15 +85,15 @@
   }
 
   /**
-   * Post one note as the signed-in person. Resolves { status: 'posted', moment } | { status: 'empty' | 'too_long' }
+   * Post one note as the signed-in person, or in the name of an organisation they own or edit (see whose). Resolves { status: 'posted', moment } | { status: 'empty' | 'too_long' }
    * (nothing was sent) | { status: 'limit' } (5 are already live) | { status: 'not_allowed' } (RLS denied — usually signed out).
    * Throws on any other failure. The expiry is the database's: it sets it, the caller never can.
    */
-  async function post(sb, userId, text, imageUrl) {
+  async function post(sb, who, text, imageUrl) {
     const verdict = check(text);
     if (verdict !== 'ok') return { status: verdict };
     const image = typeof imageUrl === 'string' && imageUrl && imageUrl.length <= MAX_URL ? imageUrl : null;
-    const { data, error } = await sb.from(TABLE).insert({ contributor_id: userId, body: clean(text), image_url: image }).select(COLS).single();
+    const { data, error } = await sb.from(TABLE).insert({ [whose(who)[0]]: whose(who)[1], body: clean(text), image_url: image }).select(COLS).single();
     if (!error) return { status: 'posted', moment: data };
     if (error.code === 'P0001' && String(error.message || '').indexOf('moments_limit') !== -1) return { status: 'limit' };
     if (error.code === '42501') return { status: 'not_allowed' };

@@ -132,17 +132,15 @@ export async function POST(request: Request) {
       .from("places")
       .select("*, categories(*)")
       .limit(MAX_CANDIDATES),
-    // Exactly the public columns scoreContributor() reads — profiles is
+    // Exactly the public columns scoreContributor() reads — contributors is
     // column-allowlisted (mig 176), so `*` would be denied. Hidden
     // (moderated) contributors are excluded like every other listing.
     supabase
-      .from("profiles")
-      .select(
-        "id, full_name, bio, physical_address, contributor_kind, physical_latitude, physical_longitude",
-      )
-      .eq("role", "contributor")
+      .from("contributors")
+      .select("id, full_name, bio, physical_address, contributor_kind, physical_latitude, physical_longitude")
       .eq("contributor_status", "approved")
       .eq("contributor_hidden", false)
+      .is("deleted_at", null)
       .limit(MAX_CANDIDATES),
   ]);
 

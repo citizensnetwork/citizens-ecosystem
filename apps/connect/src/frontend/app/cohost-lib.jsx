@@ -36,8 +36,8 @@
 
   /** The organiser invites `contributorId` to co-host `eventId`. Resolves { ok, reason?, message? }. */
   const invite = (sb, eventId, contributorId) => call(sb, 'invite_event_cohost', { p_event_id: eventId, p_contributor_id: contributorId });
-  /** The invited Contributor answers: accept = true or false. Resolves { ok, status?: 'accepted' | 'declined', reason?, message? }. */
-  const respond = (sb, eventId, accept) => call(sb, 'respond_event_cohost', { p_event_id: eventId, p_accept: !!accept });
+  /** The invited Contributor answers (contributorId: which of their organisations was invited): accept = true or false. Resolves { ok, status?: 'accepted' | 'declined', reason?, message? }. */
+  const respond = (sb, eventId, accept, contributorId) => call(sb, 'respond_event_cohost', { p_event_id: eventId, p_accept: !!accept, p_contributor_id: contributorId || null });
   /** The organiser removes a co-host, or a co-host steps off (contributorId is then their own id). */
   const remove = (sb, eventId, contributorId) => call(sb, 'remove_event_cohost', { p_event_id: eventId, p_contributor_id: contributorId });
 
@@ -48,12 +48,16 @@
     return (data || []).map((r) => ({ contributorId: r.contributor_id, status: r.status }));
   }
 
-  /** Every invitation addressed to the signed-in person: Map of eventId -> 'invited' | 'accepted' | 'declined'. */
-  async function myInvitations(sb, userId) {
-    const { data, error } = await sb.from('event_cohosts').select('event_id,status').eq('contributor_id', userId);
-    if (error) throw error;
+  /** Every invitation addressed to these organisations: Map of eventId -> { status: 'invited' | 'accepted' | 'declined', contributorId }. An open one wins. */
+  async function myInvitations(sb, contributorIds) {
     const out = new Map();
-    (data || []).forEach((r) => out.set(r.event_id, r.status));
+    if (!(contributorIds || []).length) return out;
+    const { data, error } = await sb.from('event_cohosts').select('event_id,contributor_id,status').in('contributor_id', contributorIds);
+    if (error) throw error;
+    (data || []).forEach((r) => {
+      const had = out.get(r.event_id);
+      if (!had || r.status === 'invited') out.set(r.event_id, { status: r.status, contributorId: r.contributor_id });
+    });
     return out;
   }
 

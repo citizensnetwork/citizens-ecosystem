@@ -4,8 +4,8 @@ import { createFakeTables, type Row } from "../../helpers/fake-tables";
 const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
 
-const fake = createFakeTables(["profiles", "listing_suggestions"]);
-const state = fake.state as { profiles: Row[]; listing_suggestions: Row[] };
+const fake = createFakeTables(["contributors", "team_memberships", "listing_suggestions"]);
+const state = fake.state as { contributors: Row[]; team_memberships: Row[]; listing_suggestions: Row[] };
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => ({ from: (table: string) => fake.from(table) })) }));
 
 const gate = vi.fn();
@@ -20,19 +20,22 @@ const KEY = { id: "key-1", owner_id: "admin-1", scopes: ["automation:digest"], r
 const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
 const req = () => new Request("https://connect.example/api/automation/digest", { method: "POST", headers: { Authorization: "Bearer cck_live_x" } });
 
-const profile = (over: Row = {}) => ({
+const listing = (over: Row = {}) => ({
   id: A,
   full_name: "Grace Fellowship",
-  email: "office@grace.example",
-  notification_email: null,
-  role: "contributor",
   contributor_status: "approved",
   contributor_hidden: false,
   deleted_at: null,
   auto_update_level: "suggest",
   auto_update_nudged_at: null,
-  notification_prefs: { contributor_updates: true },
   ...over,
+});
+/** Someone who owns the listing: the digest goes to them. */
+const owner = (over: Row = {}, contributor_id = A): Row => ({
+  contributor_id,
+  role: "owner",
+  status: "active",
+  member: { email: "office@grace.example", notification_email: null, notification_prefs: { contributor_updates: true }, ...over },
 });
 const pending = (contributor_id = A, hours = 2, over: Row = {}) => ({ contributor_id, status: "pending", created_at: ago(hours), payload: { title: "SECRET-TITLE" }, ...over });
 
@@ -41,7 +44,8 @@ beforeEach(() => {
   fake.reset();
   gate.mockResolvedValue({ key: KEY, identifier: "key:1" });
   sendEmail.mockResolvedValue("sent");
-  state.profiles = [profile()];
+  state.contributors = [listing()];
+  state.team_memberships = [owner()];
   state.listing_suggestions = [pending()];
 });
 
@@ -71,7 +75,7 @@ describe("POST /api/automation/digest: the email", () => {
     expect(mail.subject).toBe("Grace Fellowship has 3 new suggested updates on Citizens Connect");
     expect(mail.html).toContain("https://connect.example/dashboard/suggestions");
     expect(mail.text).toContain("https://connect.example/dashboard/suggestions");
-    expect(typeof state.profiles[0].auto_update_nudged_at).toBe("string");
+    expect(typeof state.contributors[0].auto_update_nudged_at).toBe("string");
   });
 
   it("says 'suggested update' for exactly one", async () => {
@@ -87,7 +91,7 @@ describe("POST /api/automation/digest: the email", () => {
   });
 
   it("escapes the Contributor's name in the HTML and keeps a hostile name on one line in the subject", async () => {
-    state.profiles = [profile({ full_name: "<img src=x onerror=1>\r\nBcc: x@evil.example" })];
+    state.contributors = [listing({ full_name: "<img src=x onerror=1>\r\nBcc: x@evil.example" })];
     await POST(req());
     const mail = sendEmail.mock.calls[0][0] as { html: string; subject: string };
     expect(mail.html).not.toContain("<img");
@@ -96,13 +100,13 @@ describe("POST /api/automation/digest: the email", () => {
   });
 
   it("uses the notification address when there is one", async () => {
-    state.profiles = [profile({ notification_email: "alerts@grace.example" })];
+    state.team_memberships = [owner({ notification_email: "alerts@grace.example" })];
     await POST(req());
     expect((sendEmail.mock.calls[0][0] as { to: string }).to).toBe("alerts@grace.example");
   });
 
   it("counts only suggestions created since the last nudge", async () => {
-    state.profiles = [profile({ auto_update_nudged_at: ago(30) })];
+    state.contributors = [listing({ auto_update_nudged_at: ago(30) })];
     state.listing_suggestions = [pending(A, 40), pending(A, 29), pending(A, 5)];
     await POST(req());
     expect((sendEmail.mock.calls[0][0] as { subject: string }).subject).toContain("has 2 new suggested updates");
@@ -116,19 +120,17 @@ describe("POST /api/automation/digest: who is NOT emailed", () => {
     ["the listing is hidden", { contributor_hidden: true }, "not_eligible"],
     ["the listing is deleted", { deleted_at: "2026-01-01T00:00:00Z" }, "not_eligible"],
     ["not approved", { contributor_status: "pending" }, "not_eligible"],
-    ["not a Contributor", { role: "citizen" }, "not_eligible"],
-    ["they switched off contributor updates", { notification_prefs: { contributor_updates: false } }, "opted_out"],
     ["they were nudged less than 20 hours ago", { auto_update_nudged_at: ago(5) }, "too_soon"],
     ["everything pending is older than the last nudge", { auto_update_nudged_at: ago(25) }, "nothing_new"],
   ];
   for (const [why, over, reason] of cases) {
     it(`not when ${why}`, async () => {
-      state.profiles = [profile(over)];
+      state.contributors = [listing(over)];
       state.listing_suggestions = [pending(A, why.includes("older") ? 30 : 2)];
       const res = await POST(req());
       expect(sendEmail).not.toHaveBeenCalled();
       expect((await res.json()).skipped).toEqual({ [reason]: 1 });
-      expect(state.profiles[0].auto_update_nudged_at ?? null).toBe(over.auto_update_nudged_at ?? null);
+      expect(state.contributors[0].auto_update_nudged_at ?? null).toBe(over.auto_update_nudged_at ?? null);
     });
   }
 
@@ -139,8 +141,23 @@ describe("POST /api/automation/digest: who is NOT emailed", () => {
     expect(sendEmail).not.toHaveBeenCalled();
   });
 
+  it("not the owner who switched off contributor updates; another owner still gets it (migration 229)", async () => {
+    state.team_memberships = [owner({ notification_prefs: { contributor_updates: false } })];
+    expect((await (await POST(req())).json()).skipped).toEqual({ opted_out: 1 });
+    expect(sendEmail).not.toHaveBeenCalled();
+    state.team_memberships.push(owner({ email: "second@grace.example" }));
+    await POST(req());
+    expect(sendEmail.mock.calls.map((c) => (c[0] as { to: string }).to)).toEqual(["second@grace.example"]);
+  });
+
+  it("not somebody who only helps with the listing", async () => {
+    state.team_memberships = [{ ...owner(), role: "editor" }];
+    await POST(req());
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
   it("a notification preference that was never set still gets the email (the default is on)", async () => {
-    state.profiles = [profile({ notification_prefs: null })];
+    state.team_memberships = [owner({ notification_prefs: null })];
     await POST(req());
     expect(sendEmail).toHaveBeenCalledTimes(1);
   });
@@ -148,7 +165,7 @@ describe("POST /api/automation/digest: who is NOT emailed", () => {
 
 describe("POST /api/automation/digest: one run, several Contributors, and failures", () => {
   it("handles each Contributor on their own", async () => {
-    state.profiles = [profile(), profile({ id: B, full_name: "Other Org", email: "o@other.example", auto_update_level: "off" })];
+    state.contributors = [listing(), listing({ id: B, full_name: "Other Org", auto_update_level: "off" })];
     state.listing_suggestions = [pending(A, 2), pending(B, 2)];
     const res = await POST(req());
     expect(await res.json()).toEqual({ considered: 2, sent: 1, failed: 0, skipped: { automation_off: 1 } });
@@ -156,20 +173,21 @@ describe("POST /api/automation/digest: one run, several Contributors, and failur
   });
 
   it("a failed send is counted, not stamped (the next run retries), and does not stop the others", async () => {
-    state.profiles = [profile(), profile({ id: B, full_name: "Other Org", email: "o@other.example" })];
+    state.contributors = [listing(), listing({ id: B, full_name: "Other Org" })];
+    state.team_memberships = [owner(), owner({ email: "o@other.example" }, B)];
     state.listing_suggestions = [pending(A, 2), pending(B, 2)];
     sendEmail.mockResolvedValueOnce("failed").mockResolvedValueOnce("sent");
     const res = await POST(req());
     expect(await res.json()).toEqual({ considered: 2, sent: 1, failed: 1, skipped: {} });
-    expect(state.profiles[0].auto_update_nudged_at).toBe(null);
-    expect(typeof state.profiles[1].auto_update_nudged_at).toBe("string");
+    expect(state.contributors[0].auto_update_nudged_at).toBe(null);
+    expect(typeof state.contributors[1].auto_update_nudged_at).toBe("string");
   });
 
   it("'skipped' (no mailer configured) is not stamped either", async () => {
     sendEmail.mockResolvedValue("skipped");
     const res = await POST(req());
     expect((await res.json()).skipped).toEqual({ not_sent: 1 });
-    expect(state.profiles[0].auto_update_nudged_at).toBe(null);
+    expect(state.contributors[0].auto_update_nudged_at).toBe(null);
   });
 
   it("running it twice in a row sends once", async () => {

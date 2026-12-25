@@ -1,5 +1,5 @@
 // Shared server helper — resolves a contributor vanity slug to a
-// lightweight profile row. Extracted out of the /c/[slug] page so it
+// lightweight row of the organisation. Extracted out of the /c/[slug] page so it
 // can be imported by the page and its generateMetadata without tripping
 // Next.js 15's "no arbitrary exports from page files" rule.
 //
@@ -15,7 +15,6 @@ import { createClient } from "@/lib/supabase/server";
 export type ContributorSlugLookup = {
   id: string;
   full_name: string | null;
-  role: string;
   contributor_status: string | null;
   bio: string | null;
 };
@@ -24,11 +23,12 @@ export const resolveContributorSlug = cache(
   async (slug: string): Promise<ContributorSlugLookup | null> => {
     const supabase = await createClient();
     const { data } = await supabase
-      .from("profiles")
-      .select("id, full_name, role, contributor_status, bio")
+      .from("contributors")
+      .select("id, full_name, contributor_status, bio")
       .eq("contributor_slug", slug)
-      .in("role", ["contributor", "admin"])
       .eq("contributor_status", "approved")
+      .eq("contributor_hidden", false)
+      .is("deleted_at", null)
       .maybeSingle<ContributorSlugLookup>();
     return data;
   },

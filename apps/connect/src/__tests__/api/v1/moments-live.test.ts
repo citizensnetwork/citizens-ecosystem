@@ -52,8 +52,8 @@ describe("GET /api/v1/moments/live", () => {
       ],
       error: null,
     };
-    // B is a citizen / not approved — omitted from profiles answer.
-    answers.profiles = { data: [{ id: A }, { id: C }], error: null };
+    // B is a citizen / not approved — omitted from the contributors answer.
+    answers.contributors = { data: [{ id: A }, { id: C }], error: null };
     const res = await get();
     expect(res.status).toBe(200);
     expect(res.headers.get("Cache-Control")).toContain("s-maxage=60");
@@ -63,14 +63,14 @@ describe("GET /api/v1/moments/live", () => {
       { id: "m3", contributor_id: C, about_place_id: "place-1", about_event_id: null },
     ]);
     expect(calls.filter((c) => c.table === "moments")).toHaveLength(1);
-    expect(calls.filter((c) => c.table === "profiles")).toHaveLength(1);
+    expect(calls.filter((c) => c.table === "contributors")).toHaveLength(1);
   });
 
   it("returns an empty list when there are no live Moments", async () => {
     answers.moments = { data: [], error: null };
     const json = await (await get()).json();
     expect(json.data.moments).toEqual([]);
-    expect(calls.filter((c) => c.table === "profiles")).toHaveLength(0);
+    expect(calls.filter((c) => c.table === "contributors")).toHaveLength(0);
   });
 
   it("a failed Moments read returns an empty list, never 500", async () => {
@@ -80,9 +80,9 @@ describe("GET /api/v1/moments/live", () => {
     expect((await res.json()).data.moments).toEqual([]);
   });
 
-  it("a failed profiles filter returns an empty list", async () => {
+  it("a failed contributors filter returns an empty list", async () => {
     answers.moments = { data: [{ id: "m1", contributor_id: A }], error: null };
-    answers.profiles = { data: null, error: { message: "boom" } };
+    answers.contributors = { data: null, error: { message: "boom" } };
     const res = await get();
     expect(res.status).toBe(200);
     expect((await res.json()).data.moments).toEqual([]);

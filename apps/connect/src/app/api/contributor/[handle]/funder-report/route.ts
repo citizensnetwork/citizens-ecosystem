@@ -53,8 +53,8 @@ export async function GET(
   // ── Gather everything in parallel ─────────────────────────────────────
   type EventRow = { id: string; title: string; date: string };
   const [profileRes, eventsRes, volunteersRes, projectsRes] = await Promise.all([
-    supabase.from("profiles").select("full_name, contributor_kind, contributor_slug").eq("id", contributorId).maybeSingle(),
-    supabase.from("events").select("id, title, date").eq("created_by", contributorId).gte("date", since).order("date", { ascending: true }),
+    supabase.from("contributors").select("full_name, contributor_kind, contributor_slug").eq("id", contributorId).maybeSingle(),
+    supabase.from("events").select("id, title, date").eq("contributor_id", contributorId).gte("date", since).order("date", { ascending: true }),
     supabase.from("volunteer_applications").select("id, status", { count: "exact", head: false }).eq("contributor_id", contributorId).gte("created_at", since),
     supabase.from("suggestions").select("title, idea_status").eq("project_lead_id", contributorId),
   ]);

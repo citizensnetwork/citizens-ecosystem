@@ -75,7 +75,6 @@ describe("GET /api/v1/contributors/<slug>/stats", () => {
     expect(eqs()).toEqual(
       expect.arrayContaining([
         ["contributor_slug", "probe-org"],
-        ["role", "contributor"],
         ["contributor_status", "approved"],
         ["contributor_hidden", false],
       ]),

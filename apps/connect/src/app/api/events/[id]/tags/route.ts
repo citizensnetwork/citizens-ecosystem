@@ -12,6 +12,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getRouteAuth } from "@/lib/supabase/route";
 import { isAdmin as profileIsAdmin } from "@/lib/profiles/capabilities";
 import { checkRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
+import { ownContributors } from "@/lib/contributors/own";
 import { isValidUUID } from "@/lib/validation";
 import { EVENT_TAG_LIMIT } from "@/types/db";
 
@@ -24,14 +25,15 @@ async function requireOwnerOrAdmin(
 ): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
   const { data: event } = await supabase
     .from("events")
-    .select("created_by")
+    .select("created_by, contributor_id")
     .eq("id", eventId)
     .maybeSingle();
 
   if (!event) {
     return { ok: false, status: 404, error: "Event not found" };
   }
-  if (event.created_by === userId) {
+  // An event of an organisation is its owners'; one without is its maker's.
+  if (event.contributor_id ? (await ownContributors(supabase, userId)).some((c) => c.id === event.contributor_id) : event.created_by === userId) {
     return { ok: true };
   }
   const { data: profile } = await supabase

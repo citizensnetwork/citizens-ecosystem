@@ -57,13 +57,26 @@ export async function GET(
       { status: 500 },
     );
   }
-  if (!profile) {
+  // An organisation answers here as well: Vision asks for the name behind an id without knowing which of the two it is.
+  let found = profile as { id: string; full_name: string | null; avatar_url: string | null } | null;
+  if (!found) {
+    const { data: org } = await supabase
+      .from("contributors")
+      .select("id,full_name,avatar_url,logo_url")
+      .eq("id", id)
+      .eq("contributor_status", "approved")
+      .eq("contributor_hidden", false)
+      .is("deleted_at", null)
+      .maybeSingle<{ id: string; full_name: string; avatar_url: string | null; logo_url: string | null }>();
+    if (org) found = { id: org.id, full_name: org.full_name, avatar_url: org.avatar_url ?? org.logo_url };
+  }
+  if (!found) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
   return NextResponse.json(
     {
-      data: profile,
+      data: found,
       // `generated_at` lives in a header so the body stays byte-stable and
       // CDN caching actually dedupes (matches /api/v1/events/{id}).
       meta: {},

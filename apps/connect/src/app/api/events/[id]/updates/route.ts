@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getRouteAuth } from "@/lib/supabase/route";
 import { NextResponse } from "next/server";
 import { isValidUUID } from "@/lib/validation";
+import { ownContributors } from "@/lib/contributors/own";
 import { checkRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 import { recordContributorMutation } from "@/lib/dashboard/activity";
 import { UPDATE_COLUMNS, UPDATE_MAX, cleanUpdateBody, isRlsDenial, updatePhoto } from "@/lib/eventUpdates";
@@ -85,13 +86,14 @@ export async function POST(
 
   const { data: event } = await supabase
     .from("events")
-    .select("created_by")
+    .select("created_by, contributor_id")
     .eq("id", id)
-    .maybeSingle<{ created_by: string }>();
+    .maybeSingle<{ created_by: string | null; contributor_id: string | null }>();
   if (!event) {
     return NextResponse.json({ error: "Event not found" }, { status: 404 });
   }
-  const contributorId = event.created_by;
+  // A person's own event has no organisation: the database signs the update with the person (migration 229).
+  const contributorId = event.contributor_id;
 
   const { data, error } = await supabase
     .from("broadcast_messages")
@@ -108,7 +110,7 @@ export async function POST(
   }
 
   // The owner's own post goes into their activity log; an editor's is logged by the database (migration 226).
-  if (user.id === contributorId) {
+  if (contributorId && (await ownContributors(supabase, user.id)).some((c) => c.id === contributorId)) {
     await recordContributorMutation(supabase, {
       handle: "",
       access: { hasAccess: true, isOwner: true, isAdminWithAccess: false, contributorId, teamRole: "owner" },

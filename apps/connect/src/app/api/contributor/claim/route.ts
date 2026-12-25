@@ -27,14 +27,12 @@ import { checkRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-type RpcResult = { success?: boolean; reason?: string; slug?: string } | null;
+type RpcResult = { success?: boolean; reason?: string; slug?: string; contributor_id?: string } | null;
 
 const STATUS_FOR_REASON: Record<string, number> = {
   nothing_to_claim: 404,
-  nothing_to_mark: 404,
   email_not_verified: 403,
   not_authenticated: 401,
-  not_eligible: 409,
   no_email: 409,
 };
 
@@ -60,7 +58,7 @@ export async function GET(request: Request) {
   if (peek.found !== true) return NextResponse.json({ found: false });
   return NextResponse.json({
     found: true,
-    mode: peek.mode === "self" ? "self" : "attach",
+    mode: "attach",
     eligible: peek.eligible === true,
     name: typeof peek.name === "string" ? peek.name : "",
     slug: typeof peek.slug === "string" ? peek.slug : null,
@@ -85,18 +83,6 @@ export async function POST(request: Request) {
     );
   }
 
-  // Self first: it matches only when the caller IS the placeholder.
-  const own = await supabase.rpc("mark_own_listing_claimed");
-  if (own.error) {
-    console.error("[/api/contributor/claim] mark_own", own.error);
-    return NextResponse.json({ error: "claim_failed" }, { status: 500 });
-  }
-  const ownResult = own.data as RpcResult;
-  if (ownResult?.success) return NextResponse.json({ success: true, mode: "self", slug: ownResult.slug });
-  if (ownResult?.reason && ownResult.reason !== "nothing_to_mark") {
-    return NextResponse.json({ error: ownResult.reason }, { status: STATUS_FOR_REASON[ownResult.reason] ?? 409 });
-  }
-
   const { data, error } = await supabase.rpc("claim_admin_created_contributor");
   if (error) {
     console.error("[/api/contributor/claim] rpc", error);
@@ -109,5 +95,5 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: reason }, { status: STATUS_FOR_REASON[reason] ?? 409 });
   }
 
-  return NextResponse.json({ success: true, mode: "attach", slug: result.slug });
+  return NextResponse.json({ success: true, mode: "attach", slug: result.slug, contributor_id: result.contributor_id });
 }

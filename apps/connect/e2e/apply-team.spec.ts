@@ -114,10 +114,10 @@ test.describe("The Contributor reviews a request to join", () => {
     await mockAppShell(page, { supabaseUrl: FAKE_PROJECT, anonKey: "e2e-anon-key" });
     await signInToFakeProject(page, { user: owner, profile: { role: "contributor", contributor_status: "approved" } });
     await page.route("**/api/contributor/claim", (r: Route) => r.fulfill({ status: 404, json: { error: "nothing_to_claim" } }));
-    await page.route(`${FAKE_PROJECT}/rest/v1/profiles**`, (r: Route) => {
+    await page.route(`${FAKE_PROJECT}/rest/v1/contributors**`, (r: Route) => {
       if (r.request().method() === "OPTIONS") return r.fallback();
       const wantsObject = (r.request().headers().accept ?? "").includes("vnd.pgrst.object");
-      const row = { id: ORG.id, full_name: ORG.name, role: "contributor", contributor_status: "approved", contributor_slug: ORG.slug, contributor_kind: "ministry", category: "churches-ministries" };
+      const row = { id: ORG.id, full_name: ORG.name, contributor_status: "approved", contributor_slug: ORG.slug, contributor_kind: "ministry", category: "churches-ministries" };
       return r.fulfill({ json: wantsObject ? row : [row], headers: FAKE_PROJECT_CORS });
     });
     await page.route(`**/api/contributor/${ORG.slug}/volunteers`, (r: Route) => {

@@ -31,7 +31,7 @@ export async function GET(
   const supabase = await createClient();
 
   const { data: contributor } = await supabase
-    .from("profiles")
+    .from("contributors")
     .select("id")
     .eq("contributor_slug", handle)
     .maybeSingle<{ id: string }>();

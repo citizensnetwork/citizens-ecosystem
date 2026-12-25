@@ -32,7 +32,6 @@ import { getRouteAuth } from "@/lib/supabase/route";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { NextResponse } from "next/server";
 import { checkRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
-import { isApprovedContributor } from "@/lib/profiles/capabilities";
 import { CONTRIBUTOR_TYPES, isContributorType, needsExtraReview } from "@/lib/categories";
 import { coercePublicUrl, normaliseSocialValue } from "@/lib/publicUrl";
 import { MAX_ADDRESS, MAX_BIO, MAX_DISPLAY_NAME, MAX_URL, trimOrNull } from "@/lib/contributorFields";
@@ -73,19 +72,7 @@ export async function POST(request: Request) {
     );
   }
 
-  // Short-circuit already-approved contributors.
-  const { data: me } = await supabase
-    .from("profiles")
-    .select("contributor_status, role")
-    .eq("id", user.id)
-    .maybeSingle();
-  if (isApprovedContributor(me)) {
-    return NextResponse.json(
-      { error: "already_approved" },
-      { status: 409 },
-    );
-  }
-
+  // Someone who already runs an organisation may apply for another one: each is a page of its own, and each waits for an admin.
   // Duplicate-pending check up-front (cheaper than the DB unique index
   // path and gives a stable error shape). Reads stay on the caller's own
   // session: RLS lets them see their own applications.

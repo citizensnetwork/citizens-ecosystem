@@ -110,12 +110,13 @@ async function openAs(page: Page, user: FakeUser, profile: { role: string; contr
     if (m !== "GET") return route.fallback();
     const eq = (k: string) => url.searchParams.get(k)?.replace(/^eq\./, "");
     db.log.push(`GET event_cohosts ${url.search}`);
-    const rows = db.cohosts.filter((r) => (eq("contributor_id") ? r.contributor_id === eq("contributor_id") : true) && (eq("event_id") ? r.event_id === eq("event_id") : true));
+    const mine = url.searchParams.get("contributor_id")?.match(/^in\.\((.*)\)$/)?.[1].split(",");   // the organisations the person owns
+    const rows = db.cohosts.filter((r) => (mine ? mine.includes(r.contributor_id) : true) && (eq("event_id") ? r.event_id === eq("event_id") : true));
     return ok(route, rows);
   });
   await rest("events", async (route, url, m) => {
     if (m !== "GET") return route.fallback();
-    const owner = url.searchParams.get("created_by")?.replace(/^eq\./, "");
+    const owner = url.searchParams.get("contributor_id")?.replace(/^eq\./, "");
     return ok(route, owner === user.id ? db.ownEvents : []);
   });
   // RPCs: record the exact body, answer by name (registered last = matched first)
@@ -270,15 +271,15 @@ test.describe("Co-hosted events, signed in", () => {
     const db = newDb();
     db.notifications = [invite()];
     db.cohosts = [{ event_id: EV, contributor_id: CITIZEN.id, status: "invited" }];
-    await openAs(page, CITIZEN, CITIZEN_PROFILE, db);
+    await openAs(page, CITIZEN, { role: "contributor", contributor_status: "approved" }, db);
     await openMapSignedIn(page, 1);
     await goTo(page, "notifications");
     const accept = page.locator("[data-cohost-accept]");
     await expect(accept).toBeVisible({ timeout: 15_000 });
-    expect(db.log.some((l) => l.startsWith("GET event_cohosts") && l.includes(`contributor_id=eq.${CITIZEN.id}`))).toBe(true);
+    expect(db.log.some((l) => l.startsWith("GET event_cohosts") && l.includes(`contributor_id=in.`))).toBe(true);
     await accept.click();
     await expect(page.locator("[data-cohost-invite-state='accepted']")).toHaveText("You are co-hosting this event.");
-    expect(db.bodies).toEqual([{ fn: "respond_event_cohost", body: { p_event_id: EV, p_accept: true } }]);
+    expect(db.bodies).toEqual([{ fn: "respond_event_cohost", body: { p_event_id: EV, p_accept: true, p_contributor_id: CITIZEN.id } }]);
     await expect.poll(() => db.patches.length).toBeGreaterThan(0);
     expect(db.patches[0]).toEqual({ id: "b1000000-0000-4000-8000-000000000001" });
   });
@@ -287,19 +288,19 @@ test.describe("Co-hosted events, signed in", () => {
     const db = newDb();
     db.notifications = [invite()];
     db.cohosts = [{ event_id: EV, contributor_id: CITIZEN.id, status: "invited" }];
-    await openAs(page, CITIZEN, CITIZEN_PROFILE, db);
+    await openAs(page, CITIZEN, { role: "contributor", contributor_status: "approved" }, db);
     await openMapSignedIn(page, 1);
     await goTo(page, "notifications");
     await page.locator("[data-cohost-decline]").click({ timeout: 15_000 });
     await expect(page.locator("[data-cohost-invite-state='declined']")).toBeVisible();
-    expect(db.bodies).toEqual([{ fn: "respond_event_cohost", body: { p_event_id: EV, p_accept: false } }]);
+    expect(db.bodies).toEqual([{ fn: "respond_event_cohost", body: { p_event_id: EV, p_accept: false, p_contributor_id: CITIZEN.id } }]);
   });
 
   test("control: an invitation already answered, and an ordinary notification, have no buttons", async ({ page }) => {
     const db = newDb();
     db.notifications = [invite(), invite({ id: "b1000000-0000-4000-8000-000000000002", type: "event_update", title: "Event updated", body: "The time changed", data: { event_id: EV } })];
     db.cohosts = [{ event_id: EV, contributor_id: CITIZEN.id, status: "accepted" }];
-    await openAs(page, CITIZEN, CITIZEN_PROFILE, db);
+    await openAs(page, CITIZEN, { role: "contributor", contributor_status: "approved" }, db);
     await openMapSignedIn(page, 1);
     await goTo(page, "notifications");
     await expect(page.locator("[data-cohost-invite-state='accepted']")).toBeVisible({ timeout: 15_000 });

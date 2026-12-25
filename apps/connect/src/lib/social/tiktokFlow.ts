@@ -45,12 +45,11 @@ export type TikTokOutcome = "tiktok" | "tiktok-scopes" | "tiktok-cancelled" | "t
 export const tiktokReturnUrl = (outcome: TikTokOutcome, request?: Request) => `${siteBase(request)}/dashboard/profile?social=${outcome}`;
 
 /**
- * Does this person still manage this listing? The same rule as checkDashboardAccess + canAdministerListing: the listing
- * is their own profile, or they hold an active owner membership, or they are an admin with an approved, unexpired,
+ * Does this person still manage this listing? The same rule as checkDashboardAccess + canAdministerListing: they hold
+ * an active owner membership, or they are an admin with an approved, unexpired,
  * unrevoked access grant.
  */
 export async function stillManages(admin: Admin, contributorId: string, userId: string): Promise<boolean> {
-  if (contributorId === userId) return true;
   const [{ data: membership }, { data: viewer }] = await Promise.all([
     admin
       .from("team_memberships")

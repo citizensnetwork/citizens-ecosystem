@@ -12,7 +12,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { gateV1 } from "@/lib/v1Gate";
 import { isValidUUID } from "@/lib/validation";
-import { attachCoHostIds } from "@/lib/events/cohosts";
+import { attachCoHostIds, withOwner } from "@/lib/events/cohosts";
 import { missingLetsColumn } from "@/lib/events/letsColumn";
 import { EVENT_PLACE_COLUMNS, missingEventPlaceColumns } from "@/lib/events/placeColumns";
 import { attachGalleryUrls } from "@/lib/listingGallery";
@@ -50,7 +50,7 @@ export async function GET(
           // `contact_email` and `contact_phone` are intentionally omitted from the public v1 surface to prevent PII
           // harvesting by scrapers. Viewers who open the event page in the app can see the creator's profile and message
           // them instead. (Architect audit H1.)
-          "max_attendees", "latitude", "longitude", "created_by", "created_at", "community_contributor",
+          "max_attendees", "latitude", "longitude", "created_by", "contributor_id", "created_at", "community_contributor",
           "is_recurring", "recurring_pattern",
           ...(withNew ? EVENT_PLACE_COLUMNS : []),
           ...(withLets ? ["lets_starter"] : []),
@@ -118,7 +118,7 @@ export async function GET(
   }
 
   // P2-09: who accepted an invitation to co-host this event (additive; `created_by` is still the organiser).
-  const [withHosts] = await attachCoHostIds(supabase, [event as unknown as Record<string, unknown>]);
+  const [withHosts] = await attachCoHostIds(supabase, [withOwner(event as unknown as Record<string, unknown>)]);
   const [eventData] = await attachGalleryUrls(supabase, [withHosts], "event");
   return NextResponse.json(
     {

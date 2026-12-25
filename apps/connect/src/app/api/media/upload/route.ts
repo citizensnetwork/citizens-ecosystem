@@ -29,6 +29,7 @@
  * Returns: { bucket, path, token, publicUrl, kind: "image" | "video" }
  */
 
+import { ownContributors } from "@/lib/contributors/own";
 import { getRouteAuth } from "@/lib/supabase/route";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { NextResponse } from "next/server";
@@ -39,7 +40,6 @@ import {
   safeMediaExtension,
   isValidUUID,
 } from "@/lib/validation";
-import { isApprovedContributor } from "@/lib/profiles/capabilities";
 
 type Scope =
   | "event-cover"
@@ -165,19 +165,20 @@ export async function POST(request: Request) {
   if (config.requiresApprovedContributor) {
     const { data: profile } = await supabase
       .from("profiles")
-      .select("role, contributor_status")
+      .select("role")
       .eq("id", user.id)
       .maybeSingle();
-    if (!isApprovedContributor(profile) && profile?.role !== "admin") {
+    const own = await ownContributors(supabase, user.id);
+    if (!own.some((c) => c.contributor_status === "approved") && profile?.role !== "admin") {
       return NextResponse.json({ error: "Only an approved Contributor can upload here." }, { status: 403 });
     }
-    // profile-post entityId is the news_posts.id; must belong to the caller.
+    // profile-post entityId is the news_posts.id; must belong to an organisation the caller owns.
     if (scope === "profile-post" && entityId) {
       const { data: post } = await supabase
         .from("news_posts")
         .select("id")
         .eq("id", entityId)
-        .eq("contributor_id", user.id)
+        .in("contributor_id", own.map((c) => c.id))
         .maybeSingle();
       if (!post) {
         return NextResponse.json({ error: "Post not found." }, { status: 404 });

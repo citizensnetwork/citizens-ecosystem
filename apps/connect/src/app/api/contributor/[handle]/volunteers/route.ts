@@ -1,6 +1,7 @@
 // GET  /api/contributor/[handle]/volunteers  – list applications
 // POST /api/contributor/[handle]/volunteers  – apply or change status
 
+import { contributorOwnerIds } from "@/lib/contributors/own";
 import { NextRequest, NextResponse } from "next/server";
 import { getRouteAuth } from "@/lib/supabase/route";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -93,14 +94,10 @@ export async function POST(
     // Resolve the Contributor this application is for. Row-level security re-checks all of it on insert.
     let contributorId: string | null = null;
     if (type === "team") {
-      if (String(entity_id) === user.id) {
-        return NextResponse.json({ error: "You cannot apply to your own team" }, { status: 400 });
-      }
       const { data: profile } = await supabase
-        .from("profiles")
+        .from("contributors")
         .select("id")
         .eq("id", String(entity_id))
-        .eq("role", "contributor")
         .eq("contributor_status", "approved")
         .maybeSingle<{ id: string }>();
       contributorId = profile?.id ?? null;
@@ -119,10 +116,10 @@ export async function POST(
     } else {
       const { data: entity } = await supabase
         .from(type === "event" ? "events" : "places")
-        .select("created_by")
+        .select("contributor_id")
         .eq("id", String(entity_id))
-        .maybeSingle<{ created_by: string }>();
-      contributorId = entity?.created_by ?? null;
+        .maybeSingle<{ contributor_id: string | null }>();
+      contributorId = entity?.contributor_id ?? null;
     }
     if (!contributorId) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
@@ -154,8 +151,8 @@ export async function POST(
     // Notify contributor (service role — notifications insert RLS is admin-only).
     try {
       const admin = createAdminClient();
-      await admin.from("notifications").insert({
-        user_id: contributorId,
+      const owners = await contributorOwnerIds(admin, contributorId);
+      const notice = {
         type: "volunteer_application",
         title: type === "team" ? "New request to join your team" : "New volunteer application",
         body:
@@ -168,7 +165,8 @@ export async function POST(
           entity_id: String(entity_id),
           url: `/c/${handle}/dashboard/team`,
         },
-      });
+      };
+      if (owners.length) await admin.from("notifications").insert(owners.map((user_id) => ({ user_id, ...notice })));
     } catch (notifErr) {
       console.error("[volunteers] notify-contributor insert failed", notifErr);
     }
@@ -222,7 +220,7 @@ export async function POST(
     // Approving a request to join the team sends the person a (pending) team invite, which they accept or decline.
     // Only the Contributor themselves can create team rows (team_memberships policy); for anyone else it stays a plain approval.
     let invited = false;
-    if (newStatus === "approved" && existing.entity_type === "team" && user.id === access.contributorId) {
+    if (newStatus === "approved" && existing.entity_type === "team" && access.teamRole === "owner") {
       const { data: row } = await supabase
         .from("team_memberships")
         .select("id, status")

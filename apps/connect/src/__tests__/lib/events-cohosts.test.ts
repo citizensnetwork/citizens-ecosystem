@@ -1,14 +1,15 @@
 import { describe, it, expect } from "vitest";
-import { acceptedCohostEventIds, attachCoHostIds, createdByOrIn, COHOST_EVENTS_CAP } from "@/lib/events/cohosts";
+import { acceptedCohostEventIds, attachCoHostIds, ownedByOrIn, withOwner, COHOST_EVENTS_CAP } from "@/lib/events/cohosts";
 
 /**
  * The helpers behind the public co-host read surface (tracker P2-09, migration 184). The route tests
  * (__tests__/api/v1/events-cohosts.test.ts) cover the wiring; this file pins the pure parts on their own, including the
- * second line of defence: createdByOrIn re-checks every id as a UUID even when its caller already did, because what it
+ * second line of defence: ownedByOrIn re-checks every id as a UUID even when its caller already did, because what it
  * builds is text that PostgREST parses (a comma or a bracket in an id would change the filter).
  */
 
 const A = "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11";
+const OWNED = `contributor_id.eq.${A},and(created_by.eq.${A},contributor_id.is.null)`;
 const E1 = "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a21";
 const E2 = "c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22";
 
@@ -29,18 +30,18 @@ function client(answer: { data: unknown; error: unknown }) {
   };
 }
 
-describe("createdByOrIn", () => {
-  it("no co-hosted events is just created-by", () => expect(createdByOrIn(A, [])).toBe(`created_by.eq.${A}`));
-  it("one or more is created-by OR id in (...)", () => {
-    expect(createdByOrIn(A, [E1])).toBe(`created_by.eq.${A},id.in.(${E1})`);
-    expect(createdByOrIn(A, [E1, E2])).toBe(`created_by.eq.${A},id.in.(${E1},${E2})`);
+describe("ownedByOrIn", () => {
+  it("no co-hosted events is just their own", () => expect(ownedByOrIn(A, [])).toBe(`${OWNED}`));
+  it("one or more is their own OR id in (...)", () => {
+    expect(ownedByOrIn(A, [E1])).toBe(`${OWNED},id.in.(${E1})`);
+    expect(ownedByOrIn(A, [E1, E2])).toBe(`${OWNED},id.in.(${E1},${E2})`);
   });
   it("drops anything that is not a UUID (a comma or a bracket would rewrite the filter)", () => {
-    expect(createdByOrIn(A, ["x),created_by.neq.(", E1, "", "1", " " + E2])).toBe(`created_by.eq.${A},id.in.(${E1})`);
-    expect(createdByOrIn(A, ["not-a-uuid"])).toBe(`created_by.eq.${A}`);
+    expect(ownedByOrIn(A, ["x),created_by.neq.(", E1, "", "1", " " + E2])).toBe(`${OWNED},id.in.(${E1})`);
+    expect(ownedByOrIn(A, ["not-a-uuid"])).toBe(`${OWNED}`);
   });
   it("refuses a contributor id that is not a UUID instead of putting it in the filter", () => {
-    for (const bad of ["", "x", `${A},created_by.neq.${A}`, "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a1"]) expect(() => createdByOrIn(bad, [E1])).toThrow();
+    for (const bad of ["", "x", `${A},created_by.neq.${A}`, "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a1"]) expect(() => ownedByOrIn(bad, [E1])).toThrow();
   });
 });
 
@@ -76,5 +77,15 @@ describe("attachCoHostIds", () => {
     expect(await attachCoHostIds(c, [])).toEqual([]);
     expect(c.calls).toHaveLength(0);
     expect(await attachCoHostIds(client({ data: null, error: { message: "x" } }), [{ id: E1 }])).toEqual([{ id: E1, co_host_ids: [] }]);
+  });
+});
+
+describe("withOwner: whose listing it is, for a consumer of the public API (migration 229)", () => {
+  it("is the organisation, and the person who typed it in does not leave the server", () => {
+    expect(withOwner({ id: E1, created_by: E2, contributor_id: A })).toEqual({ id: E1, created_by: A, contributor_id: A });
+  });
+  it("is the person when the event is their own, and nobody when that person is gone", () => {
+    expect(withOwner({ created_by: E2, contributor_id: null })).toEqual({ created_by: E2, contributor_id: null });
+    expect(withOwner({ created_by: null, contributor_id: null })).toEqual({ created_by: null, contributor_id: null });
   });
 });

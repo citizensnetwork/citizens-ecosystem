@@ -15,7 +15,6 @@ import { needsExtraReview } from "@/lib/categories";
 export const ELIGIBLE_LEVELS = ["suggest", "events_auto"] as const satisfies readonly AutoUpdateLevel[];
 
 export type ProfileForAutomation = {
-  role?: string | null;
   contributor_status?: string | null;
   contributor_hidden?: boolean | null;
   deleted_at?: string | null;
@@ -33,7 +32,7 @@ export type Eligibility = { level: Exclude<AutoUpdateLevel, "off"> } | { reason:
  * 'suggest': their consent may say 'events_auto', but nothing of theirs is published without them.
  */
 export function contributorEligibility(p: ProfileForAutomation | null | undefined): Eligibility {
-  if (!p || p.role !== "contributor" || p.contributor_status !== "approved" || p.contributor_hidden || p.deleted_at) {
+  if (!p || p.contributor_status !== "approved" || p.contributor_hidden || p.deleted_at) {
     return { reason: "contributor_not_eligible" };
   }
   if (!isAutoUpdateLevel(p.auto_update_level) || p.auto_update_level === "off") return { reason: "consent_off" };

@@ -76,6 +76,10 @@ export type FakeProjectOpts = {
   user: FakeUser;
   profile: { role: string; contributor_status: string; full_name?: string; avatar_url?: string | null };
   rpc?: (fn: string) => unknown;
+  /** The organisation this person owns (a `contributors` row). A profile with the role "contributor" owns one by default, under the person's own id and name. */
+  listing?: Record<string, unknown>;
+  /** More of them: one person can own several. */
+  alsoOwns?: Record<string, unknown>[];
 };
 
 /**
@@ -133,12 +137,23 @@ export async function installFakeProject(
       rpcCalls.push(fn);
       return reply(opts.rpc ? opts.rpc(fn) : []);
     }
+    // Who runs what (migration 229): a person owns an organisation through a team membership; the person's own row only says citizen or admin.
+    const owns = opts.profile.role === "contributor";
+    const listing: Record<string, unknown> = { id: opts.user.id, full_name: opts.user.fullName, contributor_status: "approved", ...opts.listing };
+    const listings = [listing, ...(opts.alsoOwns ?? []).map((l) => ({ contributor_status: "approved", ...l }))]  as Record<string, unknown>[];
+    if (url.pathname === "/rest/v1/team_memberships" && url.searchParams.get("member_id") === `eq.${opts.user.id}`) {
+      return reply(owns ? listings.map((l) => ({ contributor_id: l.id, role: "owner" })) : []);
+    }
+    if (url.pathname === "/rest/v1/contributors" && owns) {
+      const one = listings.find((l) => url.searchParams.get("id") === `eq.${String(l.id)}`) ?? listing;
+      return reply(wantsObject ? one : listings);
+    }
     if (url.pathname === "/rest/v1/profiles" && wantsObject) {
       return reply({
-        role: opts.profile.role,
+        role: owns ? "citizen" : opts.profile.role,
         full_name: opts.profile.full_name ?? opts.user.fullName,
         avatar_url: opts.profile.avatar_url ?? null,
-        contributor_status: opts.profile.contributor_status,
+        contributor_status: owns ? "not_applied" : opts.profile.contributor_status,
       });
     }
     return reply(wantsObject ? {} : []);

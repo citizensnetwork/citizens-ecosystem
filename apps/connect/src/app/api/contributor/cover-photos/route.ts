@@ -20,7 +20,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { NextResponse } from "next/server";
 import { checkRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 import { validateImageFile, safeImageExtension } from "@/lib/validation";
-import { isApprovedContributor } from "@/lib/profiles/capabilities";
+import { ownContributor } from "@/lib/contributors/own";
 import {
   COVER_PHOTOS_MAX,
   COVER_PHOTO_CAPTION_MAX,
@@ -39,6 +39,7 @@ function sanitizeCaption(value: unknown): string | null {
 type ActorOk = {
   supabase: Awaited<ReturnType<typeof getRouteAuth>>["supabase"];
   user: { id: string };
+  contributorId: string;
   existing: CoverPhoto[];
 };
 type ActorErr = { error: NextResponse };
@@ -48,12 +49,11 @@ async function loadActor(request: Request): Promise<ActorOk | ActorErr> {
   if (!user) {
     return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
   }
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("id, role, contributor_status, cover_photo_urls")
-    .eq("id", user.id)
-    .maybeSingle();
-  if (!profile || !isApprovedContributor(profile)) {
+  const own = await ownContributor(request, supabase, user.id);
+  const { data: profile } = own
+    ? await supabase.from("contributors").select("id, cover_photo_urls").eq("id", own.id).maybeSingle()
+    : { data: null };
+  if (!own || !profile) {
     return {
       error: NextResponse.json(
         { error: "Approved contributor role required" },
@@ -64,13 +64,13 @@ async function loadActor(request: Request): Promise<ActorOk | ActorErr> {
   const existing: CoverPhoto[] = Array.isArray(profile.cover_photo_urls)
     ? (profile.cover_photo_urls as CoverPhoto[])
     : [];
-  return { supabase, user, existing };
+  return { supabase, user, contributorId: own.id, existing };
 }
 
 export async function POST(request: Request): Promise<NextResponse> {
   const actor = await loadActor(request);
   if ("error" in actor) return actor.error;
-  const { supabase, user, existing } = actor;
+  const { supabase, user, contributorId, existing } = actor;
 
   const rl = await checkRateLimit(`cover-photo:${user.id}`, RATE_LIMITS.mutation);
   if (!rl.success) {
@@ -133,9 +133,9 @@ export async function POST(request: Request): Promise<NextResponse> {
   // and end up persisting 6. Re-check now; if the cap was crossed, roll back
   // the just-uploaded blob and return 409.
   const { data: freshRow } = await supabase
-    .from("profiles")
+    .from("contributors")
     .select("cover_photo_urls")
-    .eq("id", user.id)
+    .eq("id", contributorId)
     .maybeSingle();
   const freshList: CoverPhoto[] = Array.isArray(freshRow?.cover_photo_urls)
     ? (freshRow!.cover_photo_urls as CoverPhoto[])
@@ -150,10 +150,10 @@ export async function POST(request: Request): Promise<NextResponse> {
 
   const next: CoverPhoto[] = [...freshList, { url: publicUrl, caption }];
 
-  const { error: updateError } = await supabase
-    .from("profiles")
+  const { error: updateError } = await createAdminClient()
+    .from("contributors")
     .update({ cover_photo_urls: next })
-    .eq("id", user.id);
+    .eq("id", contributorId);
   if (updateError) {
     console.error("[api/cover-photos] update error:", updateError);
     return NextResponse.json(
@@ -168,7 +168,7 @@ export async function POST(request: Request): Promise<NextResponse> {
 export async function PATCH(request: Request): Promise<NextResponse> {
   const actor = await loadActor(request);
   if ("error" in actor) return actor.error;
-  const { supabase, user, existing } = actor;
+  const { user, contributorId, existing } = actor;
 
   const rl = await checkRateLimit(`cover-photo:${user.id}`, RATE_LIMITS.mutation);
   if (!rl.success) {
@@ -225,10 +225,10 @@ export async function PATCH(request: Request): Promise<NextResponse> {
     });
   }
 
-  const { error: updateError } = await supabase
-    .from("profiles")
+  const { error: updateError } = await createAdminClient()
+    .from("contributors")
     .update({ cover_photo_urls: sanitised })
-    .eq("id", user.id);
+    .eq("id", contributorId);
   if (updateError) {
     console.error("[api/cover-photos] PATCH update error:", updateError);
     return NextResponse.json(
@@ -266,7 +266,7 @@ export async function PATCH(request: Request): Promise<NextResponse> {
 export async function DELETE(request: Request): Promise<NextResponse> {
   const actor = await loadActor(request);
   if ("error" in actor) return actor.error;
-  const { supabase, user, existing } = actor;
+  const { user, contributorId, existing } = actor;
 
   const rl = await checkRateLimit(`cover-photo:${user.id}`, RATE_LIMITS.mutation);
   if (!rl.success) {
@@ -283,10 +283,10 @@ export async function DELETE(request: Request): Promise<NextResponse> {
   const removed = existing[index];
   const next = existing.filter((_, i) => i !== index);
 
-  const { error: updateError } = await supabase
-    .from("profiles")
+  const { error: updateError } = await createAdminClient()
+    .from("contributors")
     .update({ cover_photo_urls: next })
-    .eq("id", user.id);
+    .eq("id", contributorId);
   if (updateError) {
     console.error("[api/cover-photos] DELETE update error:", updateError);
     return NextResponse.json(

@@ -6,7 +6,7 @@ import { FAKE_PROJECT, FAKE_PROJECT_CORS, mockAppShell, signInToFakeProject, typ
 //  updates" card and the Dashboard's "Suggestions" inbox.
 //
 //  The database is a small stateful fake of exactly what the migration adds:
-//  get_my_automation_settings / set_my_automation_level / decide_listing_suggestion
+//  get_contributor_automation_settings / set_contributor_automation_level / decide_listing_suggestion
 //  and the listing_sources / listing_suggestions tables (plus the events and
 //  news_posts inserts a "Publish" makes). The point is to check what the browser
 //  SENDS, not just what it shows: the event row, the news row, the RPC arguments.
@@ -164,9 +164,9 @@ async function openOwner(page: Page, db: Db, path = "/dashboard/suggestions") {
   const body = (route: Route) => (route.request().postDataJSON() ?? {}) as Row;
   let n = 0;
 
-  await page.route(`${FAKE_PROJECT}/rest/v1/rpc/get_my_automation_settings`, (route) => {
+  await page.route(`${FAKE_PROJECT}/rest/v1/rpc/get_contributor_automation_settings`, (route) => {
     if (route.request().method() === "OPTIONS") return route.fallback();
-    db.calls.push({ fn: "get_my_automation_settings", body: {} });
+    db.calls.push({ fn: "get_contributor_automation_settings", body: {} });
     if (db.unavailable) return json(route, { message: "function not found" }, 404);
     return json(route, {
       success: true,
@@ -175,10 +175,10 @@ async function openOwner(page: Page, db: Db, path = "/dashboard/suggestions") {
       consent_source: db.consentSource,
     });
   });
-  await page.route(`${FAKE_PROJECT}/rest/v1/rpc/set_my_automation_level`, (route) => {
+  await page.route(`${FAKE_PROJECT}/rest/v1/rpc/set_contributor_automation_level`, (route) => {
     if (route.request().method() === "OPTIONS") return route.fallback();
     const b = body(route);
-    db.calls.push({ fn: "set_my_automation_level", body: b });
+    db.calls.push({ fn: "set_contributor_automation_level", body: b });
     const wasOff = db.level === "off";
     db.level = b._level as Db["level"];
     db.consentAt = new Date().toISOString();
@@ -852,8 +852,8 @@ test.describe("Automatic updates card", () => {
     await cardLoc(page)
       .getByRole("radio", { name: /Publish events automatically/ })
       .click();
-    await expect.poll(() => callsTo(db, "set_my_automation_level").length).toBe(1);
-    expect(callsTo(db, "set_my_automation_level")[0].body).toEqual({ _level: "events_auto" });
+    await expect.poll(() => callsTo(db, "set_contributor_automation_level").length).toBe(1);
+    expect(callsTo(db, "set_contributor_automation_level")[0].body).toEqual({ _contributor_id: MEMBER.id, _level: "events_auto" });
     await expect(cardLoc(page).getByRole("radio", { name: /Publish events automatically/ })).toHaveAttribute("aria-checked", "true");
     await expect(cardLoc(page).getByText(/from your dashboard/)).toBeVisible();
   });
@@ -863,11 +863,11 @@ test.describe("Automatic updates card", () => {
     await openOwner(page, db, "/dashboard/automatic");
     await cardLoc(page).getByRole("button", { name: "Pause everything" }).click();
     await expect(cardLoc(page).getByText(/switches off every source and clears the suggestions waiting for you/)).toBeVisible();
-    expect(callsTo(db, "set_my_automation_level")).toHaveLength(0);
+    expect(callsTo(db, "set_contributor_automation_level")).toHaveLength(0);
 
     await cardLoc(page).getByRole("button", { name: "Pause everything" }).click(); // the confirm button
-    await expect.poll(() => callsTo(db, "set_my_automation_level").length).toBe(1);
-    expect(callsTo(db, "set_my_automation_level")[0].body).toEqual({ _level: "off" });
+    await expect.poll(() => callsTo(db, "set_contributor_automation_level").length).toBe(1);
+    expect(callsTo(db, "set_contributor_automation_level")[0].body).toEqual({ _contributor_id: MEMBER.id, _level: "off" });
     await expect(cardLoc(page).getByRole("radio", { name: /^Off/ })).toHaveAttribute("aria-checked", "true");
     expect(db.suggestions.filter((s) => s.status === "pending")).toHaveLength(0);
     // nothing left to pause
@@ -879,7 +879,7 @@ test.describe("Automatic updates card", () => {
     await openOwner(page, db, "/dashboard/automatic");
     await cardLoc(page).getByRole("button", { name: "Pause everything" }).click();
     await cardLoc(page).getByRole("button", { name: "Keep it on" }).click();
-    expect(callsTo(db, "set_my_automation_level")).toHaveLength(0);
+    expect(callsTo(db, "set_contributor_automation_level")).toHaveLength(0);
     await expect(cardLoc(page).getByRole("button", { name: "Pause everything" })).toBeVisible();
   });
 

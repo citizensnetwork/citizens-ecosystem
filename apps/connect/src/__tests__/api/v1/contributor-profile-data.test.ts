@@ -22,8 +22,8 @@ function from(table: string) {
   calls.push(call);
   const chain: Record<string, unknown> = {};
   const record = (op: string) => (...args: unknown[]) => { call.ops.push([op, args]); return chain; };
-  for (const op of ["select", "eq", "gt", "gte", "lt", "lte", "in", "or", "not", "order", "range", "limit", "ilike"]) chain[op] = record(op);
-  chain.maybeSingle = () => Promise.resolve(table === "profiles" ? { data: { id: A, full_name: "Probe Org" }, error: null } : { data: null, error: null });
+  for (const op of ["select", "eq", "is", "gt", "gte", "lt", "lte", "in", "or", "not", "order", "range", "limit", "ilike"]) chain[op] = record(op);
+  chain.maybeSingle = () => Promise.resolve(table === "contributors" ? { data: { id: A, full_name: "Probe Org" }, error: null } : { data: null, error: null });
   chain.then = (res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) =>
     Promise.resolve({ data: tableRows[table] ?? [], error: tableErrors[table] ?? null, count: (tableRows[table] ?? []).length }).then(res, rej);
   return chain;
@@ -52,7 +52,7 @@ beforeEach(() => {
 
 describe("GET /api/v1/contributors: followers", () => {
   it("puts each row's public bucket on the row, asked for that row, and never reads the follows table", async () => {
-    tableRows.profiles = [{ id: A, full_name: "Alpha" }, { id: B, full_name: "Beta" }];
+    tableRows.contributors = [{ id: A, full_name: "Alpha" }, { id: B, full_name: "Beta" }];
     rpcAnswers[`follower_count_public:${A}`] = { data: 250, error: null };
     rpcAnswers[`follower_count_public:${B}`] = { data: 0, error: null };
     const res = await getList();
@@ -64,7 +64,7 @@ describe("GET /api/v1/contributors: followers", () => {
   });
 
   it("marks the rows whose Contributor has a live Moment, with one read for the page", async () => {
-    tableRows.profiles = [{ id: A, full_name: "Alpha" }, { id: B, full_name: "Beta" }];
+    tableRows.contributors = [{ id: A, full_name: "Alpha" }, { id: B, full_name: "Beta" }];
     tableRows.moments = [{ contributor_id: B }];
     const json = await (await getList()).json();
     expect(json.data.map((r: { id: string; has_moment: boolean }) => [r.id, r.has_moment])).toEqual([[A, false], [B, true]]);
@@ -75,7 +75,7 @@ describe("GET /api/v1/contributors: followers", () => {
   });
 
   it("a failed Moments read means no rings, never a failed list", async () => {
-    tableRows.profiles = [{ id: A, full_name: "Alpha" }];
+    tableRows.contributors = [{ id: A, full_name: "Alpha" }];
     tableErrors.moments = { message: "boom" };
     const res = await getList();
     expect(res.status).toBe(200);
@@ -83,7 +83,7 @@ describe("GET /api/v1/contributors: followers", () => {
   });
 
   it("a failed count leaves that row at 0 and the list still comes back", async () => {
-    tableRows.profiles = [{ id: A, full_name: "Alpha" }];
+    tableRows.contributors = [{ id: A, full_name: "Alpha" }];
     rpcAnswers.follower_count_public = { data: null, error: { message: "boom" } };
     const res = await getList();
     expect(res.status).toBe(200);

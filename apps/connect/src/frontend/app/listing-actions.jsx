@@ -70,7 +70,7 @@
     const name = item.title || item.name || '';
     const contributor = type === 'contributor';
     const cancelled = item.status === 'cancelled';
-    const mine = contributor && !!app.realUser && app.realUser.id === id;
+    const mine = contributor && window.DATA.isMine(app, id);
     const demo = !!(window.ListingPages && window.ListingPages.isDemo(item));   // nobody reads the demo account's messages
     const writeTo = contributor ? (mine ? null : item)
       : demo ? null

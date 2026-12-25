@@ -14,6 +14,8 @@
 
 import { getRouteAuth } from "@/lib/supabase/route";
 import { NextResponse } from "next/server";
+import { ownContributor } from "@/lib/contributors/own";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { checkRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 import { normalisePublicUrl, normaliseSocialField } from "@/lib/publicUrl";
 
@@ -78,17 +80,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Too many requests" }, { status: 429 });
   }
 
-  const { data: me } = await supabase
-    .from("profiles")
-    .select("role, contributor_status")
-    .eq("id", user.id)
-    .single();
-
-  if (
-    !me ||
-    me.role !== "contributor" ||
-    me.contributor_status !== "approved"
-  ) {
+  const own = await ownContributor(request, supabase, user.id);
+  if (!own) {
     return NextResponse.json({ error: "forbidden" }, { status: 403 });
   }
 
@@ -241,10 +234,10 @@ export async function POST(request: Request) {
     update.physical_longitude = null;
   }
 
-  const { error } = await supabase
-    .from("profiles")
+  const { error } = await createAdminClient()
+    .from("contributors")
     .update(update)
-    .eq("id", user.id);
+    .eq("id", own.id);
 
   if (error) {
     console.error("[/api/contributor/profile] update", error);
