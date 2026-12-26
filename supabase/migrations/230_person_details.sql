@@ -1,5 +1,5 @@
 -- 230 — What a person says about themself, who may write to them, and a way out of a team (Me, founder 2026-12-26)
--- STATUS: NOT APPLIED. Drafted with the rest of Me; apply only with the founder's go-ahead, then run docs/audit/probes/230_person_details.probe.sql.
+-- STATUS: APPLIED to the live database 2026-12-26 with the founder's go-ahead; every check in docs/audit/probes/230_person_details.probe.sql passed.
 --
 -- WHY
 --   Me asked for a home area, a website, Instagram, WhatsApp and "who can message me", and kept none of it.
