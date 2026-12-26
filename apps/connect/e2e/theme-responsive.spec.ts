@@ -106,8 +106,8 @@ for (const look of ["dark", "light"] as const) {
       await openPortalWorld(page);
       await page.goto("/dashboard/page");
       await expect(hero(page)).toBeVisible({ timeout: 20_000 });
-      for (const name of ["Logo and photos", "In your words", "Where you are", "How to reach you", "Your longer story", "Services you offer"]) {
-        await page.locator("[data-mv2='portal-row']").filter({ hasText: name }).first().click();
+      for (const name of ["Logo and photos", "In your words", "Where you are", "How to reach you", "Your longer story", "Add a service"]) {
+        await page.locator("[data-mv2='portal-row'], [data-mv2='portal-link']").filter({ hasText: name }).first().click();
         const pull = page.getByRole("dialog").last();
         await expect(pull).toBeVisible();
         // its title and what it is about are in view, with the whole card on the screen (founder, 2026-12-24)
@@ -119,6 +119,12 @@ for (const look of ["dark", "light"] as const) {
         await picture(page, `story-${look}-${name.replace(/\W+/g, "-")}`);
         await pull.getByRole("button", { name: "Close" }).click();
         await expect(page.getByRole("dialog")).toHaveCount(0);
+      }
+      for (const address of ["automatic", "accounts", "messages", "volunteers"]) {
+        await page.goto(`/dashboard/${address}`);
+        await expect(page.getByRole("dialog")).toBeVisible({ timeout: 20_000 });
+        await follows(page, address);
+        await picture(page, `pull-${look}-${address}`);
       }
     });
 

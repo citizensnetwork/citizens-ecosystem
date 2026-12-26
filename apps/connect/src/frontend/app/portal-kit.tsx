@@ -65,6 +65,8 @@ function Field({ label, area, hint, ...own }: { label: string; area?: number; hi
     area ? h('textarea', Object.assign({ rows: area }, own)) : h('input', Object.assign({ type: 'text' }, own)), hint ? h('small', null, hint) : null);
 }
 
+let returned: HTMLElement | null = null;      // where focus last went back to: one dialog may take another's place
+
 /**
  * What every full-height dialog here does: the page behind is out of reach, focus moves in, stays in and goes back, Escape and Back
  * close it. covered: something else is on top of it for now. onBack: when Back does something else than close it (store.tsx: it may
@@ -89,13 +91,13 @@ function useDialog({ onClose, onBack, guarded, covered }: { onClose: Fn; onBack:
   }, [covered]);
   // declared after the one above on purpose: on closing, the page is in reach again before focus goes back into it
   useEffect(() => {
-    const from = opener.current;
+    const from = opener.current && opener.current.isConnected ? opener.current : returned;
     if (heading.current) heading.current.focus({ preventScroll: true });
     const before = document.documentElement.style.overflow;
     document.documentElement.style.overflow = 'hidden';
     return () => {
       document.documentElement.style.overflow = before;
-      if (from && from.isConnected && from.focus) from.focus({ preventScroll: true });
+      if (from && from.isConnected && from.focus) { from.focus({ preventScroll: true }); returned = from; }
     };
   }, []);
   useEffect(() => {
@@ -156,22 +158,25 @@ function Sure({ label, ask, yes, no, onYes }: { label?: string; ask?: string; ye
 /**
  * One item's menu. A part with nothing in it is not drawn.
  *   show    the item itself, as visitors see it
+ *   two     [{ label, onClick, primary }]              an answer somebody waits for: yes, and not this time
  *   tiles   [{ icon, label, onClick, primary }]        the everyday things
  *   groups  [{ title, rows: [Row props] }]             in the order: change, tell people, people, how it is going
  *   main    { icon, label, onClick }                   what brings it back, or puts it up
  *   end     { label, ask, yes, no, onYes }             what takes it away
+ *   foot    a last word under it all
  */
-function Menu({ show, tiles, groups, main, end, hook }: { show?: any; tiles?: any; groups?: any; main?: any; end?: any; hook?: any }) {
+function Menu({ show, two, tiles, groups, main, end, foot, hook }: { show?: any; two?: { label: string; onClick: () => void; primary?: boolean }[]; tiles?: any; groups?: any; main?: any; end?: any; foot?: React.ReactNode; hook?: any }) {
   const some = (tiles || []).filter(Boolean);
   return h('div', Object.assign({ 'data-mv2': 'portal-stack' }, hook),
     show || null,
+    two ? h('div', { 'data-mv2': 'cp-actions' }, two.map((t) => h(window.PageHero.Button, { key: t.label, primary: t.primary, label: t.label, onClick: t.onClick }))) : null,
     some.length ? h('div', { 'data-mv2': 'portal-tiles' }, some.map((t) => h('button', {
       key: t.label, type: 'button', 'data-mv2': 'portal-tile', 'data-primary': t.primary ? '' : undefined, onClick: t.onClick,
     }, Glyph({ name: t.icon, size: 22 }), t.label))) : null,
     (groups || []).map((g) => { const rows = g ? g.rows.filter(Boolean) : []; return rows.length ? h('div', { key: g.title, 'data-mv2': 'portal-group' },
       h('h3', { 'data-mv2': 'cp-h' }, g.title), h('div', { 'data-mv2': 'portal-list' }, rows.map((r) => h(Row, Object.assign({ key: r.title }, r))))) : null; }),
     main ? h(window.PageHero.Button, { primary: true, icon: main.icon, label: main.label, onClick: main.onClick }) : null,
-    end ? h(Sure, end) : null);
+    end ? h(Sure, end) : null, foot || null);
 }
 
 // ── what a Contributor shows ──────────────────────────────────────

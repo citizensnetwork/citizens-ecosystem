@@ -230,11 +230,11 @@ function EmailSignIn({ onClose }: { onClose: Fn }) {
 }
 
 // ── Main screen ──
-// A legal page's link: the same address the Connected accounts card uses (beside the app on the web, the public
+// A legal page's link: the same address the Connected accounts use (beside the app on the web, the public
 // site from the phone app, opened outside the app there). It loads after this file, so look it up at render.
 function legalLink(path: string, label: string) {
-  const card = window.ConnectedAccountsCard;
-  const href = card && card.legalHref ? card.legalHref(path) : (window.CC_ROUTES ? window.CC_ROUTES.appUrl(path) : path);
+  const accounts = window.ConnectedAccounts;
+  const href = accounts ? accounts.legalHref(path) : (window.CC_ROUTES ? window.CC_ROUTES.appUrl(path) : path);
   const native = !!(window.CapCore && window.CapCore.isNativePlatform && window.CapCore.isNativePlatform());
   return h('a', Object.assign({ href, className: 'underline decoration-dotted hover:text-foreground' },
     native ? { target: '_blank', rel: 'noopener noreferrer' } : {}), label);

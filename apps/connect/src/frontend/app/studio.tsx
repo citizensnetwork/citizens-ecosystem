@@ -370,6 +370,19 @@ function summary(part, type, form, item, choices) {
   }
 }
 
+/** Another listing of theirs, to see instead of this one: id is its type and its own id. */
+interface Other { id: string; type: 'contributor' | 'place' | 'event'; name: string; item: { id: string } }
+interface Own { id: string; name?: string; title?: string; status?: string; startsAt?: string; endsAt?: string }
+/** Their own page, their places and what is coming up; the one that is open is always among them. */
+function othersOf(app: ReturnType<typeof window.useApp>, type: Other['type'], item: Own): Other[] {
+  const of = (kind: Other['type'], list: Own[]) => list.map((x) => ({ id: kind + ':' + x.id, type: kind, name: x.title || x.name || '', item: x }));
+  const own = app.activeContributor as Own | null;
+  const all = of('contributor', own ? [own] : []).map((o) => Object.assign(o, { name: window.MapV2Strings.portal.look.kinds.contributor }))
+    .concat(of('place', (app.ownPlaces || []).filter((p: Own) => p.status !== 'cancelled')), of('event', window.CCPortal.splitEvents(app.ownEvents || [], Date.now()).upcoming));
+  const open = type + ':' + item.id;
+  return all.some((o) => o.id === open) ? all : all.concat(of(type, [item]));
+}
+
 /**
  * type, item: the listing as it stands ({ id: 'new' } for one that is not up yet); form: what it starts from, when not from the item
  * part, view: what to open on; ask: { part } to open another one later; covered: something else is on top for now
@@ -387,6 +400,7 @@ function Studio({ type, item, form, part: firstPart, view: firstView, fresh, ask
   const [looking, setLooking] = useState(false);
   const [open, setOpen] = useState('');
   const [leaving, setLeaving] = useState(false);
+  const [next, setNext] = useState<Other | null>(null);             // the listing they want to see instead, once this one is answered
   const [drawn, setDrawn] = useState(0);                             // redrawn after a part that saves on its own
   const [busy, setBusy] = useState(false);
   const [dark, setDark] = useState(document.documentElement.getAttribute('data-theme') === 'dark');
@@ -437,13 +451,23 @@ function Studio({ type, item, form, part: firstPart, view: firstView, fresh, ask
     else if (type === 'place') app.updatePlace(item.id, f, done);
     else app.updateContributorProfile(f, done);
   };
+  // from here to another of their listings, looked at the same way; changes that are not live are asked about first
+  const others = useMemo(() => (fresh || !manages ? [] : othersOf(app, type, item)), [fresh, manages, app.ownPlaces, app.ownEvents, app.activeContributor, type, item]);     // eslint-disable-line react-hooks/exhaustive-deps
+  const see = (o: Other) => app.openCreate(o.type, o.item, { view });
+  const pick = (id: string) => {
+    const o = others.find((x) => x.id === id);
+    if (!o || id === type + ':' + item.id) return;
+    if (dirty) { setNext(o); setLeaving(true); } else see(o);
+  };
+  const stay = () => { setLeaving(false); setNext(null); };
+  const go = () => { if (next) see(next); else onClose(); };
   const leave = () => {
     if (fresh) { onLeave(f); return; }
     if (dirty) setLeaving(true); else onClose();
   };
   // Back asks the same question while there are changes, and takes the question away again; the editor is open until it is answered
   const back = () => {
-    if (leaving) { setLeaving(false); return 'stay'; }
+    if (leaving) { stay(); return 'stay'; }
     if (dirty) { setLeaving(true); return 'stay'; }
     return onClose();
   };
@@ -467,6 +491,7 @@ function Studio({ type, item, form, part: firstPart, view: firstView, fresh, ask
       h('button', { type: 'button', 'data-mv2': 'portal-round', 'aria-label': dark ? W.theme.toLight : W.theme.toDark, title: dark ? W.theme.toLight : W.theme.toDark, onClick: () => setDark(!dark) }, Glyph({ name: dark ? 'Sun' : 'Moon', size: 18 }))),
     h('div', { 'data-mv2': 'studio-body' },
       h('div', { 'data-mv2': 'studio-look' },
+        others.length > 1 ? h(Choice, { label: W.which, value: type + ':' + item.id, onPick: pick, options: others.map((o) => ({ id: o.id, label: o.name })), scroll: true }) : null,
         h(Choice, { label: W.views.label, value: view, onPick: setView, options: ['pull', 'page', 'card'].map((id) => ({ id, label: W.views[id] })) }),
         h('small', null, looking ? W.visitorWhy : W.pressIt),
         h(Stage, { key: drawn, type, item: seen, view, display: display.value, onPart: looking ? null : (p) => { if (parts.indexOf(p) !== -1) setOpen(p); } })),
@@ -482,11 +507,11 @@ function Studio({ type, item, form, part: firstPart, view: firstView, fresh, ask
       : dirty ? h('button', { type: 'button', 'data-mv2': 'cp-action', 'data-primary': '', disabled: busy, onClick: () => putLive() }, busy ? W.saving : W.live(changes))
         : h('p', { role: 'status' }, W.upToDate)),
     open ? h(Part, { key: open, part: open, type, form: f, ctx, view, onDone: change, onClose: () => { if (OWN_SAVE.indexOf(open) !== -1) setDrawn((n) => n + 1); setOpen(''); } }) : null,
-    leaving ? h(Pull, { title: W.leave.title, over: true, guarded: false, onClose: () => setLeaving(false) },
+    leaving ? h(Pull, { title: W.leave.title, over: true, guarded: false, onClose: stay },
       h('div', { 'data-mv2': 'portal-stack' },
-        h('button', { type: 'button', 'data-mv2': 'cp-action', 'data-primary': '', disabled: busy, onClick: () => putLive(onClose) }, busy ? W.saving : W.leave.yes),
-        h('button', { type: 'button', 'data-mv2': 'cp-action', onClick: () => setLeaving(false) }, W.leave.stay),
-        h('button', { type: 'button', 'data-mv2': 'cp-action', 'data-tone': 'stop', onClick: onClose }, W.leave.no))) : null), document.body);
+        h('button', { type: 'button', 'data-mv2': 'cp-action', 'data-primary': '', disabled: busy, onClick: () => putLive(go) }, busy ? W.saving : W.leave.yes),
+        h('button', { type: 'button', 'data-mv2': 'cp-action', onClick: stay }, W.leave.stay),
+        h('button', { type: 'button', 'data-mv2': 'cp-action', 'data-tone': 'stop', onClick: go }, W.leave.no))) : null), document.body);
 }
 
 export const StudioApi = { Editor: Studio, NameEdit, WhereEdit, KindEdit };

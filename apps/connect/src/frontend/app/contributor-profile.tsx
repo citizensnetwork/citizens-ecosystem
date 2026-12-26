@@ -279,7 +279,7 @@ function Page({ id }: { id: any }) {
   const { contributors, events, places, newsPosts, createNewsPost, followedOrgs, toggleFollow, go, startConversationWith } = app;
   const Str = S();
   const Parts = window.ProfileParts;
-  const [atmo, setAtmo] = useState('profile');
+  const [atmo, setAtmo] = useState(app.nav?.params?.part || 'profile');      // a link inside the app can name the part it is about
   const [reading, setReading] = useState(null);
   const [composing, setComposing] = useState(false);
   const popUpNow = window.PopUps ? window.PopUps.useRunning(id) : null;

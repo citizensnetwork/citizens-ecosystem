@@ -122,13 +122,13 @@ async function main() {
     appFileOrder: [
       'icons.tsx', 'routes.tsx', 'map-v2-lib.tsx', 'saved-lib.tsx', 'cohost-lib.tsx', 'moments-lib.tsx', 'convince-lib.tsx', 'serving-areas-lib.tsx', 'services-lib.tsx', 'location-lib.tsx', 'onboarding-presets-lib.tsx', 'data.tsx', 'lets-lib.tsx', 'event-extras.tsx', 'listing-details.tsx', 'taps.tsx', 'portal-lib.tsx', 'studio-lib.tsx', 'pop-ups-lib.tsx', 'kept-lib.tsx', 'store.tsx', 'ui.tsx', 'later.tsx', 'report.tsx', 'engagement.tsx', 'listing-claim.tsx', 'auth.tsx', 'cohosts.tsx', 'moments.tsx', 'posts-composer.tsx', 'convince.tsx', 'people-attending.tsx', 'map-v2-strings.tsx', 'serving-areas.tsx', 'map-v2-time.tsx', 'map-v2-qr.tsx', 'map-v2-pins.tsx', 'map.tsx',
       'entity-card.tsx', 'map-v2-gallery.tsx', 'map-v2-news.tsx', 'map-v2-card.tsx', 'map-v2-row.tsx', 'map-v2-nearby.tsx', 'map-v2-online.tsx', 'map-v2-sheet.tsx', 'map-v2-switch.tsx', 'page-hero.tsx', 'event-updates.tsx', 'pop-ups.tsx', 'listing-actions.tsx', 'pull-up.tsx', 'map-v2-explore.tsx', 'connect-chrome.tsx', 'connect-previews.tsx', 'connect-explore.tsx', 'map-one-hand.tsx', 'connect-quiet.tsx', 'connect-me.tsx', 'map-v2-nav.tsx', 'home.tsx', 'apply.tsx', 'pending-application.tsx', 'connected-accounts.tsx', 'about-sections.tsx', 'services.tsx', 'place-posts.tsx',
-      'messages.tsx', 'messages-panel.tsx', 'inbox.tsx', 'contributor-profile.tsx', 'profiles.tsx', 'contact-connect.tsx', 'apply-team.tsx', 'listing-pages.tsx', 'pages.tsx', 'lets.tsx', 'intake-upgrade.tsx',
+      'messages.tsx', 'messages-panel.tsx', 'contributor-profile.tsx', 'profiles.tsx', 'contact-connect.tsx', 'apply-team.tsx', 'listing-pages.tsx', 'pages.tsx', 'lets.tsx', 'intake-upgrade.tsx',
       'shell.tsx', 'app.tsx',
     ],
 
     // Only somebody who looks after a listing, or makes one, needs these: a script of their own, fetched when one of their pages opens (app/later.tsx),
     // so a visitor's phone never reads or parses them before its first button (e2e/cold-entry.spec.ts holds the budget).
-    laterFiles: ['admin.tsx', 'portal-kit.tsx', 'dashboard.tsx', 'studio.tsx', 'create.tsx', 'portal.tsx', 'automation.tsx', 'insights.tsx'],
+    laterFiles: ['admin.tsx', 'portal-kit.tsx', 'dashboard.tsx', 'studio.tsx', 'create.tsx', 'portal-items.tsx', 'portal.tsx', 'automation.tsx', 'insights.tsx'],
 
     // Real-ESM entries bundled beside the screens: the world (words, categories, switches)
     // from @engine/config (engine step E7). index.html loads it before auth-client.js.

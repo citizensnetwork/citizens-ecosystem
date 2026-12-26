@@ -646,7 +646,7 @@ function Settings({ app, onBack }: { app: any; onBack: any }) {
   const savedPlaces = (app.places || []).filter((p) => app.savedPlaces && app.savedPlaces.has && app.savedPlaces.has(p.id)).map((p) => ({ id: p.id, name: p.name, kind: 'place', page: 'place', address: p.address, category: p.category }));
   const savedPeople = (app.contributors || []).filter((c) => app.savedContributors && app.savedContributors.has && app.savedContributors.has(c.id)).map((c) => ({ id: c.id, name: c.name, kind: 'contributor', page: 'profile', address: c.location, category: c.category }));
   const saved = savedPlaces.concat(savedPeople);
-  const legalHref = (path: string) => (window.ConnectedAccountsCard && window.ConnectedAccountsCard.legalHref ? window.ConnectedAccountsCard.legalHref(path) : path);
+  const legalHref = (path: string) => (window.ConnectedAccounts ? window.ConnectedAccounts.legalHref(path) : path);
   const row = (title: string, sub: string, control) => h('div', { className: 'ps-row cn-glass' }, h('span', null, h('b', null, title), sub ? h('small', null, sub) : null), control);
   const CC = window.MapV2Strings.sheet.cc;
   return h('div', { className: 'ps-settings' },

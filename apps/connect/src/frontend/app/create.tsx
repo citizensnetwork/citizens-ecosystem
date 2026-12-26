@@ -85,7 +85,8 @@ function Essentials({ kind, form, ctx, onForm, onNext, onClose }: { kind: any; f
 
 /** What could still be added, as this kind of listing offers it. */
 const EXTRAS = { event: ['photos', 'words', 'cost', 'bring', 'know', 'reach'], place: ['photos', 'words', 'hours', 'know', 'reach'] };
-function Ready({ kind, form, app, manages, isOwner, busy, onAdd, onPublish, onDraft, onClose }: { kind: any; form: any; app: any; manages: boolean; isOwner: boolean; busy: boolean; onAdd: Fn; onPublish: Fn; onDraft: Fn; onClose: Fn }) {
+/** cohost: who is invited to host it too, once it is up. A place can be told about on their own page, an event over its pin. */
+function Ready({ kind, form, app, manages, isOwner, busy, cohost, onAdd, onPublish, onDraft, onClose }: { kind: any; form: any; app: any; manages: boolean; isOwner: boolean; busy: boolean; cohost?: Cohost | null; onAdd: Fn; onPublish: Fn; onDraft: Fn; onClose: Fn }) {
   const W = T().ready;
   const [announce, setAnnounce] = useState(false);
   const [text, setText] = useState('');
@@ -93,14 +94,16 @@ function Ready({ kind, form, app, manages, isOwner, busy, onAdd, onPublish, onDr
   const { live } = window.CCDetails.useChoices(kind);      // cost and good to know wait for migration 227
   const empty = EXTRAS[kind].filter((p) => (live || (p !== 'cost' && p !== 'know')) && !L.filled(p, kind, form));
   const event = kind === 'event';
+  const tells = event ? isOwner : manages;
   const stop = gaps.length ? T().first.needed(gaps.map((g) => T().first.needs[g]).join(', ')) : form.needsConfirm ? T().first.pin : '';
   const by = manages ? app.activeContributor && app.activeContributor.name : app.user && app.user.name;
   return h(Pull, { title: W.title, why: by ? W.as(by) : '', over: true, guarded: false, onClose }, h('div', { 'data-mv2': 'portal-stack' },
     empty.length ? h('div', { 'data-mv2': 'portal-group' }, h('h3', { 'data-mv2': 'cp-h' }, W.empty),
       h(Chips, { label: W.empty, onPick: onAdd, options: empty.map((id) => ({ id, label: T().add[id], icon: 'Plus' })) })) : h('p', null, W.full),
     event && manages ? h('p', { 'data-mv2': 'portal-note' }, W.followers) : null,
-    event && isOwner ? h('div', { 'data-mv2': 'portal-card' }, h(Tog, { label: W.announce, why: W.announceWhy, on: announce, onChange: setAnnounce })) : null,
-    announce ? h(Field, { label: W.bubble, area: 2, value: text, maxLength: 500, onChange: (e) => setText(e.target.value) }) : null,
+    cohost ? h('p', { 'data-mv2': 'portal-note' }, W.together(cohost.name)) : null,
+    tells ? h('div', { 'data-mv2': 'portal-card' }, h(Tog, { label: event ? W.announce : W.tell, why: event ? W.announceWhy : W.tellWhy, on: announce, onChange: setAnnounce })) : null,
+    announce ? h(Field, { label: event ? W.bubble : W.tellWords, area: 2, value: text, maxLength: 500, onChange: (e) => setText(e.target.value) }) : null,
     stop ? h('p', { role: 'alert', 'data-mv2': 'portal-error' }, stop) : null,
     h('button', { type: 'button', 'data-mv2': 'cp-action', 'data-primary': '', disabled: busy || !!stop || (announce && !text.trim()), onClick: () => onPublish(announce ? text.trim() : '') }, busy ? T().saving : W.now),
     onDraft ? h('button', { type: 'button', 'data-mv2': 'cp-action', disabled: busy, onClick: onDraft }, T().draft.keep) : null));
@@ -125,6 +128,7 @@ function Made({ kind, id, form, app, isOwner, dates, onDone }: { kind: any; id: 
 }
 
 const STEPS = ['start', 'first', 'look', 'ready'];
+interface Cohost { id: string; name: string }
 
 function New({ kind }: { kind: any }) {
   const app = window.useApp();
@@ -156,16 +160,26 @@ function New({ kind }: { kind: any }) {
     app.toast(ok ? T().draft.kept : T().draft.failed, ok ? 'gold' : 'red');
     if (ok) closeCreate();
   };
+  const cohost: Cohost | null = kind === 'event' && isOwner && preset && preset.cohost ? preset.cohost : null;
+  // once it is up: the one they plan it with is invited, and their own page tells about a new place
+  const after = async (id: string, words: string) => {
+    if (cohost) {
+      const r = await window.CCCohosts.invite(window.CC_SUPABASE, id, cohost.id).catch(() => null);
+      app.toast(r && r.ok ? T().ready.asked(cohost.name) : (r && r.message) || T().ready.notAsked, r && r.ok ? 'gold' : 'red');
+    }
+    if (kind === 'place' && words) app.createNewsPost({ title: form.name.trim(), body: words });
+  };
   const publish = (bubble) => {
     if (busy) return;
     setBusy(true);
-    const send = Object.assign({}, form, { launchBroadcast: bubble });
+    const send = Object.assign({}, form, { launchBroadcast: kind === 'event' ? bubble : '' });
     const done = (ok, row) => {
       setBusy(false);
       if (!ok || !row) return;
       if (draftId) K.Drafts.remove(slug, draftId);
       setMade(row.id);
       setStep('made');
+      after(row.id, bubble);
     };
     if (kind === 'event') app.createEvent(send, done); else app.createPlace(send, done);
   };
@@ -216,14 +230,14 @@ function New({ kind }: { kind: any }) {
   return h(React.Fragment, null,
     h(window.Studio.Editor, { type: kind, item: { id: L.NEW_ID }, form, fresh: true, ask, covered: step === 'ready' || losing, onClose: closeCreate, onLeave: quit, onForm: note, onReady: (f) => { setForm(f); setStep('ready'); } }),
     step === 'ready' ? h(Ready, {
-      kind, form, app, manages, isOwner, busy, onClose: () => setStep('look'), onAdd: (part) => { setAsk({ part }); setStep('look'); }, onPublish: publish, onDraft: canDraft ? () => keep(form) : null,
+      kind, form, app, manages, isOwner, busy, cohost, onClose: () => setStep('look'), onAdd: (part) => { setAsk({ part }); setStep('look'); }, onPublish: publish, onDraft: canDraft ? () => keep(form) : null,
     }) : null, lose);
 }
 
 function CreateFlow({ kind, editing }) {
   const app = window.useApp();
   const preset = app.createPreset || {};
-  if (editing) return h(window.Studio.Editor, { type: kind, item: editing, part: preset.part, view: preset.view, onClose: app.closeCreate });
+  if (editing) return h(window.Studio.Editor, { key: kind + editing.id, type: kind, item: editing, part: preset.part, view: preset.view, onClose: app.closeCreate });
   return h(New, { kind });
 }
 

@@ -53,7 +53,7 @@ declare global {
     // connect-quiet.tsx
     ConnectQuiet: typeof import('./app/connect-quiet').ConnectQuiet;
     // connected-accounts.tsx
-    ConnectedAccountsCard: typeof import('./app/connected-accounts').ConnectedAccountsCard;
+    ConnectedAccounts: typeof import('./app/connected-accounts').ConnectedAccounts;
     // contact-connect.tsx
     ContactConnect: typeof import('./app/contact-connect').ContactConnect;
     // contributor-profile.tsx
@@ -83,12 +83,9 @@ declare global {
     // icons.tsx
     Icon: typeof import('./app/icons').Icon;
     ccMissingIcon: typeof import('./app/icons').missingIcon;
-    // inbox.tsx
-    InboxTab: typeof import('./app/inbox').InboxTab;
     // insights.tsx
     AdminOverview: typeof import('./app/insights').AdminOverview;
     AdminReports: typeof import('./app/insights').AdminReports;
-    VolunteerManager: typeof import('./app/insights').VolunteerManager;
     // intake-upgrade.tsx
     IntakeUpgradePage: typeof import('./app/intake-upgrade').IntakeUpgradePage;
     // kept-lib.tsx
@@ -178,6 +175,8 @@ declare global {
     DashboardPage: typeof import('./app/portal').PortalPage;
     // portal-kit.tsx
     PortalKit: typeof import('./app/portal-kit').PortalKit;
+    // portal-items.tsx
+    PortalItems: typeof import('./app/portal-items').PortalItems;
     // portal-lib.tsx
     CCPortal: typeof import('./app/portal-lib').CCPortal;
     // posts-composer.tsx
