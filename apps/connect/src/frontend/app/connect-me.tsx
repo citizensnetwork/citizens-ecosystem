@@ -1,5 +1,6 @@
 // Me hub, Messages, Friends, and Settings (pack 03). Role comes from the signed-in session.
-// Vibe stays on this device. Daily status is Moments (server, 1-day, max 5 — mig 188/207).
+// Who the person is here as, and the box they share from, are me-identity.tsx: chosen as an organisation, Me is that organisation's
+// corner; as themself it is this file's Personal. Notes are Moments (server, 1-day, max 5 — mig 188/207).
 // Intro video (~60s) lives on profiles.profile_video_url (mig 208). Theme writes citizens-theme.
 // Profile name and bio save through the existing saveProfile. Notification
 // switches use the existing preference keys.
@@ -78,19 +79,6 @@ function usePhotoTap(scope: string, onDone: Fn, toast) {
   return { open, busy, input };
 }
 
-/** Whose corner this is: Me, the listing somebody looks after (a press opens its portal) and, for an admin, the admin panel. */
-function RoleSwitch({ listing, isAdmin, onListing, onAdmin }: { listing: { name: string } | null; isAdmin: boolean; onListing: () => void; onAdmin: () => void }) {
-  if (!listing && !isAdmin) return null;
-  const chrome = window.ConnectChrome;
-  return h('div', { className: 'me-role' },
-    h('div', { className: 'me-role-seg cn-glass', role: 'group', 'aria-label': W().looking },
-      h('span', { className: 'me-role-me on', 'aria-current': 'true' }, chrome ? h('span', { className: 'inline-icon' }, h(chrome.Icon, { kind: 'Me' })) : null, W().me),
-      listing ? h('button', { type: 'button', className: 'me-role-contributor', 'data-door': 'portal', 'aria-label': W().open(listing.name), onClick: onListing },
-        h('span', { className: 'me-role-mark', style: { '--rc': 'var(--grp-worship)' } }, initials(listing.name)), listing.name) : null,
-      isAdmin ? h('button', { type: 'button', className: 'me-role-admin', 'data-door': 'admin', 'aria-label': W().openAdmin, onClick: onAdmin }, h(Glyph, { name: 'shield' }), W().admin) : null),
-    h('p', { className: 'me-role-note' }, W().note));
-}
-
 /**
  * The ONE place a listing starts from: its card on Me. What it says follows where the person is (nobody's yet, waiting for an admin,
  * turned down, already looking after one); somebody waiting goes straight to their application, everybody else chooses in one small dialog.
@@ -139,6 +127,14 @@ function ListingChoices({ title, onClose, children }: { title: string; onClose: 
     h('div', { ref: box, tabIndex: -1, className: 'cn-modal cn-glass', style: { maxWidth: '28rem' } },
       h('div', { className: 'cn-row' }, h('h2', null, title), h('button', { type: 'button', className: 'cn-round', 'aria-label': 'Close', onClick: onClose }, '×')),
       children));
+}
+
+/** A person's own plans: what they are connected to and what they planned as themself. An organisation's events are in its own corner. */
+function plansOf(app: { realUser: { id: string } | null; ownEvents: { id: string }[]; events: { id: string; organizerId?: string }[]; connected: Set<string> }) {
+  const all = app.events || [];
+  const me = app.realUser && app.realUser.id;
+  const theirs = me ? all.filter((e) => e.organizerId === me) : app.ownEvents || [];
+  return theirs.concat(all.filter((e) => !!app.connected && app.connected.has(e.id) && theirs.indexOf(e) === -1));
 }
 
 function agendaGroups(events) {
@@ -243,18 +239,16 @@ function MonthCalendar({ events, onOpen }: { events: any; onOpen: Fn }) {
     months);
 }
 
-function Personal({ app, listing, shown, onSpace, onEdit, onStatus, onExplore, vibe, setVibe, statusLabel }: { app: any; listing: any; shown: any; onSpace: Fn; onEdit: Fn; onStatus: Fn; onExplore: Fn; vibe: string; setVibe: Fn; statusLabel: string }) {
+/** `between`: who they are here as and the box they share from, under the name. */
+function Personal({ app, listing, shown, onSpace, onEdit, onExplore, between }: { app: any; listing: any; shown: any; onSpace: Fn; onEdit: Fn; onExplore: Fn; between: React.ReactNode }) {
   // A phone shows Me or the calendar, switched under the name; a wide screen shows both side by side (CSS).
   const [view, setView] = useState('me');
   const fallbackName = (window.WORLD && window.WORLD.term) ? window.WORLD.term('user', 'One') : 'Someone';
   const name = shown.name || fallbackName;
   const handle = (app.myProfileMeta && app.myProfileMeta.handle) || shown.handle || '';
-  const seen = shown.seenBy === 'Everyone' ? 'seen by everyone on Connect' : 'seen by friends';
   const unread = app.unreadMsgs || 0;
   const notices = (app.notifications || []).filter((n) => !n.read).slice(0, 4);
-  const mine = React.useMemo(() => ((app.connected && app.ownEvents)
-    ? app.ownEvents.concat((app.events || []).filter((e) => app.connected.has && app.connected.has(e.id)))
-    : (app.ownEvents || [])), [app.ownEvents, app.events, app.connected]);
+  const mine = React.useMemo(() => plansOf(app), [app.ownEvents, app.events, app.connected, app.realUser]);   // eslint-disable-line react-hooks/exhaustive-deps
   const months = agendaGroups(mine);
   const links = [
     ['Instagram', shown.instagram],
@@ -274,40 +268,33 @@ function Personal({ app, listing, shown, onSpace, onEdit, onStatus, onExplore, v
   }, app.toast);
   return h(React.Fragment, null,
     avatarTap.input, coverTap.input,
-    h('button', {
-      type: 'button',
-      className: 'cn-cover' + (coverTap.busy ? ' is-uploading' : ''),
-      'aria-label': shown.coverPhoto ? 'Change your cover photo' : 'Add a cover photo',
-      'aria-busy': coverTap.busy ? 'true' : undefined,
-      disabled: coverTap.busy,
-      onClick: coverTap.open,
-    },
-      shown.coverPhoto ? h('img', { src: shown.coverPhoto, alt: '' }) : h('span', { className: 'photo-fallback', style: { position: 'absolute', inset: 0, '--fallback-color': 'var(--grp-worship)', '--fallback-paper': 'var(--cn-night-green)', '--fallback-ink': 'var(--cn-cream)' } }),
-      h('div', { className: 'cover-shade' }),
-      h('span', { className: 'cn-eyebrow' }, 'Your corner of Connect')),
-    h('div', { className: 'me-identity' },
+    h('header', { className: 'me-hero' },
       h('button', {
         type: 'button',
-        className: 'me-avatar' + (shown.profilePhoto ? ' has-photo' : '') + (avatarTap.busy ? ' is-uploading' : ''),
-        'aria-label': 'Change your profile photo',
-        disabled: avatarTap.busy,
-        onClick: avatarTap.open,
-      },
-        shown.profilePhoto ? h('img', { src: shown.profilePhoto, alt: '' }) : h('span', null, initials(name)),
-        h('span', { className: 'me-avatar-edit', 'aria-hidden': 'true' }, h(Glyph, { name: 'pencil' }))),
-      h('div', null,
-        h('small', null, (areaName ? areaName + ' · ' : '') + seen),
-        h('h1', null, name),
-        handle
-          ? h('button', {
-            type: 'button',
-            className: 'me-handle',
-            onClick: () => app.go && app.go('profile', { handle }),
-          }, '@' + handle)
-          : null),
-      h('button', { type: 'button', className: 'cn-round', 'aria-label': 'Edit your personal profile', onClick: onEdit }, h(Glyph, { name: 'pencil' }))),
-    shown.bio ? h('p', { className: 'me-bio' }, shown.bio) : null,
-    links.length ? h('div', { className: 'me-links' }, h('div', { className: 'mc-link-chips' }, links.map((row) => h('span', { key: row[0] }, row[1])))) : null,
+        className: 'cn-cover' + (coverTap.busy ? ' is-uploading' : ''),
+        'aria-label': shown.coverPhoto ? 'Change your cover photo' : 'Add a cover photo',
+        'aria-busy': coverTap.busy ? 'true' : undefined,
+        disabled: coverTap.busy,
+        onClick: coverTap.open,
+      }, shown.coverPhoto ? h('img', { src: shown.coverPhoto, alt: '' }) : null),
+      h('div', { className: 'me-hero-tools' },
+        h('button', { type: 'button', className: 'cn-round', 'aria-label': 'Edit your personal profile', onClick: onEdit }, h(Glyph, { name: 'pencil' }))),
+      h('div', { className: 'me-hero-plate' },
+        h('button', {
+          type: 'button',
+          className: 'me-avatar' + (shown.profilePhoto ? ' has-photo' : '') + (avatarTap.busy ? ' is-uploading' : ''),
+          'aria-label': 'Change your profile photo',
+          disabled: avatarTap.busy,
+          onClick: avatarTap.open,
+        },
+          shown.profilePhoto ? h('img', { src: shown.profilePhoto, alt: '' }) : h('span', null, initials(name)),
+          h('span', { className: 'me-avatar-edit', 'aria-hidden': 'true' }, h(Glyph, { name: 'pencil' })))),
+      h('h1', null, name),
+      h('p', null,
+        handle ? h('button', { type: 'button', className: 'me-handle', onClick: () => app.go && app.go('profile', { handle }) }, '@' + handle)
+          : app.realUser ? h('button', { type: 'button', className: 'me-handle', onClick: onEdit }, window.MapV2Strings.me.noHandle) : null,
+        areaName ? h('span', null, areaName) : null)),
+    between,
     h('div', { className: 'me-view cn-glass', role: 'tablist', 'aria-label': 'Show' },
       [['me', 'Me'], ['calendar', 'Calendar']].map((v) => h('button', {
         key: v[0], type: 'button', role: 'tab', 'aria-selected': view === v[0], className: view === v[0] ? 'on' : '',
@@ -318,6 +305,8 @@ function Personal({ app, listing, shown, onSpace, onEdit, onStatus, onExplore, v
     view === 'calendar' ? h(MonthCalendar, { events: mine, onOpen: (id) => app.go('event', { id: id }) }) : null,
     h('div', { className: 'me-columns', 'data-view': view },
       h('div', { className: 'me-left' },
+        shown.bio ? h('p', { className: 'me-bio' }, shown.bio) : null,
+        links.length ? h('div', { className: 'me-links' }, h('div', { className: 'mc-link-chips' }, links.map((row) => h('span', { key: row[0] }, row[1])))) : null,
         // A guest browses freely; signing in is one tap from Me (it used to sit in the account menu).
         !app.authed && app.showSignIn ? h('div', { className: 'me-signin cn-glass' },
           h('span', null, h('b', null, 'You are browsing as a guest'), h('small', null, 'Sign in to save, follow and message as yourself.')),
@@ -328,11 +317,10 @@ function Personal({ app, listing, shown, onSpace, onEdit, onStatus, onExplore, v
               h(Glyph, { name: c[2] }),
               h('b', null, c[0], c[0] === 'Messages' && unread ? h('span', { className: 'count-dot' }, String(unread)) : null),
               h('small', null, c[1])))),
+        app.isAdmin ? h(window.MeIdentity.Row, { icon: 'ShieldCheck', title: window.MapV2Strings.me.admin, sub: window.MapV2Strings.me.adminWhy, onClick: () => app.go('admin'), hook: { 'data-door': 'admin' } }) : null,
         h(ListingDoor, { app, listing }),
         // Offer services (migration 222): anyone lists what they offer and stays a citizen; a guest sees it and signs in to use it
         window.CCServices ? h(window.CCServices.MyServices, { app }) : null,
-        h('button', { type: 'button', className: 'status-entry cn-glass', onClick: onStatus, 'data-me': 'moments' },
-          h('span', null, '＋'), h('span', null, statusLabel || 'Share a little of your day')),
         (app.myProfileMeta && app.myProfileMeta.profileVideoUrl && window.UI && window.UI.safeUrl(app.myProfileMeta.profileVideoUrl))
           ? h('section', { className: 'me-intro-video cn-glass', 'data-me': 'intro-video-view' },
             h('h2', null, 'Your intro'),
@@ -356,11 +344,6 @@ function Personal({ app, listing, shown, onSpace, onEdit, onStatus, onExplore, v
               h('b', null, n.title), n.body ? h('small', null, n.body) : null),
             h('button', { type: 'button', className: 'notice-x', 'aria-label': 'Dismiss: ' + (n.title || 'notice'), onClick: () => app.readNotification && app.readNotification(n.id) }, '×')))
             : h('p', { className: 'notice' }, 'You’re all caught up.')),
-        h('section', { className: 'vibe-box cn-glass' },
-          h('h2', null, 'Vibe Check'),
-          h('p', null, 'How are you arriving today?'),
-          h('div', { className: 'cn-actions' }, ['Grateful', 'Quiet', 'Hopeful'].map((v) =>
-            h('button', { key: v, type: 'button', className: vibe === v ? 'on' : '', onClick: () => setVibe(v) }, v)))),
         h('section', { className: 'for-you' },
           h('h2', null, 'For you'),
           suggest ? h('button', { type: 'button', className: 'me-recommend', onClick: onExplore },
@@ -471,24 +454,6 @@ function Editor({ app, shown, onClose, onSave }: { app: any; shown: any; onClose
             homeArea: home, website: site, instagram: ig, whatsapp: wa, seenBy: seen, profilePhoto: photo,
           }),
         }, 'Save'))));
-}
-
-function MomentsPanel({ app, onClose, onChanged }: { app: any; onClose: Fn; onChanged: Fn }) {
-  const me = app.realUser && app.realUser.id;
-  const toast = app.toast || (() => {});
-  return h('div', { className: 'cn-overlay', role: 'dialog', 'aria-label': 'Share a note' },
-    h('div', { className: 'cn-modal cn-glass', style: { maxWidth: '28rem' } },
-      h('div', { className: 'cn-row' },
-        h('h2', null, 'Share a little of your day'),
-        h('button', { type: 'button', className: 'cn-round', 'aria-label': 'Close', onClick: onClose }, '×')),
-      h('p', { className: 'pe-lede' }, 'A short note on your public profile. It clears itself after a day.'),
-      window.MomentsBox
-        ? h(window.MomentsBox, {
-          sb: window.CC_SUPABASE, me, toast,
-          onChanged: () => { if (onChanged) onChanged(); },
-        })
-        : h('p', null, 'Moments are not available right now.'),
-      h('button', { type: 'button', className: 'cn-text', onClick: onClose }, 'Done')));
 }
 
 function IntroVideoField({ app, toast }: { app: any; toast: any }) {
@@ -823,42 +788,37 @@ function Page({ space }: { space?: string }) {
   const listing = app.isContributor || app.listingRole ? { name: (kept && kept.id === app.activeContributorId && kept.name) || W().mine } : null;
   const [panel, setPanel] = useState(space || '');
   const [edit, setEdit] = useState(false);
-  const [statusOpen, setStatusOpen] = useState(false);
-  const [statusLabel, setStatusLabel] = useState('');
-  const [vibe, setVibe] = useState(() => { try { return sessionStorage.getItem('cc_me_vibe') || ''; } catch (e) { return ''; } });
   const [draft, setDraft] = useState(null);
-  useEffect(() => { try { sessionStorage.setItem('cc_me_vibe', vibe); } catch (e) { /* private mode */ } }, [vibe]);
-  const refreshMomentsLabel = () => {
-    const sb = window.CC_SUPABASE;
-    const me = app.realUser && app.realUser.id;
-    if (!sb || !me || !window.CCMoments) { setStatusLabel(''); return; }
-    window.CCMoments.listMine(sb, me)
-      .then((rows) => {
-        const live = window.CCMoments.live(rows, Date.now());
-        setStatusLabel(live[0] ? String(live[0].body).slice(0, 80) : '');
-      })
-      .catch(() => setStatusLabel(''));
+  // Who they are here as. Me opens as themself; the choice lasts while the app is open, and signing out forgets it.
+  const [as, setAs] = window.useKept('me-as', window.MeIdentity.ME);
+  const [drafts, setDrafts] = window.useKept('me-share', {});   // one for each of them
+  const who = window.MeIdentity.identitiesOf(app);
+  const me = who[0];
+  const now = who.find((x) => x.id === as) || me;
+  const acting: string = app.activeContributorId;
+  const pick = (id: string) => {
+    if (id !== me.id && id !== acting && app.pickTeamListing) app.pickTeamListing(id);
+    setAs(id);
   };
-  useEffect(() => { refreshMomentsLabel(); }, [app.realUser && app.realUser.id]);
+  // the portal has a choice of its own: coming back from it, Me follows the organisation that was on screen there
+  useEffect(() => { if (now !== me && now.id !== acting && who.some((x) => x.id === acting)) setAs(acting); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   const shown = Object.assign({}, app.user || {}, draft || {});
-  const mine = []
-    .concat(app.ownEvents || [])
-    .concat((app.events || []).filter((e) => app.connected && app.connected.has && app.connected.has(e.id)));
   if (panel === 'Calendar') {
     return h('div', { className: 'connect-scroll', 'data-screen': 'profile' },
-      h(CalendarPanel, { events: mine, onClose: () => setPanel(''), onExplore: () => app.go('explore') }));
+      h(CalendarPanel, { events: plansOf(app), onClose: () => setPanel(''), onExplore: () => app.go('explore') }));
   }
   if (panel) {
     return h('div', { className: 'connect-scroll', 'data-screen': panel === 'Settings' ? 'settings' : 'profile' },
       h(Space, { start: panel, app, onBack: () => setPanel('') }));
   }
+  const { Switch: As, ShareBox, Hero, Organisation } = window.MeIdentity;
+  const between = app.authed ? h(React.Fragment, null,
+    h(As, { list: who, who: now, me, onPick: pick }),
+    h(ShareBox, { key: now.id, app, who: now, me, drafts, setDrafts, onSelf: () => setAs(me.id) })) : null;
   return h('div', { className: 'connect-scroll', 'data-screen': 'profile' },
-    h('div', { className: 'cn-page me-page' },
-      h(RoleSwitch, { listing, isAdmin: app.isAdmin, onListing: () => app.go('dashboard'), onAdmin: () => app.go('admin') }),
-      h(Personal, {
-        app, listing, shown, onSpace: setPanel, onEdit: () => setEdit(true), onStatus: () => setStatusOpen(true),
-        onExplore: () => app.go('explore'), vibe, setVibe, statusLabel,
-      }),
+    h('div', { className: 'cn-page me-page', 'data-as-now': now.id, style: { '--who': now.colour } as React.CSSProperties },
+      now !== me ? h(React.Fragment, null, h(Hero, { who: now }), between, h(Organisation, { key: now.id, app, who: now }))
+        : h(Personal, { app, listing, shown, onSpace: setPanel, onEdit: () => setEdit(true), onExplore: () => app.go('explore'), between }),
       edit ? h(Editor, {
         app, shown, onClose: () => setEdit(false),
         onSave: (fields) => {
@@ -867,11 +827,6 @@ function Page({ space }: { space?: string }) {
           if (app.setDiscoverable) app.setDiscoverable(fields.seenBy === 'Everyone');
           setEdit(false);
         },
-      }) : null,
-      statusOpen ? h(MomentsPanel, {
-        app,
-        onClose: () => { setStatusOpen(false); refreshMomentsLabel(); },
-        onChanged: refreshMomentsLabel,
       }) : null));
 }
 

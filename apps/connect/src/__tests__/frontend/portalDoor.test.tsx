@@ -59,6 +59,7 @@ const back = async () => { window.history.back(); await settle(); };
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
+  w.useKept.clear();
   session = null;
   vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 503, json: async () => ({}) })));
   w.CC_AUTH = {
@@ -107,20 +108,25 @@ describe("a guest", () => {
 });
 
 describe("Me", () => {
-  it("a Contributor's listing opens the portal from the switch at the top, the one way in; the old screen is gone", async () => {
+  it("opens as the person; their listing, chosen at the top, has the one door to its portal, and is still chosen on the way back", async () => {
     await open();
     await signIn("contributor");
     await go("profile");
-    expect(doors()).toEqual(["portal", "listing"]);
+    expect(doors()).toEqual(["listing"]);
+    expect(screen.getByText(words().another)).toBeTruthy();
+    const choice = () => [...document.querySelectorAll<HTMLElement>("[data-as]")];
+    expect(choice().map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
+    fireEvent.click(choice()[1]);
+    await settle();
+    expect(doors()).toEqual(["portal"]);
     await door("portal");
     expect(app.nav.page).toBe("dashboard");
     await back();
     expect(app.nav.page).toBe("profile");
-    expect(document.querySelector("textarea")).toBeNull();      // nothing to type here that would not be saved
-    expect(screen.getByText(words().another)).toBeTruthy();
+    expect(choice().map((b) => b.getAttribute("aria-pressed"))).toEqual(["false", "true"]);
   });
 
-  it("an admin opens the admin panel from the same switch, with no screen in between", async () => {
+  it("an admin opens the admin panel from Me, with no screen in between", async () => {
     await open();
     await signIn("admin", "not_applied");
     await go("profile");

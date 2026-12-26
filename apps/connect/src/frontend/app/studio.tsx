@@ -441,7 +441,8 @@ function Studio({ type, item, form, part: firstPart, view: firstView, fresh, ask
   const [drawn, setDrawn] = useState(0);                             // redrawn after a part that saves on its own
   const [busy, setBusy] = useState(false);
   const [dark, setDark] = useState(document.documentElement.getAttribute('data-theme') === 'dark');
-  const role = app.listingRole || (app.isContributor ? 'owner' : '');
+  const asMe = !!fresh && !!app.createPreset && app.createPreset.asMe === true;      // begun on Me, as the person: no organisation's name on it
+  const role = asMe ? '' : app.listingRole || (app.isContributor ? 'owner' : '');
   const manages = role === 'owner' || role === 'editor';
   const isOwner = role === 'owner';
   const display = K.useDisplay(manages ? app.activeContributorId : '');
@@ -455,10 +456,10 @@ function Studio({ type, item, form, part: firstPart, view: firstView, fresh, ask
   }, [stored]);
 
   const base = useMemo(() => {
-    if (fresh) return Object.assign({ organizerId: app.activeContributorId || (app.realUser && app.realUser.id) || null, organizerName: manages ? '' : (app.user && app.user.name) || '' }, item);
+    if (fresh) return Object.assign({ organizerId: (!asMe && app.activeContributorId) || (app.realUser && app.realUser.id) || null, organizerName: manages ? '' : (app.user && app.user.name) || '' }, item);
     const rows = type === 'event' ? app.ownEvents : type === 'place' ? app.ownPlaces : [app.activeContributor];
     return (rows || []).find((x) => x && x.id === item.id) || item;
-  }, [fresh, type, item, app.ownEvents, app.ownPlaces, app.activeContributor]);
+  }, [fresh, asMe, type, item, app.ownEvents, app.ownPlaces, app.activeContributor]);
   const now = useMemo(() => L.itemOf(type, f, base), [type, f, base]);
   // what a visitor sees: a count only its organiser can read is not on the page for them
   const seen = useMemo(() => Object.assign({}, now, type === 'event' ? { connectCount: null, considerCount: null } : {}), [now, type]);
@@ -467,7 +468,7 @@ function Studio({ type, item, form, part: firstPart, view: firstView, fresh, ask
 
   const slug = app.activeContributor && app.activeContributor.slug;
   const forget = () => { if (slug && window.MapV2Sheet && window.MapV2Sheet.forgetDetail) window.MapV2Sheet.forgetDetail(slug); };
-  const ctx = { app, item: now, places: (app.ownPlaces || []).filter((p) => p.status !== 'cancelled'), display, manages, isOwner, saved: !fresh, forget, detailsLive: choices.live };
+  const ctx = { app, item: now, places: (asMe ? [] : app.ownPlaces || []).filter((p) => p.status !== 'cancelled'), display, manages, isOwner, saved: !fresh, forget, detailsLive: choices.live };
   const parts = L.PARTS[type].filter((p) => {
     if (p === 'cohosts') return isOwner && !fresh && now.status !== 'cancelled';
     if (p === 'about') return manages && !fresh && !!window.AboutSections;

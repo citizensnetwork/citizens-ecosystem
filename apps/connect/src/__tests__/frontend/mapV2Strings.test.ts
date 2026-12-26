@@ -26,7 +26,7 @@ function collect(node: unknown, path: string, out: { path: string; text: string 
 
 describe("the strings file", () => {
   it("has the pin, sheet and time groups, the serving-areas groups, and no empty string", () => {
-    expect(Object.keys(S).sort()).toEqual(["card", "explore", "later", "lets", "nav", "online", "pin", "popUp", "portal", "report", "serving", "sheet", "studio", "time"]);
+    expect(Object.keys(S).sort()).toEqual(["card", "explore", "later", "lets", "me", "nav", "online", "pin", "popUp", "portal", "report", "serving", "sheet", "studio", "time"]);
     const all: { path: string; text: string }[] = [];
     collect(S, "", all);
     expect(all.length).toBeGreaterThan(60);
@@ -67,7 +67,7 @@ describe("no component carries a string of its own", () => {
   // A string literal that starts with a capital letter, has a space and lower-case letters reads like
   // user-visible text. Icon names (Navigation, Share2, ChevronUp) have no space, so they pass.
   const looksLikeText = (lit: string) => /^[A-Z][^\n]*\s[^\n]*[a-z]/.test(lit);
-  for (const file of ["map-v2-sheet.tsx", "map-v2-gallery.tsx", "map-v2-pins.tsx", "map-v2-time.tsx", "map-v2-nearby.tsx", "map-v2-row.tsx", "map-v2-news.tsx", "map-v2-card.tsx", "map-v2-explore.tsx", "map-v2-switch.tsx", "contributor-profile.tsx", "map-v2-nav.tsx", "serving-areas.tsx", "page-hero.tsx", "portal-lib.tsx", "portal-kit.tsx", "portal-items.tsx", "portal.tsx", "studio-lib.tsx", "studio.tsx", "create.tsx", "pop-ups-lib.tsx", "pop-ups.tsx", "taps.tsx"]) {
+  for (const file of ["map-v2-sheet.tsx", "map-v2-gallery.tsx", "map-v2-pins.tsx", "map-v2-time.tsx", "map-v2-nearby.tsx", "map-v2-row.tsx", "map-v2-news.tsx", "map-v2-card.tsx", "map-v2-explore.tsx", "map-v2-switch.tsx", "contributor-profile.tsx", "map-v2-nav.tsx", "me-identity.tsx", "serving-areas.tsx", "page-hero.tsx", "portal-lib.tsx", "portal-kit.tsx", "portal-items.tsx", "portal.tsx", "studio-lib.tsx", "studio.tsx", "create.tsx", "pop-ups-lib.tsx", "pop-ups.tsx", "taps.tsx"]) {
     it(`${file} has no hard-coded label`, () => {
       const src = readFileSync(join(APP, file), "utf8")
         .replace(/\/\*[\s\S]*?\*\//g, "")

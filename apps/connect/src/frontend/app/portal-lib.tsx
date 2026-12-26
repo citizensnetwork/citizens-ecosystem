@@ -25,6 +25,7 @@ const DESTINATIONS = {
   about: { section: 'page', pull: 'about' },
   accounts: { section: 'social', pull: 'accounts' },
   volunteers: { section: 'people', pull: 'volunteers' },
+  team: { section: 'people', pull: 'team' },
   preferences: { section: 'page', pull: 'look' },
   automatic: { section: 'today', pull: 'automatic' },
   settings: { section: 'today', pull: 'gear' },
