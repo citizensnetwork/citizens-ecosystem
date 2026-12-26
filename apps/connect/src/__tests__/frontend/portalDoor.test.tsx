@@ -35,7 +35,6 @@ function Screens() {
   return h("div", { "data-page": page }, page === "profile" ? h(w.ConnectMe.Page) : h("p", null, page));
 }
 const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 40)); });
-const press = async (name: string | RegExp) => { fireEvent.click(screen.getByRole("button", { name })); await settle(); };
 const words = () => w.MapV2Strings.portal.door;
 const doors = () => [...document.querySelectorAll<HTMLElement>("[data-door]")].map((d) => d.dataset.door);
 const door = async (id: string) => { fireEvent.click(document.querySelector<HTMLElement>(`[data-door="${id}"]`)!); await settle(); };
