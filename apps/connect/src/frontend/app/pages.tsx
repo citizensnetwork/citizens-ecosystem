@@ -5,7 +5,7 @@ const h = React.createElement;
 const W = window.WORLD; // words and categories of this world (engine-world.js)
 const F = React.Fragment;
 const { useState } = React;
-const { cx, Avatar, Button, Field, Input, Textarea, Toggle, Segmented, MediaPicker, Empty } = window.UI;
+const { cx, Avatar, Button, Field, Input, Textarea, Segmented, Empty } = window.UI;
 const Icon = window.Icon;
 
 // Every Header-based screen carries the SAME top-right account control the
@@ -195,129 +195,6 @@ function NotificationsPage() {
         }))));
 }
 
-// ── Settings ──
-// Real notification preference keys (profiles.notification_prefs — the API
-// allowlist); demo mode toggles the same keys locally.
-const NOTIF_PREFS = [
-  ['event_reminders', 'Event reminders', 'Upcoming events you connected to'],
-  ['contributor_updates', 'Broadcasts & updates', 'New events and news from ' + W.term('partner', 'many') + ' you follow, and updates from places & events you follow'],
-  ['friends_activity', 'Friends', 'Friend activity (people you walk with)'],
-  ['announcements', 'Announcements', 'Important platform announcements'],
-  ['weekly_digest', 'Weekly digest', W.t('screen.settings.weeklyDigest')],
-];
-// P2-04: the person's PRIVATE saved list. Only they see it; a listing is never told it was saved. Sorted by name (never by
-// how popular a listing is). A save whose listing is not on the map right now stays saved and is counted in the note.
-function SavedList() {
-  const { savedContributors, savedPlaces, contributors, places, toggleSave, go } = window.useApp();
-  const rows = [
-    ...contributors.filter((c) => savedContributors.has(c.id)).map((c) => ({ kind: 'contributor', page: 'profile', id: c.id, name: c.name, photo: c.profilePhoto, meta: W.t('screen.role.partner') })),
-    ...places.filter((p) => savedPlaces.has(p.id)).map((p) => ({ kind: 'place', page: 'place', id: p.id, name: p.name, photo: '', meta: 'Place' })),
-  ].sort((a, b) => String(a.name).localeCompare(String(b.name)));
-  const hidden = savedContributors.size + savedPlaces.size - rows.length;
-  if (!rows.length && !hidden) {
-    return h('p', { 'data-saved': 'empty', className: 'text-xs text-muted-foreground' }, 'Nothing saved yet. Tap Save on ' + W.term('partner', 'a') + ' or a Place on the map.');
-  }
-  return h(F, null,
-    h('ul', { 'data-saved': 'list', role: 'list', className: 'space-y-2' },
-      rows.map((r) => h('li', { key: r.kind + r.id, 'data-saved': 'row', className: 'flex items-center gap-2 p-2 rounded-xl bg-card border border-border' },
-        h('button', { type: 'button', 'data-saved': 'open', onClick: () => go(r.page, { id: r.id }), className: 'flex-1 min-w-0 min-h-[44px] flex items-center gap-3 text-left' },
-          h(Avatar, { src: r.photo, name: r.name, size: 36, rounded: 'xl' }),
-          h('span', { className: 'min-w-0' }, h('span', { 'data-saved': 'name', className: 'block text-sm font-semibold text-foreground truncate' }, r.name), h('span', { className: 'block text-xs text-muted-foreground' }, r.meta))),
-        h('button', { type: 'button', 'data-saved': 'remove', 'aria-label': 'Remove ' + r.name + ' from your saved list', onClick: () => toggleSave(r.kind, r.id, r.name),
-          className: 'w-11 h-11 shrink-0 rounded-full flex items-center justify-center text-muted-foreground hover:text-foreground' }, h(Icon, { name: 'X', size: 16 }))))),
-    hidden > 0 && h('p', { 'data-saved': 'hidden', className: 'text-xs text-muted-foreground mt-2' },
-      hidden === 1 ? '1 more saved listing is not on the map right now.' : hidden + ' more saved listings are not on the map right now.'));
-}
-
-function SettingsPage() {
-  const app = window.useApp();
-  const { user, role, go, isCitizen, isPendingApplicant, contributorStatus, signOut, updateAvatar, updateCover, realUser, myProfileMeta, saveProfile, setDiscoverable, saveNotificationPref } = app;
-  const { useEffect } = React;
-  // An email-code sign-up has no name yet (user.name is only a readable
-  // stand-in, never stored): leave the field empty with the stand-in as its
-  // placeholder, and say what other people see until they add one.
-  const noName = !!(realUser && realUser.nameIsFallback);
-  const [name, setName] = useState(noName ? '' : user.name);
-  const [bio, setBio] = useState(user.bio);
-  const [profilePhoto, setProfilePhoto] = useState(user.profilePhoto);
-  const [coverPhoto, setCoverPhoto] = useState(user.coverPhoto);
-  const [saving, setSaving] = useState(false);
-  const [localNotif, setLocalNotif] = useState({});
-  // Re-seed once the real profile meta arrives (bio lives there).
-  useEffect(() => { setName(noName ? '' : user.name); setBio(user.bio || ''); }, [user.name, user.bio, noName]);
-  const isPublic = !!(myProfileMeta && myProfileMeta.discoverable);
-  const notifOn = (k: string) => (myProfileMeta && myProfileMeta.notificationPrefs
-    ? myProfileMeta.notificationPrefs[k] !== false
-    : localNotif[k] !== false);
-  const toggleNotif = (k: string, v) => {
-    if (realUser) saveNotificationPref(k, v);
-    else setLocalNotif((s) => ({ ...s, [k]: v }));
-  };
-  const Section = ({ title, sub, children }: { title: string; sub?: string; children?: React.ReactNode }) => h('div', { className: 'bg-card rounded-2xl border border-border p-4 sm:p-5 space-y-4' },
-    h('div', null, h('p', { className: 'text-sm font-bold text-foreground' }, title), sub && h('p', { className: 'text-xs text-muted-foreground mt-0.5' }, sub)), children);
-
-  return h('div', { className: 'flex-1 flex flex-col overflow-hidden bg-background', 'data-screen': 'settings' },
-    h(Header, { title: 'Settings', sub: 'Manage your profile & preferences' }),
-    h('div', { id: 'main-scroll', className: 'flex-1 overflow-y-auto pb-28 md:pb-8 px-4 sm:px-5 py-4' },
-      h('div', { className: 'max-w-2xl mx-auto space-y-4' },
-        h(Section, { title: 'Profile', sub: 'How you appear across ' + W.term('world') },
-          h(Field, { label: 'Cover photo' }, h(MediaPicker, {
-            value: coverPhoto,
-            onChange: (url) => { setCoverPhoto(url); if (url && updateCover) updateCover(url); },
-            aspect: '16/6', label: 'cover', scope: 'cover',
-          })),
-          h('div', { className: 'flex gap-4 items-end' },
-            // 'avatar' scope uploads the file AND persists profiles.avatar_url.
-            h('div', { className: 'w-24' }, h(Field, { label: 'Photo' }, h(MediaPicker, { value: profilePhoto, onChange: setProfilePhoto, aspect: '1/1', label: 'photo', scope: 'avatar' }))),
-            h('div', { className: 'flex-1 space-y-3' },
-              h(Field, { label: 'Display name', hint: noName ? 'Add your name. Until you do, other people see you as “' + W.term('user', 'One') + '”.' : undefined },
-                h(Input, { value: name, placeholder: noName ? user.name : undefined, onChange: (e) => setName(e.target.value) })))),
-          h(Field, { label: 'Bio' }, h(Textarea, { value: bio, rows: 3, onChange: (e) => setBio(e.target.value) })),
-          // An uploaded photo is already persisted by /api/avatar; reflect it across
-          // the app (header, profile) immediately via updateAvatar. Name + bio
-          // persist to the profiles row for real users. Cover persists via /api/cover.
-          h(Button, { variant: 'gold', size: 'sm', icon: 'Check', disabled: saving, onClick: () => {
-            if (profilePhoto) updateAvatar(profilePhoto);
-            if (coverPhoto && updateCover) updateCover(coverPhoto);
-            setSaving(true);
-            saveProfile({ name: name.trim() || (noName ? '' : user.name), bio: bio || '' }, () => setSaving(false));
-          } }, saving ? 'Saving…' : 'Save Profile')),
-
-        h(Section, { title: 'Privacy', sub: 'Control your discoverability' },
-          h('div', { className: 'space-y-3' },
-            h('div', { className: 'p-3 rounded-xl bg-card border border-border' },
-              h(Toggle, { checked: isPublic, onChange: setDiscoverable, label: 'Public profile', desc: 'Allow other citizens to discover, befriend & message you.' })),
-            // Convince (FEAT-04): shown by default; this keeps a person's Considering to themselves. Stored as notification_prefs.share_considering.
-            h('div', { 'data-setting': 'share-considering', className: 'p-3 rounded-xl bg-card border border-border' },
-              h(Toggle, { checked: notifOn('share_considering'), onChange: (v) => toggleNotif('share_considering', v), label: window.CCConvince.COPY.shareLabel, desc: window.CCConvince.COPY.shareDesc })))),
-
-        h(Section, { title: 'Saved', sub: 'Only you can see this list. A listing is never told you saved it.' }, h(SavedList)),
-
-        h(Section, { title: 'Notifications', sub: 'Choose what you hear about' },
-          h('div', { className: 'space-y-3' },
-            NOTIF_PREFS.map(([k, l, d]) => h('div', { key: k, className: 'p-3 rounded-xl bg-card border border-border' },
-              h(Toggle, { checked: notifOn(k), onChange: (v) => toggleNotif(k, v), label: l, desc: d }))))),
-
-        // The Contributor call-to-action follows where the person is in the (D-12) flow:
-        // waiting for an admin → their Dashboard; turned down → apply again; otherwise → apply.
-        isCitizen && isPendingApplicant && h('div', { className: 'p-4 rounded-2xl bg-warn/10 border border-warn/30' },
-          h('div', { className: 'flex items-center gap-2 mb-1' }, h(Icon, { name: 'Clock', size: 16, className: 'text-warn' }), h('p', { className: 'text-sm font-bold text-warn' }, W.t('screen.apply.pendingTitle'))),
-          h('p', { className: 'text-xs text-warn mb-3' }, 'You can finish your profile while you wait. It goes live once an admin approves it.'),
-          h(Button, { variant: 'gold', size: 'sm', icon: 'LayoutDashboard', onClick: () => go('dashboard') }, 'Open my application')),
-        isCitizen && !isPendingApplicant && h('div', { className: 'p-4 rounded-2xl bg-accent border border-gold/30' },
-          h('div', { className: 'flex items-center gap-2 mb-1' }, h(Icon, { name: 'Award', size: 16, className: 'text-gold-dark' }), h('p', { className: 'text-sm font-bold text-foreground' }, contributorStatus === 'rejected' ? 'Your last application' : 'Weekly contribution')),
-          h('p', { className: 'text-xs text-muted-foreground mb-3' }, contributorStatus === 'rejected'
-            ? "Your last " + W.term('partner') + " application wasn't approved this time. The reason is in your notifications and email. You're welcome to make those changes and apply again."
-            : W.t('screen.communityEvents.rule') + ' Want to do more? ' + W.t('screen.apply.invite') + '.'),
-          h(Button, { variant: 'gold', size: 'sm', icon: 'Crown', onClick: () => go('apply') }, contributorStatus === 'rejected' ? 'Apply again' : W.t('screen.apply.invite'))),
-
-        h(Section, { title: 'Account' },
-          h('div', { className: 'flex items-center justify-between' },
-            h('div', null, h('p', { className: 'text-sm text-foreground capitalize' }, role + ' account'), h('p', { className: 'text-xs text-muted-foreground' }, realUser ? (realUser.email || '') : 'demo session')),
-            h(Button, { variant: 'danger', size: 'sm', icon: 'LogOut', onClick: signOut }, 'Sign Out'))))));
-}
-
 window.CommunityPage = CommunityPage;
 window.NotificationsPage = NotificationsPage;
-window.SettingsPage = SettingsPage;
-export { CommunityPage, NotificationsPage, SettingsPage };
+export { CommunityPage, NotificationsPage };

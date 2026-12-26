@@ -325,6 +325,7 @@ describe('vocabulary', () => {
   const email = `${CONNECT}/src/lib/email/templates.ts`;
   const pages = `${APP}/pages.tsx`;
   const shell = `${APP}/shell.tsx`;
+  const me = `${APP}/connect-me.tsx`;
   const routes = `${APP}/routes.tsx`;
   const strings = `${APP}/map-v2-strings.tsx`;
   const store = `${APP}/store.tsx`;
@@ -335,15 +336,20 @@ describe('vocabulary', () => {
    * around it when the bare words would be too common to prove anything.
    */
   const SOURCES: Partial<Record<MessageKey, { file: string; wrap?: (text: string) => string }>> = {
-    'screen.map.navLabel': { file: shell, wrap: (text) => `{ page: 'home', label: '${text}'` },
+    'screen.map.navLabel': {
+      file: `${APP}/connect-chrome.tsx`,
+      wrap: (text) => `{ id: 'map', label: '${text}'`,
+    },
     'screen.ideas.mapType': { file: strings, wrap: (text) => `idea: '${text}'` },
     'screen.portal.title': { file: shell, wrap: (text) => `label: '${text}'` },
-    'screen.claim.action': { file: shell },
-    'screen.role.partner': { file: shell, wrap: (text) => `{ label: '${text}', color:` },
-    'screen.wordmark.primary': { file: shell, wrap: (text) => `font-display' }, '${text}')` },
+    'screen.role.partner': { file: strings, wrap: (text) => `contributor: '${text}'` },
+    'screen.wordmark.primary': {
+      file: shell,
+      wrap: (text) => `createElement('b', null, '${text}')`,
+    },
     'screen.wordmark.secondary': {
       file: shell,
-      wrap: (text) => `font-semibold mt-0.5' }, '${text}')`,
+      wrap: (text) => `createElement('small', null, '${text}')`,
     },
     'screen.map.type.partner': { file: strings, wrap: (text) => `contributor: '${text}'` },
     'notification.nearbyRsvp': { file: 'supabase/functions/notify-nearby-rsvp/index.ts' },
@@ -420,16 +426,17 @@ describe('vocabulary', () => {
     },
     'screen.ideas.confirmed': { files: [pages], text: 'Confirmed Kingdom Project' },
     'screen.apply.pendingTitle': {
-      files: [pages],
+      files: [me],
       text: 'Your Contributor application is being reviewed',
     },
-    'screen.apply.invite': { files: [pages], text: 'Apply to become a Contributor' },
+    'screen.claim.action': { files: [me], text: 'Claim a Contributor listing' },
+    'screen.apply.invite': { files: [me], text: 'Apply to become a Contributor' },
     'screen.communityEvents.rule': {
-      files: [pages],
+      files: [me],
       text: 'Citizens can post one community-organised event each week.',
     },
     'screen.settings.weeklyDigest': {
-      files: [pages],
+      files: [me],
       text: 'A weekly summary of Kingdom activity',
     },
     'screen.loading': { files: [`${APP}/auth.tsx`], text: 'Loading Citizens Connect' },
@@ -447,7 +454,6 @@ describe('vocabulary', () => {
       files: [`${APP}/data.tsx`, email],
       text: 'on the map and in Kingdom Discovery',
     },
-    'screen.role.partner': { files: [pages], text: 'Contributor' },
     'screen.map.type.partner': { files: [`${APP}/entity-card.tsx`], text: 'Contributor' },
     'screen.apply.title': {
       files: [routes, `${APP}/apply.tsx`, store],
@@ -678,21 +684,17 @@ describe('addresses', () => {
 });
 
 describe('layout, map and the rest', () => {
-  it('the navigation is Connect’s tab bar, in order', () => {
+  it('every screen of the navigation is one the shell draws', () => {
     const shell = raw(`${APP}/shell.tsx`);
-    const block = shell.slice(
-      shell.indexOf('const BASE_TABS = ['),
-      shell.indexOf('];', shell.indexOf('const BASE_TABS = [')),
-    );
-    const pages = [...block.matchAll(/\{ page: '([a-z-]+)'/g)].map((match) => match[1] ?? '');
-    const component: Record<string, string> = {
-      home: 'map',
-      explore: 'discover',
-      lets: 'gatherings',
+    const page: Record<string, string> = {
+      map: 'home',
+      discover: 'explore',
+      gatherings: 'lets',
       messages: 'messages',
       notifications: 'notifications',
     };
-    expect(pages.map((page) => component[page])).toEqual([...world.navigation]);
+    expect([...world.navigation]).toEqual(Object.keys(page));
+    for (const id of world.navigation) expect(shell, id).toContain(`case '${page[id]}': return`);
   });
 
   it('the map tilts and opens where Connect’s does', () => {

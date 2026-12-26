@@ -161,7 +161,7 @@ describe.each(["the browser's Back", "the Android button"])("%s", (kind) => {
     await back();
     await press(button("Leave them out"));
     expect(dialogs()).toHaveLength(0);
-    expect(depth()).toBe(start);
+    await vi.waitFor(() => expect(depth()).toBe(start));                // two sheets closed: two steps back, one after the other
     expect(section()).toBe("today");
   });
 

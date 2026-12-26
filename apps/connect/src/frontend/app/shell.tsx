@@ -24,9 +24,8 @@ const PANEL_POS = {
 function ProfilePanel({ onClose, anchor, extras }: { onClose: Fn; anchor: string; extras?: any }) {
   const app = window.useApp();
   useBackGuard(true, onClose);
-  const { user, role, go, isAdmin, isContributor, isPendingApplicant, listingRole, signOut, showSignIn, authed, toast, realUser, askAboutListing, unreadMsgs, unreadNotifs, openMessagesPanel } = app;
+  const { user, role, go, isAdmin, isContributor, isPendingApplicant, listingRole, signOut, showSignIn, authed, unreadMsgs, unreadNotifs, openMessagesPanel } = app;
   const ref = useRef(null);
-  const [claiming, setClaiming] = useState(false);
   useEffect(() => {
     // A press outside closes the panel, but not one on the button that opened it (the panel's own parent box):
     // that button toggles, and closing here first would let its click open the panel straight back up.
@@ -44,23 +43,6 @@ function ProfilePanel({ onClose, anchor, extras }: { onClose: Fn; anchor: string
   const go2 = (p: string) => {
     if (p === 'messages') { onClose(); openMessagesPanel(); return; }
     go(p); onClose();
-  };
-
-  // An admin, or the Google Form, may have made a listing for this person's email (see
-  // admin.tsx "Create Contributor"). This only ASKS (C10): when one is waiting, the confirm screen
-  // opens; nothing is attached until they press Confirm there. Harmless to show broadly, since
-  // the answer comes from the caller's own verified email.
-  const claimListing = async () => {
-    if (claiming || !realUser) return;
-    setClaiming(true);
-    try {
-      const found = await askAboutListing(realUser.id, true);
-      if (found) onClose();
-      else toast('No pending listing found for your email.', 'red');
-    } catch {
-      toast('Could not check for a listing — please check your connection.', 'red');
-    }
-    setClaiming(false);
   };
 
   const links: { p: string; label: string; icon: string; count?: number }[] = [{ p: 'profile', label: 'View Profile', icon: 'User' }];
@@ -114,13 +96,6 @@ function ProfilePanel({ onClose, anchor, extras }: { onClose: Fn; anchor: string
             'aria-label': window.MapV2Strings.nav.unread(l.count),
           }, l.count),
           React.createElement(Icon, { name: 'ChevronRight', size: 13, className: cx(l.count > 0 ? '' : 'ml-auto', 'text-muted-foreground') })))),
-
-      role === 'citizen' && realUser && React.createElement('button', {
-        onClick: claimListing, disabled: claiming,
-        className: 'w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm text-foreground hover:bg-accent/60 transition-colors text-left disabled:opacity-60',
-      },
-        React.createElement(Icon, { name: 'Sparkles', size: 15, className: 'text-muted-foreground' }),
-        React.createElement('span', null, claiming ? 'Checking…' : 'Claim a Contributor listing')),
 
       React.createElement('div', { className: 'mt-3 border-t border-border pt-3' },
         authed
@@ -230,7 +205,7 @@ function MapStage({ over, wide, eventId, eventAt }: { over?: string; wide: boole
 }
 
 function CurrentPage() {
-  const { nav, isPendingApplicant, listingRole } = window.useApp();
+  const { nav, isPendingApplicant, isContributor, listingRole } = window.useApp();
   const wide = window.ConnectChrome && window.ConnectChrome.useWide ? window.ConnectChrome.useWide() : false;
   const p = nav.page;
   switch (p) {
@@ -240,7 +215,9 @@ function CurrentPage() {
     case 'community': return React.createElement(window.CommunityPage);
     case 'messages': return React.createElement(window.MessagesPage);
     case 'notifications': return React.createElement(window.NotificationsPage);
-    case 'dashboard': return isPendingApplicant && listingRole !== 'editor' && listingRole !== 'viewer'
+    // Without a listing of their own there is no portal to draw: whoever arrives by its address is sent on (store.tsx, settleRoute).
+    case 'dashboard': if (window.CC_AUTH && !isContributor && !listingRole && !isPendingApplicant) return React.createElement(window.LoadingSplash);
+      return isPendingApplicant && listingRole !== 'editor' && listingRole !== 'viewer'
       ? React.createElement(window.PendingApplicationPage) : React.createElement(window.CCLater.Page, { key: 'dashboard', name: 'DashboardPage' });
     case 'admin': return React.createElement(window.CCLater.Page, { key: 'admin', name: 'AdminPage' });
     case 'settings': return placed(wide, React.createElement(window.ConnectMe.Page, { space: 'Settings' }));

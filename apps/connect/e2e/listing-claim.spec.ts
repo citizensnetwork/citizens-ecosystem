@@ -52,11 +52,11 @@ type Server = {
   declines: number;
 };
 
-/** A real-mode session for a plain Citizen, with the three claim endpoints mocked like the server answers them. */
-async function openAsCitizen(page: Page, initial: Waiting | null): Promise<Server> {
+/** A real-mode session, a plain Citizen's unless said otherwise, with the three claim endpoints mocked like the server answers them. */
+async function openAsCitizen(page: Page, initial: Waiting | null, profile = { role: "citizen", contributor_status: "not_applied" }): Promise<Server> {
   const server: Server = { waiting: initial, asks: 0, confirms: 0, declines: 0 };
   await mockAppShell(page, { supabaseUrl: FAKE_PROJECT, anonKey: "e2e-anon-key" });
-  await signInToFakeProject(page, { user: USER, profile: { role: "citizen", contributor_status: "not_applied" } });
+  await signInToFakeProject(page, { user: USER, profile });
   // Registered after the /api/** catch-all, so these win for their paths.
   await page.route("**/api/contributor/claim", (route: Route) => {
     if (route.request().method() === "GET") {
@@ -182,7 +182,8 @@ test.describe("Verify-first attach (C10)", () => {
   });
 
   test("an owner who signed in AS the listing's own account (a new address) confirms it and opens their dashboard", async ({ page }) => {
-    const server = await openAsCitizen(page, { ...WAITING, mode: "self" });
+    // the database offers "self" only to an account that is a Contributor already (migration 196)
+    const server = await openAsCitizen(page, { ...WAITING, mode: "self" }, { role: "contributor", contributor_status: "approved" });
     await page.goto("/");
     await expect(dialog(page).getByRole("heading", { name: "Is “Grace Point Community Church” your listing?" })).toBeVisible({ timeout: 15_000 });
     await expect(page.locator('[data-screen="dashboard"]')).toHaveCount(0);
@@ -229,21 +230,21 @@ test.describe("Verify-first attach (C10)", () => {
     await expect.poll(() => server.confirms).toBe(2);
   });
 
-  test("the account menu's 'Claim a Contributor listing' only opens the screen; it claims nothing", async ({ page }) => {
+  test("Me's 'Claim a Contributor listing' only opens the screen; it claims nothing", async ({ page }) => {
     const server = await openAsCitizen(page, null);
     await page.goto("/");
     await expect(page.locator('[data-screen="discover"]')).toBeVisible({ timeout: 15_000 });
 
-    // nothing waiting: said plainly (the map home's account menu is the nav's Me)
+    // nothing waiting: said plainly
     await openMe(page);
-    await page.getByRole("button", { name: "Claim a Contributor listing" }).click();
+    await page.locator("[data-door='listing']").click();
+    await page.locator("[data-door='claim']").click();
     await expect(page.getByText("No pending listing found for your email.")).toBeVisible();
     expect(server.confirms).toBe(0);
 
     // something waiting: the screen opens (and still nothing is claimed until Confirm)
     server.waiting = WAITING;
-    await openMe(page);
-    await page.getByRole("button", { name: "Claim a Contributor listing" }).click();
+    await page.locator("[data-door='claim']").click();
     await expect(dialog(page)).toBeVisible();
     expect(server.confirms).toBe(0);
     expect(server.declines).toBe(0);

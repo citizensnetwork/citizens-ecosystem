@@ -6,6 +6,7 @@
 const h = React.createElement;
 const { useState, useEffect, useRef } = React;
 
+const W = () => window.MapV2Strings.portal.door;
 function initials(name) {
   const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
   return ((parts[0] || 'C')[0] + (parts[1] ? parts[1][0] : '')).toUpperCase();
@@ -77,25 +78,67 @@ function usePhotoTap(scope: string, onDone: Fn, toast) {
   return { open, busy, input };
 }
 
-function RoleSwitch({ sides, side, onSide }: { sides: any; side: string; onSide: Fn }) {
-  if (sides.length < 2) return null;
-  const listing = (sides.find((s) => s[0] === 'contributor') || ['', 'your listing'])[1];
-  const note = side === 'admin' ? 'Looking after Connect · Admin'
-    : side === 'contributor' ? 'Editing ' + listing + ' · what people see on Connect'
-    : 'Your personal Me · friends, messages and settings';
+/** Whose corner this is: Me, the listing somebody looks after (a press opens its portal) and, for an admin, the admin panel. */
+function RoleSwitch({ listing, isAdmin, onListing, onAdmin }: { listing: { name: string } | null; isAdmin: boolean; onListing: () => void; onAdmin: () => void }) {
+  if (!listing && !isAdmin) return null;
   const chrome = window.ConnectChrome;
   return h('div', { className: 'me-role' },
-    h('div', { className: 'me-role-seg cn-glass', role: 'tablist', 'aria-label': 'What you are looking after' },
-      sides.map((s) => h('button', {
-        key: s[0], type: 'button', role: 'tab', 'aria-selected': side === s[0],
-        className: 'me-role-' + s[0] + (side === s[0] ? ' on' : ''),
-        onClick: () => onSide(s[0]),
-      },
-      s[0] === 'me' && chrome ? h('span', { className: 'inline-icon' }, h(chrome.Icon, { kind: 'Me' })) : null,
-      s[0] === 'contributor' ? h('span', { className: 'me-role-mark', style: { '--rc': 'var(--grp-worship)' } }, initials(s[1])) : null,
-      s[0] === 'admin' ? h(Glyph, { name: 'shield' }) : null,
-      s[0] === 'me' ? 'Me' : s[0] === 'admin' ? 'Admin' : s[1]))),
-    h('p', { className: 'me-role-note' }, note));
+    h('div', { className: 'me-role-seg cn-glass', role: 'group', 'aria-label': W().looking },
+      h('span', { className: 'me-role-me on', 'aria-current': 'true' }, chrome ? h('span', { className: 'inline-icon' }, h(chrome.Icon, { kind: 'Me' })) : null, W().me),
+      listing ? h('button', { type: 'button', className: 'me-role-contributor', 'data-door': 'portal', 'aria-label': W().open(listing.name), onClick: onListing },
+        h('span', { className: 'me-role-mark', style: { '--rc': 'var(--grp-worship)' } }, initials(listing.name)), listing.name) : null,
+      isAdmin ? h('button', { type: 'button', className: 'me-role-admin', 'data-door': 'admin', 'aria-label': W().openAdmin, onClick: onAdmin }, h(Glyph, { name: 'shield' }), W().admin) : null),
+    h('p', { className: 'me-role-note' }, W().note));
+}
+
+/**
+ * The ONE place a listing starts from: its card on Me. What it says follows where the person is (nobody's yet, waiting for an admin,
+ * turned down, already looking after one); somebody waiting goes straight to their application, everybody else chooses in one small dialog.
+ */
+function ListingDoor({ app, listing }: { app: any; listing: { name: string } | null }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const T = W();
+  const card = (title: string, sub: string, onClick: () => void) => h('button', { type: 'button', className: 'me-contrib cn-glass', 'data-door': 'listing', onClick },
+    h('span', null, h('b', null, title), h('small', null, sub)), h('span', { 'aria-hidden': 'true' }, '→'));
+  if (app.isPendingApplicant && !listing) return card(window.WORLD.t('screen.apply.pendingTitle'), T.waitingWhy, () => app.go('dashboard'));
+  const rejected = !listing && app.contributorStatus === 'rejected';
+  // It only asks (C10): nothing is anybody's until they confirm on the screen this opens (listing-claim.tsx).
+  const claim = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const found = await app.askAboutListing(app.realUser.id, true);
+      if (found) setOpen(false); else app.toast(T.noneFound, 'red');
+    } catch (e) { app.toast(T.couldNotAsk, 'red'); }
+    setBusy(false);
+  };
+  const choice = (id: string, title: string, sub: string, onClick: () => void) => h('button', { type: 'button', className: 'ps-row cn-glass', 'data-door': id, disabled: busy, onClick },
+    h('span', null, h('b', null, title), h('small', null, sub)), h('span', { 'aria-hidden': 'true' }, '→'));
+  return h(React.Fragment, null,
+    card(listing ? T.another : rejected ? T.rejected : T.start, listing ? T.anotherWhy : rejected ? T.rejectedWhy : T.startWhy, () => setOpen(true)),
+    open ? h(ListingChoices, { title: listing ? T.another : T.start, onClose: () => setOpen(false) },
+      choice('apply', rejected ? T.applyAgain : window.WORLD.t('screen.apply.invite'), T.applyWhy, () => { setOpen(false); app.go('apply'); }),
+      app.authed
+        ? (app.realUser ? choice('claim', window.WORLD.t('screen.claim.action'), T.claimWhy, claim) : null)
+        // the portal asks a guest to sign in and then opens (store.tsx, go)
+        : choice('sign-in', T.already, T.alreadyWhy, () => { setOpen(false); app.go('dashboard'); }),
+      listing ? null : h('p', { className: 'ps-note' }, window.WORLD.t('screen.communityEvents.rule'))) : null);
+}
+function ListingChoices({ title, onClose, children }: { title: string; onClose: () => void; children?: React.ReactNode }) {
+  window.useBackGuard(true, onClose);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const from = document.activeElement as HTMLElement;
+    if (box.current) box.current.focus();
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('keydown', onKey); if (from && from.isConnected) from.focus({ preventScroll: true }); };
+  }, []);
+  return h('div', { className: 'cn-overlay', role: 'dialog', 'aria-modal': 'true', 'aria-label': title, 'data-door-choices': '', onClick: (e: React.MouseEvent<HTMLDivElement>) => { if (e.target === e.currentTarget) onClose(); } },
+    h('div', { ref: box, tabIndex: -1, className: 'cn-modal cn-glass', style: { maxWidth: '28rem' } },
+      h('div', { className: 'cn-row' }, h('h2', null, title), h('button', { type: 'button', className: 'cn-round', 'aria-label': 'Close', onClick: onClose }, '×')),
+      children));
 }
 
 function agendaGroups(events) {
@@ -200,7 +243,7 @@ function MonthCalendar({ events, onOpen }: { events: any; onOpen: Fn }) {
     months);
 }
 
-function Personal({ app, listing, shown, onSpace, onEdit, onStatus, onExplore, onContrib, vibe, setVibe, statusLabel }: { app: any; listing: any; shown: any; onSpace: Fn; onEdit: Fn; onStatus: Fn; onExplore: Fn; onContrib: Fn; vibe: string; setVibe: Fn; statusLabel: string }) {
+function Personal({ app, listing, shown, onSpace, onEdit, onStatus, onExplore, vibe, setVibe, statusLabel }: { app: any; listing: any; shown: any; onSpace: Fn; onEdit: Fn; onStatus: Fn; onExplore: Fn; vibe: string; setVibe: Fn; statusLabel: string }) {
   // A phone shows Me or the calendar, switched under the name; a wide screen shows both side by side (CSS).
   const [view, setView] = useState('me');
   const fallbackName = (window.WORLD && window.WORLD.term) ? window.WORLD.term('user', 'One') : 'Someone';
@@ -285,22 +328,9 @@ function Personal({ app, listing, shown, onSpace, onEdit, onStatus, onExplore, o
               h(Glyph, { name: c[2] }),
               h('b', null, c[0], c[0] === 'Messages' && unread ? h('span', { className: 'count-dot' }, String(unread)) : null),
               h('small', null, c[1])))),
-        listing
-          ? h('button', { type: 'button', className: 'me-contrib cn-glass', onClick: onContrib },
-            h('span', { className: 'me-role-mark', style: { '--rc': 'var(--grp-worship)' } }, initials(listing.name)),
-            h('span', null, h('b', null, listing.name + ' · your listing'), h('small', null, 'Edit what people see, from the switch above')),
-            h('span', null, '→'))
-          : h('div', null,
-            h('button', { type: 'button', className: 'me-contrib cn-glass', onClick: () => app.go('apply') },
-              h('span', null, h('b', null, 'Become a Contributor'), h('small', null, 'Put your church, ministry or business on the map'))),
-            h('button', { type: 'button', className: 'me-contrib-link cn-text', onClick: () => app.go('dashboard') }, 'Already approved? Open your listing home →')),
+        h(ListingDoor, { app, listing }),
         // Offer services (migration 222): anyone lists what they offer and stays a citizen; a guest sees it and signs in to use it
         window.CCServices ? h(window.CCServices.MyServices, { app }) : null,
-        app.isAdmin ? h('button', { type: 'button', className: 'me-contrib-link cn-text', onClick: () => app.go('admin') }, 'Admin Panel') : null,
-        app.realUser && !app.isContributor ? h('button', {
-          type: 'button', className: 'me-contrib-link cn-text',
-          onClick: () => app.askAboutListing && app.askAboutListing(app.realUser.id, true).then((found) => { if (!found && app.toast) app.toast('No pending listing found for your email.', 'red'); }).catch(() => app.toast && app.toast('Could not check for a listing — please check your connection.', 'red')),
-        }, 'Claim a Contributor listing') : null,
         h('button', { type: 'button', className: 'status-entry cn-glass', onClick: onStatus, 'data-me': 'moments' },
           h('span', null, '＋'), h('span', null, statusLabel || 'Share a little of your day')),
         (app.myProfileMeta && app.myProfileMeta.profileVideoUrl && window.UI && window.UI.safeUrl(app.myProfileMeta.profileVideoUrl))
@@ -365,7 +395,6 @@ function Editor({ app, shown, onClose, onSave }: { app: any; shown: any; onClose
   const [handle, setHandle] = useState(metaHandle);
   // discoverable defaults false in the DB; do not treat "missing" as public.
   const [seen, setSeen] = useState(shown.seenBy || ((app.myProfileMeta && app.myProfileMeta.discoverable) ? 'Everyone' : 'Friends'));
-  const citizenOnly = !app.isAdmin && !app.isContributor;
   const fallbackName = (window.WORLD && window.WORLD.term) ? window.WORLD.term('user', 'One') : 'Someone';
   const onPhoto = (url) => {
     setPhoto(url || '');
@@ -410,7 +439,7 @@ function Editor({ app, shown, onClose, onSave }: { app: any; shown: any; onClose
             h(MediaPicker, { value: photo, onChange: onPhoto, aspect: '1/1', label: 'photo', scope: 'avatar' }),
             h(MediaPicker, { value: cover, onChange: onCover, aspect: '16/6', label: 'cover', scope: 'cover' }))
           : null,
-        h('p', { className: 'pe-lede' }, 'The personal you: what friends see when they open your profile.' + (citizenOnly ? '' : ' Your listing and admin sides are edited from the switch at the top of Me.')),
+        h('p', { className: 'pe-lede' }, 'The personal you: what friends see when they open your profile.'),
         h('p', { className: 'pe-h' }, 'Who can discover you'),
         h('div', { className: 'pe-seg', role: 'radiogroup', 'aria-label': 'Who can discover you' },
           [['Friends', 'Only people you walk with'], ['Everyone', 'Opt in to People attending']].map((s) =>
@@ -532,7 +561,7 @@ const NOTIF_ROWS = [
   ['friends_activity', 'Friend activity', 'When people you walk with consider an event'],
   ['event_reminders', 'Events near you', 'A gentle note, never a flood'],
   ['contributor_updates', 'Broadcasts & updates', 'New events and news from Contributors you follow, and updates from places & events you follow'],
-  ['weekly_digest', 'Weekly guide', 'One summary each Monday'],
+  ['weekly_digest', 'Weekly guide', window.WORLD ? window.WORLD.t('screen.settings.weeklyDigest') : ''],
 ];
 
 // One-hand mode (INNOV-02, founder 2026-11-28) lives in map-one-hand.tsx; a test that loads this file alone has no map.
@@ -592,30 +621,6 @@ function Settings({ app, onBack }: { app: any; onBack: any }) {
   const help = pref === 'Dark' ? 'Always dark on this device' : pref === 'Light' ? 'Always light on this device' : 'Follows your device · ' + (resolved() === 'dark' ? 'Dark' : 'Light');
   // Match profiles.discoverable DEFAULT false — missing meta is private, not public.
   const discoverable = !!(meta && meta.discoverable);
-  if (detail === 'Cover and profile photo') {
-    const MediaPicker = window.UI && window.UI.MediaPicker;
-    const photo = (app.user && app.user.profilePhoto) || '';
-    const cover = (app.user && app.user.coverPhoto) || '';
-    return h('div', { className: 'ps-detail' },
-      h('button', { type: 'button', className: 'cn-text', onClick: () => setDetail('') }, '← Settings'),
-      h('h2', null, 'Cover and profile photo'),
-      MediaPicker
-        ? h('div', { className: 'pe-photo-picker' },
-          h('p', { className: 'pe-h' }, 'Cover photo'),
-          h(MediaPicker, {
-            value: cover,
-            onChange: (url) => { if (url && app.updateCover) app.updateCover(url); },
-            aspect: '16/6', label: 'cover', scope: 'cover',
-          }),
-          h('p', { className: 'pe-h' }, 'Profile photo'),
-          h(MediaPicker, {
-            value: photo,
-            onChange: (url) => { if (url && app.updateAvatar) app.updateAvatar(url); },
-            aspect: '1/1', label: 'photo', scope: 'avatar',
-          }),
-          h('p', { className: 'ps-note' }, 'Uploads save immediately. On Me, tap the cover or your photo to change them.'))
-        : h('p', null, 'Open Me and tap your cover or profile photo to change them.'));
-  }
   if (detail) {
     const options = detail === 'Who can message me'
       ? ['Friends only', 'No one for now', 'Everyone in Connect']
@@ -644,31 +649,7 @@ function Settings({ app, onBack }: { app: any; onBack: any }) {
   const legalHref = (path: string) => (window.ConnectedAccountsCard && window.ConnectedAccountsCard.legalHref ? window.ConnectedAccountsCard.legalHref(path) : path);
   const row = (title: string, sub: string, control) => h('div', { className: 'ps-row cn-glass' }, h('span', null, h('b', null, title), sub ? h('small', null, sub) : null), control);
   const CC = window.MapV2Strings.sheet.cc;
-  const applyLabel = (window.WORLD && window.WORLD.t && window.WORLD.t('screen.apply.invite')) || 'Apply to become a Contributor';
   return h('div', { className: 'ps-settings' },
-    app.isPendingApplicant ? h('section', { className: 'ps-section' },
-      h('h2', null, 'Become a Contributor'),
-      h('p', null, 'Your Contributor application is being reviewed'),
-      h('p', null, 'It goes live once an admin approves it.'),
-      h('button', { type: 'button', className: 'cn-text', onClick: () => app.go('dashboard') }, 'Open my application')) : null,
-    !app.isPendingApplicant && app.contributorStatus === 'rejected' ? h('section', { className: 'ps-section' },
-      h('p', null, "Your last application wasn't approved this time. The reason is in your notifications and email."),
-      h('button', { type: 'button', className: 'cn-primary', onClick: () => app.go('apply') }, 'Apply again')) : null,
-    !app.isContributor && !app.isPendingApplicant && app.contributorStatus !== 'rejected' ? h('section', { className: 'ps-section' },
-      h('button', { type: 'button', className: 'cn-primary', onClick: () => app.go('apply') }, applyLabel)) : null,
-    // One person can run several (migration 229). Each one waits for an admin, like the first.
-    app.isContributor ? h('section', { className: 'ps-section' },
-      h('button', { type: 'button', className: 'cn-text', 'data-setting': 'another-listing', onClick: () => app.go('apply') }, 'Add another listing')) : null,
-    h('section', { className: 'ps-section' }, h('h2', null, 'Account'),
-      h('button', { type: 'button', className: 'ps-row cn-glass', onClick: () => setDetail('Cover and profile photo') },
-        h('span', null, h('b', null, 'Cover and profile photo'), h('small', null, 'Tap the cover or photo on Me, or change them here.'))),
-      // Connected accounts live on the listing: this row opens them in the Contributor portal (Social).
-      app.isContributor ? h('button', {
-        type: 'button', className: 'ps-row cn-glass', 'data-setting': 'connected-accounts',
-        onClick: () => {
-          app.go('dashboard', { tab: 'accounts' });
-        },
-      }, h('span', null, h('b', null, 'Connected accounts'), h('small', null, 'Show your latest videos, livestreams and posts from YouTube, Facebook, Instagram and TikTok on your listing.'))) : null),
     h('section', { className: 'ps-section' }, h('h2', null, 'Notifications'),
       NOTIF_ROWS.map((r) => row(r[1], r[2], h(Switch, { on: on(r[0]), label: r[1], onClick: () => flip(r[0]) })))),
     h('section', { className: 'ps-section', 'data-setting': 'connect-default' }, h('h2', null, CC.settingsTitle),
@@ -835,90 +816,11 @@ function Space({ start, app, onBack }: { start: any; app: any; onBack: Fn }) {
     seg === 'Friends' ? h(Friends, { app, onBack }) : seg === 'Settings' ? h(Settings, { app, onBack }) : h(Messages, { app, onBack }));
 }
 
-function ContributorSide({ app, listing }: { app: any; listing: any }) {
-  const [edit, setEdit] = useState(true);
-  const [about, setAbout] = useState((listing && (listing.bio || listing.about)) || '');
-  const [name, setName] = useState(listing ? listing.name : '');
-  const events = app.ownEvents || [];
-  const gallery = (listing && listing.gallery) || [];
-  return h('div', { className: 'me-c', style: listing && listing.category ? { '--category': (window.ConnectChrome && window.ConnectChrome.groupHex && window.ConnectChrome.groupHex(listing.category)) || 'var(--grp-worship)' } : null },
-    h('div', { className: 'mc-bar' },
-      h('small', null, edit ? 'Editing what people see on Connect' : 'Exactly as Citizens see it'),
-      h('div', { className: 'mc-toggle cn-glass' },
-        h('button', { type: 'button', className: edit ? 'on' : '', onClick: () => setEdit(true) }, 'Edit'),
-        h('button', { type: 'button', className: edit ? '' : 'on', onClick: () => setEdit(false) }, 'Preview'))),
-    listing && listing.verified ? h('span', { className: 'cs-status' }, 'Verified contributor') : null,
-    h('div', { className: 'mc-columns' },
-      h('div', { className: 'mc-left' },
-        h('section', { className: 'mc-sec cn-glass' },
-          h('label', { className: 'ev-f' }, 'Listing name', edit ? h('input', { value: name, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value) }) : h('p', null, name || 'Your listing')),
-          h('label', { className: 'ev-f' }, 'About', edit ? h('textarea', { value: about, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setAbout(e.target.value) }) : h('p', null, about))),
-        h('section', { className: 'mc-sec cn-glass' },
-          h('div', { className: 'mc-sec-head' }, h('h2', null, 'Gallery', h('small', null, 'Change logo'))),
-          gallery.length ? h('div', { className: 'mc-gallery sm' }, gallery.map((src, n) => h('span', { key: n, className: 'mc-thumb' }, h('img', { src, alt: '' }))))
-            : h('p', { className: 'mc-empty' }, 'Let’s add a few photos, so people can picture being there.')),
-        h('section', { className: 'mc-sec cn-glass' },
-          h('h2', null, 'Your events'),
-          events.length ? h('div', { className: 'mc-evlist' }, events.slice(0, 6).map((e) => h('div', { key: e.id, className: 'mc-ev' }, h('i'), h('span', null, h('b', null, e.title), h('small', null, [e.date, e.time].filter(Boolean).join(' · ')))))) : h('p', { className: 'mc-empty' }, '＋ New event'),
-          edit ? h('p', { className: 'mc-empty' }, 'Drafts stay private until you schedule them.') : null))),
-    h('div', { className: 'mc-dash cn-glass' },
-      h('div', null,
-        h('b', null, 'Calendar · places · team · submissions · insights · inbox · collaborations'),
-        h('small', null, 'Open the listing home for the full tools.')),
-      h('button', { type: 'button', className: 'cn-primary', onClick: () => app.go('dashboard') }, 'Open full dashboard →')));
-}
-
-function AdminSide({ app }: { app: any }) {
-  const [edit, setEdit] = useState(false);
-  const waiting = (app.applications || []).filter((a) => a.status === 'pending').length;
-  const openReports = (app.reports || []).length;
-  return h('div', { className: 'me-a' },
-    h('div', { className: 'ma-hero cn-glass' },
-      h('span', { className: 'ma-ring' }, h(Glyph, { name: 'shield' })),
-      h('div', null,
-        h('span', { className: 'cn-eyebrow' }, 'Connect · Admin'),
-        h('h1', null, 'A calm look at the platform.'),
-        h('p', null, edit ? 'Editing what Citizens and contributors see from the team' : 'Exactly as Citizens see it'))),
-    h('div', { className: 'mc-toggle cn-glass' },
-      h('button', { type: 'button', className: edit ? 'on' : '', onClick: () => setEdit(true) }, 'Edit'),
-      h('button', { type: 'button', className: edit ? '' : 'on', onClick: () => setEdit(false) }, 'Preview')),
-    h('section', { className: 'mc-sec cn-glass' },
-      h('h2', null, 'How you appear as an admin'),
-      h('div', { className: 'ma-me' },
-        h('span', { className: 'ma-mark' }, initials((app.user && app.user.name) || 'Admin')),
-        h('span', null, h('b', null, 'Signature'), h('small', null, 'Signs replies, notices and moderation notes')))),
-    h('section', { className: 'mc-sec cn-glass' },
-      h('button', { type: 'button', className: 'ma-row', onClick: () => app.go('admin') },
-        h('span', null, h('b', null, 'Waiting for a person'), h('small', null, 'Review →')),
-        h('span', null, String(waiting))),
-      h('button', { type: 'button', className: 'ma-row', onClick: () => app.go('admin') },
-        h('span', null, h('b', null, 'Open reports')),
-        h('span', null, String(openReports)))),
-    h('section', { className: 'mc-sec cn-glass' },
-      h('h2', null, 'Platform notice'),
-      h('p', null, 'No notice is showing.'),
-      h('small', null, 'Show a notice on Central and Connect'),
-      h('small', { className: 'ma-sub' }, 'One calm line, never urgent · From the Citizens team')),
-    h('section', { className: 'mc-sec cn-glass' },
-      h('h2', null, 'Featured on Central'),
-      h('p', null, 'Pick up to three listings for this week.')),
-    h('section', { className: 'mc-sec cn-glass' },
-      h('h2', null, 'Platform pulse'),
-      h('p', null, 'Citizens active each day'),
-      h('h2', null, 'Membership this week'),
-      h('h2', null, 'Messages to the Citizens team'),
-      h('h2', null, 'Team calendar')),
-    h('button', { type: 'button', className: 'cn-primary', onClick: () => app.go('admin') }, 'Open admin dashboard →'));
-}
-
 function Page({ space }: { space?: string }) {
   const app = window.useApp();
-  const listing = (app.myContributor && app.myContributor.id && app.myContributor.name) ? app.myContributor
-    : (app.contributors || []).find((c) => c.id && app.user && (c.id === app.user.id || c.slug === app.user.slug)) || null;
-  const sides = [['me', 'Me']];
-  if (listing) sides.push(['contributor', listing.name]);
-  if (app.isAdmin) sides.push(['admin', 'Admin']);
-  const [side, setSide] = useState('me');
+  // the listing they look after: their own, or one whose team they are on. Its row is read a moment after they are
+  const kept = app.activeContributor;
+  const listing = app.isContributor || app.listingRole ? { name: (kept && kept.id === app.activeContributorId && kept.name) || W().mine } : null;
   const [panel, setPanel] = useState(space || '');
   const [edit, setEdit] = useState(false);
   const [statusOpen, setStatusOpen] = useState(false);
@@ -951,14 +853,12 @@ function Page({ space }: { space?: string }) {
       h(Space, { start: panel, app, onBack: () => setPanel('') }));
   }
   return h('div', { className: 'connect-scroll', 'data-screen': 'profile' },
-    h('div', { className: 'cn-page me-page' + (side === 'admin' ? ' me-a' : side === 'contributor' ? ' me-c' : '') },
-      h(RoleSwitch, { sides, side, onSide: setSide }),
-      side === 'admin' ? h(AdminSide, { app })
-        : side === 'contributor' ? h(ContributorSide, { app, listing })
-        : h(Personal, {
-          app, listing, shown, onSpace: setPanel, onEdit: () => setEdit(true), onStatus: () => setStatusOpen(true),
-          onExplore: () => app.go('explore'), onContrib: () => setSide('contributor'), vibe, setVibe, statusLabel,
-        }),
+    h('div', { className: 'cn-page me-page' },
+      h(RoleSwitch, { listing, isAdmin: app.isAdmin, onListing: () => app.go('dashboard'), onAdmin: () => app.go('admin') }),
+      h(Personal, {
+        app, listing, shown, onSpace: setPanel, onEdit: () => setEdit(true), onStatus: () => setStatusOpen(true),
+        onExplore: () => app.go('explore'), vibe, setVibe, statusLabel,
+      }),
       edit ? h(Editor, {
         app, shown, onClose: () => setEdit(false),
         onSave: (fields) => {

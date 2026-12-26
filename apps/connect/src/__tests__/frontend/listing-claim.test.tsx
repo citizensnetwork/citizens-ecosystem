@@ -337,10 +337,12 @@ describe("how the store and the page are wired", () => {
     expect(store).toContain("cc_listing_claim_later_v1:");
   });
 
-  it("the account menu's manual button only opens the screen; it no longer claims", () => {
+  it("the manual way in, on Me, only opens the screen; it no longer claims", () => {
     const shell = read("src/frontend/app/shell.tsx");
-    expect(shell).not.toContain("/api/contributor/claim");
-    expect(shell).toContain("askAboutListing(realUser.id, true)");
+    const me = read("src/frontend/app/connect-me.tsx");
+    for (const src of [shell, me]) expect(src).not.toContain("/api/contributor/claim");
+    expect(me).toContain("askAboutListing(app.realUser.id, true)");
+    expect(shell).not.toContain("askAboutListing");
     expect(shell).toContain("window.CCListingClaim.Host");
   });
 

@@ -89,10 +89,9 @@ async function applyAsContributor(page: Page) {
   // authed is seeded and CC_AUTH is null (no session bootstrap to fight it).
   await expect(page.locator('[data-screen="discover"]')).toBeVisible({ timeout: 15_000 });
 
-  // ── Apply — reached via Settings. "Become a Contributor" was moved out
-  //     of the always-visible sidebar/account-menu and now lives only
-  //     under a citizen's own profile management (Settings). ──
-  await goTo(page, "settings");
+  // ── Apply — reached from Me: one card is where every listing starts (docs/DESIGN_SYSTEM.md, "Ways in"). ──
+  await goTo(page, "profile");
+  await page.locator("[data-door='listing']").click();
   await page.getByRole("button", { name: "Apply to become a Contributor" }).click();
   await expect(page.getByRole("heading", { name: "Become a Contributor" })).toBeVisible();
 
@@ -208,8 +207,9 @@ test.describe("Kingdom Discovery — self-serve Contributor, admin approval (D-1
     await mapReady(page);
     await expect(page.locator(".maplibregl-marker")).toHaveCount(0);
 
-    // …and Settings now offers to apply again.
-    await goTo(page, "settings");
+    // …and the card on Me now offers to apply again.
+    await goTo(page, "profile");
+    await page.locator("[data-door='listing']").click();
     await page.getByRole("button", { name: "Apply again" }).click();
     await expect(page.getByRole("heading", { name: "Become a Contributor" })).toBeVisible();
   });

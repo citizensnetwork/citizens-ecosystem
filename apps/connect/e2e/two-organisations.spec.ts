@@ -79,8 +79,9 @@ test("an event made while Hope Kitchen is on screen belongs to Hope Kitchen, and
 
 test("on Me she is Ann, not one of her organisations, and she can add another", async ({ page }) => {
   await open(page);
-  await page.goto("/settings");
-  await expect(page.locator("[data-setting='another-listing']")).toHaveText("Add another listing", { timeout: 15_000 });
-  await page.evaluate(() => (window as unknown as { __cc: { go: (p: string, x?: unknown) => void } }).__cc.go("profile", {}));
-  await expect(page.locator(".me-page")).toContainText("Ann");
+  await page.goto("/me");
+  await expect(page.locator(".me-page")).toContainText("Ann", { timeout: 15_000 });
+  await expect(page.locator("[data-door='listing']")).toContainText("Add another listing");
+  await page.locator("[data-door='listing']").click();
+  await expect(page.locator("[data-door='apply']")).toBeVisible();
 });

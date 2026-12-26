@@ -163,7 +163,6 @@ declare global {
     // pages.tsx
     CommunityPage: typeof import('./app/pages').CommunityPage;
     NotificationsPage: typeof import('./app/pages').NotificationsPage;
-    SettingsPage: typeof import('./app/pages').SettingsPage;
     // pending-application.tsx
     PendingApplicationPage: typeof import('./app/pending-application').PendingApplicationPage;
     // people-attending.tsx
