@@ -205,7 +205,7 @@ function YourPeople({ app, onAll }: { app: App; onAll: () => void }) {
     .concat(followed.map((c) => ({ id: c.id, name: c.name || '', photo: c.profilePhoto || '', role: T.youFollow, tone: toneOf(c.category), open: () => app.go('profile', { id: c.id }) }))).slice(0, FACES);
   return h(window.MeIdentity.Part, { title: T.people, act: T.messages, onAct: () => app.go('messages') },
     people.length ? null : h('p', null, T.noPeople),
-    h('ul', { className: 'me-people me-hs', 'data-hscroll': '', 'data-me': 'people' }, people.map((p) => h('li', { key: p.id }, h('button', { type: 'button', 'data-person': p.id, onClick: p.open }, h(Face, { photo: p.photo, name: p.name, size: 68, colour: p.tone }), h('b', null, p.name), h('small', null, p.role)))),
+    h('ul', { className: 'me-people me-hs', 'data-hscroll': people.length > 1 ? '' : undefined, 'data-me': 'people' }, people.map((p) => h('li', { key: p.id }, h('button', { type: 'button', 'data-person': p.id, onClick: p.open }, h(Face, { photo: p.photo, name: p.name, size: 68, colour: p.tone }), h('b', null, p.name), h('small', null, p.role)))),
       h('li', null, h('button', { type: 'button', 'data-person': 'all', onClick: onAll }, h('span', { className: 'me-face-all', 'aria-hidden': 'true' }, h(Glyph, { name: 'Users', size: 24 })), h('b', null, people.length ? T.everyone : T.findPeople)))));
 }
 

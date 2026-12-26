@@ -409,7 +409,7 @@ function Team({ who, onInvite }: { who: Identity; onInvite?: () => void }) {
   if (!members.length) return null;
   const mine = who.role === 'owner';
   return h(Part, { title: mine ? W.team : W.whoTeam, act: onInvite ? W.invite : '', onAct: onInvite },
-    h('ul', { className: 'me-people me-hs', 'data-hscroll': '' }, members.map((m) => {
+    h('ul', { className: 'me-people me-hs', 'data-hscroll': members.length > 2 ? '' : undefined }, members.map((m) => {
       const p = nameOf(m);
       return h('li', { key: m.id }, h(Pic, { photo: p.avatar_url, name: p.full_name, size: 68 }), h('b', null, p.full_name), h('small', null, m.status === 'pending' ? W.invited : W.seat[m.role as keyof typeof W.seat] || ''));
     })));

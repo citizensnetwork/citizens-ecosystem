@@ -711,6 +711,7 @@
 .me-dates>button>span:last-child b{font-size:var(--cn-fs-16);line-height:22px;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 .connect-frame .me-dates>button>span:last-child small{font-size:var(--cn-fs-15);line-height:22px;color:var(--text-1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .me-people{gap:18px}
+.me-people:not([data-hscroll]){touch-action:pan-y}   /* two faces always fit: a sideways swipe here turns the screen, like anywhere on Me */
 .me-people li,.me-people button{display:flex;flex-direction:column;align-items:center;flex:none;width:max-content;min-width:72px;max-width:112px;text-align:center}
 .me-people button{padding:0;border:0;background:none}
 .me-people .me-face,.me-face-all{margin-bottom:8px}
