@@ -665,7 +665,7 @@ describe("Explore panel (founder, 2026-11-17: rest, strip, focus, open)", () => 
     expect(document.activeElement?.closest("[data-explore-id]")?.getAttribute("data-explore-id")).toBe("three");
   });
 
-  it("the sticky nav is Me, Map, Do and Explore (founder, 2026-12-09; no Central): Me and Explore are pages, Do opens its menu, Map rests", () => {
+  it("the sticky nav is Me, Map, Do and Explore (founder, 2026-12-09; no Central): Me, Do and Explore are pages, Map rests", () => {
     const onGo = vi.fn();
     render(React.createElement(Harness, { onGo }));
     fireEvent.click(screen.getByRole("button", { name: P().open }));
@@ -679,12 +679,8 @@ describe("Explore panel (founder, 2026-11-17: rest, strip, focus, open)", () => 
     expect(onGo).toHaveBeenLastCalledWith("profile", {});
     fireEvent.click(dock.querySelector("[data-nav='explore']")!);
     expect(onGo).toHaveBeenLastCalledWith("explore", {});
-    const door = dock.querySelector("[data-nav='do']")!;
-    fireEvent.click(door);
-    expect(door.getAttribute("aria-expanded")).toBe("true");
-    const P2 = P() as unknown as { door: { lets: string; community: string } };
-    fireEvent.click(screen.getByRole("menuitem", { name: P2.door.community }));
-    expect(onGo).toHaveBeenLastCalledWith("community", {});
+    fireEvent.click(dock.querySelector("[data-nav='do']")!);
+    expect(onGo).toHaveBeenLastCalledWith("lets", {});
     expect(screen.queryByRole("menu")).toBeNull();
     fireEvent.click(dock.querySelector("[data-nav='map']")!);
     expect(mode()).toBe("rest");
@@ -854,11 +850,10 @@ describe("the stylesheet and the wiring", () => {
     expect(bar).toContain("border-radius: 0;");
     expect(bar).toMatch(/color-mix\(in srgb, var\(--theme-base\) var\(--fade-bar-solid\), transparent\)/);
     expect(bar).toContain("mask-image: linear-gradient(to top, black var(--fade-bar-mask), transparent 100%);");
-    // the mask sits on a layer under the buttons, never on the nav itself: the Do menu opens above the bar (a masked nav
-    // hid it, and the map took its taps)
+    // the mask sits on a layer under the buttons, never on the nav itself (it hid what opened above the bar)
     const own = bar.slice(bar.indexOf("[data-mv2='explore-dock'] {"), bar.indexOf("[data-mv2='explore-dock']::before {"));
     expect(own).not.toMatch(/mask-image/);
-    // only the buttons and the Do menu take taps: the rest of the full-width band lets them through
+    // only the buttons take taps: the rest of the full-width band lets them through
     expect(own).toContain("pointer-events: none;");
     expect(bar).toContain("[data-mv2='explore-dock'] > * {\n    pointer-events: auto;");
     expect(bar).toMatch(/\[data-mv2='explore-dock'\]::before \{[^}]*pointer-events: none;[^}]*z-index: var\(--z-under\);|\[data-mv2='explore-dock'\]::before \{[^}]*z-index: var\(--z-under\);[^}]*pointer-events: none;/);
@@ -920,14 +915,14 @@ describe("the stylesheet and the wiring", () => {
   it("registers both modules after the sheet and before the home screen, in the page and in the build", () => {
     const html = read("src/frontend/index.html");
     const build = read("scripts/build-frontend.js");
-    for (const [f, v] of [["map-v2-explore.tsx", "20261224h"], ["map-v2-nav.tsx", "20261224c"]]) {
+    for (const [f, v] of [["map-v2-explore.tsx", "20261226x"], ["map-v2-nav.tsx", "20261224c"]]) {
       expect(html).toContain(`src="app/${f}?v=${v}"`);
       expect(html.indexOf("app/map-v2-sheet.tsx")).toBeLessThan(html.indexOf("app/" + f));
       expect(html.indexOf("app/" + f)).toBeLessThan(html.indexOf("app/home.tsx"));
       expect(build.indexOf("'map-v2-sheet.tsx'")).toBeLessThan(build.indexOf(`'${f}'`));
       expect(build.indexOf(`'${f}'`)).toBeLessThan(build.indexOf("'home.tsx'"));
     }
-    expect(read("src/frontend/app/map-v2-lib.tsx")).toContain("/assets/map-v2.css?v=20261226p");
+    expect(read("src/frontend/app/map-v2-lib.tsx")).toContain("/assets/map-v2.css?v=20261226x");
     const sheetCss = read("src/frontend/assets/map-v2.css");
     expect(sheetCss).toMatch(/\[data-mv2='explore'\] \{[\s\S]*?touch-action: none;/);
     // Where-to category tiles swipe sideways in focus and in the open preview (founder, 2026-11-23)

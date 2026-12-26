@@ -213,7 +213,7 @@ test.describe("Every kind of screen opens directly and survives a reload, under 
     ["", "discover", "the front door, the map"],
     ["/", "discover", "the front door with a slash"],
     ["/explore", "explore", "Explore"],
-    ["/lets", "lets", "Let's…"],
+    ["/lets", "lets", "Do"],
     ["/community", "community", "Kingdom Projects"],
     [`/e/${EVENT_ID}`, "event", "an event"],
     [`/p/${PLACE_ID}`, "place", "a place"],

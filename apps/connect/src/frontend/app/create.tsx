@@ -27,7 +27,7 @@ function beginning(kind, preset, places) {
   const p = preset || {};
   const form: Record<string, any> = p.draft ? L.fromDraft(kind, p.draft.form) : p.copy ? L.copyOf(kind, p.copy) : L.formOf(kind, null);
   const starter = kind === 'event' && window.LETS ? window.LETS.starterById(p.letsStarter) : null;
-  if (starter) Object.assign(form, { letsStarter: starter.id, title: starter.label, category: starter.category });
+  if (starter) Object.assign(form, { letsStarter: starter.id, title: p.title || starter.label, category: starter.category, every: p.every || '' }, p.near ? { lat: p.near.lat, lng: p.near.lng, needsConfirm: true } : null);
   if (p.date) form.date = p.date;
   const at = p.placeId ? places.find((x) => x.id === p.placeId) : null;
   if (at) Object.assign(form, { placeId: at.id, location: at.name, address: at.address || '', lat: at.lat, lng: at.lng });

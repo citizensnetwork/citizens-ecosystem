@@ -257,10 +257,8 @@ function AssistBanner() {
 
 // One rail. The crown stays at the top; the words beside it hide when the rail
 // is closed. Me, Map, Do, Explore (founder, 2026-12-09 — matches the map pill).
-const RAIL_DO = [
-  { page: 'lets', label: 'Let\u2019s\u2026' },
-  { page: 'community', label: 'Kingdom Projects' },
-];
+// Do is a page of its own (founder's drawing, 2026-12-26); Kingdom Projects opens from it.
+const DO_PAGES = ['lets', 'community'];
 function AppRail() {
   const app = window.useApp();
   const nav = app.nav || { page: 'home', params: {} };
@@ -268,8 +266,6 @@ function AppRail() {
   const wide = window.ConnectChrome && window.ConnectChrome.useWide ? window.ConnectChrome.useWide() : false;
   const onMap = page === 'home';
   const open = !onMap;
-  const [door, setDoor] = useState(false);
-  useEffect(() => { setDoor(false); }, [page]);
   const chrome = window.ConnectChrome;
   const icon = (kind: string) => chrome ? React.createElement('span', { className: 'inline-icon' }, React.createElement(chrome.Icon, { kind: kind })) : null;
   const goMap = () => {
@@ -277,17 +273,17 @@ function AppRail() {
     window.dispatchEvent(new Event('cc-rail-map'));
   };
   const goItem = (id) => {
-    setDoor(false);
     if (id === 'map') { goMap(); return; }
+    if (id === 'do') { app.go('lets'); return; }
     if (id === 'explore') { app.go('explore'); return; }
     if (id === 'me') { app.go('profile', {}); return; }
   };
-  const current = page === 'explore' ? 'explore' : (isOwnMe(nav) ? 'me' : (onMap ? 'map' : ''));
+  const current = page === 'explore' ? 'explore' : (isOwnMe(nav) ? 'me' : (onMap ? 'map' : (DO_PAGES.indexOf(page) !== -1 ? 'do' : '')));
   const item = (id: string, label: string) => React.createElement('button', {
     key: id, type: 'button', className: 'cn-rail-btn' + (current === id ? ' on' : ''),
     'data-rail-item': id, 'aria-label': label, 'aria-current': current === id ? 'page' : undefined,
     onClick: () => goItem(id),
-  }, icon(id === 'me' ? 'Me' : id === 'explore' ? 'Explore' : 'Map'),
+  }, icon(label),
     React.createElement('small', { className: 'cn-rail-label' }, label));
   const showLabels = open && wide;
   return React.createElement('nav', {
@@ -301,18 +297,7 @@ function AppRail() {
       window.CrownMark ? React.createElement(window.CrownMark, { size: 36 }) : null,
       React.createElement('span', { className: 'cn-rail-word' }, React.createElement('b', null, 'Citizens'), ' ', React.createElement('small', null, 'Connect'))),
     React.createElement('div', { className: 'cn-rail-stack' },
-      item('me', 'Me'), item('map', 'Map'),
-      React.createElement('div', { className: 'cn-rail-do-wrap' },
-        React.createElement('button', {
-          type: 'button', className: 'cn-rail-do' + (door || page === 'lets' || page === 'community' ? ' on' : ''),
-          'aria-label': 'Do', 'aria-expanded': door ? 'true' : 'false',
-          onClick: () => setDoor((v) => !v),
-        }, icon('Do'), React.createElement('small', { className: 'cn-rail-label' }, 'Do')),
-        door && React.createElement('div', { className: 'cn-rail-door cn-glass', role: 'menu', 'aria-label': 'Do' },
-          RAIL_DO.map((row) => React.createElement('button', {
-            key: row.page, type: 'button', role: 'menuitem', onClick: () => { setDoor(false); app.go(row.page); },
-          }, row.label)))),
-      item('explore', 'Explore')));
+      item('me', 'Me'), item('map', 'Map'), item('do', 'Do'), item('explore', 'Explore')));
 }
 
 // ── The phone's chrome (founder, 2026-11-25): no side rail on a phone. ──
@@ -342,17 +327,14 @@ function PhoneChrome() {
   const page = nav.page || 'home';
   const onMap = page === 'home';
   const flow = FLOWS.indexOf(page) !== -1;
-  const [door, setDoor] = useState(false);
-  useEffect(() => { setDoor(false); }, [page]);
   const chrome = window.ConnectChrome;
   const icon = (kind: string) => (chrome ? React.createElement('span', { className: 'inline-icon' }, React.createElement(chrome.Icon, { kind: kind })) : null);
   const current = page === 'explore' ? 'explore'
     : (isOwnMe(nav) ? 'me'
-      : (RAIL_DO.some((r) => r.page === page) ? 'do' : ''));
+      : (DO_PAGES.indexOf(page) !== -1 ? 'do' : ''));
   const X = window.ConnectExplore;
   const goItem = (id: string) => {
-    if (id === 'do') { setDoor((v) => !v); return; }
-    setDoor(false);
+    if (id === 'do') { app.go('lets'); return; }
     if (id === 'map') { app.go('home', {}); return; }
     if (id === 'explore') {
       try { sessionStorage.setItem('cc_explore_raise', '1'); } catch (e) { /* private mode */ }
@@ -393,15 +375,10 @@ function PhoneChrome() {
         React.createElement('b', null, 'Citizens'), React.createElement('small', null, 'Connect'))),
     onMap || flow ? null : React.createElement('nav', Object.assign({ className: 'cn-phone-dock', 'data-mv2': 'explore-dock', 'aria-label': 'Connect' }, swipe),
       React.createElement('span', { 'data-mv2': 'nav-swipe', 'aria-hidden': 'true' }),
-      door && React.createElement('div', { 'data-mv2': 'dock-door', className: 'cn-glass', role: 'menu', 'aria-label': 'Do' },
-        RAIL_DO.map((row) => React.createElement('button', {
-          key: row.page, type: 'button', role: 'menuitem', onClick: () => { setDoor(false); app.go(row.page); },
-        }, row.label))),
       PHONE_DOCK.map((it) => React.createElement('button', {
         key: it.id, type: 'button', 'data-mv2': 'explore-nav', 'data-nav': it.id,
         'data-emphasis': it.id === 'map' ? '' : undefined,
         'aria-current': current === it.id ? 'page' : undefined,
-        'aria-expanded': it.id === 'do' ? (door ? 'true' : 'false') : undefined,
         onClick: () => goItem(it.id),
       }, icon(it.kind), React.createElement('small', null, it.label)))));
 }
@@ -419,8 +396,8 @@ function Shell() {
   return React.createElement('div', {
     className: 'connect-app', 'data-rail': onMap ? 'closed' : 'open', 'data-phone': wide ? undefined : '',
     'data-page': nav && nav.page ? nav.page : 'home',
-    // Explore and Me float over the map (MapStage): no crown band, the screen runs edge to edge
-    'data-over': nav && (nav.page === 'explore' || isOwnMe(nav)) ? '' : undefined,
+    // Explore and Me float over the map (MapStage), and Do's gold starts at the top edge: no crown band, the screen runs edge to edge
+    'data-over': nav && (nav.page === 'explore' || nav.page === 'lets' || isOwnMe(nav)) ? '' : undefined,
     'data-placed': PLACED.indexOf(nav && nav.page) !== -1 && !ofSomeone(nav) ? '' : undefined,
     'data-flow': FLOWS.indexOf(nav && nav.page) !== -1 ? '' : undefined,
   },
