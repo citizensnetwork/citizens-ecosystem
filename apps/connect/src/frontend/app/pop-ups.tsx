@@ -97,10 +97,11 @@ function SpotCard({ popUp, contributor, compact }: { popUp: any; contributor: an
 }
 
 /**
- * The portal's card. mine: useMine(); canRun: the owner or an editor; onOpen: opens the form; onSeen(id): show it on the map.
+ * The portal's card. mine: useMine(); canRun: the owner or an editor; onOpen: opens the form; onMore: opens what else can be done with
+ * it (portal-items.tsx); onSeen(id): show it on the map.
  * toast: (message, tone) => void.
  */
-function Switch({ mine, canRun, onOpen, onSeen, toast }: { mine: any; canRun: any; onOpen: Fn; onSeen: any; toast: any }) {
+function Switch({ mine, canRun, onOpen, onMore, onSeen, toast }: { mine: any; canRun: any; onOpen: Fn; onMore?: () => void; onSeen: any; toast: any }) {
   const [busy, setBusy] = useState(false);
   const p = mine.popUp;
   const act = async (fn: Fn, done: string) => {
@@ -129,7 +130,8 @@ function Switch({ mine, canRun, onOpen, onSeen, toast }: { mine: any; canRun: an
       canRun && question ? h(Hero.Button, { primary: true, label: S().yesHere, onClick: () => act(L().confirm, S().backOn) }) : null,
       p.hidden ? null : h(Hero.Button, { label: S().seeOnMap, onClick: () => onSeen(p.contributorId) }),
       canRun ? h(Hero.Button, { label: S().moved, onClick: onOpen }) : null,
-      canRun ? h(Hero.Button, { label: S().switchOff, onClick: () => act(L().end, S().off) }) : null));
+      canRun ? h(Hero.Button, { label: S().switchOff, onClick: () => act(L().end, S().off) }) : null,
+      canRun && onMore ? h('button', { type: 'button', 'data-mv2': 'portal-link', 'data-spot-more': '', 'aria-haspopup': 'dialog', onClick: onMore }, S().menu) : null));
 }
 
 function Form({ mine, contributor, toast, onDone }: { mine: any; contributor: any; toast: any; onDone: any }) {

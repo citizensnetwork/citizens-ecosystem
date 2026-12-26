@@ -41,6 +41,10 @@ const ev = (id: string, title: string, days: number, more: Any = {}) => ({
 let app: Any;
 let fetched: { url: string; method: string; body: Any }[];
 let drafts: Any[];
+let auto: Any;
+let visits: Any;
+let services: Any;
+let moments: Any;
 // what store.tsx keeps: who answers Back, the last one first; one that says "stay" is still open
 let guards: { back: () => unknown }[] = [];
 const back = async () => { await act(async () => { const g = guards.pop(); if (g && g.back() === "stay") guards.push(g); }); };
@@ -72,22 +76,29 @@ beforeAll(() => {
     ProfileParts: { Scroll: ({ children }: Any) => el("div", null, children), Loading: () => null },
     LocationPicker: ({ onChange }: Any) => el("button", { type: "button", "data-testid": "pin", onClick: () => onChange({ lat: -25.7, lng: 28.2, address: "Somewhere the map guessed", needsConfirm: false }) }, "pin"),
     CohostPanel: () => el("div", { "data-testid": "cohosts" }),
-    useAutomation: () => ({ pending: [] }),
     uploadImage: vi.fn(async () => pic("new")),
   });
   [
-    "kept-lib.tsx", "routes.tsx", "map-v2-lib.tsx", "cohost-lib.tsx", "moments-lib.tsx", "serving-areas-lib.tsx", "location-lib.tsx", "data.tsx", "lets-lib.tsx", "event-extras.tsx", "listing-details.tsx", "portal-lib.tsx", "studio-lib.tsx", "pop-ups-lib.tsx", "map-v2-strings.tsx", "map-v2-time.tsx",
-    "map-v2-qr.tsx", "map-v2-gallery.tsx", "map-v2-news.tsx", "map-v2-card.tsx", "map-v2-row.tsx", "map-v2-nearby.tsx", "map-v2-sheet.tsx", "map-v2-switch.tsx", "page-hero.tsx", "engagement.tsx", "place-posts.tsx", "event-updates.tsx",
+    "kept-lib.tsx", "routes.tsx", "map-v2-lib.tsx", "cohost-lib.tsx", "moments-lib.tsx", "serving-areas-lib.tsx", "location-lib.tsx", "data.tsx", "lets-lib.tsx", "event-extras.tsx", "listing-details.tsx", "portal-lib.tsx", "studio-lib.tsx", "pop-ups-lib.tsx", "services-lib.tsx", "map-v2-strings.tsx", "map-v2-time.tsx",
+    "map-v2-qr.tsx", "map-v2-gallery.tsx", "map-v2-news.tsx", "map-v2-card.tsx", "map-v2-row.tsx", "map-v2-nearby.tsx", "map-v2-sheet.tsx", "map-v2-switch.tsx", "page-hero.tsx", "engagement.tsx", "report.tsx", "moments.tsx", "posts-composer.tsx", "services.tsx", "connected-accounts.tsx", "place-posts.tsx", "event-updates.tsx",
     "pop-ups.tsx", "listing-actions.tsx", "pull-up.tsx", "map-v2-explore.tsx", "connect-me.tsx", "contributor-profile.tsx", "contact-connect.tsx", "profiles.tsx", "listing-pages.tsx",
-    "portal-kit.tsx", "dashboard.tsx", "studio.tsx", "create.tsx", "portal.tsx",
+    "portal-kit.tsx", "dashboard.tsx", "studio.tsx", "create.tsx", "automation.tsx", "portal-items.tsx", "portal.tsx",
   ].forEach(load);
-  Object.assign(w.CCPlacePosts, { useWaiting: () => ({ waiting: [] }), Approvals: () => null });
+  // what the reads of these answer; what is asked of them is what a press is worth
+  w.useAutomation = () => auto;
+  w.CCPlacePosts.useWaiting = () => visits;
+  w.CCServices.useMine = () => services;
+  w.MomentsBox.useMine = () => moments;
 });
 
 const answer = (json: unknown, ok = true) => ({ ok, status: ok ? 200 : 500, json: async () => json });
 beforeEach(() => {
   fetched = [];
   drafts = [];
+  auto = { pending: [], autoPublished: [], sources: [], status: "ready", settings: { level: "suggest" }, busy: false, publish: vi.fn(async () => true), dismiss: vi.fn(async () => true) };
+  visits = { waiting: [], showing: [], busy: false, act: vi.fn(async () => {}) };
+  services = { list: [], state: "ready", busy: false, show: vi.fn(async () => true), remove: vi.fn(async () => true), save: vi.fn(async () => true) };
+  moments = { list: [], status: "ok", reload: vi.fn(async () => {}) };
   const events = [ev("e1", "Open evening", 3, { coHostIds: [C2] }), ev("e2", "Harvest supper", -5), ev("e3", "Cancelled walk", 6, { status: "cancelled" })];
   app = {
     nav: { page: "dashboard", params: {} }, activeContributor: owner, activeContributorId: C1, listingRole: "owner", isContributor: true, role: "contributor", realUser: { id: C1 }, user: { name: "Hope Centre" },
@@ -99,7 +110,7 @@ beforeEach(() => {
   };
   w.useKept.clear();
   guards = [];
-  ["go", "goBack", "toast", "openCreate", "closeCreate", "shareLink", "setEventStatus", "setPlaceStatus", "openMessagesPanel", "startConversationWith", "deleteNewsPost", "createEvent", "createPlace", "updateEvent", "updatePlace", "updateContributorProfile", "sendBroadcast", "trackImpression", "reviewVolunteer"].forEach((k) => { app[k] = vi.fn(); });
+  ["go", "goBack", "toast", "openCreate", "closeCreate", "shareLink", "setEventStatus", "setPlaceStatus", "openMessagesPanel", "startConversationWith", "deleteNewsPost", "createEvent", "createPlace", "updateEvent", "updatePlace", "updateContributorProfile", "sendBroadcast", "trackImpression", "reviewVolunteer", "createNewsPost", "updateNewsPost", "openConversation", "muteConversation", "unmuteConversation", "blockUser", "readNotification"].forEach((k) => { app[k] = vi.fn(); });
   w.CC_SUPABASE = undefined;
   w.authedFetch = vi.fn(async (url: string, init: RequestInit = {}) => {
     const body = init.body ? JSON.parse(String(init.body)) : {};
@@ -224,6 +235,162 @@ describe("the other menus", () => {
   });
 });
 
+describe("every smaller item has its own menu (founder, 2026-12-26)", () => {
+  const moment = { id: "m1", body: "Soup is on.\nCome in.", image_url: null, created_at: at(0, 1).toISOString(), expires_at: at(1).toISOString(), news_post_id: null };
+  const visit = (id: string, more: Any = {}) => ({ id, placeId: "p1", placeName: "Hope Hall", authorId: C2, name: "Sipho Example", photo: "", body: "Lovely welcome.", image: "", alt: "", status: "pending", createdAt: at(-1).toISOString(), ...more });
+  const found = { id: "s1", kind: "event", source_url: "https://hope.example.org/diary", status: "pending", payload: { title: "Carol evening", start: at(9).toISOString(), location: "Hope Hall", description: "Bring a candle." } };
+  const service = (more: Any = {}) => ({ id: "v1", nicheId: w.CCServicesLib.CATEGORIES[0].niches[0].id, headline: "Sound for 300 people", details: "With an engineer.", areaId: "", areaName: "Pretoria", status: "live", ...more });
+
+  it("a Moment: kept as a post, or taken down after a question", async () => {
+    moments.list = [moment];
+    w.CCMoments.takeDown = vi.fn(async () => {});
+    await portal("social");
+    await press(q("[data-section='now'] [data-moment-row='m1']"));
+    expect(titles()).toEqual(["Share your page", "Keep it as a post"]);
+    await press(row(/^Keep it as a post/));
+    expect(app.createNewsPost.mock.calls[0][0]).toEqual({ title: "Soup is on.", body: moment.body, image: undefined });
+    await press(row("Take it down now"));
+    expect(w.CCMoments.takeDown).not.toHaveBeenCalled();
+    await press(row("Yes, take it down"));
+    expect(w.CCMoments.takeDown).toHaveBeenCalledWith(undefined, "m1");
+    expect(moments.reload).toHaveBeenCalled();
+  });
+  it("a post: changed, seen where it stands, and shown as a Moment that knows its post", async () => {
+    w.CCMoments.post = vi.fn(async () => ({ status: "posted" }));
+    await portal("social");
+    await press(q("[data-post='n1']"));
+    expect(titles().slice(0, 3)).toEqual(["Edit", "See it", "Share"]);
+    await press(row("See it"));
+    expect(app.go).toHaveBeenCalledWith("profile", { id: C1, part: "socials" });
+    await press(row(/^Share it as a moment too/));
+    expect(w.CCMoments.post).toHaveBeenCalledWith(undefined, { contributorId: C1 }, "Roof is up", undefined, "n1");
+    cleanup();
+    moments.list = [{ ...moment, news_post_id: "n1" }];
+    await portal("social");
+    await press(q("[data-post='n1']"));
+    expect(titles()).not.toContain("Share it as a moment too");
+  });
+  it("a service: off for a while, on again, and gone after a question", async () => {
+    services.list = [service()];
+    await portal("page");
+    await press(q("[data-section='services'] [data-service='v1']"));
+    await press(row(/^Stop offering it for now/));
+    expect(services.show).toHaveBeenCalledWith([services.list[0]], false);
+    await press(row("Remove this service"));
+    expect(services.remove).not.toHaveBeenCalled();
+    await press(row("Yes, remove it"));
+    expect(services.remove).toHaveBeenCalledWith(services.list[0]);
+    cleanup();
+    services.list = [service({ status: "paused" })];
+    await portal("page");
+    await press(q("[data-service='v1']"));
+    expect(titles()).toEqual(["Edit"]);
+    await press(row("Offer it again"));
+    expect(services.show).toHaveBeenLastCalledWith([services.list[0]], true);
+    cleanup();
+    await portal("page", { listingRole: "editor", realUser: { id: C2 } });     // a service is a person's, not the listing's
+    expect(q("[data-section='services']")).toBeNull();
+  });
+  it("a visitor's post waits under Today with its two answers, and can be reported", async () => {
+    visits.waiting = [visit("w1")];
+    await portal();
+    await press(q("[data-section='waiting'] [data-visit='w1']"));
+    expect(top().textContent).toContain("From Sipho Example");
+    await press(row("Show it"));
+    expect(visits.act).toHaveBeenLastCalledWith(visits.waiting[0], "approve");
+    await press(row("Leave it out"));
+    expect(visits.act).toHaveBeenLastCalledWith(visits.waiting[0], "decline");
+    await press(row("Report this post"));
+    expect(top().textContent).toContain("Send report");
+  });
+  it("a place shows what waits and what is up from visitors; what is up is taken off after a question", async () => {
+    visits.waiting = [visit("w1"), visit("w2", { placeId: "elsewhere" })];
+    visits.showing = [visit("w3", { status: "approved" })];
+    await portal("page");
+    await press(q("[data-section='places'] [data-manage-card='p1']"));
+    await press(row(/^Posts from visitors/));
+    expect([...top().querySelectorAll("[data-visit]")].map((n) => n.getAttribute("data-visit"))).toEqual(["w1", "w3"]);
+    await press(q("[data-visit='w3']", top()));
+    expect(within(top()).queryByRole("button", { name: "Show it" })).toBeNull();
+    await press(row("Take it off the page"));
+    expect(visits.act).not.toHaveBeenCalled();
+    await press(row("Yes, take it off"));
+    expect(visits.act).toHaveBeenCalledWith(visits.showing[0], "decline");
+  });
+  it("what was found is answered one by one, and changed first when it is not quite right", async () => {
+    auto.pending = [found];
+    await portal();
+    expect(q("[data-waiting='updates']")).toBeNull();         // the list to go through together is for more than one
+    await press(q("[data-found='s1']"));
+    expect(top().textContent).toContain("Bring a candle.");
+    await press(row("Put it on the map"));
+    expect(auto.publish).toHaveBeenCalledWith(found);
+    await press(row("Skip it"));
+    expect(auto.dismiss).toHaveBeenCalledWith("s1");
+    await press(row("Change it first"));
+    expect(q("[data-editing='event']", top())).not.toBeNull();
+    expect(top().querySelectorAll("[data-editing]")).toHaveLength(1);
+  });
+  it("a menu whose item is gone closes by itself", async () => {
+    auto.pending = [found];
+    await portal();
+    await press(q("[data-found='s1']"));
+    auto.pending = [];
+    await act(async () => { fireEvent.click(row("Choose what we look for")); });
+    expect(q("[data-found-menu]")).toBeNull();
+    expect(document.querySelectorAll("[role='dialog']")).toHaveLength(1);
+  });
+  it("a conversation: read, muted, reported, or the person blocked after a question", async () => {
+    await portal("people");
+    await press(screen.getAllByRole("button", { name: /Friends of Hope/ })[0]);
+    await press(row("Mark as read"));
+    expect(app.openConversation).toHaveBeenCalledWith("t1");
+    await press(row(/^Mute/));
+    expect(app.muteConversation).toHaveBeenCalledWith("t1");
+    await press(row("Block this person"));
+    expect(app.blockUser).not.toHaveBeenCalled();
+    await press(row("Yes, block them"));
+    expect(app.blockUser).toHaveBeenCalledWith(C2, "t1", true);
+  });
+  it("somebody who offered to help: yes, not this time, or a question first; the list keeps who said yes", async () => {
+    app.volunteerApps = [
+      { id: "a1", name: "Lerato Example", message: "I can cook.", status: "pending", userId: C2, eventId: "e1", isTeam: false, createdAt: at(-1).toISOString() },
+      { id: "a2", name: "Pieter Example", message: "", status: "approved", userId: "u9", isTeam: true },
+    ];
+    await portal("volunteers");
+    expect([...top().querySelectorAll("[data-helper]")].map((n) => n.getAttribute("data-helper"))).toEqual(["a1", "a2"]);
+    await press(q("[data-helper='a1']", top()));
+    expect(top().textContent).toContain("Wants to serve at Open evening");
+    await press(row(/^Ask them something first/));
+    expect(app.startConversationWith).toHaveBeenCalledWith("Lerato Example", undefined, false, C2);
+    await press(row("Accept"));
+    expect(app.reviewVolunteer).toHaveBeenCalledWith("a1", "approved");
+  });
+  it("the inbox holds the conversations and the notes from the people behind the app, nothing else", async () => {
+    app.notifications = [{ id: "o1", kind: "contributor_approved", title: "You are on Connect", body: "Welcome.", time: "2 h", read: false }, { id: "o2", kind: "event_like", title: "Not for here" }];
+    await portal("messages");
+    expect(titles()).toEqual(["Friends of Hope", "You are on Connect"]);
+    await press(q("[data-note='o1']", top()));
+    await press(row("Mark as read"));
+    expect(app.readNotification).toHaveBeenCalledWith("o1");
+  });
+  it("somebody they host with can be asked again for the next one", async () => {
+    await portal("people");
+    await press(q("[data-host='" + C2 + "']"));
+    await press(row(/^Plan another event together/));
+    expect(app.openCreate).toHaveBeenCalledWith("event", null, { cohost: { id: C2, name: "Friends of Hope" } });
+  });
+  it("a connected account is a row of the Social section, read only once that is open", async () => {
+    const reads = () => fetched.filter((f) => f.url.includes("/social-accounts")).length;
+    await portal();
+    expect(reads()).toBe(0);
+    cleanup();
+    await portal("social");
+    expect(reads()).toBe(1);
+    expect(q("[data-section='accounts'] [data-account-row='youtube']")).not.toBeNull();
+  });
+});
+
 describe("your story", () => {
   it.each([["photos", "Logo and photos"], ["words", "In your words"], ["where", "Where you are"], ["reach", "How to reach you"]])(
     "%s: its title and what it is about stay on top, the section itself is on the card, and one button edits it", async (id, title) => {
@@ -313,6 +480,34 @@ describe("changing a listing on the page itself", () => {
   });
 });
 
+describe("from one page to another in the editor", () => {
+  it("offers their own page, their places and what is coming up, and opens the one pressed in the same look", async () => {
+    await editor({ kind: "place", editing: place });
+    const which = within(screen.getByRole("group", { name: "Which page to look at" })).getAllByRole("button");
+    expect(which.map((b) => b.textContent)).toEqual(["My page", "Hope Hall", "Open evening"]);
+    expect(which[1].getAttribute("aria-pressed")).toBe("true");
+    await press(screen.getByRole("button", { name: "Full page" }));
+    await press(which[2]);
+    expect(app.openCreate).toHaveBeenCalledWith("event", app.ownEvents[0], { view: "page" });
+  });
+  it("asks first when there are changes that are not live, and then goes where they were going", async () => {
+    await editor({ kind: "place", editing: place });
+    await press(q("[data-part='name']"));
+    fireEvent.change(within(top()).getByRole("textbox", { name: "What is it called?" }), { target: { value: "Hope House" } });
+    await press(row("Done"));
+    await press(screen.getByRole("button", { name: "Open evening" }));
+    expect(app.openCreate).not.toHaveBeenCalled();
+    await press(row("Leave them out"));
+    expect(app.openCreate).toHaveBeenCalledWith("event", app.ownEvents[0], { view: "pull" });
+    expect(app.closeCreate).not.toHaveBeenCalled();
+  });
+  it("is not offered while something new is being made", async () => {
+    app.createPreset = { draft: { id: "d1", form: { title: "Garden day", date: day(at(10)), time: "09:00", location: "Hope Hall", lat: -25.75, lng: 28.23, category: "worship" } } };
+    await editor({ kind: "event" });
+    expect(screen.queryByRole("group", { name: "Which page to look at" })).toBeNull();
+  });
+});
+
 describe("a new event", () => {
   const essentials = async () => {
     fireEvent.change(within(top()).getByRole("textbox", { name: "What is it called?" }), { target: { value: "Garden day" } });
@@ -368,6 +563,21 @@ describe("a new event", () => {
     await press(screen.getByRole("button", { name: "Put it on the map" }));
     expect(within(top()).queryByRole("button", { name: "Keep it as a draft" })).toBeNull();
   });
+  it("planned with another host: they are asked once it is up, and it says so", async () => {
+    w.CCCohosts.invite = vi.fn(async () => ({ ok: true }));
+    app.createPreset = { cohost: { id: C2, name: "Friends of Hope" } };
+    await editor({ kind: "event" });
+    await press(row(/^Start from scratch/));
+    await essentials();
+    await press(row("See your event"));
+    await press(screen.getByRole("button", { name: "Put it on the map" }));
+    expect(top().textContent).toContain("Friends of Hope is asked to host it with you.");
+    await press(row("Put it on the map now"));
+    expect(w.CCCohosts.invite).not.toHaveBeenCalled();
+    await act(async () => { app.createEvent.mock.calls[0][1](true, { id: "e9" }); });
+    expect(w.CCCohosts.invite).toHaveBeenCalledWith(undefined, "e9", C2);
+    expect(app.toast).toHaveBeenCalledWith("We asked Friends of Hope to host it with you.", "gold");
+  });
   it("a draft waits in the portal and goes on where it stopped", async () => {
     drafts = [{ id: "d1", draft_type: "event", title: "Garden day", updated_at: at(0).toISOString(), body: { title: "Garden day", date: "", time: "", bring: ["Gloves"], nonsense: 1 } }];
     await portal("page");
@@ -390,6 +600,19 @@ describe("a new place", () => {
     await press(row(/^People can visit it/));
     await press(row("See your place"));
     expect(within(top()).getByRole("alert").textContent).toBe("Still needed: a name, where it is, what kind it is.");
+  });
+  it("can be told about on their own page, in their own words, once it is up", async () => {
+    app.createPreset = { copy: place };
+    await editor({ kind: "place" });
+    await press(row("See your place"));
+    await press(screen.getByRole("button", { name: "Put it on the map" }));
+    await press(within(top()).getByRole("switch", { name: "Post about it on your page" }));
+    expect(row("Put it on the map now")).toHaveProperty("disabled", true);
+    fireEvent.change(within(top()).getByRole("textbox"), { target: { value: "Our doors are open." } });
+    await press(row("Put it on the map now"));
+    expect(app.createNewsPost).not.toHaveBeenCalled();
+    await act(async () => { app.createPlace.mock.calls[0][1](true, { id: "p9" }); });
+    expect(app.createNewsPost).toHaveBeenCalledWith({ title: "Hope Hall", body: "Our doors are open." });
   });
 });
 

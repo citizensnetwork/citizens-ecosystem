@@ -2,6 +2,7 @@
 //  Citizens Connect — Offer services (migration 222)
 //  ------------------------------------------------------------------
 //  window.CCServices.MyServices    Me: the "Offer services" switch and the list of what this person offers
+//  window.CCServices.useMine       that list, for the portal, where each service is a row with a menu; ServiceForm: one of them
 //  window.CCServices.Finder        one finder (a sheet): category, then niche, then the people who offer it, nearest first
 //  window.CCServices.PlanningCard  Explore: "Planning an event?", which opens the finder
 //  window.CCServices.HelpForEvent  event creation: "Need help with this event?", the finder around the event's pin
@@ -194,64 +195,26 @@ function SearchHint({ query, near }: { query: string; near: any }) {
   return h(OpenCard, { title: STR.hintLead(name), lead: STR.planLead, label: STR.hintOpen, near, start, cc: 'search-hint' });
 }
 
-// ── Me: what I offer ──────────────────────────────────────────────
+// ── what I offer ──────────────────────────────────────────────────
 
-function ServiceForm({ id, initial, areas, busy, onSave, onCancel }: { id?: any; initial?: any; areas: any; busy: boolean; onSave: Fn; onCancel: Fn }) {
-  const Lib = L();
-  const [f, setF, forget] = window.useKept('service:' + (id || 'new'), () => Object.assign(blank(), initial || {}));   // not lost when the card closes
-  const up = (k: string, v) => setF((s) => Object.assign({}, s, { [k]: v }, k === 'categoryId' ? { nicheId: '' } : null));
-  const category = Lib.category(f.categoryId);
-  const sel = 'w-full px-3.5 py-2.5 bg-card border border-border rounded-xl text-sm text-foreground';
-  const label = (text: string, child) => h('label', { className: 'block space-y-1.5' }, h('span', { className: 'text-xs font-bold text-foreground' }, text), child);
-  // Province, then its cities and towns, then each town's suburbs, as one grouped list
-  const areaGroups = areas.filter((a) => a.level === 'province').map((p) => {
-    const opts = [h('option', { key: p.id, value: p.id }, p.name)];
-    areas.filter((a) => a.parent_id === p.id).forEach((town) => {
-      opts.push(h('option', { key: town.id, value: town.id }, town.name));
-      areas.filter((sub) => sub.parent_id === town.id).forEach((sub) => {
-        opts.push(h('option', { key: sub.id, value: sub.id }, town.name + ' \u00b7 ' + sub.name));
-      });
-    });
-    return h('optgroup', { key: p.id, label: p.name }, opts);
-  });
-  return h('form', {
-    className: 'space-y-3', 'data-svc': 'form',
-    onSubmit: (e: React.FormEvent<HTMLFormElement>) => { e.preventDefault(); if (Lib.formReady(f) && !busy) onSave(f, forget); },
-  },
-    label(STR.category, h('select', { className: sel, value: f.categoryId, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => up('categoryId', e.target.value), 'aria-label': STR.category },
-      [h('option', { key: '', value: '' }, STR.pick)].concat(Lib.CATEGORIES.map((c) => h('option', { key: c.id, value: c.id }, c.name))))),
-    category ? label(STR.niche, h('select', { className: sel, value: f.nicheId, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => up('nicheId', e.target.value), 'aria-label': STR.niche },
-      [h('option', { key: '', value: '' }, STR.pick)].concat(category.niches.map((n) => h('option', { key: n.id, value: n.id }, n.name))))) : null,
-    category && category.review ? h('p', { className: 'text-xs text-muted-foreground' }, STR.reviewHint) : null,
-    label(STR.headline, h('input', {
-      className: sel, value: f.headline, maxLength: Lib.HEADLINE_MAX, placeholder: STR.headlineHint, 'aria-label': STR.headline,
-      onChange: (e: React.ChangeEvent<HTMLInputElement>) => up('headline', e.target.value),
-    })),
-    label(STR.details, h('textarea', {
-      className: sel, rows: 3, value: f.details, maxLength: Lib.DETAILS_MAX, 'aria-label': STR.details,
-      onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => up('details', e.target.value),
-    })),
-    areas.length ? label(STR.area, h('select', { className: sel, value: f.areaId, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => up('areaId', e.target.value), 'aria-label': STR.area },
-      [h('option', { key: '', value: '' }, STR.areaNone)].concat(areaGroups))) : null,
-    h('div', { className: 'flex gap-2' },
-      h(window.UI.Button, { type: 'submit', disabled: busy || !Lib.formReady(f), className: 'flex-1' }, busy ? STR.saving : STR.save),
-      h(window.UI.Button, { type: 'button', variant: 'outline', onClick: () => { forget(); onCancel(); } }, STR.cancel)));
-}
+export interface Service { id: string; nicheId: string; headline: string; details: string; areaId: string; areaName: string; status: string }
+interface ServiceWords { categoryId: string; nicheId: string; headline: string; details: string; areaId: string }
+interface Area { id: string; name: string; level: string; parent_id: string | null }
+type AppNow = ReturnType<typeof window.useApp>;
+type Load = 'loading' | 'guest' | 'preview' | 'ready' | 'error';
 
-function MyServices({ app }: { app: any }) {
+/**
+ * What this person offers, for Me and for the portal (each service there is a row with a menu). A service is a person's, not an
+ * organisation's. state: 'guest' (signed out), 'preview' (the table is not live yet: a form shows but does not save), 'ready' or 'error'.
+ */
+function useMine(app: AppNow) {
   const Lib = L();
   const sb = window.CC_SUPABASE;
   const uid = app && app.realUser ? app.realUser.id : '';
-  const [list, setList] = useState([]);
-  const [state, setState] = useState('loading');
-  const [open, setOpen] = window.useKept('services:open', false);       // the switch, before anything is saved
-  const [editing, setEditing] = window.useKept('services:editing', null);  // null | 'new' | a service
+  const [list, setList] = useState<Service[]>([]);
+  const [state, setState] = useState<Load>('loading');
   const [busy, setBusy] = useState(false);
-  const [areas, setAreas] = useState([]);
-
-  // 'guest' (signed out: the card shows, its switch asks to sign in), 'preview' (the table is not live yet: the form
-  // shows but does not save), 'ready', or 'error' (founder, 2026-12-22: Offer services is visible to everyone in Me)
-  const load = useCallback(async () => {
+  const reload = useCallback(async () => {
     if (!uid) { setState('guest'); return; }
     if (!sb) { setState('preview'); return; }
     try {
@@ -260,80 +223,107 @@ function MyServices({ app }: { app: any }) {
       setState(r.missing ? 'preview' : 'ready');
     } catch (e) { setState('error'); }
   }, [uid]);   // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { load(); }, [load]);
-  useEffect(() => {
-    if (!editing || areas.length || !sb) return undefined;
-    let live = true;
-    Lib.listAreas(sb).then((a) => { if (live) setAreas(a); });
-    return () => { live = false; };
-  }, [editing]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { reload(); }, [reload]);
+  /** Run one change, say how it went, and read the list again. True when it worked. */
+  const run = async (change: () => Promise<unknown>, done: string) => {
+    if (busy) return false;
+    setBusy(true);
+    let ok = true;
+    try { await change(); toast(app, done); } catch (e) { ok = false; toast(app, STR.failed, 'error'); }
+    if (ok) await reload();
+    setBusy(false);
+    return ok;
+  };
+  return {
+    list, state, busy, reload,
+    save: async (words: ServiceWords, was?: Service) => { if (state === 'preview') { toast(app, STR.previewSave); return false; } return run(() => Lib.save(sb, uid, words, was || null), STR.saved); },
+    remove: (s: Service) => run(() => Lib.remove(sb, s.id), STR.removed),
+    /** on: people find them again; off: they are kept, and nobody finds them. */
+    show: (some: Service[], on: boolean) => run(() => Lib.setStatus(sb, some.map((s) => s.id), on ? 'live' : 'paused'), on ? STR.on : STR.off),
+  };
+}
+type Mine = ReturnType<typeof useMine>;
+const statusWord = (s: Service) => (s.status === 'review' ? STR.review : s.status === 'paused' ? STR.paused : STR.live);
+/** What it is and where: 'PA hire, Pretoria'. */
+const lineOf = (s: Service) => [(L().niche(s.nicheId) || { name: '' }).name, s.areaName].filter(Boolean).join(', ');
+const wordsOf = (s: Service): ServiceWords => ({ categoryId: (L().categoryOfNiche(s.nicheId) || { id: '' }).id, nicheId: s.nicheId, headline: s.headline, details: s.details, areaId: s.areaId });
 
+/** was: the service that is changed; without it a new one. The portal's pieces (assets/map-v2.css, 4p), on Me and in the portal alike. */
+function ServiceForm({ was, mine, onDone }: { was?: Service; mine: Mine; onDone: () => void }) {
+  const Lib = L();
+  const [f, setF, forget] = window.useKept('service:' + (was ? was.id : 'new'), (): ServiceWords => (was ? wordsOf(was) : blank()));   // not lost when the card closes
+  const [areas, setAreas] = useState<Area[]>([]);
+  useEffect(() => {
+    let live = true;
+    Lib.listAreas(window.CC_SUPABASE).then((a: Area[]) => { if (live) setAreas(a); });
+    return () => { live = false; };
+  }, []);   // eslint-disable-line react-hooks/exhaustive-deps
+  const up = (patch: Partial<ServiceWords>) => setF((s: ServiceWords) => Object.assign({}, s, patch));
+  const category = Lib.category(f.categoryId);
+  const label = (text: string, child: React.ReactNode) => h('label', { 'data-mv2': 'portal-field' }, h('span', null, text), child);
+  const select = (text: string, value: string, none: string, onPick: (v: string) => void, options: React.ReactNode) => label(text,
+    h('select', { value, 'aria-label': text, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => onPick(e.target.value) }, h('option', { value: '' }, none), options));
+  // Province, then its cities and towns, then each town's suburbs, as one grouped list
+  const under = (id: string) => areas.filter((a) => a.parent_id === id);
+  const areaGroups = areas.filter((a) => a.level === 'province').map((p) => h('optgroup', { key: p.id, label: p.name }, h('option', { value: p.id }, p.name),
+    under(p.id).map((town) => [h('option', { key: town.id, value: town.id }, town.name)]
+      .concat(under(town.id).map((sub) => h('option', { key: sub.id, value: sub.id }, town.name + ' \u00b7 ' + sub.name))))));
+  const send = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (Lib.formReady(f) && await mine.save(f, was)) { forget(); onDone(); }
+  };
+  return h('form', { 'data-mv2': 'portal-stack', 'data-svc': 'form', onSubmit: send },
+    select(STR.category, f.categoryId, STR.pick, (categoryId) => up({ categoryId, nicheId: '' }), Lib.CATEGORIES.map((c) => h('option', { key: c.id, value: c.id }, c.name))),
+    category ? select(STR.niche, f.nicheId, STR.pick, (nicheId) => up({ nicheId }), category.niches.map((n) => h('option', { key: n.id, value: n.id }, n.name))) : null,
+    category && category.review ? h('small', null, STR.reviewHint) : null,
+    label(STR.headline, h('input', { type: 'text', value: f.headline, maxLength: Lib.HEADLINE_MAX, placeholder: STR.headlineHint, 'aria-label': STR.headline, onChange: (e: React.ChangeEvent<HTMLInputElement>) => up({ headline: e.target.value }) })),
+    label(STR.details, h('textarea', { rows: 3, value: f.details, maxLength: Lib.DETAILS_MAX, 'aria-label': STR.details, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => up({ details: e.target.value }) })),
+    areas.length ? select(STR.area, f.areaId, STR.areaNone, (areaId) => up({ areaId }), areaGroups) : null,
+    h('div', { 'data-mv2': 'cp-actions' },
+      h('button', { type: 'submit', 'data-mv2': 'cp-action', 'data-primary': '', disabled: mine.busy || !Lib.formReady(f) }, mine.busy ? STR.saving : STR.save),
+      h('button', { type: 'button', 'data-mv2': 'cp-action', onClick: () => { forget(); onDone(); } }, STR.cancel)));
+}
+
+function MyServices({ app }: { app: AppNow }) {
+  const mine = useMine(app);
+  const { list, state } = mine;
+  const [open, setOpen] = window.useKept('services:open', false);       // the switch, before anything is saved
+  const [editing, setEditing] = window.useKept('services:editing', '');  // '' | 'new' | a service's id
   const anyOn = list.some((s) => s.status !== 'paused');
   const on = open || anyOn;
   const usable = state === 'ready' || state === 'preview';
 
-  const flip = async () => {
+  const flip = () => {
     if (state === 'guest') { if (app && app.showSignIn) app.showSignIn(); else toast(app, STR.signIn); return; }
-    if (!list.length) { setOpen(!open); if (!open) setEditing('new'); else setEditing(null); return; }
-    setBusy(true);
-    try {
-      await Lib.setStatus(sb, list.map((s) => s.id), anyOn ? 'paused' : 'live');
-      toast(app, anyOn ? STR.off : STR.on);
-      await load();
-    } catch (e) { toast(app, STR.failed, 'error'); }
-    setBusy(false);
+    if (!list.length) { setOpen(!open); setEditing(open ? '' : 'new'); return; }
+    mine.show(list, !anyOn);
   };
-  const saveOne = async (form, saved) => {
-    if (state === 'preview') { toast(app, STR.previewSave); return; }
-    setBusy(true);
-    try {
-      await Lib.save(sb, uid, form, editing && editing !== 'new' ? editing : null);
-      toast(app, STR.saved);
-      saved();
-      setEditing(null);
-      await load();
-    } catch (e) { toast(app, STR.failed, 'error'); }
-    setBusy(false);
-  };
-  const removeOne = async (s) => {
-    if (typeof window.confirm === 'function' && !window.confirm(STR.removeAsk)) return;
-    setBusy(true);
-    try { await Lib.remove(sb, s.id); toast(app, STR.removed); await load(); } catch (e) { toast(app, STR.failed, 'error'); }
-    setBusy(false);
-  };
-  const statusWord = (s) => (s.status === 'review' ? STR.review : s.status === 'paused' ? STR.paused : STR.live);
+  const removeOne = (s: Service) => { if (typeof window.confirm !== 'function' || window.confirm(STR.removeAsk)) mine.remove(s); };
 
   return h('section', { className: 'me-services cn-glass p-4 rounded-2xl space-y-3', 'data-me': 'services' },
     h('div', { className: 'flex items-start gap-3' },
       h('div', { className: 'flex-1' },
         h('h2', { className: 'text-base font-bold text-foreground' }, STR.offer),
         h('p', { className: 'text-xs text-muted-foreground mt-0.5 leading-relaxed' }, STR.offerHint)),
-      state === 'ready' || state === 'preview' || state === 'guest' ? h('button', {
-        type: 'button', role: 'switch', 'aria-checked': on ? 'true' : 'false', 'aria-label': STR.offer, disabled: busy, onClick: flip,
+      usable || state === 'guest' ? h('button', {
+        type: 'button', role: 'switch', 'aria-checked': on ? 'true' : 'false', 'aria-label': STR.offer, disabled: mine.busy, onClick: flip,
         'data-mv2': 'portal-toggle', 'data-bare': '',
       }, h('i', { 'aria-hidden': 'true' })) : null),
     state === 'guest' ? h('p', { className: 'text-xs text-muted-foreground' }, STR.signIn) : null,
     state === 'preview' ? h('p', { className: 'text-xs text-muted-foreground', 'data-svc': 'preview' }, STR.preview) : null,
     state === 'error' ? h('p', { className: 'text-xs text-muted-foreground' }, STR.loadError) : null,
     usable && on ? h('p', { className: 'text-xs text-muted-foreground' }, STR.stayCitizen) : null,
-    state === 'ready' && list.length ? h('ul', { className: 'space-y-2', role: 'list' }, list.map((s) => {
-      const n = Lib.niche(s.nicheId);
-      if (editing && editing !== 'new' && editing.id === s.id) {
-        return h('li', { key: s.id }, h(ServiceForm, {
-          id: s.id, initial: { categoryId: (Lib.categoryOfNiche(s.nicheId) || {}).id || '', nicheId: s.nicheId, headline: s.headline, details: s.details, areaId: s.areaId },
-          areas, busy, onSave: saveOne, onCancel: () => setEditing(null),
-        }));
-      }
-      return h('li', { key: s.id, className: 'p-3 rounded-xl bg-card border border-border', 'data-svc': 'mine' },
+    state === 'ready' && list.length ? h('ul', { className: 'space-y-2', role: 'list' }, list.map((s) => (editing === s.id
+      ? h('li', { key: s.id }, h(ServiceForm, { was: s, mine, onDone: () => setEditing('') }))
+      : h('li', { key: s.id, className: 'p-3 rounded-xl bg-card border border-border', 'data-svc': 'mine' },
         h('div', { className: 'flex items-start gap-2' },
           h('div', { className: 'flex-1 min-w-0' },
             h('p', { className: 'text-sm font-semibold text-foreground' }, s.headline),
-            h('p', { className: 'text-xs text-muted-foreground mt-0.5' }, [n ? n.name : '', s.areaName, statusWord(s)].filter(Boolean).join(' \u00b7 '))),
-          h('button', { type: 'button', className: 'min-h-[44px] px-2 text-xs font-semibold text-gold-dark', onClick: () => setEditing(s) }, STR.edit),
-          h('button', { type: 'button', className: 'min-h-[44px] px-2 text-xs font-semibold text-gold-dark', onClick: () => removeOne(s) }, STR.remove)));
-    })) : null,
-    usable && on && editing === 'new' ? h(ServiceForm, { areas, busy, onSave: saveOne, onCancel: () => { setEditing(null); if (!list.length) setOpen(false); } }) : null,
-    usable && on && !editing ? (list.length >= Lib.MAX_SERVICES
+            h('p', { className: 'text-xs text-muted-foreground mt-0.5' }, [lineOf(s), statusWord(s)].filter(Boolean).join(' \u00b7 '))),
+          h('button', { type: 'button', className: 'min-h-[44px] px-2 text-xs font-semibold text-gold-dark', onClick: () => setEditing(s.id) }, STR.edit),
+          h('button', { type: 'button', className: 'min-h-[44px] px-2 text-xs font-semibold text-gold-dark', onClick: () => removeOne(s) }, STR.remove)))))) : null,
+    usable && on && editing === 'new' ? h(ServiceForm, { mine, onDone: () => { setEditing(''); if (!list.length) setOpen(false); } }) : null,
+    usable && on && !editing ? (list.length >= L().MAX_SERVICES
       ? h('p', { className: 'text-xs text-muted-foreground' }, STR.max)
       : h(window.UI.Button, { type: 'button', variant: 'outline', onClick: () => setEditing('new') }, '+ ' + STR.add)) : null);
 }
@@ -369,5 +359,5 @@ function AdminReview() {
     })) : h('p', { className: 'text-xs text-muted-foreground' }, STR.nothingToCheck));
 }
 
-export const CCServices = { STR, Finder, PlanningCard, HelpForEvent, SearchHint, MyServices, AdminReview };
+export const CCServices = { STR, Finder, PlanningCard, HelpForEvent, SearchHint, MyServices, useMine, ServiceForm, lineOf, statusWord, AdminReview };
 window.CCServices = CCServices;

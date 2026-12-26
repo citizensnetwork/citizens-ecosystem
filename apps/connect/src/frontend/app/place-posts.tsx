@@ -5,8 +5,7 @@
 //  (founder, 2026-12-22); only then does anybody else see it.
 //
 //    window.CCPlacePosts.Section      the Place page: approved posts, one's own waiting ones, and the form
-//    window.CCPlacePosts.useWaiting   the Dashboard: what waits for this Contributor, and what already shows
-//    window.CCPlacePosts.Approvals    the Dashboard's Suggestions tab: Approve, Decline, Take down
+//    window.CCPlacePosts.useWaiting   the portal: what waits for this Contributor, and what already shows (portal-items.tsx answers them)
 //
 //  The database is the wall (Row Level Security): a waiting post is readable only by its author, the Place's owner and team
 //  and an admin, the status is set by the database, and only decide_place_post() changes it. This file only asks and paints.
@@ -59,16 +58,9 @@ const STR = {
   remove: 'Delete',
   removeAsk: 'Delete this post?',
   removed: 'The post is deleted.',
-  queueTitle: 'Visitor posts',
-  queueLead: 'People shared these about your places. A post shows on the place’s page only once you approve it.',
-  approve: 'Approve',
-  decline: 'Decline',
-  takeDown: 'Take down',
   approved: 'Approved. It shows on the place’s page now.',
   declinedToast: 'Declined. It does not show.',
   takenDown: 'Taken down.',
-  about: (name) => 'About ' + name,
-  showing: 'Showing now',
 };
 
 // ── pure helpers ──────────────────────────────────────────────────
@@ -342,27 +334,8 @@ function useWaiting(ownerId) {
   return { waiting, showing, busy, act };
 }
 
-function Approvals({ posts, canEdit }: { posts: any; canEdit: any }) {
-  const { Button } = window.UI;
-  if (!posts || (!posts.waiting.length && !posts.showing.length)) return null;
-  const row = (post, buttons) => h('li', { key: post.id, className: 'bg-card rounded-2xl border border-border p-4 space-y-2', 'data-pp': 'row', 'data-status': post.status },
-    h('p', { className: 'text-xs text-muted-foreground' }, STR.about(post.placeName)),
-    h(PostBody, { post }),
-    canEdit ? h('div', { className: 'flex gap-2 pt-1' }, buttons) : null);
-  const btn = (label: string, variant: string, icon: string, post, action: string) => h(Button, { key: action, variant, size: 'sm', icon, className: 'min-h-[44px]', disabled: posts.busy, onClick: () => posts.act(post, action) }, label);
-  return h('section', { className: 'space-y-3 mb-6', 'data-pp': 'approvals', 'aria-label': STR.queueTitle },
-    h('div', null,
-      h('h3', { className: 'text-foreground text-base font-semibold' }, STR.queueTitle),
-      h('p', { className: 'text-xs text-muted-foreground leading-relaxed' }, STR.queueLead)),
-    posts.waiting.length ? h('ul', { className: 'space-y-3', role: 'list' }, posts.waiting.map((p) => row(p, [
-      btn(STR.approve, 'primary', 'Check', p, 'approve'), btn(STR.decline, 'outline', 'X', p, 'decline')]))) : null,
-    posts.showing.length ? h('details', { 'data-pp': 'showing' },
-      h('summary', { className: 'min-h-[44px] flex items-center text-xs font-bold text-muted-foreground cursor-pointer' }, STR.showing + ' (' + posts.showing.length + ')'),
-      h('ul', { className: 'space-y-3', role: 'list' }, posts.showing.map((p) => row(p, [btn(STR.takeDown, 'outline', 'X', p, 'decline')])))) : null);
-}
-
 export const CCPlacePosts = {
-  STR, Section, useWaiting, Approvals,
+  STR, Section, useWaiting,
   cleanBody, cleanAlt, photoProblem, ready, reasonFor, fromRow, looksAfter, missingTable, BODY_MAX,
 };
 window.CCPlacePosts = CCPlacePosts;

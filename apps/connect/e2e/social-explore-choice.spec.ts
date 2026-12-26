@@ -58,10 +58,10 @@ test.describe("The pull-up and the owner's choice of social items", () => {
   });
 });
 
-test.describe("The owner's card", () => {
+test.describe("The owner's choice, in the portal", () => {
   test.use({ bypassCSP: true });
 
-  test("each item has a tick for the map; unticking sends only that choice, and the card shows the new count", async ({ page }) => {
+  test("each item has a switch for the map; turning one off sends only that choice, and the count follows", async ({ page }) => {
     const OWNER = { id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", email: "owner@social.example", fullName: "Social Owner" };
     let items = [item(1, true), item(2, true), item(3, false)];
     const patches: Record<string, unknown>[] = [];
@@ -88,14 +88,16 @@ test.describe("The owner's card", () => {
       return r.fulfill({ json: card() });
     });
     await page.goto("/dashboard/accounts");
+    await page.getByRole("dialog").locator("[data-account-row='youtube']").click({ timeout: 20_000 });
+    const choose = page.getByRole("button", { name: /^Choose what shows on the map/ });
+    await expect(choose).toContainText("2 of 3");
+    await choose.click();
     const box = page.locator("[data-explore-choice='youtube']");
-    await expect(box).toBeVisible({ timeout: 20_000 });
-    await expect(box.locator("summary")).toHaveText("Choose what shows on the map (2 of 3)");
-    await box.locator("summary").click();
+    await expect(box.getByRole("status")).toHaveText("2 of 3 show on the map.");
     await page.screenshot({ path: "test-results/c-owner-card.png" });
-    await box.getByRole("checkbox", { name: "Sunday sermon 1" }).click();
-    await expect(box.locator("summary")).toHaveText("Choose what shows on the map (1 of 3)");
+    await box.getByRole("switch", { name: "Sunday sermon 1" }).click();
+    await expect(box.getByRole("status")).toHaveText("1 of 3 show on the map.");
     expect(patches).toEqual([{ platform: "youtube", item: "vid1", show_in_explore: false }]);
-    await expect(box.getByRole("checkbox", { name: "Sunday sermon 3" })).not.toBeChecked();
+    await expect(box.getByRole("switch", { name: "Sunday sermon 3" })).toHaveAttribute("aria-checked", "false");
   });
 });

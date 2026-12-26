@@ -1,10 +1,10 @@
 // ════════════════════════════════════════════════════════════════════
-//  Citizens Connect — Connected accounts (Dashboard › Social): YouTube (Phase 1), Facebook + Instagram (Phase 2), TikTok (Phase 3).
+//  Citizens Connect — Connected accounts (portal › Social): YouTube (Phase 1), Facebook + Instagram (Phase 2), TikTok (Phase 3).
 //  ------------------------------------------------------------------
 //  The owner pastes their channel's link, their @handle, or a link to any of their videos. Connect's server finds
 //  the channel with ONE server key (the organiser never sees or makes a key) and reads its public videos once a day,
 //  so the public listing can show "Latest videos" and a "Live" chip. With Automatic updates on, the owner can also
-//  have upcoming livestreams suggested as events (they wait in the Suggestions tab, like every other suggestion).
+//  have upcoming livestreams suggested as events (they wait under Today, like every other suggestion).
 //
 //  Facebook + Instagram: "Connect with Facebook" logs the owner in at Facebook (no password ever reaches us); they then
 //  pick the Page, and its linked Instagram account comes with it. Both are marked verified, because logging in proves
@@ -15,29 +15,50 @@
 //  pick, so TikTok's return trip connects the account directly and says ?social=tiktok|tiktok-scopes|tiktok-cancelled|
 //  tiktok-error. TikTok's pictures expire within hours, so its videos show as titles and links only.
 //
+//  ONE ROW, ONE MENU (founder, 2026-12-26): every platform is a line of the Social section, and the line opens its own menu, in the
+//  order every menu of the portal has. Which of an account's items show on the map (migration 213) and a new channel are pull-ups of
+//  their own over it.
+//
 //  Who sees what (decided by the founder): the OWNER manages; an editor or viewer only sees the status. The server
 //  enforces it (GET /api/contributor/<slug>/social-accounts says can_manage); this file only hides what would be refused.
 //  Nothing here is HTML from YouTube, Meta or TikTok: titles render as text and links go through window.UI.safeUrl.
 //
-//  Each account also lists its latest items with a tick for "shows on the map" (migration 213): the owner decides what the
-//  Explore pull-up shows; the page and the Socials tab keep all of them.
-//
-//  Public surface: window.ConnectedAccountsCard({ slug, auto, onChanged }).
+//  Pieces: portal-kit.tsx (looked up as it draws: that file comes with the portal). Public surface: window.ConnectedAccounts.
 // ════════════════════════════════════════════════════════════════════
 const h = React.createElement;
 const { useState, useEffect, useCallback, useRef } = React;
-const { cx, Button, Input, Toggle, safeUrl } = window.UI;
+const { safeUrl } = window.UI;
 const Icon = window.Icon;
+const K = () => window.PortalKit;
 
-const META_SOON = [
-  { key: 'instagram', label: 'Instagram', icon: 'BrandInstagram' },
-  { key: 'facebook', label: 'Facebook', icon: 'BrandFacebook' },
+type Platform = 'youtube' | 'facebook' | 'instagram' | 'tiktok';
+interface Item { id: string; title: string; in_explore?: boolean }
+interface Account {
+  title?: string | null; handle?: string | null; url?: string; verified?: boolean; status?: string; last_status?: string | null; last_synced_at?: string | null;
+  livestreams?: boolean; items?: Item[];
+}
+interface MetaPage { id: string; name: string; instagram: string | null }
+interface Card {
+  can_manage?: boolean; configured?: boolean; meta_configured?: boolean; tiktok_configured?: boolean; automation_on?: boolean;
+  youtube?: Account | null; facebook?: Account | null; instagram?: Account | null; tiktok?: Account | null; meta_pending?: { pages?: MetaPage[] };
+}
+/** What this file needs of the portal's automatic updates (automation.tsx). */
+interface Auto { settings?: { level?: string } | null; reload?: () => void }
+type Send = { method: string; body?: string };
+
+const PLATFORMS: { id: Platform; label: string; icon: string }[] = [
+  { id: 'youtube', label: 'YouTube', icon: 'BrandYouTube' },
+  { id: 'instagram', label: 'Instagram', icon: 'BrandInstagram' },
+  { id: 'facebook', label: 'Facebook Page', icon: 'BrandFacebook' },
+  { id: 'tiktok', label: 'TikTok', icon: 'BrandTikTok' },
 ];
-const SOON = [{ key: 'tiktok', label: 'TikTok', icon: 'BrandTikTok' }];
+const platformOf = (id: string) => PLATFORMS.find((p) => p.id === id) || PLATFORMS[0];
+const isMeta = (id: string) => id === 'facebook' || id === 'instagram';
+const LOGIN = { meta: { name: 'Facebook', site: 'https://www.facebook.com/' }, tiktok: { name: 'TikTok', site: 'https://www.tiktok.com/' } };
 
 // What Facebook's return trip says (lib/social/metaFlow.ts). Read once and taken out of the address bar, so a
 // refresh or a shared link never repeats it.
-const RETURN_MESSAGES = {
+const RETURN_MESSAGES: Record<string, [string, string | null]> = {
   pick: ['Facebook is connected. Now choose the Page for your listing.', 'green'],
   none: ['Facebook did not share any Pages with Citizens. Connect again and tick your Page when Facebook asks.', 'red'],
   cancelled: ['Facebook was not connected.', null],
@@ -47,7 +68,7 @@ const RETURN_MESSAGES = {
   'tiktok-cancelled': ['TikTok was not connected.', null],
   'tiktok-error': ['Connecting TikTok did not work. Please try again.', 'red'],
 };
-let returned = null;
+let returned: string | null = null;
 try {
   const q = new URLSearchParams(window.location.search);
   const social = q.get('social');
@@ -61,7 +82,7 @@ try {
 
 const isNative = () => !!(window.CapCore && window.CapCore.isNativePlatform && window.CapCore.isNativePlatform());
 
-async function call(slug, opts?: any, platform?: any) {
+async function call(slug: string, opts?: Send, platform?: string): Promise<{ ok: boolean; body: Card & { error?: string; url?: string } }> {
   const qs = opts && opts.method === 'DELETE' ? '?platform=' + encodeURIComponent(platform || 'youtube') : '';
   try {
     const res = await window.authedFetch('/api/contributor/' + encodeURIComponent(slug) + '/social-accounts' + qs, opts);
@@ -72,12 +93,13 @@ async function call(slug, opts?: any, platform?: any) {
   }
 }
 
-function ConnectedAccountsCard({ slug, auto, onChanged }: { slug: any; auto: any; onChanged: Fn }) {
+/**
+ * A listing's connected accounts, read once for the rows and every menu over them. slug: '' reads nothing yet. onChanged: called after
+ * a change, so a cached copy of the public page can be dropped.
+ */
+function useAccounts({ slug, auto, onChanged }: { slug: string; auto?: Auto; onChanged?: () => void }) {
   const { toast } = window.useApp();
-  const [state, setState] = useState({ status: 'loading', data: null });
-  const [input, setInput] = useState('');
-  const [changing, setChanging] = useState(false);
-  const [confirmOff, setConfirmOff] = useState(false);
+  const [state, setState] = useState<{ status: 'loading' | 'ready' | 'error'; data: Card | null }>({ status: 'loading', data: null });
   const [busy, setBusy] = useState(false);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
@@ -88,26 +110,20 @@ function ConnectedAccountsCard({ slug, auto, onChanged }: { slug: any; auto: any
     if (!alive.current) return;
     setState(r.ok ? { status: 'ready', data: r.body } : { status: 'error', data: null });
   }, [slug]);
-  // Pausing Automatic updates switches the livestream source off on the server: read the card again when the level changes.
+  // Pausing Automatic updates switches the livestream source off on the server: read the accounts again when the level changes.
   const level = auto && auto.settings ? auto.settings.level : null;
   useEffect(() => { load(); }, [load, level]);
 
-  // Me > Settings > Connected accounts opens this tab and leaves a one-time note: bring the card into view once it has drawn.
-  const box = useRef(null);
+  // A sign-in at Facebook or TikTok just came back: how it went is said once, when the accounts are there to be seen.
   const ready = state.status !== 'loading';
   useEffect(() => {
-    if (!ready || !box.current) return;
-    let want = null;
-    try { want = sessionStorage.getItem('cc-focus'); if (want === 'connected-accounts') sessionStorage.removeItem('cc-focus'); } catch (e) { return; }
-    if (want === 'connected-accounts' || returned) box.current.scrollIntoView({ block: 'start', behavior: 'smooth' });
-    if (returned) {
-      const [message, tone] = RETURN_MESSAGES[returned];
-      returned = null;
-      toast(message, tone || undefined);
-    }
-  }, [ready]);
+    if (!ready || !returned) return;
+    const [message, tone] = RETURN_MESSAGES[returned];
+    returned = null;
+    toast(message, tone || undefined);
+  }, [ready]);   // eslint-disable-line react-hooks/exhaustive-deps
 
-  const act = async (opts, okMessage: string, platform?: string) => {
+  const act = async (opts: Send, okMessage: string | null, platform?: string) => {
     if (busy) return false;
     setBusy(true);
     const r = await call(slug, opts, platform);
@@ -122,294 +138,183 @@ function ConnectedAccountsCard({ slug, auto, onChanged }: { slug: any; auto: any
     return true;
   };
 
-  const connect = async (ref: string) => {
-    const value = String(ref || '').trim();
-    if (!value) return;
-    if (await act({ method: 'POST', body: JSON.stringify({ platform: 'youtube', input: value }) }, 'Your YouTube channel is connected.')) {
-      setInput('');
-      setChanging(false);
-    }
+  /** Connect the YouTube channel a pasted link names; the channel's own link again looks for new videos. */
+  const connect = async (ref: string, okMessage?: string) => {
+    const value = ref.trim();
+    return value ? act({ method: 'POST', body: JSON.stringify({ platform: 'youtube', input: value }) }, okMessage || 'Your YouTube channel is connected.') : false;
   };
 
-  // "Connect with Facebook": the server answers with Facebook's address (and binds it to this browser); we go there.
-  const startMeta = async () => {
+  // "Connect with Facebook" and "Connect with TikTok": the server answers with that site's own address (and binds it to this
+  // browser); we go there, and nowhere else.
+  const signInAt = async (platform: 'meta' | 'tiktok') => {
     if (busy) return;
+    const { name, site } = LOGIN[platform];
     setBusy(true);
-    const r = await call(slug, { method: 'POST', body: JSON.stringify({ platform: 'meta', action: 'start' }) });
-    const url = r.ok && r.body && typeof r.body.url === 'string' && r.body.url.indexOf('https://www.facebook.com/') === 0 ? r.body.url : null;
+    const r = await call(slug, { method: 'POST', body: JSON.stringify({ platform, action: 'start' }) });
+    const url = r.ok && r.body && typeof r.body.url === 'string' && r.body.url.indexOf(site) === 0 ? r.body.url : null;
     if (!url) {
       if (alive.current) setBusy(false);
-      toast((r.body && r.body.error) || 'Connecting Facebook did not work. Please try again.', 'red');
+      toast((r.body && r.body.error) || 'Connecting ' + name + ' did not work. Please try again.', 'red');
       return;
     }
     window.location.assign(url);
   };
 
-  // "Connect with TikTok": the same round trip, to TikTok's own login page.
-  const startTikTok = async () => {
-    if (busy) return;
-    setBusy(true);
-    const r = await call(slug, { method: 'POST', body: JSON.stringify({ platform: 'tiktok', action: 'start' }) });
-    const url = r.ok && r.body && typeof r.body.url === 'string' && r.body.url.indexOf('https://www.tiktok.com/') === 0 ? r.body.url : null;
-    if (!url) {
-      if (alive.current) setBusy(false);
-      toast((r.body && r.body.error) || 'Connecting TikTok did not work. Please try again.', 'red');
-      return;
-    }
-    window.location.assign(url);
-  };
+  const again = () => { setState({ status: 'loading', data: null }); load(); };
+  return { status: state.status, data: state.data, manage: !!(state.data && state.data.can_manage), busy, act, connect, signInAt, again };
+}
+type Accounts = ReturnType<typeof useAccounts>;
 
-  const shell = (children) => h('div', { ref: box, className: 'bg-card rounded-2xl border border-border p-4 space-y-4 fade-in scroll-mt-4', 'data-card': 'connected-accounts' },
-    h('div', { className: 'flex items-start gap-2.5' },
-      h('div', { className: 'w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-accent text-gold-dark' }, h(Icon, { name: 'Link', size: 17 })),
-      h('div', null,
-        h('p', { className: 'text-sm font-bold text-foreground leading-tight' }, 'Connected accounts'),
-        h('p', { className: 'text-xs text-muted-foreground mt-0.5 leading-relaxed' },
-          'Connect your accounts once and your listing shows your latest videos and posts, and when you are live. No passwords and no keys: we only read what you have already made public.'))),
-    children);
+const accountOf = (acc: Accounts, id: Platform): Account | null => (acc.data && acc.data[id]) || null;
+/** Can this platform be connected on this server at all? */
+const isOpen = (acc: Accounts, id: Platform) => { const d = acc.data; return !!d && !!(id === 'youtube' ? d.configured : id === 'tiktok' ? d.tiktok_configured : d.meta_configured); };
+const nameOf = (id: Platform, a: Account) => (id === 'tiktok' ? a.handle || a.title : a.title || a.handle) || platformOf(id).label;
+const checked = (a: Account) => window.CC_AUTOMATION_HELPERS.timeAgo(a.last_synced_at);
+const pagesToPick = (acc: Accounts) => { const p = acc.manage && acc.data ? acc.data.meta_pending : undefined; return p && Array.isArray(p.pages) ? p.pages : null; };
+/** The items with a choice to make (migration 213): none for anyone who cannot change it, and none before it is applied. */
+const choices = (acc: Accounts, a: Account | null) => { const list = (a && a.items) || []; return acc.manage && list.some((i) => typeof i.in_explore === 'boolean') ? list : []; };
+const shownOf = (list: Item[]) => list.filter((i) => i.in_explore !== false).length;
 
-  if (state.status === 'loading') return shell(h('p', { className: 'text-xs text-muted-foreground' }, 'Loading your connected accounts…'));
-  if (state.status === 'error') {
-    return shell(h('div', { className: 'flex items-center gap-3' },
-      h('p', { className: 'text-xs text-muted-foreground flex-1' }, 'Your connected accounts could not be loaded.'),
-      h(Button, { variant: 'outline', size: 'sm', icon: 'RefreshCw', onClick: () => { setState({ status: 'loading', data: null }); load(); } }, 'Try again')));
+/** One line for each platform. One nobody can connect yet says so and opens nothing. */
+function Rows({ acc, onOpen }: { acc: Accounts; onOpen: (id: Platform) => void }) {
+  if (acc.status === 'loading') return h('p', { 'data-mv2': 'portal-empty' }, 'Loading your connected accounts…');
+  if (acc.status === 'error') {
+    return h('div', { role: 'alert', 'data-mv2': 'portal-ask' }, h('b', null, 'Your connected accounts could not be loaded.'),
+      h(window.PageHero.Button, { icon: 'RefreshCw', label: 'Try again', onClick: acc.again }));
   }
-
-  const d = state.data;
-  const yt = d.youtube;
-  const manage = !!d.can_manage;
-  const channelHref = yt ? safeUrl(yt.url) : null;
-  const pasteBox = (onCancel: Fn) => h('div', { className: 'space-y-2' },
-    h('div', { className: 'flex flex-col sm:flex-row gap-2' },
-      h(Input, {
-        value: input, onChange: (e) => setInput(e.target.value), 'aria-label': 'Your YouTube channel',
-        placeholder: 'https://www.youtube.com/@yourchannel', className: 'flex-1',
-        onKeyDown: (e) => { if (e.key === 'Enter') connect(input); },
-      }),
-      h(Button, { variant: 'gold', size: 'sm', icon: 'Check', disabled: busy || !input.trim(), onClick: () => connect(input) }, busy ? 'Connecting…' : 'Connect'),
-      onCancel && h(Button, { variant: 'outline', size: 'sm', disabled: busy, onClick: onCancel }, 'Cancel')),
-    h('p', { className: 'text-xs text-muted-foreground leading-relaxed' },
-      'Paste your channel link, your @handle, or a link to any of your videos. We find the channel for you.'));
-
-  const youtubeRow = h('div', { className: 'p-3 rounded-xl border border-border bg-card space-y-3', 'data-account': 'youtube' },
-    h('div', { className: 'flex items-center gap-3' },
-      h('span', { className: 'w-9 h-9 rounded-lg bg-accent flex items-center justify-center shrink-0' }, h(Icon, { name: 'BrandYouTube', size: 16, className: 'text-gold-dark' })),
-      h('div', { className: 'flex-1 min-w-0' },
-        h('p', { className: 'text-sm font-semibold text-foreground' }, 'YouTube'),
-        yt
-          ? h('p', { className: 'text-xs text-muted-foreground truncate' },
-              channelHref
-                ? h('a', { href: channelHref, target: '_blank', rel: 'noopener noreferrer', className: 'underline decoration-dotted' }, yt.title || yt.handle || 'Your channel')
-                : (yt.title || yt.handle || 'Your channel'),
-              yt.handle && yt.title ? ' · ' + yt.handle : '')
-          : h('p', { className: 'text-xs text-muted-foreground' }, d.configured ? 'Not connected' : 'Coming soon')),
-      yt && h('span', { className: cx('shrink-0 px-2 py-0.5 rounded-full text-xs font-bold', yt.status === 'needs_attention' ? 'bg-destructive/10 text-destructive' : 'bg-ok/10 text-ok') },
-        yt.status === 'needs_attention' ? 'Needs attention' : 'Connected')),
-    yt && h('p', { className: 'text-xs text-muted-foreground' },
-      window.CC_AUTOMATION_HELPERS.timeAgo(yt.last_synced_at) + (yt.last_status ? ' · ' + yt.last_status : '')),
-    yt && yt.status === 'needs_attention' && h('p', { className: 'text-xs text-destructive leading-relaxed' },
-      'We could not find this channel any more. If it moved or was renamed, paste its new link with "Change channel".'),
-
-    // Owner: connect, change, refresh, disconnect
-    manage && !yt && d.configured && pasteBox(null),
-    manage && yt && changing && pasteBox(() => { setChanging(false); setInput(''); }),
-    manage && yt && !changing && !confirmOff && h('div', { className: 'flex flex-wrap gap-2' },
-      h(Button, { variant: 'outline', size: 'sm', icon: 'RefreshCw', disabled: busy || !d.configured, onClick: () => connect(yt.url) }, 'Refresh now'),
-      h(Button, { variant: 'outline', size: 'sm', icon: 'Pencil', disabled: busy, onClick: () => setChanging(true) }, 'Change channel'),
-      h(Button, { variant: 'ghost', size: 'sm', icon: 'Unlink', disabled: busy, onClick: () => setConfirmOff(true) }, 'Disconnect')),
-    manage && yt && confirmOff && h('div', { className: 'p-3 rounded-xl border border-border bg-card space-y-2' },
-      h('p', { className: 'text-xs text-foreground leading-relaxed' }, 'Disconnecting removes your videos from your listing and stops suggesting your livestreams. Events you already published stay. Disconnect?'),
-      h('div', { className: 'flex gap-2' },
-        h(Button, { variant: 'danger', size: 'sm', disabled: busy, onClick: async () => { if (await act({ method: 'DELETE' }, 'YouTube is disconnected.', 'youtube')) setConfirmOff(false); } }, 'Disconnect'),
-        h(Button, { variant: 'outline', size: 'sm', onClick: () => setConfirmOff(false) }, 'Keep it'))),
-
-    yt && h(ExploreChoice, { platform: 'youtube', account: yt, manage, busy, act }),
-
-    // Owner: livestreams as suggested events (needs Automatic updates on; the server checks it again)
-    manage && yt && h(Toggle, {
-      checked: !!yt.livestreams,
-      disabled: busy || (!d.automation_on && !yt.livestreams),
-      onChange: (v) => act({ method: 'PATCH', body: JSON.stringify({ platform: 'youtube', livestreams: v }) },
-        v ? 'Your upcoming livestreams will be suggested as events.' : 'Livestreams will no longer be suggested.'),
-      label: 'Suggest my upcoming livestreams as events',
-      desc: d.automation_on
-        ? 'Each scheduled livestream waits in your Suggestions tab for your yes (or is published for you, if you chose that below).'
-        : 'Turn on Automatic updates further down this page first.',
-    }),
-    !manage && yt && h('p', { className: 'text-xs text-muted-foreground' },
-      yt.livestreams ? 'Upcoming livestreams are suggested as events.' : 'Livestreams are not suggested as events.'));
-
-  const soon = (d.meta_configured ? [] : META_SOON).concat(d.tiktok_configured ? [] : SOON);
-  return shell([
-    h('div', { key: 'yt' }, youtubeRow),
-    d.meta_configured && h(MetaBlock, { key: 'meta', d, manage, busy, act, startMeta }),
-    d.tiktok_configured && h(TikTokBlock, { key: 'tiktok', d, manage, busy, act, startTikTok }),
-    soon.length > 0 && h('div', { key: 'soon', className: 'flex flex-wrap gap-2', 'aria-label': 'Coming soon' },
-      soon.map((p) => h('span', { key: p.key, className: 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-border bg-card text-xs text-muted-foreground' },
-        h(Icon, { name: p.icon, size: 12 }), p.label + ' · coming soon'))),
-    !manage && h('p', { key: 'who', className: 'text-xs text-muted-foreground' }, 'Only the listing\'s owner can connect or change accounts.'),
-    h(LegalLinks, { key: 'legal' }),
-  ]);
+  const line = (p: { id: Platform; label: string; icon: string }) => {
+    const a = accountOf(acc, p.id);
+    const picking = isMeta(p.id) && !!pagesToPick(acc);
+    const off = !a && !isOpen(acc, p.id);
+    return h(K().Row, {
+      key: p.id, icon: p.icon, title: p.label, menu: !off, disabled: off, hook: { 'data-account-row': p.id }, onClick: () => onOpen(p.id),
+      sub: a ? nameOf(p.id, a) + ', ' + checked(a).toLocaleLowerCase('en') : off ? 'Coming soon' : picking ? 'Choose your Page' : 'Not connected',
+      tag: a && a.status === 'needs_attention' ? 'Needs attention' : '',
+    });
+  };
+  return h(React.Fragment, null, h('div', { 'data-mv2': 'portal-list' }, PLATFORMS.map(line)),
+    acc.manage ? null : h('small', null, 'Only the listing\'s owner can connect or change accounts.'));
 }
 
-const chip = (needsAttention: boolean) => h('span', { className: cx('shrink-0 px-2 py-0.5 rounded-full text-xs font-bold', needsAttention ? 'bg-destructive/10 text-destructive' : 'bg-ok/10 text-ok') },
-  needsAttention ? 'Needs attention' : 'Connected');
+/** The paste box: for a first channel, and for another one in its place. */
+function Channel({ acc, onDone }: { acc: Accounts; onDone?: () => void }) {
+  const [input, setInput] = useState('');
+  const send = async (e: React.FormEvent<HTMLFormElement>) => { e.preventDefault(); if (await acc.connect(input)) { setInput(''); if (onDone) onDone(); } };
+  return h('form', { 'data-mv2': 'portal-stack', onSubmit: send },
+    h(K().Field, {
+      label: 'Your YouTube channel', value: input, inputMode: 'url', placeholder: 'https://www.youtube.com/@yourchannel', onChange: (e: React.ChangeEvent<HTMLInputElement>) => setInput(e.target.value),
+      hint: 'Paste your channel link, your @handle, or a link to any of your videos. We find the channel for you.',
+    }),
+    h('button', { type: 'submit', 'data-mv2': 'cp-action', 'data-primary': '', disabled: acc.busy || !input.trim() }, acc.busy ? 'Connecting…' : 'Connect'));
+}
+
+/** Which items show when someone opens the listing on the map (migration 213). The page and its Socials always show them all. */
+function Items({ id, acc }: { id: Platform; acc: Accounts }) {
+  const list = choices(acc, accountOf(acc, id));
+  if (!list.length) return h('p', { 'data-mv2': 'portal-empty' }, 'There is nothing to choose from yet.');
+  return h('div', { 'data-mv2': 'portal-stack', 'data-explore-choice': id },
+    h('p', { role: 'status' }, shownOf(list) + ' of ' + list.length + ' show on the map.'),
+    h('div', { 'data-mv2': 'portal-card' }, list.map((i) => h(K().Tog, {
+      key: i.id, label: i.title, on: i.in_explore !== false, disabled: acc.busy,
+      onChange: (on: boolean) => acc.act({ method: 'PATCH', body: JSON.stringify({ platform: id, item: i.id, show_in_explore: on }) }, null),
+    }))));
+}
+
+/** The Pages Facebook just shared: which one is this listing? */
+function PickPage({ acc, pages }: { acc: Accounts; pages: MetaPage[] }) {
+  const [choice, setChoice] = useState('');
+  return h('div', { 'data-mv2': 'portal-group', 'data-meta-picker': '' },
+    h('h3', { 'data-mv2': 'cp-h' }, 'Which Page is this listing?'),
+    pages.length ? null : h('p', null, 'Facebook did not share any Pages. Connect again and tick your Page.'),
+    h('div', { role: 'radiogroup', 'aria-label': 'Your Facebook Pages', 'data-mv2': 'portal-list' }, pages.map((p) => h('label', { key: p.id, 'data-mv2': 'portal-row' },
+      h('input', { type: 'radio', name: 'meta-page', value: p.id, checked: choice === p.id, onChange: () => setChoice(p.id) }),
+      h('span', { 'data-mv2': 'portal-row-text' }, h('b', null, p.name), h('small', null, p.instagram ? 'With Instagram @' + p.instagram : 'No Instagram account linked'))))),
+    h('div', { 'data-mv2': 'cp-actions' },
+      h('button', {
+        type: 'button', 'data-mv2': 'cp-action', 'data-primary': '', disabled: acc.busy || !choice,
+        onClick: () => acc.act({ method: 'POST', body: JSON.stringify({ platform: 'facebook', page_id: choice }) }, 'Your Page is connected.'),
+      }, acc.busy ? 'Connecting…' : 'Connect this Page'),
+      h('button', { type: 'button', 'data-mv2': 'cp-action', disabled: acc.busy, onClick: () => acc.act({ method: 'DELETE' }, null, 'pending') }, 'Cancel')));
+}
+
+// What each site calls the thing, and how somebody takes the permission back there.
+const ABOUT = {
+  youtube: { invite: 'Connect your channel and your listing shows your latest videos, and when you are live. No passwords: we only read what is public.', lost: 'We could not find this channel any more. If it moved or was renamed, use another channel below.', off: 'It removes your videos from your listing and stops suggesting your livestreams. Events you published stay.', away: '' },
+  meta: { invite: 'Log in with Facebook and choose your Page. Its linked Instagram account comes with it. We only read public posts and never post for you.', lost: 'Facebook stopped letting Citizens read this. Connect again to keep your posts up to date.', off: 'It removes these posts from your listing and deletes the permission Citizens kept for it.', away: 'You can also remove Citizens at any time in Facebook: Settings › Business integrations.' },
+  tiktok: { invite: 'Log in with TikTok and your latest public videos show on your listing. We only read public videos and never post for you.', lost: 'TikTok stopped letting Citizens read this. Connect again to keep your videos up to date.', off: 'It removes these videos from your listing and hands back the permission Citizens kept from TikTok.', away: 'You can also remove Citizens at any time in TikTok: Settings and privacy › Security › Apps and services permissions.' },
+};
+const OFF_DONE = { youtube: 'YouTube is disconnected.', facebook: 'Facebook Page is disconnected.', instagram: 'Instagram is disconnected.', tiktok: 'TikTok is disconnected.' };
+
+/**
+ * One platform's menu. onItems, onChannel: open those pull-ups over it; onWhere: where the accounts show; onAutomatic: the Automatic
+ * updates, which livestream suggestions need.
+ */
+function AccountMenu({ id, acc, onItems, onChannel, onWhere, onAutomatic }: { id: Platform; acc: Accounts; onItems: () => void; onChannel: () => void; onWhere: () => void; onAutomatic: () => void }) {
+  const p = platformOf(id);
+  const a = accountOf(acc, id);
+  const d = acc.data || {};
+  const about = ABOUT[isMeta(id) ? 'meta' : id as 'youtube' | 'tiktok'];
+  const pages = isMeta(id) ? pagesToPick(acc) : null;
+  const lost = !!a && a.status === 'needs_attention';
+  const site = isMeta(id) ? LOGIN.meta.name : LOGIN.tiktok.name;
+  const logIn = () => acc.signInAt(isMeta(id) ? 'meta' : 'tiktok');
+  const href = a ? safeUrl(a.url) : '';
+  const list = choices(acc, a);
+  const small = (text: string) => h('small', null, text);
+  const show = h('div', { 'data-mv2': 'portal-stack', 'data-account': id },
+    a ? h('div', { 'data-mv2': 'portal-lead' }, h('span', { 'data-mv2': 'portal-ico' }, h(Icon, { name: p.icon, size: 22 })),
+      h('span', null,
+        h('b', null, href ? h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, nameOf(id, a)) : nameOf(id, a),
+          a.verified ? h('span', { role: 'img', 'aria-label': 'Verified', title: 'Verified: you logged in to ' + site + ' for it' }, h(Icon, { name: 'BadgeCheck', size: 16 })) : null),
+        small(checked(a) + (a.last_status ? '. ' + a.last_status : '')))) : null,
+    a && !lost ? h('span', { 'data-mv2': 'portal-tag', 'data-state': 'live' }, 'Connected') : null,
+    lost ? h('p', { role: 'status', 'data-mv2': 'portal-error' }, about.lost) : null,
+    !a && acc.manage && !pages ? h('p', null, about.invite) : null,
+    !a && !acc.manage ? h('p', null, 'Not connected yet.') : null,
+    id === 'instagram' && !a && d.facebook && !pages ? h('p', null, 'No Instagram account is linked to this Page. To add one, link your Instagram professional account to the Page in Facebook, then change the Page here.') : null,
+    pages ? h(PickPage, { acc, pages }) : null,
+    // nothing here can log in from inside the phone app: Facebook and TikTok come back to a web address
+    acc.manage && id !== 'youtube' && isNative() ? h('p', null, 'To connect ' + site + ', open Citizens Connect in a web browser and sign in there.') : null,
+    acc.manage && id === 'youtube' && !a ? h(Channel, { acc }) : null,
+    acc.manage && a && id === 'youtube' ? h('div', { 'data-mv2': 'portal-card' }, h(K().Tog, {
+      label: 'Suggest my upcoming livestreams as events', on: !!a.livestreams, disabled: acc.busy || (!d.automation_on && !a.livestreams),
+      why: d.automation_on ? 'Each one waits under Today for your yes, or is published for you if you chose that.' : 'Turn on Automatic updates first.',
+      onChange: (on: boolean) => acc.act({ method: 'PATCH', body: JSON.stringify({ platform: 'youtube', livestreams: on }) },
+        on ? 'Your upcoming livestreams will be suggested as events.' : 'Livestreams will no longer be suggested.'),
+    })) : null,
+    !acc.manage && a && id === 'youtube' ? small(a.livestreams ? 'Upcoming livestreams are suggested as events.' : 'Livestreams are not suggested as events.') : null);
+
+  const canLogIn = acc.manage && id !== 'youtube' && !isNative() && !pages && isOpen(acc, id);
+  return h(K().Menu, {
+    show,
+    groups: [{ title: 'Change', rows: [
+      list.length ? { icon: 'Images', title: 'Choose what shows on the map', sub: shownOf(list) + ' of ' + list.length, onClick: onItems } : null,
+      a ? { icon: 'Eye', title: 'Where it shows', sub: 'Your page and every pull-up', onClick: onWhere } : null,
+      acc.manage && a && id === 'youtube' && d.configured ? { icon: 'RefreshCw', title: 'Look for new videos now', sub: checked(a), onClick: () => acc.connect(a.url || '', 'Your videos are up to date.') } : null,
+      acc.manage && a && id === 'youtube' ? { icon: 'Pencil', title: 'Use another channel', onClick: onChannel } : null,
+      acc.manage && a && id === 'youtube' && !d.automation_on ? { icon: 'Sparkles', title: 'Automatic updates', sub: 'Livestream suggestions need them', onClick: onAutomatic } : null,
+      canLogIn && a && isMeta(id) && !lost ? { icon: p.icon, title: 'Change Page', sub: 'Facebook asks which one', onClick: logIn } : null] }],
+    main: canLogIn && (!a || lost) ? { icon: p.icon, label: acc.busy ? 'Opening ' + site + '…' : a ? 'Connect again' : id === 'instagram' && d.facebook ? 'Change Page' : 'Connect with ' + site, onClick: logIn } : null,
+    end: acc.manage && a ? { label: 'Disconnect', ask: 'Disconnect it? ' + about.off, yes: 'Yes, disconnect', no: 'Keep it', onYes: () => acc.act({ method: 'DELETE' }, OFF_DONE[id], id) } : null,
+    foot: acc.manage && a && about.away ? small(about.away) : null,
+  });
+}
 
 /** A legal page's address: beside the app on the web; on the public site from the phone app, which has no such page. */
-function legalHref(path) {
+function legalHref(path: string) {
   const R = window.CC_ROUTES;
   if (!R) return path;
   return (isNative() && R.publicUrl && R.publicUrl(path, { native: true })) || R.appUrl(path);
 }
-
 function LegalLinks() {
   const native = isNative();
-  const link = (path: string, label: string) => h('a', Object.assign({ href: legalHref(path), className: 'underline decoration-dotted hover:text-foreground' }, native ? { target: '_blank', rel: 'noopener noreferrer' } : {}), label);
-  return h('p', { className: 'text-xs text-muted-foreground' },
-    link('/privacy', 'Privacy'), ' · ', link('/terms', 'Terms'), ' · ', link('/data-deletion', 'Deleting your data'));
+  const link = (path: string, label: string) => h('a', Object.assign({ href: legalHref(path), 'data-mv2': 'portal-link' }, native ? { target: '_blank', rel: 'noopener noreferrer' } : {}), label);
+  return h('p', { 'data-mv2': 'cp-actions' }, link('/privacy', 'Privacy'), link('/terms', 'Terms'), link('/data-deletion', 'Deleting your data'));
 }
 
-/**
- * The owner's choice of which items show in the Explore pull-up (migration 213). The page and the Socials tab always show
- * them all. Hidden for anyone who cannot change the card, and before the migration is applied (the server then sends no choice).
- */
-function ExploreChoice({ platform, account, manage, busy, act }: { platform: string; account: any; manage: boolean; busy: boolean; act: Fn }) {
-  const items = account && Array.isArray(account.items) ? account.items : [];
-  if (!manage || !items.length || !items.some((i) => typeof i.in_explore === 'boolean')) return null;
-  const shown = items.filter((i) => i.in_explore !== false).length;
-  return h('details', { className: 'rounded-xl border border-border bg-card px-3 py-2', 'data-explore-choice': platform },
-    h('summary', { className: 'cursor-pointer text-xs font-semibold text-foreground' }, 'Choose what shows on the map (' + shown + ' of ' + items.length + ')'),
-    h('p', { className: 'text-xs text-muted-foreground leading-relaxed mt-2' },
-      'Ticked items show when someone opens your listing on the map. Your own page always shows all of them.'),
-    h('ul', { className: 'mt-2 space-y-1.5' },
-      items.map((i) => h('li', { key: i.id },
-        h('label', { className: 'flex items-start gap-2 text-xs text-foreground cursor-pointer' },
-          h('input', {
-            type: 'checkbox', checked: i.in_explore !== false, disabled: busy, className: 'mt-0.5',
-            onChange: (e: React.ChangeEvent<HTMLInputElement>) => act({ method: 'PATCH', body: JSON.stringify({ platform, item: i.id, show_in_explore: e.target.checked }) }, null),
-          }),
-          h('span', { className: 'min-w-0 break-words' }, i.title))))));
-}
-
-/** One connected Meta account (a Facebook Page or an Instagram account), with its own Disconnect. */
-function MetaAccountRow({ platform, account, manage, busy, act }: { platform: string; account: any; manage: any; busy: any; act: any }) {
-  const [confirmOff, setConfirmOff] = useState(false);
-  const label = platform === 'facebook' ? 'Facebook Page' : 'Instagram';
-  const href = safeUrl(account.url);
-  const name = account.title || account.handle || label;
-  return h('div', { className: 'space-y-2', 'data-account': platform },
-    h('div', { className: 'flex items-center gap-3' },
-      h('span', { className: 'w-9 h-9 rounded-lg bg-accent flex items-center justify-center shrink-0' }, h(Icon, { name: platform === 'facebook' ? 'BrandFacebook' : 'BrandInstagram', size: 16, className: 'text-gold-dark' })),
-      h('div', { className: 'flex-1 min-w-0' },
-        h('p', { className: 'text-sm font-semibold text-foreground flex items-center gap-1' }, label,
-          account.verified && h('span', { role: 'img', 'aria-label': 'Verified', title: 'Verified: you logged in to Facebook for it', className: 'inline-flex' }, h(Icon, { name: 'BadgeCheck', size: 13, className: 'text-gold' }))),
-        h('p', { className: 'text-xs text-muted-foreground truncate' },
-          href ? h('a', { href, target: '_blank', rel: 'noopener noreferrer', className: 'underline decoration-dotted' }, name) : name)),
-      chip(account.status === 'needs_attention')),
-    h('p', { className: 'text-xs text-muted-foreground' },
-      window.CC_AUTOMATION_HELPERS.timeAgo(account.last_synced_at) + (account.last_status ? ' · ' + account.last_status : '')),
-    h(ExploreChoice, { platform, account, manage, busy, act }),
-    manage && !confirmOff && h(Button, { variant: 'ghost', size: 'sm', icon: 'Unlink', disabled: busy, onClick: () => setConfirmOff(true) }, 'Disconnect ' + (platform === 'facebook' ? 'Facebook' : 'Instagram')),
-    manage && confirmOff && h('div', { className: 'p-3 rounded-xl border border-border bg-card space-y-2' },
-      h('p', { className: 'text-xs text-foreground leading-relaxed' }, 'Disconnecting removes these posts from your listing and deletes the permission Citizens kept for it. Disconnect?'),
-      h('div', { className: 'flex gap-2' },
-        h(Button, { variant: 'danger', size: 'sm', disabled: busy, onClick: async () => { if (await act({ method: 'DELETE' }, label + ' is disconnected.', platform)) setConfirmOff(false); } }, 'Disconnect'),
-        h(Button, { variant: 'outline', size: 'sm', onClick: () => setConfirmOff(false) }, 'Keep it'))));
-}
-
-/** Facebook + Instagram: connect, choose the Page, and what is connected. */
-function MetaBlock({ d, manage, busy, act, startMeta }: { d: any; manage: boolean; busy: boolean; act: Fn; startMeta: Fn }) {
-  const pending = manage && d.meta_pending && Array.isArray(d.meta_pending.pages) ? d.meta_pending.pages : null;
-  const [choice, setChoice] = useState(null);
-  const fb = d.facebook;
-  const ig = d.instagram;
-  const attention = (fb && fb.status === 'needs_attention') || (ig && ig.status === 'needs_attention');
-  const native = isNative();
-
-  const connectButton = (labelText: string) => native
-    ? h('p', { className: 'text-xs text-muted-foreground leading-relaxed' }, 'To connect Facebook, open Citizens Connect in a web browser and sign in there.')
-    : h(Button, { variant: fb ? 'outline' : 'gold', size: 'sm', icon: 'BrandFacebook', disabled: busy, onClick: startMeta }, busy ? 'Opening Facebook…' : labelText);
-
-  const picker = pending && h('div', { className: 'space-y-2', 'data-meta-picker': '' },
-    h('p', { className: 'text-xs font-semibold text-foreground' }, 'Which Page is this listing?'),
-    pending.length === 0 && h('p', { className: 'text-xs text-muted-foreground' }, 'Facebook did not share any Pages. Connect again and tick your Page.'),
-    h('div', { role: 'radiogroup', 'aria-label': 'Your Facebook Pages', className: 'space-y-1.5' },
-      pending.map((p) => h('label', { key: p.id, className: cx('flex items-center gap-2.5 p-2.5 rounded-lg border cursor-pointer', choice === p.id ? 'border-gold bg-accent' : 'border-border bg-card') },
-        h('input', { type: 'radio', name: 'meta-page', value: p.id, checked: choice === p.id, onChange: () => setChoice(p.id) }),
-        h('span', { className: 'flex-1 min-w-0' },
-          h('span', { className: 'block text-sm text-foreground truncate' }, p.name),
-          h('span', { className: 'block text-xs text-muted-foreground truncate' }, p.instagram ? 'With Instagram @' + p.instagram : 'No Instagram account linked'))))),
-    h('div', { className: 'flex flex-wrap gap-2' },
-      h(Button, { variant: 'gold', size: 'sm', icon: 'Check', disabled: busy || !choice,
-        onClick: () => act({ method: 'POST', body: JSON.stringify({ platform: 'facebook', page_id: choice }) }, 'Your Page is connected.') }, busy ? 'Connecting…' : 'Connect this Page'),
-      h(Button, { variant: 'outline', size: 'sm', disabled: busy, onClick: () => act({ method: 'DELETE' }, null, 'pending') }, 'Cancel')));
-
-  return h('div', { className: 'p-3 rounded-xl border border-border bg-card space-y-3', 'data-account': 'meta' },
-    h('div', { className: 'flex items-center gap-3' },
-      h('span', { className: 'w-9 h-9 rounded-lg bg-accent flex items-center justify-center shrink-0 gap-0.5' },
-        h(Icon, { name: 'BrandFacebook', size: 13, className: 'text-gold-dark' }), h(Icon, { name: 'BrandInstagram', size: 13, className: 'text-gold-dark' })),
-      h('div', { className: 'flex-1 min-w-0' },
-        h('p', { className: 'text-sm font-semibold text-foreground' }, 'Facebook & Instagram'),
-        h('p', { className: 'text-xs text-muted-foreground' }, fb || ig ? 'Your latest public posts show on your listing.' : 'Not connected'))),
-    picker,
-    !pending && fb && h(MetaAccountRow, { platform: 'facebook', account: fb, manage, busy, act }),
-    !pending && ig && h(MetaAccountRow, { platform: 'instagram', account: ig, manage, busy, act }),
-    !pending && fb && !ig && h('p', { className: 'text-xs text-muted-foreground leading-relaxed' },
-      'No Instagram account is linked to this Page. To add one, link your Instagram professional account to the Page in Facebook, then press Change Page.'),
-    !pending && attention && h('p', { className: 'text-xs text-destructive leading-relaxed' },
-      'Facebook stopped letting Citizens read this. Connect again to keep your posts up to date.'),
-    manage && !pending && !fb && !ig && h('p', { className: 'text-xs text-muted-foreground leading-relaxed' },
-      'Log in with Facebook and choose your Page. Its linked Instagram account comes with it. We only read public posts and never post for you.'),
-    manage && !pending && connectButton(fb || ig ? (attention ? 'Connect again' : 'Change Page') : 'Connect with Facebook'),
-    manage && (fb || ig) && h('p', { className: 'text-xs text-muted-foreground leading-relaxed' },
-      'You can also remove Citizens at any time in Facebook: Settings › Business integrations.'),
-    !manage && !fb && !ig && h('p', { className: 'text-xs text-muted-foreground' }, 'Not connected yet.'));
-}
-
-/** TikTok: connect with a login, what is connected, and Disconnect. */
-function TikTokBlock({ d, manage, busy, act, startTikTok }: { d: any; manage: boolean; busy: boolean; act: Fn; startTikTok: Fn }) {
-  const [confirmOff, setConfirmOff] = useState(false);
-  const tt = d.tiktok;
-  const attention = !!tt && tt.status === 'needs_attention';
-  const href = tt ? safeUrl(tt.url) : null;
-  const name = tt ? (tt.handle || tt.title || 'Your TikTok') : null;
-  const native = isNative();
-
-  return h('div', { className: 'p-3 rounded-xl border border-border bg-card space-y-3', 'data-account': 'tiktok' },
-    h('div', { className: 'flex items-center gap-3' },
-      h('span', { className: 'w-9 h-9 rounded-lg bg-accent flex items-center justify-center shrink-0' }, h(Icon, { name: 'BrandTikTok', size: 16, className: 'text-gold-dark' })),
-      h('div', { className: 'flex-1 min-w-0' },
-        h('p', { className: 'text-sm font-semibold text-foreground flex items-center gap-1' }, 'TikTok',
-          tt && tt.verified && h('span', { role: 'img', 'aria-label': 'Verified', title: 'Verified: you logged in to TikTok for it', className: 'inline-flex' }, h(Icon, { name: 'BadgeCheck', size: 13, className: 'text-gold' }))),
-        tt
-          ? h('p', { className: 'text-xs text-muted-foreground truncate' },
-              href ? h('a', { href, target: '_blank', rel: 'noopener noreferrer', className: 'underline decoration-dotted' }, name) : name,
-              tt.handle && tt.title && tt.title !== tt.handle ? ' · ' + tt.title : '')
-          : h('p', { className: 'text-xs text-muted-foreground' }, 'Not connected')),
-      tt && chip(attention)),
-    tt && h('p', { className: 'text-xs text-muted-foreground' },
-      window.CC_AUTOMATION_HELPERS.timeAgo(tt.last_synced_at) + (tt.last_status ? ' · ' + tt.last_status : '')),
-    tt && h(ExploreChoice, { platform: 'tiktok', account: tt, manage, busy, act }),
-    attention && h('p', { className: 'text-xs text-destructive leading-relaxed' },
-      'TikTok stopped letting Citizens read this. Connect again to keep your videos up to date.'),
-    manage && !tt && h('p', { className: 'text-xs text-muted-foreground leading-relaxed' },
-      'Log in with TikTok and your latest public videos show on your listing. We only read public videos and never post for you.'),
-    manage && (!tt || attention) && !confirmOff && (native
-      ? h('p', { className: 'text-xs text-muted-foreground leading-relaxed' }, 'To connect TikTok, open Citizens Connect in a web browser and sign in there.')
-      : h(Button, { variant: tt ? 'outline' : 'gold', size: 'sm', icon: 'BrandTikTok', disabled: busy, onClick: startTikTok }, busy ? 'Opening TikTok…' : (tt ? 'Connect again' : 'Connect with TikTok'))),
-    manage && tt && !confirmOff && h(Button, { variant: 'ghost', size: 'sm', icon: 'Unlink', disabled: busy, onClick: () => setConfirmOff(true) }, 'Disconnect TikTok'),
-    manage && tt && confirmOff && h('div', { className: 'p-3 rounded-xl border border-border bg-card space-y-2' },
-      h('p', { className: 'text-xs text-foreground leading-relaxed' }, 'Disconnecting removes these videos from your listing and hands back the permission Citizens kept from TikTok. Disconnect?'),
-      h('div', { className: 'flex gap-2' },
-        h(Button, { variant: 'danger', size: 'sm', disabled: busy, onClick: async () => { if (await act({ method: 'DELETE' }, 'TikTok is disconnected.', 'tiktok')) setConfirmOff(false); } }, 'Disconnect'),
-        h(Button, { variant: 'outline', size: 'sm', onClick: () => setConfirmOff(false) }, 'Keep it'))),
-    manage && tt && h('p', { className: 'text-xs text-muted-foreground leading-relaxed' },
-      'You can also remove Citizens at any time in TikTok: Settings and privacy › Security › Apps and services permissions.'),
-    !manage && !tt && h('p', { className: 'text-xs text-muted-foreground' }, 'Not connected yet.'));
-}
-
-ConnectedAccountsCard.legalHref = legalHref;
-// A sign-in at Facebook, Instagram or TikTok just came back: the portal opens this card, which then says how it went.
-ConnectedAccountsCard.wanted = () => !!returned;
-window.ConnectedAccountsCard = ConnectedAccountsCard;
-export { ConnectedAccountsCard };
+export const ConnectedAccounts = {
+  useAccounts, Rows, AccountMenu, Items, Channel, LegalLinks, legalHref, labelOf: (id: string) => platformOf(id).label,
+  // A sign-in at Facebook or TikTok just came back: the portal opens that account, which then says how it went.
+  wanted: (): Platform | null => (!returned ? null : returned.indexOf('tiktok') === 0 ? 'tiktok' : 'facebook'),
+};
+window.ConnectedAccounts = ConnectedAccounts;
