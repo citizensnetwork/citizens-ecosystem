@@ -8,6 +8,8 @@ type MockChain = {
   upsert: ReturnType<typeof vi.fn>;
   eq: ReturnType<typeof vi.fn>;
   neq: ReturnType<typeof vi.fn>;
+  is: ReturnType<typeof vi.fn>;
+  not: ReturnType<typeof vi.fn>;
   ilike: ReturnType<typeof vi.fn>;
   or: ReturnType<typeof vi.fn>;
   range: ReturnType<typeof vi.fn>;
@@ -34,6 +36,8 @@ function createQueryChain(result?: Partial<MockChain["_result"]>): MockChain {
     upsert: vi.fn(),
     eq: vi.fn(),
     neq: vi.fn(),
+    is: vi.fn(),
+    not: vi.fn(),
     ilike: vi.fn(),
     or: vi.fn(),
     range: vi.fn(),

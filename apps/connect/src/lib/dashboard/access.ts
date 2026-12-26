@@ -1,11 +1,8 @@
 // Helper: check if a user has active dashboard access to a contributor profile.
 // Returns: { isOwner, isAdminWithAccess, hasAccess, contributorId, teamRole }
 //
-// Ownership is sourced from `team_memberships.role='owner' AND status='active'`
-// (Stage G.2). The legacy `user.id === contributor.id` check is retained as a
-// defensive fallback for the rare case where migration 111's backfill missed a
-// row — the trigger covers all new approvals so this should be unreachable in
-// steady state.
+// Ownership is `team_memberships.role='owner' AND status='active'`, and nothing else: an organisation's id is
+// never a person's (migration 229).
 //
 // An active editor or viewer (migration 193) is granted access only when the
 // listing is an approved contributor that is not hidden and not deleted.
@@ -14,7 +11,6 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { getRouteAuth } from "@/lib/supabase/route";
-import { CONTRIBUTOR_ROLES } from "@/types/db";
 
 export type TeamDashboardRole = "owner" | "editor" | "viewer";
 
@@ -31,7 +27,6 @@ export type DashboardAccessResult =
 
 type ContributorRow = {
   id: string;
-  role: string;
   contributor_status: string | null;
   contributor_hidden: boolean | null;
   deleted_at: string | null;
@@ -39,7 +34,6 @@ type ContributorRow = {
 
 function listingIsOpen(contributor: ContributorRow): boolean {
   return (
-    CONTRIBUTOR_ROLES.includes(contributor.role as (typeof CONTRIBUTOR_ROLES)[number]) &&
     contributor.contributor_status === "approved" &&
     contributor.contributor_hidden !== true &&
     !contributor.deleted_at
@@ -65,11 +59,11 @@ export async function checkDashboardAccess(
   }
   if (!user) return { hasAccess: false };
 
-  // Resolve handle → contributor profile. contributor_hidden and deleted_at
+  // Resolve handle → organisation. contributor_hidden and deleted_at
   // are public columns (mig 176); editors of a hidden or deleted listing get nothing.
   const { data: contributor } = await supabase
-    .from("profiles")
-    .select("id, role, contributor_status, contributor_hidden, deleted_at")
+    .from("contributors")
+    .select("id, contributor_status, contributor_hidden, deleted_at")
     .eq("contributor_slug", handle)
     .maybeSingle<ContributorRow>();
 
@@ -80,10 +74,7 @@ export async function checkDashboardAccess(
     // Admins can still access unapproved contributors (for review). A hidden
     // or deleted listing is not "unapproved": owners of those still pass the
     // membership check below, and editors do not.
-    const blockedFromReview =
-      !CONTRIBUTOR_ROLES.includes(contributor.role as (typeof CONTRIBUTOR_ROLES)[number]) ||
-      contributor.contributor_status !== "approved";
-    if (blockedFromReview) {
+    if (contributor.contributor_status !== "approved") {
       const { data: viewerProfile } = await supabase
         .from("profiles")
         .select("role")
@@ -102,8 +93,7 @@ export async function checkDashboardAccess(
     .eq("status", "active")
     .maybeSingle<{ role: string }>();
 
-  const owner =
-    membership?.role === "owner" || user.id === contributor.id;
+  const owner = membership?.role === "owner" && !contributor.deleted_at;
   if (owner) {
     return {
       hasAccess: true,

@@ -92,7 +92,7 @@ describe("editor listing writes", () => {
     expect(activityMock).not.toHaveBeenCalled();
   });
 
-  it("creates an event owned by the contributor", async () => {
+  it("creates an event of the contributor, made by the editor", async () => {
     accessMock.mockResolvedValueOnce(editorAccess());
     const res = await events.POST(
       req("/api/contributor/grace-city/events", "POST", { title: "Sunday", date: "2026-11-01T09:00:00.000Z" }),
@@ -100,7 +100,7 @@ describe("editor listing writes", () => {
     );
     expect(res.status).toBe(201);
     expect(userClient._chain.insert).toHaveBeenCalledWith(
-      expect.objectContaining({ created_by: CONTRIBUTOR_ID, title: "Sunday" }),
+      expect.objectContaining({ contributor_id: CONTRIBUTOR_ID, title: "Sunday" }),
     );
   });
 

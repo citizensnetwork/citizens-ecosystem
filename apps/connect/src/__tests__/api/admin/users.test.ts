@@ -74,7 +74,8 @@ describe("/api/admin/users", () => {
     adminClient._chain._result.count = 0;
     const res = await GET(makeReq(null, "GET", "?role=contributor"));
     expect(res.status).toBe(200);
-    expect(adminClient._chain.eq).toHaveBeenCalledWith("role", "contributor");
+    expect(adminClient.from).toHaveBeenNthCalledWith(1, "contributors");
+    expect(adminClient._chain.eq).toHaveBeenCalledWith("contributor_status", "approved");
     const columns = String(adminClient._chain.select.mock.calls[0][0]);
     for (const col of ["contributor_slug", "contributor_hidden", "contributor_claim_email", "contributor_claimed_at"]) {
       expect(columns).toContain(col);
@@ -85,13 +86,13 @@ describe("/api/admin/users", () => {
     // every table query in this mock answers with the same rows, so one row serves the profile and the ledger read
     adminClient._chain._result.data = [
       { id: OTHER_ID, role: "contributor", placeholder_id: OTHER_ID, status: "declined", created_at: "2026-10-20T00:00:00Z" },
-      { id: ADMIN_ID, role: "citizen" },
+      { id: ADMIN_ID },
     ];
     adminClient._chain._result.count = 2;
     const res = await GET(makeReq(null, "GET", "?role=contributor"));
     const { data } = await res.json();
     expect(adminClient.from).toHaveBeenCalledWith("listing_claims");
-    expect(adminClient._chain.in).toHaveBeenCalledWith("placeholder_id", [OTHER_ID]);
+    expect(adminClient._chain.in).toHaveBeenCalledWith("placeholder_id", [OTHER_ID, ADMIN_ID]);
     expect(data[0]).toMatchObject({ id: OTHER_ID, claim_status: "declined", claim_created_at: "2026-10-20T00:00:00Z" });
     expect(data[1]).not.toHaveProperty("claim_status");
     // the ledger carries addresses; this lookup asks only for status and age

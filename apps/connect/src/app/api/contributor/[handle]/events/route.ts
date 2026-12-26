@@ -10,8 +10,7 @@ const TITLE_MAX = 200;
 
 /**
  * POST /api/contributor/[handle]/events
- * Creates an event owned by the contributor (created_by is the listing).
- * An editor cannot set created_by to themselves.
+ * Creates an event of the contributor (contributor_id is the listing). created_by is whoever is signed in: the database sets it.
  */
 export async function POST(
   request: NextRequest,
@@ -51,11 +50,11 @@ export async function POST(
       title,
       description,
       date: new Date(date).toISOString(),
-      created_by: access.contributorId,
+      contributor_id: access.contributorId,
       status: "published",
       category: typeof raw.category === "string" ? raw.category.slice(0, 80) : "church-services",
     })
-    .select("id, title, date, created_by, status")
+    .select("id, title, date, created_by, contributor_id, status")
     .single();
 
   if (error || !data) {
@@ -106,7 +105,7 @@ export async function PATCH(
     .from("events")
     .update({ status })
     .eq("id", id)
-    .eq("created_by", access.contributorId);
+    .eq("contributor_id", access.contributorId);
   if (error) return NextResponse.json({ error: "Failed to update event" }, { status: 500 });
   return NextResponse.json({ success: true, status });
 }

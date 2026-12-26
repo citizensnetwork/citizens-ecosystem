@@ -6,8 +6,17 @@
 //    with actor_role='admin' + notification of type 'admin_on_behalf_action').
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { recordContributorMutation } from "@/lib/dashboard/activity";
 import type { SupabaseClient } from "@supabase/supabase-js";
+
+// The notice goes to the people who own the organisation, written with the admin client.
+let adminClient: unknown;
+const own = await vi.hoisted(async () => (await import("../../helpers/own-contributor")).mockOwn());
+vi.mock("@/lib/contributors/own", () => own.module);
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => adminClient }));
+
+const { recordContributorMutation } = await import("@/lib/dashboard/activity");
+
+const OWNERS = ["44444444-4444-4444-8444-444444444444", "55555555-5555-4555-8555-555555555555"];
 
 const CONTRIB = "22222222-2222-2222-2222-222222222222";
 const ACTOR = "11111111-1111-1111-1111-111111111111";
@@ -62,6 +71,8 @@ describe("recordContributorMutation", () => {
         },
       }),
     } as unknown as SupabaseClient;
+    adminClient = client;
+    own.contributorOwnerIds.mockResolvedValue(OWNERS);
 
     await recordContributorMutation(client, {
       handle: "test-slug",
@@ -81,9 +92,10 @@ describe("recordContributorMutation", () => {
     expect((log!.payload as Record<string, unknown>).actor_id).toBe(ACTOR);
 
     expect(note).toBeDefined();
-    expect((note!.payload as Record<string, unknown>).type).toBe("admin_on_behalf_action");
-    expect((note!.payload as Record<string, unknown>).user_id).toBe(CONTRIB);
-    const data = (note!.payload as Record<string, unknown>).data as Record<string, unknown>;
+    const notices = note!.payload as Record<string, unknown>[];
+    expect(notices.map((n) => n.user_id)).toEqual(OWNERS);
+    expect(notices.every((n) => n.type === "admin_on_behalf_action")).toBe(true);
+    const data = notices[0].data as Record<string, unknown>;
     expect(data.url).toBe("/c/test-slug/dashboard/settings");
   });
 

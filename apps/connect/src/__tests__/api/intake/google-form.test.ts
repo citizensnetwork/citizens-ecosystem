@@ -3,25 +3,26 @@ import { resetRateLimitStore } from "@/lib/rate-limit";
 import { MAX_IMAGE_BYTES, signIntake } from "@/lib/intake/googleForm";
 
 const SECRET = "a".repeat(64);
-const NEW_USER_ID = "33333333-3333-4333-8333-333333333333";
+const NEW_ID = "33333333-3333-4333-8333-333333333333";
 
 const storageBucket = {
   upload: vi.fn(),
   getPublicUrl: vi.fn((path: string) => ({ data: { publicUrl: `https://cdn.test/${path}` } })),
   remove: vi.fn().mockResolvedValue({ data: [], error: null }),
 };
-// The 409 path looks the existing account up: from("profiles").select().eq().maybeSingle().
+// Does the owner have an account? from("profiles").select().eq().maybeSingle().
 // The verify-first ledger row (C10) is written with from("listing_claims").insert(...).
 const profileLookup = {
   select: vi.fn(() => profileLookup),
   eq: vi.fn(() => profileLookup),
   maybeSingle: vi.fn(),
   insert: vi.fn(),
+  delete: vi.fn(() => profileLookup),
 };
 const mockAdmin = {
-  auth: { admin: { createUser: vi.fn(), deleteUser: vi.fn().mockResolvedValue({ error: null }) } },
+  auth: { admin: { createUser: vi.fn() } },
   storage: { from: vi.fn(() => storageBucket) },
-  from: vi.fn(() => profileLookup),
+  from: vi.fn((table: string) => (void table, profileLookup)),
   rpc: vi.fn(),
 };
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => mockAdmin) }));
@@ -68,8 +69,7 @@ beforeEach(() => {
   vi.stubEnv("INTAKE_WEBHOOK_SECRET", SECRET);
   vi.stubEnv("NEXT_PUBLIC_SITE_URL", "");
   vi.stubEnv("NEXT_PUBLIC_MAPTILER_KEY", "mt-key");
-  mockAdmin.auth.admin.createUser.mockResolvedValue({ data: { user: { id: NEW_USER_ID } }, error: null });
-  mockAdmin.rpc.mockResolvedValue({ data: { success: true, slug: "grace-point-community-church" }, error: null });
+  mockAdmin.rpc.mockResolvedValue({ data: { success: true, slug: "grace-point-community-church", contributor_id: NEW_ID }, error: null });
   profileLookup.insert.mockResolvedValue({ error: null });
   storageBucket.upload.mockResolvedValue({ data: {}, error: null });
   profileLookup.maybeSingle.mockResolvedValue({ data: null, error: null });
@@ -85,7 +85,7 @@ describe("POST /api/intake/google-form — authentication", () => {
     vi.stubEnv("INTAKE_WEBHOOK_SECRET", "");
     const res = await POST(signedReq(row));
     expect(res.status).toBe(503);
-    expect(mockAdmin.auth.admin.createUser).not.toHaveBeenCalled();
+    expect(mockAdmin.rpc).not.toHaveBeenCalled();
   });
 
   it("rejects a missing or wrong signature with a bare 401", async () => {
@@ -94,7 +94,7 @@ describe("POST /api/intake/google-form — authentication", () => {
       expect(res.status).toBe(401);
       expect(await res.json()).toEqual({ error: "unauthorized" });
     }
-    expect(mockAdmin.auth.admin.createUser).not.toHaveBeenCalled();
+    expect(mockAdmin.rpc).not.toHaveBeenCalled();
   });
 
   it("rejects a replayed request outside the 5-minute window", async () => {
@@ -124,7 +124,7 @@ describe("POST /api/intake/google-form — validation", () => {
     res = await POST(signedReq({ ...row, primary_category: "Community Outreach" }));
     expect(res.status).toBe(400);
     expect((await res.json()).error).toBe("unknown_primary_category");
-    expect(mockAdmin.auth.admin.createUser).not.toHaveBeenCalled();
+    expect(mockAdmin.rpc).not.toHaveBeenCalled();
   });
 
   it("requires the organisation name and a valid owner email", async () => {
@@ -156,12 +156,10 @@ describe("POST /api/intake/google-form — creating the listing", () => {
       owner_has_account: false,
       awaiting_owner: true,
     });
-    expect(mockAdmin.auth.admin.createUser).toHaveBeenCalledWith(
-      expect.objectContaining({ email: "daniel@gracepointchurch.org.za", email_confirm: true }),
-    );
-    expect(mockAdmin.rpc).toHaveBeenCalledWith("intake_create_contributor_profile", expect.anything());
+    // an organisation has no login of its own (migration 229)
+    expect(mockAdmin.auth.admin.createUser).not.toHaveBeenCalled();
+    expect(mockAdmin.rpc).toHaveBeenCalledWith("intake_create_contributor", expect.anything());
     expect(rpcArgs()).toMatchObject({
-      _target_id: NEW_USER_ID,
       _contributor_kind: "organization",
       _contributor_category: "churches-ministries",
       _contact_email: "hello@gracepointchurch.org.za",
@@ -212,7 +210,7 @@ describe("POST /api/intake/google-form — creating the listing", () => {
     const res = await POST(signedReq({ ...row, youtube: "javascript:alert(1)" }));
     expect(res.status).toBe(400);
     expect((await res.json()).error).toBe("invalid_youtube_url");
-    expect(mockAdmin.auth.admin.createUser).not.toHaveBeenCalled();
+    expect(mockAdmin.rpc).not.toHaveBeenCalled();
   });
 
   it("prefers NEXT_PUBLIC_SITE_URL for the listing URL", async () => {
@@ -290,11 +288,11 @@ describe("POST /api/intake/google-form — creating the listing", () => {
     expect((await res.json()).warnings[0]).toMatch(/No map pin/);
   });
 
-  it("uploads logo + cover under the new user's folder and stores the cover as [{url, caption}]", async () => {
+  it("uploads logo + cover under the intake folder and stores the cover as [{url, caption}]", async () => {
     await POST(signedReq({ ...row, logo: { mime: "image/png", base64: PNG_B64 }, cover: { mime: "image/jpeg", base64: JPEG_B64 } }));
     const paths = storageBucket.upload.mock.calls.map((c) => c[0] as string);
-    expect(paths[0]).toMatch(new RegExp(`^${NEW_USER_ID}/intake/logo-[0-9a-f-]{36}\\.png$`));
-    expect(paths[1]).toMatch(new RegExp(`^${NEW_USER_ID}/intake/cover-[0-9a-f-]{36}\\.jpg$`));
+    expect(paths[0]).toMatch(new RegExp(`^listings/intake/logo-[0-9a-f-]{36}\\.png$`));
+    expect(paths[1]).toMatch(new RegExp(`^listings/intake/cover-[0-9a-f-]{36}\\.jpg$`));
     expect(storageBucket.upload.mock.calls[1][2]).toMatchObject({ contentType: "image/jpeg", upsert: false });
     expect(rpcArgs()._logo_url).toBe(`https://cdn.test/${paths[0]}`);
     expect(rpcArgs()._cover_photo_urls).toEqual([{ url: `https://cdn.test/${paths[1]}`, caption: null }]);
@@ -323,46 +321,12 @@ describe("POST /api/intake/google-form — creating the listing", () => {
     expect(rpcArgs()._logo_url).toBeNull();
   });
 
-  const emailTaken = (error: { message: string; code?: string }) =>
-    mockAdmin.auth.admin.createUser.mockResolvedValueOnce({ data: { user: null }, error });
-
-  it("409 listing_exists with the live listing's URL on a re-approval (idempotent)", async () => {
-    emailTaken({ message: "A user with this email address has already been registered", code: "email_exists" });
-    profileLookup.maybeSingle.mockResolvedValueOnce({
-      data: { role: "contributor", contributor_slug: "grace-point-community-church", contributor_hidden: false },
-      error: null,
-    });
-    const res = await POST(signedReq(row));
-    expect(res.status).toBe(409);
-    const json = await res.json();
-    expect(json.error).toBe("listing_exists");
-    expect(json.url).toBe("http://localhost/c/grace-point-community-church");
-    expect(json.message).toContain("http://localhost/c/grace-point-community-church");
-    expect(json.message).not.toContain("hidden");
-    expect(mockAdmin.from).toHaveBeenCalledWith("profiles");
-    expect(profileLookup.eq).toHaveBeenCalledWith("email", row.owner_email);
-    expect(mockAdmin.rpc).not.toHaveBeenCalled();
-    expect(mockAdmin.auth.admin.deleteUser).not.toHaveBeenCalled();
-  });
-
-  it("409 listing_exists says so when that listing is hidden", async () => {
-    emailTaken({ message: "", code: "email_exists" });
-    profileLookup.maybeSingle.mockResolvedValueOnce({
-      data: { role: "contributor", contributor_slug: "grace-point", contributor_hidden: true },
-      error: null,
-    });
-    const json = await (await POST(signedReq(row))).json();
-    expect(json.error).toBe("listing_exists");
-    expect(json.message).toContain("(currently hidden)");
-  });
-
   const CITIZEN_ID = "44444444-4444-4444-8444-444444444444";
   const REQUEST_ID = "55555555-5555-4555-8555-555555555555";
 
   it("200 awaiting_confirmation for an existing citizen, with no listing and no welcome url", async () => {
-    emailTaken({ message: "A user with this email address has already been registered", code: "email_exists" });
     profileLookup.maybeSingle.mockResolvedValueOnce({
-      data: { id: CITIZEN_ID, role: "citizen", email: row.owner_email, contributor_status: "not_applied", contributor_slug: null, deleted_at: null },
+      data: { id: CITIZEN_ID, role: "citizen", email: row.owner_email, deleted_at: null },
       error: null,
     });
     mockAdmin.rpc.mockResolvedValueOnce({
@@ -376,15 +340,12 @@ describe("POST /api/intake/google-form — creating the listing", () => {
     expect(json.url).toBeUndefined();
     expect(json.message).not.toContain(row.owner_email);
     expect(mockAdmin.rpc).toHaveBeenCalledWith("create_intake_upgrade_request", expect.objectContaining({ _profile_id: CITIZEN_ID, _display_name: row.organisation_name }));
-    expect(mockAdmin.auth.admin.createUser).toHaveBeenCalledTimes(1);
-    expect(mockAdmin.auth.admin.deleteUser).not.toHaveBeenCalled();
     expect(profileLookup.insert).not.toHaveBeenCalled();
   });
 
   it("reuses a pending confirmation and does not email again", async () => {
-    emailTaken({ message: "already been registered", code: "email_exists" });
     profileLookup.maybeSingle.mockResolvedValueOnce({
-      data: { id: CITIZEN_ID, role: "citizen", email: row.owner_email, contributor_status: "not_applied" },
+      data: { id: CITIZEN_ID, role: "citizen", email: row.owner_email, deleted_at: null },
       error: null,
     });
     mockAdmin.rpc.mockResolvedValueOnce({
@@ -396,41 +357,18 @@ describe("POST /api/intake/google-form — creating the listing", () => {
     expect(json.message).toMatch(/already waiting/);
   });
 
-  it("409 account_not_eligible for a deleted account or a contributor with no slug", async () => {
-    for (const data of [
-      { id: CITIZEN_ID, role: "citizen", deleted_at: "2026-01-01T00:00:00.000Z" },
-      { id: CITIZEN_ID, role: "contributor", contributor_slug: null },
-    ]) {
-      emailTaken({ message: "already been registered", code: "email_exists" });
-      profileLookup.maybeSingle.mockResolvedValueOnce({ data, error: null });
-      const res = await POST(signedReq(row));
-      expect(res.status).toBe(409);
-      expect((await res.json()).error).toBe("account_not_eligible");
-    }
-    expect(mockAdmin.rpc).not.toHaveBeenCalled();
-    expect(mockAdmin.auth.admin.createUser).toHaveBeenCalledTimes(2);
+  it("asks somebody who already runs a listing the same way: one person can run several (migration 229)", async () => {
+    profileLookup.maybeSingle.mockResolvedValueOnce({ data: { id: CITIZEN_ID, role: "admin", email: row.owner_email, deleted_at: null }, error: null });
+    mockAdmin.rpc.mockResolvedValueOnce({ data: { success: true, request_id: REQUEST_ID, reused: false, expires_at: "2026-11-01T00:00:00.000Z" }, error: null });
+    expect(await (await POST(signedReq(row))).json()).toMatchObject({ success: true, status: "awaiting_confirmation" });
   });
 
-  it("409 email_already_registered with what to do, when the email belongs to an applicant or an admin", async () => {
-    for (const [data, words] of [
-      [{ role: "citizen", contributor_status: "pending", contributor_slug: null }, /application of its own/],
-      [{ role: "admin", contributor_status: "not_applied", contributor_slug: null }, /administrator/],
-    ] as const) {
-      mockAdmin.auth.admin.createUser.mockClear();
-      emailTaken({ message: "A user with this email address has already been registered" });
-      profileLookup.maybeSingle.mockResolvedValueOnce({ data, error: null });
-      const res = await POST(signedReq(row));
-      expect(res.status).toBe(409);
-      const json = await res.json();
-      expect(json.error).toBe("email_already_registered");
-      expect(json.message).toMatch(words);
-      expect(json.message).toMatch(/Become a Contributor/);
-      expect(json.message).toContain(row.owner_email);
-      // refused: no alias user, no profile, no ledger row
-      expect(mockAdmin.auth.admin.createUser).toHaveBeenCalledTimes(1);
-      expect(mockAdmin.rpc).not.toHaveBeenCalled();
-      expect(profileLookup.insert).not.toHaveBeenCalled();
-    }
+  it("409 account_not_eligible for a deleted account", async () => {
+    profileLookup.maybeSingle.mockResolvedValueOnce({ data: { id: CITIZEN_ID, role: "citizen", deleted_at: "2026-01-01T00:00:00.000Z" }, error: null });
+    const res = await POST(signedReq(row));
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toBe("account_not_eligible");
+    expect(mockAdmin.rpc).not.toHaveBeenCalled();
   });
 
   it("treats a literal No website and social as empty for a new account", async () => {
@@ -439,12 +377,12 @@ describe("POST /api/intake/google-form — creating the listing", () => {
     expect(rpcArgs()).toMatchObject({ _website_url: null, _facebook_url: null });
   });
 
-  it("409 email_already_registered even when the account lookup itself fails", async () => {
-    emailTaken({ message: "A user with this email address has already been registered" });
+  it("500, and nothing created, when the account lookup itself fails", async () => {
     profileLookup.maybeSingle.mockResolvedValueOnce({ data: null, error: { message: "boom" } });
     const res = await POST(signedReq(row));
-    expect(res.status).toBe(409);
-    expect((await res.json()).error).toBe("email_already_registered");
+    expect(res.status).toBe(500);
+    expect((await res.json()).error).toBe("create_failed");
+    expect(mockAdmin.rpc).not.toHaveBeenCalled();
   });
 
   describe("verify-first (C10): a new address is not attached until the owner confirms", () => {
@@ -452,8 +390,7 @@ describe("POST /api/intake/google-form — creating the listing", () => {
     it("records the ledger row for a brand-new address too (the owner confirms it is theirs)", async () => {
       const res = await POST(signedReq(row));
       expect((await res.json()).owner_has_account).toBe(false);
-      expect(mockAdmin.auth.admin.createUser).toHaveBeenCalledTimes(1);
-      expect(profileLookup.insert).toHaveBeenCalledWith(expect.objectContaining({ placeholder_id: NEW_USER_ID, claim_email: row.owner_email }));
+      expect(profileLookup.insert).toHaveBeenCalledWith(expect.objectContaining({ placeholder_id: NEW_ID, claim_email: row.owner_email }));
     });
 
     it("stores the owner address lower-cased and trimmed (the ledger refuses anything else)", async () => {
@@ -461,35 +398,35 @@ describe("POST /api/intake/google-form — creating the listing", () => {
       expect(profileLookup.insert).toHaveBeenCalledWith(expect.objectContaining({ claim_email: "daniel@gracepointchurch.org.za" }));
     });
 
-    it("a second open request for the same new address: 409 listing_pending, and the new placeholder is rolled back", async () => {
-      profileLookup.insert.mockResolvedValueOnce({ error: { code: "23505", message: "duplicate key" } });
-      profileLookup.maybeSingle.mockResolvedValueOnce({ data: { slug: "grace-point-first" }, error: null });
+    it("the same listing already waiting for this address: 409 listing_pending, and its images are removed", async () => {
+      mockAdmin.rpc.mockResolvedValueOnce({ data: { success: false, reason: "listing_pending", slug: "grace-point-first" }, error: null });
       const res = await POST(signedReq({ ...row, logo: { mime: "image/png", base64: PNG_B64 } }));
       expect(res.status).toBe(409);
       const json = await res.json();
       expect(json.error).toBe("listing_pending");
       expect(json.message).toContain("http://localhost/c/grace-point-first");
-      expect(mockAdmin.auth.admin.deleteUser).toHaveBeenCalledWith(NEW_USER_ID);
-      expect(storageBucket.remove).toHaveBeenCalledWith([expect.stringMatching(`^${NEW_USER_ID}/intake/logo-`)]);
+      expect(profileLookup.insert).not.toHaveBeenCalled();
+      expect(storageBucket.remove).toHaveBeenCalledWith([expect.stringMatching(`^listings/intake/logo-`)]);
     });
 
-    it("a ledger failure rolls the placeholder back and reports it (never a listing nobody is asked about)", async () => {
+    it("a ledger failure takes the listing back and reports it (never a listing nobody is asked about)", async () => {
       profileLookup.insert.mockResolvedValueOnce({ error: { code: "42P01", message: "relation does not exist" } });
       const res = await POST(signedReq(row));
       expect(res.status).toBe(500);
       expect((await res.json()).error).toBe("claim_ledger_failed");
-      expect(mockAdmin.auth.admin.deleteUser).toHaveBeenCalledWith(NEW_USER_ID);
+      expect(mockAdmin.from).toHaveBeenLastCalledWith("contributors");
+      expect(profileLookup.delete).toHaveBeenCalled();
+      expect(profileLookup.eq).toHaveBeenLastCalledWith("id", NEW_ID);
     });
 
   });
 
-  it("rolls back the auth user and uploaded images when the profile RPC fails", async () => {
-    mockAdmin.rpc.mockResolvedValueOnce({ data: { success: false, reason: "target_not_fresh" }, error: null });
+  it("removes the uploaded images when the create RPC fails", async () => {
+    mockAdmin.rpc.mockResolvedValueOnce({ data: { success: false, reason: "create_failed" }, error: null });
     const res = await POST(signedReq({ ...row, logo: { mime: "image/png", base64: PNG_B64 } }));
     expect(res.status).toBe(500);
-    expect((await res.json()).error).toBe("target_not_fresh");
-    expect(storageBucket.remove).toHaveBeenCalledWith([expect.stringMatching(`^${NEW_USER_ID}/intake/logo-`)]);
-    expect(mockAdmin.auth.admin.deleteUser).toHaveBeenCalledWith(NEW_USER_ID);
+    expect((await res.json()).error).toBe("create_failed");
+    expect(storageBucket.remove).toHaveBeenCalledWith([expect.stringMatching(`^listings/intake/logo-`)]);
   });
 });
 
@@ -524,7 +461,7 @@ describe("POST /api/intake/google-form — listing automation (mig 181)", () => 
       update: (payload: unknown) => ({
         eq: (column: string, value: unknown) => {
           updates.push({ table, payload, column, value });
-          return Promise.resolve({ error: table === "profiles" ? consentError : null });
+          return Promise.resolve({ error: table === "contributors" ? consentError : null });
         },
       }),
     })) as never);
@@ -544,16 +481,16 @@ describe("POST /api/intake/google-form — listing automation (mig 181)", () => 
     expect(inserts).toHaveLength(1);
     expect(inserts[0].table).toBe("listing_sources");
     expect(inserts[0].payload).toEqual([
-      { contributor_id: NEW_USER_ID, kind: "website", url: "https://church.example/", enabled: true },
-      { contributor_id: NEW_USER_ID, kind: "youtube", url: "https://www.youtube.com/@GraceChurchTV", enabled: true },
-      { contributor_id: NEW_USER_ID, kind: "facebook", url: "https://facebook.com/gracechurch", enabled: false },
-      { contributor_id: NEW_USER_ID, kind: "instagram", url: "https://www.instagram.com/gracechurch/", enabled: false },
+      { contributor_id: NEW_ID, kind: "website", url: "https://church.example/", enabled: true },
+      { contributor_id: NEW_ID, kind: "youtube", url: "https://www.youtube.com/@GraceChurchTV", enabled: true },
+      { contributor_id: NEW_ID, kind: "facebook", url: "https://facebook.com/gracechurch", enabled: false },
+      { contributor_id: NEW_ID, kind: "instagram", url: "https://www.instagram.com/gracechurch/", enabled: false },
     ]);
     expect(updates).toHaveLength(1);
     expect(updates[0]).toMatchObject({
-      table: "profiles",
+      table: "contributors",
       column: "id",
-      value: NEW_USER_ID,
+      value: NEW_ID,
       payload: { auto_update_level: "events_auto", auto_update_consent_source: "google_form", auto_update_consent_at: expect.any(String) },
     });
   });

@@ -14,10 +14,10 @@ type Api = {
   MAX: number;
   reasonText: (r: string) => string;
   invite: (sb: unknown, ev: string, c: string) => Promise<Res>;
-  respond: (sb: unknown, ev: string, accept: boolean) => Promise<Res>;
+  respond: (sb: unknown, ev: string, accept: boolean, contributorId?: string | null) => Promise<Res>;
   remove: (sb: unknown, ev: string, c: string) => Promise<Res>;
   listForEvent: (sb: unknown, ev: string) => Promise<{ contributorId: string; status: string }[]>;
-  myInvitations: (sb: unknown, uid: string) => Promise<Map<string, string>>;
+  myInvitations: (sb: unknown, contributorIds: string[]) => Promise<Map<string, { status: string; contributorId: string }>>;
   isHostOf: (ev: unknown, id: string) => boolean;
 };
 let C: Api;
@@ -27,15 +27,17 @@ beforeAll(() => {
 
 function fake(answer: { data?: unknown; error?: unknown } = {}) {
   const rpcs: { fn: string; args: unknown }[] = [];
-  const froms: { table: string; select?: string; eq: [string, unknown][] }[] = [];
+  const froms: { table: string; select?: string; eq: [string, unknown][]; in: [string, unknown][] }[] = [];
   const sb = {
     rpc(fn: string, args: unknown) { rpcs.push({ fn, args }); return Promise.resolve({ data: answer.data ?? null, error: answer.error ?? null }); },
     from(table: string) {
-      const call = { table, eq: [] as [string, unknown][] } as (typeof froms)[number];
+      const call = { table, eq: [] as [string, unknown][], in: [] as [string, unknown][] } as (typeof froms)[number];
       froms.push(call);
+      const answered = { then: (res: (v: unknown) => unknown) => res({ data: answer.data ?? null, error: answer.error ?? null }) };
       const chain: Record<string, unknown> = {
+        in(col: string, val: unknown) { call.in.push([col, val]); return Object.assign(chain, answered); },
         select(cols: string) { call.select = cols; return chain; },
-        eq(col: string, val: unknown) { call.eq.push([col, val]); return Object.assign(chain, { then: (res: (v: unknown) => unknown) => res({ data: answer.data ?? null, error: answer.error ?? null }) }); },
+        eq(col: string, val: unknown) { call.eq.push([col, val]); return Object.assign(chain, answered); },
       };
       return chain;
     },
@@ -51,11 +53,11 @@ describe("what the app sends", () => {
   });
   it("respond: accept and decline are a real boolean, whatever the caller passed", async () => {
     const a = fake({ data: { success: true, status: "accepted" } });
-    expect(await C.respond(a.sb, "ev1", true)).toEqual({ ok: true, status: "accepted" });
-    expect(a.rpcs).toEqual([{ fn: "respond_event_cohost", args: { p_event_id: "ev1", p_accept: true } }]);
+    expect(await C.respond(a.sb, "ev1", true, "org-1")).toEqual({ ok: true, status: "accepted" });
+    expect(a.rpcs).toEqual([{ fn: "respond_event_cohost", args: { p_event_id: "ev1", p_accept: true, p_contributor_id: "org-1" } }]);
     const d = fake({ data: { success: true, status: "declined" } });
     await C.respond(d.sb, "ev1", 0 as unknown as boolean);
-    expect(d.rpcs[0].args).toEqual({ p_event_id: "ev1", p_accept: false });
+    expect(d.rpcs[0].args).toEqual({ p_event_id: "ev1", p_accept: false, p_contributor_id: null });
   });
   it("remove: the exact function and argument names", async () => {
     const f = fake({ data: { success: true } });
@@ -103,13 +105,21 @@ describe("reads", () => {
     await expect(C.listForEvent(fake({ error: { message: "x" } }).sb, "ev1")).rejects.toBeTruthy();
     expect(await C.listForEvent(fake({ data: null }).sb, "ev1")).toEqual([]);
   });
-  it("myInvitations asks only for the signed-in person's rows and returns eventId -> status", async () => {
-    const f = fake({ data: [{ event_id: "e1", status: "invited" }, { event_id: "e2", status: "accepted" }] });
-    const m = await C.myInvitations(f.sb, "me");
-    expect(m.get("e1")).toBe("invited");
-    expect(m.get("e2")).toBe("accepted");
+  it("myInvitations asks only for the organisations this person owns, and an open one wins", async () => {
+    const f = fake({ data: [
+      { event_id: "e1", contributor_id: "org-1", status: "declined" }, { event_id: "e1", contributor_id: "org-2", status: "invited" },
+      { event_id: "e2", contributor_id: "org-1", status: "accepted" },
+    ] });
+    const m = await C.myInvitations(f.sb, ["org-1", "org-2"]);
+    expect(m.get("e1")).toEqual({ status: "invited", contributorId: "org-2" });
+    expect(m.get("e2")).toEqual({ status: "accepted", contributorId: "org-1" });
     expect(m.get("e3")).toBeUndefined();
-    expect(f.froms[0]).toMatchObject({ table: "event_cohosts", select: "event_id,status", eq: [["contributor_id", "me"]] });
+    expect(f.froms[0]).toMatchObject({ table: "event_cohosts", select: "event_id,contributor_id,status", in: [["contributor_id", ["org-1", "org-2"]]] });
+  });
+  it("myInvitations asks nothing for somebody who owns none", async () => {
+    const f = fake({ data: [] });
+    expect((await C.myInvitations(f.sb, [])).size).toBe(0);
+    expect(f.froms).toHaveLength(0);
   });
 });
 

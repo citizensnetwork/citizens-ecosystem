@@ -132,6 +132,8 @@
   const isPubliclyListed = (r) => !!r && (r.status || 'published') === 'published' && (r.visibility || 'public') === 'public';
   const publicRows = (rows) => (rows || []).filter(isPubliclyListed);
   // The owner's rows, whatever their status. No owner id means no rows, never "all rows".
+  // Is `id` the signed-in person, or an organisation they own? A listing's owner id is one or the other (migration 229).
+  const isMine = (app, id) => !!(id && app && app.realUser && (app.realUser.id === id || (app.realUser.ownListingIds || []).indexOf(id) !== -1));
   const ownedRows = (rows, ownerId) => (ownerId ? (rows || []).filter((r) => r.organizerId === ownerId) : []);
   // Fields that live on a row but arrive from other sources (map bubbles, the
   // per-event counts), so a fresh read of the row must not zero them.
@@ -325,7 +327,7 @@
     eventsFeedPath,
     isPubliclyListed,
     publicRows,
-    ownedRows,
+    ownedRows, isMine,
     mergeRowsById,
     eventCounts,
     SOCIAL_PLATFORMS,

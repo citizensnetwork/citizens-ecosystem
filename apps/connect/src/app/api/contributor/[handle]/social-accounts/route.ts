@@ -128,7 +128,7 @@ async function cardState(admin: ReturnType<typeof createAdminClient>, contributo
     admin.from("listing_sources").select("id, enabled").eq("contributor_id", contributorId).eq("kind", "youtube"),
     // The consent level is private: only the people who may change the card learn whether it is on.
     canManage
-      ? admin.from("profiles").select("auto_update_level").eq("id", contributorId).maybeSingle()
+      ? admin.from("contributors").select("auto_update_level").eq("id", contributorId).maybeSingle()
       : Promise.resolve({ data: null, error: null }),
     // Pages waiting for a choice: only for the person who logged in to Facebook, and never the token.
     canManage
@@ -331,7 +331,7 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   } else {
     const [{ data: account }, { data: profile }] = await Promise.all([
       admin.from("contributor_social_accounts").select("profile_url").eq("contributor_id", contributorId).eq("platform", "youtube").maybeSingle(),
-      admin.from("profiles").select("auto_update_level").eq("id", contributorId).maybeSingle(),
+      admin.from("contributors").select("auto_update_level").eq("id", contributorId).maybeSingle(),
     ]);
     const url = (account as { profile_url?: string } | null)?.profile_url;
     if (!url) return json({ error: "Connect your YouTube channel first." }, 409);

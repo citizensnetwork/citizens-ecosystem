@@ -27,6 +27,7 @@
  * without a second round-trip.
  */
 
+import { ownedByOrIn, withOwner } from "@/lib/events/cohosts";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { gateV1 } from "@/lib/v1Gate";
@@ -85,6 +86,7 @@ export async function GET(request: Request) {
         "latitude",
         "longitude",
         "created_by",
+        "contributor_id",
         "verified",
         "volunteer_openings",
         "created_at",
@@ -96,7 +98,7 @@ export async function GET(request: Request) {
     )
     .eq("status", "published");
 
-  if (createdBy) query = query.eq("created_by", createdBy);
+  if (createdBy) query = query.or(ownedByOrIn(createdBy, []));
   if (q) {
     // Allowlist letters/digits/space/hyphen/apostrophe — strips PostgREST
     // operator metacharacters so `or()` can't be steered (mirrors the
@@ -132,7 +134,7 @@ export async function GET(request: Request) {
     const { categories: _drop, ...rest } = r;
     void _drop;
     return {
-      ...rest,
+      ...withOwner(rest),
       category: cat?.slug ?? null,
       category_emoji: cat?.emoji ?? null,
       category_color: cat?.color ?? null,

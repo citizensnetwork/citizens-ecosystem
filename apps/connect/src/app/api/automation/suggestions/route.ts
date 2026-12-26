@@ -108,8 +108,8 @@ export async function POST(request: Request) {
     const cached = eligibility.get(contributorId);
     if (cached) return cached;
     const { data } = await admin
-      .from("profiles")
-      .select("id, role, contributor_status, contributor_hidden, deleted_at, auto_update_level, contributor_category")
+      .from("contributors")
+      .select("id, contributor_status, contributor_hidden, deleted_at, auto_update_level, contributor_category")
       .eq("id", contributorId)
       .maybeSingle();
     const result = contributorEligibility(data as ProfileForAutomation | null);
@@ -286,7 +286,7 @@ async function publishEvent(
       date: event.start,
       end_time: event.end,
       location: event.location,
-      created_by: contributorId,
+      contributor_id: contributorId,
       website_url: event.website_url,
       latitude: point ? point.lat : null,
       longitude: point ? point.lng : null,

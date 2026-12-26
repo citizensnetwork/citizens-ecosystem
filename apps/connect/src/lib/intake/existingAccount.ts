@@ -29,8 +29,6 @@ type ProfileHit = {
   id?: string;
   role?: string | null;
   email?: string | null;
-  contributor_slug?: string | null;
-  contributor_hidden?: boolean | null;
   deleted_at?: string | null;
 };
 
@@ -57,7 +55,7 @@ export async function respondWhenEmailExists(args: {
   images: { role: "logo" | "cover"; image: IntakeImage }[];
   warnings: string[];
   autoUpdate: unknown;
-  /** When the caller already read this row (createListingUser), skip a second lookup. */
+  /** When the caller already read this row (findListingOwner), skip a second lookup. */
   existing?: ProfileHit | null;
 }): Promise<NextResponse> {
   const { admin, email, origin, fields, images, warnings, autoUpdate } = args;
@@ -65,7 +63,7 @@ export async function respondWhenEmailExists(args: {
   if (!existing) {
     const { data, error } = await admin
       .from("profiles")
-      .select("id, role, email, contributor_slug, contributor_hidden, deleted_at")
+      .select("id, role, email, deleted_at")
       .eq("email", email)
       .maybeSingle();
 
@@ -74,26 +72,10 @@ export async function respondWhenEmailExists(args: {
     }
     existing = data as ProfileHit;
   }
-  if (existing.role === "contributor" && existing.contributor_slug) {
-    const url = `${origin}/c/${existing.contributor_slug}`;
-    const hidden = existing.contributor_hidden ? " (currently hidden)" : "";
-    return NextResponse.json(
-      {
-        error: "listing_exists",
-        message: `${email} already has a Contributor listing${hidden}: ${url} — nothing was changed.`,
-        url,
-      },
-      { status: 409 },
-    );
-  }
-
-  if (existing.role === "contributor") {
-    return fail(409, "account_not_eligible", "That email already belongs to a Contributor account, so nothing was changed.");
-  }
-  if (existing.role === "admin" || existing.deleted_at) {
+  if (existing.deleted_at) {
     return fail(409, "account_not_eligible", "That email can't take a Contributor listing this way, so nothing was changed.");
   }
-  if (existing.role !== "citizen" || typeof existing.id !== "string") {
+  if (typeof existing.id !== "string") {
     return fail(409, "email_already_registered", "That email already has an account, so no listing was created. Nothing was changed.");
   }
 
@@ -105,7 +87,7 @@ export async function respondWhenEmailExists(args: {
     const path = `${existing.id}/intake-upgrade/${randomUUID()}.${image.ext}`;
     const { error: upErr } = await storage.upload(path, image.bytes, { contentType: image.contentType, upsert: false });
     if (upErr) {
-      warnings.push(`${role === "logo" ? "Logo" : "Cover photo"} upload failed; it can be added after the upgrade is confirmed.`);
+      warnings.push(`${role === "logo" ? "Logo" : "Cover photo"} upload failed; it can be added after the listing is confirmed.`);
       continue;
     }
     uploaded.push(path);

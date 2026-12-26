@@ -29,7 +29,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { gateV1 } from "@/lib/v1Gate";
 import { isValidUUID } from "@/lib/validation";
-import { acceptedCohostEventIds, attachCoHostIds, createdByOrIn } from "@/lib/events/cohosts";
+import { acceptedCohostEventIds, attachCoHostIds, withOwner, ownedByOrIn } from "@/lib/events/cohosts";
 import { missingLetsColumn } from "@/lib/events/letsColumn";
 import { EVENT_PLACE_COLUMNS, missingEventPlaceColumns } from "@/lib/events/placeColumns";
 import { attachGalleryUrls } from "@/lib/listingGallery";
@@ -65,6 +65,7 @@ const FEED_COLUMNS = [
   "latitude",
   "longitude",
   "created_by",
+  "contributor_id",
   "created_at",
   "community_contributor",
   "volunteer_openings",
@@ -192,7 +193,7 @@ export async function GET(request: Request) {
     if (category) q = q.eq("category", category);
     if (from) q = q.gte("date", from);
     if (to) q = q.lte("date", to);
-    if (createdBy) q = q.or(createdByOrIn(createdBy, cohostedIds));
+    if (createdBy) q = q.or(ownedByOrIn(createdBy, cohostedIds));
     if (letsOnly && withLets) q = q.not("lets_starter", "is", null);
     if (hasProximity) q = q.not("latitude", "is", null).not("longitude", "is", null);
     return q.order("date", { ascending: true }).range(preFetchOffset, preFetchOffset + preFetchLimit - 1);
@@ -236,7 +237,7 @@ export async function GET(request: Request) {
     [k: string]: unknown;
   };
 
-  let rows: EventRow[] = (data ?? []) as unknown as EventRow[];
+  let rows: EventRow[] = ((data ?? []) as unknown as EventRow[]).map(withOwner);
   let hasMore = rows.length === preFetchLimit;
 
   if (hasProximity) {

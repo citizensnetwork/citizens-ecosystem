@@ -76,7 +76,7 @@ serve(async (req) => {
     const broadcastId: string | undefined = record?.id;
     const entityType: string | undefined = record?.entity_type;
     const entityId: string | undefined = record?.entity_id;
-    const contributorId: string | undefined = record?.contributor_id;
+    const contributorId: string | undefined = record?.contributor_id ?? record?.author_id;   // an organisation, or the person whose own event it is
     const body: string | undefined = record?.body;
 
     // Ignore deletes/soft-deletes forwarded to this function
@@ -137,7 +137,14 @@ serve(async (req) => {
     }
 
     // Exclude the sender from their own broadcast
-    rawUserIds = rawUserIds.filter((id) => id !== contributorId);
+    const { data: ownerRows } = await supabase
+      .from("team_memberships")
+      .select("member_id")
+      .eq("contributor_id", contributorId)
+      .eq("role", "owner")
+      .eq("status", "active");
+    const senders = new Set([contributorId, ...(ownerRows ?? []).map((o) => o.member_id as string)]);
+    rawUserIds = rawUserIds.filter((id) => !senders.has(id));
 
     if (rawUserIds.length === 0) {
       return new Response(JSON.stringify({ notified: 0, reason: "no_recipients" }), {

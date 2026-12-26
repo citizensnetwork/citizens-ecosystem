@@ -13,7 +13,7 @@
 //    window.CC_AUTOMATION_HELPERS     the pure parts, unit-tested without a browser
 //
 //  Everything runs on the owner's OWN session (RLS) and three SECURITY DEFINER
-//  functions (mig 181): get_my_automation_settings, set_my_automation_level,
+//  functions (mig 181): get_contributor_automation_settings, set_contributor_automation_level,
 //  decide_listing_suggestion. The consent columns are private and server-owned;
 //  nothing here can write them directly. A suggestion's text is rendered as text
 //  (never HTML). No third-party images are imported (the CSP would block them).
@@ -252,15 +252,15 @@
     const [busy, setBusy] = useState(false);
     // Set when the server says it cannot save edits yet (the database function is not deployed): the form then stops offering Save.
     const [saveOff, setSaveOff] = useState(false);
-    // An editor writes sources against the listing, not their own profile.
-    const uid = listingRole === 'editor' ? activeContributorId : (realUser ? realUser.id : null);
+    // Sources belong to the listing on screen, never to the person.
+    const uid = realUser ? activeContributorId : null;
 
     const load = useCallback(async () => {
       if (!enabled || !uid) { setData({ status: 'idle', settings: null, sources: [], suggestions: [] }); return; }
       try {
         const [settings, sources, suggestions] = await Promise.all([
           canManageConsent
-            ? sb.rpc('get_my_automation_settings')
+            ? sb.rpc('get_contributor_automation_settings', { _contributor_id: uid })
             : Promise.resolve({ data: { success: true, level: 'suggest' }, error: null }),
           sb.from('listing_sources').select('id, kind, url, enabled, last_checked_at, last_status, created_at').eq('contributor_id', uid).order('created_at', { ascending: true }),
           sb.from('listing_suggestions').select('id, kind, payload, source_url, status, published_ref, created_at, decided_at').eq('contributor_id', uid).order('created_at', { ascending: false }).limit(200),
@@ -285,7 +285,7 @@
     const failed = (what) => { toast('Could not ' + what + '. Please try again.', 'red'); return false; };
 
     const setLevel = guard(async (level) => {
-      const { data: res, error } = await sb.rpc('set_my_automation_level', { _level: level });
+      const { data: res, error } = await sb.rpc('set_contributor_automation_level', { _contributor_id: uid, _level: level });
       if (error || !res || !res.success) return failed('change that setting');
       toast(level === 'off' ? 'Automatic updates are off. Nothing more will be read.' : 'Saved. Automatic updates are on.', level === 'off' ? 'gold' : 'green');
       await load();

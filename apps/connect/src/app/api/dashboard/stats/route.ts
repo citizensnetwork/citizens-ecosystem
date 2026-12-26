@@ -25,9 +25,10 @@
  *   500 — RPC failed
  */
 
+import { ownContributor } from "@/lib/contributors/own";
 import { NextResponse } from "next/server";
 import { getRouteAuth } from "@/lib/supabase/route";
-import { isAdmin as profileIsAdmin, isApprovedContributor } from "@/lib/profiles/capabilities";
+import { isAdmin as profileIsAdmin } from "@/lib/profiles/capabilities";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -41,15 +42,14 @@ export async function GET(request: Request) {
 
   const { data: me } = await supabase
     .from("profiles")
-    .select("role, contributor_status")
+    .select("role")
     .eq("id", user.id)
     .maybeSingle();
 
   const isAdmin = profileIsAdmin(me);
-  const isApprovedContributorUser =
-    isApprovedContributor(me);
+  const own = await ownContributor(request, supabase, user.id);
 
-  if (!isAdmin && !isApprovedContributorUser) {
+  if (!isAdmin && !own) {
     return NextResponse.json(
       { error: "Dashboard is for approved contributors and admins only" },
       { status: 403 },
@@ -75,8 +75,8 @@ export async function GET(request: Request) {
   };
 
   const [statsRes, audienceRes, healthRes, trendsRes] = (await Promise.all([
-    run(supabase.rpc("get_org_event_stats", { p_org_id: user.id })),
-    run(supabase.rpc("get_org_audience", { p_org_id: user.id })),
+    own ? run(supabase.rpc("get_org_event_stats", { p_org_id: own.id })) : Promise.resolve(null),
+    own ? run(supabase.rpc("get_org_audience", { p_org_id: own.id })) : Promise.resolve(null),
     isAdmin ? run(supabase.rpc("get_community_health")) : Promise.resolve(null),
     isAdmin ? run(supabase.rpc("get_category_trends")) : Promise.resolve(null),
   ])) as [RpcResult, RpcResult, RpcResult, RpcResult];
@@ -104,7 +104,7 @@ export async function GET(request: Request) {
     {
       data: {
         role: isAdmin ? "admin" : "contributor",
-        org_id: user.id,
+        org_id: own?.id ?? null,
         stats: statsRes?.data ?? null,
         audience: audienceRes?.data ?? null,
         community_health: isAdmin ? (healthRes?.data ?? null) : undefined,

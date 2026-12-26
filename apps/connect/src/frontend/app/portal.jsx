@@ -444,10 +444,8 @@
     const T = S().social;
     const kind = ctx.kind;
     const forget = () => { if (window.MapV2Sheet && window.MapV2Sheet.forgetDetail && c.slug) window.MapV2Sheet.forgetDetail(c.slug); };
-    // A Moment is always posted as the person who is signed in, so only the Contributor themselves gets the box.
-    const own = !!(app.realUser && app.realUser.id === contributorId);
     const box = kind === 'update' ? h(UpdateBox, { ctx }) : kind === 'moment'
-      ? (own && window.MomentsBox ? h(Plate, null, h(window.MomentsBox, { sb: window.CC_SUPABASE, me: app.realUser.id, toast: app.toast, onChanged: forget })) : h('p', { 'data-mv2': 'portal-empty' }, T.ownerMoment))
+      ? (isOwner && app.realUser && window.MomentsBox ? h(Plate, null, h(window.MomentsBox, { sb: window.CC_SUPABASE, me: app.realUser.id, contributorId, toast: app.toast, onChanged: forget })) : h('p', { 'data-mv2': 'portal-empty' }, T.ownerMoment))
       : canEdit ? h(window.PageHero.Button, { primary: true, icon: 'PenSquare', label: T.write, onClick: () => open('post') }) : h('p', { 'data-mv2': 'portal-empty' }, S().viewOnly);
     return [
       h(Splash, { key: 'say', src: picture, cat }, h('h2', { 'data-mv2': 'portal-name' }, T.say),
@@ -799,11 +797,14 @@
     const counts = { today: (isOwner ? waiting.messages + waiting.helpers.length : 0) + waiting.posts + waiting.updates, people: 0 };
     const Str = window.MapV2Strings.sheet.cp;
     const creating = !!app.createKind;
+    // Every listing this person looks after: the ones they own first, then the ones they help with.
+    const choices = (app.ownListings || []).map((o) => ({ id: o.id, name: o.name }))
+      .concat((app.teamListings || []).map((t) => ({ id: t.id, name: t.contributor && t.contributor.name })));
     const note = h(React.Fragment, null,
       isOwner ? null : h('span', { 'data-mv2': 'portal-tag' }, T.roles[role]),
-      (app.teamListings || []).length ? h('select', {
-        'aria-label': T.pickListing, 'data-mv2': 'portal-pick', value: isOwner ? '' : contributorId, onChange: (e) => app.pickTeamListing && app.pickTeamListing(e.target.value || null),
-      }, app.role === 'contributor' ? h('option', { value: '' }, T.myListing) : null, app.teamListings.map((t) => h('option', { key: t.id, value: t.id }, (t.contributor && t.contributor.name) || T.myListing))) : null);
+      choices.length > 1 ? h('select', {
+        'aria-label': T.pickListing, 'data-mv2': 'portal-pick', value: contributorId, onChange: (e) => app.pickTeamListing && app.pickTeamListing(e.target.value),
+      }, choices.map((o) => h('option', { key: o.id, value: o.id }, o.name || T.myListing))) : null);
 
     return h('div', { className: 'flex-1 flex flex-col min-h-0', 'data-screen': 'dashboard', 'data-mv2': 'cp-screen' },
       h('div', { id: 'main-scroll', className: 'flex-1 overflow-y-auto pb-28 md:pb-8' },

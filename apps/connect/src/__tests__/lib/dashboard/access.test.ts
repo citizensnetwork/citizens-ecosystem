@@ -53,7 +53,6 @@ const LISTING_ID = "44444444-4444-4444-8444-444444444444";
 
 const openListing = {
   id: LISTING_ID,
-  role: "contributor",
   contributor_status: "approved",
   contributor_hidden: false,
   deleted_at: null,
@@ -80,18 +79,18 @@ function tables(map: Record<string, Array<{ data: unknown; error: unknown }>>) {
 }
 
 describe("checkDashboardAccess", () => {
-  it("allows an approved admin contributor to access their own dashboard", async () => {
+  it("allows an admin to open the dashboard of an organisation they own", async () => {
     asUser(ADMIN_ID);
     tables({
-      profiles: [{ data: { id: ADMIN_ID, role: "admin", contributor_status: "approved" }, error: null }],
-      team_memberships: [{ data: null, error: null }],
+      contributors: [{ data: openListing, error: null }],
+      team_memberships: [{ data: { role: "owner", status: "active" }, error: null }],
     });
 
     await expect(checkDashboardAccess("admin-org")).resolves.toEqual({
       hasAccess: true,
       isOwner: true,
       isAdminWithAccess: false,
-      contributorId: ADMIN_ID,
+      contributorId: LISTING_ID,
       teamRole: "owner",
     });
   });
@@ -99,7 +98,7 @@ describe("checkDashboardAccess", () => {
   it("treats an active owner membership as the owner", async () => {
     asUser(OWNER_ID);
     tables({
-      profiles: [{ data: openListing, error: null }],
+      contributors: [{ data: openListing, error: null }],
       team_memberships: [{ data: { role: "owner", status: "active" }, error: null }],
     });
     await expect(checkDashboardAccess("org")).resolves.toMatchObject({
@@ -113,7 +112,7 @@ describe("checkDashboardAccess", () => {
   it("lets an active editor open a live listing", async () => {
     asUser(MEMBER_ID);
     tables({
-      profiles: [{ data: openListing, error: null }],
+      contributors: [{ data: openListing, error: null }],
       team_memberships: [{ data: { role: "editor", status: "active" }, error: null }],
     });
     await expect(checkDashboardAccess("org")).resolves.toEqual({
@@ -128,7 +127,7 @@ describe("checkDashboardAccess", () => {
   it("lets an active viewer open a live listing without write power", async () => {
     asUser(MEMBER_ID);
     tables({
-      profiles: [{ data: openListing, error: null }],
+      contributors: [{ data: openListing, error: null }],
       team_memberships: [{ data: { role: "viewer", status: "active" }, error: null }],
     });
     const access = await checkDashboardAccess("org");
@@ -149,23 +148,29 @@ describe("checkDashboardAccess", () => {
     async (status) => {
       asUser(MEMBER_ID);
       tables({
-        profiles: [
-          { data: openListing, error: null },
-          { data: { role: "citizen" }, error: null },
-        ],
+        contributors: [{ data: openListing, error: null }],
+        profiles: [{ data: { role: "citizen" }, error: null }, { data: { role: "citizen" }, error: null }],
         team_memberships: [{ data: { role: "editor", status }, error: null }],
       });
       await expect(checkDashboardAccess("org")).resolves.toEqual({ hasAccess: false });
     },
   );
 
+  it("denies a person whose own id is the organisation's: only a membership opens it (migration 229)", async () => {
+    asUser(LISTING_ID);
+    tables({
+      contributors: [{ data: openListing, error: null }],
+      profiles: [{ data: { role: "citizen" }, error: null }],
+      team_memberships: [{ data: null, error: null }],
+    });
+    await expect(checkDashboardAccess("org")).resolves.toEqual({ hasAccess: false });
+  });
+
   it("denies a stranger", async () => {
     asUser(MEMBER_ID);
     tables({
-      profiles: [
-        { data: openListing, error: null },
-        { data: { role: "citizen" }, error: null },
-      ],
+      contributors: [{ data: openListing, error: null }],
+      profiles: [{ data: { role: "citizen" }, error: null }, { data: { role: "citizen" }, error: null }],
       team_memberships: [{ data: null, error: null }],
     });
     await expect(checkDashboardAccess("org")).resolves.toEqual({ hasAccess: false });
@@ -179,10 +184,8 @@ describe("checkDashboardAccess", () => {
     ]) {
       asUser(MEMBER_ID);
       tables({
-        profiles: [
-          { data: listing, error: null },
-          { data: { role: "citizen" }, error: null },
-        ],
+        contributors: [{ data: listing, error: null }],
+        profiles: [{ data: { role: "citizen" }, error: null }, { data: { role: "citizen" }, error: null }],
         team_memberships: [{ data: { role: "editor", status: "active" }, error: null }],
       });
       await expect(checkDashboardAccess("org")).resolves.toEqual({ hasAccess: false });
@@ -190,10 +193,10 @@ describe("checkDashboardAccess", () => {
   });
 
   it("still lets the owner into a hidden listing", async () => {
-    asUser(LISTING_ID);
+    asUser(OWNER_ID);
     tables({
-      profiles: [{ data: { ...openListing, contributor_hidden: true }, error: null }],
-      team_memberships: [{ data: null, error: null }],
+      contributors: [{ data: { ...openListing, contributor_hidden: true }, error: null }],
+      team_memberships: [{ data: { role: "owner", status: "active" }, error: null }],
     });
     await expect(checkDashboardAccess("org")).resolves.toMatchObject({
       hasAccess: true,
@@ -205,10 +208,8 @@ describe("checkDashboardAccess", () => {
   it("lets an admin in only with an approved unrevoked grant", async () => {
     asUser(ADMIN_ID);
     tables({
-      profiles: [
-        { data: openListing, error: null },
-        { data: { role: "admin" }, error: null },
-      ],
+      contributors: [{ data: openListing, error: null }],
+      profiles: [{ data: { role: "admin" }, error: null }, { data: { role: "admin" }, error: null }],
       team_memberships: [{ data: null, error: null }],
       contributor_access_requests: [{ data: { id: "grant", expires_at: "2099-01-01", revoked_at: null }, error: null }],
     });
@@ -224,10 +225,8 @@ describe("checkDashboardAccess", () => {
   it("denies an admin with no grant", async () => {
     asUser(ADMIN_ID);
     tables({
-      profiles: [
-        { data: openListing, error: null },
-        { data: { role: "admin" }, error: null },
-      ],
+      contributors: [{ data: openListing, error: null }],
+      profiles: [{ data: { role: "admin" }, error: null }, { data: { role: "admin" }, error: null }],
       team_memberships: [{ data: null, error: null }],
       contributor_access_requests: [{ data: null, error: null }],
     });

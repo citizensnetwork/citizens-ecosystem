@@ -25,7 +25,7 @@ function from(table: string) {
     chain[op] = record(op);
   }
   chain.maybeSingle = () =>
-    Promise.resolve(table === "profiles" ? { data: { id: A, full_name: "Probe Org" }, error: null } : { data: null, error: null });
+    Promise.resolve(table === "contributors" ? { data: { id: A, full_name: "Probe Org" }, error: null } : { data: null, error: null });
   chain.then = (res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) =>
     Promise.resolve(answers[table] ?? { data: [], error: null, count: 0 }).then(res, rej);
   return chain;

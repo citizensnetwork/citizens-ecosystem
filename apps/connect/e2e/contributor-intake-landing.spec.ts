@@ -109,7 +109,7 @@ async function signedInAs(page: Page, profile: { role: string; contributor_statu
       askCalls.push(Date.now());
       return route.fulfill({
         json: waiting
-          ? { found: true, mode: "self", eligible: true, name: LISTING.full_name, slug: SLUG, category: "churches-ministries", kind: "ministry", logo_url: null }
+          ? { found: true, mode: "attach", eligible: true, name: LISTING.full_name, slug: SLUG, category: "churches-ministries", kind: "ministry", logo_url: null }
           : { found: false },
       });
     }
@@ -124,15 +124,15 @@ test.describe("Sign-in landing for a form-created listing", () => {
   // bypass it so the fake project stays fully separate from production.
   test.use({ bypassCSP: true });
 
-  test("an owner signed in AS their listing is ASKED to confirm; signing in claims nothing", async ({ page }) => {
-    const { rpcCalls, claimCalls, confirmCalls } = await signedInAs(page, { role: "contributor", contributor_status: "approved" }, true);
+  test("the owner of a listing made for their email is ASKED to confirm; signing in claims nothing", async ({ page }) => {
+    const { rpcCalls, claimCalls, confirmCalls } = await signedInAs(page, { role: "citizen", contributor_status: "not_applied" }, true);
     await page.goto("/");
 
     const dialog = page.getByRole("dialog");
-    await expect(dialog.getByRole("heading", { name: /Is .*Grace Point Community Church.* your listing\?/ })).toBeVisible({ timeout: 15_000 });
+    await expect(dialog.getByRole("heading", { name: /Attach .*Grace Point Community Church.* to your account\?/ })).toBeVisible({ timeout: 15_000 });
     await expect.poll(() => claimCalls.length).toBe(1);
     // The old silent stamp is gone: no RPC, and no Confirm request, until a person presses the button.
-    expect(rpcCalls).not.toContain("mark_own_listing_claimed");
+    expect(rpcCalls).not.toContain("claim_admin_created_contributor");
     expect(confirmCalls).toHaveLength(0);
     await expect(page.getByText("Your listing is live", { exact: false })).toHaveCount(0);
     // They are not taken anywhere until they answer: Confirm is what opens the dashboard.
@@ -145,7 +145,7 @@ test.describe("Sign-in landing for a form-created listing", () => {
 
     await expect(page.locator('[data-screen="discover"]')).toBeVisible({ timeout: 15_000 });
     await expect.poll(() => claimCalls.length).toBe(1);
-    expect(rpcCalls).not.toContain("mark_own_listing_claimed");
+    expect(rpcCalls).not.toContain("claim_admin_created_contributor");
     expect(confirmCalls).toHaveLength(0);
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.getByText(/No pending listing|could not claim/i)).toHaveCount(0);

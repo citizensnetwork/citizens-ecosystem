@@ -46,13 +46,12 @@ type Tally = { due: number; refreshed: number; failed: number; not_found: number
 async function due(admin: Admin, platforms: string[], fresh: string) {
   return admin
     .from("contributor_social_accounts")
-    .select("id, contributor_id, platform, external_id, handle, display_name, profile_url, profiles!inner(role, contributor_status, contributor_hidden, deleted_at)")
+    .select("id, contributor_id, platform, external_id, handle, display_name, profile_url, contributors!inner(contributor_status, contributor_hidden, deleted_at)")
     .in("platform", platforms)
     .or(`last_synced_at.is.null,last_synced_at.lt.${fresh}`)
-    .eq("profiles.role", "contributor")
-    .eq("profiles.contributor_status", "approved")
-    .eq("profiles.contributor_hidden", false)
-    .is("profiles.deleted_at", null)
+    .eq("contributors.contributor_status", "approved")
+    .eq("contributors.contributor_hidden", false)
+    .is("contributors.deleted_at", null)
     .order("last_synced_at", { ascending: true, nullsFirst: true })
     .limit(BATCH);
 }

@@ -54,7 +54,7 @@
 import { getRouteAuth } from "@/lib/supabase/route";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { NextResponse, type NextRequest } from "next/server";
-import { createListingUser, pendingListingMessage, registerListingClaim } from "@/lib/listingClaim";
+import { findListingOwner, pendingListingMessage, registerListingClaim } from "@/lib/listingClaim";
 import { requireAdmin, logAdminAction } from "@/lib/adminGuard";
 import { checkRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 import { coercePublicUrl, normalisePublicUrl } from "@/lib/publicUrl";
@@ -137,33 +137,14 @@ export async function POST(request: NextRequest) {
 
   const admin = createAdminClient();
 
-  // 1. Create the auth user this listing will live under (a placeholder: no password, no OAuth identity, only
-  //    ever usable by its owner once they have confirmed). If the address already has an account the user gets
-  //    an alias address instead. Only the service_role client can call the Admin Auth API.
+  // 1. Does the owner already have an account? It decides what the welcome email says; the listing itself never needs one.
   const origin = siteBase(request);
-  const listingUser = await createListingUser(admin, {
-    claimEmail: fields.claimEmail,
-    userMetadata: { full_name: fields.displayName, created_by_admin: true },
-    origin,
-  });
-  if (!listingUser.ok) {
-    return NextResponse.json(
-      { error: listingUser.error, ...(listingUser.message ? { message: listingUser.message } : {}) },
-      { status: listingUser.status },
-    );
-  }
-  const { userId: newUserId, ownerHasAccount } = listingUser;
+  const owner = await findListingOwner(admin, fields.claimEmail);
+  if (!owner.ok) return NextResponse.json({ error: owner.error, message: owner.message }, { status: owner.status });
+  const ownerHasAccount = owner.profile !== null;
 
-  // 2. Fill in the Contributor fields via the admin_create_contributor_profile
-  //    RPC, called through the ADMIN'S OWN session (`supabase`, resolved
-  //    above by getRouteAuth) — NOT the service_role client. profiles has a
-  //    protect_role_column trigger whose only non-self-row bypass is
-  //    `is_admin()`, which resolves auth.uid() from the calling connection;
-  //    service_role has no auth.uid(), so a raw service_role UPDATE here
-  //    would be rejected by that trigger. Calling the RPC as the admin's own
-  //    authenticated user is what makes the bypass fire correctly.
-  const { data: rpcData, error: rpcErr } = await supabase.rpc("admin_create_contributor_profile", {
-    _target_id: newUserId,
+  // 2. Make the organisation, through the ADMIN'S OWN session: the function asks is_admin() of whoever calls it.
+  const { data: rpcData, error: rpcErr } = await supabase.rpc("admin_create_contributor", {
     _display_name: fields.displayName,
     _claim_email: fields.claimEmail,
     _contributor_kind: fields.kind,
@@ -182,9 +163,14 @@ export async function POST(request: NextRequest) {
     _gallery_urls: galleryUrls,
   });
 
-  const result = rpcData as { success?: boolean; reason?: string; slug?: string } | null;
-  if (rpcErr || !result?.success) {
-    await admin.auth.admin.deleteUser(newUserId).catch(() => {});
+  const result = rpcData as { success?: boolean; reason?: string; slug?: string; contributor_id?: string } | null;
+  if (result?.reason === "listing_pending") {
+    return NextResponse.json(
+      { error: "listing_pending", message: pendingListingMessage(fields.claimEmail, result.slug ?? null, origin) },
+      { status: 409 },
+    );
+  }
+  if (rpcErr || !result?.success || !result.contributor_id) {
     console.error("[/api/admin/contributors/create] profile rpc", rpcErr, result);
     return NextResponse.json(
       { error: result?.reason ?? "create_failed" },
@@ -192,7 +178,12 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // Columns migration 170's RPC does not take. Written as the admin, and only
+  const contributorId = result.contributor_id;
+  const takeBack = async () => {
+    await admin.from("contributors").delete().eq("id", contributorId);
+  };
+
+  // Columns the function does not take. Written as the server, past the admin check above, and only
   // when there is something to store, so a create that leaves them blank
   // stays a single RPC call.
   const extras: Record<string, unknown> = {};
@@ -202,43 +193,36 @@ export async function POST(request: NextRequest) {
   if (fields.socials.whatsapp_number) extras.whatsapp_number = fields.socials.whatsapp_number;
   if (covers) extras.cover_photo_urls = covers;
   if (Object.keys(extras).length > 0) {
-    const { data: updated, error: updateErr } = await supabase
-      .from("profiles")
+    const { data: updated, error: updateErr } = await admin
+      .from("contributors")
       .update(extras)
-      .eq("id", newUserId)
+      .eq("id", contributorId)
       .select("id")
       .maybeSingle();
-    if (updateErr || !updated || updated.id !== newUserId) {
-      await admin.auth.admin.deleteUser(newUserId).catch(() => {});
+    if (updateErr || !updated || updated.id !== contributorId) {
+      await takeBack();
       console.error("[/api/admin/contributors/create] listing extras", updateErr);
       return NextResponse.json({ error: "create_failed" }, { status: 500 });
     }
   }
 
-  // The ledger row: from here the owner is asked to confirm. A second open request for the same address is
-  // refused by the database; roll this one back and say which listing is already waiting.
+  // The ledger row: from here the owner is asked to confirm. 
   const claim = await registerListingClaim(admin, {
-    placeholderId: newUserId,
+    contributorId,
     slug: result.slug ?? "",
     claimEmail: fields.claimEmail,
     source: "admin_create",
   });
   if (!claim.ok) {
-    await admin.auth.admin.deleteUser(newUserId).catch(() => {});
-    if (claim.reason === "duplicate") {
-      return NextResponse.json(
-        { error: "listing_pending", message: pendingListingMessage(fields.claimEmail, claim.existingSlug, origin) },
-        { status: 409 },
-      );
-    }
+    await takeBack();
     return NextResponse.json({ error: "create_failed" }, { status: 500 });
   }
 
   await logAdminAction(supabase, {
     actorId: guard.user.id,
     action: "contributor_created",
-    targetType: "profile",
-    targetId: newUserId,
+    targetType: "contributor",
+    targetId: contributorId,
     metadata: { display_name: fields.displayName, claim_email: fields.claimEmail },
   });
 
@@ -266,7 +250,7 @@ export async function POST(request: NextRequest) {
 
   return NextResponse.json({
     success: true,
-    contributor_id: newUserId,
+    contributor_id: contributorId,
     slug: result.slug,
     claim_email: fields.claimEmail,
     onMap,

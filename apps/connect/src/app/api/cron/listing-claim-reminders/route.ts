@@ -65,7 +65,7 @@ export async function GET(request: Request) {
     if (stamp.error || !stamp.data || stamp.data.length === 0) continue;
 
     const { data: listing } = await admin
-      .from("profiles")
+      .from("contributors")
       .select("full_name, contributor_hidden, deleted_at")
       .eq("id", row.placeholder_id)
       .maybeSingle();

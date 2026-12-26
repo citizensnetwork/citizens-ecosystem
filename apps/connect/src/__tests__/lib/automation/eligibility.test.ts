@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { ELIGIBLE_LEVELS, contributorEligibility } from "@/lib/automation/eligibility";
 import { AUTO_UPDATE_LEVELS } from "@/lib/automation/suggestions";
 
-const ok = { role: "contributor", contributor_status: "approved", contributor_hidden: false, deleted_at: null, auto_update_level: "suggest" };
+const ok = { contributor_status: "approved", contributor_hidden: false, deleted_at: null, auto_update_level: "suggest" };
 
 describe("contributorEligibility: the one rule the three machine routes share", () => {
   it("an approved, visible, undeleted Contributor at 'suggest' or 'events_auto' is eligible at that level", () => {
@@ -13,8 +13,6 @@ describe("contributorEligibility: the one rule the three machine routes share", 
 
   it.each([
     ["no profile", null],
-    ["a Citizen", { ...ok, role: "citizen" }],
-    ["an admin", { ...ok, role: "admin" }],
     ["a pending applicant", { ...ok, contributor_status: "pending" }],
     ["a rejected applicant", { ...ok, contributor_status: "rejected" }],
     ["a hidden listing", { ...ok, contributor_hidden: true }],

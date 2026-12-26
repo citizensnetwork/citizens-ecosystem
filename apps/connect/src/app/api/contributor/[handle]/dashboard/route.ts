@@ -58,13 +58,13 @@ export async function GET(
     supabase
       .from("places")
       .select("id", { count: "exact", head: true })
-      .eq("created_by", contributorId),
+      .eq("contributor_id", contributorId),
 
     // Upcoming events count
     supabase
       .from("events")
       .select("id", { count: "exact", head: true })
-      .eq("created_by", contributorId)
+      .eq("contributor_id", contributorId)
       .eq("status", "published")
       .gte("date", new Date().toISOString()),
 
@@ -75,15 +75,15 @@ export async function GET(
     // RSVPs in period
     supabase
       .from("rsvps")
-      .select("event_id, events!inner(created_by)", { count: "exact", head: true })
-      .eq("events.created_by", contributorId)
+      .select("event_id, events!inner(contributor_id)", { count: "exact", head: true })
+      .eq("events.contributor_id", contributorId)
       .gte("created_at", sinceIso),
 
     // DM conversations this contributor is part of
     supabase
-      .from("conversation_participants")
-      .select("conversation_id", { count: "exact", head: true })
-      .eq("user_id", contributorId),
+      .from("conversations")
+      .select("id", { count: "exact", head: true })
+      .eq("contributor_id", contributorId),
 
     // Active team members
     supabase
@@ -104,7 +104,7 @@ export async function GET(
     supabase
       .from("events")
       .select("id, title, date, image_url, rsvps(id)")
-      .eq("created_by", contributorId)
+      .eq("contributor_id", contributorId)
       .eq("status", "published")
       .gte("date", sinceIso)
       .order("date", { ascending: true })

@@ -72,11 +72,11 @@ test.describe("The owner's card", () => {
     await mockAppShell(page, { supabaseUrl: FAKE_PROJECT, anonKey: "e2e-anon-key" });
     await page.route("**/api/contributor/claim", (r: Route) => r.fulfill({ status: 404, json: { error: "nothing_to_claim" } }));
     await signInToFakeProject(page, { user: OWNER, profile: { role: "contributor", contributor_status: "approved" } });
-    await page.route(`${FAKE_PROJECT}/rest/v1/profiles**`, (r: Route) => {
+    await page.route(`${FAKE_PROJECT}/rest/v1/contributors**`, (r: Route) => {
       const req = r.request();
       if (req.method() === "OPTIONS") return r.fallback();
       const wantsObject = (req.headers().accept ?? "").includes("vnd.pgrst.object");
-      const row = { id: OWNER.id, full_name: OWNER.fullName, role: "contributor", contributor_status: "approved", contributor_slug: "social-owner", contributor_kind: "ministry", category: "churches-ministries", gallery_urls: [], cover_photo_urls: [] };
+      const row = { id: OWNER.id, full_name: OWNER.fullName, contributor_status: "approved", contributor_slug: "social-owner", contributor_kind: "ministry", category: "churches-ministries", gallery_urls: [], cover_photo_urls: [] };
       return r.fulfill({ json: wantsObject ? row : [row], headers: FAKE_PROJECT_CORS });
     });
     await page.route("**/api/contributor/social-owner/social-accounts", async (r: Route) => {

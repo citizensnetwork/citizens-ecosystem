@@ -9,6 +9,8 @@ import { FAKE_PROJECT, FAKE_PROJECT_CORS, mockAppShell, signInToFakeProject } fr
 // ════════════════════════════════════════════════════════════════════
 
 export const OWNER = { id: "55555555-5555-4555-8555-555555555555", email: "owner@owner.example", fullName: "Copper Kettle Coffee" };
+/** The person who signs in. They own the organisation above, which has an id and a name of its own (migration 229). */
+export const PERSON = { id: "66666666-6666-4666-8666-666666666666", email: OWNER.email, fullName: "Ann Baker" };
 export const SLUG = "copper-kettle-coffee";
 export const EVENTS = {
   soon: "e0000000-0000-4000-8000-000000000001",
@@ -19,6 +21,9 @@ export const PLACE = "a0000000-0000-4000-8000-000000000001";
 export const POP_UP = "b0000000-0000-4000-8000-000000000001";
 const DAY = 86_400_000;
 const at = (days: number, hours = 0) => new Date(Date.now() + days * DAY + hours * 3_600_000).toISOString();
+// An event starts at ten in the morning in South Africa, whatever the hour the suite runs: two hours on from a late evening is the next day, and the form
+// rightly refuses an end before the start (every run between 22:00 and midnight failed on it).
+const tenOn = (days: number, hours = 0) => { const d = new Date(Date.now() + days * DAY + 7_200_000); d.setUTCHours(8 + hours, 0, 0, 0); return d.toISOString(); };
 
 export type World = {
   popUp: Record<string, unknown> | null;
@@ -62,7 +67,7 @@ export function displayFor(world: World) {
 
 export async function openPortalWorld(page: Page, patch: Partial<World> = {}): Promise<World> {
   const event = (id: string, title: string, days: number, status: string, extra = {}) => ({
-    id, title, description: "Coffee, cinnamon and a long table.", date: at(days), end_time: at(days, 2), location: "Hatfield, Pretoria",
+    id, title, description: "Coffee, cinnamon and a long table.", date: tenOn(days), end_time: tenOn(days, 2), location: "Hatfield, Pretoria",
     category: "church-services", image_url: `https://img.example/${id}.svg`, latitude: -25.75, longitude: 28.23, created_by: OWNER.id,
     created_at: at(-40), status, visibility: "public", volunteering_enabled: true, ...extra,
   });
@@ -86,7 +91,7 @@ export async function openPortalWorld(page: Page, patch: Partial<World> = {}): P
 
   await mockAppShell(page, { supabaseUrl: FAKE_PROJECT, anonKey: "e2e-anon-key" });
   await signInToFakeProject(page, {
-    user: OWNER, profile: { role: "contributor", contributor_status: "approved" },
+    user: PERSON, profile: { role: "contributor", contributor_status: "approved" }, listing: profile,
     rpc: (fn) => {
       world.calls.push(`rpc ${fn}`);
       if (fn === "start_pop_up") {
@@ -141,8 +146,8 @@ export async function openPortalWorld(page: Page, patch: Partial<World> = {}): P
     return route.fulfill({ headers: FAKE_PROJECT_CORS, json: get(new URL(r.url())) });
   });
   const mine = (rows: Record<string, unknown>[]) => (url: URL) => {
-    const owner = url.searchParams.get("created_by");
-    return owner?.startsWith("eq.") ? rows.filter((r) => r.created_by === owner.slice(3)) : [];
+    const owner = url.searchParams.get("contributor_id");
+    return owner?.startsWith("eq.") ? rows.filter((r) => r.created_by === owner.slice(3)).map((r) => ({ ...r, created_by: PERSON.id, contributor_id: OWNER.id })) : [];
   };
   await table("events", mine(world.events), (route) => {
     const id = new URL(route.request().url()).searchParams.get("id")?.replace(/^eq\./, "");

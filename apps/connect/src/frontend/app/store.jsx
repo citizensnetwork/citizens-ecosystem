@@ -67,6 +67,11 @@
     } catch (e) { return null; }
   }
 
+  // The organisation on screen, when the signed-in person owns it. A person can own several, so the API is told which one is meant
+  // (src/lib/contributors/own.ts). Set by the store on every render; null for anyone else.
+  let actingAs = null;
+  const actingHeader = () => (actingAs ? { 'x-contributor-id': actingAs } : {});
+
   // Authenticated cross-origin fetch to the API. The static frontend's Supabase
   // session lives in localStorage (no cookie), so authenticated mutations must
   // carry the access token as a Bearer header (see src/lib/supabase/route.ts).
@@ -74,7 +79,7 @@
     opts = opts || {};
     const base = (window.__CC_ENV && window.__CC_ENV.API_BASE_URL) || '';
     const token = window.CC_AUTH ? await window.CC_AUTH.getAccessToken() : null;
-    const headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
+    const headers = Object.assign({ 'Content-Type': 'application/json' }, actingHeader(), opts.headers || {});
     if (token) headers['Authorization'] = 'Bearer ' + token;
     return fetch(base + path, Object.assign({}, opts, { headers }));
   }
@@ -150,7 +155,7 @@
       if (opts.caption) fd.append('caption', opts.caption);
       // NB: do NOT set Content-Type — the browser adds the multipart boundary itself.
       const res = await fetch(base + '/api/contributor/cover-photos', {
-        method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: fd,
+        method: 'POST', headers: { Authorization: 'Bearer ' + token, ...actingHeader() }, body: fd,
       });
       if (!res.ok) throw await readErr(res, 'Could not upload your cover photo. Please try again.');
       return (await res.json()).photos;
@@ -178,7 +183,7 @@
   const DETAILS_LOST = 'It is saved, but not what it costs or what is good to know. Please try again.';
 
   // The columns the other dates of an event share with the first (addDates).
-  const SAME_ON_EACH_DATE = ['title', 'description', 'category', 'location', 'created_by', 'image_url', 'website_url', 'volunteer_openings', 'attendees_visible',
+  const SAME_ON_EACH_DATE = ['title', 'description', 'category', 'location', 'created_by', 'contributor_id', 'image_url', 'website_url', 'volunteer_openings', 'attendees_visible',
     'latitude', 'longitude', 'place_id', 'purpose', 'bring_items', 'lets_starter', 'is_recurring', 'recurring_pattern', 'max_attendees'];
 
   /**
@@ -392,11 +397,11 @@
       // the owner's own read returns private ones too, which DATA.publicRows must hide.
       visibility: r.visibility || 'public',
       location: r.location || '', address: r.location || '',
-      // organizerId = created_by (UUID). community_contributor is a BOOLEAN on
+      // organizerId = the organisation, or the person when it is their own (UUID). community_contributor is a BOOLEAN on
       // the live schema (community-posted flag) — only use it as a name if some
       // upstream shape ever sends a string; never render `true` as a name.
       organizerName: typeof r.community_contributor === 'string' ? r.community_contributor : '',
-      organizerId: r.created_by || null,
+      organizerId: r.contributor_id || r.created_by || null,
       // P2-09: Contributors who ACCEPTED an invitation to co-host (the API only ever lists accepted ones). The organiser is
       // still organizerId; window.CCCohosts.isHostOf asks "organiser or accepted co-host".
       coHostIds: Array.isArray(r.co_host_ids) ? r.co_host_ids.filter((x) => typeof x === 'string') : [],
@@ -453,7 +458,7 @@
     };
   }
 
-  // API contributor row (public /api/v1/contributors → a profiles row) → app
+  // API contributor row (public /api/v1/contributors → a contributors row) → app
   // contributor shape. The public directory is sparse, so anything it doesn't
   // expose (follower counts, niche) gets honest, crash-safe
   // defaults — never fabricated numbers (VISION: honour the small honestly).
@@ -532,7 +537,7 @@
     return out;
   };
 
-  // Every direct `profiles` select that feeds adaptContributor() MUST use
+  // Every direct `contributors` select that feeds adaptContributor() MUST use
   // this exact column list. Three call sites each hand-copied a subset in
   // the past and drifted (missing category broke map-pin colours; missing
   // lat/lng on the sign-in hydration effect could wipe a contributor's map
@@ -547,7 +552,7 @@
   // API place row (public /api/v1/places) → app place shape. Places carry real
   // lat/lng (NOT NULL in the DB) so they anchor on the map directly. The public
   // row is sparse, so follower counts / associated events get honest defaults
-  // (never fabricated). organizerId = created_by → resolves its real organiser
+  // (never fabricated). organizerId = the organisation (or the person) → resolves its real organiser
   // identity against the merged contributors directory (same path as events).
   function adaptPlace(r) {
     return {
@@ -556,7 +561,7 @@
       category: r.category || r.custom_category || '',
       description: r.description || '',
       address: r.address || '',
-      organizerName: '', organizerId: r.created_by || null,
+      organizerName: '', organizerId: r.contributor_id || r.created_by || null,
       coverPhoto: r.image_url || '',
       gallery: Array.isArray(r.gallery_urls) ? r.gallery_urls.filter((u) => typeof u === 'string' && /^https?:\/\//i.test(u)).slice(0, 8)
         : (Array.isArray(r.gallery) ? r.gallery.filter((u) => typeof u === 'string' && /^https?:\/\//i.test(u)).slice(0, 8) : []),
@@ -675,7 +680,7 @@
     return {
       id: m.id,
       senderId: m.sender_id || null,
-      from: m.sender_id === myId ? 'me' : 'them',
+      from: m.from_us || m.sender_id === myId ? 'me' : 'them',
       text: m.body,
       time: fmtTime(new Date(m.created_at)),
       date: fmtDateLabel(m.created_at),
@@ -742,6 +747,7 @@
   // sessionStorage (not localStorage) so guest mode doesn't outlive the tab —
   // browsing as a guest is a per-visit choice, not a saved account state.
   const GUEST_KEY = 'cc_guest_browse_v1';
+  const ACTING_KEY = 'cc_acting_v1';   // which of their organisations a person last had open on this phone
   const loadGuestFlag = () => { try { return sessionStorage.getItem(GUEST_KEY) === '1'; } catch (e) { return false; } };
 
   // Does this browser probably hold a Supabase session, or is it mid sign-in
@@ -832,6 +838,8 @@
     // Active editor/viewer memberships on someone else's live listing (mig 193).
     // A contributor's own dashboard stays theirs until they pick one of these.
     const [teamListings, setTeamListings] = useState([]);
+    // The approved organisations this person owns; the one on screen is myContributor (pickTeamListing).
+    const [ownListings, setOwnListings] = useState([]);
     const [pickedTeamId, setPickedTeamId] = useState(null);
     const [teamPortalKnown, setTeamPortalKnown] = useState(false);
     const [realUser, setRealUser] = useState(null); // {id,name,avatarUrl,coverUrl,email} from Supabase (null in demo mode)
@@ -1122,7 +1130,7 @@
     //    /admin, not an admin              -> the map
     const gatePending = useRef(ROUTES.accessFor(boot.current.nav) !== 'public');
     const authRef = useRef({ authed, role, contributorStatus, guest: guestMode, teamPortalKnown, hasTeamPortal: false });
-    authRef.current = { authed, role, contributorStatus, guest: guestMode, teamPortalKnown, hasTeamPortal: teamListings.length > 0 };
+    authRef.current = { authed, role, contributorStatus, guest: guestMode, teamPortalKnown, hasTeamPortal: teamListings.length + ownListings.length > 0 };
     const settleRoute = useCallback((facts) => {
       if (!gatePending.current || !window.CC_AUTH) return;
       const n = navRef.current;
@@ -1162,9 +1170,11 @@
     // contributor) the first live editor/viewer membership. A contributor's
     // own dashboard is unchanged until they pick another listing.
     const managedListing = (pickedTeamId && teamListings.find((t) => t.id === pickedTeamId))
-      || (role !== 'contributor' && teamListings[0])
+      || (role !== 'contributor' && !ownListings.length && teamListings[0])
       || null;
-    const listingRole = managedListing ? managedListing.role : (role === 'contributor' ? 'owner' : null);
+    // Owning is a seat on the listing, not a kind of account: an admin can own one too.
+    const ownsOne = role === 'contributor' || (!assistMode && ownListings.length > 0);
+    const listingRole = managedListing ? managedListing.role : (ownsOne ? 'owner' : null);
     // active org the contributor manages: their real org (signed-in
     // contributor), a listing they edit, an assist-mode/freshly-onboarded org,
     // else demo Grace City. Crash-safe: always resolves to SOME contributor object.
@@ -1172,7 +1182,8 @@
       ? managedListing.id
       : myContributor
         ? myContributor.id
-        : (realUser && role === 'contributor' ? realUser.id : 'c1');
+        : ((realUser && realUser.ownListingIds && realUser.ownListingIds[0]) || 'c1');
+    actingAs = realUser && !assistMode && listingRole === 'owner' && isRealId(activeContributorId) ? activeContributorId : null;
     // The active Contributor's own events / places, whatever their status
     // (cancelled ones stay listed, with Restore). Dashboard only; never a public list.
     const ownEvents = useMemo(() => DATA.ownedRows(eventRows, activeContributorId), [eventRows, activeContributorId]);
@@ -1180,7 +1191,7 @@
     // What a person does on a listing they look after is not counted as interest in it (taps.jsx).
     useEffect(() => {
       if (!window.CCTaps) return;
-      window.CCTaps.setOwner((type, id) => (type === 'contributor' ? !!realUser && (id === realUser.id || id === activeContributorId)
+      window.CCTaps.setOwner((type, id) => (type === 'contributor' ? DATA.isMine({ realUser }, id) || (!!realUser && id === activeContributorId)
         : (type === 'event' ? ownEvents : ownPlaces).some((r) => r.id === id)));
     }, [realUser, activeContributorId, ownEvents, ownPlaces]);
     // Look one up by id for its own page. Searches every row we hold, cancelled
@@ -1205,10 +1216,9 @@
             followerCount: activeContributor.followerCount, orgId: activeContributor.id,
           }
         : CITIZEN_BASE;
-    // Overlay the signed-in person's real identity for citizen/admin (the
-    // contributor view still draws org data from the contributor record until
-    // that is wired in a later phase).
-    const user = (realUser && role !== 'contributor')
+    // Overlay the signed-in person's real identity: a person who owns an organisation is still themself. (Assist mode and the demo
+    // draw the organisation.)
+    const user = (realUser && !assistMode)
       ? { ...baseUser,
           id: realUser.id || baseUser.id,
           name: realUser.name || baseUser.name,
@@ -1289,7 +1299,7 @@
           if (!res.ok) {
             if (res.status === 409 && body.error === 'already_pending') {
               // Already waiting for an admin: take them to the pending Dashboard.
-              setContributorStatus('pending');
+              if (!ownListings.length) setContributorStatus('pending');
               toast('Your application is already being reviewed.', 'gold');
               go('dashboard');
               finish(true);
@@ -1307,7 +1317,7 @@
           }
           setMyApplication({ ...app, id: body.application_id || app.id, status: 'pending' });
           setApplications((prev) => [app, ...prev.filter((a) => a.id !== 'app-mine')]);
-          setContributorStatus('pending');
+          if (!ownListings.length) setContributorStatus('pending');   // a second organisation waits without closing the first
           toast('Application submitted. An admin will review it soon.', 'gold');
           // Serving areas (#259): an applicant with no fixed location may have chosen where they serve. It saves AFTER the
           // application row exists (set_service_areas lets a pending applicant write their own choice), and a failure here
@@ -1325,7 +1335,7 @@
           finish(false);
         }
       })();
-    }, [realUser, toast, go]);
+    }, [realUser, toast, go, ownListings]);
 
     // Records a decision in local state. For a real admin this runs only AFTER
     // /api/admin/contributors/review succeeded (admin.jsx waits for the server;
@@ -1491,7 +1501,7 @@
     }, []);
 
     // Create event: demo mode stays local; a real signed-in user writes the
-    // row through the supabase client (RLS: created_by = auth.uid()). The pin
+    // row through the supabase client (RLS: their own, or an organisation they own or edit). The pin
     // location comes from geocoding the address — no coordinates is still a
     // valid event (it lists, but can't sit on the map yet).
     const createEvent = useCallback((form, done) => {
@@ -1544,7 +1554,8 @@
             date: start.toISOString(),
             end_time: end && !isNaN(end.getTime()) ? end.toISOString() : null,
             location: [form.location, form.address].filter(Boolean).join(', '),
-            created_by: listingRole === 'editor' ? activeContributorId : realUser.id,
+            created_by: realUser.id,
+            contributor_id: listingRole === 'owner' || listingRole === 'editor' ? activeContributorId : null,
             image_url: form.coverPhoto || null,
             website_url: webAddress(form.website),
             volunteer_openings: !!form.volunteeringEnabled,
@@ -1721,7 +1732,8 @@
             website: webAddress(form.website),
             latitude: geo.lat,
             longitude: geo.lng,
-            created_by: listingRole === 'editor' ? activeContributorId : realUser.id,
+            created_by: realUser.id,
+            contributor_id: listingRole === 'owner' || listingRole === 'editor' ? activeContributorId : null,
             volunteer_openings: !!form.volunteeringEnabled,
             ...window.DATA.socialsToRow(form.socials || {}, 'place'),
           };
@@ -1827,7 +1839,7 @@
     const completeOnboarding = useCallback((form, done) => {
       const finish = (ok) => { if (done) done(ok); };
       const localOrg = {
-        id: realUser ? realUser.id : uid('c'),
+        id: (myContributor && myContributor.id) || uid('c'),
         name: form.name || (myApplication && myApplication.name) || W.t('screen.fallback.ownPartnerName'),
         role: 'contributor', kind: 'organization', slug: null,
         bio: form.bio, profilePhoto: form.profilePhoto || '', coverPhoto: form.coverPhoto || '',
@@ -1906,9 +1918,9 @@
           }).catch(() => {});
           // Refresh identity from the DB (slug included) so the dashboard is real.
           const { data: prof } = await window.CC_SUPABASE
-            .from('profiles')
+            .from('contributors')
             .select(CONTRIBUTOR_SELECT)
-            .eq('id', realUser.id)
+            .eq('id', activeContributorId)
             .maybeSingle();
           const org = prof ? { ...adaptContributor(prof), isMine: true } : localOrg;
           setContributors((prev) => {
@@ -1927,7 +1939,7 @@
           finish(false);
         }
       })();
-    }, [myApplication, realUser, toast, go]);
+    }, [myApplication, myContributor, activeContributorId, realUser, toast, go]);
 
     // Edit-later counterpart to completeOnboarding: /api/contributor/profile
     // already existed and already allowlists exactly these fields server-side
@@ -1988,15 +2000,15 @@
             return;
           }
           const { data: prof } = await window.CC_SUPABASE
-            .from('profiles')
+            .from('contributors')
             .select(CONTRIBUTOR_SELECT)
-            .eq('id', editorSave ? activeContributorId : realUser.id)
+            .eq('id', activeContributorId)
             .maybeSingle();
           if (prof) {
             const org = { ...adaptContributor(prof), isMine: !editorSave };
             setContributors((prev) => { const byId = new Map(prev.map((c) => [c.id, c])); byId.set(org.id, org); return [...byId.values()]; });
             if (editorSave) setTeamListings((prev) => prev.map((t) => (t.id === org.id ? { ...t, contributor: org } : t)));
-            else setMyContributor(org);
+            else { setMyContributor(org); setOwnListings((prev) => prev.map((o) => (o.id === org.id ? org : o))); }
           }
           toast('Profile updated.', 'green');
           finish(true);
@@ -2089,7 +2101,7 @@
       }
       (async () => {
         try {
-          const authorId = listingRole === 'editor' ? activeContributorId : realUser.id;
+          const authorId = activeContributorId;
           const row = {
             contributor_id: authorId,
             title: form.title,
@@ -2308,7 +2320,7 @@
     // Slice B: open the floating panel (full /messages stays for deep links).
     const startConversationWith = useCallback((name, photo, isOrg, recipientId) => {
       if (realUser && recipientId && isRealId(recipientId)) {
-        if (recipientId === realUser.id) { toast('That’s your own profile — no need to message yourself.', 'gold'); return; }
+        if (DATA.isMine({ realUser }, recipientId)) { toast('That’s your own profile — no need to message yourself.', 'gold'); return; }
         const existing = conversations.find((c) => c.participantId === recipientId);
         if (existing) { openMessagesPanel(existing.id); return; }
         (async () => {
@@ -2659,11 +2671,11 @@
 
     const exitAssist = useCallback(() => {
       setAssistMode(false);
-      setMyContributor(null);
+      setMyContributor(ownListings[0] || null);
       setRole('admin');
       go('admin');
       toast('Returned to your admin account.', 'gold');
-    }, [go, toast]);
+    }, [go, toast, ownListings]);
 
     // ── auth actions ────────────────────────────────────────────────
     //  In production these are backed by Supabase Google OAuth (see
@@ -2672,7 +2684,7 @@
       // intent: 'citizen' (default) | 'contributor'
       // Real path: Google OAuth via Supabase. This navigates away to Google
       // and returns to the app; the bootstrap effect below resolves the
-      // session + role (from profiles.role) on return. Contributor access is
+      // session + role on return. Contributor access is
       // still only granted after apply -> admin-approval -> onboarding.
       if (window.CC_AUTH) {
         // Returned so callers (e.g. the landing screen's button) can reset
@@ -2717,6 +2729,7 @@
       setContributorStatus('not_applied');
       setAssistMode(false);
       setTeamListings([]);
+      setOwnListings([]);
       setPickedTeamId(null);
       setTeamPortalKnown(false);
       resetNav('home');
@@ -2753,7 +2766,7 @@
           const s = await window.CC_AUTH.loadSession();
           if (!active) return;
           if (s) {
-            setRealUser({ id: s.user.id, name: s.name, avatarUrl: s.avatarUrl, coverUrl: s.coverUrl || '', email: s.user.email, nameIsFallback: !!s.nameIsFallback });
+            setRealUser({ id: s.user.id, name: s.name, avatarUrl: s.avatarUrl, coverUrl: s.coverUrl || '', email: s.user.email, nameIsFallback: !!s.nameIsFallback, ownListingIds: s.ownListingIds || [] });
             setAuthed(true);
             setRole(s.role || 'citizen');
             setContributorStatus(s.contributorStatus || 'not_applied');
@@ -2947,40 +2960,15 @@
       return () => { active = false; };
     }, [realUser, role]);
 
-    // ── Real contributor identity (Phase 3) ──────────────────────────
-    //  A signed-in contributor manages THEIR org, not the demo's Grace City:
-    //  hydrate myContributor from their own profiles row (slug included, which
-    //  the dashboard/broadcast APIs key on). Assist mode is left untouched.
-    useEffect(() => {
-      const sb = window.CC_SUPABASE;
-      if (!sb || !realUser || role !== 'contributor' || assistMode) return;
-      let active = true;
-      (async () => {
-        try {
-          const { data } = await sb
-            .from('profiles')
-            .select(CONTRIBUTOR_SELECT)
-            .eq('id', realUser.id)
-            .maybeSingle();
-          if (!active || !data) return;
-          const org = { ...adaptContributor(data), isMine: true };
-          setMyContributor((prev) => (prev && prev.id === org.id ? { ...prev, ...org } : org));
-          setContributors((prev) => {
-            const byId = new Map(prev.map((c) => [c.id, c]));
-            byId.set(org.id, { ...(byId.get(org.id) || {}), ...org });
-            return [...byId.values()];
-          });
-        } catch (e) { /* identity hydration is best-effort */ }
-      })();
-      return () => { active = false; };
-    }, [realUser, role, assistMode]);
-
-    // Active editor/viewer seats on someone else's live listing (mig 193).
-    // The person's own contributor row is skipped: that dashboard stays theirs.
+    // ── The listings this person looks after ─────────────────────────
+    //  Owner, editor or viewer is a seat on an organisation (team_memberships, migrations 193 and 229), and a person can hold several.
+    //  The ones they own become the choice in the portal, with the last one they used on this phone first; the ones they only help
+    //  with stay in teamListings. Assist mode is left untouched.
     useEffect(() => {
       const sb = window.CC_SUPABASE;
       if (!sb || !realUser) {
         setTeamListings([]);
+        setOwnListings([]);
         setTeamPortalKnown(true);
         return undefined;
       }
@@ -2993,28 +2981,41 @@
             .select('contributor_id, role')
             .eq('member_id', realUser.id)
             .eq('status', 'active')
-            .in('role', ['editor', 'viewer']);
+            .in('role', ['owner', 'editor', 'viewer']);
           if (!active) return;
-          const ids = !error && rows
-            ? [...new Set(rows.map((r) => r.contributor_id).filter((id) => id && id !== realUser.id))]
-            : [];
-          if (!ids.length) { setTeamListings([]); return; }
-          const { data: profs } = await sb
-            .from('profiles')
-            .select(CONTRIBUTOR_SELECT + ', role, contributor_status, contributor_hidden, deleted_at')
+          if (error) throw error;
+          const ids = [...new Set((rows || []).map((r) => r.contributor_id).filter(Boolean))];
+          if (!ids.length) { setTeamListings([]); setOwnListings([]); return; }
+          const { data: orgs, error: orgError } = await sb
+            .from('contributors')
+            .select(CONTRIBUTOR_SELECT + ', contributor_status, contributor_hidden, deleted_at')
             .in('id', ids);
           if (!active) return;
-          const byId = new Map((profs || []).map((p) => [p.id, p]));
-          const listings = (rows || []).map((r) => {
+          if (orgError) throw orgError;
+          const byId = new Map((orgs || []).map((p) => [p.id, p]));
+          const seats = (rows || []).map((r) => {
             const p = byId.get(r.contributor_id);
-            if (!p || p.id === realUser.id) return null;
-            if (p.role !== 'contributor' && p.role !== 'admin') return null;
-            if (p.contributor_status !== 'approved' || p.contributor_hidden === true || p.deleted_at) return null;
+            if (!p || p.contributor_status !== 'approved' || p.deleted_at) return null;
+            if (r.role !== 'owner' && p.contributor_hidden === true) return null;
             return { id: p.id, role: r.role, contributor: adaptContributor(p) };
           }).filter(Boolean);
-          setTeamListings(listings);
+          setTeamListings(seats.filter((t) => t.role !== 'owner'));
+          const own = seats.filter((t) => t.role === 'owner').map((t) => ({ ...t.contributor, isMine: true }));
+          setOwnListings(own);
+          if (!own.length) return;
+          let last = null;
+          try { last = localStorage.getItem(ACTING_KEY); } catch (e) { /* the first one */ }
+          setMyContributor((prev) => {
+            const same = prev && own.find((o) => o.id === prev.id);
+            return same ? { ...prev, ...same } : own.find((o) => o.id === last) || own[0];
+          });
+          setContributors((prev) => {
+            const map = new Map(prev.map((c) => [c.id, c]));
+            own.forEach((o) => map.set(o.id, { ...(map.get(o.id) || {}), ...o }));
+            return [...map.values()];
+          });
         } catch (e) {
-          if (active) setTeamListings([]);
+          if (active) { setTeamListings([]); setOwnListings([]); }
         } finally {
           if (active) setTeamPortalKnown(true);
         }
@@ -3022,12 +3023,22 @@
       return () => { active = false; };
     }, [realUser]);
 
+    // Which listing the portal shows. One they own is remembered on this phone; one they help with is for now.
+    const pickTeamListing = useCallback((id) => {
+      const own = ownListings.find((o) => o.id === id);
+      if (own) {
+        setMyContributor((prev) => (prev && prev.id === own.id ? prev : own));
+        try { localStorage.setItem(ACTING_KEY, own.id); } catch (e) { /* asked again next time */ }
+      }
+      setPickedTeamId(own ? null : id || null);
+    }, [ownListings]);
+
     // ── Real contributor dashboard data (Phase 3) ─────────────────────
     //  1. /api/manage/events → real per-event connect/consider/view counts.
     //  2. /api/contributor/<slug>/dashboard + analytics → stats, activity, week.
     useEffect(() => {
       const teamPortal = listingRole === 'editor' || listingRole === 'viewer';
-      if (!realUser || (!teamPortal && role !== 'contributor')) { setContributorDash(null); return; }
+      if (!realUser || (!teamPortal && listingRole !== 'owner')) { setContributorDash(null); return; }
       let active = true;
       (async () => {
         try {
@@ -3049,8 +3060,8 @@
           if (!sb) return;
           const { data } = await sb
             .from('rsvps')
-            .select('location_snapshot, events!inner(created_by)')
-            .eq('events.created_by', teamPortal ? activeContributorId : realUser.id)
+            .select('location_snapshot, events!inner(contributor_id)')
+            .eq('events.contributor_id', activeContributorId)
             .not('location_snapshot', 'is', null);
           if (!active || !Array.isArray(data)) return;
           const counts = {};
@@ -3290,8 +3301,8 @@
     //  place fell out of its owner's dashboard on the next reload and could never be
     //  restored. A Contributor (or an admin assisting one: activeContributorId is
     //  the assisted org) therefore also reads their own rows straight from
-    //  Supabase with the signed-in session, scoped by created_by. RLS already
-    //  allows exactly this (events: published/cancelled, or created_by = me, or
+    //  Supabase with the signed-in session, scoped by contributor_id. RLS already
+    //  allows exactly this (events: published/cancelled, or it is their own or their team's, or
     //  admin; places: readable) and gives nobody anyone else's drafts, so no
     //  migration and no service_role. The rows merge into the same list the public
     //  feed fills; `events` / `places` stay published-only, so the map is untouched.
@@ -3305,9 +3316,9 @@
         try {
           const teamNews = listingRole === 'editor' || listingRole === 'viewer';
           const [ev, pl, news] = await Promise.all([
-            sb.from('events').select('*').eq('created_by', ownerId).limit(500),
+            sb.from('events').select('*').eq('contributor_id', ownerId).limit(500),
             // A raw places row carries category_id, not the slug the API embeds.
-            sb.from('places').select('*, categories(slug)').eq('created_by', ownerId).limit(500),
+            sb.from('places').select('*, categories(slug)').eq('contributor_id', ownerId).limit(500),
             teamNews
               ? sb.from('news_posts').select('*').eq('contributor_id', ownerId).order('post_date', { ascending: false }).limit(100)
               : Promise.resolve({ data: null, error: null }),
@@ -3405,27 +3416,12 @@
       setRealUser((prev) => (prev ? { ...prev, avatarUrl: url } : prev));
     }, []);
 
-    // Reflect a freshly-uploaded personal cover (Me click-to-change / Settings).
-    // /api/cover already persisted cover_photo_urls[0]. Also mirror onto the
-    // active Contributor listing when this person IS that listing (same row).
+    // Reflect a freshly-uploaded personal cover (Me click-to-change / Settings). /api/cover already persisted it. An organisation this
+    // person owns has a cover of its own (addCoverPhoto).
     const updateCover = useCallback((url) => {
       if (!url) return;
       setRealUser((prev) => (prev ? { ...prev, coverUrl: url } : prev));
-      setMyContributor((prev) => {
-        if (!prev || !realUser || prev.id !== realUser.id) return prev;
-        const photos = Array.isArray(prev.coverPhotos) ? prev.coverPhotos.slice() : [];
-        if (photos.length) photos[0] = { ...(photos[0] || {}), url };
-        else photos.push({ url, caption: null });
-        return { ...prev, coverPhoto: url, coverPhotos: photos };
-      });
-      setContributors((prev) => prev.map((c) => {
-        if (!realUser || c.id !== realUser.id) return c;
-        const photos = Array.isArray(c.coverPhotos) ? c.coverPhotos.slice() : [];
-        if (photos.length) photos[0] = { ...(photos[0] || {}), url };
-        else photos.push({ url, caption: null });
-        return { ...c, coverPhoto: url, coverPhotos: photos };
-      }));
-    }, [realUser]);
+    }, []);
 
     // Intro video on Me + /u (mig 208). POST/DELETE /api/profile-video already persisted.
     const updateProfileVideo = useCallback((url) => {
@@ -3836,7 +3832,7 @@
       guestMode, browseAsGuest, showSignIn, authResolved,
       role, setRole, nav, go, goBack, byPress, resetNav, handleBack, registerBackGuard,
       user, activeContributor, activeContributorId,
-      listingRole, teamListings, pickTeamListing: (id) => setPickedTeamId(id || null),
+      listingRole, ownListings, teamListings, pickTeamListing,
       events, places, feedsSettled, ownEvents, ownPlaces, findEvent, findPlace, entityStatus, shareLink,
       contributors, applications, conversations, notifications,
       ideas, toggleIdeaVote, submitIdea, scheduleKingdomProject, confirmIdea,
@@ -3847,7 +3843,7 @@
       contributorStatus, setContributorStatus, updateMyApplication,
       connected, considering, followedOrgs, followedPlaces, citizenFriends, savedContributors, savedPlaces,
       realUser,
-      isAdmin: role === 'admin', isContributor: role === 'contributor', isCitizen: role === 'citizen',
+      isAdmin: role === 'admin', isContributor: ownsOne, isCitizen: role === 'citizen',
       // A citizen whose Contributor application is waiting for an admin (D-12): their Dashboard is the "being reviewed" page.
       isPendingApplicant: role === 'citizen' && contributorStatus === 'pending',
       unreadNotifs, unreadMsgs, toasts, toast,

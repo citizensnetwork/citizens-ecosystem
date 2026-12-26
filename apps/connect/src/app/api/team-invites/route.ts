@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
       .from("team_memberships")
       .select(
         "id, role, status, created_at, contributor_id, " +
-          "contributor:profiles!team_memberships_contributor_id_fkey(full_name, avatar_url, contributor_slug)"
+          "contributor:contributors!team_memberships_contributor_id_fkey(full_name, avatar_url, contributor_slug)"
       )
       .eq("member_id", user.id)
       .eq("status", "pending")
@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
       .from("team_owner_transfers")
       .select(
         "id, status, created_at, contributor_id, proposed_by, " +
-          "contributor:profiles!team_owner_transfers_contributor_id_fkey(full_name, avatar_url, contributor_slug)"
+          "contributor:contributors!team_owner_transfers_contributor_id_fkey(full_name, avatar_url, contributor_slug)"
       )
       .eq("proposed_owner_id", user.id)
       .eq("status", "pending")

@@ -22,7 +22,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { gateV1 } from "@/lib/v1Gate";
-import { acceptedCohostEventIds, createdByOrIn } from "@/lib/events/cohosts";
+import { acceptedCohostEventIds, ownedByOrIn } from "@/lib/events/cohosts";
 import { ACCOUNT_COLUMNS, SHOWN_PLATFORMS, publicSocial, readPosts, type AccountRow } from "@/lib/social/accounts";
 
 export const runtime = "nodejs";
@@ -61,12 +61,11 @@ export async function GET(
   const supabase = await createClient();
 
   const { data: profile } = await supabase
-    .from("profiles")
+    .from("contributors")
     .select(
       [
         "id",
         "full_name",
-        "role",
         "contributor_kind",
         "category:contributor_category",
         "contributor_slug",
@@ -93,9 +92,9 @@ export async function GET(
       ].join(","),
     )
     .eq("contributor_slug", slug)
-    .eq("role", "contributor")
     .eq("contributor_status", "approved")
     .eq("contributor_hidden", false)
+    .is("deleted_at", null)
     .maybeSingle();
 
   if (!profile) {
@@ -113,7 +112,7 @@ export async function GET(
   const now = new Date().toISOString();
 
   // P2-09: the events they created PLUS the ones they co-host (an accepted invitation), in the same lists.
-  const hostFilter = createdByOrIn(profileRow.id, await acceptedCohostEventIds(supabase, profileRow.id));
+  const hostFilter = ownedByOrIn(profileRow.id, await acceptedCohostEventIds(supabase, profileRow.id));
 
   const [upcomingRes, pastRes, placesRes, followersRes, momentsRes, postsRes, servicesRes, socialRes, socialPostsRes, displayRes] = await Promise.all([
     supabase
@@ -139,7 +138,7 @@ export async function GET(
       .select(
         "id,name,description,address,latitude,longitude,category_id,image_url,website,phone",
       )
-      .eq("created_by", profileRow.id)
+      .eq("contributor_id", profileRow.id)
       .order("name", { ascending: true })
       .limit(PLACES_CAP),
     // S13: the public number comes from a function (0 under 1,000, see migration 211):
@@ -179,7 +178,7 @@ export async function GET(
   return NextResponse.json(
     {
       data: {
-        profile,
+        profile: { ...profileRow, role: "contributor" },
         upcoming_events: upcomingRes.data ?? [],
         past_events: pastRes.data ?? [],
         places: placesRes.data ?? [],

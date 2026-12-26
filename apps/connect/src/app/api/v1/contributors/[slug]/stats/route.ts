@@ -44,10 +44,9 @@ export async function GET(
   const supabase = await createClient();
 
   const { data: profile } = await supabase
-    .from("profiles")
+    .from("contributors")
     .select("id")
     .eq("contributor_slug", slug)
-    .eq("role", "contributor")
     .eq("contributor_status", "approved")
     .eq("contributor_hidden", false)
     .is("deleted_at", null)

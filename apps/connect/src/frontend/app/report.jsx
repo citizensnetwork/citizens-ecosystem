@@ -295,7 +295,7 @@
     const [open, setOpen] = useState(false);
     const hold = useRef(null);
     const S = strings || STR;
-    const mine = !!(ownerId && app.realUser && app.realUser.id === ownerId);
+    const mine = window.DATA.isMine(app, ownerId);
     const launch = () => {
       if (!signedIn(app)) {
         if (app.showSignIn) app.showSignIn();

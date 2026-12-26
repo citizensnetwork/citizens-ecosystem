@@ -9,6 +9,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
  */
 
 const A = "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11"; // the Contributor
+const OWNED = `contributor_id.eq.${A},and(created_by.eq.${A},contributor_id.is.null)`; // the organisation's, or a person's own
 const E1 = "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a21";
 const E2 = "c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a22";
 const E3 = "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a23";
@@ -24,7 +25,7 @@ function from(table: string) {
   calls.push(call);
   const chain: Record<string, unknown> = {};
   const record = (op: string) => (...args: unknown[]) => { call.ops.push([op, args]); return chain; };
-  for (const op of ["select", "eq", "gt", "gte", "lt", "lte", "in", "or", "not", "order", "range", "limit"]) chain[op] = record(op);
+  for (const op of ["select", "eq", "is", "gt", "gte", "lt", "lte", "in", "or", "not", "order", "range", "limit"]) chain[op] = record(op);
   chain.maybeSingle = () => Promise.resolve(answers[`${table}:single`] ?? { data: null, error: null });
   chain.then = (res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) => Promise.resolve(answers[table] ?? { data: [], error: null, count: 0 }).then(res, rej);
   return chain;
@@ -91,26 +92,26 @@ describe("GET /api/v1/events?created_by=: the events they co-host come too", () 
     const lookup = cohostCalls()[0];
     expect(op(lookup, "eq")).toEqual([["contributor_id", A], ["status", "accepted"]]);
     const events = calls.find((c) => c.table === "events")!;
-    expect(op(events, "or")).toEqual([[`created_by.eq.${A},id.in.(${E3})`]]);
+    expect(op(events, "or")).toEqual([[`${OWNED},id.in.(${E3})`]]);
     expect(op(events, "eq").some(([col]) => (col as string) === "created_by")).toBe(false); // no longer a plain created_by filter
   });
 
   it("with no co-hosted events it is just created-by", async () => {
     answers.event_cohosts = { data: [], error: null };
     await eventsMod.GET(new Request(`http://localhost/api/v1/events?created_by=${A}`));
-    expect(op(calls.find((c) => c.table === "events")!, "or")).toEqual([[`created_by.eq.${A}`]]);
+    expect(op(calls.find((c) => c.table === "events")!, "or")).toEqual([[`${OWNED}`]]);
   });
 
   it("a failed lookup falls back to just created-by", async () => {
     answers.event_cohosts = { data: null, error: { message: "boom" } };
     await eventsMod.GET(new Request(`http://localhost/api/v1/events?created_by=${A}`));
-    expect(op(calls.find((c) => c.table === "events")!, "or")).toEqual([[`created_by.eq.${A}`]]);
+    expect(op(calls.find((c) => c.table === "events")!, "or")).toEqual([[`${OWNED}`]]);
   });
 
   it("nothing but a UUID reaches the filter text, even if the lookup returns junk", async () => {
     answers.event_cohosts = { data: [{ event_id: "x),created_by.neq.(" }, { event_id: E1 }], error: null };
     await eventsMod.GET(new Request(`http://localhost/api/v1/events?created_by=${A}`));
-    expect(op(calls.find((c) => c.table === "events")!, "or")).toEqual([[`created_by.eq.${A},id.in.(${E1})`]]);
+    expect(op(calls.find((c) => c.table === "events")!, "or")).toEqual([[`${OWNED},id.in.(${E1})`]]);
   });
 
   it("an invalid created_by is ignored (no lookup, no filter)", async () => {
@@ -122,7 +123,7 @@ describe("GET /api/v1/events?created_by=: the events they co-host come too", () 
 
 describe("GET /api/v1/contributors/<slug>: upcoming and past include co-hosted events", () => {
   it("both lists filter by created-by OR the accepted co-host event ids", async () => {
-    answers["profiles:single"] = { data: { id: A, full_name: "Fixture Fellowship 1" }, error: null };
+    answers["contributors:single"] = { data: { id: A, full_name: "Fixture Fellowship 1" }, error: null };
     answers.event_cohosts = { data: [{ event_id: E3 }, { event_id: E2 }], error: null };
     answers.events = { data: [], error: null };
     const res = await contributorMod.GET(new Request("http://localhost/api/v1/contributors/fixture"), { params: Promise.resolve({ slug: "fixture" }) });
@@ -131,20 +132,20 @@ describe("GET /api/v1/contributors/<slug>: upcoming and past include co-hosted e
     const eventCalls = calls.filter((c) => c.table === "events");
     expect(eventCalls).toHaveLength(2);
     for (const c of eventCalls) {
-      expect(op(c, "or")).toEqual([[`created_by.eq.${A},id.in.(${E3},${E2})`]]);
+      expect(op(c, "or")).toEqual([[`${OWNED},id.in.(${E3},${E2})`]]);
       expect(op(c, "eq")).toEqual([["status", "published"], ["visibility", "public"]]);
     }
   });
 
   it("a Contributor who co-hosts nothing is filtered by created-by only", async () => {
-    answers["profiles:single"] = { data: { id: A }, error: null };
+    answers["contributors:single"] = { data: { id: A }, error: null };
     answers.event_cohosts = { data: [], error: null };
     await contributorMod.GET(new Request("http://localhost/api/v1/contributors/fixture"), { params: Promise.resolve({ slug: "fixture" }) });
-    for (const c of calls.filter((x) => x.table === "events")) expect(op(c, "or")).toEqual([[`created_by.eq.${A}`]]);
+    for (const c of calls.filter((x) => x.table === "events")) expect(op(c, "or")).toEqual([[`${OWNED}`]]);
   });
 
   it("an unknown slug is still a 404 and asks for no co-hosts", async () => {
-    answers["profiles:single"] = { data: null, error: null };
+    answers["contributors:single"] = { data: null, error: null };
     const res = await contributorMod.GET(new Request("http://localhost/api/v1/contributors/none"), { params: Promise.resolve({ slug: "none" }) });
     expect(res.status).toBe(404);
     expect(cohostCalls()).toHaveLength(0);

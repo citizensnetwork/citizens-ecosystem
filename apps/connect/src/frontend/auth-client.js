@@ -221,6 +221,20 @@
     var profile = pres.data || {};
     var meta = session.user.user_metadata || {};
 
+    // The organisations this person owns (migration 229): each is a contributors row with an id of its own, and owning an approved one
+    // is what opens the Contributor side of the app. profiles.role only says citizen or admin.
+    var owned = [];
+    try {
+      var seats = await client.from("team_memberships").select("contributor_id")
+        .eq("member_id", session.user.id).eq("role", "owner").eq("status", "active").order("created_at", { ascending: true });
+      var ids = (seats.data || []).map(function (s) { return s.contributor_id; });
+      if (ids.length) {
+        var orgs = await client.from("contributors").select("id").in("id", ids).eq("contributor_status", "approved").is("deleted_at", null);
+        var live = (orgs.data || []).map(function (o) { return o.id; });
+        owned = ids.filter(function (id) { return live.indexOf(id) !== -1; });
+      }
+    } catch (e) { /* signed in as a citizen; the next load asks again */ }
+
     var pending = null;
     try { pending = localStorage.getItem(PENDING); } catch (e) {}
 
@@ -232,14 +246,15 @@
 
     return {
       user: session.user,
-      role: profile.role || "citizen",
+      role: profile.role === "admin" ? "admin" : owned.length ? "contributor" : "citizen",
+      ownListingIds: owned,
       name: realName || displayNameFor(session.user.email),
       nameIsFallback: !realName,
       avatarUrl: profile.avatar_url || meta.avatar_url || meta.picture || "",
       coverUrl: coverUrl,
-      contributorStatus: profile.contributor_status || "not_applied",
+      contributorStatus: owned.length ? "approved" : profile.contributor_status || "not_applied",
       // Route a fresh contributor sign-up into the application wizard.
-      routeToApply: pending === "contributor" && (profile.contributor_status || "not_applied") === "not_applied",
+      routeToApply: pending === "contributor" && !owned.length && (profile.contributor_status || "not_applied") === "not_applied",
     };
   }
 

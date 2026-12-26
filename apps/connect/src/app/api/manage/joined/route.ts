@@ -1,3 +1,4 @@
+import { withOwner } from "@/lib/events/cohosts";
 import { getRouteAuth } from "@/lib/supabase/route";
 import { NextResponse } from "next/server";
 
@@ -39,6 +40,7 @@ export async function GET(request: Request) {
         location,
         image_url,
         created_by,
+        contributor_id,
         max_attendees
       )
     `,
@@ -66,7 +68,8 @@ export async function GET(request: Request) {
           category: string | null;
           location: string | null;
           image_url: string | null;
-          created_by: string;
+          created_by: string | null;
+          contributor_id: string | null;
           max_attendees: number | null;
         }
       | null;
@@ -76,7 +79,7 @@ export async function GET(request: Request) {
   const joined = rows
     .filter((r): r is Row & { event: NonNullable<Row["event"]> } => r.event !== null)
     .map((r) => ({
-      ...r.event,
+      ...withOwner(r.event),
       rsvp_status: r.status,
       rsvped_at: r.created_at,
     }));

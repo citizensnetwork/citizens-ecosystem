@@ -43,6 +43,7 @@ export async function GET(request: Request) {
     .from("moments")
     .select("id, contributor_id, about_place_id, about_event_id")
     .gt("expires_at", now)
+    .not("contributor_id", "is", null)
     .order("created_at", { ascending: false })
     .limit(LIVE_CAP);
 
@@ -55,12 +56,11 @@ export async function GET(request: Request) {
   if (!rows.length) return empty;
 
   const contributorIds = [...new Set(rows.map((r) => r.contributor_id))];
-  // Citizens may post notes (mig 207) but never get a ring — only approved Contributors.
+  // Only an open organisation gets a ring.
   const profilesRes = await supabase
-    .from("profiles")
+    .from("contributors")
     .select("id")
     .in("id", contributorIds)
-    .eq("role", "contributor")
     .eq("contributor_status", "approved")
     .eq("contributor_hidden", false)
     .is("deleted_at", null);

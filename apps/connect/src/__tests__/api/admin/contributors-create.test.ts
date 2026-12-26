@@ -4,23 +4,20 @@ import { createMockSupabaseClient } from "../../helpers/supabase-mock";
 import { resetRateLimitStore } from "@/lib/rate-limit";
 
 const mockClient = createMockSupabaseClient();
-// from("profiles").select().eq().maybeSingle() finds the existing account behind a taken address;
-// from("listing_claims").insert() writes the verify-first ledger row (C10); .select().eq().eq().maybeSingle() finds the open one.
+// The service-role client. from("profiles") asks whether the owner has an account; from("contributors") writes the extra columns and takes
+// a half-made listing back; from("listing_claims").insert() writes the verify-first ledger row (C10).
 const adminTable = {
   select: vi.fn(() => adminTable),
   eq: vi.fn(() => adminTable),
+  update: vi.fn(() => adminTable),
+  delete: vi.fn(() => adminTable),
   maybeSingle: vi.fn(),
   insert: vi.fn(),
 };
-const mockAdmin = {
-  auth: {
-    admin: {
-      createUser: vi.fn(),
-      deleteUser: vi.fn().mockResolvedValue({ error: null }),
-    },
-  },
-  from: vi.fn(() => adminTable),
-};
+const createUser = vi.fn();
+const mockAdmin = { auth: { admin: { createUser } }, from: vi.fn((table: string) => (void table, adminTable)) };
+/** Was the new organisation taken back? */
+const takenBack = () => adminTable.delete.mock.calls.length > 0 && adminTable.eq.mock.calls.some((c) => (c as unknown[])[0] === "id" && (c as unknown[])[1] === NEW_ID);
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue(mockClient),
@@ -39,7 +36,7 @@ vi.mock("@/lib/email/send", async (importOriginal) => ({
 const { POST } = await import("@/app/api/admin/contributors/create/route");
 
 const ADMIN_ID = "11111111-1111-1111-1111-111111111111";
-const NEW_USER_ID = "22222222-2222-2222-2222-222222222222";
+const NEW_ID = "22222222-2222-2222-2222-222222222222";
 const ADMIN_INBOX = "admin@citizens.example";
 
 function req(body: unknown) {
@@ -67,10 +64,6 @@ beforeEach(() => {
     data: { user: { id: ADMIN_ID, email: "admin@example.com" } },
     error: null,
   });
-  mockAdmin.auth.admin.createUser.mockResolvedValue({
-    data: { user: { id: NEW_USER_ID } },
-    error: null,
-  });
   adminTable.maybeSingle.mockResolvedValue({ data: null, error: null });
   adminTable.insert.mockResolvedValue({ error: null });
   mockSendEmail.mockResolvedValue("sent");
@@ -86,7 +79,7 @@ describe("POST /api/admin/contributors/create", () => {
     mockClient._chain._result.data = { role: "citizen" };
     const res = await POST(req(validBody));
     expect(res.status).toBe(403);
-    expect(mockAdmin.auth.admin.createUser).not.toHaveBeenCalled();
+    expect(mockClient.rpc).not.toHaveBeenCalled();
   });
 
   it("rejects a missing display_name", async () => {
@@ -116,25 +109,22 @@ describe("POST /api/admin/contributors/create", () => {
     expect(res.status).toBe(400);
   });
 
-  it("creates the auth user then calls the profile RPC as the admin's own session", async () => {
+  it("makes the organisation as the admin's own session, and no login for it (migration 229)", async () => {
     mockClient.rpc.mockResolvedValueOnce({
-      data: { success: true, slug: "grace-outreach" },
+      data: { success: true, slug: "grace-outreach", contributor_id: NEW_ID },
       error: null,
     });
     const res = await POST(req(validBody));
     expect(res.status).toBe(200);
     const json = await res.json();
     expect(json.success).toBe(true);
-    expect(json.contributor_id).toBe(NEW_USER_ID);
+    expect(json.contributor_id).toBe(NEW_ID);
     expect(json.slug).toBe("grace-outreach");
 
-    expect(mockAdmin.auth.admin.createUser).toHaveBeenCalledWith(
-      expect.objectContaining({ email: "org@example.com", email_confirm: true }),
-    );
+    expect(createUser).not.toHaveBeenCalled();
     expect(mockClient.rpc).toHaveBeenCalledWith(
-      "admin_create_contributor_profile",
+      "admin_create_contributor",
       expect.objectContaining({
-        _target_id: NEW_USER_ID,
         _display_name: "Grace Outreach",
         _claim_email: "org@example.com",
         _contributor_kind: "ministry",
@@ -145,7 +135,7 @@ describe("POST /api/admin/contributors/create", () => {
 
   it("nulls physical_address/lat/lng when no_fixed_location is set", async () => {
     mockClient.rpc.mockResolvedValueOnce({
-      data: { success: true, slug: "grace-outreach" },
+      data: { success: true, slug: "grace-outreach", contributor_id: NEW_ID },
       error: null,
     });
     await POST(
@@ -158,7 +148,7 @@ describe("POST /api/admin/contributors/create", () => {
       }),
     );
     expect(mockClient.rpc).toHaveBeenCalledWith(
-      "admin_create_contributor_profile",
+      "admin_create_contributor",
       expect.objectContaining({
         _no_fixed_location: true,
         _physical_address: null,
@@ -169,9 +159,9 @@ describe("POST /api/admin/contributors/create", () => {
   });
 
   it("stores contact email, X, LinkedIn, WhatsApp and the cover, and still sends the original socials to the RPC", async () => {
-    mockClient._chain._result.data = { role: "admin", id: NEW_USER_ID };
+    adminTable.maybeSingle.mockResolvedValueOnce({ data: null, error: null }).mockResolvedValueOnce({ data: { id: NEW_ID }, error: null });
     mockClient.rpc.mockResolvedValueOnce({
-      data: { success: true, slug: "grace-outreach" },
+      data: { success: true, slug: "grace-outreach", contributor_id: NEW_ID },
       error: null,
     });
     const res = await POST(
@@ -189,7 +179,7 @@ describe("POST /api/admin/contributors/create", () => {
     expect(res.status).toBe(200);
 
     expect(mockClient.rpc).toHaveBeenCalledWith(
-      "admin_create_contributor_profile",
+      "admin_create_contributor",
       expect.objectContaining({
         _instagram_handle: "@graceexample",
         _facebook_url: "https://facebook.com/graceexample",
@@ -200,32 +190,33 @@ describe("POST /api/admin/contributors/create", () => {
     expect(rpcArgs).not.toHaveProperty("_contact_email");
     expect(rpcArgs).not.toHaveProperty("_cover_photo_urls");
 
-    expect(mockClient._chain.update).toHaveBeenCalledWith({
+    expect(mockAdmin.from).toHaveBeenCalledWith("contributors");
+    expect(adminTable.update).toHaveBeenCalledWith({
       contributor_contact_email: "hello@example.org",
       x_handle: "@graceexample",
       linkedin_url: "https://linkedin.com/company/example",
       whatsapp_number: "27820000000",
       cover_photo_urls: [{ url: "https://images.example.org/cover.jpg", caption: null }],
     });
-    expect(mockClient._chain.eq).toHaveBeenCalledWith("id", NEW_USER_ID);
-    expect(mockAdmin.auth.admin.deleteUser).not.toHaveBeenCalled();
+    expect(adminTable.eq).toHaveBeenCalledWith("id", NEW_ID);
+    expect(takenBack()).toBe(false);
   });
 
   it("does not write the extra columns when contact, the new socials and the cover are left blank", async () => {
     mockClient.rpc.mockResolvedValueOnce({
-      data: { success: true, slug: "grace-outreach" },
+      data: { success: true, slug: "grace-outreach", contributor_id: NEW_ID },
       error: null,
     });
     const res = await POST(req({ ...validBody, instagram_handle: "@graceexample" }));
     expect(res.status).toBe(200);
     expect(mockClient.rpc).toHaveBeenCalledWith(
-      "admin_create_contributor_profile",
+      "admin_create_contributor",
       expect.objectContaining({ _instagram_handle: "@graceexample" }),
     );
-    expect(mockClient._chain.update).not.toHaveBeenCalled();
+    expect(adminTable.update).not.toHaveBeenCalled();
   });
 
-  it("rejects an invalid public contact email, social link or cover before creating a user", async () => {
+  it("rejects an invalid public contact email, social link or cover before creating anything", async () => {
     for (const extra of [
       { contact_email: "not-an-email" },
       { x_handle: "Grace Radio" },
@@ -235,72 +226,50 @@ describe("POST /api/admin/contributors/create", () => {
       { cover_photo_urls: ["not a url"] },
       { cover_photo_urls: "https://images.example.org/cover.jpg" },
     ]) {
-      mockAdmin.auth.admin.createUser.mockClear();
       const res = await POST(req({ ...validBody, ...extra }));
       expect(res.status, JSON.stringify(extra)).toBe(400);
-      expect(mockAdmin.auth.admin.createUser).not.toHaveBeenCalled();
+      expect(mockClient.rpc).not.toHaveBeenCalled();
     }
   });
 
-  it("deletes the new auth user when the extra columns cannot be saved", async () => {
-    mockClient._chain._result.data = { role: "admin", id: NEW_USER_ID };
-    mockClient._chain._result.error = { message: "update refused" };
+  it("takes the listing back when the extra columns cannot be saved", async () => {
+    adminTable.maybeSingle.mockResolvedValueOnce({ data: null, error: null }).mockResolvedValueOnce({ data: null, error: { message: "update refused" } });
     mockClient.rpc.mockResolvedValueOnce({
-      data: { success: true, slug: "grace-outreach" },
+      data: { success: true, slug: "grace-outreach", contributor_id: NEW_ID },
       error: null,
     });
     const res = await POST(req({ ...validBody, contact_email: "hello@example.org" }));
     expect(res.status).toBe(500);
-    expect(mockAdmin.auth.admin.deleteUser).toHaveBeenCalledWith(NEW_USER_ID);
+    expect(takenBack()).toBe(true);
     expect(mockSendEmail).not.toHaveBeenCalled();
   });
 
-  it("cleans up the auth user when the profile RPC fails", async () => {
+  it("a refused create is a 500, with nothing to clean up", async () => {
     mockClient.rpc.mockResolvedValueOnce({
       data: { success: false, reason: "target_not_found" },
       error: null,
     });
     const res = await POST(req(validBody));
     expect(res.status).toBe(500);
-    expect(mockAdmin.auth.admin.deleteUser).toHaveBeenCalledWith(NEW_USER_ID);
+    expect(adminTable.insert).not.toHaveBeenCalled();
+    expect(mockSendEmail).not.toHaveBeenCalled();
   });
 
-  it("returns 409 when the email is registered to an account that cannot be offered a listing", async () => {
-    mockAdmin.auth.admin.createUser.mockResolvedValueOnce({
-      data: { user: null },
-      error: { message: "Email address has already been registered" },
-    });
-    adminTable.maybeSingle.mockResolvedValueOnce({ data: { role: "admin", contributor_status: "not_applied", contributor_slug: null }, error: null });
+  it("returns 409 for the address of a removed account, and creates nothing", async () => {
+    adminTable.maybeSingle.mockResolvedValueOnce({ data: { id: "gone", role: "citizen", deleted_at: "2026-01-01T00:00:00Z" }, error: null });
     const res = await POST(req(validBody));
     expect(res.status).toBe(409);
-    const json = await res.json();
-    expect(json.error).toBe("email_already_registered");
-    expect(json.message).toMatch(/administrator/);
+    expect((await res.json()).error).toBe("account_not_eligible");
     expect(mockSendEmail).not.toHaveBeenCalled();
     expect(mockClient.rpc).not.toHaveBeenCalled();
   });
 
-  it("returns 409 listing_exists for an address that already holds a live listing", async () => {
-    mockAdmin.auth.admin.createUser.mockResolvedValueOnce({ data: { user: null }, error: { message: "", code: "email_exists" } });
-    adminTable.maybeSingle.mockResolvedValueOnce({ data: { role: "contributor", contributor_slug: "grace-outreach", contributor_hidden: false }, error: null });
-    const res = await POST(req(validBody));
-    expect(res.status).toBe(409);
-    expect((await res.json()).error).toBe("listing_exists");
-  });
-
   // ── C10: verify-first. An address that already has an account is never touched. ──
   describe("verify-first (C10)", () => {
-    const ALIAS_ID = "77777777-7777-4777-8777-777777777777";
     const created = () =>
-      mockClient.rpc.mockResolvedValueOnce({ data: { success: true, slug: "grace-outreach" }, error: null });
+      mockClient.rpc.mockResolvedValueOnce({ data: { success: true, slug: "grace-outreach", contributor_id: NEW_ID }, error: null });
     const takenByCitizen = () => {
-      mockAdmin.auth.admin.createUser
-        .mockResolvedValueOnce({ data: { user: null }, error: { message: "has already been registered", code: "email_exists" } })
-        .mockResolvedValueOnce({ data: { user: { id: ALIAS_ID } }, error: null });
-      adminTable.maybeSingle.mockResolvedValueOnce({
-        data: { role: "citizen", contributor_status: "not_applied", contributor_slug: null },
-        error: null,
-      });
+      adminTable.maybeSingle.mockResolvedValueOnce({ data: { id: "owner-1", role: "citizen", email: "org@example.com", deleted_at: null }, error: null });
     };
 
     it("a new address: records the ledger row and tells the screen the owner has no account", async () => {
@@ -309,51 +278,44 @@ describe("POST /api/admin/contributors/create", () => {
       expect(json).toMatchObject({ success: true, ownerHasAccount: false, awaitingOwner: true });
       expect(mockAdmin.from).toHaveBeenCalledWith("listing_claims");
       expect(adminTable.insert).toHaveBeenCalledWith({
-        placeholder_id: NEW_USER_ID,
+        placeholder_id: NEW_ID,
         slug: "grace-outreach",
         claim_email: "org@example.com",
         source: "admin_create",
       });
     });
 
-    it("an address with an account: the listing goes live under an alias placeholder, and nothing on that account is touched", async () => {
+    it("an address with an account: the listing goes live, and nothing on that account is touched", async () => {
       takenByCitizen();
       created();
       const res = await POST(req(validBody));
       expect(res.status).toBe(200);
-      expect(await res.json()).toMatchObject({ success: true, contributor_id: ALIAS_ID, ownerHasAccount: true, awaitingOwner: true });
-      const alias = mockAdmin.auth.admin.createUser.mock.calls[1][0] as { email: string; email_confirm: boolean };
-      expect(alias.email).toMatch(/^listing-[0-9a-f-]{36}@listing-placeholder\.invalid$/);
-      expect(alias.email_confirm).toBe(true);
-      // The profile is made on the alias user and remembers the REAL address as the claim email.
-      expect(mockClient.rpc).toHaveBeenCalledWith("admin_create_contributor_profile", expect.objectContaining({ _target_id: ALIAS_ID, _claim_email: "org@example.com" }));
-      expect(adminTable.insert).toHaveBeenCalledWith(expect.objectContaining({ placeholder_id: ALIAS_ID, claim_email: "org@example.com", source: "admin_create" }));
-      expect(mockClient._chain.update).not.toHaveBeenCalled();
+      expect(await res.json()).toMatchObject({ success: true, contributor_id: NEW_ID, ownerHasAccount: true, awaitingOwner: true });
+      expect(createUser).not.toHaveBeenCalled();
+      expect(adminTable.insert).toHaveBeenCalledWith(expect.objectContaining({ placeholder_id: NEW_ID, claim_email: "org@example.com", source: "admin_create" }));
+      expect(adminTable.update).not.toHaveBeenCalled();
     });
 
-    it("the welcome email is addressed to the REAL address and offers the attach, never to the alias", async () => {
+    it("the welcome email is addressed to the owner and offers the attach", async () => {
       takenByCitizen();
       created();
       await POST(req(validBody));
       const mail = mockSendEmail.mock.calls[0][0] as { to: string; text: string; html: string };
       expect(mail.to).toBe("org@example.com");
-      expect(mail.to).not.toContain("listing-placeholder");
       expect(mail.text).toContain("You already have a Citizens Connect account with org@example.com");
       expect(mail.text).toContain('"Attach Grace Outreach to your account?"');
       expect(mail.text).toContain("Nothing on your account changes unless you tap Confirm");
       expect(mail.html).toContain("Attach Grace Outreach to your account?");
     });
 
-    it("a second open request for the same address: 409 listing_pending, rolled back, no email", async () => {
-      created();
-      adminTable.insert.mockResolvedValueOnce({ error: { code: "23505", message: "duplicate" } });
-      adminTable.maybeSingle.mockResolvedValueOnce({ data: { slug: "grace-first" }, error: null });
+    it("the same listing already waiting for this address: 409 listing_pending, nothing made, no email", async () => {
+      mockClient.rpc.mockResolvedValueOnce({ data: { success: false, reason: "listing_pending", slug: "grace-first" }, error: null });
       const res = await POST(req(validBody));
       expect(res.status).toBe(409);
       const json = await res.json();
       expect(json.error).toBe("listing_pending");
       expect(json.message).toContain("/c/grace-first");
-      expect(mockAdmin.auth.admin.deleteUser).toHaveBeenCalledWith(NEW_USER_ID);
+      expect(adminTable.insert).not.toHaveBeenCalled();
       expect(mockSendEmail).not.toHaveBeenCalled();
     });
 
@@ -362,7 +324,7 @@ describe("POST /api/admin/contributors/create", () => {
       adminTable.insert.mockResolvedValueOnce({ error: { code: "42P01", message: "relation does not exist" } });
       const res = await POST(req(validBody));
       expect(res.status).toBe(500);
-      expect(mockAdmin.auth.admin.deleteUser).toHaveBeenCalledWith(NEW_USER_ID);
+      expect(takenBack()).toBe(true);
       expect(mockSendEmail).not.toHaveBeenCalled();
     });
   });
@@ -370,7 +332,7 @@ describe("POST /api/admin/contributors/create", () => {
   // ── D-13: the owner's welcome email ─────────────────────────────────────
   describe("welcome email to the owner", () => {
     const created = () =>
-      mockClient.rpc.mockResolvedValueOnce({ data: { success: true, slug: "grace-outreach" }, error: null });
+      mockClient.rpc.mockResolvedValueOnce({ data: { success: true, slug: "grace-outreach", contributor_id: NEW_ID }, error: null });
 
     it("is sent by default, to the owner's address, after the listing exists", async () => {
       created();

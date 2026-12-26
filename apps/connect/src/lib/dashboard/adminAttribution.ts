@@ -7,6 +7,8 @@
 //
 // All callers must be server-side (use the server Supabase client).
 
+import { contributorOwnerIds } from "@/lib/contributors/own";
+import { createAdminClient } from "@/lib/supabase/admin";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export interface ActiveAdminGrant {
@@ -57,6 +59,14 @@ export interface OnBehalfActionInput {
   metadata?: Record<string, unknown>;
 }
 
+/** Every owner of the organisation gets the notice (service role: the caller is not one of them). */
+async function notifyOwners(contributorId: string, notice: Record<string, unknown>) {
+  const admin = createAdminClient();
+  const owners = await contributorOwnerIds(admin, contributorId);
+  if (!owners.length) return { error: null };
+  return admin.from("notifications").insert(owners.map((user_id) => ({ user_id, ...notice })));
+}
+
 /**
  * Records an admin-on-behalf-of action against the contributor.
  *
@@ -86,8 +96,7 @@ export async function logAdminOnBehalfAction(
     console.error("[adminAttribution] activity_log insert failed", logError);
   }
 
-  const { error: notifError } = await supabase.from("notifications").insert({
-    user_id: contributorId,
+  const { error: notifError } = await notifyOwners(contributorId, {
     type: "admin_on_behalf_action",
     title: "Admin action on your behalf",
     body: `An admin performed "${action}" on your ${entityType}.`,

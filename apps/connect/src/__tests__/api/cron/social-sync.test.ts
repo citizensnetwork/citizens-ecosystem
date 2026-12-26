@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 const SECRET = "s".repeat(40);
 const KEY = "AIzaTEST_key_0000000000000000000000";
 
-type Row = { id: string; contributor_id: string; platform: string; external_id: string; handle: string | null; display_name: string; profile_url: string; profiles?: unknown };
+type Row = { id: string; contributor_id: string; platform: string; external_id: string; handle: string | null; display_name: string; profile_url: string; contributors?: unknown };
 let rows: Row[] = [];
 let metaRows: Row[] = [];
 let tiktokRows: Row[] = [];
@@ -37,11 +37,11 @@ const { GET } = await import("@/app/api/cron/social-sync/route");
 const req = (auth?: string) => new Request("http://localhost/api/cron/social-sync", { headers: auth ? { Authorization: auth } : {} });
 const row = (i: number): Row => ({
   id: `acc-${i}`, contributor_id: `org-${i}`, platform: "youtube", external_id: `UC${String(i).padStart(22, "0")}`,
-  handle: null, display_name: "Org", profile_url: "https://www.youtube.com/channel/x", profiles: { role: "contributor" },
+  handle: null, display_name: "Org", profile_url: "https://www.youtube.com/channel/x", contributors: { contributor_status: "approved" },
 });
 const page = (i: number): Row => ({ ...row(i), id: `fb-${i}`, platform: "facebook", external_id: String(1000 + i), profile_url: "https://www.facebook.com/x" });
 const stripped = (r: Row) => {
-  const { profiles: _join, ...rest } = r;
+  const { contributors: _join, ...rest } = r;
   void _join;
   return rest;
 };
@@ -90,10 +90,9 @@ describe("GET /api/cron/social-sync", () => {
     expect(body).toEqual({ youtube: { due: 3, refreshed: 3, failed: 0, not_found: 0, left: 0, stopped: null }, meta: "not_configured", tiktok: "not_configured" });
     const q = calls.map((c) => c.slice(1));
     expect(q).toContainEqual(["in", "platform", ["youtube"]]);
-    expect(q).toContainEqual(["eq", "profiles.role", "contributor"]);
-    expect(q).toContainEqual(["eq", "profiles.contributor_status", "approved"]);
-    expect(q).toContainEqual(["eq", "profiles.contributor_hidden", false]);
-    expect(q).toContainEqual(["is", "profiles.deleted_at", null]);
+    expect(q).toContainEqual(["eq", "contributors.contributor_status", "approved"]);
+    expect(q).toContainEqual(["eq", "contributors.contributor_hidden", false]);
+    expect(q).toContainEqual(["is", "contributors.deleted_at", null]);
     expect(q.find((c) => c[0] === "or")![1]).toMatch(/^last_synced_at\.is\.null,last_synced_at\.lt\.\d{4}-/);
     expect(q).toContainEqual(["order", "last_synced_at", { ascending: true, nullsFirst: true }]);
     expect(refreshYouTube).toHaveBeenCalledWith(expect.anything(), stripped(row(1)), KEY);

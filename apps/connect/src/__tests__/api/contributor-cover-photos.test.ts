@@ -4,6 +4,7 @@ import { resetRateLimitStore } from "@/lib/rate-limit";
 
 const mockClient = createMockSupabaseClient();
 const mockAdmin = {
+  from: mockClient.from,
   storage: {
     from: vi.fn().mockReturnValue({
       upload: vi.fn().mockResolvedValue({ error: null }),
@@ -15,6 +16,8 @@ const mockAdmin = {
   },
 };
 
+const own = await vi.hoisted(async () => (await import("../helpers/own-contributor")).mockOwn());
+vi.mock("@/lib/contributors/own", () => own.module);
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue(mockClient),
 }));
@@ -25,6 +28,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 const { POST, PATCH, DELETE } = await import("@/app/api/contributor/cover-photos/route");
 
 const USER_ID = "11111111-2222-3333-4444-555555555555";
+const ORG_ID = "99999999-2222-4333-8444-555555555555";
 
 function makeFormReq(file: File | null, caption?: string): Request {
   const fd = new FormData();
@@ -64,15 +68,14 @@ beforeEach(() => {
 });
 
 function mockApprovedContributor(coverPhotos: unknown[] = []) {
+  own.owns(ORG_ID);
   mockClient.auth.getUser.mockResolvedValueOnce({
     data: { user: { id: USER_ID } },
     error: null,
   });
   mockClient._chain.maybeSingle.mockResolvedValueOnce({
     data: {
-      id: USER_ID,
-      role: "contributor",
-      contributor_status: "approved",
+      id: ORG_ID,
       cover_photo_urls: coverPhotos,
     },
     error: null,
@@ -94,10 +97,7 @@ describe("POST /api/contributor/cover-photos", () => {
       data: { user: { id: USER_ID } },
       error: null,
     });
-    mockClient._chain.maybeSingle.mockResolvedValueOnce({
-      data: { id: USER_ID, role: "citizen", contributor_status: null },
-      error: null,
-    });
+    own.owns(null);
     const res = await POST(makeFormReq(imageFile()));
     expect(res.status).toBe(403);
   });

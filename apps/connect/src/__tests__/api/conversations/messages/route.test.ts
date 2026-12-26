@@ -3,16 +3,21 @@ import { NextRequest } from "next/server";
 import { createMockSupabaseClient } from "../../../helpers/supabase-mock";
 
 const mockClient = createMockSupabaseClient();
+// Set when the conversation belongs to an organisation: only then do its owners answer for it.
+let conversation: { contributor_id: string; contributor: { full_name: string } } | null = null;
 const mockAdminInsert = vi.fn().mockResolvedValue({ data: null, error: null });
 
+const own = await vi.hoisted(async () => (await import("../../../helpers/own-contributor")).mockOwn());
+vi.mock("@/lib/contributors/own", () => own.module);
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue(mockClient),
 }));
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: () => ({
+    from: (table: string) => ({
       insert: (...args: unknown[]) => mockAdminInsert(...args),
+      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: table === "conversations" ? conversation : null, error: null }) }) }),
     }),
   }),
 }));
@@ -247,8 +252,27 @@ describe("POST /api/conversations/[id]/messages", () => {
     const json = await response.json();
     expect(json.message).toBeDefined();
     expect(json.message.body).toBe("Hello");
-    await new Promise((r) => setTimeout(r, 0));
-    expect(mockAdminInsert).toHaveBeenCalled();
+    await new Promise((r) => setTimeout(r, 5));
+    expect(mockAdminInsert).toHaveBeenCalledWith([
+      expect.objectContaining({ user_id: "c2eebc99-9c0b-4ef8-bb6d-6bb9bd380a33", title: expect.stringContaining("Grace") }),
+    ]);
+  });
+
+  it("an owner answers in the organisation's name, and the other owner is not told about their own side's reply", async () => {
+    const CO_OWNER = "d3eebc99-9c0b-4ef8-bb6d-6bb9bd380a44";
+    const CITIZEN = "c2eebc99-9c0b-4ef8-bb6d-6bb9bd380a33";
+    mockAdminInsert.mockClear();
+    conversation = { contributor_id: "org-1", contributor: { full_name: "Hope Kitchen" } };
+    own.contributorOwnerIds.mockResolvedValue([USER_ID, CO_OWNER]);
+    mockClient.auth.getUser.mockResolvedValueOnce({ data: { user: { id: USER_ID } }, error: null });
+    mockClient._chain.maybeSingle.mockResolvedValueOnce({ data: { conversation_id: CONV_ID }, error: null });
+    mockClient._chain.single.mockResolvedValueOnce({ data: { id: "m2", conversation_id: CONV_ID, sender_id: USER_ID, body: "Hi", created_at: "2026-04-01T00:00:00Z" }, error: null });
+    mockClient._chain._result = { data: [{ user_id: CO_OWNER, muted_at: null }, { user_id: CITIZEN, muted_at: null }], error: null, count: 2 };
+    expect((await POST(makePostRequest(CONV_ID, { body: "Hi" }), makeParams(CONV_ID))).status).toBe(201);
+    await new Promise((r) => setTimeout(r, 5));
+    expect(mockAdminInsert).toHaveBeenCalledWith([expect.objectContaining({ user_id: CITIZEN, title: "Hope Kitchen replied" })]);
+    conversation = null;
+    own.contributorOwnerIds.mockResolvedValue([]);
   });
 
   it("returns 500 on insert error", async () => {

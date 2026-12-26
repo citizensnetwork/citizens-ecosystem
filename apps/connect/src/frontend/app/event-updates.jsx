@@ -51,7 +51,7 @@
   function roleOn(app, ownerId) {
     const me = app && app.realUser && app.realUser.id;
     if (!me || !ownerId) return { runs: false, manages: false };
-    const runs = me === ownerId || (app.listingRole === 'editor' && app.activeContributorId === ownerId);
+    const runs = window.DATA.isMine(app, ownerId) || (app.listingRole === 'editor' && app.activeContributorId === ownerId);
     return { runs, manages: runs || !!app.isAdmin };
   }
 

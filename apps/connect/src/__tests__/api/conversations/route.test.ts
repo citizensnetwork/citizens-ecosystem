@@ -5,6 +5,8 @@ import { resetRateLimitStore } from "@/lib/rate-limit";
 
 const mockClient = createMockSupabaseClient();
 
+const own = await vi.hoisted(async () => (await import("../../helpers/own-contributor")).mockOwn());
+vi.mock("@/lib/contributors/own", () => own.module);
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue(mockClient),
 }));
@@ -13,6 +15,7 @@ const { GET, POST } = await import("@/app/api/conversations/route");
 
 const USER_ID = "b1eebc99-9c0b-4ef8-bb6d-6bb9bd380a22";
 const RECIPIENT_ID = "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11";
+const ORG_ID = "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a44";
 const CONV_ID = "c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33";
 
 function makePostRequest(body: Record<string, unknown>) {
@@ -68,7 +71,14 @@ describe("GET /api/conversations", () => {
 
 // --- POST ---
 describe("POST /api/conversations", () => {
-  beforeEach(() => { vi.clearAllMocks(); resetRateLimitStore(); });
+  beforeEach(() => {
+    vi.clearAllMocks();
+    // clearAllMocks keeps queued answers: a call this test never makes must not be answered in the next one
+    mockClient.rpc.mockReset();
+    mockClient._chain.maybeSingle.mockReset().mockResolvedValue({ data: null, error: null });
+    resetRateLimitStore();
+    own.owns(null);
+  });
 
   it("returns 401 when user is not authenticated", async () => {
     mockClient.auth.getUser.mockResolvedValueOnce({
@@ -122,7 +132,7 @@ describe("POST /api/conversations", () => {
       data: { user: { id: USER_ID } },
       error: null,
     });
-    mockClient._chain.maybeSingle.mockResolvedValueOnce({ data: null, error: null });
+    mockClient.rpc.mockResolvedValueOnce({ data: null, error: null });
 
     const response = await POST(makePostRequest({ recipient_id: RECIPIENT_ID }));
     expect(response.status).toBe(404);
@@ -136,11 +146,8 @@ describe("POST /api/conversations", () => {
     });
     // find_conversation → no existing conversation
     mockClient.rpc.mockResolvedValueOnce({ data: null, error: null });
-    // sender profile
-    mockClient._chain.maybeSingle.mockResolvedValueOnce({
-      data: { id: USER_ID, role: "citizen" },
-      error: null,
-    });
+    // the recipient is not an organisation
+    mockClient._chain.maybeSingle.mockResolvedValueOnce({ data: null, error: null });
     // recipient profile
     mockClient._chain.maybeSingle.mockResolvedValueOnce({
       data: { id: RECIPIENT_ID, role: "citizen" },
@@ -179,11 +186,8 @@ describe("POST /api/conversations", () => {
     });
     // find_conversation → no existing conversation
     mockClient.rpc.mockResolvedValueOnce({ data: null, error: null });
-    // sender profile
-    mockClient._chain.maybeSingle.mockResolvedValueOnce({
-      data: { id: USER_ID, role: "citizen" },
-      error: null,
-    });
+    // the recipient is not an organisation
+    mockClient._chain.maybeSingle.mockResolvedValueOnce({ data: null, error: null });
     // recipient profile
     mockClient._chain.maybeSingle.mockResolvedValueOnce({
       data: { id: RECIPIENT_ID, role: "citizen" },
@@ -201,16 +205,54 @@ describe("POST /api/conversations", () => {
   });
 });
 
+describe("POST /api/conversations: to an organisation (migration 229)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockClient.rpc.mockReset();
+    mockClient._chain.maybeSingle.mockReset().mockResolvedValue({ data: null, error: null });
+    resetRateLimitStore();
+    own.owns(null);
+    mockClient.auth.getUser.mockResolvedValueOnce({ data: { user: { id: USER_ID } }, error: null });
+    mockClient._chain.maybeSingle.mockResolvedValueOnce({ data: { id: ORG_ID }, error: null });
+  });
+
+  it("opens one conversation that every owner takes part in", async () => {
+    mockClient.rpc.mockResolvedValueOnce({ data: CONV_ID, error: null });
+    const response = await POST(makePostRequest({ recipient_id: ORG_ID }));
+    expect(await response.json()).toEqual({ conversation_id: CONV_ID });
+    expect(mockClient.rpc.mock.calls).toEqual([["open_contributor_conversation", { p_contributor_id: ORG_ID }]]);
+  });
+
+  it.each([
+    ["own_listing", 400],
+    ["blocked", 400],
+    ["nobody_there", 409],
+    ["not_found", 404],
+    ["something else", 500],
+  ])("answers the database's %s with %i and a sentence", async (message, status) => {
+    mockClient.rpc.mockResolvedValueOnce({ data: null, error: { message } });
+    const response = await POST(makePostRequest({ recipient_id: ORG_ID }));
+    expect(response.status).toBe(status);
+    expect((await response.json()).error).toMatch(/ /);
+  });
+});
+
 // --- POST: a Contributor writing first to a citizen (S13) ---
 // A Contributor may message a citizen who has interacted with them. The follow half of that rule is asked
 // through the recipient_follows_me function; the follow tables are readable only by their owner.
 describe("POST /api/conversations: Contributor to citizen", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockClient.rpc.mockReset();
+    mockClient._chain.maybeSingle.mockReset().mockResolvedValue({ data: null, error: null });
+    resetRateLimitStore();
+    own.owns(ORG_ID);
+  });
 
   function arrange(followsMe: { data: unknown; error?: unknown }) {
     mockClient.auth.getUser.mockResolvedValueOnce({ data: { user: { id: USER_ID } }, error: null });
-    mockClient.rpc.mockResolvedValueOnce({ data: null, error: null }); // find_conversation
-    mockClient._chain.maybeSingle.mockResolvedValueOnce({ data: { id: USER_ID, role: "contributor" }, error: null });
+    mockClient._chain.maybeSingle.mockResolvedValueOnce({ data: null, error: null }); // not an organisation
+    mockClient._chain.maybeSingle.mockResolvedValueOnce({ data: null, error: null }); // no conversation yet
     mockClient._chain.maybeSingle.mockResolvedValueOnce({ data: { id: RECIPIENT_ID, role: "citizen" }, error: null });
     mockClient.rpc.mockResolvedValueOnce({ data: false, error: null }); // is_blocked
     mockClient.rpc.mockResolvedValueOnce({ data: followsMe.data, error: followsMe.error ?? null }); // recipient_follows_me
@@ -218,15 +260,15 @@ describe("POST /api/conversations: Contributor to citizen", () => {
 
   it("starts a pending conversation with a citizen who follows them", async () => {
     arrange({ data: true });
-    mockClient.rpc.mockResolvedValueOnce({ data: CONV_ID, error: null }); // find_or_create_conversation
+    mockClient.rpc.mockResolvedValueOnce({ data: CONV_ID, error: null }); // open_contributor_conversation
 
     const response = await POST(makePostRequest({ recipient_id: RECIPIENT_ID }));
 
     expect(response.status).toBe(201);
     expect(mockClient.rpc).toHaveBeenCalledWith("recipient_follows_me", { p_recipient: RECIPIENT_ID });
-    expect(mockClient.rpc).toHaveBeenCalledWith("find_or_create_conversation", {
-      user_a: USER_ID,
-      user_b: RECIPIENT_ID,
+    expect(mockClient.rpc).toHaveBeenCalledWith("open_contributor_conversation", {
+      p_contributor_id: ORG_ID,
+      p_person: RECIPIENT_ID,
       p_status: "pending",
     });
   });
@@ -248,21 +290,21 @@ describe("POST /api/conversations: Contributor to citizen", () => {
     const response = await POST(makePostRequest({ recipient_id: RECIPIENT_ID }));
 
     expect(response.status).toBe(403);
-    expect(mockClient.rpc).not.toHaveBeenCalledWith("find_or_create_conversation", expect.anything());
+    expect(mockClient.rpc).not.toHaveBeenCalledWith("open_contributor_conversation", expect.anything());
   });
 
   it("lets an organiser write first to a citizen who offers a live service (migration 222)", async () => {
     arrange({ data: false });
     mockClient._chain._result = { data: [], error: null, count: 1 }; // no events of theirs; one live offered service
-    mockClient.rpc.mockResolvedValueOnce({ data: CONV_ID, error: null }); // find_or_create_conversation
+    mockClient.rpc.mockResolvedValueOnce({ data: CONV_ID, error: null }); // open_contributor_conversation
 
     const response = await POST(makePostRequest({ recipient_id: RECIPIENT_ID }));
 
     expect(response.status).toBe(201);
     expect(mockClient.from).toHaveBeenCalledWith("offered_services");
-    expect(mockClient.rpc).toHaveBeenCalledWith("find_or_create_conversation", {
-      user_a: USER_ID,
-      user_b: RECIPIENT_ID,
+    expect(mockClient.rpc).toHaveBeenCalledWith("open_contributor_conversation", {
+      p_contributor_id: ORG_ID,
+      p_person: RECIPIENT_ID,
       p_status: "active",
     });
     mockClient._chain._result = { data: [], error: null, count: 0 };
@@ -274,6 +316,6 @@ describe("POST /api/conversations: Contributor to citizen", () => {
     const response = await POST(makePostRequest({ recipient_id: RECIPIENT_ID }));
 
     expect(response.status).toBe(403);
-    expect(mockClient.rpc).not.toHaveBeenCalledWith("find_or_create_conversation", expect.anything());
+    expect(mockClient.rpc).not.toHaveBeenCalledWith("open_contributor_conversation", expect.anything());
   });
 });

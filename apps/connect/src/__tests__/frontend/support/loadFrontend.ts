@@ -34,3 +34,6 @@ export function loadFrontend(file: string, win: Record<string, unknown> = {}, do
   new Function("window", "React", "document", src)(win, React, doc);
   return win as Record<string, unknown>;
 }
+
+/** The real `DATA.isMine` (is this id mine, or an organisation I own?), for a test that evaluates one screen against a stub `window`. */
+export const isMine = () => (loadFrontend("data.jsx").DATA as { isMine: (app: unknown, id: unknown) => boolean }).isMine;

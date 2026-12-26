@@ -3,6 +3,7 @@ import { NextRequest } from "next/server";
 
 /** /api/contributor/service-areas: the owner's read and write. The RPC decides who may write; the route validates, maps refusals and rate limits. */
 const ME = "11111111-1111-4111-8111-111111111111";
+const ORG = "33333333-3333-4333-8333-333333333333";
 const OTHER = "22222222-2222-4222-8222-222222222222";
 const A1 = "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11";
 const A2 = "b0eebc99-9c0b-4ef8-bb6d-6bb9bd380a12";
@@ -24,6 +25,8 @@ const client = {
   },
   rpc: (...a: unknown[]) => rpc(...a),
 };
+const own = await vi.hoisted(async () => (await import("../../helpers/own-contributor")).mockOwn());
+vi.mock("@/lib/contributors/own", () => own.module);
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn().mockResolvedValue(client) }));
 const checkRateLimit = vi.fn();
 vi.mock("@/lib/rate-limit", async () => {
@@ -39,6 +42,7 @@ const get = (qs = "") => GET(new NextRequest(`${URL_BASE}${qs}`));
 
 beforeEach(() => {
   user = { id: ME };
+  own.owns(ORG);
   tableAnswers = {};
   eqCalls.length = 0;
   rpc.mockReset();
@@ -63,6 +67,13 @@ describe("PUT /api/contributor/service-areas", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
+  it("is 404 for someone who has no organisation, not even a waiting one", async () => {
+    own.owns(null);
+    expect((await put({ area_ids: [A1] })).status).toBe(404);
+    expect((await get()).status).toBe(404);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
   it("rejects bad JSON and invalid bodies with a precise 400, before the RPC", async () => {
     expect((await put("{nope", true)).status).toBe(400);
     expect(await (await put({ area_ids: ["gauteng"] })).json()).toEqual({ error: "invalid_area_ids" });
@@ -75,7 +86,7 @@ describe("PUT /api/contributor/service-areas", () => {
     const res = await put({ area_ids: [A1, A2], radius_km: 25, radius_centre_area_id: A2 });
     expect(res.status).toBe(200);
     expect(rpc).toHaveBeenCalledWith("set_service_areas", {
-      p_contributor_id: ME,
+      p_contributor_id: ORG,
       p_area_ids: [A1, A2],
       p_radius_km: 25,
       p_radius_centre_area_id: A2,
@@ -101,7 +112,7 @@ describe("PUT /api/contributor/service-areas", () => {
     rpc.mockResolvedValue({ data: { success: true, area_ids: [], radius_km: null, radius_centre_area_id: null }, error: null });
     const res = await put({ area_ids: [] });
     expect(res.status).toBe(200);
-    expect(rpc).toHaveBeenCalledWith("set_service_areas", { p_contributor_id: ME, p_area_ids: [], p_radius_km: null, p_radius_centre_area_id: null, p_presence: "online" });
+    expect(rpc).toHaveBeenCalledWith("set_service_areas", { p_contributor_id: ORG, p_area_ids: [], p_radius_km: null, p_radius_centre_area_id: null, p_presence: "online" });
   });
 
   it.each([
@@ -143,7 +154,7 @@ describe("GET /api/contributor/service-areas", () => {
     tableAnswers.contributor_service_presence = { data: { presence: "no_fixed_place" }, error: null };
     const j = await (await get()).json();
     expect(j).toEqual({ area_ids: [A1, A2], radius_km: 50, radius_centre_area_id: A1, presence: "no_fixed_place" });
-    expect(eqCalls).toContainEqual(["contributor_service_areas", "contributor_id", ME]);
+    expect(eqCalls).toContainEqual(["contributor_service_areas", "contributor_id", ORG]);
   });
 
   it("an empty selection is empty, with no radius", async () => {

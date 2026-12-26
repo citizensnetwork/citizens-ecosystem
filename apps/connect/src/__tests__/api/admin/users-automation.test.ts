@@ -8,7 +8,7 @@ const mockClient = createMockSupabaseClient();
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn().mockResolvedValue(mockClient) }));
 
 // ... and the list itself on the service-role client, here an in-memory fake.
-let fake = createFakeTables(["profiles", "listing_suggestions"]);
+let fake = createFakeTables(["profiles", "contributors", "team_memberships", "listing_suggestions"]);
 const createAdminClient = vi.fn(() => ({ from: (table: string) => fake.from(table) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => createAdminClient() }));
 
@@ -29,15 +29,16 @@ const pending = (contributor_id: string, status = "pending"): Row => ({ contribu
 
 beforeEach(() => {
   vi.clearAllMocks();
-  fake = createFakeTables(["profiles", "listing_suggestions"]);
+  fake = createFakeTables(["profiles", "contributors", "team_memberships", "listing_suggestions"]);
   mockClient._chain._result.data = { role: "admin" };
   mockClient._chain._result.error = null;
   mockClient.auth.getUser.mockResolvedValue({ data: { user: { id: ADMIN_ID, email: "a@example.com" } }, error: null });
-  fake.state.profiles = [
-    { id: A, role: "contributor", full_name: "First Org", auto_update_level: "events_auto" },
-    { id: B, role: "contributor", full_name: "Second Org", auto_update_level: "off" },
-    { id: C, role: "citizen", full_name: "A Citizen", auto_update_level: "off" },
+  fake.state.contributors = [
+    { id: A, contributor_status: "approved", full_name: "First Org", auto_update_level: "events_auto" },
+    { id: B, contributor_status: "approved", full_name: "Second Org", auto_update_level: "off" },
   ];
+  fake.state.team_memberships = [{ contributor_id: A, role: "owner", status: "active", member: { email: "ann@example.com" } }];
+  fake.state.profiles = [{ id: C, role: "citizen", full_name: "A Citizen" }];
   fake.state.listing_suggestions = [pending(A), pending(A), pending(A, "dismissed"), pending(A, "auto_published"), pending(B, "published"), pending(C)];
 });
 
@@ -47,7 +48,7 @@ describe("GET /api/admin/users: automation on the Listings rows (mig 181)", () =
     expect(res.status).toBe(200);
     const { data } = await res.json();
     const byId = Object.fromEntries((data as Row[]).map((r) => [r.id as string, r]));
-    expect(byId[A]).toMatchObject({ auto_update_level: "events_auto", pending_suggestions: 2 });
+    expect(byId[A]).toMatchObject({ auto_update_level: "events_auto", pending_suggestions: 2, email: "ann@example.com" });
     expect(byId[B]).toMatchObject({ auto_update_level: "off", pending_suggestions: 0 });
   });
 
@@ -68,10 +69,10 @@ describe("GET /api/admin/users: automation on the Listings rows (mig 181)", () =
   });
 
   it("if the automation tables are missing (migration not applied) the list is unchanged and still 200", async () => {
-    fake = createFakeTables(["profiles"]); // no listing_suggestions: the lookup throws
-    fake.state.profiles = [{ id: A, role: "contributor", full_name: "First Org" }];
+    fake = createFakeTables(["profiles", "contributors", "team_memberships"]); // no listing_suggestions: the lookup throws
+    fake.state.contributors = [{ id: A, contributor_status: "approved", full_name: "First Org" }];
     const res = await GET(req());
     expect(res.status).toBe(200);
-    expect((await res.json()).data).toEqual([{ id: A, role: "contributor", full_name: "First Org" }]);
+    expect((await res.json()).data).toEqual([{ id: A, role: "contributor", contributor_status: "approved", full_name: "First Org" }]);
   });
 });

@@ -1,3 +1,4 @@
+import { createAdminClient } from "@/lib/supabase/admin";
 import { NextRequest, NextResponse } from "next/server";
 import { getRouteAuth } from "@/lib/supabase/route";
 import { checkDashboardAccess } from "@/lib/dashboard/access";
@@ -150,7 +151,7 @@ export async function PATCH(
 
   // ── Owner path — enforce 30-day cooldown in the API.
   const { data: current, error: currentErr } = await supabase
-    .from("profiles")
+    .from("contributors")
     .select("contributor_slug, handle_changed_at")
     .eq("id", access.contributorId)
     .maybeSingle<{ contributor_slug: string | null; handle_changed_at: string | null }>();
@@ -180,8 +181,8 @@ export async function PATCH(
     }
   }
 
-  const { error: updateErr } = await supabase
-    .from("profiles")
+  const { error: updateErr } = await createAdminClient()
+    .from("contributors")
     .update({
       contributor_slug: newSlugRaw,
       handle_changed_at: new Date().toISOString(),

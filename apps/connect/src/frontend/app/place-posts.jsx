@@ -122,7 +122,7 @@
   function looksAfter(app, ownerId) {
     const me = app && app.realUser && app.realUser.id;
     if (!me) return false;
-    return me === ownerId || !!app.isAdmin || (app.listingRole === 'editor' && !!ownerId && app.activeContributorId === ownerId);
+    return window.DATA.isMine(app, ownerId) || !!app.isAdmin || (app.listingRole === 'editor' && !!ownerId && app.activeContributorId === ownerId);
   }
 
   // ── reads and writes ──────────────────────────────────────────────

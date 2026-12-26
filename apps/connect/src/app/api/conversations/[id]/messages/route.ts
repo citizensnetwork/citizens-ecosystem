@@ -1,11 +1,26 @@
 import { getRouteAuth } from "@/lib/supabase/route";
+import { contributorOwnerIds } from "@/lib/contributors/own";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { NextRequest, NextResponse } from "next/server";
 import { isValidUUID } from "@/lib/validation";
 import { checkRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-/** Fire-and-forget in-app DM notification for the other participant (Slice B). */
+type Conversation = { contributor_id: string | null; contributor: { full_name: string | null } | null };
+
+/** The organisation a conversation belongs to, and the people who answer for it. Null when it is between two people. */
+async function organisationOf(admin: SupabaseClient, conversationId: string): Promise<{ name: string; owners: string[] } | null> {
+  const { data } = await admin
+    .from("conversations")
+    .select("contributor_id, contributor:contributors!conversations_contributor_id_fkey(full_name)")
+    .eq("id", conversationId)
+    .maybeSingle();
+  const conv = data as unknown as Conversation | null;
+  if (!conv?.contributor_id) return null;
+  return { name: conv.contributor?.full_name?.trim() || "A Contributor", owners: await contributorOwnerIds(admin, conv.contributor_id) };
+}
+
+/** Fire-and-forget in-app DM notification for everyone on the other side (Slice B). */
 async function notifyRecipientOfDm(opts: {
   supabase: SupabaseClient;
   conversationId: string;
@@ -19,10 +34,16 @@ async function notifyRecipientOfDm(opts: {
       .select("user_id, muted_at")
       .eq("conversation_id", conversationId)
       .neq("user_id", senderId)
-      .limit(2);
+      .limit(20);
     if (othersErr || !Array.isArray(others) || !others.length) return;
-    const other = others[0] as { user_id?: string; muted_at?: string | null };
-    if (!other.user_id || other.muted_at) return;
+    const admin = createAdminClient();
+    const org = await organisationOf(admin, conversationId);
+    // Someone who runs the organisation writes in its name, and the others who run it are not told about their own side's reply.
+    const forOrg = !!org && org.owners.includes(senderId);
+    const recipients = (others as { user_id?: string; muted_at?: string | null }[])
+      .filter((o) => o.user_id && !o.muted_at && !(forOrg && org.owners.includes(o.user_id)))
+      .map((o) => o.user_id as string);
+    if (!recipients.length) return;
 
     const { count } = await supabase
       .from("messages")
@@ -37,13 +58,12 @@ async function notifyRecipientOfDm(opts: {
       .eq("id", senderId)
       .maybeSingle();
     const rawName = typeof profile?.full_name === "string" ? profile.full_name.trim() : "";
-    const name = rawName.split(/\s+/)[0] || "Someone";
+    const name = forOrg ? org.name : rawName.split(/\s+/)[0] || "Someone";
     const preview = body.length > 120 ? `${body.slice(0, 117)}…` : body;
 
     const title = type === "dm_received" ? `${name} sent you a message` : `${name} replied`;
-    const admin = createAdminClient();
-    const { error: notifErr } = await admin.from("notifications").insert({
-      user_id: other.user_id,
+    const { error: notifErr } = await admin.from("notifications").insert(recipients.map((user_id) => ({
+      user_id,
       type,
       title,
       body: preview,
@@ -51,17 +71,17 @@ async function notifyRecipientOfDm(opts: {
         conversation_id: conversationId,
         url: `/messages/${conversationId}`,
       },
-    });
+    })));
     if (notifErr) console.error("[API messages POST] dm notify insert", notifErr);
 
     // Push delivery (optional FCM): fire-and-forget; never blocks the send.
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    if (supabaseUrl) {
+    for (const user_id of supabaseUrl ? recipients : []) {
       fetch(`${supabaseUrl}/functions/v1/notify-dm`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          user_id: other.user_id,
+          user_id,
           title,
           body: preview,
           type,
@@ -140,15 +160,20 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
   }
 
   // Get other participant info (include deleted_at so ChatView can show strikethrough)
-  const { data: otherParticipant } = await supabase
+  const { data: conv } = await supabase.from("conversations").select("contributor_id").eq("id", conversationId).maybeSingle<{ contributor_id: string | null }>();
+  const owners = conv?.contributor_id ? await contributorOwnerIds(supabase, conv.contributor_id) : [];
+  const us = new Set(owners.includes(user.id) ? owners : [user.id]);
+  const { data: otherParticipants } = await supabase
     .from("conversation_participants")
     .select("user_id, profiles:user_id(id, full_name, avatar_url, deleted_at)")
     .eq("conversation_id", conversationId)
     .neq("user_id", user.id)
-    .maybeSingle();
+    .limit(20);
+  const otherParticipant = (otherParticipants ?? []).find((p) => !us.has(p.user_id)) ?? null;
 
   return NextResponse.json({
-    messages: (messages || []).reverse(),
+    // from_us: written by the caller, or by someone who runs the same organisation
+    messages: (messages || []).reverse().map((m) => ({ ...m, from_us: !!m.sender_id && us.has(m.sender_id) })),
     other_user: otherParticipant?.profiles || null,
     has_more: (messages || []).length === limit,
   });

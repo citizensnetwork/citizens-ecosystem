@@ -51,11 +51,10 @@ describe("a pending applicant is not reachable through the public API", () => {
     expect(res.status).toBe(404);
     const eqs = eqCalls();
     expect(eqs).toContain("contributor_slug=grace-hub");
-    expect(eqs).toContain("role=contributor");
     expect(eqs).toContain("contributor_status=approved");
     expect(eqs).toContain("contributor_hidden=false");
     // And it never falls back to a bare slug match.
-    expect(mockClient.from).toHaveBeenCalledWith("profiles");
+    expect(mockClient.from).toHaveBeenCalledWith("contributors");
   });
 
   it("GET /api/v1/contributors/<slug>/stats requires an approved, visible Contributor", async () => {
@@ -64,7 +63,6 @@ describe("a pending applicant is not reachable through the public API", () => {
     });
     expect(res.status).toBe(404);
     const eqs = eqCalls();
-    expect(eqs).toContain("role=contributor");
     expect(eqs).toContain("contributor_status=approved");
     expect(eqs).toContain("contributor_hidden=false");
     expect(chain.is as ReturnType<typeof vi.fn>).toHaveBeenCalledWith("deleted_at", null);
@@ -74,7 +72,6 @@ describe("a pending applicant is not reachable through the public API", () => {
     const res = await list.GET(new Request("http://localhost/api/v1/contributors"));
     expect(res.status).toBe(200);
     const eqs = eqCalls();
-    expect(eqs).toContain("role=contributor");
     expect(eqs).toContain("contributor_status=approved");
     expect(eqs).toContain("contributor_hidden=false");
   });

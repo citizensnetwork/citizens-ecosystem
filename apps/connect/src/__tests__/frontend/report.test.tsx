@@ -11,7 +11,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vite
 import { render, screen, fireEvent, cleanup, act } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { loadFrontend } from "./support/loadFrontend";
+import { isMine, loadFrontend } from "./support/loadFrontend";
 
 type DialogProps = {
   targetType: string;
@@ -59,6 +59,7 @@ function load(file: string) {
 
 beforeAll(() => {
   const w = window as unknown as Record<string, unknown>;
+  w.DATA = { isMine: isMine() };
   (globalThis as unknown as { ReactDOM: typeof ReactDOM }).ReactDOM = ReactDOM;
   function Icon({ name, size }: { name: string; size: number }) {
     return React.createElement("svg", { "data-icon": name, width: size, height: size });

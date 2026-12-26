@@ -66,7 +66,7 @@ export async function GET(
   const { data: momentsRows, error: momentsError } = await supabase
     .from("moments")
     .select("id, body, image_url, created_at, expires_at")
-    .eq("contributor_id", profile.id)
+    .eq("author_id", profile.id)
     .gt("expires_at", now)
     .order("created_at", { ascending: false })
     .limit(MOMENTS_CAP);

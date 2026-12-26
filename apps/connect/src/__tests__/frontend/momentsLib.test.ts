@@ -20,9 +20,9 @@ type Api = {
   live: (list: unknown, now?: number) => Moment[];
   KEEP_DAYS: number;
   ended: (list: unknown, now?: number, days?: number) => Moment[];
-  listEarlier: (sb: unknown, uid: string, nowIso?: string) => Promise<Moment[]>;
-  listMine: (sb: unknown, uid: string, nowIso?: string) => Promise<Moment[]>;
-  post: (sb: unknown, uid: string, text: string, image?: string) => Promise<{ status: string; moment?: Moment }>;
+  listEarlier: (sb: unknown, who: string | { contributorId: string }, nowIso?: string) => Promise<Moment[]>;
+  listMine: (sb: unknown, who: string | { contributorId: string }, nowIso?: string) => Promise<Moment[]>;
+  post: (sb: unknown, who: string | { contributorId: string }, text: string, image?: string) => Promise<{ status: string; moment?: Moment }>;
   takeDown: (sb: unknown, id: string) => Promise<void>;
   listViewed: (sb: unknown, viewerId: string) => Promise<Set<string>>;
   markViewed: (sb: unknown, viewerId: string, ids: string | string[]) => Promise<void>;
@@ -118,12 +118,23 @@ describe("live", () => {
   });
 });
 
+describe("a note of an organisation (migration 229)", () => {
+  it("is written and read under the organisation, never the person who posts it", async () => {
+    const posted = fake({ data: { id: "m1" } });
+    await M.post(posted.sb, { contributorId: "org-1" }, "Hello");
+    expect(posted.calls[0].payload).toEqual({ contributor_id: "org-1", body: "Hello", image_url: null });
+    const read = fake({ data: [] });
+    await M.listMine(read.sb, { contributorId: "org-1" });
+    expect(read.calls[0].eq).toEqual([["contributor_id", "org-1"]]);
+  });
+});
+
 describe("listMine", () => {
   it("reads only the author's own notes that have not ended, newest first", async () => {
     const { sb, calls } = fake({ data: [{ id: "m1" }] });
     expect(await M.listMine(sb, "me", "2026-10-17T20:00:00.000Z")).toEqual([{ id: "m1" }]);
     expect(calls[0].table).toBe("moments");
-    expect(calls[0].eq).toEqual([["contributor_id", "me"]]);
+    expect(calls[0].eq).toEqual([["author_id", "me"]]);   // a person's own; an organisation's below
     expect(calls[0].gt).toEqual([["expires_at", "2026-10-17T20:00:00.000Z"]]);
     expect(calls[0].order).toEqual(["created_at", { ascending: false }]);
   });
@@ -139,7 +150,7 @@ describe("post", () => {
     const out = await M.post(sb, "me", "  Hello  ");
     expect(out).toEqual({ status: "posted", moment: stored });
     expect(calls[0].op).toBe("insert");
-    expect(calls[0].payload).toEqual({ contributor_id: "me", body: "Hello", image_url: null });   // no created_at / expires_at: the database sets the window
+    expect(calls[0].payload).toEqual({ author_id: "me", body: "Hello", image_url: null });   // no created_at / expires_at: the database sets the window
   });
   it("sends a picture link only when it fits the database's 500 characters", async () => {
     const a = fake({ data: {} });
@@ -203,7 +214,7 @@ describe("earlier notes (the author's own, ended within the keep window)", () =>
     const out = await M.listEarlier(sb, "user-1", iso(NOW));
     expect(calls).toHaveLength(1);
     expect(calls[0].table).toBe("moments");
-    expect(calls[0].eq).toEqual([["contributor_id", "user-1"]]);
+    expect(calls[0].eq).toEqual([["author_id", "user-1"]]);
     expect(calls[0].lte).toEqual([["expires_at", iso(NOW)]]);
     expect(calls[0].gt).toEqual([["expires_at", iso(NOW - 7 * 86_400_000)]]);
     expect(calls[0].limit).toBe(30);

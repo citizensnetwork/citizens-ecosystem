@@ -1,3 +1,4 @@
+import { ownContributors } from "@/lib/contributors/own";
 import { getRouteAuth } from "@/lib/supabase/route";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -10,11 +11,16 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  // Get user's created events with stats
+  // Their own events, and those of every organisation they own
+  const own = await ownContributors(supabase, user.id);
   const { data: events } = await supabase
     .from("events")
     .select("id, title, date, end_time, status, visibility, category, max_attendees")
-    .eq("created_by", user.id)
+    .or(
+      own.length
+        ? `and(created_by.eq.${user.id},contributor_id.is.null),contributor_id.in.(${own.map((c) => c.id).join(",")})`
+        : `and(created_by.eq.${user.id},contributor_id.is.null)`,
+    )
     .order("date", { ascending: false });
 
   if (!events || events.length === 0) {

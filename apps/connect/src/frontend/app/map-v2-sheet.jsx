@@ -725,7 +725,7 @@
     if (dir) actions.push(h(Action, { key: 'dir', icon: 'Navigation', label: Str.directions, href: dir, external: true, primary: !liveNow }));
     // P2-04: Follow, for a Contributor that is not you
     const following = isContributor && followedOrgs.has(item.id);
-    if (isContributor && !(realUser && realUser.id === item.id)) {
+    if (isContributor && !window.DATA.isMine(app, item.id)) {
       actions.push(h(Action, { key: 'follow', icon: 'Heart', label: following ? Str.following : Str.follow, on: following, onClick: () => toggleFollow(item.id, name) }));
     }
     // a Place is followed the way it always was (the card's Follow), an Event is Connected to
@@ -740,7 +740,7 @@
     // P2-04: Save, a PRIVATE bookmark for a Contributor (not you) or a Place; an Event keeps its Consider bookmark. Never counted,
     // never shown to the listing: the only trace is the person's own list in Settings.
     const saveKind = isContributor ? 'contributor' : type === 'place' ? 'place' : null;
-    if (saveKind && !(isContributor && realUser && realUser.id === item.id)) {
+    if (saveKind && !(isContributor && window.DATA.isMine(app, item.id))) {
       const saved = (saveKind === 'place' ? savedPlaces : savedContributors).has(item.id);
       actions.push(h(Action, { key: 'save', icon: 'Bookmark', label: saved ? Str.saved : Str.save, on: saved, onClick: () => toggleSave(saveKind, item.id, name) }));
     }
@@ -757,7 +757,7 @@
       actions.push(h(Action, { key: 'msg', icon: 'MessageCircle', label: Str.message, onClick: () => startConversationWith(org.name, org.profilePhoto, true, org.id) }));
     }
     // A Contributor's own two buttons (the portal's Preferences) follow Follow. They need the choice's own read, so nothing moves before it.
-    if (isContributor && display && !(realUser && realUser.id === item.id)) {
+    if (isContributor && display && !window.DATA.isMine(app, item.id)) {
       const helps = events.some((e) => e.organizerId === item.id && e.volunteeringEnabled && !window.DATA.isPastEvent(e, now)) || places.some((p) => p.organizerId === item.id && p.volunteeringEnabled);
       const own = {
         message: () => h(Action, { key: 'msg', icon: 'MessageCircle', label: Str.message, onClick: () => startConversationWith(name, item.profilePhoto, true, item.id) }),

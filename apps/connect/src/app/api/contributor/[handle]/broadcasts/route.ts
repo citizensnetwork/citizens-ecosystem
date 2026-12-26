@@ -99,19 +99,19 @@ export async function POST(
   if (entityType === "event") {
     const { data: event } = await supabase
       .from("events")
-      .select("created_by")
+      .select("contributor_id")
       .eq("id", entityId)
-      .maybeSingle<{ created_by: string }>();
-    if (!event || event.created_by !== contributorId) {
+      .maybeSingle<{ contributor_id: string | null }>();
+    if (!event || event.contributor_id !== contributorId) {
       return NextResponse.json({ error: "Entity not owned by this contributor" }, { status: 403 });
     }
   } else {
     const { data: place } = await supabase
       .from("places")
-      .select("created_by")
+      .select("contributor_id")
       .eq("id", entityId)
-      .maybeSingle<{ created_by: string }>();
-    if (!place || place.created_by !== contributorId) {
+      .maybeSingle<{ contributor_id: string | null }>();
+    if (!place || place.contributor_id !== contributorId) {
       return NextResponse.json({ error: "Entity not owned by this contributor" }, { status: 403 });
     }
   }

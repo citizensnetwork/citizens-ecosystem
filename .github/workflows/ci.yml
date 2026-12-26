@@ -124,7 +124,7 @@ jobs:
         env:
           PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/connect-root.json
           CONNECT_QA_EXPERIENCE_DIR: ${{ runner.temp }}/connect-qa-experience
-        run: pnpm --filter citizens-connect test:e2e --reporter=html,json
+        run: pnpm --filter citizens-connect test:e2e --reporter=html,json,github
 
       - name: Upload synthetic Connect journey screenshots
         if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}

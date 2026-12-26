@@ -11,6 +11,8 @@
 
 import { NextResponse, type NextRequest } from "next/server";
 import { getRouteAuth } from "@/lib/supabase/route";
+import { ownContributor } from "@/lib/contributors/own";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { checkRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
@@ -52,12 +54,8 @@ export async function POST(request: NextRequest) {
   // Eligibility check: user must currently be a contributor. Only `role` is
   // read — bio_setup_required is a private column (migs 176/177) and the
   // gate never needed it.
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .maybeSingle();
-  if (!profile || profile.role !== "contributor") {
+  const own = await ownContributor(request, supabase, user.id);
+  if (!own) {
     return NextResponse.json(
       { error: "Only contributors may complete contributor setup." },
       { status: 403 },
@@ -105,10 +103,10 @@ export async function POST(request: NextRequest) {
   if (website !== null) patch.website_url = website;
   if (bio !== null) patch.bio = bio;
 
-  const { error } = await supabase
-    .from("profiles")
+  const { error } = await createAdminClient()
+    .from("contributors")
     .update(patch)
-    .eq("id", user.id);
+    .eq("id", own.id);
   if (error) {
     console.error("[contributor/setup]", error);
     return NextResponse.json(

@@ -14,27 +14,30 @@
 // ════════════════════════════════════════════════════════════════════
 (function () {
   const h = React.createElement;
-  const { useState, useEffect, useCallback } = React;
+  const { useState, useEffect, useCallback, useMemo } = React;
   const { Field, Textarea, Button, MediaPicker } = window.UI;
   const smallBtn = 'min-h-[44px] px-3 rounded-full text-xs font-bold border border-border bg-card text-foreground hover:bg-accent/60 disabled:opacity-50';
 
   /**
    * sb          the signed-in Supabase client (window.CC_SUPABASE); without it the box says to sign in
-   * me          the signed-in Contributor's id (a note is always posted AS the person who is signed in)
+   * me          the signed-in person's id: the note is their own
+   * contributorId  optional: the organisation the note is posted for instead
    * toast       (message, kind) => void
    * onChanged   optional: called after a note is posted or taken down, so a cached copy of the public page can be dropped
    */
-  function MomentsBox({ sb, me, toast, onChanged }) {
+  function MomentsBox({ sb, me, contributorId, toast, onChanged }) {
     const M = window.CCMoments;
     const [mine, setMine] = useState(null);      // null = loading; [] none; { error: true } the read failed
-    const [text, setText, forgetText] = window.useKept('moment:' + me, '');
-    const [image, setImage, forgetImage] = window.useKept('moment-photo:' + me, '');
+    const [text, setText, forgetText] = window.useKept('moment:' + (contributorId || me), '');
+    const [image, setImage, forgetImage] = window.useKept('moment-photo:' + (contributorId || me), '');
     const [busy, setBusy] = useState('');        // 'post' | the id being taken down
+
+    const who = useMemo(() => (contributorId ? { contributorId } : me), [contributorId, me]);
 
     const refresh = useCallback(() => {
       if (!sb || !me) { setMine([]); return Promise.resolve(); }
-      return M.listMine(sb, me).then(setMine).catch(() => setMine({ error: true }));
-    }, [sb, me]);
+      return M.listMine(sb, who).then(setMine).catch(() => setMine({ error: true }));
+    }, [sb, me, who]);
     useEffect(() => { refresh(); }, [refresh]);
 
     if (!sb || !me) return h('div', { 'data-moments-box': '', className: 'bg-card rounded-2xl border border-border p-4 text-xs text-muted-foreground' }, 'Sign in to post a note.');
@@ -50,7 +53,7 @@
       if (verdict !== 'ok' || full || busy) return;
       setBusy('post');
       try {
-        const r = await M.post(sb, me, text, image);
+        const r = await M.post(sb, who, text, image);
         if (r.status === 'posted') {
           toast('Your note is up. It clears itself after a day.', 'gold');
           setText(''); setImage(''); forgetText(); forgetImage();

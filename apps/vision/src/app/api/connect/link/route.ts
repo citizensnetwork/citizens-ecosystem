@@ -77,10 +77,12 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // Ownership guard: a Connect contributor's profile id IS its auth user id (shared
-  // auth.users). Only allow linking the contributor the requesting admin actually owns,
-  // so an org can't hijack another contributor's events/places via the exclusive claims.
-  if (contributorId !== user.id) {
+  // Ownership guard: an organisation in Connect has an id of its own and is run by its owners (migration 229). Only one of them may
+  // link it, so an org can't hijack another contributor's events/places via the exclusive claims.
+  const { data: owns, error: ownsError } = await supabase
+    .schema("public")
+    .rpc("owns_contributor", { p_contributor_id: contributorId });
+  if (ownsError || owns !== true) {
     return NextResponse.json(
       { error: "You can only link a Citizens Connect contributor that you own" },
       { status: 403 }

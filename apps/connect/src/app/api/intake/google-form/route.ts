@@ -72,7 +72,7 @@ import {
   type LatLng,
 } from '@/lib/intake/googleForm';
 import { gateIntakeRequest } from '@/lib/intake/gate';
-import { createListingUser, pendingListingMessage, registerListingClaim } from '@/lib/listingClaim';
+import { findListingOwner, pendingListingMessage, registerListingClaim } from '@/lib/listingClaim';
 import { withSitePrefix } from '@/lib/siteUrl';
 
 export const runtime = 'nodejs';
@@ -224,52 +224,31 @@ export async function POST(request: Request) {
 
   const admin = createAdminClient();
 
-  const listingUser = await createListingUser(
-    admin,
-    {
-      claimEmail: fields.claimEmail,
-      userMetadata: { full_name: fields.displayName, created_via: 'google_form' },
-      origin: linkBase,
-    },
-    // An existing citizen confirms an upgrade of their own account. Admin Create keeps the alias attach.
-    { existingCitizen: 'defer' },
-  );
-  if (!listingUser.ok) {
-    if (listingUser.error === 'existing_citizen') {
-      if (!listingUser.profile) return fail(500, 'create_failed');
-      const upgradeWarnings = warnings.filter((w) => !w.startsWith('No map pin:'));
-      if (warnings.some((w) => w.startsWith('No map pin:'))) {
-        upgradeWarnings.push(
-          "No map pin: the location couldn't be found. It can be added after the upgrade is confirmed.",
-        );
-      }
-      return respondWhenEmailExists({
-        admin,
-        email: fields.claimEmail,
-        origin: linkBase,
-        fields,
-        images,
-        warnings: upgradeWarnings,
-        autoUpdate: body.auto_update,
-        existing: listingUser.profile,
-      });
+  const owner = await findListingOwner(admin, fields.claimEmail);
+  if (!owner.ok) return fail(owner.status, owner.error, owner.message);
+  if (owner.profile) {
+    // Somebody with an account confirms from their own inbox before anything is made. Admin Create goes live and asks afterwards.
+    const upgradeWarnings = warnings.filter((w) => !w.startsWith('No map pin:'));
+    if (upgradeWarnings.length !== warnings.length) {
+      upgradeWarnings.push("No map pin: the location couldn't be found. It can be added after the listing is confirmed.");
     }
-    return NextResponse.json(
-      {
-        error: listingUser.error,
-        ...(listingUser.message ? { message: listingUser.message } : {}),
-        ...(listingUser.url ? { url: listingUser.url } : {}),
-      },
-      { status: listingUser.status },
-    );
+    return respondWhenEmailExists({
+      admin,
+      email: fields.claimEmail,
+      origin: linkBase,
+      fields,
+      images,
+      warnings: upgradeWarnings,
+      autoUpdate: body.auto_update,
+      existing: owner.profile,
+    });
   }
-  const { userId, ownerHasAccount } = listingUser;
 
   const storage = admin.storage.from(IMAGE_BUCKET);
   const uploadedPaths: string[] = [];
   const urls: { logo: string | null; cover: string | null } = { logo: null, cover: null };
   for (const { role, image } of images) {
-    const path = `${userId}/intake/${role}-${randomUUID()}.${image.ext}`;
+    const path = `listings/intake/${role}-${randomUUID()}.${image.ext}`;
     const { error: upErr } = await storage.upload(path, image.bytes, {
       contentType: image.contentType,
       upsert: false,
@@ -285,8 +264,7 @@ export async function POST(request: Request) {
     urls[role] = storage.getPublicUrl(path).data.publicUrl;
   }
 
-  const { data: rpcData, error: rpcErr } = await admin.rpc('intake_create_contributor_profile', {
-    _target_id: userId,
+  const { data: rpcData, error: rpcErr } = await admin.rpc('intake_create_contributor', {
     _display_name: fields.displayName,
     _claim_email: fields.claimEmail,
     _contributor_kind: fields.kind,
@@ -306,37 +284,33 @@ export async function POST(request: Request) {
     _physical_latitude: fields.latitude,
     _physical_longitude: fields.longitude,
     _logo_url: urls.logo,
-    // profiles.cover_photo_urls is an ordered [{url, caption}] array.
+    // contributors.cover_photo_urls is an ordered [{url, caption}] array.
     _cover_photo_urls: urls.cover ? [{ url: urls.cover, caption: null }] : [],
   });
 
-  const result = rpcData as { success?: boolean; reason?: string; slug?: string } | null;
-  if (rpcErr || !result?.success || !result.slug) {
-    // Roll back so a retry starts clean: no orphaned account or images.
+  const result = rpcData as { success?: boolean; reason?: string; slug?: string; contributor_id?: string } | null;
+  if (rpcErr || !result?.success || !result.slug || !result.contributor_id) {
+    // Roll back so a retry starts clean: no orphaned images.
     if (uploadedPaths.length) await storage.remove(uploadedPaths).catch(() => {});
-    await admin.auth.admin.deleteUser(userId).catch(() => {});
-    console.error('[/api/intake/google-form] profile rpc', rpcErr, result);
+    if (result?.reason === 'listing_pending') {
+      return fail(409, 'listing_pending', pendingListingMessage(fields.claimEmail, result.slug ?? null, linkBase));
+    }
+    console.error('[/api/intake/google-form] create rpc', rpcErr, result);
     return fail(500, result?.reason ?? 'create_failed');
   }
 
-  // The ledger row (mig 196): the owner is now asked to confirm. A second open request for the same
-  // address is refused by the database, so roll this placeholder back and say which one is waiting.
+  const contributorId = result.contributor_id;
+
+  // The ledger row (mig 196): the owner is now asked to confirm.
   const claim = await registerListingClaim(admin, {
-    placeholderId: userId,
+    contributorId,
     slug: result.slug,
     claimEmail: fields.claimEmail,
     source: 'google_form',
   });
   if (!claim.ok) {
     if (uploadedPaths.length) await storage.remove(uploadedPaths).catch(() => {});
-    await admin.auth.admin.deleteUser(userId).catch(() => {});
-    if (claim.reason === 'duplicate') {
-      return fail(
-        409,
-        'listing_pending',
-        pendingListingMessage(fields.claimEmail, claim.existingSlug, linkBase),
-      );
-    }
+    await admin.from('contributors').delete().eq('id', contributorId);
     return fail(500, 'claim_ledger_failed');
   }
 
@@ -364,19 +338,19 @@ export async function POST(request: Request) {
       if (rows.length) {
         const { error } = await admin
           .from('listing_sources')
-          .insert(rows.map((r) => ({ contributor_id: userId, ...r })));
+          .insert(rows.map((r) => ({ contributor_id: contributorId, ...r })));
         if (error) throw error;
       }
       stage = 'consent';
       if (consent.level !== 'off') {
         const { error } = await admin
-          .from('profiles')
+          .from('contributors')
           .update({
             auto_update_level: consent.level,
             auto_update_consent_at: new Date().toISOString(),
             auto_update_consent_source: 'google_form',
           })
-          .eq('id', userId);
+          .eq('id', contributorId);
         if (error) throw error;
       }
     } catch (e) {
@@ -390,7 +364,7 @@ export async function POST(request: Request) {
   }
 
   console.info('[/api/intake/google-form] live', {
-    userId,
+    contributorId,
     slug: result.slug,
     warnings: warnings.length,
   });
@@ -404,7 +378,7 @@ export async function POST(request: Request) {
       physical_latitude: fields.latitude,
       physical_longitude: fields.longitude,
     }),
-    owner_has_account: ownerHasAccount,
+    owner_has_account: false,
     awaiting_owner: true,
   });
 }
