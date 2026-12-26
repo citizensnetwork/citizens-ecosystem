@@ -113,4 +113,42 @@ test.describe("event location truth", () => {
     await expect(hint).toHaveCount(0);
     await expect(box).toHaveCount(0);
   });
+
+  test("moving a place's pin writes the address of the new spot, and zooming changes nothing (founder, 2026-12-26)", async ({ page }) => {
+    await mockMapNetwork(page);
+    const read: string[] = [];
+    await page.route("**/api.maptiler.com/geocoding/**", (route: Route) => {
+      const spot = decodeURIComponent(new URL(route.request().url()).pathname);
+      if (/\/-?[\d.]+,-?[\d.]+\.json$/.test(spot)) read.push(spot);
+      return route.fulfill({ json: { type: "FeatureCollection", features: [{ center: [28.231, -25.751], relevance: 1, place_name: "9 Long Road, Hatfield, Pretoria" }] } });
+    });
+    await openMap(page, "/?map=v2", 1);
+    await page.evaluate(() => {
+      const cc = (window as unknown as { __cc: Hooks & { openCreate: (k: string, e?: object) => void } }).__cc;
+      cc.setRole("contributor");
+      cc.openCreate("place", { id: "e2e-place", name: "The old roastery", category: "coffee", address: "12 Park Street, Hatfield, Pretoria", lat: -25.75, lng: 28.23 });
+    });
+    await page.locator("[data-studio='place'] [data-part='where']").click();
+    const address = page.getByPlaceholder("Street, suburb, city");
+    await expect(address).toHaveValue("12 Park Street, Hatfield, Pretoria");
+
+    const map = page.getByRole("dialog").last().locator(".maplibregl-map");
+    await map.getByRole("button", { name: "Zoom in" }).click();
+    await page.waitForTimeout(800);      // the zoom has ended, and nothing was asked
+    expect(read).toHaveLength(0);
+    await expect(address).toHaveValue("12 Park Street, Hatfield, Pretoria");
+
+    const area = await map.boundingBox();
+    if (!area) throw new Error("the picker has no box");
+    const x = area.x + area.width / 2;
+    const y = area.y + area.height / 2;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 60, y + 30, { steps: 8 });
+    await page.mouse.up();
+    await expect(address).toHaveValue("9 Long Road, Hatfield, Pretoria");
+    await address.fill("Unit 4, 9 Long Road, Hatfield, Pretoria");
+    await page.getByRole("button", { name: "Done" }).click();
+    await expect(page.locator("[data-studio='place'] [data-part='where']")).toContainText("Unit 4, 9 Long Road");
+  });
 });

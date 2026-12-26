@@ -11,7 +11,7 @@
 //       geocoder then decides. No pin and no text means no Directions.
 //  The geocoder is MapTiler's (the key is the one the basemap already uses). Requests carry the typed text only.
 //
-//  Public surface: window.CCLocation = { CITIES, SA_BOUNDS, FAR_KM, NEAR_KM, MIN_RELEVANCE, CITY_RADIUS_KM, cityScope, haversineKm, inSouthAfrica,
+//  Public surface: window.CCLocation = { CITIES, SA_BOUNDS, FAR_KM, NEAR_KM, SAME_SPOT_KM, MIN_RELEVANCE, CITY_RADIUS_KM, cityScope, haversineKm, inSouthAfrica,
 //  cityNamed, pinTrust, needsCheck, describeTrust, directionsFor, chooseCandidate, resolveLocation }.
 // ════════════════════════════════════════════════════════════════════
 // The city centres the app already labels areas with (connect-chrome reads this list). Aliases are names people write in
@@ -33,6 +33,8 @@ const FAR_KM = 150;
 const NEAR_KM = 60;
 // ...and only when the geocoder itself is reasonably sure it matched the text.
 const MIN_RELEVANCE = 0.6;
+// Words changed after the owner put the pin down by hand ("Unit 4, ...") keep that pin while they still name a spot this near.
+const SAME_SPOT_KM = 0.15;
 // City scope on Explore (QA 2026-11-25, CCQA-0002; founder: 35 km, so Pretoria takes in Centurion and Midrand while
 // Johannesburg, about 55 km away, stays out).
 const CITY_RADIUS_KM = 35;
@@ -187,7 +189,7 @@ async function resolveLocation(query, opts) {
 }
 
 export const CCLocation = {
-  CITIES, SA_BOUNDS, FAR_KM, NEAR_KM, MIN_RELEVANCE, CITY_RADIUS_KM, cityScope,
+  CITIES, SA_BOUNDS, FAR_KM, NEAR_KM, SAME_SPOT_KM, MIN_RELEVANCE, CITY_RADIUS_KM, cityScope,
   haversineKm, inSouthAfrica, cityNamed, pinTrust, needsCheck, describeTrust, directionsFor, chooseCandidate, resolveLocation,
 };
 window.CCLocation = CCLocation;

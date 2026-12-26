@@ -64,7 +64,7 @@ beforeAll(() => {
     CCReport: { signedIn: (a: Row) => !!a.realUser, Dialog: ({ targetType, targetId }: { targetType: string; targetId: string }) => React.createElement("div", { "data-reporting": targetType + ":" + targetId }) },
     ContributorProfile: { httpsUrl: (u: string) => u },
   });
-  ["kept-lib.tsx", "map-v2-lib.tsx", "map-v2-strings.tsx", "map-v2-time.tsx", "map-v2-gallery.tsx", "engagement.tsx", "place-posts.tsx", "taps.tsx", "listing-actions.tsx", "event-updates.tsx"].forEach(load);
+  ["kept-lib.tsx", "photo-lib.tsx", "map-v2-lib.tsx", "map-v2-strings.tsx", "map-v2-time.tsx", "map-v2-gallery.tsx", "engagement.tsx", "place-posts.tsx", "taps.tsx", "listing-actions.tsx", "event-updates.tsx"].forEach(load);
 });
 
 beforeEach(() => {
@@ -258,7 +258,7 @@ describe("the organiser", () => {
     const form = q("[data-updates='form']");
     expect(form.textContent).toContain("Tells the 38 connected and the 52 considering.");
     fireEvent.change(screen.getByRole("textbox", { name: "Your update" }), { target: { value: " Gates open at 5:30 " } });
-    fireEvent.change(form.querySelector("input[type='file']")!, { target: { files: [new File(["x"], "a.jpg", { type: "image/jpeg" })] } });
+    await act(async () => { fireEvent.change(form.querySelector("input[type='file']")!, { target: { files: [new File(["x"], "a.jpg", { type: "image/jpeg" })] } }); });
     expect((by("Post update") as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByRole("textbox", { name: "Describe the photo" }), { target: { value: "The gate" } });
     await press(by("Post update"));
@@ -274,7 +274,7 @@ describe("the organiser", () => {
     refuse = "POST";
     await feed();
     await press(q("[data-updates='ask']"));
-    fireEvent.change(q("[data-updates='form'] input[type='file']"), { target: { files: [new File(["x"], "a.gif", { type: "image/gif" })] } });
+    await act(async () => { fireEvent.change(q("[data-updates='form'] input[type='file']"), { target: { files: [new File(["x"], "a.gif", { type: "image/gif" })] } }); });
     expect(screen.getByRole("alert").textContent).toMatch(/JPEG/);
     fireEvent.change(screen.getByRole("textbox", { name: "Your update" }), { target: { value: "Half done" } });
     await press(by("Post update"));
