@@ -87,8 +87,10 @@ test.describe("on a phone", () => {
     expect(await mapId(page)).toBe(before);
 
     // and a swipe to the left takes Me away again (once Me has finished sliding in: until then the touch lands beside it)
+    // from plain words: a field and a row that runs off the side keep their own sideways drags
     await slidIn(page, "[data-mv2='me-over']");
-    await swipe(cdp, { x: 300, y: 600 }, 0, { dx: -160, ms: 260, steps: 10 });
+    const words = (await page.locator("[data-mv2='me-over'] [data-me='bio']").boundingBox())!;
+    await swipe(cdp, { x: 300, y: words.y + words.height / 2 }, 0, { dx: -160, ms: 260, steps: 10 });
     await expect(page.locator("[data-mv2='me-over']")).toHaveCount(0);
     await expect(page.locator('[data-screen="discover"]')).toBeVisible();
   });
