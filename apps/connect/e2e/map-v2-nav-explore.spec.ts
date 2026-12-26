@@ -308,6 +308,8 @@ test.describe("the map home on a phone", () => {
       await page.evaluate(([p, q]) => (window as unknown as { __cc: { go: (p: string, q: object) => void } }).__cc.go(p, q), [screen, params] as const);
       await expect(page.locator(`.connect-app[data-page='${screen}']`)).toBeVisible();
       await same(screen);
+      // and it can be pressed there: nothing lies over it
+      if (screen === "settings") await nav.locator("[data-nav='map']").click({ trial: true });
     }
   });
 
@@ -554,9 +556,10 @@ test.describe("Me on a phone (founder, 2026-11-25)", () => {
     expect(fits).toBe(true);
     // the picture reaches the top and both sides, and the crown sits on it and goes with it when the page scrolls
     // (founder's drawing, 2026-12-26)
+    const coverBox = async () => (await page.locator(".me-page .cn-cover").boundingBox())!;
+    await expect.poll(async () => { const c = await coverBox(); return [Math.round(c.x), Math.round(c.y), Math.round(c.width)]; }).toEqual([0, 0, 390]);   // once Me has slid in
     const crownBox = (await page.locator("[data-me='crown']").boundingBox())!;
-    const cover = (await page.locator(".me-page .cn-cover").boundingBox())!;
-    expect([Math.round(cover.x), Math.round(cover.y), Math.round(cover.width)]).toEqual([0, 0, 390]);
+    const cover = await coverBox();
     expect(crownBox.y + crownBox.height).toBeLessThan(cover.y + cover.height);
     await page.locator(".me-part").filter({ hasText: "Coming up" }).getByRole("button", { name: "Calendar" }).click();
     await expect(page.locator(".mc-cal-month")).toHaveCount(12);

@@ -567,7 +567,7 @@
 .me-scroll,.me-sheet,.me-alone{--surface-0:var(--paper-0);--surface-1:var(--paper-1);--surface-2:var(--paper-2);--text-1:var(--paper-ink);--text-2:var(--paper-ink-2);--divider:var(--paper-line);--who:var(--me-self);color:var(--text-1);font-size:var(--cn-fs-15);line-height:22px}
 .me-page,.me-sheet{--me-tint:color-mix(in srgb,var(--who) var(--paper-tint),var(--paper-tint-on));--me-acc:color-mix(in srgb,var(--who) var(--paper-acc),var(--cn-white))}
 .me-scroll,.me-alone{background:var(--surface-0)}
-.me-alone{position:absolute;inset:0}
+.me-alone{position:absolute;inset:0;isolation:isolate}
 .connect-placed .cn-page.me-page:not(.explore-page){display:flex;flex-direction:column;gap:18px;padding:0 0 30px;background:none}
 .connect-placed.desktop-review .cn-page.me-page:not(.explore-page){padding:0 36px 48px}
 .me-page>*{position:relative}
@@ -720,8 +720,9 @@
 .me-do[data-lead]{background:var(--accent);border-color:var(--accent)}
 .connect-placed .connect-frame .me-do[data-lead]{color:var(--accent-contrast)}
 
-/* the sheets over it. A sheet reaches the foot of the screen, so the nav under it steps aside until it is closed. */
-.connect-app:has(.me-sheet) .cn-phone-dock{visibility:hidden}
+/* the sheets over it. A sheet over Me reaches the foot of the screen, so the nav under it steps aside until it is closed.
+   Settings opened from somewhere else is a screen of its own: the nav stands there as on every screen, over the sheet. */
+.connect-app:has(.me-scroll~.me-sheet) .cn-phone-dock{visibility:hidden}
 .me-sheet{position:absolute;inset:0;z-index:70;display:flex;flex-direction:column;justify-content:flex-end}
 .me-sheet-dim{position:absolute;inset:0;background:var(--paper-dim);animation:me-dim var(--dur-base) var(--ease-enter)}
 .me-sheet-box{position:relative;display:flex;flex-direction:column;max-height:90%;border-radius:var(--radius-4xl) var(--radius-4xl) 0 0;background:var(--surface-0);overflow:hidden;animation:me-up var(--dur-slow) var(--ease-enter)}
@@ -733,6 +734,7 @@
 .me-sheet-box>header p{color:var(--text-2)}
 .me-sheet-box>header .me-round{background:var(--surface-2)}
 .me-sheet-scroll{display:flex;flex-direction:column;gap:16px;min-height:0;padding:6px 24px max(36px,calc(env(safe-area-inset-bottom,0px) + 16px));overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+@media(max-width:767px){.me-alone .me-sheet-scroll{padding-bottom:var(--phone-dock-clear)}}
 .me-sheet-scroll>*{flex:none}
 .me-sheet .me-part{gap:16px}
 .me-looking,.me-everyone{display:flex;flex-direction:column;gap:16px}
