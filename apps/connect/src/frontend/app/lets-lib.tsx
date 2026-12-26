@@ -14,16 +14,15 @@
 //  recentLets is Let's rows in the window. A non-admin cannot change
 //  the marker or the category of a Let's row.
 // ════════════════════════════════════════════════════════════════════
-// `say` is the starter as a verb: the first word of Do's sentence ("Let's pray", lets.tsx). In the order Do offers them.
 const STARTERS = [
-  { id: 'pray', label: "Let's Pray", say: 'pray', category: 'worship-prayer', icon: 'HeartHandshake' },
-  { id: 'run', label: "Let's Run", say: 'run', category: 'sport-recreation', icon: 'Footprints' },
-  { id: 'worship', label: "Let's Worship", say: 'worship', category: 'worship-prayer', icon: 'Music' },
-  { id: 'coffee', label: "Let's Coffee", say: 'have coffee', category: 'social-gatherings', icon: 'Coffee' },
-  { id: 'clean-up', label: "Let's Clean-Up", say: 'clean up', category: 'community-upliftment', icon: 'Sparkles' },
-  { id: 'evangelise', label: "Let's Evangelise", say: 'evangelise', category: 'outreach-missions', icon: 'Megaphone' },
-  { id: 'social', label: "Let's Social", say: 'hang out', category: 'social-gatherings', icon: 'Users' },
-  { id: 'flashmob', label: "Let's FlashMob", say: 'flash mob', category: 'arts-culture', icon: 'Flame' },
+  { id: 'evangelise', label: "Let's Evangelise", category: 'outreach-missions', icon: 'Megaphone' },
+  { id: 'run', label: "Let's Run", category: 'sport-recreation', icon: 'Footprints' },
+  { id: 'pray', label: "Let's Pray", category: 'worship-prayer', icon: 'HeartHandshake' },
+  { id: 'worship', label: "Let's Worship", category: 'worship-prayer', icon: 'Music' },
+  { id: 'social', label: "Let's Social", category: 'social-gatherings', icon: 'Users' },
+  { id: 'clean-up', label: "Let's Clean-Up", category: 'community-upliftment', icon: 'Sparkles' },
+  { id: 'coffee', label: "Let's Coffee", category: 'social-gatherings', icon: 'Coffee' },
+  { id: 'flashmob', label: "Let's FlashMob", category: 'arts-culture', icon: 'Flame' },
 ];
 
 function starterById(id) {

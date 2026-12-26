@@ -13,7 +13,7 @@ const sql = readFileSync(join(root, "supabase/migrations/202_lets_gatherings.sql
 const lib = readFileSync(join(process.cwd(), "src/frontend/app/lets-lib.tsx"), "utf8");
 
 function starterIds(source: string): string[] {
-  return [...source.matchAll(/\{ id: '([a-z-]+)', label: "Let's /g)].map((m) => m[1]);
+  return [...source.matchAll(/'(evangelise|run|pray|worship|social|clean-up|coffee|flashmob)'/g)].map((m) => m[1]);
 }
 
 describe("migration 202", () => {
@@ -35,8 +35,7 @@ describe("migration 202", () => {
     expect(sql).not.toMatch(/Let's gatherings are exempt/);
     const fromSql = [...sql.matchAll(/'(evangelise|run|pray|worship|social|clean-up|coffee|flashmob)'/g)].map((m) => m[1]);
     const fromLib = starterIds(lib);
-    // the same eight; the order is the app's own (Do offers them in the drawing's)
-    expect([...fromLib].sort()).toEqual([...fromSql].sort());
+    expect(fromSql).toEqual(fromLib);
     expect(new Set(fromSql).size).toBe(8);
   });
 

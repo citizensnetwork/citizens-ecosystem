@@ -562,6 +562,11 @@ export const MapV2Strings = {
       choose: 'Choose',
       close: 'Close',
       change: (word: string) => word + ': change it',
+      // the starters (window.LETS) as verbs, in the order Do offers them
+      what: {
+        pray: 'pray', run: 'run', worship: 'worship', coffee: 'have coffee', 'clean-up': 'clean up',
+        evangelise: 'evangelise', social: 'hang out', flashmob: 'flash mob',
+      },
       when: {
         saturday: 'this Saturday', nextSaturday: 'next Saturday', tomorrow: 'tomorrow', weekly: 'every week',
         christmasEve: 'on Christmas Eve', christmas: 'on Christmas Day', newYearsEve: 'on New Year\u2019s Eve', newYear: 'on New Year\u2019s Day',

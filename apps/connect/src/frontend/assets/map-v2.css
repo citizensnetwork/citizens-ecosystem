@@ -413,6 +413,8 @@
   /* Do (assets/connect-shell.css, "Do"): the founder's drawing's own paper, card and lines */
   --do-ground: #fbf9f5;                     /* the page under the gold */
   --do-card: var(--cn-white);
+  --do-text: #0a0908;                       /* its own words: the app's shell softens --text-1 */
+  --do-soft: #5c5444;
   --do-raised: #efeae0;
   --do-line: rgba(10, 9, 8, 0.13);
   --do-tint: color-mix(in srgb, var(--cn-gold-ink) 13%, var(--do-ground));
@@ -477,6 +479,8 @@
   --cat-business: #b5c27f;
   --do-ground: #0d0c0b;
   --do-card: #1c1916;
+  --do-text: #f7f4ee;
+  --do-soft: #b9ae9a;
   --do-raised: #2b2620;
   --do-line: rgba(247, 244, 238, 0.16);
   --do-tint: color-mix(in srgb, var(--cn-gold-ink) 42%, #14120f);

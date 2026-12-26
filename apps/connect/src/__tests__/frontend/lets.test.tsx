@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { browserJs } from './support/browserJs';
 import { citizensWorld } from './support/loadFrontend';
 
-type Starter = { id: string; label: string; say: string; category: string; icon: string };
+type Starter = { id: string; label: string; category: string; icon: string };
 type LetsApi = {
   STARTERS: Starter[];
   starterById: (id: unknown) => Starter | null;
@@ -151,13 +151,13 @@ describe('starters', () => {
   it('has the eight gatherings, each presetting an existing event category', () => {
     const data = loadFrontendData();
     expect(L.STARTERS.map((s) => s.id)).toEqual([
-      'pray',
-      'run',
-      'worship',
-      'coffee',
-      'clean-up',
       'evangelise',
+      'run',
+      'pray',
+      'worship',
       'social',
+      'clean-up',
+      'coffee',
       'flashmob',
     ]);
     for (const s of L.STARTERS) {
@@ -303,6 +303,13 @@ describe('the list', () => {
 });
 
 describe("the sentence's choices", () => {
+  it('has a word for every starter, and no word without one', () => {
+    const words = (
+      window as unknown as { MapV2Strings: { lets: { what: Record<string, string> } } }
+    ).MapV2Strings.lets.what;
+    expect(Object.keys(words).sort()).toEqual(L.STARTERS.map((s) => s.id).sort());
+  });
+
   const ids = (now: Date) => L.whenChoices(now).map((c) => c.id);
   it('offers real days: this Saturday, tomorrow, a named day only while it is near, and every week without a day', () => {
     const wednesday = L.whenChoices(new Date(2026, 9, 14, 22, 0));

@@ -57,17 +57,19 @@ function useHere() {
 function useAreas() {
   const seen = window.ConnectChrome.useArea();
   const name = seen || window.CCLocation.CITIES[0].name;
-  const [got, setGot] = useState<{ city: Area | null; suburbs: Area[] }>({ city: null, suburbs: [] });
+  // The city itself is known at once; its suburbs, and its own id, come with the list.
+  const known = (): Area | null => { const c = window.CCLocation.CITIES.find((x) => x.name === name); return c ? { id: 'city', name: c.name, parent_id: null, level: 'place', centroid_lat: c.lat, centroid_lng: c.lng } : null; };
+  const [got, setGot] = useState<{ city: Area | null; suburbs: Area[] }>(() => ({ city: known(), suburbs: [] }));
   useEffect(() => {
     let on = true;
     (async () => {
       const all = await window.CCServing.fetchAreas('');
       const city: Area | null = all.areas.find((a: Area) => a.level === 'place' && a.name === name) || null;
       const inside = city ? await window.CCServing.fetchAreas('?parent=' + encodeURIComponent(city.id)) : { areas: [] };
-      if (on) setGot({ city, suburbs: inside.areas });
+      if (on) setGot({ city: city || known(), suburbs: inside.areas });
     })();
     return () => { on = false; };
-  }, [name]);
+  }, [name]);   // eslint-disable-line react-hooks/exhaustive-deps
   return got;
 }
 
@@ -127,19 +129,20 @@ function Sentence({ here }: { here: Spot | null }) {
   const [open, setOpen] = useState<Slot | ''>('');
   const whens = useMemo(() => L.whenChoices(new Date()), []);   // eslint-disable-line react-hooks/exhaustive-deps
   const wheres = useMemo(() => L.whereChoices(city, suburbs, L.areaAt(suburbs, here, NEAR_AREA_KM)), [city, suburbs, here]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const what = L.STARTERS.find((s) => s.id === said.what) || L.STARTERS[0];
+  const starters = Object.keys(W.what);
+  const what = starters.find((id) => id === said.what) || starters[0];
   const when = whens.find((c) => c.id === said.when) || whens[0];
   const where = wheres.find((c) => c.id === said.where) || wheres[0];
   const words = {
-    what: L.STARTERS.map((s) => ({ id: s.id, word: s.say })),
+    what: starters.map((id) => ({ id, word: W.what[id] })),
     when: whens.map((c) => ({ id: c.id, word: W.when[c.id] })),
     where: wheres.map((c) => ({ id: c.id, word: c.area ? W.inArea(c.area.name) : W.where[c.id] })),
   };
-  const now = { what: what.id, when: when.id, where: where.id };
+  const now = { what, when: when.id, where: where.id };
   const wordOf = (slot: Slot) => (words[slot].find((x) => x.id === now[slot]) || { word: '' }).word;
   const start = () => {
     if (!app.authed) { app.showSignIn(); return; }
-    app.openCreate('event', null, L.presetOf(what.id, W.named(what.say, wordOf('where')), when, where));
+    app.openCreate('event', null, L.presetOf(what, W.named(wordOf('what'), wordOf('where')), when, where));
   };
   const slots: Slot[] = ['what', 'when', 'where'];
   return h('section', { 'data-mv2': 'do-say', 'aria-labelledby': 'do-lets' },
