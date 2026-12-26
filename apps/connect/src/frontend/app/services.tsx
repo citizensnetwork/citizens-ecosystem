@@ -6,7 +6,7 @@
 //  window.CCServices.Finder        one finder (a sheet): category, then niche, then the people who offer it, nearest first
 //  window.CCServices.PlanningCard  Explore: "Planning an event?", which opens the finder
 //  window.CCServices.HelpForEvent  event creation: "Need help with this event?", the finder around the event's pin
-//  window.CCServices.SearchHint    search: "People on Connect offer PA hire", when the words name a service
+//  window.CCServices.useOffers     the map's search: who offers it, when the words name a service or stand in somebody's own
 //  window.CCServices.AdminReview   Admin overview: Kids & care services that wait for a check
 //
 //  A provider stays a citizen: offering a service never makes anyone a Contributor (founder, 2026-12-22). People reach a
@@ -53,7 +53,6 @@ const STR = {
   max: 'You can list up to 20 services.',
   search: 'Type what you need',
   searchGo: 'Search',
-  hintWords: (words: string) => 'People on Connect offer \u201c' + words + '\u201d.',
   findTitle: 'Find help for your event',
   findLead: 'People on Connect who offer services for events, nearest first.',
   allOf: (name: string) => 'All of ' + name,
@@ -72,8 +71,6 @@ const STR = {
   helpTitle: 'Need help with this event?',
   helpLead: 'See who on Connect offers sound, food, transport and more near your venue. Nothing is booked.',
   helpOpen: 'Find help near the venue',
-  hintLead: (name) => 'People on Connect offer ' + name + '.',
-  hintOpen: 'See who',
   adminTitle: 'Services to check',
   adminLead: 'Kids & care services wait here until you approve them.',
   approve: 'Approve',
@@ -175,7 +172,7 @@ function Finder({ onClose, near, start, words = '' }: { onClose: Fn; near: any; 
 }
 
 /** A card that opens the finder: one heading, one line, one button. */
-function OpenCard({ title, lead, label, near, start, words, cc }: { title: string; lead: string; label: string; near: any; start?: any; words?: string; cc: string }) {
+function OpenCard({ title, lead, label, near, start, cc }: { title: string; lead: string; label: string; near: any; start?: any; cc: string }) {
   const [open, setOpen] = useState(false);
   return h('section', { className: 'p-4 rounded-2xl bg-card border border-border space-y-2', 'data-svc': cc },
     h('div', { className: 'flex items-start gap-2.5' },
@@ -184,7 +181,7 @@ function OpenCard({ title, lead, label, near, start, words, cc }: { title: strin
         h('h3', { className: 'text-sm font-bold text-foreground leading-tight' }, title),
         h('p', { className: 'text-xs text-muted-foreground mt-0.5 leading-relaxed' }, lead))),
     h(window.UI.Button, { type: 'button', variant: 'outline', onClick: () => setOpen(true) }, label),
-    open ? h(Finder, { onClose: () => setOpen(false), near, start, words }) : null);
+    open ? h(Finder, { onClose: () => setOpen(false), near, start }) : null);
 }
 
 function PlanningCard({ near }: { near: any }) {
@@ -193,26 +190,23 @@ function PlanningCard({ near }: { near: any }) {
 function HelpForEvent({ near }: { near: any }) {
   return h(OpenCard, { title: STR.helpTitle, lead: STR.helpLead, label: STR.helpOpen, near, cc: 'event-help' });
 }
-/** Only when the words of a search name a service, or somebody typed them into one of theirs: one line and a button into the finder. */
-function SearchHint({ query, near }: { query: string; near: any }) {
-  const ids = L().matchQuery(query);
+/**
+ * Who offers what somebody searched for: the niche the words name, or else the words themselves when somebody typed them into a
+ * service of theirs. Null while there is nobody to show.
+ */
+function useOffers(query: string): { start: string; words: string } | null {
+  const start: string = L().matchQuery(query)[0] || '';
   const [theirs, setTheirs] = useState('');      // words no niche knows, that somebody's own service holds
   useEffect(() => {
     let live = true;
     setTheirs('');
-    if (ids.length) return undefined;
+    if (start || !query.trim()) return undefined;
     const wait = window.setTimeout(() => {
       L().findLive(window.CC_SUPABASE, query).then((r) => { if (live && r.list.length) setTheirs(query.trim()); }).catch(() => {});
     }, 350);
     return () => { live = false; window.clearTimeout(wait); };
-  }, [query, ids.length]);
-  if (!ids.length) return theirs ? h(OpenCard, { key: theirs, title: STR.hintWords(theirs), lead: STR.planLead, label: STR.hintOpen, near, words: theirs, cc: 'search-hint' }) : null;
-  const first = L().niche(ids[0]);
-  const cat = L().categoryOfNiche(ids[0]);
-  const sameCat = ids.filter((id) => L().categoryOfNiche(id) === cat).length > 1;
-  const start = sameCat ? cat.id : ids[0];
-  const name = sameCat ? cat.name : first.name;
-  return h(OpenCard, { title: STR.hintLead(name), lead: STR.planLead, label: STR.hintOpen, near, start, cc: 'search-hint' });
+  }, [query, start]);
+  return start ? { start, words: '' } : theirs ? { start: '', words: theirs } : null;
 }
 
 // ── what I offer ──────────────────────────────────────────────────
@@ -389,5 +383,5 @@ function AdminReview() {
     })) : h('p', { className: 'text-xs text-muted-foreground' }, STR.nothingToCheck));
 }
 
-export const CCServices = { STR, Finder, PlanningCard, HelpForEvent, SearchHint, MyServices, useMine, ServiceForm, lineOf, statusWord, AdminReview };
+export const CCServices = { STR, Finder, PlanningCard, HelpForEvent, useOffers, MyServices, useMine, ServiceForm, lineOf, statusWord, AdminReview };
 window.CCServices = CCServices;

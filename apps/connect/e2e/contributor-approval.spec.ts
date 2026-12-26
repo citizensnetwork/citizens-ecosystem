@@ -135,9 +135,9 @@ test.describe("signed in: applying and waiting", () => {
     await goTo(page, "explore");
     const explore = page.locator('[data-screen="explore"]');
     await expect(explore).toBeVisible();
-    await explore.locator("[data-mv2='xs-search'] input").fill(ORG_NAME);
-    await expect(explore.locator("[data-mv2='xs-results']")).toBeVisible();
-    await expect(explore.locator("[data-mv2='xs-card']").filter({ hasText: ORG_NAME })).toHaveCount(0);
+    await explore.getByRole("searchbox", { name: "Search everything in Connect" }).fill(ORG_NAME);
+    await expect(explore.getByRole("heading", { name: "Nothing yet" })).toBeVisible();
+    await expect(explore.getByRole("button", { name: new RegExp(ORG_NAME) })).toHaveCount(0);
   });
 
   test("they can finish their profile while pending: edits go to their own application, not the public profile", async ({ page }) => {

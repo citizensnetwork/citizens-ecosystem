@@ -291,7 +291,5 @@ export async function expectSnapshotDetail(page: Page) {
   expect(detail.buckets, "the Explore snapshot shows map detail, not one flat colour").toBeGreaterThanOrEqual(3);
   const liveHidden = await page.locator(".maplibregl-canvas").first().evaluate((el) => getComputedStyle(el).visibility === "hidden");
   expect(liveHidden, "the live map stops showing under the snapshot").toBe(true);
-  const veil = await page.locator("[data-mv2='xs-veil']").first().evaluate((el) => getComputedStyle(el).backgroundImage);
-  expect(veil, "the Explore veil fades over the snapshot").toContain("linear-gradient");
-  return { snapshot: detail, liveCanvasHidden: liveHidden, veilGradient: true };
+  return { snapshot: detail, liveCanvasHidden: liveHidden };
 }

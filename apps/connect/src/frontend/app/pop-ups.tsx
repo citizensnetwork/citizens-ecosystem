@@ -74,12 +74,12 @@ function LiveLine({ popUp }: { popUp: any }) {
   return h('p', { 'data-mv2': 'live-line' }, h('i', { 'aria-hidden': 'true' }), S().hereUntil(L().clock(popUp.endsAt)));
 }
 
-/** compact: inside the pull-up, which has its own directions button. */
+/** compact: inside the pull-up, which has its own directions button. A full page shows the spot on the map instead (founder, 2026-12-26). */
 function SpotCard({ popUp, contributor, compact }: { popUp: any; contributor: any; compact?: boolean }) {
   const app = window.useApp();
   const [sent, setSent] = useState('');
   const own = !!(app.realUser && (window.DATA.isMine(app, contributor.id) || (app.listingRole && app.activeContributorId === contributor.id)));
-  const way = window.CCLocation.directionsFor({ lat: popUp.lat, lng: popUp.lng }).url;
+  const onMap = () => window.ExploreNear.showOnMap(app, 'contributor:' + contributor.id, { page: 'profile', params: { id: contributor.id } });
   const left = async () => {
     if (!app.realUser) { app.toast(S().signIn, 'gold'); if (app.showSignIn) app.showSignIn(); return; }
     const r = await L().report(window.CC_SUPABASE, popUp.id);
@@ -91,7 +91,7 @@ function SpotCard({ popUp, contributor, compact }: { popUp: any; contributor: an
     h(LiveLine, { popUp }),
     popUp.spot ? h('p', { 'data-mv2': 'spot-where' }, popUp.spot) : null,
     h('div', { 'data-mv2': 'cp-actions' },
-      compact ? null : h('a', { 'data-mv2': 'cp-action', href: way, target: '_blank', rel: 'noopener noreferrer' }, Glyph({ name: 'Navigation', size: 16 }), window.MapV2Strings.sheet.directions),
+      compact ? null : h('button', { type: 'button', 'data-mv2': 'cp-action', onClick: onMap }, Glyph({ name: 'MapPin', size: 16 }), window.MapV2Strings.sheet.showOnMap),
       own ? null : sent ? h('p', { role: 'status', 'data-mv2': 'spot-note' }, sent)
         : h('button', { type: 'button', 'data-mv2': 'portal-link', onClick: left }, S().left)));
 }

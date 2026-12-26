@@ -166,7 +166,7 @@ export async function openMap(page: Page, path = "/", min = 1) {
 
 /**
  * Wait until the home screen has stopped rearranging itself: the map is not moving, every pin sits where it will stay, and the
- * Explore row has ranked its cards and shown their distances (it ranks once, when the map first says where it is). A slow
+ * pull-up has its cards. A slow
  * machine (CI) does all of this AFTER the pins first appear, so a spec that measures a point on bare map, or presses a card,
  * straight after openMap() can find a pin or a different card under its finger. Call this before measuring or pressing.
  */
@@ -179,13 +179,11 @@ export async function mapSettled(page: Page) {
         .map((e) => { const r = e.getBoundingClientRect(); return `${Math.round(r.x)},${Math.round(r.y)}`; })
         .join("|");
       const explore = document.querySelector("[data-mv2='explore']");
-      const cards = explore ? [...explore.querySelectorAll("[data-explore-id]")].map((e) => e.getAttribute("data-explore-id")).join(",") : "";
-      // the row shows a distance on every card once it knows where the map is
-      if (explore && cards && !explore.querySelector("[data-mv2='xcard-dist']")) return false;
+      const cards = explore ? [...explore.querySelectorAll("[data-near]")].map((e) => e.getAttribute("data-near")).join(",") : "";
       // the panel's own height and the first card's width too: web fonts arriving late (a slow runner) resize the text, and with it the
       // panel and the open map above it, which moves the pins a moment after everything looked still
-      const panel = Math.round(explore ? explore.getBoundingClientRect().height : 0);
-      const card1 = Math.round(explore?.querySelector("[data-explore-id]")?.getBoundingClientRect().width ?? 0);
+      const panel = Math.round(explore ? explore.getBoundingClientRect().top : 0);
+      const card1 = Math.round(explore?.querySelector("[data-near]")?.getBoundingClientRect().width ?? 0);
       const sig = `${pins}#${cards}#${panel}#${card1}#${document.fonts ? document.fonts.status : ""}`;
       const now = performance.now();
       if (!w.__settle || w.__settle.sig !== sig) { w.__settle = { sig, at: now }; return false; }
@@ -196,50 +194,38 @@ export async function mapSettled(page: Page) {
   );
 }
 
-/**
- * Founder, 2026-11-17: a phone's Explore panel rests on the crown (a wide screen's on the Where to… strip), and only the
- * OPEN panel lists every row and shows the sticky nav. The crown shows the strip; the handle opens the rest.
- */
+/** Explore's pull-up, up (founder's drawing, approved 2026-12-26): the nav's Explore on a phone, its handle on a wide screen. */
 export async function openExploreAll(page: Page, how: "click" | "tap" = "click") {
-  // Raised pinpeek covers Explore; Close it before opening the panel (2nd-tap surface, 2026-11-22).
+  await closePinPeek(page, how);
+  const near = page.locator("[data-mv2='explore']");
+  if ((await near.getAttribute("data-level")) === "up") return;
+  const nav = page.locator("[data-mv2='explore-dock'] [data-nav='explore']");
+  const door = (await nav.count()) ? nav : near.locator(".ex-grab");
+  if (how === "tap") await door.tap(); else await door.click();
+  await expect(near).toHaveAttribute("data-level", "up", { timeout: 5_000 });
+}
+
+/** The pin carousel put away, whatever level it is at (its own button takes every entry off). */
+async function closePinPeek(page: Page, how: "click" | "tap") {
   const peek = page.locator("[data-mv2='pinpeek']:not([hidden])");
-  if (await peek.count()) {
-    // Prefer the X (full dismiss). Force: the centred handle used to paint over it (width:100%).
-    const close = page.locator("[data-mv2='pinpeek-close']");
-    if (how === "tap") await close.tap({ force: true });
-    else await close.click({ force: true });
-    await expect(peek).toHaveCount(0, { timeout: 5_000 });
-  }
-  const explore = page.locator("[data-mv2='explore']");
-  if ((await explore.getAttribute("data-open")) !== null) return;
-  const press = (l: Locator) => (how === "tap" ? l.tap() : l.click());
-  // Minimize-with-filter (founder, 2026-11-22): grab only toggles rest↔focus while a chip is on.
-  // Clear it so the handle can raise the full open panel again.
-  const chipX = page.locator("[data-mv2='filter-chip-x']");
-  if (await chipX.count()) {
-    if (how === "tap") await chipX.tap();
-    else await chipX.click();
-    await expect(page.locator("[data-mv2='filter-chip']")).toHaveCount(0, { timeout: 5_000 });
-  }
-  if ((await explore.getAttribute("data-mode")) === "rest") {
-    // a phone's rest has the nudge under the nav (founder, 2026-11-25); a tablet's has the crown
-    const nudge = page.locator("[data-mv2='explore-nudge']");
-    await press((await nudge.count()) ? nudge : page.locator("[data-mv2='explore-crown']"));
-    await expect(explore).not.toHaveAttribute("data-mode", "rest", { timeout: 5_000 });
-  }
-  await press(page.locator("[data-mv2='explore-grab']"));
-  await expect(explore).toHaveAttribute("data-open", "", { timeout: 5_000 });
+  if (!(await peek.count())) return;
+  // Force: the centred handle used to paint over the X (width:100%).
+  const close = page.locator("[data-mv2='pinpeek-close']");
+  if (how === "tap") await close.tap({ force: true });
+  else await close.click({ force: true });
+  await expect(peek).toHaveCount(0, { timeout: 5_000 });
 }
 
 /**
- * Issue #210: a pin no longer opens the sheet; a CARD in the Explore panel does. Its first tap chooses it (its row takes
- * the panel over and its pin glows, founder 2026-11-17); the second tap opens the preview. Both taps are real ones, by a
- * mouse or, with `how: "tap"`, by touch. Without a panel (the clean map), the pin is pressed by a DOM click.
+ * A listing's own pull-up, from the map (issue #210): its pin opens the row of cards at the foot of the map, and the chosen card there
+ * raises the listing. The pin is pressed by a DOM click (another may lie over it), the card by a mouse or, with `how: "tap"`, by touch.
+ * Without Explore (the clean map), the pin opens the sheet itself.
  */
 export async function openListing(page: Page, id: string, how: "click" | "tap" = "click") {
-  // the Explore panel hides behind an open pull-up: close it first, whatever level it is at (its own button takes every entry off)
+  // a pull-up hides the map's cards: close it first
   const open = page.locator("[data-mv2='sheet']");
-  if (await page.locator("[data-mv2='explore']").count() && await open.count()) {
+  const home = await page.locator("[data-mv2='explore']").count();
+  if (home && await open.count()) {
     await page.locator("[data-mv2='pinpeek-close']").click({ force: true });
     await expect(open).toHaveCount(0, { timeout: 5_000 });
   }
@@ -252,23 +238,17 @@ export async function openListing(page: Page, id: string, how: "click" | "tap" =
     return;
   }
   await mapSettled(page);
-  const explore = page.locator("[data-mv2='explore']");
-  if (await explore.count()) {
-    await openExploreAll(page, how);
-    const card = () => page.locator(`[data-mv2='explore'] [data-explore-id="${id}"]`).first();
-    await card().waitFor({ state: "visible", timeout: 10_000 });
-    // a card still chosen from an earlier opening says "Tap again to open": one tap does it
-    const chosen = (await card().getAttribute("data-selected")) !== null;
-    if (!chosen) {
-      if (how === "tap") await card().tap();
-      else await card().click();
-      await expect(card()).toHaveAttribute("data-selected", "", { timeout: 5_000 });
-    }
-    if (how === "tap") await card().tap();
-    else await card().click();
+  const pin = page.locator(`.maplibregl-marker[data-cc-id="${id}"]`);
+  if (home) {
+    await pin.evaluate((el) => (el as HTMLElement).click());
+    const peek = page.locator("[data-mv2='pinpeek']:not([hidden])");
+    await expect(peek).toBeVisible({ timeout: 10_000 });
+    const card = peek.locator(`[data-mv2='xcard'][data-explore-id="${id}"]`).first();
+    await expect(card).toHaveAttribute("data-selected", "", { timeout: 5_000 });
+    if (how === "tap") await card.tap();
+    else await card.click();
     return;
   }
-  const pin = page.locator(`.maplibregl-marker[data-cc-id="${id}"]`);
   if (how === "tap") await pin.tap({ force: true });
   else await pin.click({ force: true });
 }

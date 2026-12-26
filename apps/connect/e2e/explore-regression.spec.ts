@@ -43,7 +43,7 @@ const visibleNavs = (page: Page) =>
 const overflowX = (page: Page) =>
   page.evaluate(() => {
     const root = document.scrollingElement || document.documentElement;
-    const x = document.querySelector("[data-mv2='xs-scroll']") as HTMLElement | null;
+    const x = document.querySelector("[data-screen='explore']") as HTMLElement | null;
     return { page: root.scrollWidth - window.innerWidth, explore: x ? x.scrollWidth - x.clientWidth : 0 };
   });
 
@@ -69,13 +69,6 @@ for (const w of WIDTHS) {
       const o = await overflowX(page);
       expect(o.page).toBeLessThanOrEqual(0);
       expect(o.explore).toBeLessThanOrEqual(0);
-      // the three views fit without being cut off (320 px once read "Cate…")
-      const views = await explore(page).locator("[data-mv2='xs-views']").evaluate((e) => e.scrollWidth - e.clientWidth);
-      expect(views).toBeLessThanOrEqual(0);
-      // the week's feature sits beside its side list only when Explore has the room (768 px beside the rail does not)
-      const cols = await explore(page).locator("[data-mv2='xs-feature-grid']").first()
-        .evaluate((e) => getComputedStyle(e).gridTemplateColumns.split(" ").filter(Boolean).length);
-      expect(cols).toBe(w.width >= 1024 ? 2 : 1);
       if (process.env.E2E_SHOTS) await page.screenshot({ path: `${process.env.E2E_SHOTS}/explore-${w.name}.png` });
       await info.attach(`explore-${w.name}`, { body: await page.screenshot(), contentType: "image/png" });
     });
@@ -87,7 +80,7 @@ for (const w of WIDTHS) {
       await expect(explore(page)).toBeVisible();
       await page.waitForTimeout(400);
       const before = await camera(page);
-      const box = (await explore(page).locator("[data-mv2='xs-scroll']").boundingBox())!;
+      const box = (await explore(page).boundingBox())!;
       const mid = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
       if (w.touch) {
         const cdp = await touchSession(page);
@@ -98,8 +91,7 @@ for (const w of WIDTHS) {
         await page.mouse.wheel(0, 600);
         await page.mouse.wheel(0, -600);
       }
-      await explore(page).getByRole("button", { name: "Things to do" }).click();
-      await explore(page).getByRole("button", { name: "Categories" }).click();
+      await explore(page).locator("[data-bubble]").first().click();
       await page.waitForTimeout(300);
       await expect(explore(page)).toBeVisible();
       expect(await camera(page)).toEqual(before);

@@ -402,5 +402,66 @@ function PullUp({ id, type, view, onPick, onClose, onFull, nest }: { id: any; ty
     }), document.body) : null);
 }
 
-export const ListingPullUp = { PullUp, ownRows, factsFor, Splash };
+interface Listed { id: string; name?: string; title?: string; slug?: string; bio?: string; description?: string; organizerId?: string }
+interface Post { id: string }
+interface Fact1 { key: string }
+interface Account { platform: string }
+/**
+ * Everything an owner chose to add to a listing, for Explore's own sheet (founder, 2026-12-26: "don't leave out the other options
+ * orgs can still decide to add"): the words, the facts, what to bring, Updates, today's notes, and the rows they picked in the
+ * portal's Preferences. The very same parts as the pull-up above, so the two never drift. What the sheet says itself is left out:
+ * when it is or how long it is open, and what is coming up at a place or from a Contributor.
+ * says: the facts the sheet already carries; ways: whether an address leads to directions (only over the map).
+ */
+function More({ id, type, says: said, ways, onPick, onPage }: { id: string; type: string; says: string[]; ways: boolean; onPick: (id: string, type: string) => void; onPage: (part?: string) => void }) {
+  const app = window.useApp();
+  const { contributors, events, places, newsPosts } = app as unknown as { contributors: Listed[]; events: Listed[]; places: Listed[]; newsPosts: Post[] };
+  const Sheet = window.MapV2Sheet;
+  const Str = S();
+  const contributor = type === 'contributor';
+  const [viewer, setViewer] = useState<{ index: number; from?: Element } | null>(null);
+  const [reading, setReading] = useState<{ id: string; from: Element } | null>(null);
+  const now = Date.now();
+  const item = (type === 'event' ? events : type === 'place' ? places : contributors).find((x) => x.id === id);
+  const who = contributor ? item : (item && contributors.find((c) => c.id === item.organizerId)) || null;
+  const [detail] = Sheet.useDetail(who && who.slug, !!(who && who.slug));
+  const waiting = detail.status === 'loading';
+  const data = detail.data || null;
+  const display = data ? data.display : null;
+  const says = window.CCDetails.useDetails(type, item);
+  const own = useMemo(() => ownRows(item, type, who ? who.id : item && item.organizerId, events, newsPosts, places, now), [item, type, who, events, newsPosts, places]);
+  const photos = useMemo(() => window.MapV2Gallery.photosOf(item, contributor ? data : null), [item, contributor, data]);
+  const socials = useMemo(() => (data ? Sheet.socialsFor(data.socials.filter((a: Account) => Sheet.videos.exploreItems(a).length), display, 'pull_up') : []), [data]);
+  const moments = contributor && data && window.CCMoments ? window.CCMoments.live(data.moments, now) : [];
+  useEffect(() => { if (item && window.CCTaps) window.CCTaps.opened(type, id); }, [type, id, !!item]);
+  if (!item) return null;
+  const words = contributor ? item.bio : item.description;
+  const way = ways && window.CCLocation ? window.CCLocation.directionsFor(item).url : '';
+  const facts = factsFor({ type, item, own, places, now, way: way || '', says, onPick, onPage: () => onPage() }).filter((f: Fact1) => said.indexOf(f.key) === -1);
+  const lead = type === 'event' ? facts.filter((f: Fact1) => f.key !== 'know' && f.key !== 'who') : facts;
+  const post = reading && (newsPosts || []).find((p) => p.id === reading.id);
+  const mine = display && display[type] && display[type].section;
+  return h('div', { className: 'ex-own', 'data-own': type },
+    words ? h('p', { 'data-mv2': 'pull-words' }, words) : null,
+    facts.length || type === 'event' ? h('div', { 'data-mv2': 'pull-facts' }, lead.map((f: Fact1) => h(Fact, { key: f.key, f })),
+      type === 'event' ? h(Updates, { key: 'updates', ev: item, onFull: null, onPage: () => onPage('socials') }) : null,
+      facts.slice(lead.length).map((f: Fact1) => h(Fact, { key: f.key, f }))) : null,
+    moments.length ? h('section', { 'data-mv2': 'profile-row', 'data-row-kind': 'today', 'aria-label': Str.tabs.today },
+      h('h3', { 'data-mv2': 'profile-row-title' }, Str.tabs.today), h(Sheet.Moments, { moments, ownerId: id, now })) : null,
+    h(Rows, {
+      type, item, own: type === 'event' ? own : { events: [], posts: own.posts }, photos, socials, now, onPick,
+      shows: (part: string) => (waiting ? part === 'gallery' : window.CCPortal.shows(display, type, 'section', part)),
+      order: mine && mine.chosen ? mine.show : null, titles: (mine && mine.titles) || {},
+      onPhoto: (index: number, from: Element) => setViewer({ index, from }), onPost: (pid: string, from: Element) => setReading({ id: pid, from }),
+    }),
+    viewer && photos[viewer.index] ? ReactDOM.createPortal(h(window.MapV2Gallery.Viewer, {
+      images: photos, index: viewer.index, strings: Str.gallery, returnFocus: viewer.from,
+      onClose: () => setViewer(null), onIndex: (i: number) => setViewer((v) => ({ index: i, from: v ? v.from : undefined })),
+    }), document.body) : null,
+    post ? ReactDOM.createPortal(h(window.MapV2News.Reader, {
+      post, sourceName: who ? who.name : item.title || item.name, strings: Str.news, returnFocus: reading ? reading.from : undefined, onClose: () => setReading(null),
+    }), document.body) : null);
+}
+
+export const ListingPullUp = { PullUp, More, ownRows, factsFor, Splash };
 window.ListingPullUp = ListingPullUp;

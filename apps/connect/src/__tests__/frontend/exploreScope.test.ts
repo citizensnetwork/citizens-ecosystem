@@ -1,6 +1,5 @@
 /**
- * Explore's city scope and search matching (QA 2026-11-25, CCQA-0002/0003). Explore "Pretoria" returned 27 results, 15
- * in another city, and a search matched only the title, kind and description. The founder chose a 35 km radius
+ * A city's scope (QA 2026-11-25, CCQA-0002). Explore "Pretoria" returned 27 results, 15 in another city. The founder chose a 35 km radius
  * (Pretoria takes in Centurion and Midrand; Johannesburg, about 55 km away, stays out).
  */
 import { describe, it, expect, beforeAll } from "vitest";
@@ -8,12 +7,9 @@ import { loadFrontend } from "./support/loadFrontend";
 
 type Pt = { lat: number; lng: number };
 type Loc = { CITY_RADIUS_KM: number; CITIES: (Pt & { name: string })[]; cityScope: (i: unknown, c: unknown, r?: number) => string };
-type Explore = { matchesQuery: (i: Record<string, string>, q: string) => boolean };
 let L: Loc;
-let X: Explore;
 beforeAll(() => {
   L = loadFrontend("location-lib.tsx").CCLocation as Loc;
-  X = loadFrontend("connect-explore.tsx").ConnectExplore as Explore;
 });
 
 const PRETORIA = () => L.CITIES.find((c) => c.name === "Pretoria")!;
@@ -34,21 +30,4 @@ describe("cityScope", () => {
   it("with no city chosen, every pinned listing is in", () => {
     expect(L.cityScope(JOBURG, null)).toBe("in");
   });
-});
-
-describe("matchesQuery", () => {
-  const item = { title: "Grace Café", groupLabel: "Culture & fun", group: "culture", category: "coffee-shops", detail: "Coffee and community", location: "12 Burnett Street, Hatfield, Pretoria", host: "A Fellowship" };
-  it("matches where and who, not only the title", () => {
-    expect(X.matchesQuery(item, "hatfield")).toBe(true);
-    expect(X.matchesQuery(item, "fellowship")).toBe(true);
-  });
-  it("ignores case and accents", () => {
-    expect(X.matchesQuery(item, "CAFE")).toBe(true);
-    expect(X.matchesQuery({ ...item, title: "Grace Cafe" }, "café")).toBe(true);
-  });
-  it("needs every word to match", () => {
-    expect(X.matchesQuery(item, "coffee hatfield")).toBe(true);
-    expect(X.matchesQuery(item, "coffee soweto")).toBe(false);
-  });
-  it("an empty search matches everything", () => expect(X.matchesQuery(item, "  ")).toBe(true));
 });
