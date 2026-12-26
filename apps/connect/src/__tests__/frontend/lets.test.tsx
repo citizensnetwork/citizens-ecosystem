@@ -3,55 +3,30 @@
  * skips a known starter and still blocks an ordinary event, and the page lists
  * only public upcoming Let's rows. The database rule is migration 202.
  */
-import React from 'react';
-import ReactDOM from 'react-dom';
-import { describe, it, expect, beforeAll, afterEach, vi } from 'vitest';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { browserJs } from './support/browserJs';
-import { citizensWorld } from './support/loadFrontend';
+import React from "react";
+import ReactDOM from "react-dom";
+import { describe, it, expect, beforeAll, afterEach, vi } from "vitest";
+import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { browserJs } from "./support/browserJs";
+import { citizensWorld } from "./support/loadFrontend";
 
 type Starter = { id: string; label: string; category: string; icon: string };
 type LetsApi = {
   STARTERS: Starter[];
   starterById: (id: unknown) => Starter | null;
   LETS_CAP: number;
-  communityInsertBlocked: (input: {
-    role?: string;
-    letsStarter?: string;
-    recentNonLets?: number;
-    recentLets?: number;
-    limit?: number;
-    letsLimit?: number;
-  }) => boolean;
-  letsUpdateBlocked: (input: {
-    actor?: string;
-    letsStarter?: string;
-    nextLetsStarter?: string | null;
-    category?: string;
-    nextCategory?: string | null;
-  }) => boolean;
+  communityInsertBlocked: (input: { role?: string; letsStarter?: string; recentNonLets?: number; recentLets?: number; limit?: number; letsLimit?: number }) => boolean;
+  letsUpdateBlocked: (input: { actor?: string; letsStarter?: string; nextLetsStarter?: string | null; category?: string; nextCategory?: string | null }) => boolean;
   upcomingLets: (events: unknown[], now?: number) => { id: string; title: string }[];
   fromApiRow: (row: unknown) => { id: string; letsStarter: string } | null;
-  mergeActivities: (
-    local: { id: string; title?: string }[],
-    remote: { id: string; title?: string }[],
-  ) => { id: string; title?: string }[];
+  mergeActivities: (local: { id: string; title?: string }[], remote: { id: string; title?: string }[]) => { id: string; title?: string }[];
   letsFeedPath: (now?: Date) => string;
   whenChoices: (now: Date) => { id: string; date: string; every: string }[];
   areaAt: (areas: Area[], here: { lat: number; lng: number } | null, within: number) => Area | null;
-  whereChoices: (
-    city: Area | null,
-    suburbs: Area[],
-    near: Area | null,
-  ) => { id: string; area: Area | null }[];
-  presetOf: (
-    starter: string,
-    title: string,
-    when: { id: string; date: string; every: string },
-    where: { id: string; area: Area | null },
-  ) => Record<string, unknown>;
+  whereChoices: (city: Area | null, suburbs: Area[], near: Area | null) => { id: string; area: Area | null }[];
+  presetOf: (starter: string, title: string, when: { id: string; date: string; every: string }, where: { id: string; area: Area | null }) => Record<string, unknown>;
   tierFor: (tiers: Tier[], people: number) => Tier | null;
   goalRanges: (tiers: Tier[]) => [number, number][];
 };
@@ -64,26 +39,20 @@ type Area = {
   centroid_lng: number | null;
 };
 type Tier = { id: string; label: string; min: number; max: number };
-const area = (
-  id: string,
-  name: string,
-  lat: number | null,
-  lng: number | null,
-  level = 'suburb',
-): Area => ({ id, name, parent_id: null, level, centroid_lat: lat, centroid_lng: lng });
-const CITY = area('city', 'Pretoria', -25.7479, 28.2293, 'place');
-const NORTH = area('north', 'North Side', -25.7, 28.2);
-const SOUTH = area('south', 'South Side', -25.85, 28.25);
+const area = (id: string, name: string, lat: number | null, lng: number | null, level = "suburb"): Area => ({
+  id,
+  name,
+  parent_id: null,
+  level,
+  centroid_lat: lat,
+  centroid_lng: lng,
+});
+const CITY = area("city", "Pretoria", -25.7479, 28.2293, "place");
+const NORTH = area("north", "North Side", -25.7, 28.2);
+const SOUTH = area("south", "South Side", -25.85, 28.25);
 
-const read = (rel: string) => readFileSync(join(process.cwd(), rel), 'utf8');
-const load = (file: string) =>
-  new Function(
-    'window',
-    'React',
-    'ReactDOM',
-    'document',
-    browserJs(read('src/frontend/app/' + file)),
-  )(window, React, ReactDOM, document);
+const read = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8");
+const load = (file: string) => new Function("window", "React", "ReactDOM", "document", browserJs(read("src/frontend/app/" + file)))(window, React, ReactDOM, document);
 
 let L: LetsApi;
 const showSignIn = vi.fn();
@@ -95,30 +64,21 @@ const submitIdea = vi.fn();
 beforeAll(() => {
   const w = window as unknown as Record<string, unknown>;
   w.Icon = function Icon({ name }: { name: string }) {
-    return React.createElement('svg', { 'data-icon': name });
+    return React.createElement("svg", { "data-icon": name });
   };
   w.MapV2Explore = {
     useNarrow: () => false,
-    groupOf: (item: { category?: string }) =>
-      item && item.category === 'worship-prayer' ? 'worship' : '',
+    groupOf: (item: { category?: string }) => (item && item.category === "worship-prayer" ? "worship" : ""),
   };
   w.WORLD = citizensWorld;
   w.useBackGuard = () => {};
-  w.ConnectChrome = { useArea: () => '' };
+  w.ConnectChrome = { useArea: () => "" };
   w.CCServing = { fetchAreas: async (q: string) => ({ areas: q ? [NORTH, SOUTH] : [CITY] }) };
   w.CCServices = {
-    Finder: () => React.createElement('div', { role: 'dialog', 'aria-label': 'Finder' }),
+    Finder: () => React.createElement("div", { role: "dialog", "aria-label": "Finder" }),
   };
-  w.UI = { SmartImage: ({ src }: { src: string }) => React.createElement('img', { src, alt: '' }) };
-  [
-    'data.tsx',
-    'location-lib.tsx',
-    'kept-lib.tsx',
-    'lets-lib.tsx',
-    'map-v2-strings.tsx',
-    'map-v2-time.tsx',
-    'lets.tsx',
-  ].forEach(load);
+  w.UI = { SmartImage: ({ src }: { src: string }) => React.createElement("img", { src, alt: "" }) };
+  ["data.tsx", "location-lib.tsx", "kept-lib.tsx", "lets-lib.tsx", "map-v2-strings.tsx", "map-v2-time.tsx", "lets.tsx"].forEach(load);
   L = w.LETS as LetsApi;
 });
 
@@ -147,19 +107,10 @@ function app(extra: Record<string, unknown> = {}) {
   });
 }
 
-describe('starters', () => {
-  it('has the eight gatherings, each presetting an existing event category', () => {
+describe("starters", () => {
+  it("has the eight gatherings, each presetting an existing event category", () => {
     const data = loadFrontendData();
-    expect(L.STARTERS.map((s) => s.id)).toEqual([
-      'evangelise',
-      'run',
-      'pray',
-      'worship',
-      'social',
-      'clean-up',
-      'coffee',
-      'flashmob',
-    ]);
+    expect(L.STARTERS.map((s) => s.id)).toEqual(["evangelise", "run", "pray", "worship", "social", "clean-up", "coffee", "flashmob"]);
     for (const s of L.STARTERS) {
       expect(s.label.startsWith("Let's "), s.id).toBe(true);
       expect(
@@ -167,196 +118,180 @@ describe('starters', () => {
         s.category,
       ).toBe(true);
     }
-    expect(L.starterById('pray')).toMatchObject({ category: 'worship-prayer' });
-    expect(L.starterById('nope')).toBeNull();
-    expect(L.starterById('')).toBeNull();
+    expect(L.starterById("pray")).toMatchObject({ category: "worship-prayer" });
+    expect(L.starterById("nope")).toBeNull();
+    expect(L.starterById("")).toBeNull();
   });
 });
 
-describe('the citizen cap', () => {
-  const blocked = (over: Record<string, unknown>) =>
-    L.communityInsertBlocked({ role: 'citizen', recentNonLets: 1, limit: 1, ...over });
+describe("the citizen cap", () => {
+  const blocked = (over: Record<string, unknown>) => L.communityInsertBlocked({ role: "citizen", recentNonLets: 1, limit: 1, ...over });
 
   it("keeps the ordinary cap at one and caps Let's rows at four", () => {
     expect(L.LETS_CAP).toBe(4);
-    expect(L.communityInsertBlocked({ role: 'citizen', recentNonLets: 0, limit: 1 })).toBe(false);
+    expect(L.communityInsertBlocked({ role: "citizen", recentNonLets: 0, limit: 1 })).toBe(false);
     expect(blocked({})).toBe(true);
-    expect(blocked({ letsStarter: 'pray', recentNonLets: 5, recentLets: 0 })).toBe(false);
-    expect(blocked({ letsStarter: 'pray', recentLets: 3 })).toBe(false);
-    expect(blocked({ letsStarter: 'flashmob', recentLets: 4 })).toBe(true);
-    expect(
-      L.communityInsertBlocked({ role: 'citizen', letsStarter: 'coffee', recentLets: 4 }),
-    ).toBe(true);
+    expect(blocked({ letsStarter: "pray", recentNonLets: 5, recentLets: 0 })).toBe(false);
+    expect(blocked({ letsStarter: "pray", recentLets: 3 })).toBe(false);
+    expect(blocked({ letsStarter: "flashmob", recentLets: 4 })).toBe(true);
+    expect(L.communityInsertBlocked({ role: "citizen", letsStarter: "coffee", recentLets: 4 })).toBe(true);
   });
 
   it("does not treat an unknown marker as a Let's event, and does not cap a contributor", () => {
-    expect(blocked({ letsStarter: 'spam' })).toBe(true);
-    expect(blocked({ letsStarter: '' })).toBe(true);
+    expect(blocked({ letsStarter: "spam" })).toBe(true);
+    expect(blocked({ letsStarter: "" })).toBe(true);
     expect(
       L.communityInsertBlocked({
-        role: 'contributor',
+        role: "contributor",
         recentNonLets: 9,
         recentLets: 9,
-        letsStarter: 'pray',
+        letsStarter: "pray",
       }),
     ).toBe(false);
-    expect(L.communityInsertBlocked({ role: 'admin', recentNonLets: 9, recentLets: 9 })).toBe(
-      false,
-    );
+    expect(L.communityInsertBlocked({ role: "admin", recentNonLets: 9, recentLets: 9 })).toBe(false);
     expect(L.communityInsertBlocked({})).toBe(false);
   });
 
   it("does not let Let's rows consume the ordinary cap", () => {
     expect(
       L.communityInsertBlocked({
-        role: 'citizen',
+        role: "citizen",
         recentNonLets: 0,
         recentLets: 4,
         limit: 1,
-        letsStarter: '',
+        letsStarter: "",
       }),
     ).toBe(false);
   });
 
   it("rejects a category change or a cleared marker on a Let's row, and allows a title edit", () => {
-    const row = { letsStarter: 'pray', category: 'worship-prayer' };
-    expect(L.letsUpdateBlocked({ ...row, nextCategory: 'sport-recreation' })).toBe(true);
-    expect(L.letsUpdateBlocked({ ...row, nextLetsStarter: '' })).toBe(true);
+    const row = { letsStarter: "pray", category: "worship-prayer" };
+    expect(L.letsUpdateBlocked({ ...row, nextCategory: "sport-recreation" })).toBe(true);
+    expect(L.letsUpdateBlocked({ ...row, nextLetsStarter: "" })).toBe(true);
     expect(L.letsUpdateBlocked({ ...row, nextLetsStarter: null })).toBe(true);
     expect(L.letsUpdateBlocked({ ...row })).toBe(false);
-    expect(L.letsUpdateBlocked({ ...row, nextCategory: 'sport-recreation', actor: 'admin' })).toBe(
-      false,
-    );
-    expect(
-      L.letsUpdateBlocked({ letsStarter: '', category: 'church-services', nextCategory: 'kids' }),
-    ).toBe(false);
+    expect(L.letsUpdateBlocked({ ...row, nextCategory: "sport-recreation", actor: "admin" })).toBe(false);
+    expect(L.letsUpdateBlocked({ letsStarter: "", category: "church-services", nextCategory: "kids" })).toBe(false);
   });
 });
 
-describe('the list', () => {
+describe("the list", () => {
   const NOW = Date.UTC(2026, 9, 10, 8, 0, 0);
   const event = (id: string, extra: Record<string, unknown> = {}) => ({
     id,
     title: id,
-    category: 'worship-prayer',
-    letsStarter: 'pray',
-    status: 'published',
-    visibility: 'public',
+    category: "worship-prayer",
+    letsStarter: "pray",
+    status: "published",
+    visibility: "public",
     startsAt: new Date(NOW + 86400000).toISOString(),
-    location: 'Church Square',
+    location: "Church Square",
     ...extra,
   });
 
   it("keeps public upcoming Let's rows and drops ordinary, private, cancelled and finished ones", () => {
     const rows = L.upcomingLets(
       [
-        event('soon'),
-        event('ordinary', { letsStarter: '' }),
-        event('private', { visibility: 'private' }),
-        event('cancelled', { status: 'cancelled' }),
-        event('done', {
+        event("soon"),
+        event("ordinary", { letsStarter: "" }),
+        event("private", { visibility: "private" }),
+        event("cancelled", { status: "cancelled" }),
+        event("done", {
           startsAt: new Date(NOW - 3 * 86400000).toISOString(),
           endsAt: new Date(NOW - 86400000).toISOString(),
         }),
       ],
       NOW,
     );
-    expect(rows.map((r) => r.id)).toEqual(['soon']);
+    expect(rows.map((r) => r.id)).toEqual(["soon"]);
   });
 
-  it('reads a feed row only when the starter is known', () => {
+  it("reads a feed row only when the starter is known", () => {
     expect(
       L.fromApiRow({
-        id: 'a',
-        title: 'Pray',
-        lets_starter: 'pray',
-        date: '2026-10-12T09:00:00.000Z',
-        category: 'worship-prayer',
+        id: "a",
+        title: "Pray",
+        lets_starter: "pray",
+        date: "2026-10-12T09:00:00.000Z",
+        category: "worship-prayer",
       })?.letsStarter,
-    ).toBe('pray');
-    expect(L.fromApiRow({ id: 'b', lets_starter: 'nope' })).toBeNull();
+    ).toBe("pray");
+    expect(L.fromApiRow({ id: "b", lets_starter: "nope" })).toBeNull();
     expect(L.fromApiRow(null)).toBeNull();
   });
 
-  it('lets a just-created local row stay beside the feed, with the feed winning on the same id', () => {
+  it("lets a just-created local row stay beside the feed, with the feed winning on the same id", () => {
     const merged = L.mergeActivities(
       [
-        { id: 'local', title: 'Local' },
-        { id: 'both', title: 'Old' },
+        { id: "local", title: "Local" },
+        { id: "both", title: "Old" },
       ],
       [
-        { id: 'both', title: 'Fresh' },
-        { id: 'remote', title: 'Remote' },
+        { id: "both", title: "Fresh" },
+        { id: "remote", title: "Remote" },
       ],
     );
-    expect(merged.map((r) => r.id)).toEqual(['both', 'local', 'remote']);
-    expect(merged[0]).toMatchObject({ title: 'Fresh' });
+    expect(merged.map((r) => r.id)).toEqual(["both", "local", "remote"]);
+    expect(merged[0]).toMatchObject({ title: "Fresh" });
   });
 
   it("asks the events feed for Let's rows only", () => {
-    const url = new URL(L.letsFeedPath(new Date(2026, 9, 10, 15, 0)), 'https://x.example');
-    expect(url.pathname).toBe('/api/v1/events');
-    expect(url.searchParams.get('lets')).toBe('1');
-    expect(url.searchParams.get('limit')).toBe('100');
-    expect(url.searchParams.get('from')).toBeTruthy();
+    const url = new URL(L.letsFeedPath(new Date(2026, 9, 10, 15, 0)), "https://x.example");
+    expect(url.pathname).toBe("/api/v1/events");
+    expect(url.searchParams.get("lets")).toBe("1");
+    expect(url.searchParams.get("limit")).toBe("100");
+    expect(url.searchParams.get("from")).toBeTruthy();
   });
 });
 
 describe("the sentence's choices", () => {
-  it('has a word for every starter, and no word without one', () => {
-    const words = (
-      window as unknown as { MapV2Strings: { lets: { what: Record<string, string> } } }
-    ).MapV2Strings.lets.what;
+  it("has a word for every starter, and no word without one", () => {
+    const words = (window as unknown as { MapV2Strings: { lets: { what: Record<string, string> } } }).MapV2Strings.lets.what;
     expect(Object.keys(words).sort()).toEqual(L.STARTERS.map((s) => s.id).sort());
   });
 
   const ids = (now: Date) => L.whenChoices(now).map((c) => c.id);
-  it('offers real days: this Saturday, tomorrow, a named day only while it is near, and every week without a day', () => {
+  it("offers real days: this Saturday, tomorrow, a named day only while it is near, and every week without a day", () => {
     const wednesday = L.whenChoices(new Date(2026, 9, 14, 22, 0));
     expect(wednesday).toEqual([
-      { id: 'saturday', date: '2026-10-17', every: '' },
-      { id: 'tomorrow', date: '2026-10-15', every: '' },
-      { id: 'weekly', date: '', every: 'week' },
+      { id: "saturday", date: "2026-10-17", every: "" },
+      { id: "tomorrow", date: "2026-10-15", every: "" },
+      { id: "weekly", date: "", every: "week" },
     ]);
-    expect(ids(new Date(2026, 9, 16))).toEqual(['saturday', 'weekly']); // Friday: tomorrow is that Saturday
+    expect(ids(new Date(2026, 9, 16))).toEqual(["saturday", "weekly"]); // Friday: tomorrow is that Saturday
     const saturday = L.whenChoices(new Date(2026, 11, 26));
-    expect(saturday[0]).toEqual({ id: 'nextSaturday', date: '2027-01-02', every: '' });
-    expect(saturday.map((c) => [c.id, c.date])).toContainEqual(['newYearsEve', '2026-12-31']);
-    expect(saturday.map((c) => [c.id, c.date])).toContainEqual(['newYear', '2027-01-01']);
-    expect(ids(new Date(2026, 11, 10))).toContain('christmasEve');
-    expect(ids(new Date(2026, 11, 9))).not.toContain('christmasEve');
+    expect(saturday[0]).toEqual({ id: "nextSaturday", date: "2027-01-02", every: "" });
+    expect(saturday.map((c) => [c.id, c.date])).toContainEqual(["newYearsEve", "2026-12-31"]);
+    expect(saturday.map((c) => [c.id, c.date])).toContainEqual(["newYear", "2027-01-01"]);
+    expect(ids(new Date(2026, 11, 10))).toContain("christmasEve");
+    expect(ids(new Date(2026, 11, 9))).not.toContain("christmasEve");
   });
 
-  it('starts with the suburb they are in, else the city, and offers every listed area once', () => {
-    expect(L.areaAt([NORTH, SOUTH], { lat: -25.71, lng: 28.2 }, 6)?.id).toBe('north');
+  it("starts with the suburb they are in, else the city, and offers every listed area once", () => {
+    expect(L.areaAt([NORTH, SOUTH], { lat: -25.71, lng: 28.2 }, 6)?.id).toBe("north");
     expect(L.areaAt([NORTH, SOUTH], { lat: -26.5, lng: 28.2 }, 6)).toBeNull();
-    expect(L.areaAt([area('x', 'No middle', null, null)], { lat: 0, lng: 0 }, 6)).toBeNull();
+    expect(L.areaAt([area("x", "No middle", null, null)], { lat: 0, lng: 0 }, 6)).toBeNull();
     expect(L.areaAt([NORTH], null, 6)).toBeNull();
     const list = (near: Area | null) => L.whereChoices(CITY, [NORTH, SOUTH], near).map((c) => c.id);
-    expect(list(SOUTH)).toEqual(['south', 'church', 'park', 'home', 'city', 'north']);
-    expect(list(null)).toEqual(['city', 'church', 'park', 'home', 'north', 'south']);
-    expect(L.whereChoices(null, [], null).map((c) => c.id)).toEqual(['church', 'park', 'home']);
+    expect(list(SOUTH)).toEqual(["south", "church", "park", "home", "city", "north"]);
+    expect(list(null)).toEqual(["city", "church", "park", "home", "north", "south"]);
+    expect(L.whereChoices(null, [], null).map((c) => c.id)).toEqual(["church", "park", "home"]);
   });
 
-  it('hands the new event its name, kind and day, and a pin to start from only for an area', () => {
-    const day = { id: 'saturday', date: '2026-10-17', every: '' };
-    expect(
-      L.presetOf('run', 'Let\u2019s run in North Side', day, { id: 'north', area: NORTH }),
-    ).toEqual({
-      letsStarter: 'run',
-      title: 'Let\u2019s run in North Side',
-      date: '2026-10-17',
-      every: '',
+  it("hands the new event its name, kind and day, and a pin to start from only for an area", () => {
+    const day = { id: "saturday", date: "2026-10-17", every: "" };
+    expect(L.presetOf("run", "Let\u2019s run in North Side", day, { id: "north", area: NORTH })).toEqual({
+      letsStarter: "run",
+      title: "Let\u2019s run in North Side",
+      date: "2026-10-17",
+      every: "",
       near: { lat: -25.7, lng: 28.2 },
     });
-    expect(
-      L.presetOf('run', 'Let\u2019s run in a park', day, { id: 'park', area: null }),
-    ).not.toHaveProperty('near');
+    expect(L.presetOf("run", "Let\u2019s run in a park", day, { id: "park", area: null })).not.toHaveProperty("near");
   });
 
   it("reads a need's goal from the number of people it takes", () => {
-    const tiers = (window as unknown as { WORLD: { configuration: { ideas: { tiers: Tier[] } } } })
-      .WORLD.configuration.ideas.tiers;
+    const tiers = (window as unknown as { WORLD: { configuration: { ideas: { tiers: Tier[] } } } }).WORLD.configuration.ideas.tiers;
     for (const t of tiers) {
       expect(L.tierFor(tiers, t.max)).toBeTruthy();
       expect(L.goalRanges(tiers).some(([from, till]) => t.min >= from && t.max <= till)).toBe(true);
@@ -365,178 +300,176 @@ describe("the sentence's choices", () => {
   });
 });
 
-describe('the page', () => {
-  const show = () =>
-    render(React.createElement((window as unknown as { LetsPage: React.ComponentType }).LetsPage));
-  const feed = (data: unknown[]) =>
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ data }) }));
+describe("the page", () => {
+  const show = () => render(React.createElement((window as unknown as { LetsPage: React.ComponentType }).LetsPage));
+  const feed = (data: unknown[]) => vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ data }) }));
   const slot = (name: string) => document.querySelector(`[data-slot='${name}']`)!;
   const need = {
-    id: 'n1',
-    title: 'A homework club',
-    description: 'A homework club on Saturdays',
+    id: "n1",
+    title: "A homework club",
+    description: "A homework club on Saturdays",
     votes: 12,
     threshold: 20,
-    status: 'voting',
+    status: "voting",
     votedByMe: false,
   };
-  it('opens the new event with what the sentence says, and asks a guest to sign in', async () => {
+  it("opens the new event with what the sentence says, and asks a guest to sign in", async () => {
     feed([]);
     app({ authed: false });
     show();
-    fireEvent.click(screen.getByRole('button', { name: 'Put it on the map' }));
+    fireEvent.click(screen.getByRole("button", { name: "Put it on the map" }));
     expect(showSignIn).toHaveBeenCalledTimes(1);
     expect(openCreate).not.toHaveBeenCalled();
     cleanup();
 
     app();
     show();
-    await screen.findByText('in Pretoria');
-    fireEvent.click(slot('what'));
-    fireEvent.click(screen.getByRole('button', { name: 'have coffee' }));
-    expect(screen.queryByRole('dialog')).toBeNull();
-    fireEvent.click(slot('where'));
-    fireEvent.click(screen.getByRole('button', { name: 'in North Side' }));
-    fireEvent.click(slot('when'));
-    fireEvent.click(screen.getByRole('button', { name: 'every week' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Put it on the map' }));
-    expect(openCreate).toHaveBeenCalledWith('event', null, {
-      letsStarter: 'coffee',
-      title: 'Let\u2019s have coffee in North Side',
-      date: '',
-      every: 'week',
+    await screen.findByText("in Pretoria");
+    fireEvent.click(slot("what"));
+    fireEvent.click(screen.getByRole("button", { name: "have coffee" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(slot("where"));
+    fireEvent.click(screen.getByRole("button", { name: "in North Side" }));
+    fireEvent.click(slot("when"));
+    fireEvent.click(screen.getByRole("button", { name: "every week" }));
+    fireEvent.click(screen.getByRole("button", { name: "Put it on the map" }));
+    expect(openCreate).toHaveBeenCalledWith("event", null, {
+      letsStarter: "coffee",
+      title: "Let\u2019s have coffee in North Side",
+      date: "",
+      every: "week",
       near: { lat: -25.7, lng: 28.2 },
     });
   });
 
-  it('marks the word now chosen, and Escape closes the choices and gives the word its focus back', async () => {
+  it("marks the word now chosen, and Escape closes the choices and gives the word its focus back", async () => {
     feed([]);
     app();
     show();
-    (slot('what') as HTMLElement).focus();
-    fireEvent.click(slot('what'));
-    expect(screen.getByRole('dialog')).toHaveTextContent('Let\u2019s\u2026');
-    expect(screen.getByRole('button', { name: 'pray' })).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(document.activeElement).toBe(slot('what'));
-    await screen.findByText('in Pretoria');
+    (slot("what") as HTMLElement).focus();
+    fireEvent.click(slot("what"));
+    expect(screen.getByRole("dialog")).toHaveTextContent("Let\u2019s\u2026");
+    expect(screen.getByRole("button", { name: "pray" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(slot("what"));
+    await screen.findByText("in Pretoria");
   });
 
   it("lists a Let's event and hides an ordinary one", async () => {
     // a week ahead of the run: the page drops finished events against the real clock (a fixed date here went stale
     // on 2026-12-02 and failed every run after it)
     const nextWeek = new Date(Date.now() + 7 * 86400000).toISOString();
-    const id = '11111111-1111-4111-8111-111111111111';
+    const id = "11111111-1111-4111-8111-111111111111";
     feed([
       {
         id,
-        title: 'A very long gathering name',
-        lets_starter: 'clean-up',
-        category: 'community-upliftment',
+        title: "A very long gathering name",
+        lets_starter: "clean-up",
+        category: "community-upliftment",
         date: nextWeek,
-        location: 'Church Square, Pretoria',
+        location: "Church Square, Pretoria",
       },
     ]);
     app({
       events: [
         {
-          id: 'ordinary',
-          title: 'Sunday service',
-          category: 'church-services',
-          letsStarter: '',
-          status: 'published',
-          visibility: 'public',
+          id: "ordinary",
+          title: "Sunday service",
+          category: "church-services",
+          letsStarter: "",
+          status: "published",
+          visibility: "public",
           startsAt: nextWeek,
         },
       ],
     });
     show();
-    const line = await screen.findByRole('button', {
+    const line = await screen.findByRole("button", {
       name: /A very long gathering name.*Church Square$/,
     });
-    expect(screen.queryByText('Sunday service')).toBeNull();
+    expect(screen.queryByText("Sunday service")).toBeNull();
     fireEvent.click(line);
-    expect(go).toHaveBeenLastCalledWith('event', { id });
-    fireEvent.click(screen.getByRole('button', { name: 'All events' }));
-    expect(go).toHaveBeenLastCalledWith('explore');
+    expect(go).toHaveBeenLastCalledWith("event", { id });
+    fireEvent.click(screen.getByRole("button", { name: "All events" }));
+    expect(go).toHaveBeenLastCalledWith("explore");
   });
 
-  it('draws no gatherings section without gatherings, and says so with a retry when the feed fails', async () => {
+  it("draws no gatherings section without gatherings, and says so with a retry when the feed fails", async () => {
     feed([]);
     app();
     show();
-    await screen.findByText('in Pretoria');
-    expect(screen.queryByText('Already happening')).toBeNull();
+    await screen.findByText("in Pretoria");
+    expect(screen.queryByText("Already happening")).toBeNull();
     cleanup();
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
     show();
-    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load gatherings.');
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load gatherings.");
     feed([]);
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    await vi.waitFor(() => expect(screen.queryByText('Already happening')).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await vi.waitFor(() => expect(screen.queryByText("Already happening")).toBeNull());
   });
 
-  it('shows the needs people can still join, counts them in, and leads to what became of the others', async () => {
+  it("shows the needs people can still join, counts them in, and leads to what became of the others", async () => {
     feed([]);
-    app({ ideas: [need, { ...need, id: 'n2', title: 'A finished one', status: 'completed' }] });
+    app({ ideas: [need, { ...need, id: "n2", title: "A finished one", status: "completed" }] });
     show();
-    expect(screen.getByText('12 of 20 people')).toBeTruthy();
-    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '12');
-    expect(screen.queryByText('A finished one')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Count me in' }));
-    expect(toggleIdeaVote).toHaveBeenCalledWith('n1');
-    fireEvent.click(screen.getByRole('button', { name: /See what became of others/ }));
-    expect(go).toHaveBeenLastCalledWith('community', { tab: 'process' });
-    await screen.findByText('in Pretoria');
+    expect(screen.getByText("12 of 20 people")).toBeTruthy();
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "12");
+    expect(screen.queryByText("A finished one")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Count me in" }));
+    expect(toggleIdeaVote).toHaveBeenCalledWith("n1");
+    fireEvent.click(screen.getByRole("button", { name: "View all" }));
+    expect(go).toHaveBeenLastCalledWith("community");
+    fireEvent.click(screen.getByRole("button", { name: /See what became of others/ }));
+    expect(go).toHaveBeenLastCalledWith("community", { tab: "process" });
+    await screen.findByText("in Pretoria");
   });
 
-  it('suggests a need with one line and a number, and only a number a goal can be', async () => {
+  it("suggests a need with one line and a number, and only a number a goal can be", async () => {
     feed([]);
     app();
     show();
-    fireEvent.click(screen.getByRole('button', { name: 'Suggest one' }));
-    const words = screen.getByLabelText('What is needed?');
-    const people = screen.getByLabelText('How many people would it take?');
-    fireEvent.change(words, { target: { value: 'Club' } });
-    fireEvent.change(people, { target: { value: '20' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Suggest it' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Say a little more');
-    fireEvent.change(words, { target: { value: '  A homework   club ' } });
-    fireEvent.change(people, { target: { value: '0' } });
-    expect(screen.getByRole('alert')).toHaveTextContent('How many people:');
+    fireEvent.click(screen.getByRole("button", { name: "Suggest one" }));
+    const words = screen.getByLabelText("What is needed?");
+    const people = screen.getByLabelText("How many people would it take?");
+    fireEvent.change(words, { target: { value: "Club" } });
+    fireEvent.change(people, { target: { value: "20" } });
+    fireEvent.click(screen.getByRole("button", { name: "Suggest it" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Say a little more");
+    fireEvent.change(words, { target: { value: "  A homework   club " } });
+    fireEvent.change(people, { target: { value: "0" } });
+    expect(screen.getByRole("alert")).toHaveTextContent("How many people:");
     expect(submitIdea).not.toHaveBeenCalled();
-    fireEvent.change(people, { target: { value: '20' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Suggest it' }));
+    fireEvent.change(people, { target: { value: "20" } });
+    fireEvent.click(screen.getByRole("button", { name: "Suggest it" }));
     expect(submitIdea).toHaveBeenCalledTimes(1);
     expect(submitIdea.mock.calls[0][0]).toMatchObject({
-      title: 'A homework club',
-      description: 'A homework club',
+      title: "A homework club",
+      description: "A homework club",
       voteThreshold: 20,
     });
     React.act(() => submitIdea.mock.calls[0][1](true));
-    expect(screen.queryByRole('dialog')).toBeNull();
-    await screen.findByText('in Pretoria');
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await screen.findByText("in Pretoria");
   });
 
-  it('makes an event of any kind and finds help with it', async () => {
+  it("makes an event of any kind and finds help with it", async () => {
     feed([]);
     app();
     show();
-    fireEvent.click(screen.getByRole('button', { name: /Make an event/ }));
-    expect(openCreate).toHaveBeenCalledWith('event');
-    fireEvent.click(screen.getByRole('button', { name: /Get help with it/ }));
-    expect(screen.getByRole('dialog', { name: 'Finder' })).toBeTruthy();
-    await screen.findByText('in Pretoria');
+    fireEvent.click(screen.getByRole("button", { name: /Post your own event/ }));
+    expect(openCreate).toHaveBeenCalledWith("event");
+    fireEvent.click(screen.getByRole("button", { name: /Gather helping hands/ }));
+    expect(screen.getByRole("dialog", { name: "Finder" })).toBeTruthy();
+    await screen.findByText("in Pretoria");
   });
 
-  it('is wired into the nav, the shell and the build, and events still carry Report', () => {
-    const html = read('src/frontend/index.html');
-    const build = read('scripts/build-frontend.js');
-    const shell = read('src/frontend/app/shell.tsx');
-    expect(html.indexOf('src="app/lets-lib.tsx')).toBeGreaterThan(
-      html.indexOf('src="app/data.tsx'),
-    );
+  it("is wired into the nav, the shell and the build, and events still carry Report", () => {
+    const html = read("src/frontend/index.html");
+    const build = read("scripts/build-frontend.js");
+    const shell = read("src/frontend/app/shell.tsx");
+    expect(html.indexOf('src="app/lets-lib.tsx')).toBeGreaterThan(html.indexOf('src="app/data.tsx'));
     expect(html.indexOf('src="app/lets-lib.tsx')).toBeLessThan(html.indexOf('src="app/store.tsx'));
     expect(html.indexOf('src="app/lets.tsx')).toBeLessThan(html.indexOf('src="app/shell.tsx'));
     expect(build.indexOf("'lets-lib.tsx'")).toBeGreaterThan(build.indexOf("'data.tsx'"));
@@ -546,9 +479,9 @@ describe('the page', () => {
     expect(shell).not.toContain("role: 'menu'");
     expect(shell).toContain("case 'lets'");
     expect(shell).toContain("case 'community'");
-    const profiles = read('src/frontend/app/listing-pages.tsx');
-    expect(profiles).toContain('targetType: type, targetId: item.id');
-    expect(profiles).not.toContain('letsStarter');
+    const profiles = read("src/frontend/app/listing-pages.tsx");
+    expect(profiles).toContain("targetType: type, targetId: item.id");
+    expect(profiles).not.toContain("letsStarter");
   });
 });
 
@@ -556,19 +489,13 @@ function loadFrontendData(): { EVENT_CATEGORIES: { id: string }[] } {
   return (window as unknown as { DATA: { EVENT_CATEGORIES: { id: string }[] } }).DATA;
 }
 
-describe('styles use tokens', () => {
+describe("styles use tokens", () => {
   it("keeps the sentence's gold and its dark words the same in both looks, from the accent tokens", () => {
-    const css = read('src/frontend/assets/connect-shell.css');
-    const block = css.slice(
-      css.indexOf('/* ── Do (app/lets.tsx'),
-      css.indexOf('/* ── end of Do ── */'),
-    );
-    const say = block.slice(
-      block.indexOf("[data-mv2='do-say'] {"),
-      block.indexOf("[data-mv2='do-words'] {"),
-    );
-    expect(say).toContain('linear-gradient(var(--accent) calc(100% - 110px), transparent)');
-    expect(say).toContain('color: var(--accent-contrast);');
-    expect(block).not.toContain('[data-theme=');
+    const css = read("src/frontend/assets/connect-shell.css");
+    const block = css.slice(css.indexOf("/* ── Do (app/lets.tsx"), css.indexOf("/* ── end of Do ── */"));
+    const say = block.slice(block.indexOf("[data-mv2='do-say'] {"), block.indexOf("[data-mv2='do-words'] {"));
+    expect(say).toContain("linear-gradient(var(--accent) calc(100% - 110px), transparent)");
+    expect(say).toContain("color: var(--accent-contrast);");
+    expect(block).not.toContain("[data-theme=");
   });
 });

@@ -772,6 +772,10 @@
   text-decoration: underline;
   text-underline-offset: 5px;
 }
+[data-mv2='do-link'][data-centre] {
+  align-self: center;
+  margin: 0;
+}
 [data-mv2='do-lines'] {
   display: flex;
   flex-direction: column;

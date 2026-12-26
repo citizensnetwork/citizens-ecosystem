@@ -4,7 +4,7 @@
 //    the sentence            Let's pray / this Saturday / in Hatfield. A press on a word changes it; the button opens the new event
 //                            (create.tsx) with the name, the kind, the day and the spot the sentence already said
 //    Already happening       public upcoming Let's gatherings (the same published-and-public rule as the map). Not drawn when there are none
-//    Needs looking for people   the ideas people can still join. Its heading stays without any: it is where the first one is suggested
+//    Projects needing hands  the ideas people can still join. The section stays without any: it is where the first one is suggested
 //    See what became of others  Kingdom Projects (pages.tsx, /community): under way, finished, and the long form of a need
 //    Planning something bigger  an event of any kind, and the people who offer help with one (services.tsx)
 //
@@ -202,7 +202,7 @@ function Happening({ here }: { here: Spot | null }) {
     list.length ? h('ul', { 'data-mv2': 'do-lines' }, list.map(line)) : h('p', { role: 'alert', 'data-mv2': 'do-note' }, W.error));
 }
 
-// ── needs looking for people ──────────────────────────────────────
+// ── projects needing hands ──────────────────────────────────────
 
 function NeedCard({ need }: { need: Need }) {
   const app = useApp();
@@ -257,9 +257,10 @@ function Needs() {
   const [open, setOpen] = useState(false);
   const list = (app.ideas || []).filter((i) => i.status === 'voting');
   return h('section', { 'aria-labelledby': 'do-needs', 'data-mv2': 'do-part', 'data-part': 'needs' },
-    h(Head, { id: 'do-needs', title: W.needs, sub: W.needsSub(window.WORLD.term('ideaProject', 'a')), link: W.suggestOne, onLink: () => { if (app.authed) setOpen(true); else app.showSignIn(); } }),
+    h(Head, { id: 'do-needs', title: W.needs, sub: W.needsSub, link: W.viewAll, onLink: () => app.go('community') }),
     list.length ? h('div', { 'data-mv2': 'do-needs' }, list.map((need) => h(NeedCard, { key: need.id, need }))) : null,
-    h('div', { 'data-mv2': 'do-lines' }, h(Line, { hook: 'projects', icon: 'Check', title: W.became, sub: W.becameSub, onClick: () => app.go('community', { tab: 'process' }) })),
+    h('div', { 'data-mv2': 'do-lines' }, h(Line, { hook: 'projects', icon: 'Check', title: W.became, sub: W.becameSub(window.WORLD.term('ideaProject', 'Many')), onClick: () => app.go('community', { tab: 'process' }) })),
+    h('button', { type: 'button', 'data-mv2': 'do-link', 'data-centre': '', onClick: () => { if (app.authed) setOpen(true); else app.showSignIn(); } }, W.suggestOne),
     open ? h(Suggest, { onClose: () => setOpen(false) }) : null);
 }
 
