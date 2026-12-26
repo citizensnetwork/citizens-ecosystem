@@ -7,7 +7,7 @@
  *  - the page names no absolute URL at all (no CDN script, style or font can creep back in);
  *  - React and ReactDOM are exactly the 18.3.1 production builds the page loaded from unpkg (the SRI hashes the old
  *    tags carried), and supabase-js is the lockfile's own UMD build;
- *  - lucide is trimmed, keeps every icon the screens name literally, and has the shape app/icons.jsx reads;
+ *  - lucide is trimmed, keeps every icon the screens name literally, and has the shape app/icons.tsx reads;
  *  - the CSP lets scripts and styles come from this origin only (no CDN host).
  */
 import { describe, it, expect } from "vitest";
@@ -67,7 +67,7 @@ describe("the libraries come from our own origin", () => {
     expect(vendor.iconNames.length).toBeLessThan(400); // the full set is about 2,000
     for (const name of ["MapPin", "Search", "X", "Coffee", "Church", "ChevronRight", "Calendar"])
       expect(icons[name], name).toBeTruthy();
-    // the flat child list app/icons.jsx reads: [[tag, attrs], ...]
+    // the flat child list app/icons.tsx reads: [[tag, attrs], ...]
     const node = icons.MapPin as [string, Record<string, string>][];
     expect(typeof node[0][0]).toBe("string");
   });

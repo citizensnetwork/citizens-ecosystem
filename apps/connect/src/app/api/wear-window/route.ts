@@ -10,7 +10,7 @@
  * the JSON back from Connect's own origin. Only these three reads exist (a closed list), the
  * brand slug is checked, nothing of the visitor is sent to Wear (no cookies, no headers), and
  * the reads are cached for five minutes. The app still cleans every field it shows
- * (map-v2-explore.jsx: wearBrandsFrom, wearBrandPhoto, wearConceptsFrom, wearPhoto).
+ * (map-v2-explore.tsx: wearBrandsFrom, wearBrandPhoto, wearConceptsFrom, wearPhoto).
  */
 
 import { NextResponse } from "next/server";

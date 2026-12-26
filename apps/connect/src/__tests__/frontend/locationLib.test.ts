@@ -1,5 +1,5 @@
 /**
- * Where a listing really is (`src/frontend/app/location-lib.jsx`, QA 2026-11-25, CCQA-0009).
+ * Where a listing really is (`src/frontend/app/location-lib.tsx`, QA 2026-11-25, CCQA-0009).
  *
  * One published event named a Pretoria venue but its pin was the geocoder's first hit near Durban, 522 km away, and its
  * Directions sent people there. These tests pin down the three promises of the file: a far geocoder hit is never placed
@@ -39,7 +39,7 @@ let L: Api;
 let win: Record<string, unknown>;
 beforeAll(() => {
   win = { __CC_ENV: { MAPTILER_KEY: "test-key" } };
-  L = loadFrontend("location-lib.jsx", win).CCLocation as Api;
+  L = loadFrontend("location-lib.tsx", win).CCLocation as Api;
 });
 
 describe("cityNamed", () => {
@@ -212,7 +212,7 @@ describe("resolveLocation", () => {
     expect((await L.resolveLocation("Hall, Pretoria", { fetch: answer([], false).fetch })).status).toBe("none");
     const broken = async () => ({ ok: true, json: async () => { throw new Error("bad"); } });
     expect((await L.resolveLocation("Hall, Pretoria", { fetch: broken })).status).toBe("none");
-    const noKey = loadFrontend("location-lib.jsx", {}).CCLocation as Api;
+    const noKey = loadFrontend("location-lib.tsx", {}).CCLocation as Api;
     expect((await noKey.resolveLocation("Hall, Pretoria", { fetch: answer([]).fetch })).status).toBe("none");
     expect((await L.resolveLocation("   ", { fetch: answer([]).fetch })).status).toBe("none");
   });
@@ -220,23 +220,23 @@ describe("resolveLocation", () => {
 
 describe("wiring", () => {
   const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
-  it("loads before store.jsx and connect-chrome.jsx in dev and in the production bundle", () => {
+  it("loads before store.tsx and connect-chrome.tsx in dev and in the production bundle", () => {
     const html = read("src/frontend/index.html");
     const build = read("scripts/build-frontend.js");
-    for (const f of ["store.jsx", "connect-chrome.jsx", "map.jsx", "map-v2-sheet.jsx"]) {
-      expect(html.indexOf('src="app/location-lib.jsx')).toBeGreaterThan(-1);
-      expect(html.indexOf('src="app/location-lib.jsx')).toBeLessThan(html.indexOf('src="app/' + f));
-      expect(build.indexOf("'location-lib.jsx'")).toBeGreaterThan(-1);
-      expect(build.indexOf("'location-lib.jsx'")).toBeLessThan(build.indexOf(`'${f}'`));
+    for (const f of ["store.tsx", "connect-chrome.tsx", "map.tsx", "map-v2-sheet.tsx"]) {
+      expect(html.indexOf('src="app/location-lib.tsx')).toBeGreaterThan(-1);
+      expect(html.indexOf('src="app/location-lib.tsx')).toBeLessThan(html.indexOf('src="app/' + f));
+      expect(build.indexOf("'location-lib.tsx'")).toBeGreaterThan(-1);
+      expect(build.indexOf("'location-lib.tsx'")).toBeLessThan(build.indexOf(`'${f}'`));
     }
   });
   it("every geocode and every Directions link goes through it", () => {
-    const store = read("src/frontend/app/store.jsx");
+    const store = read("src/frontend/app/store.tsx");
     expect(store).not.toMatch(/api\.maptiler\.com\/geocoding\/' \+ encodeURIComponent/);
     expect(store).toContain("window.CCLocation.resolveLocation(");
-    const src = read("src/frontend/app/map-v2-sheet.jsx");
+    const src = read("src/frontend/app/map-v2-sheet.tsx");
     expect(src).toContain("CCLocation.directionsFor(");
     expect(src).not.toContain("openstreetmap.org/?mlat");
-    expect(read("src/frontend/app/studio.jsx")).toContain("confirmMode: true");
+    expect(read("src/frontend/app/studio.tsx")).toContain("confirmMode: true");
   });
 });

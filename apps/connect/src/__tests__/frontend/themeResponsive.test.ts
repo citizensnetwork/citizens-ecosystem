@@ -20,19 +20,19 @@ const valueOf = (from: string, name: string) => new RegExp(`${name}:\\s*([^;]+);
 
 /** Files whose raw colours are data or drawings, the same in both looks: category colours, brand marks, map pins, a canvas. */
 const DRAWN = new Set([
-  "data.jsx",
-  "icons.jsx",
-  "map.jsx",
-  "connect-chrome.jsx",
-  "connect-explore.jsx",
-  "connect-me.jsx",
-  "connect-previews.jsx",
-  "entity-card.jsx",
-  "tweaks-panel.jsx",
-  "auth.jsx", // the Google mark
+  "data.tsx",
+  "icons.tsx",
+  "map.tsx",
+  "connect-chrome.tsx",
+  "connect-explore.tsx",
+  "connect-me.tsx",
+  "connect-previews.tsx",
+  "entity-card.tsx",
+  "tweaks-panel.tsx",
+  "auth.tsx", // the Google mark
 ]);
 const screens = readdirSync(join(process.cwd(), "src/frontend/app"))
-  .filter((f) => f.endsWith(".jsx") && !f.startsWith("map-v2"))
+  .filter((f) => f.endsWith(".tsx") && !f.startsWith("map-v2"))
   .map((f) => ({
     f,
     lines: read(`src/frontend/app/${f}`)

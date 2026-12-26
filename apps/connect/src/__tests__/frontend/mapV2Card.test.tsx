@@ -8,6 +8,7 @@ import { describe, it, expect, beforeAll, afterEach } from "vitest";
 import { render, fireEvent, cleanup } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { browserJs } from "./support/browserJs";
 
 type CardProps = Record<string, unknown>;
 type Card = React.ComponentType<CardProps>;
@@ -16,7 +17,7 @@ let Card: Card;
 
 function load(file: string) {
   const src = readFileSync(join(process.cwd(), "src/frontend/app", file), "utf8");
-  new Function("window", "React", "document", src)(window, React, document);
+  new Function("window", "React", "document", browserJs(src))(window, React, document);
 }
 
 beforeAll(() => {
@@ -31,9 +32,9 @@ beforeAll(() => {
       return /^https?:\/\//i.test(t) ? t : "";
     },
   };
-  load("data.jsx");
-  load("map-v2-strings.jsx");
-  load("map-v2-card.jsx");
+  load("data.tsx");
+  load("map-v2-strings.tsx");
+  load("map-v2-card.tsx");
   Card = (window as unknown as { MapV2Card: Card }).MapV2Card;
 });
 
@@ -289,15 +290,15 @@ describe("wiring", () => {
     const html = readFileSync(join(process.cwd(), "src/frontend/index.html"), "utf8");
     const build = readFileSync(join(process.cwd(), "scripts/build-frontend.js"), "utf8");
     const css = readFileSync(join(process.cwd(), "src/frontend/assets/map-v2.css"), "utf8");
-    const cardAt = html.indexOf("app/map-v2-card.jsx");
-    const nearAt = html.indexOf("app/map-v2-nearby.jsx");
-    const sheetAt = html.indexOf("app/map-v2-sheet.jsx");
+    const cardAt = html.indexOf("app/map-v2-card.tsx");
+    const nearAt = html.indexOf("app/map-v2-nearby.tsx");
+    const sheetAt = html.indexOf("app/map-v2-sheet.tsx");
     expect(cardAt).toBeGreaterThan(0);
     expect(cardAt).toBeLessThan(nearAt);
     expect(nearAt).toBeLessThan(sheetAt);
-    const order = build.indexOf("'map-v2-card.jsx'");
-    expect(order).toBeGreaterThan(build.indexOf("'map-v2-news.jsx'"));
-    expect(order).toBeLessThan(build.indexOf("'map-v2-nearby.jsx'"));
+    const order = build.indexOf("'map-v2-card.tsx'");
+    expect(order).toBeGreaterThan(build.indexOf("'map-v2-news.tsx'"));
+    expect(order).toBeLessThan(build.indexOf("'map-v2-nearby.tsx'"));
     expect(css).toContain("/* ── 4h. Cards");
     const reduced = css.slice(css.indexOf("/* ── 4h. Cards"));
     expect(reduced).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{[^}]*\[data-mv2='card2'\]:active[^}]*transform:\s*none/);

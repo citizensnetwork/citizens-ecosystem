@@ -1,5 +1,5 @@
 /**
- * Cost, booking, good to know, a guest limit and own row titles (`src/frontend/app/listing-details.jsx`, migration 227): nothing is
+ * Cost, booking, good to know, a guest limit and own row titles (`src/frontend/app/listing-details.tsx`, migration 227): nothing is
  * asked for, drawn or saved before the migration is live, the choices and their words are the database's, and a save never empties
  * what it did not read.
  */
@@ -9,6 +9,7 @@ import { act, cleanup, render } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadFrontend } from "./support/loadFrontend";
+import { browserJs } from "./support/browserJs";
 
 type Any = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const E1 = "11111111-1111-4111-8111-111111111111";
@@ -32,9 +33,9 @@ function database(opts: { live?: boolean; code?: string; row?: Any | null; found
   };
   return { sb: { from }, calls };
 }
-const src = readFileSync(join(process.cwd(), "src/frontend/app/listing-details.jsx"), "utf8");
+const src = readFileSync(join(process.cwd(), "src/frontend/app/listing-details.tsx"), "utf8");
 let D: Any;
-const start = (win: Any) => { new Function("window", "React", src)(win, React); D = win.CCDetails; };
+const start = (win: Any) => { new Function("window", "React", browserJs(src))(win, React); D = win.CCDetails; };
 beforeEach(() => start({}));
 afterEach(cleanup);
 function withDb(opts: Parameters<typeof database>[0]) {
@@ -101,7 +102,7 @@ describe("saving", () => {
 });
 
 describe("a guest limit", () => {
-  const X = loadFrontend("event-extras.jsx").EventExtras as Any;
+  const X = loadFrontend("event-extras.tsx").EventExtras as Any;
   it("is a whole number from 1, or none, and is sent only when it changed", () => {
     expect(["40", 40, "40.9", "", "0", "-1", "abc", null].map(X.guestLimit)).toEqual(["40", "40", "40", "", "", "", "", ""]);
     expect(X.rowFor({ maxGuests: "40" }, { maxGuests: "" })).toEqual({ max_attendees: 40 });

@@ -60,7 +60,7 @@ Report: `ok`, `warn` or `fail` per row, with the error text for any failure.
 
 ### Step B: Relevance audit. **Not enabled (Phase 3).**
 
-Compare the current wizards (`apply.jsx`, `create.jsx`) with `onboarding-presets.json`: presets the wizards do not support, categories with no default preset, fields the wizards require that a preset marks `off`. Report as a table with evidence (file and line) and size of fix (S/M/L).
+Compare the current wizards (`apply.tsx`, `create.tsx`) with `onboarding-presets.json`: presets the wizards do not support, categories with no default preset, fields the wizards require that a preset marks `off`. Report as a table with evidence (file and line) and size of fix (S/M/L).
 
 ### Step C: Discovery (Pretoria first). **Not enabled (Phase 2).**
 

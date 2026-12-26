@@ -1,5 +1,5 @@
 /**
- * Map v2 QR code encoder (`src/frontend/app/map-v2-qr.jsx`, tracker P2-06, no new dependency).
+ * Map v2 QR code encoder (`src/frontend/app/map-v2-qr.tsx`, tracker P2-06, no new dependency).
  *
  * How we know it is right: every symbol it makes was decoded back with an independent reader
  * (jsQR 1.4.0, run once from a scratch folder, never a dependency): 219 of 219 texts, versions 1 to 10,
@@ -18,7 +18,7 @@ type Api = { encode: (t: string) => Qr | null; pathData: (q: Qr, quiet?: number)
 let Q: Api;
 beforeAll(() => {
   const win: Record<string, unknown> = {};
-  loadFrontend("map-v2-qr.jsx", win);
+  loadFrontend("map-v2-qr.tsx", win);
   Q = win.MapV2QR as Api;
 });
 

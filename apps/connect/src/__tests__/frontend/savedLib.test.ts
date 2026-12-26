@@ -1,5 +1,5 @@
 /**
- * Save (`src/frontend/app/saved-lib.jsx`, tracker P2-04, migration 183): the data side of a PRIVATE bookmark.
+ * Save (`src/frontend/app/saved-lib.tsx`, tracker P2-04, migration 183): the data side of a PRIVATE bookmark.
  *
  * The browser calls these with the SIGNED-IN Supabase client, so row-level security is the wall (proved against the live
  * database by docs/audit/probes/183_saved_items.probe.sql). What this file pins down is what the app SENDS and how it reads
@@ -19,7 +19,7 @@ type Api = {
 };
 let S: Api;
 beforeAll(() => {
-  S = loadFrontend("saved-lib.jsx").CCSaved as Api;
+  S = loadFrontend("saved-lib.tsx").CCSaved as Api;
 });
 
 /** A stand-in for the supabase-js query builder that records every call and answers with what the test says. */

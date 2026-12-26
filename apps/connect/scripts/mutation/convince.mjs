@@ -32,11 +32,11 @@ const UNIT_SQL = ["src/__tests__/security/friends-considering-migration.test.ts"
 const UNIT_ROUTE = ["src/__tests__/api/notifications/preferences/route.test.ts", "src/__tests__/security/friends-considering-migration.test.ts"];
 const E2E = ["e2e/convince.spec.ts"];
 
-const LIB = "src/frontend/app/convince-lib.jsx";
-const ROW = "src/frontend/app/convince.jsx";
-const PROFILES = "src/frontend/app/profiles.jsx";
-const PAGES = "src/frontend/app/pages.jsx";
-const SHEET = "src/frontend/app/map-v2-sheet.jsx";
+const LIB = "src/frontend/app/convince-lib.tsx";
+const ROW = "src/frontend/app/convince.tsx";
+const PROFILES = "src/frontend/app/profiles.tsx";
+const PAGES = "src/frontend/app/pages.tsx";
+const SHEET = "src/frontend/app/map-v2-sheet.tsx";
 const ROUTE = "src/app/api/notifications/preferences/route.ts";
 const TYPES = "src/types/db.ts";
 const SQL = "../../supabase/migrations/191_friends_considering.sql";

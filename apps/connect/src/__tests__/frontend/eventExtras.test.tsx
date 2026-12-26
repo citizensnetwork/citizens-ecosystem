@@ -1,10 +1,11 @@
 /**
- * The three optional event lines (`src/frontend/app/event-extras.jsx`, migration 212): cleaning, what a save sends, and what
+ * The three optional event lines (`src/frontend/app/event-extras.tsx`, migration 212): cleaning, what a save sends, and what
  * an edit leaves out so an event still saves before the migration is applied.
  */
 import { describe, it, expect, beforeAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { browserJs } from './support/browserJs';
 
 type Row = { purpose?: string | null; place_id?: string | null; bring_items?: string[] };
 type Api = {
@@ -19,7 +20,7 @@ type Api = {
 
 let X: Api;
 beforeAll(() => {
-  new Function('window', readFileSync(join(process.cwd(), 'src/frontend/app/event-extras.jsx'), 'utf8'))(window);
+  new Function('window', browserJs(readFileSync(join(process.cwd(), 'src/frontend/app/event-extras.tsx'), 'utf8')))(window);
   X = (window as unknown as { EventExtras: Api }).EventExtras;
 });
 

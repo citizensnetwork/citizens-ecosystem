@@ -37,7 +37,7 @@ const routes = async (page) => {
   });
   await page.route('**/api/v1/serving**', (route) => route.fulfill({ json: { data: SERVING } }));
 };
-// MapV2.onlineGlobe is read from window.MapV2 the moment map-v2-lib.jsx publishes it, so a setter installed first can override it.
+// MapV2.onlineGlobe is read from window.MapV2 the moment map-v2-lib.tsx publishes it, so a setter installed first can override it.
 const forceGlobe = (page, value) => page.addInitScript((v) => {
   let store;
   Object.defineProperty(window, 'MapV2', { configurable: true, get() { return store; }, set(x) { store = x; if (x && typeof x === 'object') x.onlineGlobe = v; } });

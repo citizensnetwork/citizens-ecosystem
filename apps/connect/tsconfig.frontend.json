@@ -1,0 +1,30 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "strict": false,
+    "noImplicitThis": true,
+    "noUnusedLocals": true,
+    "allowUmdGlobalAccess": true,
+    "jsx": "react",
+    "plugins": [],
+    "types": [
+      "react",
+      "react-dom",
+      "node"
+    ],
+    "target": "ES2022",
+    "lib": [
+      "dom",
+      "dom.iterable",
+      "es2022"
+    ],
+    "allowJs": false
+  },
+  "include": [
+    "src/frontend/globals.d.ts",
+    "src/frontend/app/**/*.tsx"
+  ],
+  "exclude": [
+    "node_modules"
+  ]
+}

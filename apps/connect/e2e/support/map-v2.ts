@@ -291,7 +291,7 @@ export async function openMe(page: Page) {
 }
 
 /**
- * A card opens the pull-up (pull-up.jsx, inside the raised pin carousel). The half / peek sheet is
+ * A card opens the pull-up (pull-up.tsx, inside the raised pin carousel). The half / peek sheet is
  * what a pin opens on the clean map (the nav's Map), so a spec about snap states, the handle or the scroll hand-off
  * switches to that map first (no Explore row, no pills; the map and its pins stay as they are) and presses the pin.
  * The switch is an in-app navigation: call toCleanMap before measuring history.length.
@@ -426,7 +426,7 @@ export async function stillBox(page: Page, locator: Locator, { samples = 4, gapM
 }
 
 /**
- * An event pin stands on the map as its category's icon (map-v2-pins.jsx, eventIcon; founder, 2026-12-23). When the icon
+ * An event pin stands on the map as its category's icon (map-v2-pins.tsx, eventIcon; founder, 2026-12-23). When the icon
  * cannot load, the pin is the older disc: a glyph, and the photo at the photo zoom. The specs of the disc refuse the icons.
  */
 export async function refuseEventIcons(page: Page) {

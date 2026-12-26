@@ -117,7 +117,7 @@ export const EVENT_CATEGORIES: { value: EventCategory; label: string }[] = [
  * The six groups over the 17 event categories (founder, 2026-10-21, issue #222).
  * The list of categories is unchanged. A group is the first identifier on an
  * event card: `label | category label` (for example "Serve | Care & Recovery").
- * This is the one mapping. `data.jsx` mirrors `group` and `heading` onto each
+ * This is the one mapping. `data.tsx` mirrors `group` and `heading` onto each
  * event category so `window.DATA.getItemCategory` can return them; a test keeps
  * the two copies equal. Cards read those fields and do not name a group.
  *
@@ -247,7 +247,7 @@ export const PLACE_CATEGORIES: { value: PlaceCategory; label: string }[] = [
  * Every NEW write of `profiles.contributor_category` (apply, admin Create,
  * Google Form intake) must be one of these; older event/place slugs already
  * stored on a row stay readable. Mirrors `CONTRIBUTOR_TYPES` in
- * `src/frontend/app/data.jsx` — change both together.
+ * `src/frontend/app/data.tsx` — change both together.
  */
 export type ContributorType =
   | "churches-ministries"
@@ -293,7 +293,7 @@ export function isContributorType(value: unknown): value is ContributorType {
  * The Care / Recovery Contributor types (founder decision 2026-10-21, issue #202). They MAY list, with EXTRA
  * admin review: they opt in to the map (the apply route keeps a pin and an address off unless the applicant says
  * otherwise) and the discovery routine never auto-publishes for them. This list is the `care_recovery` preset's
- * categories in `config/onboarding-presets.json`; a test keeps the two equal, and `onboarding-presets-lib.jsx`
+ * categories in `config/onboarding-presets.json`; a test keeps the two equal, and `onboarding-presets-lib.tsx`
  * carries the browser's copy.
  */
 export const EXTRA_REVIEW_CONTRIBUTOR_TYPES: readonly ContributorType[] = ["retreat-healing", "clinic", "rehab-development"];

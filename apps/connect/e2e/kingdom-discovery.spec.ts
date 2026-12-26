@@ -13,10 +13,10 @@ import { goTo, mapReady, setRoleAndGo } from "./support/app-hooks";
 //  no branching). Real Google OAuth can't be automated headlessly, so
 //  this suite runs the app in its own "no Supabase configured" fallback
 //  (auth-client.js: an empty SUPABASE_ANON_KEY leaves window.CC_AUTH
-//  null, which store.jsx's session-bootstrap effect already treats as a
+//  null, which store.tsx's session-bootstrap effect already treats as a
 //  no-op). Combined with seeding the same localStorage flag the app
 //  itself persists on sign-in (`cc_session_v1`), this reaches the exact
-//  `authed && !realUser` state store.jsx's own code calls "demo mode" —
+//  `authed && !realUser` state store.tsx's own code calls "demo mode" —
 //  not a test-only backdoor, just the app's own documented fallback
 //  driven from outside instead of via a real Google session. In that
 //  mode the same person is both the applicant and (after `setRole`) the
@@ -32,13 +32,13 @@ import { goTo, mapReady, setRoleAndGo } from "./support/app-hooks";
 //  fake Supabase project) is e2e/contributor-approval.spec.ts.
 // ════════════════════════════════════════════════════════════════════
 
-const CHURCH_SQUARE = { lat: -25.7479, lng: 28.2293 }; // matches map.jsx's PRETORIA constant
+const CHURCH_SQUARE = { lat: -25.7479, lng: 28.2293 }; // matches map.tsx's PRETORIA constant
 const ORG_NAME = "Grace Test Ministry";
 
 async function mockNetwork(page: Page) {
   // Force CC_AUTH = null (empty SUPABASE_ANON_KEY) while giving the map a
   // key that isn't the "unset" empty string or "REPLACE_WITH…" placeholder,
-  // so map.jsx's styleUrl() doesn't bail out.
+  // so map.tsx's styleUrl() doesn't bail out.
   await page.route("**/config.js", (route: Route) =>
     route.fulfill({
       contentType: "application/javascript",
@@ -53,7 +53,7 @@ async function mockNetwork(page: Page) {
   );
 
   // Deterministic forward-geocode — always resolves to Church Square,
-  // regardless of the address text (store.jsx's geocodeAddress()).
+  // regardless of the address text (store.tsx's geocodeAddress()).
   await page.route("**/api.maptiler.com/geocoding/**", (route: Route) =>
     route.fulfill({
       json: { features: [{ center: [CHURCH_SQUARE.lng, CHURCH_SQUARE.lat] }] },
@@ -74,8 +74,8 @@ async function mockNetwork(page: Page) {
     );
   }
 
-  // Seed the exact same session flag store.jsx writes on real sign-in
-  // (SESSION_KEY = 'cc_session_v1' in store.jsx) before any app script runs.
+  // Seed the exact same session flag store.tsx writes on real sign-in
+  // (SESSION_KEY = 'cc_session_v1' in store.tsx) before any app script runs.
   await page.addInitScript(() => {
     localStorage.setItem("cc_session_v1", JSON.stringify({ authed: true, role: "citizen" }));
   });

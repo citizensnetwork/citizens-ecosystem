@@ -1,5 +1,5 @@
 /**
- * The clean map's half sheet (map-v2-sheet.jsx) and the listing pull-up (pull-up.jsx): the contracts that are cheaper to read in
+ * The clean map's half sheet (map-v2-sheet.tsx) and the listing pull-up (pull-up.tsx): the contracts that are cheaper to read in
  * the source. The behaviour is covered end to end in e2e/map-v2-listing-sheet.spec.ts and e2e/map-v2-sheet.spec.ts (real touch).
  */
 import { describe, it, expect } from "vitest";
@@ -7,9 +7,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const read = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8");
-const sheet = read("src/frontend/app/map-v2-sheet.jsx");
-const pull = read("src/frontend/app/pull-up.jsx");
-const home = read("src/frontend/app/home.jsx");
+const sheet = read("src/frontend/app/map-v2-sheet.tsx");
+const pull = read("src/frontend/app/pull-up.tsx");
+const home = read("src/frontend/app/home.tsx");
 const css = read("src/frontend/assets/map-v2.css");
 
 describe("the listing sheet and the pull-up", () => {
@@ -23,7 +23,7 @@ describe("the listing sheet and the pull-up", () => {
   });
 
   it("belongs to the clean map alone: Explore, a pin and an owner's name all open the pull-up", () => {
-    expect(sheet).toContain("function MapV2Sheet({ id, type, onClose, onOccupy, nearby, onPick })");
+    expect(sheet).toContain("function MapV2Sheet({ id, type, onClose, onOccupy, nearby, onPick }");
     expect(sheet).not.toMatch(/\binline,|data-expanded/);
     expect(home).toContain("if (clean) { openSheet(id, t); return; }");
     expect(home).toContain("React.createElement(window.ListingPullUp.PullUp");
@@ -50,7 +50,7 @@ describe("the listing sheet and the pull-up", () => {
   it("opened in the pull-up, paints splashes of its own photo (or its category's colour) under a veil (2026-12-23)", () => {
     // behind everything, from the listing's cover, never a read of the photo's pixels
     expect(pull).toContain("h(Splash, { src: item.coverPhoto || (owner && owner.coverPhoto) || '', group })");
-    expect(pull).toMatch(/function Splash\(\{ src, group \}\) \{[\s\S]*?window\.UI\.safeUrl\(src\)[\s\S]*?'aria-hidden': 'true'/);
+    expect(pull).toMatch(/function Splash\(\{ src, group \}[^)]*\) \{[\s\S]*?window\.UI\.safeUrl\(src\)[\s\S]*?'aria-hidden': 'true'/);
     expect(pull).not.toMatch(/getImageData|getContext\(/);
     const splash = /\[data-mv2='sheet-splash'\] \{([^}]*)\}/.exec(css)![1];
     expect(splash).toContain("z-index: var(--z-under);");

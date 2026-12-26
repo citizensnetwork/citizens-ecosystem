@@ -67,7 +67,7 @@ const sameCam = (a: Cam, b: Cam) => {
   expect(Math.abs(a.lat - b.lat)).toBeLessThan(1e-6);
   expect(Math.abs(a.zoom - b.zoom)).toBeLessThan(1e-3);
 };
-/** Our own depth in history (store.jsx writes { cc, idx, guard } into history.state). */
+/** Our own depth in history (store.tsx writes { cc, idx, guard } into history.state). */
 const depth = (page: Page) => page.evaluate(() => {
   const st = window.history.state as { idx?: number; guard?: boolean } | null;
   return { idx: st && typeof st.idx === "number" ? st.idx : 0, guard: !!(st && st.guard), length: window.history.length };

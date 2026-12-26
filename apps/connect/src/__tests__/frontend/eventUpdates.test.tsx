@@ -1,5 +1,5 @@
 /**
- * An event's Updates (`src/frontend/app/event-updates.jsx`, migration 226), drawn with the real modules around it against a fake
+ * An event's Updates (`src/frontend/app/event-updates.tsx`, migration 226), drawn with the real modules around it against a fake
  * server and database: who sees the strip, and that every button does what it says.
  */
 import React from "react";
@@ -9,10 +9,11 @@ import { render, cleanup, fireEvent, act, screen, within } from "@testing-librar
 import { readFileSync } from "node:fs";
 import { isMine } from "./support/loadFrontend";
 import { join } from "node:path";
+import { browserJs } from "./support/browserJs";
 
 const w = window as unknown as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const load = (f: string) =>
-  new Function("window", "React", "ReactDOM", "document", readFileSync(join(process.cwd(), "src/frontend/app", f), "utf8"))(window, React, ReactDOM, document);
+  new Function("window", "React", "ReactDOM", "document", browserJs(readFileSync(join(process.cwd(), "src/frontend/app", f), "utf8")))(window, React, ReactDOM, document);
 
 const id = (n: number) => `00000000-0000-4000-8000-0000000000${String(n).padStart(2, "0")}`;
 const EVENT = id(1), OWNER = id(2), ME = id(3), SAM = id(4);
@@ -63,7 +64,7 @@ beforeAll(() => {
     CCReport: { signedIn: (a: Row) => !!a.realUser, Dialog: ({ targetType, targetId }: { targetType: string; targetId: string }) => React.createElement("div", { "data-reporting": targetType + ":" + targetId }) },
     ContributorProfile: { httpsUrl: (u: string) => u },
   });
-  ["kept-lib.jsx", "map-v2-lib.jsx", "map-v2-strings.jsx", "map-v2-time.jsx", "map-v2-gallery.jsx", "engagement.jsx", "place-posts.jsx", "taps.jsx", "listing-actions.jsx", "event-updates.jsx"].forEach(load);
+  ["kept-lib.tsx", "map-v2-lib.tsx", "map-v2-strings.tsx", "map-v2-time.tsx", "map-v2-gallery.tsx", "engagement.tsx", "place-posts.tsx", "taps.tsx", "listing-actions.tsx", "event-updates.tsx"].forEach(load);
 });
 
 beforeEach(() => {

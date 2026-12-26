@@ -12,6 +12,7 @@ import { render, screen, fireEvent, cleanup, act } from "@testing-library/react"
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isMine, loadFrontend } from "./support/loadFrontend";
+import { browserJs } from "./support/browserJs";
 
 type DialogProps = {
   targetType: string;
@@ -54,7 +55,7 @@ const toast = vi.fn();
 
 function load(file: string) {
   const src = readFileSync(join(process.cwd(), "src/frontend/app", file), "utf8");
-  new Function("window", "React", "document", src)(window, React, document);
+  new Function("window", "React", "document", browserJs(src))(window, React, document);
 }
 
 beforeAll(() => {
@@ -75,7 +76,7 @@ beforeAll(() => {
   w.useBackGuard = useBackGuard;
   w.CC_AUTH = null;
   w.useApp = () => ({ realUser: null, authed: true, showSignIn, toast });
-  load("report.jsx");
+  load("report.tsx");
   api = (window as unknown as { CCReport: Api }).CCReport;
 });
 
@@ -134,7 +135,7 @@ describe("reasons and copy", () => {
   });
 
   it("keeps the map strings equal to the dialog strings", () => {
-    const strings = loadFrontend("map-v2-strings.jsx").MapV2Strings as { report: Api["STR"] };
+    const strings = loadFrontend("map-v2-strings.tsx").MapV2Strings as { report: Api["STR"] };
     const flat = (node: unknown): unknown => {
       if (typeof node === "function") return (node as (a: unknown) => unknown)("event");
       if (Array.isArray(node)) return node.map(flat);
@@ -373,14 +374,14 @@ describe("the button", () => {
 describe("where the button is wired", () => {
   const read = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8");
 
-  it("loads report.jsx after ui.jsx, in the page and the build", () => {
+  it("loads report.tsx after ui.tsx, in the page and the build", () => {
     const html = read("src/frontend/index.html");
     const build = read("scripts/build-frontend.js");
-    expect(html.indexOf("app/ui.jsx")).toBeLessThan(html.indexOf("app/report.jsx"));
-    expect(html.indexOf("app/report.jsx")).toBeLessThan(html.indexOf("app/auth.jsx"));
-    expect(build.indexOf("'ui.jsx'")).toBeLessThan(build.indexOf("'report.jsx'"));
-    expect(build.indexOf("'report.jsx'")).toBeLessThan(build.indexOf("'auth.jsx'"));
-    expect(html).toContain("app/report.jsx?v=20261224h");
+    expect(html.indexOf("app/ui.tsx")).toBeLessThan(html.indexOf("app/report.tsx"));
+    expect(html.indexOf("app/report.tsx")).toBeLessThan(html.indexOf("app/auth.tsx"));
+    expect(build.indexOf("'ui.tsx'")).toBeLessThan(build.indexOf("'report.tsx'"));
+    expect(build.indexOf("'report.tsx'")).toBeLessThan(build.indexOf("'auth.tsx'"));
+    expect(html).toContain("app/report.tsx?v=20261224h");
     // its stylesheet is joined into the page's one compiled stylesheet, in its old place (QA plan PR F3)
     expect(read("scripts/frontend-styles.js")).toContain("'assets/report.css'");
     expect(html).not.toContain('href="assets/report.css');
@@ -388,16 +389,16 @@ describe("where the button is wired", () => {
   });
 
   it("places the button on the sheet, the event, the place, the profile, a moment and a message", () => {
-    const sheet = read("src/frontend/app/map-v2-sheet.jsx");
+    const sheet = read("src/frontend/app/map-v2-sheet.tsx");
     expect(sheet).toContain("variant: 'sheet'");
     expect(sheet).toContain("variant: 'moment'");
     expect(sheet).toContain("targetType: 'moment'");
-    const pull = read("src/frontend/app/pull-up.jsx");
+    const pull = read("src/frontend/app/pull-up.tsx");
     expect(pull).toContain("variant: 'sheet', targetType: contributor ? 'user' : type");
-    expect(read("src/frontend/app/listing-pages.jsx")).toContain("h(window.CCReport.Action, { targetType: type, targetId: item.id, ownerId: item.organizerId })");
-    const profiles = read("src/frontend/app/profiles.jsx");
+    expect(read("src/frontend/app/listing-pages.tsx")).toContain("h(window.CCReport.Action, { targetType: type, targetId: item.id, ownerId: item.organizerId })");
+    const profiles = read("src/frontend/app/profiles.tsx");
     expect(profiles).toContain("targetType: 'user'");
-    const messages = read("src/frontend/app/messages.jsx");
+    const messages = read("src/frontend/app/messages.tsx");
     expect(messages).toContain("variant: 'overflow'");
     expect(messages).toContain("targetType: 'conversation'");
     expect(messages).toContain("m.from === 'me'");

@@ -32,9 +32,9 @@ const files = {
   '/mark.svg': { type: 'image/svg+xml', body: mark },
   '/react.js': { type: 'text/javascript', body: readFileSync(reactUmd) },
   '/react-dom.js': { type: 'text/javascript', body: readFileSync(reactDomUmd) },
-  '/data.js': { type: 'text/javascript', body: readFileSync(join(appRoot, 'src/frontend/app/data.jsx')) },
-  '/strings.js': { type: 'text/javascript', body: readFileSync(join(appRoot, 'src/frontend/app/map-v2-strings.jsx')) },
-  '/card.js': { type: 'text/javascript', body: readFileSync(join(appRoot, 'src/frontend/app/map-v2-card.jsx')) },
+  '/data.js': { type: 'text/javascript', body: readFileSync(join(appRoot, 'src/frontend/app/data.tsx')) },
+  '/strings.js': { type: 'text/javascript', body: readFileSync(join(appRoot, 'src/frontend/app/map-v2-strings.tsx')) },
+  '/card.js': { type: 'text/javascript', body: readFileSync(join(appRoot, 'src/frontend/app/map-v2-card.tsx')) },
   '/map-v2.css': { type: 'text/css', body: readFileSync(join(appRoot, 'src/frontend/assets/map-v2.css')) },
 };
 

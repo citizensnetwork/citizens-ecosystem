@@ -1,5 +1,5 @@
 /**
- * Map v2 time and freshness labels (`src/frontend/app/map-v2-time.jsx`, tracker P1-05).
+ * Map v2 time and freshness labels (`src/frontend/app/map-v2-time.tsx`, tracker P1-05).
  * Pure functions with `now` injected, evaluated against fixed instants in
  * Africa/Johannesburg (UTC+2, no daylight saving). The point of the file is
  * TRUTHFULNESS (Q2): "open" is said only when the hours text was understood in
@@ -24,8 +24,8 @@ type Time = {
 let T: Time;
 beforeAll(() => {
   const win: Record<string, unknown> = {};
-  loadFrontend("map-v2-strings.jsx", win);
-  loadFrontend("map-v2-time.jsx", win);
+  loadFrontend("map-v2-strings.tsx", win);
+  loadFrontend("map-v2-time.tsx", win);
   T = win.MapV2Time as Time;
 });
 

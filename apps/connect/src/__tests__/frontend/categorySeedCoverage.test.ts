@@ -10,14 +10,14 @@ import { join } from "node:path";
 const root = join(process.cwd(), "..", "..");
 const seed = readFileSync(join(root, "supabase/seeds/001_category_coverage_pretoria.sql"), "utf8");
 const remove = readFileSync(join(root, "supabase/seeds/001_category_coverage_pretoria_remove.sql"), "utf8");
-const jsx = readFileSync(join(process.cwd(), "src/frontend/app/map-v2-explore.jsx"), "utf8");
+const jsx = readFileSync(join(process.cwd(), "src/frontend/app/map-v2-explore.tsx"), "utf8");
 
 // categories that hold a published listing on the live project (read-only count, 2026-12-16)
 const ALREADY_POPULATED = ["worship-prayer", "outreach-missions", "sport-recreation", "community-upliftment", "churches-ministries", "education-training"];
 
 describe("category coverage seed", () => {
   const seeded = [...seed.matchAll(/,\s+'([a-z-]+)'\)(?:,|\n\s*\) as v)/g)].map((m) => m[1]);
-  const tileBlock = jsx.slice(jsx.indexOf("const TILES = ["), jsx.indexOf("const TILE_OF"));
+  const tileBlock = jsx.slice(jsx.indexOf("const TILES: Tile[] = ["), jsx.indexOf("const TILE_OF"));
   const tileCategories = [...new Set([...tileBlock.matchAll(/categories: \[([^\]]*)\]/g)].flatMap((m) => [...m[1].matchAll(/'([a-z-]+)'/g)].map((x) => x[1])))];
 
   it("adds 8 places and 13 events, one per empty category, each once", () => {

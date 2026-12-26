@@ -1,5 +1,5 @@
 /**
- * The server's copy of the geocoder rule in `src/frontend/app/location-lib.jsx` (QA 2026-11-25, CCQA-0009).
+ * The server's copy of the geocoder rule in `src/frontend/app/location-lib.tsx` (QA 2026-11-25, CCQA-0009).
  *
  * A first geocoder hit once put a Pretoria venue near Durban. A typed address is placed on its own only when a hit is
  * close to the city the text names (or, naming none, when the geocoder is sure of it); otherwise the caller gets no pin

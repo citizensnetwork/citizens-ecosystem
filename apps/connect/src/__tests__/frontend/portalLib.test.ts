@@ -1,5 +1,5 @@
 /**
- * The Contributor portal's rules (`src/frontend/app/portal-lib.jsx`): where each address leads, what a listing chose to show, how
+ * The Contributor portal's rules (`src/frontend/app/portal-lib.tsx`): where each address leads, what a listing chose to show, how
  * events split into coming, past and cancelled, the month, and the numbers. Pure functions, no React.
  */
 import { describe, it, expect } from "vitest";
@@ -28,7 +28,7 @@ type Api = {
   bars: (s: unknown, period: number, now: number, max: number) => { from: string; to: string; value: number }[];
 };
 const NOW = Date.parse("2026-12-23T18:00:00Z");
-const P = loadFrontend("portal-lib.jsx", {
+const P = loadFrontend("portal-lib.tsx", {
   DATA: { isPastEvent: (e: { startsAt: string }, now: number) => Date.parse(e.startsAt) < now },
 }).CCPortal as Api;
 
@@ -80,7 +80,7 @@ describe("what a listing shows", () => {
     expect(P.displayOf(after).event.section.show).toEqual([]);
   });
   it("names no option, limit or default in the app's code: they are rows of migration 225", () => {
-    const lib = readFileSync(join(process.cwd(), "src/frontend/app/portal-lib.jsx"), "utf8");
+    const lib = readFileSync(join(process.cwd(), "src/frontend/app/portal-lib.tsx"), "utf8");
     expect(lib).not.toMatch(/PULL_UP_MAX|const BUTTONS/);
     const sql = readFileSync(join(process.cwd(), "../../supabase/migrations/225_pop_ups_taps_display.sql"), "utf8");
     const rows = [...sql.matchAll(/\('(\w+)', '(\w+)', '(\w+)', \d+, (true|false)\)/g)].map((m) => ({ surface: m[1], part: m[2], key: m[3], on: m[4] === "true" }));
@@ -89,7 +89,7 @@ describe("what a listing shows", () => {
     expect(on("place")).toEqual(all("place"));          // founder, 2026-12-23: places show everything
     expect(on("event")).toEqual(["gallery"]);           // ...events only their gallery
     // every key the database offers has a word in the app
-    const S = (loadFrontend("map-v2-strings.jsx").MapV2Strings as { portal: { look: Record<string, Record<string, string>> } }).portal.look;
+    const S = (loadFrontend("map-v2-strings.tsx").MapV2Strings as { portal: { look: Record<string, Record<string, string>> } }).portal.look;
     for (const r of rows.filter((x) => x.part !== "social")) expect(S[r.part][r.key], `${r.part}.${r.key}`).toBeTruthy();
   });
 });

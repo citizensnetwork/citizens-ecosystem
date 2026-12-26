@@ -380,7 +380,7 @@ FKs or direct cross-app table reads that would weld the schemas together (Rules 
 > (both `boolean not null default false`) so a Contributor who operates online, mobile, or
 > without a permanent office can skip the address/pin requirement in the apply wizard —
 > `physical_address`/`physical_latitude`/`physical_longitude` stay null for them by design,
-> which already, correctly, excludes them from map markers (`home.jsx` filters on
+> which already, correctly, excludes them from map markers (`home.tsx` filters on
 > `lat/lng != null`) with no map-layer change needed. `directory_contributors` view and
 > `self_approve_contributor_application()` updated to carry the flag through (both re-specify
 > their existing hardening — `security_invoker=on` / `search_path=''` — since `CREATE OR

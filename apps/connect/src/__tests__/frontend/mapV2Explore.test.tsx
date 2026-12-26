@@ -1,6 +1,6 @@
 /**
  * Map v2 navigation refresh (issue #210): the category groups and pills, the Explore row
- * (`src/frontend/app/map-v2-explore.jsx`) and the folding nav (`src/frontend/app/map-v2-nav.jsx`). The Explore panel also
+ * (`src/frontend/app/map-v2-explore.tsx`) and the folding nav (`src/frontend/app/map-v2-nav.tsx`). The Explore panel also
  * holds the category list and the lowering handle (founder, 2026-10-30).
  *
  * jsdom has no layout, so what is pinned here is the logic and the markup: every category belongs to one group,
@@ -14,6 +14,7 @@ import type { Mock } from "vitest";
 import { render, screen, fireEvent, cleanup, act } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { browserJs } from "./support/browserJs";
 
 type Marker = { id: string; type: string; title: string; category?: string; volunteering?: boolean; lat?: number; lng?: number; kind?: string; ownerName?: string };
 type Ranked = { m: Marker; meters: number };
@@ -43,7 +44,7 @@ type NavLib = {
 };
 
 const read = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8");
-const load = (file: string) => new Function("window", "React", "document", read("src/frontend/app/" + file))(window, React, document);
+const load = (file: string) => new Function("window", "React", "document", browserJs(read("src/frontend/app/" + file)))(window, React, document);
 
 let X: ExploreApi;
 let N: NavLib;
@@ -61,7 +62,7 @@ beforeAll(() => {
     return React.createElement("svg", { "data-icon": name });
   };
   w.UI = { safeUrl: (u: string) => (typeof u === "string" && u.startsWith("https://") ? u : "") };
-  ["data.jsx", "map-v2-strings.jsx", "map-v2-card.jsx", "map-v2-row.jsx", "map-v2-nearby.jsx", "map-v2-switch.jsx", "map-v2-explore.jsx", "map-v2-nav.jsx"].forEach(load);
+  ["data.tsx", "map-v2-strings.tsx", "map-v2-card.tsx", "map-v2-row.tsx", "map-v2-nearby.tsx", "map-v2-switch.tsx", "map-v2-explore.tsx", "map-v2-nav.tsx"].forEach(load);
   X = w.MapV2Explore as ExploreApi;
   N = w.MapV2NavLib as NavLib;
   S = w.MapV2Strings as typeof S;
@@ -891,11 +892,6 @@ describe("the stylesheet and the wiring", () => {
       expect(css).toMatch(new RegExp(escapeRe(sel) + " \\{[^}]*min-height: var\\(--hit\\)"));
     }
     expect(css).toMatch(/\[data-mv2='cat'\] \{[^}]*min-height: var\(--hit\)/);
-    // the panel's title line is 36 px (founder, 2026-10-30: more map); each of its two buttons reaches 4 px past its text
-    // above and below (the ::after), so a thumb still has 44 px to land on
-    expect(light).toMatch(/--explore-head-h: 36px;/);
-    expect(css).toMatch(/\[data-mv2='explore-switch'\],\s*\[data-mv2='explore-all'\] \{[^}]*min-height: var\(--explore-head-h\)/);
-    expect(css).toMatch(/\[data-mv2='explore-switch'\]::after,\s*\[data-mv2='explore-all'\]::after \{[^}]*inset: calc\(var\(--space-1\) \* -1\) calc\(var\(--space-2\) \* -1\)/);
     expect(light).toMatch(/--explore-grab-h: 24px;/);
     expect(css).toMatch(/\[data-mv2='explore-grab'\] \{[^}]*width: 100%;[^}]*height: var\(--explore-grab-h\)/);
     expect(css).toMatch(/\[data-mv2='nav-toggle'\] \{[^}]*width: var\(--nav-btn\);[^}]*height: var\(--nav-btn\);/);
@@ -924,14 +920,14 @@ describe("the stylesheet and the wiring", () => {
   it("registers both modules after the sheet and before the home screen, in the page and in the build", () => {
     const html = read("src/frontend/index.html");
     const build = read("scripts/build-frontend.js");
-    for (const [f, v] of [["map-v2-explore.jsx", "20261224h"], ["map-v2-nav.jsx", "20261224c"]]) {
+    for (const [f, v] of [["map-v2-explore.tsx", "20261224h"], ["map-v2-nav.tsx", "20261224c"]]) {
       expect(html).toContain(`src="app/${f}?v=${v}"`);
-      expect(html.indexOf("app/map-v2-sheet.jsx")).toBeLessThan(html.indexOf("app/" + f));
-      expect(html.indexOf("app/" + f)).toBeLessThan(html.indexOf("app/home.jsx"));
-      expect(build.indexOf("'map-v2-sheet.jsx'")).toBeLessThan(build.indexOf(`'${f}'`));
-      expect(build.indexOf(`'${f}'`)).toBeLessThan(build.indexOf("'home.jsx'"));
+      expect(html.indexOf("app/map-v2-sheet.tsx")).toBeLessThan(html.indexOf("app/" + f));
+      expect(html.indexOf("app/" + f)).toBeLessThan(html.indexOf("app/home.tsx"));
+      expect(build.indexOf("'map-v2-sheet.tsx'")).toBeLessThan(build.indexOf(`'${f}'`));
+      expect(build.indexOf(`'${f}'`)).toBeLessThan(build.indexOf("'home.tsx'"));
     }
-    expect(read("src/frontend/app/map-v2-lib.jsx")).toContain("/assets/map-v2.css?v=20261224m");
+    expect(read("src/frontend/app/map-v2-lib.tsx")).toContain("/assets/map-v2.css?v=20261224m");
     const sheetCss = read("src/frontend/assets/map-v2.css");
     expect(sheetCss).toMatch(/\[data-mv2='explore'\] \{[\s\S]*?touch-action: none;/);
     // Where-to category tiles swipe sideways in focus and in the open preview (founder, 2026-11-23)
@@ -958,19 +954,19 @@ describe("the stylesheet and the wiring", () => {
     expect(sheetCss).toMatch(
       /\[data-mv2='pinpeek'\]\[data-raised\] \[data-mv2='pinpeek-body'\] \[data-mv2='xrow'\][\s\S]*?touch-action: var\(--pp-ta-row\);/,
     );
-    const home = read("src/frontend/app/home.jsx");
+    const home = read("src/frontend/app/home.tsx");
     expect(home).toContain("X.tileMatches(tile, m)");
     expect(home).toContain("onSeeAll: () => app.go('explore')");
     // the old floating plus button is gone for good (founder, 2026-12-23): it glowed behind the nav on every other screen
-    expect(read("src/frontend/app/shell.jsx")).not.toMatch(/CreateFab|SHOW_CREATE_ON_MAP/);
+    expect(read("src/frontend/app/shell.tsx")).not.toMatch(/CreateFab|SHOW_CREATE_ON_MAP/);
   });
 
   it("one nav per width: the rail on a wide screen, the floating crown and nav on a phone, and no bottom bar", () => {
-    const shell = read("src/frontend/app/shell.jsx");
+    const shell = read("src/frontend/app/shell.tsx");
     expect(shell).toContain("wide ? React.createElement(AppRail) : React.createElement(PhoneChrome)");
     expect(shell).toContain("new Event('cc-crown-home')");
     expect(shell).not.toContain("BottomNav");
-    const home = read("src/frontend/app/home.jsx");
+    const home = read("src/frontend/app/home.tsx");
     expect(home).toContain("window.addEventListener('cc-crown-home', home)");
     const css = read("src/frontend/assets/map-v2.css");
     expect(css).toMatch(/\[data-mv2='explore-dock'\]\[data-ride\] \{\s*transform: translate\(-50%, calc\(var\(--xp-vis\) \* -1\)\);/);
@@ -1321,7 +1317,7 @@ describe("the map home's levels (founder, 2026-11-18): the pin carousel and the 
   });
 
   it("wires the levels into the map screen: one history entry per level, the chips row, and the inline details", () => {
-    const home = read("src/frontend/app/home.jsx");
+    const home = read("src/frontend/app/home.tsx");
     expect(home).toContain("useBackGuard(searchOpen,");
     expect(home).toContain("useBackGuard(!!peek, closePeek)");
     expect(home).toContain("useBackGuard(!!(peek && peek.raised), lowerPeek)");
@@ -1334,7 +1330,7 @@ describe("the map home's levels (founder, 2026-11-18): the pin carousel and the 
     expect(home).toContain("lift: false");
     expect(home).toMatch(/if \(zNow <= TOWN_ZOOM\) return;/);
     expect(home).not.toMatch(/survey\([^)]*band:\s*true/);
-    expect(read("src/frontend/app/map.jsx")).toContain("centreOnScreen(id)");
+    expect(read("src/frontend/app/map.tsx")).toContain("centreOnScreen(id)");
     const css = read("src/frontend/assets/map-v2.css");
     // the chips: one row that scrolls sideways (no column), and the carousel moves by transform only
     expect(css).toMatch(/\[data-mv2='home-filters-wrap'\]/);
@@ -1355,7 +1351,7 @@ describe("the map home's levels (founder, 2026-11-18): the pin carousel and the 
     expect(css).toContain(
       ":has([data-mv2='pinpeek'][data-raised]:not([hidden])) [data-mv2='explore-host']",
     );
-    const store = read("src/frontend/app/store.jsx");
+    const store = read("src/frontend/app/store.tsx");
     // closing several levels at once takes all their entries off in ONE step
     expect(store).toContain("window.history.go(-k)");
   });

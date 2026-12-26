@@ -1,5 +1,5 @@
 /**
- * The Contributor profile page (`src/frontend/app/contributor-profile.jsx`): the one layout behind every "View full profile".
+ * The Contributor profile page (`src/frontend/app/contributor-profile.tsx`): the one layout behind every "View full profile".
  *
  * Pinned here: the pure helpers (https-only links, the social logos, the gallery of connected accounts, services, area, the
  * contributions list, the tabs that have something), the rendered page (verified tick in a circle, logos first in About, no pill
@@ -10,6 +10,7 @@ import { describe, it, expect, beforeAll, afterEach, vi } from "vitest";
 import { render, cleanup, within, act } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { browserJs } from "./support/browserJs";
 
 type Link = { key: string; label: string; icon: string; href: string; text: string };
 type Api = {
@@ -25,7 +26,7 @@ type Api = {
 };
 
 const read = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8");
-const load = (file: string) => new Function("window", "React", "document", read("src/frontend/app/" + file))(window, React, document);
+const load = (file: string) => new Function("window", "React", "document", browserJs(read("src/frontend/app/" + file)))(window, React, document);
 const w = window as unknown as Record<string, unknown>;
 let P: Api;
 
@@ -40,19 +41,19 @@ beforeAll(() => {
     SmartImage: ({ alt }: { alt: string }) => React.createElement("img", { alt, src: "" }),
     Empty: ({ title }: { title: string }) => React.createElement("p", null, title),
   };
-  load("data.jsx");
-  load("map-v2-strings.jsx");
-  load("map-v2-time.jsx");
-  load("map-v2-card.jsx");
-  load("map-v2-sheet.jsx");
-  load("map-v2-lib.jsx");
-  load("moments-lib.jsx");
-  load("map-v2-switch.jsx");
-  load("portal-lib.jsx");
-  load("pop-ups-lib.jsx");
-  load("page-hero.jsx");
-  load("pop-ups.jsx");
-  load("contributor-profile.jsx");
+  load("data.tsx");
+  load("map-v2-strings.tsx");
+  load("map-v2-time.tsx");
+  load("map-v2-card.tsx");
+  load("map-v2-sheet.tsx");
+  load("map-v2-lib.tsx");
+  load("moments-lib.tsx");
+  load("map-v2-switch.tsx");
+  load("portal-lib.tsx");
+  load("pop-ups-lib.tsx");
+  load("page-hero.tsx");
+  load("pop-ups.tsx");
+  load("contributor-profile.tsx");
   P = w.ContributorProfile as Api;
 });
 afterEach(() => cleanup());
@@ -251,17 +252,17 @@ describe("the page", () => {
 
 describe("wiring", () => {
   it("every Contributor profile entry point renders this page", () => {
-    expect(read("src/frontend/app/profiles.jsx")).toContain("window.ContributorProfile.Page");
+    expect(read("src/frontend/app/profiles.tsx")).toContain("window.ContributorProfile.Page");
     const html = read("src/frontend/index.html");
     const build = read("scripts/build-frontend.js");
-    expect(html.indexOf("app/map-v2-switch.jsx")).toBeLessThan(html.indexOf("app/map-v2-explore.jsx"));
-    expect(html.indexOf("app/contributor-profile.jsx")).toBeLessThan(html.indexOf("app/profiles.jsx"));
-    expect(build.indexOf("'map-v2-switch.jsx'")).toBeLessThan(build.indexOf("'map-v2-explore.jsx'"));
-    expect(build.indexOf("'contributor-profile.jsx'")).toBeLessThan(build.indexOf("'profiles.jsx'"));
+    expect(html.indexOf("app/map-v2-switch.tsx")).toBeLessThan(html.indexOf("app/map-v2-explore.tsx"));
+    expect(html.indexOf("app/contributor-profile.tsx")).toBeLessThan(html.indexOf("app/profiles.tsx"));
+    expect(build.indexOf("'map-v2-switch.tsx'")).toBeLessThan(build.indexOf("'map-v2-explore.tsx'"));
+    expect(build.indexOf("'contributor-profile.tsx'")).toBeLessThan(build.indexOf("'profiles.tsx'"));
   });
 
   it("reports the person, and a Moment, through the shared report action", () => {
-    const src = read("src/frontend/app/contributor-profile.jsx");
+    const src = read("src/frontend/app/contributor-profile.tsx");
     expect(src).toContain("targetType: 'user'");
     expect(src).toContain("targetType: 'moment'");
   });

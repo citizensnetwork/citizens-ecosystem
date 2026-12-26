@@ -4,7 +4,7 @@ import { openListing, openMe } from "./support/map-v2";
 declare global {
   interface Window {
     __cc: { go: (page: string, params?: Record<string, unknown>) => void };
-    // The map's inspection hook (map.jsx) — lets a spec jump to an exact zoom.
+    // The map's inspection hook (map.tsx) — lets a spec jump to an exact zoom.
     __ccMap: {
       jumpTo: (o: { center: [number, number]; zoom: number }, eventData?: Record<string, unknown>) => void;
     };

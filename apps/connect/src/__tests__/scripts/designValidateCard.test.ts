@@ -48,7 +48,7 @@ const MOCKUP =
   '<button style="background: var(--accent); color: var(--accent-contrast); min-height: var(--hit)">Connect</button></div>';
 
 const BRIEF = [
-  'Surface and files: discovery; app/discover.jsx',
+  'Surface and files: discovery; app/discover.tsx',
   'Problem (measured): 100 of 123 tap targets are under 44 px at 375 px (capture manifest, 2026-10-17)',
   'Target: --accent fill with --accent-contrast label, --radius-md',
   'Do not: no new colour, font or dependency',

@@ -5,7 +5,7 @@
 
    The dialog defines no tokens of its own: it reads the Map v2 tokens (--surface-1,
    --sheet-radius, --elev-2, --z-viewer, --scrim, and the type, space and radius scales),
-   which assets/map-v2.css owns, light and dark (app/map-v2-lib.jsx sets data-theme from
+   which assets/map-v2.css owns, light and dark (app/map-v2-lib.tsx sets data-theme from
    the phone's own setting and loads that stylesheet on every page).
 
    Bump the ?v= on the index.html <link> when this file changes.

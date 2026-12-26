@@ -2,7 +2,7 @@ import { test, expect, type Page, type Route } from "@playwright/test";
 import { mockMapNetwork, openMap, openPinSheet, smallSeed, FIXED_NOW, type MapSeed } from "./support/map-v2";
 
 // ════════════════════════════════════════════════════════════════════
-//  Event location truth (QA 2026-11-25, CCQA-0009; src/frontend/app/location-lib.jsx).
+//  Event location truth (QA 2026-11-25, CCQA-0009; src/frontend/app/location-lib.tsx).
 //  A published event named a Pretoria venue but its pin was the geocoder's first hit near Durban, and its Directions
 //  sent people 522 km away. Two promises are checked in the running app:
 //    1. Directions never send anyone to a pin that is far from the city the listing's own address names.

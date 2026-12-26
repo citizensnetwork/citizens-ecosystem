@@ -1,5 +1,5 @@
 /**
- * People attending data helper (people-attending.jsx).
+ * People attending data helper (people-attending.tsx).
  */
 import { describe, it, expect, beforeAll } from "vitest";
 import { loadFrontend } from "./support/loadFrontend";
@@ -25,7 +25,7 @@ beforeAll(() => {
     CC_ROUTES: { isHandle: (v: string) => /^[a-z0-9_]{3,30}$/.test(v) },
     UI: { Avatar: () => null },
   };
-  A = loadFrontend("people-attending.jsx", win).CCPeopleAttending as Api;
+  A = loadFrontend("people-attending.tsx", win).CCPeopleAttending as Api;
 });
 
 describe("CCPeopleAttending.loadPeople", () => {

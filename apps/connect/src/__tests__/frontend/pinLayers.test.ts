@@ -1,6 +1,6 @@
 /**
  * Pins that matter sit on top where pins overlap (founder, 2026-12-22): a Where to… card's lit pin was drawn under
- * faded neighbours. map-v2-pins.jsx layerOf / applyLayer put one attribute on the marker; map-v2.css orders the layers.
+ * faded neighbours. map-v2-pins.tsx layerOf / applyLayer put one attribute on the marker; map-v2.css orders the layers.
  */
 import { describe, it, expect, beforeAll } from "vitest";
 import { readFileSync } from "node:fs";
@@ -13,7 +13,7 @@ type Pins = {
 };
 let P: Pins;
 beforeAll(() => {
-  P = loadFrontend("map-v2-pins.jsx").MapV2Pins as Pins;
+  P = loadFrontend("map-v2-pins.tsx").MapV2Pins as Pins;
 });
 
 describe("the pin layers", () => {

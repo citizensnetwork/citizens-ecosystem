@@ -6,7 +6,7 @@ import type { createClient } from "@/lib/supabase/server";
  *
  * An organisation is a `contributors` row with an id of its own (migrations 228 and 229). It is never the signed-in person's id: a
  * person owns it through `team_memberships`, and may own several. The app names the one on screen in the `x-contributor-id` header
- * (store.jsx, authedFetch). Without it, or when only one is owned, that one is meant.
+ * (store.tsx, authedFetch). Without it, or when only one is owned, that one is meant.
  *
  * Writes to `contributors` go through the service-role client, because the table has no write grant for anyone else. This helper is
  * the authorisation: call it first, and write only to the id it returns.

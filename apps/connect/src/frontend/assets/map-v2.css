@@ -1,13 +1,13 @@
 /* ════════════════════════════════════════════════════════════════════
    Citizens Connect — Map v2 design tokens and styles
    ------------------------------------------------------------------
-   Loaded by app/map-v2-lib.jsx on every page. Bump the ?v= (CSS_HREF) in
-   map-v2-lib.jsx when this file changes.
+   Loaded by app/map-v2-lib.tsx on every page. Bump the ?v= (CSS_HREF) in
+   map-v2-lib.tsx when this file changes.
 
    RULE (tracker P1-02): every raw colour and every px value lives in the
    token blocks below. The component rules further down read var(--…) only
    (0 and 1px borders excepted). Light is the base look; dark is
-   [data-theme="dark"], set by map-v2-lib.jsx from the phone's own
+   [data-theme="dark"], set by map-v2-lib.tsx from the phone's own
    light/dark setting. docs/audit/contrast.md lists the computed ratios, and
    src/__tests__/frontend/mapV2Tokens.test.ts fails if a pair drops under its
    threshold (text 4.5:1; icons, rings, pin borders 3:1).
@@ -80,6 +80,54 @@
   --radius-md: 12px;
   --radius-lg: 20px;
   --radius-full: 999px;
+
+  /* The shell's palette (connect-shell.css): each colour once. The same in both looks; a rule picks the one its look needs.
+     A see-through colour is color-mix(in srgb, var(--cn-…) N%, transparent). frontendTokens.test.ts refuses a colour written anywhere else. */
+  --cn-cream: #f7f6f1;   /* paper: the light ground, and the words on dark */
+  --cn-ink: #272a25;   /* words on light */
+  --cn-ink-deep: #242624;   /* dark glass */
+  --cn-gold: #f2bd22;   /* the crown's gold */
+  --cn-gold-ink: #836100;   /* gold as words on light */
+  --cn-card: #fffdf8;   /* a card on light */
+  --cn-night: #1b1c18;   /* the dark ground */
+  --cn-night-card: #23251f;   /* a card on dark */
+  --cn-night-raised: #2a2c26;   /* raised on dark */
+  --cn-night-deep: #16170f;
+  --cn-night-glass: #2c2e2c;
+  --cn-night-line: #2f312b;
+  --cn-night-edge: #343634;
+  --cn-night-green: #1c241c;   /* the photo veil */
+  --cn-night-gold: #363019;   /* a gold tint on dark */
+  --cn-white: #ffffff;
+  --cn-black: #000000;
+  --cn-ground: #eaeae3;   /* behind the frame */
+  --cn-sand: #efece3;
+  --cn-sand-line: #d9d6cc;
+  --cn-sand-warm: #d9d4c4;
+  --cn-sand-deep: #c8c6bc;
+  --cn-serve: #087d69;   /* the Serve colour */
+  --cn-serve-soft: #8bc0b4;
+  --cn-business: #687d20;   /* the Business colour */
+  --cn-audiences: #b33272;   /* the Audiences colour */
+  --cn-alert: #9b3d3d;   /* something wrong */
+  --cn-alert-soft: #cea3a0;
+  --cn-amber: #b7791f;   /* waiting */
+  --cn-amber-ink: #8a5a12;
+  --cn-tan: #c6b08d;
+
+  /* The shell's text sizes and corners between the shared steps above. */
+  --cn-fs-10: 10px;
+  --cn-fs-11: 11px;
+  --cn-fs-13: 13px;
+  --cn-fs-16: 16px;
+  --cn-fs-20: 20px;
+  --cn-fs-24: 24px;
+  --cn-fs-28: 28px;
+  --cn-fs-36: 36px;
+  --radius-card: 16px;
+  --radius-xl: 24px;
+  --radius-2xl: 28px;
+
   /* type: three sizes, two weights */
   --fs-1: 12px;
   --lh-1: 16px;
@@ -172,7 +220,7 @@
   --disabled-opacity: 0.4;          /* a control that cannot act right now (it stays focusable) */
 
   /* ── #210: category groups, glass chrome, the folding nav and the Explore row ── */
-  /* one muted colour per category GROUP (map-v2-explore.jsx). Gold stays the brand and the selection colour.
+  /* one muted colour per category GROUP (map-v2-explore.tsx). Gold stays the brand and the selection colour.
      Each is at least 3:1 on the card, the raised surface and the app background in both looks (contrast.mjs). */
   --cat-worship: #6e5a8f;
   --cat-serve: #3f7a6a;
@@ -312,9 +360,9 @@
   --xs-row-img: 56px;                       /* a row's picture */
   --xs-feature-img: 180px;                  /* the week's feature picture */
   --xs-feature-img-wide: 240px;
-  --oh-ring: 92px;                          /* One-hand mode: the pad's ring (map-one-hand.jsx) */
+  --oh-ring: 92px;                          /* One-hand mode: the pad's ring (map-one-hand.tsx) */
   --oh-zknob: 36px;                         /* One-hand mode: the zoom pill's circle */
-  --qc-w: 260px;                            /* the quiet card on the map (connect-quiet.jsx): under 8 % of a phone */
+  --qc-w: 260px;                            /* the quiet card on the map (connect-quiet.tsx): under 8 % of a phone */
   --qc-bg: 85%;                             /* how much of the card is card: soft, not a solid block (founder) */
   --xs-edge-w: 44px;                        /* hit target (keeps 44px tap) */
   --xs-edge-fade-w: 28px;                   /* half-size half-circle fade (was 56) */
@@ -466,7 +514,7 @@
   outline-offset: var(--focus-offset);
 }
 
-/* ── 4a. Pins (app/map-v2-pins.jsx) ─────────────────────────────────
+/* ── 4a. Pins (app/map-v2-pins.tsx) ─────────────────────────────────
    Only transform and opacity animate. The hit area is padded to --hit with
    a transparent ::before, so the drawn pin can stay small. */
 /* The marker's OUTER element gets its style rewritten on every frame of a pan, so it carries no
@@ -701,7 +749,7 @@
   opacity: 1;
 }
 
-/* An event's category icon (app/map-v2-pins.jsx, eventIcon; founder, 2026-12-23): EmojiTwo's drawing standing on a soft
+/* An event's category icon (app/map-v2-pins.tsx, eventIcon; founder, 2026-12-23): EmojiTwo's drawing standing on a soft
    shadow, with no disc, tail or colour behind it. Always in full colour, so an event is
    seen among the neutral places. The disc is only hidden: it carries the photo a chosen icon turns over to, and it comes back
    whole if the icon fails to load (is-noicon). */
@@ -977,9 +1025,9 @@
   transform: translate(-50%, -50%);
 }
 
-/* Motion waits for the stylesheet. This file arrives after the screen has mounted (map-v2-lib.jsx adds it), so the
+/* Motion waits for the stylesheet. This file arrives after the screen has mounted (map-v2-lib.tsx adds it), so the
    first styled frame would otherwise ANIMATE every panel from its unstyled place: the Explore panel slid down over the
-   map on a slow load. map-v2-lib.jsx sets data-mv2-motion two frames after this file has loaded; until then nothing
+   map on a slow load. map-v2-lib.tsx sets data-mv2-motion two frames after this file has loaded; until then nothing
    here moves, and changing the transition itself starts none. */
 :root:not([data-mv2-motion]) [data-mv2],
 :root:not([data-mv2-motion]) [data-mv2]::before,
@@ -988,7 +1036,7 @@
   animation: none !important;
 }
 
-/* ── 4b. Sheet (app/map-v2-sheet.jsx) ───────────────────────────────
+/* ── 4b. Sheet (app/map-v2-sheet.tsx) ───────────────────────────────
    One box, always the full height; the three snap states are translateY
    values, so a drag and a snap animate nothing but transform. */
 [data-mv2='sheet'] {
@@ -1106,8 +1154,7 @@
 [data-mv2='lets-starter']:focus-visible,
 [data-mv2='lets-card']:focus-visible,
 [data-mv2='lets-projects']:focus-visible,
-[data-mv2='lets-retry']:focus-visible,
-[data-mv2^='viewer-']:focus-visible {
+[data-mv2='lets-retry']:focus-visible {
   outline: var(--focus-w) solid var(--focus-ring);
   outline-offset: var(--focus-offset);
 }
@@ -1205,7 +1252,7 @@
 /* The content's touch rule, one variable for the scroller and everything in it (an element that scrolls or
    hides overflow ends the touch-action chain, so each child needs the value itself). Peek and half: the sheet
    owns every swipe. Full: the content scrolls natively; at the top only an upward swipe (finger moving up = the viewport pans DOWN) is the browser's,
-   so a downward one reaches the sheet's drag (the scroll hand-off, see map-v2-sheet.jsx). */
+   so a downward one reaches the sheet's drag (the scroll hand-off, see map-v2-sheet.tsx). */
 [data-mv2='scroller'],
 [data-mv2='scroller'] * {
   touch-action: var(--mv2-ta, none);
@@ -1589,19 +1636,6 @@
   padding: var(--space-4) 0;
   text-align: center;
   color: var(--text-2);
-}
-[data-mv2='row-static'] {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-1);
-  box-sizing: border-box;
-  width: 100%;
-  padding: var(--space-3);
-  border: 1px solid var(--divider);
-  border-radius: var(--radius-md);
-  background: var(--surface-1);
-  color: var(--text-1);
 }
 [data-mv2='post-img'] {
   width: 100%;
@@ -2065,7 +2099,7 @@
   width: 100%;
 }
 
-/* ── 4h. Cards (app/map-v2-card.jsx, issue #222) ─────────────────────
+/* ── 4h. Cards (app/map-v2-card.tsx, issue #222) ─────────────────────
    One anatomy. 4g above is the Moment menu, so the card rules are 4h.
    The category dot's colour is set inline from the category hex (data, not a token). */
 [data-mv2='card2'] {
@@ -2339,7 +2373,7 @@ a[data-mv2='card2'],
   }
 }
 
-/* ── 4i. Sideways rows (app/map-v2-row.jsx): News and Nearby on the sheet ──────────────
+/* ── 4i. Sideways rows (app/map-v2-row.tsx): News and Nearby on the sheet ──────────────
    One card width for every card (--hrow-card-w, never wider than the row minus --hrow-peek, so the next card
    always shows at the edge) and one height: the row is as tall as its tallest card, whatever the mix of
    portrait (text, image, video) and landscape (listing, event, audio) cards. One card alone fills the width.
@@ -2521,7 +2555,7 @@ a[data-mv2='card2'],
   width: var(--ctrl-btn);
   height: var(--ctrl-btn);
 }
-/* ── 4h. Online in this area (app/map-v2-online.jsx, issue #259): the globe button and its list ──
+/* ── 4h. Online in this area (app/map-v2-online.tsx, issue #259): the globe button and its list ──
    The button lives in a MapLibre control group, so it sits with zoom and locate and shares their look and their --hit size. One
    200 ms fade on first appearance (the duration token is 0 under reduced motion); nothing loops. */
 /* MapLibre's own `.maplibregl-ctrl-group button { display: block }` outranks a bare attribute selector, which left the
@@ -2670,7 +2704,7 @@ a[data-mv2='card2'],
   }
 }
 
-/* ── 4j. The map home's top bar and category pills (app/home.jsx, app/map-v2-explore.jsx, issue #210) ──
+/* ── 4j. The map home's top bar and category pills (app/home.tsx, app/map-v2-explore.tsx, issue #210) ──
    Round, frosted controls with a gold ring for what is chosen. One sideways row of pills: the selected pill is a
    gold fill with its near-black label; the rest are the card surface with a thin line. Each group pill carries its
    colour as a dot; the word carries the meaning. Every control is at least --hit tall. */
@@ -2868,7 +2902,7 @@ a[data-mv2='card2'],
 [data-mv2='home-corner'] a {
   pointer-events: auto;
 }
-/* One-hand mode (INNOV-02, founder 2026-11-28; map-one-hand.jsx): a pad and a zoom pill on the thumb's side, above the
+/* One-hand mode (INNOV-02, founder 2026-11-28; map-one-hand.tsx): a pad and a zoom pill on the thumb's side, above the
    panel and the nav like the map's own buttons. The pad's zoom replaces the map's +/- group (the locate and the Online
    globe stay); the buttons on that side and the MapTiler credit move up by the pad's height, so nothing hides under it. */
 [data-mv2='home'] {
@@ -2984,7 +3018,7 @@ a[data-mv2='card2'],
     transition: none;
   }
 }
-/* Quiet discovery cards (INNOV-03/04, founder 2026-11-28; connect-quiet.jsx). Soft and see-through (about 85 %), no live
+/* Quiet discovery cards (INNOV-03/04, founder 2026-11-28; connect-quiet.tsx). Soft and see-through (about 85 %), no live
    blur (2026-11-26: no live backdrop blur on cards), the shared float shadow, gold only for the little label icon. */
 [data-mv2='quiet'] {
   display: flex;
@@ -3167,38 +3201,6 @@ button[data-mv2='quiet-main'] {
   flex: none;
   color: var(--accent-ink);
 }
-
-/* ── 4k. The Explore row (app/map-v2-explore.jsx, issue #210) ──────────────
-   A frosted panel at the foot of the map: "Explore" and "See all", then the shared sideways row (4i) of large
-   image cards (--explore-card-w). Each card names its category with the group's colour as a dot, a thin outline
-   on its chip and a top edge. A pin tap outlines its card in gold (--select-w) and says so in words
-   ("Selected on the map"). The home screen shows this row OR the listing sheet, never both. Outside the sheet the
-   row's touch rule falls back to plain pan-x (4i), so a sideways swipe scrolls the row and nothing else. */
-[data-mv2='explore-legacy'] {
-  --hrow-card-w: var(--explore-row-card-w);
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: var(--nav-clear);
-  z-index: var(--z-controls);
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-  padding: 0 var(--space-4) var(--space-3);
-  border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
-  /* no backdrop-filter here: a blur this large is redrawn on every frame the map pans under it (frame time) */
-  background: var(--explore-bg);
-  box-shadow: var(--elev-2);
-  color: var(--text-1);
-  font-family: var(--font-body);
-}
-[data-mv2='explore-legacy'][hidden] {
-  display: none;
-}
-[data-mv2='home'][data-narrow] [data-mv2='explore-legacy'] {
-  margin: 0 var(--space-2);
-  border-radius: var(--sheet-radius);
-}
 /* the handle: tap or swipe it to lower the panel to its title strip (the map's own buttons come back) and to raise it */
 [data-mv2='explore-grab'] {
   flex: none;
@@ -3213,130 +3215,11 @@ button[data-mv2='quiet-main'] {
   cursor: pointer;
   touch-action: none;
 }
-[data-mv2='explore-grab-bar'] {
-  width: var(--handle-w);
-  height: var(--handle-h);
-  border-radius: var(--radius-full);
-  background: var(--text-2);
-  opacity: 0.45;
-}
-[data-mv2='explore-head'] {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--explore-head-h);
-}
-[data-mv2='explore-title'] {
-  flex: none;
-  margin: 0;
-  font-family: var(--font-body);
-  font-size: var(--fs-3);
-  line-height: var(--lh-3);
-  font-weight: var(--fw-semibold);
-  color: var(--text-1);
-}
-/* "Explore" is the switch between the cards and the category list: it looks like the title it always was, with a chevron
-   that turns over. Its tap area reaches past its text (the ::after), so the line stays --explore-head-h tall. */
-[data-mv2='explore-switch'],
-[data-mv2='explore-all'] {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-height: var(--explore-head-h);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  cursor: pointer;
-}
-[data-mv2='explore-switch']::after,
-[data-mv2='explore-all']::after {
-  content: '';
-  position: absolute;
-  inset: calc(var(--space-1) * -1) calc(var(--space-2) * -1);
-}
-[data-mv2='explore-switch'] svg {
-  flex: none;
-  color: var(--accent-ink);
-  transition: transform var(--dur-base) var(--ease-enter);
-}
-[data-mv2='explore-switch'][aria-expanded='true'] svg {
-  transform: rotate(180deg);
-}
 /* what the panel is filtered to, beside the title, while it is anything but All */
-[data-mv2='explore-filter'] {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  padding: 0 var(--space-2);
-  border: 1px solid var(--accent-ink);
-  border-radius: var(--radius-full);
-  color: var(--accent-ink);
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  font-weight: var(--fw-semibold);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-[data-mv2='explore-all'] {
-  flex: none;
-  margin-left: auto;
-  padding: 0 var(--space-1);
-  white-space: nowrap;
-  color: var(--accent-ink);
-  font-size: var(--fs-2);
-  line-height: var(--lh-2);
-  font-weight: var(--fw-semibold);
-}
 [data-mv2='explore-grab']:focus-visible,
-[data-mv2='explore-switch']:focus-visible,
-[data-mv2='explore-all']:focus-visible,
 [data-mv2='cat']:focus-visible {
   outline: var(--focus-w) solid var(--focus-ring);
   outline-offset: var(--focus-offset);
-}
-/* Lowered: the title strip only. The body keeps its box (and so the cards keep their scroll place); it is just not seen. */
-[data-mv2='explore-legacy'][data-min] {
-  padding-bottom: var(--space-1);
-}
-[data-mv2='explore-legacy'][data-min] [data-mv2='explore-body'] {
-  height: 0;
-  min-height: 0;
-  overflow: hidden;
-  visibility: hidden;
-}
-/* The cards and the category list share ONE box (the grid's only cell), so the panel is as tall for the list as for the
-   cards and nothing above the map moves. The view that is not shown is inert and slides out sideways; the list never
-   makes the box taller (contain: size), it scrolls inside it. */
-[data-mv2='explore-body'] {
-  display: grid;
-  min-height: var(--explore-body-min);
-}
-[data-mv2='explore-view'] {
-  grid-area: 1 / 1;
-  min-width: 0;
-  min-height: 0;
-  background: var(--explore-bg);
-  transition: transform var(--dur-base) var(--ease-enter), opacity var(--dur-base) var(--ease-enter);
-}
-[data-mv2='explore-view'][inert] {
-  opacity: 0;
-  visibility: hidden;
-  transition: transform var(--dur-base) var(--ease-enter), opacity var(--dur-base) var(--ease-enter), visibility 0s linear var(--dur-base);
-}
-[data-mv2='explore-view'][data-view='cards'][inert] {
-  transform: translateX(calc(var(--space-6) * -1));
-}
-[data-mv2='explore-view'][data-view='cats'][inert] {
-  transform: translateX(var(--space-6));
-}
-[data-mv2='explore-view'][data-view='cats'] {
-  contain: size;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  touch-action: pan-y;
 }
 /* the category list: compact rows, two across, scrolled vertically; each row about half an Explore card (founder, 2026-10-30) */
 [data-mv2='cats'] {
@@ -3400,29 +3283,12 @@ button[data-mv2='quiet-main'] {
   line-height: var(--lh-2);
   color: var(--text-2);
 }
-[data-mv2='explore-legacy'] [data-mv2='hrow-item'] > [data-mv2='explore-card'] {
-  position: relative;
-  display: flex;
-  flex: 1 1 auto;
-  min-width: 0;
-}
 [data-mv2='explore-card'] > [data-mv2='card2'] {
   flex: 1 1 auto;
   min-width: 0;
   border-top: var(--select-w) solid var(--cat-c, var(--divider));
 }
 /* the home panel's cards (founder, 2026-10-30): narrower, a flatter picture and tighter padding, so more of the map shows */
-[data-mv2='explore-legacy'] [data-mv2='card2'] {
-  gap: var(--space-1);
-  padding: var(--space-2);
-}
-[data-mv2='explore-legacy'] [data-mv2='card-media'] {
-  aspect-ratio: var(--explore-cover-ratio);
-}
-[data-mv2='explore-legacy'] [data-mv2='explore-badge'] {
-  top: calc(var(--space-2) * 2);
-  left: calc(var(--space-2) * 2);
-}
 [data-mv2='explore-card'][data-selected] > [data-mv2='card2'] {
   border-color: var(--accent-ink);
   box-shadow: 0 0 0 var(--select-w) var(--accent-ink);
@@ -3458,14 +3324,6 @@ button[data-mv2='quiet-main'] {
   overflow: hidden;
   white-space: nowrap;
 }
-[data-mv2='explore-legacy'] [data-mv2='explore-view'] > [data-mv2='hrow'] > [data-mv2='hrow-head'] {
-  position: absolute;
-  top: calc(var(--explore-grab-h) - var(--space-1));
-  right: var(--space-4);
-}
-[data-mv2='explore-legacy']:has([data-mv2='hrow-nav']) [data-mv2='explore-all'] {
-  margin-right: calc(var(--hit) * 2 + var(--space-1) + var(--space-2));
-}
 /* What the next tap does ("Tap again to open"), in words, over the picture's corner: it takes no space, so choosing a
    pin or a card never resizes the panel */
 [data-mv2='explore-badge'] {
@@ -3483,7 +3341,7 @@ button[data-mv2='quiet-main'] {
   pointer-events: none;
 }
 
-/* ── 4l. The folding nav (app/map-v2-nav.jsx, issue #210) ──────────────
+/* ── 4l. The folding nav (app/map-v2-nav.tsx, issue #210) ──────────────
    Folded: one round frosted button with a gold ring, bottom centre, showing where you are. Open: a frosted bar of
    four items (Home, Explore, Map, Profile), each at least --hit, the current one on a soft rounded gold highlight,
    and a close button. The map behind fades back (--nav-dim). Only opacity and transform move, from the duration
@@ -3618,10 +3476,9 @@ button[data-mv2='quiet-main'] {
 }
 @media (hover: hover) {
   [data-mv2='pill']:not([aria-pressed='true']):hover,
-  [data-mv2='nav-item']:not([aria-current='page']):hover,
-  [data-mv2='nav-close']:hover,
-  [data-mv2='home-clear']:hover,
-  [data-mv2='explore-all']:hover {
+[data-mv2='nav-item']:not([aria-current='page']):hover,
+[data-mv2='nav-close']:hover,
+[data-mv2='home-clear']:hover {
     background: var(--surface-2);
   }
 }
@@ -3683,7 +3540,7 @@ button[data-mv2='quiet-main'] {
   }
 }
 
-/* ── 4o. Let's… (app/lets.jsx, app/create.jsx, issue 313) ─────────────
+/* ── 4o. Let's… (app/lets.tsx, app/create.tsx, issue 313) ─────────────
    A full screen: a sticky title on the solid app background, a grid of starters, then upcoming gatherings
    as event cards (date block, chip, title, place). Gold is --accent, and only on a pressed starter.
    The category dot is the group's own colour. Kingdom Projects is a text link in --accent-ink. */
@@ -3748,28 +3605,16 @@ button[data-mv2='quiet-main'] {
   font-size: var(--fs-2);
   line-height: var(--lh-2);
 }
-[data-mv2='lets-heading'],
-[data-mv2='lets-pick-label'],
-[data-mv2='lets-locked'] {
+[data-mv2='lets-heading'] {
   margin: 0;
   font-size: var(--fs-3);
   line-height: var(--lh-3);
   font-weight: var(--fw-semibold);
   color: var(--text-1);
 }
-[data-mv2='lets-pick-label'],
-[data-mv2='lets-locked'] {
-  font-size: var(--fs-2);
-  line-height: var(--lh-2);
-}
 [data-mv2='lets-starters'] {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-[data-mv2='lets-pick'] {
-  display: flex;
-  flex-direction: column;
   gap: var(--space-2);
 }
 [data-mv2='lets-starter'],
@@ -3951,7 +3796,7 @@ button[data-mv2='quiet-main'] {
   }
 }
 
-/* ── Pack 08. The home Explore panel, the crown, and the nav (app/map-v2-explore.jsx, app/home.jsx).
+/* ── Pack 08. The home Explore panel, the crown, and the nav (app/map-v2-explore.tsx, app/home.tsx).
    Founder, 2026-11-17: four looks of one panel (data-mode): rest (the crown alone, a phone's default), strip (the
    handle and the Where to… tiles), focus (one row's tabs and cards at ONE fixed height) and open (every row). The panel
    is always its full height and slides by transform (never by height), so moving it costs the phone no layout; the
@@ -4432,8 +4277,7 @@ button[data-mv2='app-end-go']:disabled {
 [data-mv2='explore'][data-open] [data-mv2='explore-tiles'] * {
   touch-action: pan-x pan-y;
 }
-[data-mv2='xsec-h'] small,
-[data-mv2='xfocus-bar'] small {
+[data-mv2='xsec-h'] small {
   font-family: var(--font-body);
   font-size: var(--fs-1);
   color: var(--xp-muted);
@@ -4443,25 +4287,6 @@ button[data-mv2='app-end-go']:disabled {
   text-align: right;
 }
 /* "All types" and "Close": plain words to tap (founder, 2026-11-17), with a full-size target around them */
-[data-mv2='explore-reset'] {
-  position: relative;
-  flex: none;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--text-1);
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  font-weight: var(--fw-semibold);
-  text-decoration: underline;
-  text-underline-offset: var(--space-1);
-  cursor: pointer;
-}
-[data-mv2='explore-reset']::before {
-  content: '';
-  position: absolute;
-  inset: calc((var(--hit) - var(--lh-1)) / -2) calc(var(--space-3) * -1);
-}
 [data-mv2='explore-tiles'] {
   display: flex;
   gap: var(--space-3);
@@ -4593,20 +4418,6 @@ button[data-mv2='app-end-go']:disabled {
   right: var(--space-1);
 }
 /* the focus: tabs and the cards. Its height is the panel's (--xp-focus). */
-[data-mv2='xfocus-bar'] {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  min-height: var(--space-5);
-  padding: 0 var(--space-5);
-}
-[data-mv2='xfocus-bar'] small {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
 [data-mv2='xsec-h'] {
   display: flex;
   align-items: baseline;
@@ -4866,53 +4677,6 @@ button[data-mv2='app-end-go']:disabled {
   line-height: var(--lh-2);
 }
 /* Where to…: the chosen card's quick details under the row (founder, 2026-11-25) */
-[data-mv2='xdetails'] {
-  display: grid;
-  gap: var(--space-1);
-  margin: var(--space-2) var(--space-5) var(--space-3);
-  padding: var(--space-3);
-  border: 1px solid var(--xp-tile-line);
-  border-radius: var(--radius-md);
-  background: var(--surface-2);
-  color: var(--text-1);
-}
-[data-mv2='xdetails-title'] {
-  font-size: var(--fs-2);
-  line-height: var(--lh-2);
-  font-weight: var(--fw-semibold);
-}
-[data-mv2='xdetails-line'] {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0;
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  color: var(--text-2);
-}
-[data-mv2='xdetails-line'] svg {
-  flex: 0 0 auto;
-}
-[data-mv2='xdetails-full'] {
-  justify-self: start;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-height: var(--hit);
-  margin-top: var(--space-1);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--focus-ring);
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--text-1);
-  font: inherit;
-  font-weight: var(--fw-semibold);
-  cursor: pointer;
-}
-[data-mv2='xdetails-full']:focus-visible {
-  outline: var(--focus-w) solid var(--focus-ring);
-  outline-offset: var(--focus-offset);
-}
 [data-mv2='xcard-by'] {
   display: block;
   padding-left: var(--space-3);
@@ -5310,7 +5074,6 @@ button[data-mv2='app-end-go']:disabled {
 }
 [data-mv2='explore-grab']:focus-visible,
 [data-mv2='explore-tile']:focus-visible,
-[data-mv2='explore-reset']:focus-visible,
 [data-mv2='xsec-go']:focus-visible,
 [data-mv2='xcard']:focus-visible,
 [data-mv2='explore-crown']:focus-visible,
@@ -5564,7 +5327,7 @@ button[data-mv2='app-end-go']:disabled {
   inset: calc((var(--hit) - var(--space-7)) / -2);
 }
 /* a pin inside a panel filter glows gold while it is still neutral, in its own colour once chosen (applyMatch,
-   app/map-v2-pins.jsx) */
+   app/map-v2-pins.tsx) */
 .mv2-pin[data-match] {
   filter: drop-shadow(0 0 var(--space-2) var(--accent));
 }
@@ -5691,7 +5454,7 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   box-shadow: 0 0 var(--space-2) var(--chip, var(--text-1));
 }
 
-/* ── Pack 09. The map home's levels (founder, 2026-11-18; app/home.jsx, app/map-v2-explore.jsx PinCarousel) ──────
+/* ── Pack 09. The map home's levels (founder, 2026-11-18; app/home.tsx, app/map-v2-explore.tsx PinCarousel) ──────
    Level 2, a pin tapped: the pin carousel rests at the foot (--pp-peek), its cards the Explore row's own, the chosen one
    in the middle; the crown rides on its top edge. Level 3, the chosen card tapped again: the same box rises (transform
    only, like the Explore panel) with a sticky bar (Back, Close) and the card's details below the cards. */
@@ -6333,7 +6096,7 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 }
 /* The same colour carries on above the cover, into the raised pin carousel's top bar, fading in from the bar's top
    (founder, 2026-12-23: "seep into the area above the cover photo and not stop dead on that top line"). The sheet hands
-   its photo and colour up as --peek-glow and --peek-glow-c (pull-up.jsx, Splash), because the scrolling body clips
+   its photo and colour up as --peek-glow and --peek-glow-c (pull-up.tsx, Splash), because the scrolling body clips
    the splash. This glow is the carousel's own layer, under the bar and the body (their --z-sticky), --pp-glow-h tall
    from the carousel's top: it fades in over the bar and out below it, where the splash, itself fading in at its top,
    takes over, so there is no line. Both start at the top of the photo. */
@@ -6449,8 +6212,8 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   }
 }
 
-/* ── 4p. Explore, pulled in over the map (app/connect-explore.jsx; founder's design, 2026-11-26) ──────────────
-   The live map stays mounted under Explore (shell.jsx MapStage): blurred a little, with a veil that tapers from almost
+/* ── 4p. Explore, pulled in over the map (app/connect-explore.tsx; founder's design, 2026-11-26) ──────────────
+   The live map stays mounted under Explore (shell.tsx MapStage): blurred a little, with a veil that tapers from almost
    nothing at the left edge to most of the way at the right, the side Explore is pulled in from. Cards and panels use the
    shared look: --radius-card outside, --radius-inner inside, a light wash of the category colour, gold only for the
    chosen thing and the main action. Words use the body face; the page title and a preview's listing name use the heading face. */
@@ -7066,7 +6829,7 @@ main[data-mv2='xs-wrap'] {
   padding: 0 var(--space-4);
   border: 1px solid var(--float-line);
   border-radius: var(--radius-full);
-  background: var(--bg-1);
+  background: var(--surface-1);
   color: var(--text-1);
   font-size: var(--fs-2);
   font-weight: var(--fw-semibold);
@@ -7399,20 +7162,6 @@ main[data-mv2='xs-wrap'] {
     linear-gradient(160deg, color-mix(in srgb, var(--card-pin, var(--accent)) 28%, transparent) 0%, transparent 60%),
     color-mix(in srgb, var(--card-pin, var(--accent)) 22%, var(--glass-card));
 }
-[data-mv2='xdetails'] {
-  border-color: var(--float-line);
-  border-radius: var(--radius-card);
-  background:
-    linear-gradient(105deg, color-mix(in srgb, var(--accent) var(--wash), transparent) 0%, transparent 45%),
-    var(--float-solid);
-  box-shadow: inset 0 1px var(--float-glint), var(--float-shadow);
-}
-[data-mv2='xdetails-full'] {
-  border-color: var(--accent);
-  border-radius: var(--radius-full);
-  background: var(--accent);
-  color: var(--accent-contrast);
-}
 
 [data-mv2='pinpeek'] [data-mv2='card-media'] {
   border-radius: var(--radius-card);
@@ -7492,7 +7241,7 @@ main[data-mv2='xs-wrap'] {
   }
 }
 
-/* ── 4n. Explore kind switch (app/map-v2-switch.jsx): All / Events / Places / Contributors, the round Filter button, vertical lists ── */
+/* ── 4n. Explore kind switch (app/map-v2-switch.tsx): All / Events / Places / Contributors, the round Filter button, vertical lists ── */
 [data-mv2='xsbar'] {
   position: sticky;
   top: 0;
@@ -7739,7 +7488,7 @@ main[data-mv2='xs-wrap'] {
   z-index: var(--z-sticky);
 }
 
-/* ── 4o. Contributor profile page (app/contributor-profile.jsx): the one page behind every "View full profile" ── */
+/* ── 4o. Contributor profile page (app/contributor-profile.tsx): the one page behind every "View full profile" ── */
 /* The page paints itself from the Map v2 tokens, so the dark look reaches the whole screen (the older pages keep their own cream). */
 [data-mv2='cp-screen'] > div {
   background: var(--surface-0);
@@ -8270,7 +8019,7 @@ main[data-mv2='xs-wrap'] {
 }
 /* ── 4p. The pull-up's owner links and Contact choices (the raised pin sheet) ── */
 
-/* ── 4q. The full Place page and Event page, and the Event pop-up (app/listing-pages.jsx): the parts under the shared top (4o, 4p) ── */
+/* ── 4q. The full Place page and Event page, and the Event pop-up (app/listing-pages.tsx): the parts under the shared top (4o, 4p) ── */
 [data-lp-screen] > div {
   background: var(--surface-0);
 }
@@ -8530,7 +8279,7 @@ main[data-mv2='xs-wrap'] {
   }
 }
 
-/* ── 4r. The Connect pop-up on an event (contact-connect.jsx; founder, 2026-12-17) ── */
+/* ── 4r. The Connect pop-up on an event (contact-connect.tsx; founder, 2026-12-17) ── */
 [data-cc='veil'] {
   position: fixed;
   inset: 0;
@@ -8646,7 +8395,7 @@ main[data-mv2='xs-wrap'] {
   outline: var(--focus-w) solid var(--focus-ring);
   outline-offset: var(--focus-offset);
 }
-/* ── 4s. Apply to join a team (apply-team.jsx; reuses the pop-up shell above) ── */
+/* ── 4s. Apply to join a team (apply-team.tsx; reuses the pop-up shell above) ── */
 [data-apply='field'] {
   display: flex;
   flex-direction: column;
@@ -8884,7 +8633,7 @@ main[data-mv2='xs-wrap'] {
   overflow-wrap: anywhere;
 }
 
-/* ── 4t. The shared top of a listing: who runs it, the four buttons (app/listing-actions.jsx) and the pull-up (app/pull-up.jsx).
+/* ── 4t. The shared top of a listing: who runs it, the four buttons (app/listing-actions.tsx) and the pull-up (app/pull-up.tsx).
       Founder, 2026-12-23: the portal's top across Connect, condensed for the map ── */
 
 /* a place's plate is its category, an event's is its day; a Contributor's stays the logo (4o) */
@@ -9255,8 +9004,8 @@ a[data-mv2='pull-fact'] {
   outline-offset: calc(var(--focus-w) * -1);
 }
 
-/* ── 4p. Contributor portal (app/portal.jsx), the shared hero's live and layered parts (app/page-hero.jsx) and "Catch us here"
-      (app/pop-ups.jsx): founder, 2026-12-23 ── */
+/* ── 4p. Contributor portal (app/portal.tsx), the shared hero's live and layered parts (app/page-hero.tsx) and "Catch us here"
+      (app/pop-ups.tsx): founder, 2026-12-23 ── */
 
 /* the hero: one picture for each section, cross-fading */
 [data-mv2='cp-bg-layer'] {
@@ -9468,7 +9217,7 @@ a[data-mv2='pull-fact'] {
   border-radius: var(--radius-inner);
   background: var(--surface-1);
 }
-/* the portal and the admin screens, while their script is on its way (later.jsx) */
+/* the portal and the admin screens, while their script is on its way (later.tsx) */
 [data-mv2='later'] {
   display: grid;
   place-content: center;
@@ -10198,7 +9947,7 @@ button[data-mv2='portal-row']:not(:disabled) {
   display: none;
 }
 
-/* ── 4q. Changing a listing on the page itself (app/studio.jsx), and making a new one (app/create.jsx): founder, 2026-12-24 ── */
+/* ── 4q. Changing a listing on the page itself (app/studio.tsx), and making a new one (app/create.tsx): founder, 2026-12-24 ── */
 [data-mv2='studio'] {
   position: fixed;
   inset: 0;
@@ -10550,7 +10299,7 @@ button[data-mv2='portal-row']:not(:disabled) {
   height: 65%;
 }
 
-/* ── 4v. An event's Updates (app/event-updates.jsx; founder, 2026-12-24) ─────────────────
+/* ── 4v. An event's Updates (app/event-updates.tsx; founder, 2026-12-24) ─────────────────
    The strip wears the pull-up's fact row (4t) and opens a frame of posts under it; the same posts stand in the page's Socials
    part and in the portal. A post is laid out as a conversation: who on the left, the words, then react, comment and share. ── */
 [data-updates='first'] {

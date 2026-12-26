@@ -1,5 +1,5 @@
 /**
- * Contact choices and the event Connect pop-up (`src/frontend/app/contact-connect.jsx`): which ways to reach a place are listed
+ * Contact choices and the event Connect pop-up (`src/frontend/app/contact-connect.tsx`): which ways to reach a place are listed
  * (and when one opens directly), the device default for Connect, the .ics file, and the pop-up's behaviour.
  */
 import React from 'react';
@@ -8,6 +8,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vite
 import { render, cleanup, fireEvent, screen } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { browserJs } from './support/browserJs';
 
 type Choice = {
   key: string;
@@ -53,13 +54,13 @@ const labels = {
 };
 
 beforeAll(() => {
-  new Function('window', read('src/frontend/app/map-v2-strings.jsx'))(window);
+  new Function('window', browserJs(read('src/frontend/app/map-v2-strings.tsx')))(window);
   new Function(
     'window',
     'React',
     'document',
     'ReactDOM',
-    read('src/frontend/app/contact-connect.jsx'),
+    browserJs(read('src/frontend/app/contact-connect.tsx')),
   )(window, React, document, ReactDOM);
   C = w.ContactConnect as Api;
 });

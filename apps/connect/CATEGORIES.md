@@ -53,7 +53,7 @@ working; three are new (★).
 
 Every **new** write of `profiles.contributor_category` must use one of these: the Apply wizard, Admin
 Create, and the Google Form intake. Older event/place slugs already stored on a row still render.
-Source of truth: `CONTRIBUTOR_TYPES` in `src/lib/categories.ts` (server) and in `src/frontend/app/data.jsx`
+Source of truth: `CONTRIBUTOR_TYPES` in `src/lib/categories.ts` (server) and in `src/frontend/app/data.tsx`
 (UI). A test pins the two together (`src/__tests__/lib/contributorTypes.test.ts`).
 
 | ID | Name (= Google Form label) | Short | Hex Color | Icon |
@@ -188,6 +188,6 @@ const category = window.DATA.getEventCategory('worship-prayer');
 
 ## Source
 
-Categories are defined in [`src/frontend/app/data.jsx`](src/frontend/app/data.jsx) and are available globally as `window.DATA`.
+Categories are defined in [`src/frontend/app/data.tsx`](src/frontend/app/data.tsx) and are available globally as `window.DATA`.
 
 Last updated: **2026-06-18**

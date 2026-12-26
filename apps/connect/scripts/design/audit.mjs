@@ -20,22 +20,22 @@ import { SURFACES, captureAll, parseArgs } from './capture.mjs';
 const FRONT = 'apps/connect/src/frontend/';
 /** Connect surface id -> the tracked files that draw it (paths under src/frontend). `map` is matched by prefix. */
 export const SURFACE_FILES = {
-  discovery: ['app/connect-explore.jsx', 'app/entity-card.jsx', 'app/pages.jsx'],
-  profile: ['app/profiles.jsx', 'app/entity-card.jsx'],
-  'landing-auth': ['app/auth.jsx'],
-  apply: ['app/apply.jsx', 'app/pending-application.jsx'],
-  dashboard: ['app/dashboard.jsx', 'app/automation.jsx', 'app/insights.jsx'],
-  admin: ['app/admin.jsx'],
-  'messages-notifications': ['app/messages.jsx', 'app/pages.jsx'],
+  discovery: ['app/connect-explore.tsx', 'app/entity-card.tsx', 'app/pages.tsx'],
+  profile: ['app/profiles.tsx', 'app/entity-card.tsx'],
+  'landing-auth': ['app/auth.tsx'],
+  apply: ['app/apply.tsx', 'app/pending-application.tsx'],
+  dashboard: ['app/dashboard.tsx', 'app/automation.tsx', 'app/insights.tsx'],
+  admin: ['app/admin.tsx'],
+  'messages-notifications': ['app/messages.tsx', 'app/pages.tsx'],
 };
-const MAP_FILES = (f) => f === 'app/home.jsx' || f === 'app/map.jsx' || f.startsWith('app/map-v2') || f === 'assets/map-v2.css';
+const MAP_FILES = (f) => f === 'app/home.tsx' || f === 'app/map.tsx' || f.startsWith('app/map-v2') || f === 'assets/map-v2.css';
 export const AUDIT_SURFACES = [...SURFACES, 'wear', 'vision'];
 
 /** The tracked files of a surface, as {path, text}. */
 export function surfaceFiles(surface, root = REPO_ROOT) {
   const read = (path) => ({ path, text: readFileSync(join(root, path), 'utf8') });
-  if (surface === 'wear' || surface === 'vision') return listTracked(root, SETS[surface], /\.(jsx?|css|html)$/).map(read);
-  const all = listTracked(root, [FRONT.slice(0, -1)], /\.(jsx?|css|html)$/);
+  if (surface === 'wear' || surface === 'vision') return listTracked(root, SETS[surface], /\.([jt]sx?|css|html)$/).map(read);
+  const all = listTracked(root, [FRONT.slice(0, -1)], /\.([jt]sx?|css|html)$/);
   const listed = surface === 'map' ? all.filter((p) => MAP_FILES(p.slice(FRONT.length))) : (SURFACE_FILES[surface] ?? []).map((f) => FRONT + f);
   const missing = listed.filter((p) => !all.includes(p));
   // a renamed file must not silently shrink a surface's numbers

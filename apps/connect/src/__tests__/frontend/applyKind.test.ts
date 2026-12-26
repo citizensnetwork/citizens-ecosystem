@@ -22,7 +22,7 @@ type Parts = {
 
 let parts: Parts;
 beforeAll(() => {
-  const win = loadFrontend("apply.jsx", {
+  const win = loadFrontend("apply.tsx", {
     UI: {
       cx: () => "",
       Field: () => null,
@@ -100,7 +100,7 @@ describe("the wizard sends the kind, and does not grow a step", () => {
   const read = (file: string) => readFileSync(join(app, file), "utf8");
 
   it("posts contributor_kind from submitApplication", () => {
-    const store = read("store.jsx");
+    const store = read("store.tsx");
     const start = store.indexOf("const submitApplication");
     const body = store.slice(start, store.indexOf("const reviewApplication", start));
     expect(body).toContain("contributor_kind: kind");
@@ -108,7 +108,7 @@ describe("the wizard sends the kind, and does not grow a step", () => {
   });
 
   it("the pending editor saves the same field the PATCH route already accepts", () => {
-    const pending = read("pending-application.jsx");
+    const pending = read("pending-application.tsx");
     expect(pending).toContain("contributor_kind: kind");
     expect(pending).toContain("ApplyParts.KindSelect");
     expect(pending).toContain("aboutCopy(f.kind).nameLabel");

@@ -60,12 +60,12 @@ describe("scan and analyseFiles", () => {
 
   it("finds three base golds when three are present (the case the first count missed)", () => {
     const jsx = "const s = { color: '#F2BA1B' };\nconst t = { color: '#C9A84C' };\nconst u = { color: '#D4AF37' };";
-    expect(analyseFiles([file(jsx, "x.jsx")]).golds).toEqual(["#c9a84c", "#d4af37", "#f2ba1b"]);
+    expect(analyseFiles([file(jsx, "x.tsx")]).golds).toEqual(["#c9a84c", "#d4af37", "#f2ba1b"]);
   });
 
   it("reads inline JSX styles: bare numbers are px", () => {
     const jsx = "h('div', { style: { fontSize: 13, borderRadius: '10px', boxShadow: '0 2px 4px rgba(0,0,0,.1)', zIndex: 30 } })";
-    const a = analyseFiles([file(jsx, "x.jsx")]);
+    const a = analyseFiles([file(jsx, "x.tsx")]);
     expect([...a.outside.fontSizes]).toEqual(["13px"]);
     expect([...a.outside.radii]).toEqual(["10px"]);
     expect([...a.outside.shadows]).toEqual(["02px4pxrgba(0,0,0,0.1)"]);
@@ -106,12 +106,12 @@ describe("scan and analyseFiles", () => {
 
   it("skips the Google sign-in mark, template-built values and none/0/inherit", () => {
     const jsx = "p({ fill: '#4285F4' }); q({ fill: '#FFC107' });\nr({ boxShadow: `0 3px 12px ${hex}55` });\n.a{ border-radius: 0; box-shadow: none; font-size: inherit; z-index: 0 }";
-    const a = analyseFiles([file(jsx, "x.jsx")]);
+    const a = analyseFiles([file(jsx, "x.tsx")]);
     expect(a.distinct).toBe(0);
   });
 
   it("frozen v1 quirk: a shadow built by concatenation is counted by its leading literal", () => {
-    const a = analyseFiles([file("box({ boxShadow: '0 0 2px '+fill+'73' });", "x.jsx")]);
+    const a = analyseFiles([file("box({ boxShadow: '0 0 2px '+fill+'73' });", "x.tsx")]);
     expect([...a.outside.shadows]).toEqual(["002px"]);
   });
 
@@ -140,7 +140,7 @@ describe("driftIndex", () => {
 describe("analyseRepo", () => {
   const sources: Record<string, string> = {
     "apps/connect/src/frontend/a.css": ".a { color: #C9A84C; border-radius: 8px; font-size: 13px; }",
-    "apps/vision/src/frontend/b.jsx": "x({ color: '#C9A84C', fontSize: 13, borderRadius: 10 }); y({ color: '#F0C024' });",
+    "apps/vision/src/frontend/b.tsx": "x({ color: '#C9A84C', fontSize: 13, borderRadius: 10 }); y({ color: '#F0C024' });",
     "apps/vision/src/frontend/vendor/ignored.css": ".z { color: #123456 }",
     "apps/wear/src/frontend/c.html": "<style>.w { color: #F2BA1B; z-index: 30 }</style>",
     "packages/ui/src/tokens.ts": "export const gold = '#C9A24A';",

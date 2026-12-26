@@ -1,5 +1,5 @@
 /**
- * Convince, the screen (`src/frontend/app/convince.jsx`, FEAT-04): the "Friends considering" row and the note under Consider.
+ * Convince, the screen (`src/frontend/app/convince.tsx`, FEAT-04): the "Friends considering" row and the note under Consider.
  *
  * The real component, mounted with the real React in jsdom, against stand-ins for the signed-in Supabase client, `authedFetch`
  * and the toast (the frontend has no import graph, so the two files are evaluated the same way the browser loads them).
@@ -12,6 +12,7 @@ import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
 import { render, screen, fireEvent, waitFor, cleanup, act } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { browserJs } from "./support/browserJs";
 
 type Row = { id: string; full_name: string; avatar_url: string | null; nudged: boolean };
 const EV = "11111111-1111-4111-8111-111111111111";
@@ -25,7 +26,7 @@ let W: Win;
 
 function load(file: string) {
   const src = readFileSync(join(process.cwd(), "src/frontend/app", file), "utf8");
-  new Function("window", "React", "document", src)(window, React, document);
+  new Function("window", "React", "document", browserJs(src))(window, React, document);
 }
 beforeAll(() => {
   const w = window as unknown as Record<string, unknown>;
@@ -38,8 +39,8 @@ beforeAll(() => {
   }
   w.Icon = Icon;
   w.UI = { Avatar };
-  load("convince-lib.jsx");
-  load("convince.jsx");
+  load("convince-lib.tsx");
+  load("convince.tsx");
   W = window as unknown as Win;
 });
 beforeEach(() => cleanup());

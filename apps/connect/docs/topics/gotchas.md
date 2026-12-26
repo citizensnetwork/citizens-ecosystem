@@ -26,9 +26,9 @@
   check (e.g. the Supabase Preview GitHub check) is a harmless mismatch. Don't rename files or repair rows.
 
 **API / frontend**
-- **Routing (C15): every screen's URL lives in ONE place, `src/frontend/app/routes.jsx`** (`window.CC_ROUTES`: `pathFor`,
+- **Routing (C15): every screen's URL lives in ONE place, `src/frontend/app/routes.tsx`** (`window.CC_ROUTES`: `pathFor`,
   `navFromPath`, `safeReturnPath`, `accessFor`, `isEntityRoute`, `titleFor`, `isSlug`; pure and unit-tested). Never write a path
-  string in a screen: call `go(page, params)`. A new screen is a row in `routes.jsx`, an entry in `next.config.ts` (`APP_PAGES`, or
+  string in a screen: call `go(page, params)`. A new screen is a row in `routes.tsx`, an entry in `next.config.ts` (`APP_PAGES`, or
   a `:param` rewrite) and a test. **`next.config.ts` serves `index.html` for an explicit list of those paths and must NEVER become a
   catch-all** (`/:path*` would shadow `/api`, `/auth`, `/_next` and static files); `routeRewrites.test.ts` keeps the list equal to
   the table. `index.html` needs `<base href="/">` so nested paths (`/e/<id>`) can load its relative assets. The Google redirect is
@@ -43,7 +43,7 @@
   `historyRule.test.ts` fails on a fourth `pushState`, and `routing.spec.ts` records `navigator.userActivation` at every push. A
   new overlay uses `useBackGuard`; navigate first, then close (`go(...); onClose()`) so the guard's entry is replaced, not left
   behind. Playwright cannot reproduce Chrome's intervention, so a change here needs a real-phone check.
-- `store.jsx`'s `if (!realUser)` branches are load-bearing for the e2e suite; don't strip them. The e2e specs
+- `store.tsx`'s `if (!realUser)` branches are load-bearing for the e2e suite; don't strip them. The e2e specs
   drive the UI by **visible button text**, so grep the specs before renaming or moving a CTA (§3AM).
 - **CDN tags are build-enforced (`@citizens/frontend-build` 0.2.0):** supabase-js must pin the installed
   version with a matching SRI hash. React and ReactDOM stay on the 18.3.1 UMD (hand-verified hashes) because
@@ -59,23 +59,23 @@
   `/public/<dir>/` to `apps/connect/.gitignore` (the generated copies are ignored one path at a time), reference files
   root-absolute with a `?v=` (the service worker is cache-first for same-origin static files) and never relative (pages load
   from `/index.html` and `/dashboard`).
-- **Map rules live in one place, `map.jsx`:** `ZOOM_GATES` (each pin type hides when zoom < its gate: place 9.5,
+- **Map rules live in one place, `map.tsx`:** `ZOOM_GATES` (each pin type hides when zoom < its gate: place 9.5,
   event 7.5, Contributor 6; Ideas never gate; the selected pin is always drawn) and `ZOOM_LABELS` (15). Every
   Contributor pin opens the same small `EntityCard` preview as events and places; the full profile is behind its
   "View Full Profile" button. `window.__ccMap` exposes the map for specs (`jumpTo({center,zoom},
   {originalEvent:{}})`; the `originalEvent` marker stops the "frame the data" effect undoing the jump).
-- **Map v2 (C19) is the only map** (no flag since #179): its modules are `app/map-v2-*.jsx` (registered in `index.html` AND `appFileOrder`), its
-  tokens and component CSS are `assets/map-v2.css` (injected by `map-v2-lib.jsx` on every page; raw hex and px live only in the token blocks, a test
-  enforces it; `report.css` declares no tokens, it reads these), all new text is in `map-v2-strings.jsx`. `EntityCard` has two layouts, `grid` (Kingdom
-  Exploration) and `sheet` (inside the Map v2 sheet); Impact Ideas keep their own small `IdeaPanel` in `home.jsx`. **The sheet uses ONE `useBackGuard` entry** (Back, Escape and the close button close it at once; navigate first, then
+- **Map v2 (C19) is the only map** (no flag since #179): its modules are `app/map-v2-*.tsx` (registered in `index.html` AND `appFileOrder`), its
+  tokens and component CSS are `assets/map-v2.css` (injected by `map-v2-lib.tsx` on every page; raw hex and px live only in the token blocks, a test
+  enforces it; `report.css` declares no tokens, it reads these), all new text is in `map-v2-strings.tsx`. `EntityCard` has two layouts, `grid` (Kingdom
+  Exploration) and `sheet` (inside the Map v2 sheet); Impact Ideas keep their own small `IdeaPanel` in `home.tsx`. **The sheet uses ONE `useBackGuard` entry** (Back, Escape and the close button close it at once; navigate first, then
   close). **A marker's inner nodes carry `data-mv2` attributes, never `class`** (the Tailwind Play CDN re-reads the classes under every element whose style
   changes, and a marker's style changes on every pan frame), and its OUTER element carries no `var()` property. Measure frame time with GPU flags, never with
   headless software GL.
 - **Past events:** `window.DATA.isPastEvent` is the one definition (end behind us; no end time → stays up for the
   rest of its calendar day). Map and Kingdom Discovery filter on it; organiser profile and dashboard keep past
-  events under "Past events". Recurrence is not modelled (create.jsx defers it; the API doesn't expose it).
+  events under "Past events". Recurrence is not modelled (create.tsx defers it; the API doesn't expose it).
 - **Social values** go through one classifier (`checkSocialValue` / `checkSocialField` in `src/lib/publicUrl.ts`
-  and `urlFor` in `data.jsx`): a value with spaces is a display name, not a handle, and is refused (dashboard,
+  and `urlFor` in `data.tsx`): a value with spaces is a display name, not a handle, and is refused (dashboard,
   Apply, admin Create) or dropped with a Note (Google Form intake, `lenientSocials`). WhatsApp is stored as
   international digits (`27…`). A logo is shown whole (`Avatar fit="contain"` / `logoFit(kind)`); an Individual's
   photo fills the frame.
@@ -134,7 +134,7 @@
 - **Cloud sessions:** `gh` can merge a pull request, and reads work. A comment on the locked journal (issue #323) from this agent returns "Resource not accessible by integration": put the entry in the PR under "Journal entry (unposted)". `list_migrations` and `get_advisors` succeeded on 2026-12-04; `execute_sql` was not tried. The sandbox cannot reach the frontend CDNs, so local e2e needs stand-ins (contributor-approval:366 and map-attribution:110 fail there on `main` too).
 - **Panel gestures:** the Explore panel and the pin card row read fingers from non-passive touch events on their section (Chrome cancels pointer drags on natively scrolling rows); unit tests must fire touch events. jsdom gives panels `offsetHeight` 0: guard any share-of-height rule.
 - **Pins:** place and idea pins are SVGs with fill and stroke attributes; recolour them with CSS `fill`/`stroke`, not `--pin-cat`. Token `--pin-line` replaced `--pin-neutral`.
-- **map.jsx** may contain only one `pitch:`; `map-v2.css` bans raw px and raw `z-index` in component rules (use `--z-*` tokens and rem media queries such as 47.9375rem).
+- **map.tsx** may contain only one `pitch:`; `map-v2.css` bans raw px and raw `z-index` in component rules (use `--z-*` tokens and rem media queries such as 47.9375rem).
 - **Overlays:** give focus back on close in a `useLayoutEffect` clean-up; a sheet that focuses its own title while sliding in fires `focus` below the screen edge, so "raise on focus" ignores `tabindex="-1"`; use `overflow: clip`, not `hidden`, on fixed screens.
 - **Vercel:** the dashboard Redeploy box "Use project's Ignore Build Step" is ticked by default and cancels the build; untick it. A session cannot create a Vercel project (403, emailed code). The free plan builds one deployment at a time; the cap of 100 a day is per project, not all or nothing.
 - **Builds:** `pnpm build` rewrites `apps/hub` and `apps/wear` `next-env.d.ts`; restore them before `format:check`. A plain `pnpm install` can rewrite unrelated lockfile lines; check with `--frozen-lockfile`. `pnpm update` rewrites package.json ranges. Run `pnpm turbo run test:coverage --force` before pushing when a test reads another package's files.

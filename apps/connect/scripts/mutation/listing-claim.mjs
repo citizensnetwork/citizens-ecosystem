@@ -57,9 +57,9 @@ const INTAKE = "src/app/api/intake/google-form/route.ts";
 const ADMIN = "src/app/api/admin/contributors/create/route.ts";
 const USERS = "src/app/api/admin/users/route.ts";
 const GS = "tools/google-forms/intake.gs";
-const DIALOG = "src/frontend/app/listing-claim.jsx";
-const STORE = "src/frontend/app/store.jsx";
-const SHELL = "src/frontend/app/shell.jsx";
+const DIALOG = "src/frontend/app/listing-claim.tsx";
+const STORE = "src/frontend/app/store.tsx";
+const SHELL = "src/frontend/app/shell.tsx";
 
 // edits: [{ file, find, replace, count = 1 }]. `equivalent` marks a mutant that SHOULD survive (a second layer covers it).
 const MUTANTS = [

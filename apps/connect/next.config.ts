@@ -173,21 +173,21 @@ const nextConfig: NextConfig = {
     // Node.js 24 breaks webpack's WasmHash in worker threads
     webpackBuildWorker: false,
   },
-  // Every screen of the static frontend has its own address (src/frontend/app/routes.jsx
+  // Every screen of the static frontend has its own address (src/frontend/app/routes.tsx
   // is the table): /, /discover, /e/<id>, /p/<id>, /c/<slug>, /dashboard/<tab>, ...
   // They are REWRITES, not redirects: the same index.html is served while the
-  // address bar keeps the path, and store.jsx reads window.location to open the
+  // address bar keeps the path, and store.tsx reads window.location to open the
   // right screen, so a refresh keeps you where you were and a link can be shared.
   // (index.html loads its scripts through <base href="/">, so a nested path such as
   // /e/<id> cannot break them; that is why /c/<slug> used to have to REDIRECT.)
   // Under a basePath every source below is served under the prefix (/citizens/connect/e/<id>), the build
-  // writes <base href="/citizens/connect/"> instead, and the frontend (routes.jsx stripBase / withBase,
+  // writes <base href="/citizens/connect/"> instead, and the frontend (routes.tsx stripBase / withBase,
   // C39 PR B) converts between the address bar and the app-relative paths of this table.
   //
   // The list is EXPLICIT on purpose, and must never become a catch-all: that would
   // shadow /api/*, /auth/*, /_next/* and every static file. An unknown path keeps
   // Next's own 404. __tests__/frontend/routeRewrites.test.ts keeps this list equal to
-  // routes.jsx's PREFIXES. /index.html itself is still served as a file, so old
+  // routes.tsx's PREFIXES. /index.html itself is still served as a file, so old
   // bookmarks and /index.html?c=<slug> links keep working (the app rewrites the
   // address bar to the new form on load).
   async rewrites() {

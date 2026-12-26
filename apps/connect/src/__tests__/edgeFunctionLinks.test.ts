@@ -14,7 +14,7 @@ import { loadFrontend } from "./frontend/support/loadFrontend";
 type Routes = { navFromPath: (pathname: unknown, search?: string) => { ok: boolean; legacy: boolean } };
 let R: Routes;
 beforeAll(() => {
-  R = loadFrontend("routes.jsx").CC_ROUTES as Routes;
+  R = loadFrontend("routes.tsx").CC_ROUTES as Routes;
 });
 
 const FUNCTIONS = join(process.cwd(), "..", "..", "supabase", "functions");

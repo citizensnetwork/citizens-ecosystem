@@ -8,7 +8,7 @@
  * The bytes are the npm packages' own, pinned by the lockfile and scanned by OSV in CI; React's and supabase-js's
  * are byte-identical to what the CDNs served (the same SRI hashes the old tags carried).
  *
- * lucide: the app reads `window.lucide.icons[name]` (app/icons.jsx, app/map.jsx). The full UMD carries all ~2,000
+ * lucide: the app reads `window.lucide.icons[name]` (app/icons.tsx, app/map.tsx). The full UMD carries all ~2,000
  * icons (112 KB on the wire); the app names a few dozen. The names are collected from the source: every quoted
  * PascalCase word in the frontend's screens and scripts and in the engine configuration (category icons) that is a
  * lucide icon. A word that is not an icon is ignored; an icon named only at runtime, from data, would be missed, so
@@ -44,7 +44,7 @@ function iconNames(rootDir, icons) {
   // the engine configuration (category icons) through the app's own workspace link to it
   const engineSrc = packageFile(rootDir, '@engine/config', 'src');
   const files = [
-    ...sourceFiles(path.join(rootDir, 'src', 'frontend'), ['.jsx', '.js']),
+    ...sourceFiles(path.join(rootDir, 'src', 'frontend'), ['.tsx', '.js']),
     ...sourceFiles(engineSrc, ['.ts']),
   ];
   const names = new Set();
@@ -56,7 +56,7 @@ function iconNames(rootDir, icons) {
   return [...names].sort();
 }
 
-/** lucide, trimmed: `window.lucide = { icons: { Name: [[tag, attrs], ...] } }`, the shape app/icons.jsx reads. */
+/** lucide, trimmed: `window.lucide = { icons: { Name: [[tag, attrs], ...] } }`, the shape app/icons.tsx reads. */
 function trimmedLucide(rootDir) {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const lucide = require(require.resolve('lucide', { paths: [rootDir] }));

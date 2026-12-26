@@ -121,7 +121,7 @@ describe("POST /api/contributor/apply", () => {
   it("accepts the wizard's own scheme-less website placeholder and stores it as https", async () => {
     mockUser({ id: USER_ID });
     preflight();
-    // apply.jsx's Website field literally placeholders "yourministry.org" —
+    // apply.tsx's Website field literally placeholders "yourministry.org" —
     // rejecting that would fail a legitimate application.
     const res = await POST(
       makeReq({ display_name: "Hope Ministries", website_url: "yourministry.org" }),

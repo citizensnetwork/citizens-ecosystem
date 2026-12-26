@@ -1,5 +1,5 @@
 /**
- * Visitor posts on a Place (`src/frontend/app/place-posts.jsx`, migration 223).
+ * Visitor posts on a Place (`src/frontend/app/place-posts.tsx`, migration 223).
  *
  * The real components in jsdom against a fake Supabase client: a visitor's post is sent without a status and shows to them as
  * waiting, a guest is asked to sign in, the owner approves, declines and takes down through decide_place_post(), and before the
@@ -11,6 +11,7 @@ import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/re
 import { readFileSync } from 'node:fs';
 import { isMine } from './support/loadFrontend';
 import { join } from 'node:path';
+import { browserJs } from './support/browserJs';
 
 type Post = { id: string; name: string; body: string; image: string; status: string; placeName: string };
 type Waiting = { waiting: Post[]; showing: Post[]; busy: boolean; act: (p: Post, a: string) => Promise<void> };
@@ -95,7 +96,7 @@ beforeAll(() => {
   };
   w.DATA = { isMine: isMine() };
   w.CCReport = { Action: ({ targetType, targetId }: { targetType: string; targetId: string }) => React.createElement('button', { 'data-report': targetType, 'data-id': targetId }, 'Report') };
-  new Function('window', 'React', readFileSync(join(process.cwd(), 'src/frontend/app/place-posts.jsx'), 'utf8'))(window, React);
+  new Function('window', 'React', browserJs(readFileSync(join(process.cwd(), 'src/frontend/app/place-posts.tsx'), 'utf8')))(window, React);
   X = (window as unknown as { CCPlacePosts: Api }).CCPlacePosts;
 });
 

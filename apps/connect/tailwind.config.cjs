@@ -19,7 +19,7 @@ const token = (name, light) => {
 
 /** @type {import('tailwindcss').Config} */
 module.exports = {
-  content: ["./src/frontend/index.html", "./src/frontend/app/**/*.jsx", "./src/frontend/*.js"],
+  content: ["./src/frontend/index.html", "./src/frontend/app/**/*.tsx", "./src/frontend/*.js"],
   theme: {
     extend: {
       colors: {

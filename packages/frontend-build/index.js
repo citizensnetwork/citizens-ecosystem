@@ -482,7 +482,7 @@ function copyDir(src, dest, skip) {
 }
 
 /**
- * Precompile the app/*.jsx screens into ONE minified, content-hashed bundle.
+ * Precompile the app/*.jsx or app/*.tsx screens into ONE minified, content-hashed bundle.
  * Each file is its own IIFE that only communicates via `window.*` — esbuild
  * strips JSX per file (React 18 classic runtime, matching the old
  * Babel-standalone pragma) and the results are concatenated in load order, so
@@ -494,8 +494,12 @@ function buildAppBundle({ esbuild, srcDir, dest, appFileOrder, warn, kind = 'bun
   const appSrc = path.join(srcDir, 'app');
   const parts = appFileOrder.map((name) => {
     const src = fs.readFileSync(path.join(appSrc, name), 'utf8');
+    // A `.tsx` screen is a typed module: its types and its `export`s are for the type checker and the tests, and
+    // the browser gets the same thing a `.jsx` screen is, one function scope that talks through `window.*`.
+    const typed = name.endsWith('.tsx');
     const { code, warnings } = esbuild.transformSync(src, {
-      loader: 'jsx',
+      loader: typed ? 'tsx' : 'jsx',
+      ...(typed ? { format: 'iife', treeShaking: false } : {}),
       jsx: 'transform',
       jsxFactory: 'React.createElement',
       jsxFragment: 'React.Fragment',

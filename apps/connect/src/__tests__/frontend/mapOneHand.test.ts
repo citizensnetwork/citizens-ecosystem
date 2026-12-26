@@ -1,5 +1,5 @@
 /**
- * One-hand mode (INNOV-02, founder 2026-11-28; `src/frontend/app/map-one-hand.jsx`): the pure rules behind the pad. The
+ * One-hand mode (INNOV-02, founder 2026-11-28; `src/frontend/app/map-one-hand.tsx`): the pure rules behind the pad. The
  * knob stays inside its ring, a resting thumb (the dead zone) moves nothing, the speed runs from just below moderate to
  * moderate inside the ring and a bit faster at its edge, the pill's circle zooms in when pulled up with the same speeds, recenter finds the nearest city, and the preference is off and right-handed by
  * default and survives bad storage. The pad on the live map is in e2e/map-one-hand.spec.ts.
@@ -28,7 +28,7 @@ let O: Api;
 beforeEach(() => {
   store = {};
   events = [];
-  O = loadFrontend("map-one-hand.jsx", {
+  O = loadFrontend("map-one-hand.tsx", {
     localStorage: { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => { store[k] = v; } },
     dispatchEvent: (e: Event) => { events.push(e.type); return true; },
   }).MapOneHand as Api;

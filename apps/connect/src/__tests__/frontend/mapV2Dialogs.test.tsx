@@ -11,6 +11,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vite
 import { render, screen, fireEvent, cleanup, act } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { browserJs } from "./support/browserJs";
 
 type QrProps = {
   url: string;
@@ -56,7 +57,7 @@ let back: { close: () => void } | null = null;
 
 function load(file: string) {
   const src = readFileSync(join(process.cwd(), "src/frontend/app", file), "utf8");
-  new Function("window", "React", "document", src)(window, React, document);
+  new Function("window", "React", "document", browserJs(src))(window, React, document);
 }
 
 beforeAll(() => {
@@ -75,9 +76,9 @@ beforeAll(() => {
   }
   w.useBackGuard = useBackGuard;
   w.CapCore = undefined;
-  load("map-v2-lib.jsx");
-  load("map-v2-qr.jsx");
-  load("map-v2-gallery.jsx");
+  load("map-v2-lib.tsx");
+  load("map-v2-qr.tsx");
+  load("map-v2-gallery.tsx");
   Qr = (window as unknown as { MapV2QR: QrApi }).MapV2QR;
   Gallery = (window as unknown as { MapV2Gallery: GalleryApi }).MapV2Gallery;
 });

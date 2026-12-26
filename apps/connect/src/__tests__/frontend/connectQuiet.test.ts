@@ -1,5 +1,5 @@
 /**
- * Quiet discovery cards (INNOV-03/04, founder's yes of 2026-11-28; `src/frontend/app/connect-quiet.jsx`): the pure rules.
+ * Quiet discovery cards (INNOV-03/04, founder's yes of 2026-11-28; `src/frontend/app/connect-quiet.tsx`): the pure rules.
  * Johannesburg days and weeks, Explore's fair one-a-day pick (new first, else a place or contributor's turn), the weekly
  * card's counts near the map, and "starting soon" (5 to 30 minutes, reachable at 30 km/h, a trusted pin, published, not
  * dismissed). Settings defaults: weekly ON, soon OFF. The cards on screen are in e2e/connect-quiet.spec.ts.
@@ -36,7 +36,7 @@ let store: Record<string, string>;
 let Q: Api;
 beforeEach(() => {
   store = {};
-  Q = loadFrontend("connect-quiet.jsx", {
+  Q = loadFrontend("connect-quiet.tsx", {
     localStorage: { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => { store[k] = v; } },
     dispatchEvent: () => true,
   }).ConnectQuiet as Api;

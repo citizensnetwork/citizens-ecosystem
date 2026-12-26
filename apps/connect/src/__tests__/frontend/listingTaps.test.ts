@@ -1,4 +1,4 @@
-/** What is counted on a listing (`src/frontend/app/taps.jsx`, migration 225): the kinds of tap, whose, and nothing about the person. */
+/** What is counted on a listing (`src/frontend/app/taps.tsx`, migration 225): the kinds of tap, whose, and nothing about the person. */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -22,8 +22,8 @@ beforeEach(() => {
   vi.useFakeTimers();
   sent = [];
   vi.stubGlobal("fetch", (path: string, init: { body: string }) => { sent.push({ path, body: JSON.parse(init.body) }); return Promise.resolve({ ok: true }); });
-  const data = loadFrontend("data.jsx").DATA;
-  T = loadFrontend("taps.jsx", { DATA: data }).CCTaps as Api;
+  const data = loadFrontend("data.tsx").DATA;
+  T = loadFrontend("taps.tsx", { DATA: data }).CCTaps as Api;
 });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 

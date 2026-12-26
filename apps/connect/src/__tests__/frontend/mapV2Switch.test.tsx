@@ -1,5 +1,5 @@
 /**
- * The kind switch inside the pulled-up Explore panel (`src/frontend/app/map-v2-switch.jsx`): All / Events / Places / Contributors,
+ * The kind switch inside the pulled-up Explore panel (`src/frontend/app/map-v2-switch.tsx`): All / Events / Places / Contributors,
  * the round Filter button, and the vertical lists.
  *
  * Pinned here: what each Contributor owns (ownerIndex), the Contributors order (nearest first from the profile's own position,
@@ -11,6 +11,7 @@ import { describe, it, expect, beforeAll, afterEach, vi } from "vitest";
 import { render, cleanup, fireEvent } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { browserJs } from "./support/browserJs";
 
 type Owner = { places: number; placeIds: string[]; placePts: { lat: number; lng: number }[]; upcoming: number; upcomingIds: string[]; past: number };
 type Row = { c: { id: string; name: string; hasMoment?: boolean; followerCount?: number; kind?: string; category?: string; noFixedLocation?: boolean }; o: Owner; meters: number; pins: string[] };
@@ -26,7 +27,7 @@ type Api = {
 };
 
 const read = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8");
-const load = (file: string) => new Function("window", "React", "document", read("src/frontend/app/" + file))(window, React, document);
+const load = (file: string) => new Function("window", "React", "document", browserJs(read("src/frontend/app/" + file)))(window, React, document);
 const w = window as unknown as Record<string, unknown>;
 let X: Api;
 let near: { metersBetween: (a: unknown, b: unknown) => number };
@@ -39,12 +40,12 @@ beforeAll(() => {
     safeUrl: (u: unknown) => String(u || ""), logoFit: () => "contain",
     Avatar: ({ name }: { name: string }) => React.createElement("span", { "data-avatar": name }),
   };
-  load("data.jsx");
-  load("map-v2-strings.jsx");
-  load("map-v2-lib.jsx");
-  load("map-v2-nearby.jsx");
-  load("map-v2-switch.jsx");
-  load("map-v2-explore.jsx");
+  load("data.tsx");
+  load("map-v2-strings.tsx");
+  load("map-v2-lib.tsx");
+  load("map-v2-nearby.tsx");
+  load("map-v2-switch.tsx");
+  load("map-v2-explore.tsx");
   X = w.MapV2Switch as Api;
   near = w.MapV2Nearby as typeof near;
 });
@@ -228,7 +229,7 @@ describe("the pieces", () => {
 });
 
 describe("wired into the panel", () => {
-  const src = read("src/frontend/app/map-v2-explore.jsx");
+  const src = read("src/frontend/app/map-v2-explore.tsx");
 
   it("the kind switch and the Filter button head the full panel and stay put while it scrolls", () => {
     expect(src).toContain("SWX.KindSwitch");
@@ -246,15 +247,15 @@ describe("wired into the panel", () => {
     expect(filter).not.toMatch(/TILES|shownTiles|chooseTile|setFocus|tileMatches|props\.on(Focus|Section)/);
     const kinds = src.slice(src.indexOf("const kindList"), src.indexOf("const whereBlock"));
     expect(kinds).not.toMatch(/tileMatches|chooseTile|setFocus\(\{ kind: '(tile|sec)'/);
-    const sw = read("src/frontend/app/map-v2-switch.jsx");
+    const sw = read("src/frontend/app/map-v2-switch.tsx");
     expect(sw.slice(sw.indexOf("function FilterRow"), sw.indexOf("function ListRow"))).not.toMatch(/tiles|TILES|tileMatches/);
   });
 
   it("the map's search bar and the panel's Filter draw the same category list from one component", () => {
-    const home = read("src/frontend/app/home.jsx");
+    const home = read("src/frontend/app/home.tsx");
     expect(home).toContain("X.GroupChips({ value: group");
     expect(home).not.toMatch(/\(X\.GROUPS \|\| \[\]\)\.map/);
-    expect(read("src/frontend/app/map-v2-switch.jsx")).toContain("X.GroupChips({ value: props.value");
+    expect(read("src/frontend/app/map-v2-switch.tsx")).toContain("X.GroupChips({ value: props.value");
     expect(src.match(/function GroupChips/g)).toHaveLength(1);
   });
 
@@ -262,7 +263,7 @@ describe("wired into the panel", () => {
     expect(src).toMatch(/'data-mv2': 'xlist-rows'/);
     expect(src).toContain("setFocus({ kind: 'contrib', id: id })");
     expect(src).toContain("props.onGo('profile'");
-    const home = read("src/frontend/app/home.jsx");
+    const home = read("src/frontend/app/home.tsx");
     expect(home).toContain("contribFocus");
     expect(home).toContain("ownerId");
   });

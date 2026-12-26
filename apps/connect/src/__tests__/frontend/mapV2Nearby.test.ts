@@ -1,5 +1,5 @@
 /**
- * Map v2 Nearby list (`src/frontend/app/map-v2-nearby.jsx`, tracker P2-01, founder D2: the sheet sits beside the profile page).
+ * Map v2 Nearby list (`src/frontend/app/map-v2-nearby.tsx`, tracker P2-01, founder D2: the sheet sits beside the profile page).
  *
  * The pure parts: the distance between two pins, which listings are "nearby" and in what order, and how a distance reads.
  * The order is distance, then name, then id. It must never depend on how popular or active a listing is
@@ -26,9 +26,9 @@ let S: { under: string; metres: (n: number) => string; km: (n: number) => string
 
 beforeAll(() => {
   const win: Record<string, unknown> = {};
-  loadFrontend("map-v2-nearby.jsx", win);
+  loadFrontend("map-v2-nearby.tsx", win);
   N = win.MapV2Nearby as Api;
-  S = (loadFrontend("map-v2-strings.jsx").MapV2Strings as { sheet: { nearby: typeof S } }).sheet.nearby;
+  S = (loadFrontend("map-v2-strings.tsx").MapV2Strings as { sheet: { nearby: typeof S } }).sheet.nearby;
 });
 
 // central Pretoria; 0.001 degrees of latitude is about 111 m
@@ -168,7 +168,7 @@ describe("the nearby radius (founder, 2026-12-21: 50 km by default, changeable i
       localStorage: { getItem: (k: string) => (k in data ? data[k] : null), setItem: (k: string, v: string) => { data[k] = String(v); } },
       dispatchEvent: (e: { type: string }) => { events.push(e.type); return true; },
     };
-    loadFrontend("map-v2-nearby.jsx", win);
+    loadFrontend("map-v2-nearby.tsx", win);
     return { R: win.MapV2Nearby as Radius, data, events };
   };
 
@@ -248,7 +248,7 @@ describe("nearbyPeople: Contributors nearby under Me > Friends keep to the nearb
 
 describe("the strings and the wiring", () => {
   it("the Nearby strings exist, are short and say 'away'", () => {
-    const n = (loadFrontend("map-v2-strings.jsx").MapV2Strings as { sheet: { nearby: Record<string, unknown> } }).sheet.nearby;
+    const n = (loadFrontend("map-v2-strings.tsx").MapV2Strings as { sheet: { nearby: Record<string, unknown> } }).sheet.nearby;
     expect(n.title).toBe("Nearby");
     expect(String(n.hint).split(/\s+/).length).toBeLessThanOrEqual(12);
     expect(S.under).toMatch(/away$/);
@@ -260,36 +260,36 @@ describe("the strings and the wiring", () => {
 
   it("the new file is registered in index.html and the build order, before the sheet that uses it", () => {
     const html = read("src/frontend/index.html");
-    expect(html).toContain('src="app/map-v2-nearby.jsx?v=');
-    expect(html.indexOf("app/map-v2-nearby.jsx")).toBeLessThan(html.indexOf("app/map-v2-sheet.jsx"));
+    expect(html).toContain('src="app/map-v2-nearby.tsx?v=');
+    expect(html.indexOf("app/map-v2-nearby.tsx")).toBeLessThan(html.indexOf("app/map-v2-sheet.tsx"));
     const build = read("scripts/build-frontend.js");
-    expect(build).toContain("'map-v2-nearby.jsx'");
-    expect(build.indexOf("'map-v2-nearby.jsx'")).toBeLessThan(build.indexOf("'map-v2-sheet.jsx'"));
+    expect(build).toContain("'map-v2-nearby.tsx'");
+    expect(build.indexOf("'map-v2-nearby.tsx'")).toBeLessThan(build.indexOf("'map-v2-sheet.tsx'"));
   });
 
   it("the Explore panels keep to the nearby radius from the person's location, Online excepted, and Settings can change it", () => {
-    const x = read("src/frontend/app/map-v2-explore.jsx");
+    const x = read("src/frontend/app/map-v2-explore.tsx");
     expect(x).toContain("const limit = nearbyLimit(origin, view.user, nearKm);");
     expect(x).toContain("const limit = nearbyLimit(origin, props.user, nearKm);");
     expect(x.match(/online: anywhere\(/g)?.length).toBe(2);
-    expect(read("src/frontend/app/home.jsx")).toContain("user: peek.view ? peek.view.user : null");
-    const me = read("src/frontend/app/connect-me.jsx");
+    expect(read("src/frontend/app/home.tsx")).toContain("user: peek.view ? peek.view.user : null");
+    const me = read("src/frontend/app/connect-me.tsx");
     expect(me).toContain("'data-setting': 'nearby-km'");
     expect(me).toContain("NEAR().setRadiusKm(Number(e.target.value))");
   });
 
   it("Contributors nearby under Me > Friends use the same distance, measured from where the map last found you", () => {
-    const me = read("src/frontend/app/connect-me.jsx");
+    const me = read("src/frontend/app/connect-me.tsx");
     expect(me).toContain("NEAR().nearbyPeople(here, unfollowed, nearKm, 8)");
     expect(me).toContain("const v = x && x.lastView ? x.lastView() : null;");
-    expect(read("src/frontend/app/map-v2-explore.jsx")).toContain("lastView: () => lastView,");
+    expect(read("src/frontend/app/map-v2-explore.tsx")).toContain("lastView: () => lastView,");
   });
 
   it("the sheet shows the list only from the map's own markers, and a pick goes back to the home screen's selection", () => {
-    const sheet = read("src/frontend/app/map-v2-sheet.jsx");
-    expect(sheet).toContain("function MapV2Sheet({ id, type, onClose, onOccupy, nearby, onPick })");
+    const sheet = read("src/frontend/app/map-v2-sheet.tsx");
+    expect(sheet).toContain("function MapV2Sheet({ id, type, onClose, onOccupy, nearby, onPick }");
     expect(sheet).toContain("N.rank(item, nearby");
-    const home = read("src/frontend/app/home.jsx");
+    const home = read("src/frontend/app/home.tsx");
     expect(home).toContain("nearby: markers");
     expect(home).toContain("onPick: openSheet,");
   });

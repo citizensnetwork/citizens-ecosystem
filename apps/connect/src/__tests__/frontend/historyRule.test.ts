@@ -1,6 +1,6 @@
 /**
  * C15, Android Back: Chrome skips history entries a page adds WITHOUT a user gesture when
- * Back is pressed, which once made Back leave Connect altogether. The rule in store.jsx is
+ * Back is pressed, which once made Back leave Connect altogether. The rule in store.tsx is
  * therefore "push only inside a tap": go() (writeHistory), an overlay's guard
  * (registerBackGuard, run right after the tap that opened it), and the map entry put under
  * a shared listing at the visitor's first tap or keypress (`arm`). Never on page load,
@@ -14,13 +14,13 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const src = readFileSync(join(process.cwd(), "src/frontend/app/store.jsx"), "utf8");
+const src = readFileSync(join(process.cwd(), "src/frontend/app/store.tsx"), "utf8");
 
 /** [from, to) of `const <name> = useCallback(` up to its closing `}, [...]);`. */
 function callbackBody(name: string): [number, number] {
   const from = src.indexOf(`const ${name} = useCallback(`);
-  expect(from, `${name} not found in store.jsx`).toBeGreaterThan(-1);
-  const end = src.indexOf("\n    }, [", from);
+  expect(from, `${name} not found in store.tsx`).toBeGreaterThan(-1);
+  const end = src.indexOf("\n  }, [", from);
   expect(end, `end of ${name} not found`).toBeGreaterThan(from);
   return [from, end];
 }
@@ -28,7 +28,7 @@ function callbackBody(name: string): [number, number] {
 /** [from, to) between two literal markers. */
 function between(startMarker: string, endMarker: string): [number, number] {
   const from = src.indexOf(startMarker);
-  expect(from, `"${startMarker}" not found in store.jsx`).toBeGreaterThan(-1);
+  expect(from, `"${startMarker}" not found in store.tsx`).toBeGreaterThan(-1);
   const to = src.indexOf(endMarker, from);
   expect(to, `"${endMarker}" not found after "${startMarker}"`).toBeGreaterThan(from);
   return [from, to];

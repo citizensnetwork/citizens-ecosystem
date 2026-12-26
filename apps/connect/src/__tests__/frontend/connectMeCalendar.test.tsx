@@ -7,6 +7,7 @@ import { describe, it, expect, beforeAll, afterEach, vi } from "vitest";
 import { render, screen, fireEvent, cleanup, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { browserJs } from "./support/browserJs";
 
 type Ev = { id: string; title: string; startsAt?: string; endsAt?: string; date?: string; time?: string; location?: string; category?: string };
 type MeApi = {
@@ -20,7 +21,7 @@ let M: MeApi;
 const NOW = Date.UTC(2026, 9, 10, 8, 0, 0);
 
 beforeAll(() => {
-  new Function("window", "React", "document", read("src/frontend/app/connect-me.jsx"))(window, React, document);
+  new Function("window", "React", "document", browserJs(read("src/frontend/app/connect-me.tsx")))(window, React, document);
   M = (window as unknown as { ConnectMe: MeApi }).ConnectMe;
 });
 afterEach(() => {

@@ -1,6 +1,6 @@
 /**
  * Map v2 strings (tracker P1-10): every piece of NEW user-visible text lives in
- * `src/frontend/app/map-v2-strings.jsx`, in South African English, in short
+ * `src/frontend/app/map-v2-strings.tsx`, in South African English, in short
  * labels. D7 (English only for now) keeps translation as a copy of that one
  * object, which only works if no component carries a string of its own.
  */
@@ -13,7 +13,7 @@ const APP = join(process.cwd(), "src/frontend/app");
 let S: Record<string, unknown>;
 
 beforeAll(() => {
-  S = loadFrontend("map-v2-strings.jsx").MapV2Strings as Record<string, unknown>;
+  S = loadFrontend("map-v2-strings.tsx").MapV2Strings as Record<string, unknown>;
 });
 
 /** Every string the file can produce: literals as they are, templates called with sample arguments. */
@@ -67,7 +67,7 @@ describe("no component carries a string of its own", () => {
   // A string literal that starts with a capital letter, has a space and lower-case letters reads like
   // user-visible text. Icon names (Navigation, Share2, ChevronUp) have no space, so they pass.
   const looksLikeText = (lit: string) => /^[A-Z][^\n]*\s[^\n]*[a-z]/.test(lit);
-  for (const file of ["map-v2-sheet.jsx", "map-v2-gallery.jsx", "map-v2-pins.jsx", "map-v2-time.jsx", "map-v2-nearby.jsx", "map-v2-row.jsx", "map-v2-news.jsx", "map-v2-card.jsx", "map-v2-explore.jsx", "map-v2-switch.jsx", "contributor-profile.jsx", "map-v2-nav.jsx", "serving-areas.jsx", "page-hero.jsx", "portal-lib.jsx", "portal-kit.jsx", "portal.jsx", "studio-lib.jsx", "studio.jsx", "create.jsx", "pop-ups-lib.jsx", "pop-ups.jsx", "taps.jsx"]) {
+  for (const file of ["map-v2-sheet.tsx", "map-v2-gallery.tsx", "map-v2-pins.tsx", "map-v2-time.tsx", "map-v2-nearby.tsx", "map-v2-row.tsx", "map-v2-news.tsx", "map-v2-card.tsx", "map-v2-explore.tsx", "map-v2-switch.tsx", "contributor-profile.tsx", "map-v2-nav.tsx", "serving-areas.tsx", "page-hero.tsx", "portal-lib.tsx", "portal-kit.tsx", "portal.tsx", "studio-lib.tsx", "studio.tsx", "create.tsx", "pop-ups-lib.tsx", "pop-ups.tsx", "taps.tsx"]) {
     it(`${file} has no hard-coded label`, () => {
       const src = readFileSync(join(APP, file), "utf8")
         .replace(/\/\*[\s\S]*?\*\//g, "")

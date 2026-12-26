@@ -1,6 +1,6 @@
 /**
  * The closed lists behind a listing's tap counts (migrations 225 and 226, public.listing_taps). The database checks the same lists, so
- * a value that is not here is refused twice. The app reads its own copy from src/frontend/app/taps.jsx; listingTaps.test.ts
+ * a value that is not here is refused twice. The app reads its own copy from src/frontend/app/taps.tsx; listingTaps.test.ts
  * keeps the two the same.
  */
 export const TAP_ENTITIES = ["contributor", "event", "place"] as const;

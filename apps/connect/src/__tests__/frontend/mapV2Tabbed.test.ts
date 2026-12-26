@@ -10,8 +10,8 @@ import { join } from "node:path";
 
 const read = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8");
 const css = read("src/frontend/assets/map-v2.css");
-const sheet = read("src/frontend/app/map-v2-sheet.jsx");
-const lib = read("src/frontend/app/map-v2-lib.jsx");
+const sheet = read("src/frontend/app/map-v2-sheet.tsx");
+const lib = read("src/frontend/app/map-v2-lib.tsx");
 const html = read("src/frontend/index.html");
 
 function sliceBetween(src: string, start: string, end: string) {
@@ -104,7 +104,7 @@ describe("map sheet tabbed block (issue 217)", () => {
     expect(sheet).toContain("scrollTop += d");
     expect(sheet).not.toContain("role: 'separator'");
     expect(lib).toContain("/assets/map-v2.css?v=20261224m");
-    expect(html).toContain("app/map-v2-sheet.jsx?v=20261224d");
-    expect(html).toContain("app/map-v2-lib.jsx?v=20261224m");
+    expect(html).toContain("app/map-v2-sheet.tsx?v=20261224d");
+    expect(html).toContain("app/map-v2-lib.tsx?v=20261224m");
   });
 });

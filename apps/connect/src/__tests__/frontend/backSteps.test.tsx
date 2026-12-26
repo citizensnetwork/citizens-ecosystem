@@ -1,5 +1,5 @@
 /**
- * Back, against the app's own history (`store.jsx`) with the real portal in it: every press of Back is one step, an overlay that has
+ * Back, against the app's own history (`store.tsx`) with the real portal in it: every press of Back is one step, an overlay that has
  * something to ask first stays, and nothing that was typed is lost. The browser's Back and the Android button run the same journeys.
  * Founder, 2026-12-24: "back takes back to previous steps and doesn't exit all the way back to the map screen".
  */
@@ -9,18 +9,19 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vite
 import { render, cleanup, fireEvent, act, screen, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { browserJs } from "./support/browserJs";
 
 type Any = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const w = window as unknown as Any;
 const root = join(process.cwd(), "src/frontend/app");
 const build = readFileSync(join(process.cwd(), "scripts/build-frontend.js"), "utf8");
-const names = (key: string) => [...build.slice(build.indexOf(`${key}: [`)).split("]")[0].matchAll(/'([\w-]+\.jsx)'/g)].map((m) => m[1]);
+const names = (key: string) => [...build.slice(build.indexOf(`${key}: [`)).split("]")[0].matchAll(/'([\w-]+\.tsx)'/g)].map((m) => m[1]);
 
 beforeAll(() => {
   Object.assign(w, { matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }), scrollTo() {} });
   for (const file of [...names("appFileOrder"), ...names("laterFiles")]) {
-    if (/^(app|tweaks|tweaks-panel)\.jsx$/.test(file)) continue;      // the page itself, and the review tools
-    new Function("window", "React", "ReactDOM", "document", readFileSync(join(root, file), "utf8"))(window, React, ReactDOM, document);
+    if (/^(app|tweaks|tweaks-panel)\.tsx$/.test(file)) continue;      // the page itself, and the review tools
+    new Function("window", "React", "ReactDOM", "document", browserJs(readFileSync(join(root, file), "utf8")))(window, React, ReactDOM, document);
   }
 });
 

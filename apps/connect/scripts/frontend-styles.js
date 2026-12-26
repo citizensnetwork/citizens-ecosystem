@@ -36,7 +36,7 @@ const LEADING_STYLESHEETS = ['assets/base.css', 'assets/report.css', 'assets/lis
 const FONT_DIR = 'vendor/fonts';
 
 /**
- * The pre-React boot screen: the same crown, ring and wash as the React LoadingSplash (app/auth.jsx), so the hand-over
+ * The pre-React boot screen: the same crown, ring and wash as the React LoadingSplash (app/auth.tsx), so the hand-over
  * is still. It is in #root, so React's first render replaces it. "Connecting the Kingdom" sits low, out of the way.
  */
 const BOOT_CSS = `

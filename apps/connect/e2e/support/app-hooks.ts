@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
 // ════════════════════════════════════════════════════════════════════
-//  Typed access to the app's own test hooks (store.jsx `window.__cc`, map.jsx
+//  Typed access to the app's own test hooks (store.tsx `window.__cc`, map.tsx
 //  `window.__ccMap`) WITHOUT redeclaring them on the global `Window`.
 //
 //  Every spec in this folder shares one TypeScript program, so two files that

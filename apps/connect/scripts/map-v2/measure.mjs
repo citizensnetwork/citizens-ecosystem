@@ -20,7 +20,7 @@ const runs = Number(args.runs || 10);
 const only = (args.only || 'm1,m3,m4,m6').split(',');
 const query = flag ? `/?map=${flag}` : '/';
 const pitchArg = args.pitch === undefined ? null : Number(args.pitch);
-// A setter on window.MapV2 (installed before any page script) sets MapV2.PITCH the moment map-v2-lib.jsx publishes it.
+// A setter on window.MapV2 (installed before any page script) sets MapV2.PITCH the moment map-v2-lib.tsx publishes it.
 const setPitch = (page) => (pitchArg === null ? Promise.resolve() : page.addInitScript((p) => {
   let store;
   Object.defineProperty(window, 'MapV2', { configurable: true, get() { return store; }, set(v) { store = v; if (v && typeof v === 'object') v.PITCH = p; } });

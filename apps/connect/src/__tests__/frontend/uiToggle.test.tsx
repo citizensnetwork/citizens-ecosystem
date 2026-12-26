@@ -1,5 +1,5 @@
 /**
- * The shared Toggle (`UI.Toggle` in `src/frontend/app/ui.jsx`, issue #183): a switch a screen reader can use.
+ * The shared Toggle (`UI.Toggle` in `src/frontend/app/ui.tsx`, issue #183): a switch a screen reader can use.
  * Mounted with the real React in jsdom. What this pins down: role="switch" with aria-checked that follows the state, a name
  * taken from its own visible label and a description from its hint, click, Space and Enter all flip it (it stays a button), a
  * disabled one ignores presses and says so, and the focus ring and the 44 px row are on the element.
@@ -9,6 +9,7 @@ import { describe, it, expect, beforeAll, beforeEach, vi } from "vitest";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { browserJs } from "./support/browserJs";
 
 // The switch's look is the portal's own (map-v2.css), one rule for every screen (founder, 2026-12-23).
 const css = readFileSync(join(process.cwd(), "src/frontend/assets/map-v2.css"), "utf8");
@@ -26,8 +27,8 @@ beforeAll(() => {
     return null;
   }
   w.Icon = Icon;
-  const src = readFileSync(join(process.cwd(), "src/frontend/app/ui.jsx"), "utf8");
-  new Function("window", "React", "document", src)(window, React, document);
+  const src = readFileSync(join(process.cwd(), "src/frontend/app/ui.tsx"), "utf8");
+  new Function("window", "React", "document", browserJs(src))(window, React, document);
   Toggle = (window as unknown as { UI: { Toggle: React.ComponentType<ToggleProps> } }).UI.Toggle;
 });
 beforeEach(() => cleanup());

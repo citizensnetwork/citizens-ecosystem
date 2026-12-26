@@ -1,5 +1,5 @@
 /**
- * Map v2 sideways row (`src/frontend/app/map-v2-row.jsx`): the News tab and Nearby are one row of cards that
+ * Map v2 sideways row (`src/frontend/app/map-v2-row.tsx`): the News tab and Nearby are one row of cards that
  * scrolls sideways, capped, with "See all" to open the whole list in place.
  *
  * jsdom has no layout, so the widths the row reads (clientWidth, scrollWidth, a card's offsetLeft) are stood in
@@ -13,6 +13,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vite
 import { render, screen, fireEvent, cleanup, act } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { browserJs } from "./support/browserJs";
 
 type Strings = { label: string; count: (s: number, t: number) => string; all: (t: number) => string; seeAll: (t: number) => string; showFewer: string };
 type RowProps = {
@@ -49,8 +50,8 @@ beforeAll(() => {
     return React.createElement("svg", { "data-icon": name });
   }
   w.Icon = Icon;
-  new Function("window", "React", "document", read("src/frontend/app/map-v2-strings.jsx"))(window, React, document);
-  new Function("window", "React", "document", read("src/frontend/app/map-v2-row.jsx"))(window, React, document);
+  new Function("window", "React", "document", browserJs(read("src/frontend/app/map-v2-strings.tsx")))(window, React, document);
+  new Function("window", "React", "document", browserJs(read("src/frontend/app/map-v2-row.tsx")))(window, React, document);
   api = (window as unknown as { MapV2Row: Api }).MapV2Row;
   S = (window as unknown as { MapV2Strings: typeof S }).MapV2Strings;
 
@@ -384,18 +385,18 @@ describe("the stylesheet and the wiring", () => {
   it("is registered before Nearby, after the card, in the page and in the build, with the new version", () => {
     const html = read("src/frontend/index.html");
     const build = read("scripts/build-frontend.js");
-    expect(html).toContain('src="app/map-v2-row.jsx?v=20261122m"');
-    expect(html.indexOf("app/map-v2-card.jsx")).toBeLessThan(html.indexOf("app/map-v2-row.jsx"));
-    expect(html.indexOf("app/map-v2-row.jsx")).toBeLessThan(html.indexOf("app/map-v2-nearby.jsx"));
-    expect(build.indexOf("'map-v2-card.jsx'")).toBeLessThan(build.indexOf("'map-v2-row.jsx'"));
-    expect(build.indexOf("'map-v2-row.jsx'")).toBeLessThan(build.indexOf("'map-v2-nearby.jsx'"));
+    expect(html).toContain('src="app/map-v2-row.tsx?v=20261122m"');
+    expect(html.indexOf("app/map-v2-card.tsx")).toBeLessThan(html.indexOf("app/map-v2-row.tsx"));
+    expect(html.indexOf("app/map-v2-row.tsx")).toBeLessThan(html.indexOf("app/map-v2-nearby.tsx"));
+    expect(build.indexOf("'map-v2-card.tsx'")).toBeLessThan(build.indexOf("'map-v2-row.tsx'"));
+    expect(build.indexOf("'map-v2-row.tsx'")).toBeLessThan(build.indexOf("'map-v2-nearby.tsx'"));
   });
 
   it("is what the News tab and Nearby draw, and the sheet restarts each at the first card for a new listing", () => {
-    const sheet = read("src/frontend/app/map-v2-sheet.jsx");
+    const sheet = read("src/frontend/app/map-v2-sheet.tsx");
     expect(sheet).toContain("h(window.MapV2Row.Row, {");
     expect(sheet).toContain("key: 'news:' + id");
     expect(sheet).toContain("h(N.List, { key: type + ':' + id,");
-    expect(read("src/frontend/app/map-v2-nearby.jsx")).toContain("h(Row.Row, {");
+    expect(read("src/frontend/app/map-v2-nearby.tsx")).toContain("h(Row.Row, {");
   });
 });

@@ -1,7 +1,7 @@
 /**
  * C1 / C1b: one merged list per kind (the public feed plus the signed-in
- * owner's own rows of every status) that store.jsx splits back into two
- * audiences. These helpers (`data.jsx`) ARE that split, so they carry the
+ * owner's own rows of every status) that store.tsx splits back into two
+ * audiences. These helpers (`data.tsx`) ARE that split, so they carry the
  * promise "a cancelled row never reaches the map, Kingdom Discovery or any
  * public list, and never vanishes from its owner's dashboard".
  */
@@ -19,7 +19,7 @@ type Data = {
 
 let DATA: Data;
 beforeAll(() => {
-  DATA = loadFrontend("data.jsx").DATA as Data;
+  DATA = loadFrontend("data.tsx").DATA as Data;
 });
 
 const OWNER = "11111111-1111-4111-8111-111111111111";

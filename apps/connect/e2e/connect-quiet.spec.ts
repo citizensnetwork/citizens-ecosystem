@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { mockMapNetwork, openMap, centreOnE2eTown, smallSeed, FIXED_NOW } from "./support/map-v2";
 
 // ════════════════════════════════════════════════════════════════════
-//  Quiet discovery cards (INNOV-03/04, founder's yes of 2026-11-28; app/connect-quiet.jsx).
+//  Quiet discovery cards (INNOV-03/04, founder's yes of 2026-11-28; app/connect-quiet.tsx).
 //  Explore's slot shows one listing (new, or a place or contributor's fair turn) and hides until tomorrow on ×. The weekly card on the map (ON by
 //  default) waits for a quiet, settled map, sits top right under Search without covering it, opens Explore on This week,
 //  shows once a week and folds away by itself; Settings turns it off. "Starting soon" (OFF by default) wins over it,
