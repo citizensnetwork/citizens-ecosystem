@@ -350,6 +350,8 @@ test.describe("signed in: applying and waiting", () => {
     const noteSlot = page.locator('[aria-live="polite"]').filter({ has: careNote });
 
     // Both live regions are in the page BEFORE anything changes (a region added with its content is not announced).
+    // the application is a script of its own (app/later.tsx): count once the form is there
+    await expect(page.getByRole("group", { name: "Area / location served" })).toBeVisible();
     await expect(careNote).toHaveCount(0);
     const slotsBefore = await page.locator('[aria-live="polite"]').count();
     expect(slotsBefore).toBeGreaterThanOrEqual(2);
