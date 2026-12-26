@@ -259,7 +259,7 @@ function Needs() {
   return h('section', { 'aria-labelledby': 'do-needs', 'data-mv2': 'do-part', 'data-part': 'needs' },
     h(Head, { id: 'do-needs', title: W.needs, sub: W.needsSub(window.WORLD.term('ideaProject', 'a')), link: W.suggestOne, onLink: () => { if (app.authed) setOpen(true); else app.showSignIn(); } }),
     list.length ? h('div', { 'data-mv2': 'do-needs' }, list.map((need) => h(NeedCard, { key: need.id, need }))) : null,
-    h('div', { 'data-mv2': 'do-lines' }, h(Line, { hook: 'projects', icon: 'Check', title: W.became, sub: W.becameSub(window.WORLD.term('ideaProject', 'Many')), onClick: () => app.go('community', { tab: 'process' }) })),
+    h('div', { 'data-mv2': 'do-lines' }, h(Line, { hook: 'projects', icon: 'Check', title: W.became, sub: W.becameSub, onClick: () => app.go('community', { tab: 'process' }) })),
     open ? h(Suggest, { onClose: () => setOpen(false) }) : null);
 }
 
