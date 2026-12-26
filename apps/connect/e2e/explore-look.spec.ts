@@ -73,6 +73,8 @@ for (const scheme of ["light", "dark"] as const) {
       expect(await style(page, ".ex-h1", ["font-size", "line-height", "font-weight"])).toEqual(["38px", "44px", "600"]);
       expect(await style(page, ".ex-search", ["height", "font-size"])).toEqual(["62px", "17px"]);
       expect((await style(page, ".ex-page", ["background-color"]))[0]).toBe(scheme === "light" ? "rgb(251, 249, 245)" : "rgb(13, 12, 11)");
+      // every list that scrolls sideways starts at its first one
+      expect(await screen.locator(".ex-hs").evaluateAll((all) => all.filter((e) => e.scrollLeft > 1).map((e) => e.className))).toEqual([]);
       const left = await screen.locator(".ex-h1").evaluate((e) => Math.round(e.getBoundingClientRect().left));
       expect(left).toBe(24);
 

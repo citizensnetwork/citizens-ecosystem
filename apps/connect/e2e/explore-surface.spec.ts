@@ -139,8 +139,8 @@ test.describe("on a phone", () => {
     await expect(full).toBeVisible();
     await expect(full.getByText("Directions")).toHaveCount(0);
     const show = full.locator("[data-action='directions']");
-    if (!(await show.isVisible())) await full.getByRole("button", { name: "More", exact: true }).click();
-    await page.getByRole("button", { name: "Show on map" }).click();
+    await expect(show).toContainText("Show on map");
+    await show.click();
     await expect(sheet(page).getByRole("heading", { name: seed.places[0].name })).toBeVisible();
     await page.locator(".ex-backto").click();
     await expect(full).toBeVisible();

@@ -179,7 +179,7 @@ function Sites({ list }: { list: { row: Row; site: { href: string; host: string 
 function Cols({ rows, sub, open }: { rows: Row[]; sub: (r: Row) => string; open: (r: Row) => void }) {
   const cols: Row[][] = [];
   rows.forEach((r, i) => { if (i % 3 === 0) cols.push([]); cols[cols.length - 1].push(r); });
-  return h('div', { className: 'ex-hs ex-cols' }, cols.map((c) => h('div', { key: c[0].key }, c.map((r) => h('button', { key: r.key, type: 'button', className: 'ex-ln', onClick: () => open(r) },
+  return h('div', { className: 'ex-hs ex-cols' }, cols.map((c, i) => h('div', { key: i }, c.map((r) => h('button', { key: r.key, type: 'button', className: 'ex-ln', onClick: () => open(r) },
     h(Face, { name: r.title, photo: r.photo, size: 48, font: '--ex-fs-15', colour: 'var(--ex-business)', corner: '16px' }),
     h('span', { className: 'ex-t' }, h('b', null, r.title), h('small', null, sub(r))))))));
 }

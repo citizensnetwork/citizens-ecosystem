@@ -344,7 +344,7 @@ function Panel(props: Props) {
           kinds.length ? h('div', { className: 'ex-hs ex-kinds', role: 'group', 'aria-label': W.near.kinds }, kinds.map((k): Chip & { icon: IconName } => ({ id: k.id, label: (W.kinds as Record<string, string>)[k.id] || window.ExploreSheets.whereName(k.id as WhereId), on: now === k, icon: k.icon as IconName, go: tap(() => { setKind(k.id); setSel(''); to('up'); }) }))
             .map((k) => h('button', { key: k.id, type: 'button', className: 'ex-pill', 'data-kind': k.id, 'aria-pressed': k.on, onClick: k.go }, h(K.Ico, { n: k.icon, s: 18 }), k.label))) : null,
           low ? null : h(React.Fragment, null,
-            cards.length ? h('div', { key: now ? now.id : '', className: 'ex-hs ex-near-cards' }, cards.map((r) => h(K.NearCard, { key: r.key, row: r, stat: L.stat(r, x.now), on: r === first, go: () => press(r),
+            cards.length ? h('div', { key: (now ? now.id : '') + (mine ? ':near' : ''), className: 'ex-hs ex-near-cards' }, cards.map((r) => h(K.NearCard, { key: r.key, row: r, stat: L.stat(r, x.now), on: r === first, go: () => press(r),
               sub: [r.what || (r.type === 'event' ? W.word.event : W.word.place), mine && Number.isFinite(r.km) ? W.km(L.kmText(r.km)) : r.where].filter(Boolean).join(', ') }))) : null,
             later.length ? h(React.Fragment, null, h(K.Head, { title: W.near.later, tight: true }), h(K.Lines, { rows: later.map((r) => K.lineOf(r, L.under(r, x.now), () => show(r))) })) : null)))),
     level === 'rest' ? null : h('div', { className: 'ex ex-melt', 'aria-hidden': 'true' }),

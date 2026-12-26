@@ -163,7 +163,7 @@ function Page() {
     return h(K.Card, { key: t, id: t, title: W.topics.biz, icon: 'store', gold: true, shrink: shrink(t) },
       h(K.Pills, { label: W.biz.kinds, list: out.pills.map((p) => ({ id: p || 'all', label: p ? about.whereName(p) : W.biz.all, on: out.id === p, go: () => { s.setWhere(p); s.setFb(''); } })) }),
       h(K.Find, { label: name ? W.biz.findWhere(name) : W.biz.find, hint: name ? W.biz.findWhere(name) : W.biz.find, value: s.fb, type: s.setFb }),
-      found.length ? h(K.Cols, { rows: found, sub: (r) => (r.type === 'event' ? L.under(r, now) : [r.what, Number.isFinite(r.km) ? W.km(L.kmText(r.km)) : r.where].filter(Boolean).join(', ')), open }) : h(K.Note, null, name ? W.biz.noneWhere : W.biz.none),
+      found.length ? h(K.Cols, { key: out.id + '|' + s.fb, rows: found, sub: (r) => (r.type === 'event' ? L.under(r, now) : [r.what, Number.isFinite(r.km) ? W.km(L.kmText(r.km)) : r.where].filter(Boolean).join(', ')), open }) : h(K.Note, null, name ? W.biz.noneWhere : W.biz.none),
       h(K.Btn, { words: name ? W.biz.seeWhere(name, out.rows.length) : W.biz.see(out.rows.length), quiet: true, go: () => s.open('biz') }));
   };
   const live = (t: TopicId) => count[t] > 0 && !off(t);
