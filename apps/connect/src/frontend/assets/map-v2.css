@@ -411,13 +411,13 @@
   --up-say-max: 120px;
   --up-form-min: 128px;
   /* Do (assets/connect-shell.css, "Do"): the founder's drawing's own paper, card and lines */
-  --do-ground: #fbf9f5;                     /* the page under the gold */
-  --do-card: var(--cn-white);
-  --do-text: #0a0908;                       /* its own words: the app's shell softens --text-1 */
-  --do-soft: #5c5444;
-  --do-raised: #efeae0;
-  --do-line: rgba(10, 9, 8, 0.13);
-  --do-tint: color-mix(in srgb, var(--cn-gold-ink) 13%, var(--do-ground));
+  --paper-0: #fbf9f5;                       /* the page under the gold */
+  --paper-1: #ffffff;
+  --paper-2: #efeae0;
+  --paper-ink: #0a0908;                     /* its own words: the app's shell softens --text-1 */
+  --paper-ink-2: #5c5444;
+  --paper-line: rgba(10, 9, 8, 0.13);
+  --do-tint: color-mix(in srgb, var(--cn-gold-ink) 13%, var(--paper-0));
   --do-acc: var(--cn-gold-ink);
   --do-dim: rgba(10, 9, 8, 0.5);
   --do-fs: 15px;
@@ -477,12 +477,12 @@
   --cat-learn: #93b3e0;
   --cat-audiences: #dc9cbb;
   --cat-business: #b5c27f;
-  --do-ground: #0d0c0b;
-  --do-card: #1c1916;
-  --do-text: #f7f4ee;
-  --do-soft: #b9ae9a;
-  --do-raised: #2b2620;
-  --do-line: rgba(247, 244, 238, 0.16);
+  --paper-0: #0d0c0b;
+  --paper-1: #1c1916;
+  --paper-2: #2b2620;
+  --paper-ink: #f7f4ee;
+  --paper-ink-2: #b9ae9a;
+  --paper-line: rgba(247, 244, 238, 0.16);
   --do-tint: color-mix(in srgb, var(--cn-gold-ink) 42%, #14120f);
   --do-acc: color-mix(in srgb, var(--cn-gold-ink) 45%, var(--cn-white));
   --glass-bg: rgba(26, 23, 20, 0.84);

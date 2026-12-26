@@ -298,7 +298,7 @@ discovery; inventing commercial terms or naming a real tenant in-repo.
 
 ## 6. Founder decisions
 
-1. **Connect navigation.** Keep Let’s and Ideas grouped under the Do menu in Connect.
+1. **Connect navigation.** Keep Let’s and Ideas grouped under Do in Connect. Do is one page since 2026-12-26 (the founder's drawing), not a menu.
 2. **Citizens editing at C3.** Only the founder can edit the shared Citizens layout for now. The UI can still adapt to each viewer’s most frequent activity.
 3. **Pilot Preview.** Only tenant owners can configure the Preview layout for their audience.
 4. **Pilot navigation.** Allow external links where feasible, including a radio tenant’s Listen Live link. Support embedding where the provider allows it.

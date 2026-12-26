@@ -617,11 +617,11 @@
   flex: 1 1 auto;
   min-height: 0;
   height: 100%;
-  background: var(--do-ground);
+  background: var(--paper-0);
 }
 [data-mv2='do'],
 [data-mv2='do-sheet'] {
-  color: var(--do-text);
+  color: var(--paper-ink);
   font-family: var(--font-body);
   font-size: var(--do-fs);
   line-height: 22px;
@@ -759,7 +759,7 @@
 [data-mv2='do-need'] p,
 [data-mv2='do-sheet-bar'] p,
 [data-mv2='do-note'] {
-  color: var(--do-soft);
+  color: var(--paper-ink-2);
 }
 [data-mv2='do-link'] {
   flex: none;
@@ -787,7 +787,7 @@
   min-height: 76px;
   padding: var(--space-3) 0;
   border: 0;
-  border-bottom: 1px solid var(--do-line);
+  border-bottom: 1px solid var(--paper-line);
   background: none;
   text-align: left;
 }
@@ -820,7 +820,7 @@
   font-size: var(--cn-fs-13);
   line-height: 18px;
   font-weight: var(--fw-regular);
-  color: var(--do-soft);
+  color: var(--paper-ink-2);
 }
 [data-mv2='do-needs'] {
   display: flex;
@@ -833,7 +833,7 @@
   gap: 14px;
   padding: 22px;
   border-radius: var(--radius-2xl);
-  background: var(--do-card);
+  background: var(--paper-1);
   overflow-wrap: anywhere;
 }
 [data-mv2='do-need'] > div:first-child {
@@ -848,7 +848,7 @@
 [data-mv2='do-bar'] {
   height: 10px;
   border-radius: var(--radius-full);
-  background: var(--do-raised);
+  background: var(--paper-2);
   overflow: hidden;
 }
 [data-mv2='do-bar'] i {
@@ -868,15 +868,15 @@
   max-width: 100%;
   min-height: 46px;
   padding: 0 18px;
-  border: 1px solid var(--do-line);
+  border: 1px solid var(--paper-line);
   border-radius: var(--radius-full);
-  background: var(--do-card);
-  color: var(--do-text);
+  background: var(--paper-1);
+  color: var(--paper-ink);
 }
 [data-mv2='do-pill'][aria-pressed='true'] {
-  background: var(--do-text);
-  border-color: var(--do-text);
-  color: var(--do-ground);
+  background: var(--paper-ink);
+  border-color: var(--paper-ink);
+  color: var(--paper-0);
 }
 
 /* what a word, or "Suggest one", opens */
@@ -897,7 +897,7 @@
   max-width: var(--pt-max);
   max-height: 90%;
   border-radius: 36px 36px 0 0;
-  background: var(--do-ground);
+  background: var(--paper-0);
   overflow: hidden;
 }
 [data-mv2='do-sheet-bar'] {
@@ -927,8 +927,8 @@
   padding: 0;
   border: 0;
   border-radius: var(--radius-full);
-  background: var(--do-raised);
-  color: var(--do-text);
+  background: var(--paper-2);
+  color: var(--paper-ink);
 }
 [data-mv2='do-sheet-body'] {
   overflow-y: auto;
@@ -954,15 +954,15 @@
   width: 100%;
   height: 54px;
   padding: 0 18px;
-  border: 1px solid var(--do-line);
+  border: 1px solid var(--paper-line);
   border-radius: 18px;
-  background: var(--do-card);
-  color: var(--do-text);
+  background: var(--paper-1);
+  color: var(--paper-ink);
   font-size: var(--cn-fs-16);
   font-weight: var(--fw-regular);
 }
 [data-mv2='do-field'] input::placeholder {
-  color: var(--do-soft);
+  color: var(--paper-ink-2);
   opacity: 1;
 }
 /* ── end of Do ── */
