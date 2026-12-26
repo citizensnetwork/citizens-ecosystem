@@ -50,6 +50,8 @@ interface App {
   go: (page: string, params?: Record<string, string>) => void;
   openCreate: (kind: string, record?: Listing | null, preset?: { asMe?: boolean; words?: string; view?: string }) => void;
   noteUpdate: (eventId: string, words: string) => void;
+  myDetails: { ready: boolean };
+  leaveTeam: (id: string) => Promise<boolean>;
   createNewsPost: (form: { title: string; body: string; photos: { file: File; alt: string }[] }, done: (ok: boolean) => void) => void;
 }
 /** What somebody has begun to share: kept while the app is open, one for each identity. */
@@ -332,7 +334,23 @@ function Team({ who, onInvite }: { who: Identity; onInvite?: () => void }) {
     })));
 }
 
-function Organisation({ app, who }: { app: App; who: Identity }) {
+/** A way off the team, asked once more. The seat is taken away by the database (leave_team, migration 230). */
+function Leave({ app, who, onSelf }: { app: App; who: Identity; onSelf: () => void }) {
+  const W = T();
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  if (!asking) return h(Row, { icon: 'LogOut', title: W.leave, sub: W.leaveWhy, onClick: () => setAsking(true), hook: { 'data-door': 'leave' } });
+  const leave = async () => {
+    setBusy(true);
+    if (await app.leaveTeam(who.id)) { app.toast(W.youLeft(who.name), 'gold'); onSelf(); return; }
+    app.toast(W.notSaved, 'red');
+    setBusy(false);
+  };
+  return h('div', { className: 'me-ask', role: 'group', 'aria-label': W.leave, 'data-ask': 'leave' }, h('b', null, W.leaveAsk(who.name)), h('p', null, W.leaveMeans),
+    h('div', null, h('button', { type: 'button', className: 'me-do', disabled: busy, 'data-lead': '', onClick: leave }, W.leaveYes), h('button', { type: 'button', className: 'me-do', disabled: busy, onClick: () => setAsking(false) }, W.leaveNo)));
+}
+
+function Organisation({ app, who, onSelf }: { app: App; who: Identity; onSelf: () => void }) {
   const W = T();
   const here = app.activeContributorId === who.id;
   const posts = window.CCPlacePosts.useWaiting(who.role === 'viewer' ? '' : who.id);
@@ -353,7 +371,8 @@ function Organisation({ app, who }: { app: App; who: Identity }) {
     canEdit && window.PopUps ? h(Row, { icon: 'Store', title: window.MapV2Strings.popUp.name, sub: W.popUpWhy, onClick: tab('catch-us-here') }) : null,
     who.role === 'viewer' ? null : h(Team, { who, onInvite: isOwner ? tab('team') : undefined }),
     who.bio || canEdit ? h(Part, { title: W.known, act: canEdit ? W.change : '', onAct: () => app.openCreate('contributor', app.activeContributor, { view: 'page' }) }, h('p', { className: 'me-quote' }, who.bio || W.noBio)) : null,
-    h('div', { className: 'me-door' }, door));
+    h('div', { className: 'me-door' }, door),
+    !isOwner && app.myDetails.ready && !app.assistMode ? h(Leave, { app, who, onSelf }) : null);
 }
 
 export const MeIdentity = { ME, identitiesOf, kindsOf, Switch, ShareBox, Hero, Organisation, Row, Part };

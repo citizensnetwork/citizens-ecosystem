@@ -663,6 +663,10 @@ function adaptNotification(r) {
   };
 }
 
+/** What a person says about themself on Me (person_details, migration 230). */
+export interface PersonDetails { ready: boolean; homeArea: string; website: string; instagram: string; whatsapp: string; messageFrom: 'everyone' | 'friends' | 'nobody'; lookingFor: string[] }
+const NO_DETAILS: PersonDetails = { ready: false, homeArea: '', website: '', instagram: '', whatsapp: '', messageFrom: 'everyone', lookingFor: [] };
+
 function adaptConversation(r) {
   const other = r.other_user || {};
   return {
@@ -842,6 +846,7 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
   // Active editor/viewer memberships on someone else's live listing (mig 193).
   // A contributor's own dashboard stays theirs until they pick one of these.
   const [teamListings, setTeamListings] = useState([]);
+  const [myDetails, setMyDetails] = useState<PersonDetails>(NO_DETAILS);
   // The approved organisations this person owns; the one on screen is myContributor (pickTeamListing).
   const [ownListings, setOwnListings] = useState([]);
   const [pickedTeamId, setPickedTeamId] = useState(null);
@@ -860,6 +865,8 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
   const [followedOrgs, setFollowedOrgs] = useState(() => new Set());
   // Slice A friends truth: mutual citizen friends (list_my_friends RPC).
   const [citizenFriends, setCitizenFriends] = useState(() => []);
+  // Who follows them and is not followed back yet (list_my_new_followers, migration 230).
+  const [newFollowers, setNewFollowers] = useState(() => []);
   const [followedPlaces, setFollowedPlaces] = useState(() => new Set());
   // P2-04 Save: a PRIVATE bookmark (public.saved_items, migration 183), read and written with the signed-in client under
   // RLS (saved-lib.tsx). Nothing here is ever counted or shown to the listing.
@@ -2467,6 +2474,16 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
     const was = followedOrgs.has(orgId);
     setFollowedOrgs((prev) => { const n = new Set(prev); was ? n.delete(orgId) : n.add(orgId); return n; });
     toast(was ? ('Unfollowed' + (name ? ' ' + name : '')) : ('Now following' + (name ? ' ' + name : '')), 'gold');
+    // a person: following back makes a friend, unfollowing one leaves a follower
+    const person = (was ? citizenFriends : newFollowers).find((p) => p.id === orgId);
+    const move = (back: boolean) => {
+      if (!person) return;
+      const gone = (l) => l.filter((p) => p.id !== orgId);
+      const [take, give] = was === back ? [setNewFollowers, setCitizenFriends] : [setCitizenFriends, setNewFollowers];
+      take(gone);
+      give((l) => gone(l).concat(person));
+    };
+    move(false);
     if (!realUser || !isRealId(orgId)) return;
     (async () => {
       try {
@@ -2474,10 +2491,11 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
         if (!res.ok && res.status !== 409) throw new Error('follow'); // 409 = already following ≈ success
       } catch (e) {
         setFollowedOrgs((prev) => { const n = new Set(prev); was ? n.add(orgId) : n.delete(orgId); return n; });
+        move(true);
         toast('Could not save — please try again.', 'red');
       }
     })();
-  }, [followedOrgs, realUser, toast, guestCannot]);
+  }, [followedOrgs, citizenFriends, newFollowers, realUser, toast, guestCannot]);
 
   const togglePlaceFollow = useCallback((placeId, name) => {
     if (guestCannot('Sign in to follow.')) return;
@@ -2848,6 +2866,7 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
     const sb = window.CC_SUPABASE;
     if (!sb || !realUser) {
       setCitizenFriends([]);
+      setNewFollowers([]);
       return undefined;
     }
     let active = true;
@@ -2867,18 +2886,23 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
         if (followRes.data) setFollowedOrgs(new Set(followRes.data.map((f) => f.followee_id)));
         if (placeRes.data) setFollowedPlaces(new Set(placeRes.data.map((p) => p.place_id)));
         // Mutual citizen friends (mig 206). Empty until the RPC exists / signs in.
-        try {
-          const fr = await sb.rpc('list_my_friends', { p_limit: 100 });
-          if (!active) return;
-          if (fr.error || !Array.isArray(fr.data)) { setCitizenFriends([]); return; }
-          const fallbackName = (W && W.term) ? W.term('user', 'One') : 'Someone';
-          setCitizenFriends(fr.data.map((r) => ({
-            id: r.id,
-            name: (typeof r.display_name === 'string' && r.display_name.trim()) ? r.display_name.trim() : fallbackName,
-            profilePhoto: typeof r.avatar_url === 'string' ? r.avatar_url : '',
-            handle: typeof r.handle === 'string' ? r.handle : '',
-          })).filter((p) => p.id));
-        } catch (e) { if (active) setCitizenFriends([]); }
+        const people = async (fn: string) => {
+          try {
+            const r = await sb.rpc(fn, { p_limit: 100 });
+            if (r.error || !Array.isArray(r.data)) return [];
+            const fallbackName = (W && W.term) ? W.term('user', 'One') : 'Someone';
+            return r.data.map((p) => ({
+              id: p.id,
+              name: (typeof p.display_name === 'string' && p.display_name.trim()) ? p.display_name.trim() : fallbackName,
+              profilePhoto: typeof p.avatar_url === 'string' ? p.avatar_url : '',
+              handle: typeof p.handle === 'string' ? p.handle : '',
+            })).filter((p) => p.id);
+          } catch (e) { return []; }
+        };
+        const [friends, fresh] = await Promise.all([people('list_my_friends'), people('list_my_new_followers')]);
+        if (!active) return;
+        setCitizenFriends(friends);
+        setNewFollowers(fresh);
       } catch (e) { /* seeding is best-effort */ }
     })();
     return () => { active = false; };
@@ -2958,6 +2982,66 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
     })();
     return () => { active = false; };
   }, [realUser]);
+
+  // ── What the person says about themself (person_details, migration 230) ──
+  //  Their own row only. `ready` is false until the table can be read, and nothing that needs it is offered (me-person.tsx).
+  //  Without a database (the demo) it is kept for the visit.
+  useEffect(() => {
+    const sb = window.CC_SUPABASE;
+    if (!sb) { setMyDetails((prev) => ({ ...prev, ready: true })); return undefined; }
+    setMyDetails(NO_DETAILS);
+    if (!realUser) return undefined;
+    let active = true;
+    (async () => {
+      try {
+        const { data, error } = await sb.from('person_details').select('home_area, website_url, instagram_handle, whatsapp_number, message_from, looking_for').eq('profile_id', realUser.id).maybeSingle();
+        if (!active || error) return;
+        const d: Partial<Record<'home_area' | 'website_url' | 'instagram_handle' | 'whatsapp_number', string>> & { message_from?: PersonDetails['messageFrom']; looking_for?: string[] } = data || {};
+        setMyDetails({
+          ready: true, homeArea: d.home_area || '', website: d.website_url || '', instagram: d.instagram_handle || '', whatsapp: d.whatsapp_number || '',
+          messageFrom: d.message_from || 'everyone', lookingFor: Array.isArray(d.looking_for) ? d.looking_for : [],
+        });
+      } catch (e) { /* not offered this time */ }
+    })();
+    return () => { active = false; };
+  }, [realUser && realUser.id]);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Keeps some of it. True when it is saved; what was there comes back when it is not. */
+  const saveMyDetails = useCallback(async (patch: Partial<PersonDetails>): Promise<boolean> => {
+    const before = myDetails;
+    setMyDetails((prev) => ({ ...prev, ...patch }));
+    const sb = window.CC_SUPABASE;
+    if (!sb) return true;
+    const row: Record<string, string | string[] | null> = { profile_id: realUser ? realUser.id : '', updated_at: new Date().toISOString() };
+    const has = (key: keyof PersonDetails) => Object.prototype.hasOwnProperty.call(patch, key);
+    if (has('homeArea')) row.home_area = patch.homeArea || null;
+    if (has('website')) row.website_url = patch.website || null;
+    if (has('instagram')) row.instagram_handle = patch.instagram || null;
+    if (has('whatsapp')) row.whatsapp_number = patch.whatsapp || null;
+    if (has('messageFrom')) row.message_from = patch.messageFrom || 'everyone';
+    if (has('lookingFor')) row.looking_for = patch.lookingFor || [];
+    try {
+      const { error } = await sb.from('person_details').upsert(row, { onConflict: 'profile_id' });
+      if (error) throw error;
+      return true;
+    } catch (e) {
+      setMyDetails(before);
+      return false;
+    }
+  }, [realUser, myDetails]);
+
+  /** An editor or a viewer takes themself off a team (leave_team, migration 230). True when they are off it. */
+  const leaveTeam = useCallback(async (contributorId: string): Promise<boolean> => {
+    const sb = window.CC_SUPABASE;
+    if (!sb) return false;
+    try {
+      const { data, error } = await sb.rpc('leave_team', { p_contributor_id: contributorId });
+      if (error || data !== true) return false;
+    } catch (e) { return false; }
+    setPickedTeamId((prev) => (prev === contributorId ? null : prev));
+    setTeamListings((prev) => prev.filter((t) => t.id !== contributorId));
+    return true;
+  }, []);
 
   // ── Real admin data (Phase 3): applications, reports, platform stats ──
   useEffect(() => {
@@ -3869,7 +3953,7 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
     guestMode, browseAsGuest, showSignIn, authResolved,
     role, setRole, nav, go, goBack, byPress, resetNav, handleBack, registerBackGuard,
     user, activeContributor, activeContributorId,
-    listingRole, ownListings, teamListings, pickTeamListing,
+    listingRole, ownListings, teamListings, pickTeamListing, leaveTeam, myDetails, saveMyDetails,
     events, places, feedsSettled, ownEvents, ownPlaces, findEvent, findPlace, entityStatus, shareLink,
     contributors, applications, conversations, notifications,
     ideas, toggleIdeaVote, submitIdea, scheduleKingdomProject, confirmIdea,
@@ -3878,7 +3962,7 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
     assistMode, assistLoginAs, exitAssist,
     myApplication, myContributor, contributorDash,
     contributorStatus, setContributorStatus, updateMyApplication,
-    connected, considering, followedOrgs, followedPlaces, citizenFriends, savedContributors, savedPlaces,
+    connected, considering, followedOrgs, followedPlaces, citizenFriends, newFollowers, savedContributors, savedPlaces,
     realUser,
     isAdmin: role === 'admin', isContributor: ownsOne, isCitizen: role === 'citizen',
     // A citizen whose Contributor application is waiting for an admin (D-12): their Dashboard is the "being reviewed" page.

@@ -23,6 +23,9 @@ const from = vi.fn((table: string) => {
   };
 });
 
+// person_details_shown (migration 230): one row when this caller may open the page, none when they may not
+const shown = vi.fn();
+const rpc = vi.fn(() => ({ maybeSingle: shown }));
 const mockGetRouteAuth = vi.fn();
 
 vi.mock("@/lib/supabase/route", () => ({
@@ -50,11 +53,12 @@ describe("GET /api/citizens/[handle]", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockGetRouteAuth.mockResolvedValue({
-      supabase: { from },
+      supabase: { from, rpc },
       user: null,
     });
     maybeSingle.mockResolvedValue({ data: PERSON, error: null });
     momentsLimit.mockResolvedValue({ data: [], error: null });
+    shown.mockResolvedValue({ data: null, error: null });
   });
 
   it("rejects malformed handles", async () => {
@@ -82,6 +86,7 @@ describe("GET /api/citizens/[handle]", () => {
       handle: PERSON.handle,
       discoverable: true,
       profile_video_url: PERSON.profile_video_url,
+      details: null,
       moments: [{ id: "m1", body: "Hello today", image_url: null, created_at: "2026-12-07T10:00:00Z", expires_at: "2026-12-08T10:00:00Z" }],
       is_self: false,
     });
@@ -100,13 +105,31 @@ describe("GET /api/citizens/[handle]", () => {
     expect(res.status).toBe(404);
   });
 
+  it("opens a private page to whoever the database lets in, with only what it gives them", async () => {
+    maybeSingle.mockResolvedValue({ data: { ...PERSON, discoverable: false }, error: null });
+    const row = { home_area: "Hatfield", website_url: null, instagram_handle: "grace", whatsapp_number: "+27821234567" };
+    shown.mockResolvedValue({ data: row, error: null });
+    const res = await mod.GET(new Request("http://localhost/api/citizens/grace_walker"), { params: Promise.resolve({ handle: "grace_walker" }) });
+    expect(res.status).toBe(200);
+    expect((await res.json()).data.details).toEqual(row);
+    expect(rpc).toHaveBeenCalledWith("person_details_shown", { p_person: PERSON.id });
+  });
+
+  it("before migration 230 a private page stays closed and an open one stays open", async () => {
+    shown.mockResolvedValue({ data: null, error: { code: "PGRST202", message: "not found" } });
+    const get = () => mod.GET(new Request("http://localhost/api/citizens/grace_walker"), { params: Promise.resolve({ handle: "grace_walker" }) });
+    expect((await get()).status).toBe(200);
+    maybeSingle.mockResolvedValue({ data: { ...PERSON, discoverable: false }, error: null });
+    expect((await get()).status).toBe(404);
+  });
+
   it("lets the owner see their private profile", async () => {
     maybeSingle.mockResolvedValue({
       data: { ...PERSON, discoverable: false },
       error: null,
     });
     mockGetRouteAuth.mockResolvedValue({
-      supabase: { from },
+      supabase: { from, rpc },
       user: { id: PERSON.id },
     });
     const res = await mod.GET(new Request("http://localhost/api/citizens/grace_walker"), {

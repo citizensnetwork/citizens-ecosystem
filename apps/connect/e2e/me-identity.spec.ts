@@ -179,7 +179,7 @@ test("what the person plans is theirs, even with an organisation on screen a mom
   // it is on her own calendar, and the organisation's events are not
   await page.goto("/me");
   await expect(page.locator(".me-page")).toContainText("Ann Baker");
-  await page.getByRole("tab", { name: "Calendar" }).click();
+  await page.getByRole("button", { name: "Calendar", exact: true }).click();
   await expect(page.locator(".mc-cal")).not.toContainText(EVENT.title);
 });
 

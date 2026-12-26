@@ -3,8 +3,12 @@
  *
  * Public citizen profile by @handle (path has no @). Returns display-safe
  * fields only when the profile is discoverable, or when the caller is the
- * same person. Non-discoverable strangers get 404 (no private leak beyond
- * uniqueness of the handle itself).
+ * same person or a friend (both follow each other). Non-discoverable
+ * strangers get 404 (no private leak beyond uniqueness of the handle itself).
+ *
+ * `details` (home area, links; migration 230) is what person_details_shown
+ * gives this caller: the database decides, and a phone number is a friend's
+ * only. Before that migration there is no answer, so the page is as it was.
  *
  * Moments (mig 188/207) and profile_video_url (mig 208) follow the same
  * audience as the profile itself — discoverable / self.
@@ -58,7 +62,10 @@ export async function GET(
   }
 
   const isSelf = !!(user && user.id === profile.id);
-  if (!profile.discoverable && !isSelf) {
+  const { data: shown } = await supabase
+    .rpc("person_details_shown", { p_person: profile.id })
+    .maybeSingle<{ home_area: string | null; website_url: string | null; instagram_handle: string | null; whatsapp_number: string | null }>();
+  if (!profile.discoverable && !isSelf && !shown) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
@@ -89,6 +96,9 @@ export async function GET(
       handle: profile.handle,
       discoverable: profile.discoverable,
       profile_video_url: video,
+      details: shown
+        ? { home_area: shown.home_area, website_url: shown.website_url, instagram_handle: shown.instagram_handle, whatsapp_number: shown.whatsapp_number }
+        : null,
       moments: momentsError ? [] : (momentsRows ?? []),
       is_self: isSelf,
     },

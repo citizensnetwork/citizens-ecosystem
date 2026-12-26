@@ -144,6 +144,7 @@ test.describe("Connect on an event", () => {
     await expect(screen.getByRole("button", { name: "Connected" })).toBeVisible();
 
     await page.evaluate(() => (window as unknown as { __cc: { go: (p: string) => void } }).__cc.go("settings"));
+    await page.locator("[data-group='connect']").click();
     const row = page.locator("[data-setting='connect-default']");
     await expect(row).toBeVisible();
     await row.getByRole("switch", { name: "Ask me each time" }).click();

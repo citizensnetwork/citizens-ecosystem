@@ -1,9 +1,7 @@
-// Me hub, Messages, Friends, and Settings (pack 03). Role comes from the signed-in session.
+// Me: the page, the person's own picture and name, the editor behind "Change", the month calendar and the one way to a listing.
 // Who the person is here as, and the box they share from, are me-identity.tsx: chosen as an organisation, Me is that organisation's
-// corner; as themself it is this file's Personal. Notes are Moments (server, 1-day, max 5 — mig 188/207).
-// Intro video (~60s) lives on profiles.profile_video_url (mig 208). Theme writes citizens-theme.
-// Profile name and bio save through the existing saveProfile. Notification
-// switches use the existing preference keys.
+// corner; as themself everything under the box is me-person.tsx, and their settings are me-settings.tsx.
+// Intro video (~60s) lives on profiles.profile_video_url (mig 208); home area and links in person_details (mig 230).
 const h = React.createElement;
 const { useState, useEffect, useRef } = React;
 
@@ -12,41 +10,16 @@ function initials(name) {
   const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
   return ((parts[0] || 'C')[0] + (parts[1] ? parts[1][0] : '')).toUpperCase();
 }
-function themeNow() {
-  const M = window.MapV2;
-  if (M && typeof M.themePref === 'function') return M.themePref();
-  return 'System';
-}
-function resolved() {
-  const M = window.MapV2;
-  return M && M.resolvedTheme ? M.resolvedTheme() : 'light';
-}
 function icon(paths) {
   return h('svg', {
     viewBox: '0 0 24 24', width: '100%', fill: 'none', stroke: 'currentColor',
     strokeWidth: '2', strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true',
   }, paths.map((d, i) => h('path', { key: i, d })));
 }
-const ICONS = {
-  messages: ['M8 9h8M8 13h5', 'M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9l-4 3v-3H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z'],
-  friends: ['M16 20v-1a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v1', 'M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', 'M20 20v-1a3 3 0 0 0-2.2-2.9', 'M16 5.1a3 3 0 0 1 0 5.8'],
-  settings: ['M4 8h10', 'M18 8h2', 'M4 16h2', 'M10 16h10', 'M14 6v4', 'M8 14v4'],
-  shield: ['M12 3 5 6v6c0 4 3 6.5 7 8 4-1.5 7-4 7-8V6z'],
-  calendar: ['M7 3v3M17 3v3M4 8h16', 'M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z'],
-  pencil: ['M4 20h4l10-10-4-4L4 16z', 'M13 7l4 4'],
-};
-function Glyph({ name }: { name: string }) {
-  return h('span', { className: 'inline-icon' }, icon(ICONS[name] || ICONS.settings));
-}
+const PENCIL = ['M4 20h4l10-10-4-4L4 16z', 'M13 7l4 4'];
+const Pencil = () => h('span', { className: 'inline-icon' }, icon(PENCIL));
 function jhb(date, opt) {
   return new Intl.DateTimeFormat('en-GB', Object.assign({ timeZone: 'Africa/Johannesburg' }, opt)).format(date);
-}
-function monthLabel(date) {
-  return jhb(date, { month: 'long' });
-}
-
-function Switch({ on, onClick, label }: { on: boolean; onClick: Fn; label: string }) {
-  return h('button', { type: 'button', className: 'ps-switch' + (on ? ' on' : ''), role: 'switch', 'aria-checked': on, 'aria-label': label, onClick }, h('i'));
 }
 
 // Click the visible photo → pick a file → upload (avatar | cover).
@@ -87,8 +60,7 @@ function ListingDoor({ app, listing }: { app: any; listing: { name: string } | n
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const T = W();
-  const card = (title: string, sub: string, onClick: () => void) => h('button', { type: 'button', className: 'me-contrib cn-glass', 'data-door': 'listing', onClick },
-    h('span', null, h('b', null, title), h('small', null, sub)), h('span', { 'aria-hidden': 'true' }, '→'));
+  const card = (title: string, sub: string, onClick: () => void) => h(window.MeIdentity.Row, { icon: 'Plus', title, sub, onClick, hook: { 'data-door': 'listing' } });
   if (app.isPendingApplicant && !listing) return card(window.WORLD.t('screen.apply.pendingTitle'), T.waitingWhy, () => app.go('dashboard'));
   const rejected = !listing && app.contributorStatus === 'rejected';
   // It only asks (C10): nothing is anybody's until they confirm on the screen this opens (listing-claim.tsx).
@@ -137,26 +109,6 @@ function plansOf(app: { realUser: { id: string } | null; ownEvents: { id: string
   return theirs.concat(all.filter((e) => !!app.connected && app.connected.has(e.id) && theirs.indexOf(e) === -1));
 }
 
-function agendaGroups(events) {
-  const groups = [];
-  (events || []).forEach((e) => {
-    const when = e.date || e.startsAt;
-    const t = when ? Date.parse(when) : NaN;
-    if (Number.isNaN(t)) return;
-    const date = new Date(t);
-    const label = monthLabel(date);
-    let g = groups.find((x) => x.label === label);
-    if (!g) { g = { label, items: [], current: label === monthLabel(new Date()) }; groups.push(g); }
-    g.items.push({
-      day: jhb(date, { day: 'numeric' }),
-      title: e.title || 'Gathering',
-      meta: [e.time, e.location].filter(Boolean).join(' · '),
-    });
-  });
-  if (!groups.length) groups.push({ label: monthLabel(new Date()), items: [], current: true });
-  return groups;
-}
-
 // ── The phone's month calendar (founder, 2026-11-25) ──
 // Months scroll down from this one, each name large; today wears a soft gold; an event is a bar in each of its days
 // (every day it runs, up to a month). A day with events opens its list under that month. Dates are read in SAST.
@@ -164,7 +116,7 @@ const CAL_MONTHS = 12;
 const CAL_SPAN_MAX = 31;
 const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const DAY_MS = 86400000;
-let sastDay = null;   // one formatter for every cell (en-CA writes YYYY-MM-DD)
+let sastDay: Intl.DateTimeFormat | null = null;   // one formatter for every cell (en-CA writes YYYY-MM-DD)
 function sastKey(t: number) {
   if (!sastDay) sastDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Johannesburg', year: 'numeric', month: '2-digit', day: '2-digit' });
   return sastDay.format(new Date(t));
@@ -239,25 +191,11 @@ function MonthCalendar({ events, onOpen }: { events: any; onOpen: Fn }) {
     months);
 }
 
-/** `between`: who they are here as and the box they share from, under the name. */
-function Personal({ app, listing, shown, onSpace, onEdit, onExplore, between }: { app: any; listing: any; shown: any; onSpace: Fn; onEdit: Fn; onExplore: Fn; between: React.ReactNode }) {
-  // A phone shows Me or the calendar, switched under the name; a wide screen shows both side by side (CSS).
-  const [view, setView] = useState('me');
-  const fallbackName = (window.WORLD && window.WORLD.term) ? window.WORLD.term('user', 'One') : 'Someone';
-  const name = shown.name || fallbackName;
-  const handle = (app.myProfileMeta && app.myProfileMeta.handle) || shown.handle || '';
-  const unread = app.unreadMsgs || 0;
-  const notices = (app.notifications || []).filter((n) => !n.read).slice(0, 4);
+/** `between`: who they are here as and the box they share from, under the name. The rest is me-person.tsx. */
+function Personal({ app, listing, shown, onSpace, onEdit, between }: { app: any; listing: any; shown: any; onSpace: Fn; onEdit: () => void; between: React.ReactNode }) {
+  const name = shown.name || window.WORLD.term('user', 'One');
+  const handle = (app.myProfileMeta && app.myProfileMeta.handle) || '';
   const mine = React.useMemo(() => plansOf(app), [app.ownEvents, app.events, app.connected, app.realUser]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const months = agendaGroups(mine);
-  const links = [
-    ['Instagram', shown.instagram],
-    ['Website', shown.website],
-    ['WhatsApp', shown.whatsapp],
-  ].filter((row) => row[1]);
-  const photos = Array.isArray(shown.photos) ? shown.photos.filter(Boolean) : [];
-  const suggest = (app.events || []).find((e) => e.coverPhoto) || (app.places || [])[0] || null;
-  const areaName = shown.homeArea || shown.location || '';
   const avatarTap = usePhotoTap('avatar', (url) => {
     if (app.updateAvatar) app.updateAvatar(url);
     if (app.toast) app.toast('Profile photo updated', 'green');
@@ -278,7 +216,7 @@ function Personal({ app, listing, shown, onSpace, onEdit, onExplore, between }: 
         onClick: coverTap.open,
       }, shown.coverPhoto ? h('img', { src: shown.coverPhoto, alt: '' }) : null),
       h('div', { className: 'me-hero-tools' },
-        h('button', { type: 'button', className: 'cn-round', 'aria-label': 'Edit your personal profile', onClick: onEdit }, h(Glyph, { name: 'pencil' }))),
+        h('button', { type: 'button', className: 'cn-round', 'aria-label': 'Edit your personal profile', onClick: onEdit }, h(Pencil))),
       h('div', { className: 'me-hero-plate' },
         h('button', {
           type: 'button',
@@ -288,96 +226,54 @@ function Personal({ app, listing, shown, onSpace, onEdit, onExplore, between }: 
           onClick: avatarTap.open,
         },
           shown.profilePhoto ? h('img', { src: shown.profilePhoto, alt: '' }) : h('span', null, initials(name)),
-          h('span', { className: 'me-avatar-edit', 'aria-hidden': 'true' }, h(Glyph, { name: 'pencil' })))),
+          h('span', { className: 'me-avatar-edit', 'aria-hidden': 'true' }, h(Pencil)))),
       h('h1', null, name),
       h('p', null,
         handle ? h('button', { type: 'button', className: 'me-handle', onClick: () => app.go && app.go('profile', { handle }) }, '@' + handle)
           : app.realUser ? h('button', { type: 'button', className: 'me-handle', onClick: onEdit }, window.MapV2Strings.me.noHandle) : null,
-        areaName ? h('span', null, areaName) : null)),
+        app.myDetails.homeArea ? h('span', null, app.myDetails.homeArea) : null)),
     between,
-    h('div', { className: 'me-view cn-glass', role: 'tablist', 'aria-label': 'Show' },
-      [['me', 'Me'], ['calendar', 'Calendar']].map((v) => h('button', {
-        key: v[0], type: 'button', role: 'tab', 'aria-selected': view === v[0], className: view === v[0] ? 'on' : '',
-        onClick: () => setView(v[0]),
-      }, v[0] === 'me' && window.ConnectChrome
-        ? h('span', { className: 'inline-icon' }, h(window.ConnectChrome.Icon, { kind: 'Me' }))
-        : h(Glyph, { name: 'calendar' }), v[1]))),
-    view === 'calendar' ? h(MonthCalendar, { events: mine, onOpen: (id) => app.go('event', { id: id }) }) : null,
-    h('div', { className: 'me-columns', 'data-view': view },
-      h('div', { className: 'me-left' },
-        shown.bio ? h('p', { className: 'me-bio' }, shown.bio) : null,
-        links.length ? h('div', { className: 'me-links' }, h('div', { className: 'mc-link-chips' }, links.map((row) => h('span', { key: row[0] }, row[1])))) : null,
-        // A guest browses freely; signing in is one tap from Me (it used to sit in the account menu).
-        !app.authed && app.showSignIn ? h('div', { className: 'me-signin cn-glass' },
-          h('span', null, h('b', null, 'You are browsing as a guest'), h('small', null, 'Sign in to save, follow and message as yourself.')),
-          h('button', { type: 'button', className: 'cn-primary', onClick: () => app.showSignIn() }, 'Sign in')) : null,
-        h('div', { className: 'me-space-links', 'aria-label': 'Messages, friends and settings' },
-          [['Messages', unread ? unread + ' waiting' : 'Your chats', 'messages'], ['Friends', 'People you walk with', 'friends'], ['Settings', 'Make it yours', 'settings']].map((c) =>
-            h('button', { key: c[0], type: 'button', className: 'cn-glass', onClick: () => onSpace(c[0]) },
-              h(Glyph, { name: c[2] }),
-              h('b', null, c[0], c[0] === 'Messages' && unread ? h('span', { className: 'count-dot' }, String(unread)) : null),
-              h('small', null, c[1])))),
-        app.isAdmin ? h(window.MeIdentity.Row, { icon: 'ShieldCheck', title: window.MapV2Strings.me.admin, sub: window.MapV2Strings.me.adminWhy, onClick: () => app.go('admin'), hook: { 'data-door': 'admin' } }) : null,
-        h(ListingDoor, { app, listing }),
-        // Offer services (migration 222): anyone lists what they offer and stays a citizen; a guest sees it and signs in to use it
-        window.CCServices ? h(window.CCServices.MyServices, { app }) : null,
-        (app.myProfileMeta && app.myProfileMeta.profileVideoUrl && window.UI && window.UI.safeUrl(app.myProfileMeta.profileVideoUrl))
-          ? h('section', { className: 'me-intro-video cn-glass', 'data-me': 'intro-video-view' },
-            h('h2', null, 'Your intro'),
-            h('video', {
-              src: window.UI.safeUrl(app.myProfileMeta.profileVideoUrl),
-              controls: true, playsInline: true,
-              style: { width: '100%', maxHeight: '16rem', borderRadius: '0.75rem', background: 'var(--cn-black)' },
-            }))
-          : null,
-        h('section', { className: 'me-photos' },
-          h('div', { className: 'cn-row' },
-            h('h2', null, 'Your photos', h('small', null, String(photos.length).padStart(2, '0'))),
-            h('button', { type: 'button', className: 'cn-text', onClick: onEdit }, 'Edit')),
-          h('div', { className: 'mc-gallery sm' },
-            photos.map((src, n) => h('span', { key: src + n, className: 'mc-thumb' }, h('img', { src, alt: 'Your photo ' + (n + 1) }))),
-            h('button', { type: 'button', className: 'mc-add', 'aria-label': 'Add a photo', onClick: onEdit }, '＋'))),
-        h('section', null,
-          h('h2', null, 'Notifications', h('small', null, String(notices.length).padStart(2, '0'))),
-          notices.length ? notices.map((n) => h('div', { key: n.id, className: 'notice-wrap' },
-            h('button', { type: 'button', className: 'notice', onClick: () => { if (n.convId) onSpace('Messages'); else if (app.readNotification) app.readNotification(n.id); } },
-              h('b', null, n.title), n.body ? h('small', null, n.body) : null),
-            h('button', { type: 'button', className: 'notice-x', 'aria-label': 'Dismiss: ' + (n.title || 'notice'), onClick: () => app.readNotification && app.readNotification(n.id) }, '×')))
-            : h('p', { className: 'notice' }, 'You’re all caught up.')),
-        h('section', { className: 'for-you' },
-          h('h2', null, 'For you'),
-          suggest ? h('button', { type: 'button', className: 'me-recommend', onClick: onExplore },
-            suggest.coverPhoto ? h('img', { src: suggest.coverPhoto, alt: '' }) : null,
-            h('span', null, suggest.title || suggest.name, h('small', null, ((suggest.location || areaName || 'Nearby') + ' →')))) : null,
-          h('button', { type: 'button', className: 'cn-text', onClick: onExplore }, 'Communities around ' + (areaName || 'you') + ' →'))),
-      h('section', { className: 'me-calendar cn-glass' },
-        h(Glyph, { name: 'calendar' }),
-        h('h2', null, 'Your calendar'),
-        h('small', null, 'Your agenda · SAST'),
-        months.map((g) => h('button', {
-          key: g.label, type: 'button', className: 'agenda-month' + (g.current ? ' current' : ''),
-          onClick: () => onSpace('Calendar'),
-        },
-        h('span', null, g.label),
-        h('div', null, g.items.length ? g.items.map((item) => h('div', { key: g.label + item.day + item.title },
-          h('b', null, item.day), h('p', null, item.title), item.meta ? h('small', null, item.meta) : null))
-          : h('p', null, 'Nothing on the agenda yet.')))))));
+    h(window.MePerson.Person, { app, mine, listing: h(ListingDoor, { app, listing }), onSpace, onEdit }));
 }
 
-function Editor({ app, shown, onClose, onSave }: { app: any; shown: any; onClose: Fn; onSave: Fn }) {
+/** What somebody typed for a link, as it is kept; null when it cannot be one. */
+function tidy(kind: 'website' | 'instagram' | 'whatsapp', typed: string): string | null {
+  const v = typed.trim();
+  if (!v) return '';
+  if (kind === 'website') {
+    const url = /^https?:\/\//i.test(v) ? v : 'https://' + v;
+    try { return /\./.test(new URL(url).hostname) && !/[\s<>"]/.test(url) && url.length <= 300 ? url : null; } catch (e) { return null; }
+  }
+  if (kind === 'instagram') {
+    const name = v.replace(/^(https?:\/\/)?(www\.)?instagram\.com\//i, '').replace(/^@/, '').replace(/[/?].*$/, '');
+    return /^[A-Za-z0-9._]{1,30}$/.test(name) ? name : null;
+  }
+  // the link a listing's number gets (data.tsx) is the number as the world dials it
+  const link = /^[+\d][\d\s().-]*$/.test(v) ? window.DATA.getSocialPlatform('whatsapp').urlFor(v) : '';
+  const digits = link.replace(/^https:\/\/wa\.me\//, '');
+  return /^\d{7,15}$/.test(digits) ? '+' + digits : null;
+}
+
+function Editor({ app, shown, onClose }: { app: any; shown: any; onClose: Fn }) {
+  window.useBackGuard(true, onClose);
+  const E = window.MapV2Strings.me.edit;
+  const kept = app.myDetails;
   const MediaPicker = window.UI && window.UI.MediaPicker;
   const [name, setName] = useState(shown.name || '');
   const [about, setAbout] = useState(shown.bio || '');
-  const [home, setHome] = useState(shown.homeArea || '');
-  const [site, setSite] = useState(shown.website || '');
-  const [ig, setIg] = useState(shown.instagram || '');
-  const [wa, setWa] = useState(shown.whatsapp || '');
+  const [home, setHome] = useState(kept.homeArea);
+  const [site, setSite] = useState(kept.website);
+  const [ig, setIg] = useState(kept.instagram);
+  const [wa, setWa] = useState(kept.whatsapp);
+  const [wrong, setWrong] = useState('');
+  const [busy, setBusy] = useState(false);
   const [photo, setPhoto] = useState(shown.profilePhoto || '');
   const [cover, setCover] = useState(shown.coverPhoto || '');
   const metaHandle = (app.myProfileMeta && app.myProfileMeta.handle) || shown.handle || '';
   const [handle, setHandle] = useState(metaHandle);
   // discoverable defaults false in the DB; do not treat "missing" as public.
-  const [seen, setSeen] = useState(shown.seenBy || ((app.myProfileMeta && app.myProfileMeta.discoverable) ? 'Everyone' : 'Friends'));
+  const wasSeen = (app.myProfileMeta && app.myProfileMeta.discoverable) ? 'Everyone' : 'Friends';
+  const [seen, setSeen] = useState(wasSeen);
   const fallbackName = (window.WORLD && window.WORLD.term) ? window.WORLD.term('user', 'One') : 'Someone';
   const onPhoto = (url) => {
     setPhoto(url || '');
@@ -390,6 +286,23 @@ function Editor({ app, shown, onClose, onSave }: { app: any; shown: any; onClose
   };
   const avatarTap = usePhotoTap('avatar', onPhoto, app.toast);
   const coverTap = usePhotoTap('cover', onCover, app.toast);
+  // It closes only when everything is kept: what could not be saved is still in its box.
+  const save = async () => {
+    if (busy) return;
+    const links = { website: tidy('website', site), instagram: tidy('instagram', ig), whatsapp: tidy('whatsapp', wa) };
+    const bad = kept.ready ? (Object.keys(links) as (keyof typeof links)[]).find((k) => links[k] === null) : undefined;
+    if (bad) { setWrong(E.bad[bad]); return; }
+    setWrong('');
+    setBusy(true);
+    const details = { homeArea: home.trim(), website: links.website || '', instagram: links.instagram || '', whatsapp: links.whatsapp || '' };
+    const changed = kept.ready && (Object.keys(details) as (keyof typeof details)[]).some((k) => details[k] !== kept[k]);
+    const saved = !changed || await app.saveMyDetails(details);
+    if (!saved) { setWrong(window.MapV2Strings.me.notSaved); setBusy(false); return; }
+    const ok = await new Promise((done) => { app.saveProfile({ name: name.trim(), bio: about.trim(), handle: handle.trim().replace(/^@/, '') }, done); });
+    if (ok && seen !== wasSeen) app.setDiscoverable(seen === 'Everyone');
+    setBusy(false);
+    if (ok) onClose();
+  };
   const handleHint = handle
     ? ('Your public link: /u/' + handle.trim().toLowerCase().replace(/^@/, ''))
     : '3–30 lowercase letters, numbers, or underscores. Optional until you want a public link.';
@@ -442,18 +355,14 @@ function Editor({ app, shown, onClose, onSave }: { app: any; shown: any; onClose
           }),
           h('small', null, handleHint)),
         h('label', null, 'About you', h('textarea', { maxLength: 160, value: about, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setAbout(e.target.value) }), h('small', null, about.length + '/160')),
-        h('label', null, 'Home area', h('input', { value: home, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setHome(e.target.value) })),
-        h('label', null, 'Instagram', h('input', { value: ig, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setIg(e.target.value) })),
-        h('label', null, 'Website', h('input', { placeholder: 'Your site, if you have one', value: site, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setSite(e.target.value) })),
-        h('label', null, 'WhatsApp', h('input', { value: wa, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setWa(e.target.value) })),
+        kept.ready ? h(React.Fragment, null,
+          h('label', null, E.area, h('input', { value: home, maxLength: 60, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setHome(e.target.value) }), h('small', null, E.areaHint)),
+          h('label', null, E.instagram, h('input', { value: ig, autoCapitalize: 'none', spellCheck: false, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setIg(e.target.value) })),
+          h('label', null, E.website, h('input', { value: site, inputMode: 'url', autoCapitalize: 'none', spellCheck: false, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setSite(e.target.value) })),
+          h('label', null, E.whatsapp, h('input', { value: wa, type: 'tel', onChange: (e: React.ChangeEvent<HTMLInputElement>) => setWa(e.target.value) }), h('small', null, E.whatsappWhy))) : null,
         h(IntroVideoField, { app, toast: app.toast }),
-        h('button', {
-          type: 'button', className: 'cn-primary cs-plate', style: { '--acc': 'var(--cn-gold)' },
-          onClick: () => onSave({
-            name: name.trim(), bio: about, handle: handle.trim().replace(/^@/, ''),
-            homeArea: home, website: site, instagram: ig, whatsapp: wa, seenBy: seen, profilePhoto: photo,
-          }),
-        }, 'Save'))));
+        wrong ? h('p', { role: 'alert', className: 'me-share-note' }, wrong) : null,
+        h('button', { type: 'button', className: 'cn-primary cs-plate', style: { '--acc': 'var(--cn-gold)' }, disabled: busy, onClick: save }, 'Save'))));
 }
 
 function IntroVideoField({ app, toast }: { app: any; toast: any }) {
@@ -507,280 +416,6 @@ function IntroVideoField({ app, toast }: { app: any; toast: any }) {
       url ? h('button', { type: 'button', className: 'cn-text', disabled: busy, onClick: onClear }, 'Remove') : null));
 }
 
-function CalendarPanel({ events, onClose, onExplore }: { events: any; onClose: Fn; onExplore: Fn }) {
-  const now = new Date();
-  const label = jhb(now, { month: 'long', year: 'numeric' });
-  const months = agendaGroups(events);
-  return h('div', { className: 'cn-overlay', role: 'dialog', 'aria-label': 'Calendar' },
-    h('div', { className: 'cn-modal cn-glass' },
-      h('div', { className: 'cn-row' }, h('h2', null, 'Your calendar'), h('button', { type: 'button', className: 'cn-round', 'aria-label': 'Close', onClick: onClose }, '×')),
-      h('p', null, label + ' · SAST'),
-      months.map((g) => h('div', { key: g.label, className: 'agenda-month' + (g.current ? ' current' : '') },
-        h('span', null, g.label),
-        h('div', null, g.items.length ? g.items.map((item) => h('div', { key: item.day + item.title }, h('b', null, item.day), h('p', null, item.title), item.meta ? h('small', null, item.meta) : null)) : h('p', null, 'Nothing on the agenda yet.')))),
-      h('button', { type: 'button', className: 'cn-primary', onClick: onExplore }, 'Explore Connect ↗')));
-}
-
-const NOTIF_ROWS = [
-  ['announcements', 'When a conversation is waiting', ''],
-  ['friends_activity', 'Friend activity', 'When people you walk with consider an event'],
-  ['event_reminders', 'Events near you', 'A gentle note, never a flood'],
-  ['contributor_updates', 'Broadcasts & updates', 'New events and news from Contributors you follow, and updates from places & events you follow'],
-  ['weekly_digest', 'Weekly guide', window.WORLD ? window.WORLD.t('screen.settings.weeklyDigest') : ''],
-];
-
-// One-hand mode (INNOV-02, founder 2026-11-28) lives in map-one-hand.tsx; a test that loads this file alone has no map.
-const OFF_HAND = { on: false, hand: 'right' };
-const useOneHand = (window.MapOneHand && window.MapOneHand.usePref) || (() => OFF_HAND);
-const setOneHand = (p) => { if (window.MapOneHand) window.MapOneHand.setPref(p); };
-// The quiet cards (INNOV-03/04, connect-quiet.tsx): the weekly card ON and "starting soon" OFF by default.
-const QUIET_DEFAULT = { weekly: true, soon: false };
-const useQuiet = (window.ConnectQuiet && window.ConnectQuiet.usePref) || (() => QUIET_DEFAULT);
-const setQuiet = (p) => { if (window.ConnectQuiet) window.ConnectQuiet.setPref(p); };
-
-// The nearby distance (map-v2-nearby.tsx): what counts as near you on the map's Explore rows. 50 km by default.
-const NEAR = () => window.MapV2Nearby || null;
-const useNearKm = () => (NEAR() && NEAR().useRadiusKm ? NEAR().useRadiusKm() : 50);
-// Where the person is, as the map last found it (map-v2-explore.tsx keeps it for the visit); null until they share it.
-const whereYouAre = () => {
-  const x = window.MapV2Explore;
-  const v = x && x.lastView ? x.lastView() : null;
-  return v && v.user ? v.user : null;
-};
-
-function Settings({ app, onBack }: { app: any; onBack: any }) {
-  const [pref, setPref] = useState(themeNow());
-  const oneHand = useOneHand();
-  const nearKm = useNearKm();
-  const quiet = useQuiet();
-  const [connectPref, setConnectPref] = window.ContactConnect.usePrefs();
-  const [local, setLocal] = useState({});
-  const [detail, setDetail] = useState('');
-  const [visibility, setVisibility] = useState(
-    (app.myProfileMeta && app.myProfileMeta.discoverable) ? 'Opt in to People attending' : 'Private for now',
-  );
-  const [who, setWho] = useState('Friends only');
-  const meta = app.myProfileMeta;
-  useEffect(() => {
-    const sync = () => setPref(themeNow());
-    window.addEventListener('cc-map-theme', sync);
-    return () => window.removeEventListener('cc-map-theme', sync);
-  }, []);
-  useEffect(() => {
-    setVisibility((meta && meta.discoverable) ? 'Opt in to People attending' : 'Private for now');
-  }, [meta]);
-  const choose = (p: string) => {
-    if (window.MapV2 && window.MapV2.setThemePref) window.MapV2.setThemePref(p);
-    setPref(p);
-  };
-  const on = (key: string) => {
-    if (meta && meta.notificationPrefs && key in meta.notificationPrefs) return meta.notificationPrefs[key] !== false;
-    if (key in local) return local[key] !== false;
-    return key !== 'event_reminders';
-  };
-  const flip = (key: string) => {
-    const next = !on(key);
-    setLocal((t) => Object.assign({}, t, { [key]: next }));
-    if (app.saveNotificationPref) app.saveNotificationPref(key, next);
-  };
-  const help = pref === 'Dark' ? 'Always dark on this device' : pref === 'Light' ? 'Always light on this device' : 'Follows your device · ' + (resolved() === 'dark' ? 'Dark' : 'Light');
-  // Match profiles.discoverable DEFAULT false — missing meta is private, not public.
-  const discoverable = !!(meta && meta.discoverable);
-  if (detail) {
-    const options = detail === 'Who can message me'
-      ? ['Friends only', 'No one for now', 'Everyone in Connect']
-      : ['Opt in to People attending', 'Private for now'];
-    const cur = detail === 'Who can message me' ? who : visibility;
-    return h('div', { className: 'ps-detail' },
-      h('button', { type: 'button', className: 'cn-text', onClick: () => setDetail('') }, '← Settings'),
-      h('h2', null, detail),
-      detail === 'Who sees your profile'
-        ? h('p', { className: 'ps-note' }, 'This controls whether you can appear in opt-in People attending on events — not a pin on the map.')
-        : null,
-      options.map((o) => h('button', {
-        key: o, type: 'button', className: 'ps-option ps-row' + (cur === o ? ' on' : ''),
-        onClick: () => {
-          if (detail === 'Who can message me') setWho(o);
-          else {
-            setVisibility(o);
-            if (app.setDiscoverable) app.setDiscoverable(o === 'Opt in to People attending');
-          }
-        },
-      }, h('b', null, o), h('span', { className: 'ps-radio' }))));
-  }
-  const savedPlaces = (app.places || []).filter((p) => app.savedPlaces && app.savedPlaces.has && app.savedPlaces.has(p.id)).map((p) => ({ id: p.id, name: p.name, kind: 'place', page: 'place', address: p.address, category: p.category }));
-  const savedPeople = (app.contributors || []).filter((c) => app.savedContributors && app.savedContributors.has && app.savedContributors.has(c.id)).map((c) => ({ id: c.id, name: c.name, kind: 'contributor', page: 'profile', address: c.location, category: c.category }));
-  const saved = savedPlaces.concat(savedPeople);
-  const legalHref = (path: string) => (window.ConnectedAccounts ? window.ConnectedAccounts.legalHref(path) : path);
-  const row = (title: string, sub: string, control) => h('div', { className: 'ps-row cn-glass' }, h('span', null, h('b', null, title), sub ? h('small', null, sub) : null), control);
-  const CC = window.MapV2Strings.sheet.cc;
-  return h('div', { className: 'ps-settings' },
-    h('section', { className: 'ps-section' }, h('h2', null, 'Notifications'),
-      NOTIF_ROWS.map((r) => row(r[1], r[2], h(Switch, { on: on(r[0]), label: r[1], onClick: () => flip(r[0]) })))),
-    h('section', { className: 'ps-section', 'data-setting': 'connect-default' }, h('h2', null, CC.settingsTitle),
-      h('p', { className: 'ps-note' }, CC.settingsSub),
-      row(CC.askEach, CC.askEachDesc, h(Switch, { on: connectPref.ask, label: CC.askEach, onClick: () => setConnectPref({ ask: !connectPref.ask }) })),
-      row(CC.defNotify, '', h(Switch, { on: connectPref.notify, label: CC.defNotify, onClick: () => setConnectPref({ notify: !connectPref.notify }) })),
-      row(CC.defCalendar, '', h(Switch, { on: connectPref.calendar, label: CC.defCalendar, onClick: () => setConnectPref({ calendar: !connectPref.calendar }) })),
-      row(CC.defReminder, '', h('select', { 'data-setting': 'connect-reminder', 'aria-label': CC.defReminder, value: connectPref.reminder, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => setConnectPref({ reminder: e.target.value }) },
-        window.ContactConnect.REMINDERS.map((r) => h('option', { key: r, value: r }, CC.reminders[r]))))),
-    h('section', { className: 'ps-section' }, h('h2', null, 'Privacy'),
-      row(
-        'People attending',
-        discoverable
-          ? 'On: you may appear on events you join (first name + photo). Not a map pin.'
-          : 'Off: you stay private on event attendee lists.',
-        h(Switch, {
-          on: discoverable,
-          label: 'People attending',
-          onClick: () => app.setDiscoverable && app.setDiscoverable(!discoverable),
-        }),
-      ),
-      h('div', { 'data-setting': 'share-considering', className: 'ps-row cn-glass' },
-        h('span', null,
-          h('b', null, (window.CCConvince && window.CCConvince.COPY && window.CCConvince.COPY.shareLabel) || 'Friends see what I’m attending'),
-          h('small', null, (window.CCConvince && window.CCConvince.COPY && window.CCConvince.COPY.shareDesc) || 'Only people you walk with')),
-        h(Switch, { on: on('share_considering'), label: 'Friends can see what I’m considering', onClick: () => flip('share_considering') })),
-      h('button', { type: 'button', className: 'ps-row cn-glass', onClick: () => setDetail('Who sees your profile') },
-        h('span', null, h('b', null, 'Who sees your profile'), h('small', null, discoverable ? 'Opt in to People attending' : 'Private for now'))),
-      h('button', { type: 'button', className: 'ps-row cn-glass', onClick: () => setDetail('Who can message me') }, h('span', null, h('b', null, 'Who can message me'), h('small', null, who))),
-      // The plain legal pages (static HTML beside the app, so they open without it).
-      h('a', { className: 'ps-row cn-glass', 'data-setting': 'legal', href: legalHref('/privacy') },
-        h('span', null, h('b', null, 'Privacy policy'), h('small', null, 'What we keep, why, and how to have it deleted.'))),
-      h('a', { className: 'ps-row cn-glass', 'data-setting': 'legal', href: legalHref('/terms') },
-        h('span', null, h('b', null, 'Terms of use')))),
-    h('section', { className: 'ps-section' }, h('h2', null, 'Saved places'),
-      h('p', null, 'Only you can see this list. A listing is never told you saved it.'),
-      saved.length ? h('div', { className: 'ps-list cn-glass' }, saved.slice().sort((a, b) => String(a.name).localeCompare(String(b.name))).map((p) => h('div', { key: p.kind + p.id, className: 'ps-row ps-saved', 'data-saved': 'row' },
-        h('button', { type: 'button', 'data-saved': 'open', onClick: () => app.go(p.page, { id: p.id }) },
-          h('i', { style: { background: (window.ConnectChrome && window.ConnectChrome.groupHex && window.ConnectChrome.groupHex(p.category)) || 'var(--grp-business)' } }),
-          h('span', null, h('b', { 'data-saved': 'name' }, p.name), p.address ? h('small', null, p.address) : null)),
-        h('button', { type: 'button', 'data-saved': 'remove', 'aria-label': 'Remove ' + p.name + ' from your saved list', onClick: () => app.toggleSave && app.toggleSave(p.kind, p.id, p.name) }, '×'))))
-        : h('p', { 'data-saved': 'empty' }, 'Nothing saved yet.')),
-    window.MapOneHand || window.ConnectQuiet || NEAR() ? h('section', { className: 'ps-section', 'data-setting': 'map' }, h('h2', null, 'Map'),
-      NEAR() && NEAR().setRadiusKm ? row('Nearby distance', 'Places, events and Contributors count as nearby within this distance of where you are. Kept on this device.',
-        h('select', {
-          'data-setting': 'nearby-km', 'aria-label': 'Nearby distance', value: String(nearKm),
-          onChange: (e: React.ChangeEvent<HTMLSelectElement>) => NEAR().setRadiusKm(Number(e.target.value)),
-        }, (NEAR().RADIUS_CHOICES || [50]).map((km) => h('option', { key: km, value: String(km) }, km + ' km')))) : null,
-      window.ConnectQuiet ? row('Weekly card on the map', 'Once a week: what is on near you. It folds away by itself.',
-        h(Switch, { on: quiet.weekly, label: 'Weekly card on the map', onClick: () => setQuiet({ weekly: !quiet.weekly }) })) : null,
-      window.ConnectQuiet ? row('Events starting soon', 'An event near you starting in the next half hour. Uses only a location you already shared on the map, or the city you are looking at.',
-        h(Switch, { on: quiet.soon, label: 'Events starting soon', onClick: () => setQuiet({ soon: !quiet.soon }) })) : null,
-      window.MapOneHand ? row('One-hand mode', 'A pad and a zoom slider on your thumb’s side. Kept on this device.',
-        h(Switch, { on: oneHand.on, label: 'One-hand mode', onClick: () => setOneHand({ on: !oneHand.on }) })) : null,
-      window.MapOneHand && oneHand.on ? h('div', { className: 'ps-row cn-glass' },
-        h('span', null, h('b', null, 'Hand'), h('small', null, 'Which side the pad sits on')),
-        h('div', { className: 'ps-choice', role: 'radiogroup', 'aria-label': 'Hand' },
-          [['left', 'Left'], ['right', 'Right']].map(([k, word]) => h('button', {
-            key: k, type: 'button', role: 'radio', 'aria-checked': oneHand.hand === k, className: oneHand.hand === k ? 'on' : '',
-            onClick: () => setOneHand({ hand: k }),
-          }, word)))) : null) : null,
-    h('section', { className: 'ps-section ps-appearance' }, h('h2', null, 'Appearance'),
-      h('div', { className: 'ps-row cn-glass' },
-        h('span', null, h('b', null, 'Theme'), h('small', null, help)),
-        h('div', { className: 'ps-choice', role: 'radiogroup', 'aria-label': 'Theme' },
-          ['System', 'Light', 'Dark'].map((p) => h('button', { key: p, type: 'button', role: 'radio', 'aria-checked': pref === p, className: pref === p ? 'on' : '', onClick: () => choose(p) }, p))))),
-    app.isAdmin ? h('section', { className: 'ps-section' }, h('h2', null, 'Administration'),
-      h('button', { type: 'button', className: 'ps-row cn-glass', onClick: () => app.go('admin') },
-        h('span', null, h('b', null, 'Admin dashboard'), h('small', null, 'Applications, membership, moderation, insights and audit log')))) : null,
-    // the two quiet links share a row with room between them (they ran together as "Sign OutBack to Me")
-    h('div', { className: 'ps-foot' },
-      app.authed
-        ? (app.signOut ? h('button', { type: 'button', className: 'cn-text', onClick: () => app.signOut() }, 'Sign Out') : null)
-        : (app.showSignIn ? h('button', { type: 'button', className: 'cn-text', onClick: () => app.showSignIn() }, 'Sign in') : null),
-      h('button', { type: 'button', className: 'cn-text', onClick: onBack }, 'Back to Me')));
-}
-
-function Messages({ app, onBack }: { app: any; onBack: any }) {
-  const threads = app.conversations || [];
-  const [openId, setOpenId] = useState(null);
-  const [note, setNote] = useState('');
-  const open = threads.find((t) => t.id === openId) || null;
-  if (open) {
-    return h('div', { className: 'ps-conversation cn-glass' },
-      h('div', { className: 'ps-convo-head' },
-        h('button', { type: 'button', className: 'cn-text', onClick: () => setOpenId(null) }, 'Back to conversations'),
-        h('span', null, h('b', null, open.participantName || 'Conversation'), h('small', null, open.lastTime || ''))),
-      h('div', { className: 'ps-bubbles' },
-        (open.messages || []).length ? open.messages.map((m) => h('div', { key: m.id, className: 'ps-bubble ' + (m.from === 'me' ? 'mine' : 'theirs') }, h('p', null, m.text || ''), m.time ? h('small', null, m.time) : null))
-          : h('p', { className: 'ps-opening' }, 'A conversation can begin with a simple hello.')),
-      h('form', { className: 'ps-compose', onSubmit: (e: React.FormEvent<HTMLFormElement>) => { e.preventDefault(); if (!note.trim()) return; if (app.sendMessage) app.sendMessage(open.id, note.trim()); setNote(''); } },
-        h('input', { 'aria-label': 'Write a message', placeholder: 'Write a little note…', value: note, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setNote(e.target.value) }),
-        h('button', { type: 'submit', className: 'ps-send', 'aria-label': 'Send' }, 'Send')));
-  }
-  return h('div', { className: 'ps-messages' },
-    threads.length ? h('div', { className: 'ps-list cn-glass' }, threads.map((t) => h('button', {
-      key: t.id, type: 'button', className: 'ps-thread' + (t.unread ? ' unread' : ''),
-      onClick: () => { setOpenId(t.id); if (app.openConversation) app.openConversation(t.id); },
-    },
-    h('span', { className: 'ps-avatar' }, t.participantPhoto ? h('img', { src: t.participantPhoto, alt: '' }) : h('span', { className: 'ps-initials' }, initials(t.participantName))),
-    h('span', { className: 'ps-thread-copy' }, h('b', null, t.participantName || 'Conversation'), h('small', null, t.lastMessage || '')),
-    h('span', { className: 'ps-thread-meta' }, t.lastTime ? h('small', null, t.lastTime) : null, t.unread ? h('i') : null))))
-      : h('p', { className: 'ps-opening' }, 'A conversation can begin with a simple hello.'),
-    h('button', { type: 'button', className: 'cn-text', onClick: onBack }, 'Back to Me'));
-}
-
-function personRow(person, followed: boolean, app) {
-  return h('div', { key: person.id, className: 'ps-person' },
-    h('span', { className: 'ps-avatar' }, person.profilePhoto ? h('img', { src: person.profilePhoto, alt: '' }) : h('span', { className: 'ps-initials' }, initials(person.name))),
-    h('span', { className: 'ps-thread-copy' }, h('b', null, person.name), person.location ? h('small', null, person.location) : null),
-    h('div', { className: 'cn-actions ps-actions' },
-      h('button', { type: 'button', onClick: () => app.startConversationWith && app.startConversationWith(person.name, person.profilePhoto, true, person.id) }, 'Message'),
-      h('button', { type: 'button', className: 'lead' + (followed ? ' on' : ''), onClick: () => app.toggleFollow && app.toggleFollow(person.id, person.name) }, followed ? 'Following' : 'Follow')));
-}
-
-function Friends({ app, onBack }: { app: any; onBack: any }) {
-  const followed = app.followedOrgs || new Set();
-  const contributors = (app.contributors || []).filter((c) => c && c.name && c.id);
-  const following = contributors.filter((c) => followed.has && followed.has(c.id));
-  // Contributors nearby keep to the nearby distance (Settings > Map), measured from where the map last found you.
-  // With no location known nothing is measured and the list is as before (the same rule as the map's Explore rows).
-  const nearKm = useNearKm();
-  const here = whereYouAre();
-  const unfollowed = contributors.filter((c) => !(followed.has && followed.has(c.id)));
-  const nearby = NEAR() && NEAR().nearbyPeople ? NEAR().nearbyPeople(here, unfollowed, nearKm, 8) : unfollowed.slice(0, 8);
-  const saved = (app.places || []).filter((p) => app.savedPlaces && app.savedPlaces.has && app.savedPlaces.has(p.id));
-  // Mutual citizen friends (list_my_friends). Never label followed Contributors as friends.
-  const friends = Array.isArray(app.citizenFriends) ? app.citizenFriends : [];
-  const friendRows = friends.map((p) => h('div', { key: p.id, className: 'ps-row' },
-    h('i', { style: { backgroundImage: p.profilePhoto ? 'url(' + p.profilePhoto + ')' : undefined, backgroundSize: 'cover', backgroundPosition: 'center' } }),
-    h('span', null,
-      h('b', null, p.name),
-      p.handle ? h('small', null, '@' + p.handle) : null),
-    h('div', { className: 'ps-actions' },
-      p.handle && app.go ? h('button', { type: 'button', onClick: () => app.go('profile', { handle: p.handle }) }, 'Profile') : null,
-      h('button', { type: 'button', className: 'lead', onClick: () => app.startConversationWith && app.startConversationWith(p.name, p.profilePhoto, false, p.id) }, 'Message'))));
-  const block = (title: string, rows, empty: string) => h('section', { className: 'ps-section' },
-    h('h2', null, title),
-    rows.length ? h('div', { className: 'ps-list cn-glass' }, rows) : h('p', { className: 'ps-note' }, empty));
-  return h('div', { className: 'ps-friends' },
-    block(
-      'People you walk with',
-      friendRows,
-      'Mutual friends appear here when you and another citizen both follow each other. Discover people through events you both join.',
-    ),
-    block('Contributors you follow', following.map((p) => personRow(p, true, app)), 'You are not following a Contributor yet.'),
-    block('Contributors nearby', nearby.map((p) => personRow(p, false, app)),
-      here && NEAR() && NEAR().nearbyPeople ? 'No one new within ' + nearKm + ' km of you yet.' : 'No one new nearby yet.'),
-    block('Saved for later', saved.map((p) => h('div', { key: p.id, className: 'ps-row ps-saved' },
-      h('i', { style: { background: 'var(--grp-business)' } }),
-      h('span', null, h('b', null, p.name)))), 'Nothing saved yet.'),
-    h('button', { type: 'button', className: 'cn-text', onClick: onBack }, 'Back to Me'));
-}
-
-function Space({ start, app, onBack }: { start: any; app: any; onBack: Fn }) {
-  const [seg, setSeg] = useState(start || 'Messages');
-  useEffect(() => { setSeg(start || 'Messages'); }, [start]);
-  return h('div', { className: 'cn-page personal-space' },
-    h('div', { className: 'ps-head' },
-      h('div', null, h('small', null, 'Your corner of Connect'), h('h1', null, 'Your space')),
-      h('button', { type: 'button', className: 'cn-text', onClick: onBack }, 'Back to Me')),
-    h('div', { className: 'ps-seg cn-glass', role: 'tablist', 'aria-label': 'Your space' },
-      ['Messages', 'Friends', 'Settings'].map((s) => h('button', { key: s, type: 'button', className: seg === s ? 'on' : '', onClick: () => setSeg(s) }, s))),
-    seg === 'Friends' ? h(Friends, { app, onBack }) : seg === 'Settings' ? h(Settings, { app, onBack }) : h(Messages, { app, onBack }));
-}
-
 function Page({ space }: { space?: string }) {
   const app = window.useApp();
   // the listing they look after: their own, or one whose team they are on. Its row is read a moment after they are
@@ -788,7 +423,6 @@ function Page({ space }: { space?: string }) {
   const listing = app.isContributor || app.listingRole ? { name: (kept && kept.id === app.activeContributorId && kept.name) || W().mine } : null;
   const [panel, setPanel] = useState(space || '');
   const [edit, setEdit] = useState(false);
-  const [draft, setDraft] = useState(null);
   // Who they are here as. Me opens as themself; the choice lasts while the app is open, and signing out forgets it.
   const [as, setAs] = window.useKept('me-as', window.MeIdentity.ME);
   const [drafts, setDrafts] = window.useKept('me-share', {});   // one for each of them
@@ -802,33 +436,25 @@ function Page({ space }: { space?: string }) {
   };
   // the portal has a choice of its own: coming back from it, Me follows the organisation that was on screen there
   useEffect(() => { if (now !== me && now.id !== acting && who.some((x) => x.id === acting)) setAs(acting); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
-  const shown = Object.assign({}, app.user || {}, draft || {});
-  if (panel === 'Calendar') {
-    return h('div', { className: 'connect-scroll', 'data-screen': 'profile' },
-      h(CalendarPanel, { events: plansOf(app), onClose: () => setPanel(''), onExplore: () => app.go('explore') }));
-  }
-  if (panel) {
-    return h('div', { className: 'connect-scroll', 'data-screen': panel === 'Settings' ? 'settings' : 'profile' },
-      h(Space, { start: panel, app, onBack: () => setPanel('') }));
-  }
+  const shown = app.user || {};
+  const back = () => setPanel('');
+  const T = window.MapV2Strings.me;
+  const { Panel, People, Saved } = window.MePerson;
+  if (panel === 'Settings') return h(window.MeSettings.Settings, { app, page: space === panel, onBack: space === panel ? () => app.goBack() : back });
+  if (panel === 'Calendar') return h(Panel, { title: T.calendar, why: T.calendarWhy, onBack: back }, h(MonthCalendar, { events: plansOf(app), onOpen: (id: string) => app.go('event', { id }) }));
+  if (panel === 'People') return h(Panel, { title: T.peopleTitle, onBack: back }, h(People, { app }));
+  if (panel === 'Saved') return h(Panel, { title: T.saved, why: T.savedOnlyYou, onBack: back }, h(Saved, { app }));
+  if (panel === 'Services') return h(Panel, { title: T.canHelp, onBack: back }, h(window.CCServices.MyServices, { app }));
   const { Switch: As, ShareBox, Hero, Organisation } = window.MeIdentity;
   const between = app.authed ? h(React.Fragment, null,
     h(As, { list: who, who: now, me, onPick: pick }),
     h(ShareBox, { key: now.id, app, who: now, me, drafts, setDrafts, onSelf: () => setAs(me.id) })) : null;
   return h('div', { className: 'connect-scroll', 'data-screen': 'profile' },
     h('div', { className: 'cn-page me-page', 'data-as-now': now.id, style: { '--who': now.colour } as React.CSSProperties },
-      now !== me ? h(React.Fragment, null, h(Hero, { who: now }), between, h(Organisation, { key: now.id, app, who: now }))
-        : h(Personal, { app, listing, shown, onSpace: setPanel, onEdit: () => setEdit(true), onExplore: () => app.go('explore'), between }),
-      edit ? h(Editor, {
-        app, shown, onClose: () => setEdit(false),
-        onSave: (fields) => {
-          setDraft(fields);
-          if (app.saveProfile) app.saveProfile({ name: fields.name, bio: fields.bio, handle: fields.handle });
-          if (app.setDiscoverable) app.setDiscoverable(fields.seenBy === 'Everyone');
-          setEdit(false);
-        },
-      }) : null));
+      now !== me ? h(React.Fragment, null, h(Hero, { who: now }), between, h(Organisation, { key: now.id, app, who: now, onSelf: () => setAs(me.id) }))
+        : h(Personal, { app, listing, shown, onSpace: setPanel, onEdit: () => setEdit(true), between }),
+      edit ? h(Editor, { app, shown, onClose: () => setEdit(false) }) : null));
 }
 
-export const ConnectMe = { Page, MonthCalendar, eventDays, dayKey: sastKey, say: jhb };
+export const ConnectMe = { Page, MonthCalendar, tidy, eventDays, dayKey: sastKey, say: jhb };
 window.ConnectMe = ConnectMe;

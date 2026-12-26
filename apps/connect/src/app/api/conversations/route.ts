@@ -267,10 +267,7 @@ export async function POST(request: NextRequest) {
     ? await supabase.rpc("open_contributor_conversation", { p_contributor_id: own.id, p_person: recipient_id, p_status: convStatus })
     : await supabase.rpc("find_or_create_conversation", { user_a: user.id, user_b: recipient_id, p_status: convStatus });
 
-  if (rpcError || !convId) {
-    console.error("[API conversations POST]", rpcError);
-    return NextResponse.json({ error: "Failed to create conversation" }, { status: 500 });
-  }
+  if (rpcError || !convId) return conversationRefused(rpcError);
 
   return NextResponse.json({ conversation_id: convId }, { status: 201 });
 }
@@ -278,6 +275,8 @@ export async function POST(request: NextRequest) {
 /** The database says no in one word; the person gets a sentence. */
 function conversationRefused(error: { message?: string } | null) {
   const why = error?.message ?? "";
+  // migration 230: the person chose who may start a conversation with them
+  if (why.includes("not_taking_messages")) return NextResponse.json({ error: "This person isn't taking new messages." }, { status: 403 });
   if (why.includes("own_listing")) return NextResponse.json({ error: "Cannot message yourself" }, { status: 400 });
   if (why.includes("blocked")) return NextResponse.json({ error: "Cannot message this user" }, { status: 400 });
   if (why.includes("nobody_there")) return NextResponse.json({ error: "Nobody runs this listing yet, so it cannot get messages." }, { status: 409 });

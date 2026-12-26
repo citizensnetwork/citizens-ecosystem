@@ -202,6 +202,7 @@ test.describe("the note under Consider and the switch in Settings", () => {
 
     await page.locator("[data-consider-note-link]").click();
     await expect(page.locator('[data-screen="settings"]')).toBeVisible();
+    await page.locator("[data-group='privacy']").click();
     const row = page.locator('[data-setting="share-considering"]');
     await expect(row).toContainText("Friends can see what I’m considering");
     const toggle = row.getByRole("switch");
@@ -210,6 +211,8 @@ test.describe("the note under Consider and the switch in Settings", () => {
     await expect.poll(() => db.prefs).toEqual([{ notification_prefs: { share_considering: false } }]);
     await expect(toggle).toHaveAttribute("aria-checked", "false");
 
+    await page.goBack();
+    await expect(page.locator("[data-settings]")).toBeVisible();
     await page.goBack();                                                               // the event again: the note has gone quiet
     await openPeople(page);
     await expect(page.locator("[data-consider-note]")).toHaveCount(0);
@@ -225,6 +228,7 @@ test.describe("the note under Consider and the switch in Settings", () => {
 
     await goTo(page, "settings");
     await expect(page.locator('[data-screen="settings"]')).toBeVisible();
+    await page.locator("[data-group='privacy']").click();
     await expect(page.locator('[data-setting="share-considering"] [role="switch"]')).toHaveAttribute("aria-checked", "false");
   });
 });

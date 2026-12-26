@@ -3,7 +3,7 @@ import { mockMapNetwork, mockContributorDetail, openMap, centreOnE2eTown, smallS
 import { touchSession, tapTouch, throttleCpu } from "./support/touch";
 
 // ════════════════════════════════════════════════════════════════════
-//  Save on the sheet and the saved list in Settings (tracker P2-04; migration 183, applied).
+//  Save on the sheet and the saved list under Me (tracker P2-04; migration 183, applied).
 //  Save is a PRIVATE bookmark of a Contributor or a Place (an Event keeps its Consider bookmark). It is not Follow.
 //    - a real tap saves and unsaves; the label, the filled bookmark and the toast agree
 //    - Save is independent of Follow (saving never follows, following never saves)
@@ -128,13 +128,14 @@ test.describe("P2-04 Save on the sheet", () => {
   });
 });
 
-test.describe("P2-04 the saved list in Settings", () => {
+const openSaved = async (page: Page) => { await goTo(page, "profile"); await page.locator("[data-space='saved']").click(); };
+
+test.describe("P2-04 the saved list under Me", () => {
   test("empty at first, then lists what was saved by name, and a row opens or removes", async ({ page }) => {
     const { seed } = await open(page, "place", 0, (s) => { s.places[0].name = "Alpha Place"; s.places[1].name = "Zeta Chapel"; });
-    await goTo(page, "settings");
-    await expect(page.locator("[data-screen='settings']")).toBeVisible();
+    await openSaved(page);
     await expect(page.locator("[data-saved='empty']")).toHaveText(/Nothing saved yet/);
-    await expect(page.getByText("Only you can see this list. A listing is never told you saved it.")).toBeVisible();
+    await expect(page.getByText("Only you see this. A listing is never told you saved it.")).toBeVisible();
 
     await goTo(page, "home");
     // Remount re-lands on country overview (pins gated); jump back to the fixture town.
@@ -147,9 +148,8 @@ test.describe("P2-04 the saved list in Settings", () => {
     await saveBtn(page).click();
     await expect(saveBtn(page)).toHaveText("Saved");
 
-    await goTo(page, "settings");
+    await openSaved(page);
     // allInnerTexts does not wait: on a loaded runner it once read the map screen, before Settings had replaced it
-    await expect(page.locator("[data-screen='settings']")).toBeVisible();
     await expect(page.locator("[data-saved='row']")).toHaveCount(2);
     const names = await page.locator("[data-saved='row'] [data-saved='name']").allInnerTexts();
     const want = [seed.places[0].name, seed.places[1].name].sort((a, b) => a.localeCompare(b));
@@ -164,7 +164,7 @@ test.describe("P2-04 the saved list in Settings", () => {
   test("removing the last one brings the empty note back", async ({ page }) => {
     const { seed } = await open(page, "place", 0);
     await saveBtn(page).click();
-    await goTo(page, "settings");
+    await openSaved(page);
     await expect(page.locator("[data-saved='row']")).toHaveCount(1);
     await page.getByRole("button", { name: `Remove ${seed.places[0].name} from your saved list` }).click();
     await expect(page.locator("[data-saved='row']")).toHaveCount(0);

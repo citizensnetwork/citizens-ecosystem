@@ -178,7 +178,7 @@ describe("Me", () => {
     await go("profile");
     fireEvent.click(screen.getByRole("button", { name: /^Settings/ }));
     await settle();
-    expect(document.querySelector(".ps-settings")).toBeTruthy();
+    expect(document.querySelector("[data-settings]")).toBeTruthy();
     expect(doors()).toEqual([]);
     expect(screen.queryByText(/^(Apply|Add another|Become)/)).toBeNull();
   });

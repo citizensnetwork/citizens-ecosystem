@@ -42,6 +42,7 @@ beforeAll(() => {
   Object.assign(w, {
     Icon, scrollTo: () => {},
     useApp: () => app,
+    useBackGuard: () => {},
     UI: {
       safeUrl: (u: unknown) => (/^https:\/\//i.test(String(u || "").trim()) ? String(u).trim() : ""),
       logoFit: () => "contain", followerBucket: () => "",
@@ -58,7 +59,7 @@ beforeAll(() => {
   [
     "kept-lib.tsx", "routes.tsx", "map-v2-lib.tsx", "cohost-lib.tsx", "moments-lib.tsx", "location-lib.tsx", "data.tsx", "event-extras.tsx", "listing-details.tsx", "portal-lib.tsx", "studio-lib.tsx", "pop-ups-lib.tsx", "map-v2-strings.tsx", "map-v2-time.tsx",
     "map-v2-qr.tsx", "map-v2-gallery.tsx", "map-v2-news.tsx", "map-v2-card.tsx", "map-v2-row.tsx", "map-v2-nearby.tsx", "map-v2-sheet.tsx", "map-v2-switch.tsx", "page-hero.tsx",
-    "pop-ups.tsx", "engagement.tsx", "event-updates.tsx", "listing-actions.tsx", "pull-up.tsx", "map-v2-explore.tsx", "contributor-profile.tsx", "contact-connect.tsx", "profiles.tsx", "listing-pages.tsx",
+    "pop-ups.tsx", "engagement.tsx", "event-updates.tsx", "listing-actions.tsx", "pull-up.tsx", "map-v2-explore.tsx", "contributor-profile.tsx", "contact-connect.tsx", "me-person.tsx", "profiles.tsx", "listing-pages.tsx",
   ].forEach((f) => load(f));
 });
 
@@ -294,6 +295,14 @@ describe("a Citizen's page, on the same top", () => {
     expect(app.shareLink).toHaveBeenCalledWith({ page: "profile", params: { handle: "grace_walker" } });
     expect(q("[data-citizen='moments']")).toBeNull();
     expect(q("[data-citizen='intro-video']")).toBeNull();
+  });
+
+  it("shows the area and links they gave, and can be followed", async () => {
+    await open({ details: { home_area: "Hatfield", website_url: "https://grace.example/", instagram_handle: "grace", whatsapp_number: null } });
+    expect(q("[data-mv2='cp-meta']")!.textContent).toContain("Hatfield");
+    expect([...document.querySelectorAll("[data-me='links'] a")].map((a) => [a.textContent, a.getAttribute("href")])).toEqual([["grace.example", "https://grace.example/"], ["@grace", "https://instagram.com/grace"]]);
+    fireEvent.click(screen.getByRole("button", { name: "Follow" }));
+    expect(app.toggleFollow).toHaveBeenCalledWith("u9", "Grace Walker");
   });
 
   it("leads its owner to Me, and offers no link while the page is private", async () => {

@@ -546,7 +546,7 @@ test.describe("Me on a phone (founder, 2026-11-25)", () => {
     await expect(page.locator(".me-page .me-avatar")).toHaveAccessibleName("Change your profile photo");
   });
 
-  test("one column that fits the screen, and a Me / Calendar switch with a month calendar", async ({ page }) => {
+  test("one column that fits the screen, and the month calendar one press away", async ({ page }) => {
     await open(page);
     await dock(page).locator("[data-nav='me']").click();
     await expect(page.locator(".me-page")).toBeVisible();
@@ -559,21 +559,12 @@ test.describe("Me on a phone (founder, 2026-11-25)", () => {
     expect(Math.round(cover.y - (crownBox.y + crownBox.height))).toBe(Math.round(crownBox.y));
     const scroller = (await page.locator(".connect-scroll").boundingBox())!;
     expect(scroller.y).toBeGreaterThanOrEqual(crownBox.y + crownBox.height);
-    // the calendar card is behind the switch, not squeezed beside the profile
-    await expect(page.locator(".me-calendar")).toBeHidden();
-    const tiles = page.locator(".me-space-links button");
-    const first = (await tiles.first().boundingBox())!;
-    const last = (await tiles.last().boundingBox())!;
-    expect(Math.abs(first.y - last.y)).toBeLessThan(2);
-    expect(last.x + last.width).toBeLessThanOrEqual(390);
-
-    await page.getByRole("tab", { name: "Calendar" }).click();
-    await expect(page.locator(".me-space-links")).toBeHidden();
+    await page.locator(".me-part").filter({ hasText: "Coming up" }).getByRole("button", { name: "Calendar" }).click();
     await expect(page.locator(".mc-cal-month")).toHaveCount(12);
     await expect(page.locator(".mc-cal-month h3").first()).toHaveText("October");
     await expect(page.locator(".mc-cal-day[aria-current='date']")).toHaveAttribute("data-day", "2026-10-10");
-    await page.getByRole("tab", { name: "Me" }).click();
-    await expect(page.locator(".me-space-links")).toBeVisible();
+    await page.locator("[data-me='back']").click();
+    await expect(page.locator(".me-person")).toBeVisible();
   });
 });
 

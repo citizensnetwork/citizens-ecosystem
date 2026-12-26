@@ -18,7 +18,7 @@ const Loading = () => h('div', { role: 'status', 'aria-label': 'Loading', classN
 // Public citizen profile at /u/<handle>. Own Me hub stays ConnectMe (/me).
 function CitizenProfilePage({ handle }: { handle: any }) {
   const app = window.useApp();
-  const { go, startConversationWith, shareLink, realUser } = app;
+  const { go, startConversationWith, shareLink, realUser, followedOrgs, toggleFollow } = app;
   const [state, setState] = useState({ status: 'loading', person: null });
   useEffect(() => {
     if (!handle || !(window.CC_ROUTES && window.CC_ROUTES.isHandle && window.CC_ROUTES.isHandle(handle))) {
@@ -64,6 +64,8 @@ function CitizenProfilePage({ handle }: { handle: any }) {
   const video = window.UI.safeUrl(p.profile_video_url);
   const Hero = window.PageHero;
   const Str = window.MapV2Strings.sheet.citizen;
+  const d = p.details || {};
+  const following = followedOrgs.has(p.id);
   return h('div', { className: 'flex-1 flex flex-col min-h-0', 'data-screen': 'profile', 'data-citizen': handle, 'data-mv2': 'cp-screen' },
     h(Scroll, null,
       h('article', { 'data-mv2': 'cp', 'data-lp': 'page' },
@@ -71,14 +73,17 @@ function CitizenProfilePage({ handle }: { handle: any }) {
         h(Hero.Backdrop, { layers: [{ src: photo }], soft: true }),
         h(Hero.Hero, {
           back: { label: Str.back, onClick: app.goBack }, logo: { src: photo, name }, title: name, words: p.bio,
-          meta: [{ id: 'kind', text: window.WORLD.t('screen.role.user') }, { id: 'handle', text: '@' + (p.handle || handle) }],
+          meta: [{ id: 'kind', text: window.WORLD.t('screen.role.user') }, { id: 'handle', text: '@' + (p.handle || handle) }].concat(d.home_area ? [{ id: 'area', text: d.home_area }] : []),
           actions: [
             isSelf ? h(Hero.Button, { key: 'edit', primary: true, icon: 'Pencil', label: Str.edit, onClick: () => go('profile', {}) })
               : h(Hero.Button, { key: 'message', primary: true, icon: 'MessageCircle', label: Str.message, onClick: () => startConversationWith(name, photo, false, p.id) }),
+            // two people who follow each other are friends
+            isSelf ? null : h(Hero.Button, { key: 'follow', icon: following ? 'Check' : 'UserPlus', pressed: following, label: following ? Str.following : Str.follow, onClick: () => toggleFollow(p.id, name) }),
             p.discoverable === false ? null : h(Hero.Button, { key: 'share', round: true, icon: 'Share2', label: Str.share, onClick: () => shareLink({ page: 'profile', params: { handle: p.handle || handle } }) }),   // a private page has no link to hand on
           ],
         }),
         h('div', { 'data-mv2': 'cp-panel', 'data-lp': 'body' },
+          h(window.MePerson.Links, { of: { website: d.website_url, instagram: d.instagram_handle, whatsapp: d.whatsapp_number } }),
           video ? h('section', { 'data-lp': 'section', 'data-citizen': 'intro-video', 'aria-label': Str.intro },
             h('h2', { 'data-lp': 'h' }, Str.intro),
             h('video', { 'data-mv2': 'citizen-video', src: video, controls: true, playsInline: true, preload: 'metadata' })) : null,

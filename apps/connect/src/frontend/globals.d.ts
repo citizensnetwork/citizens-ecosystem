@@ -147,6 +147,10 @@ declare global {
     MapV2Time: typeof import('./app/map-v2-time').MapV2Time;
     // me-identity.tsx
     MeIdentity: typeof import('./app/me-identity').MeIdentity;
+    // me-person.tsx
+    MePerson: typeof import('./app/me-person').MePerson;
+    // me-settings.tsx
+    MeSettings: typeof import('./app/me-settings').MeSettings;
     // messages.tsx
     CCMessages: typeof import('./app/messages').CCMessages;
     MessagesPage: typeof import('./app/messages').MessagesPage;
