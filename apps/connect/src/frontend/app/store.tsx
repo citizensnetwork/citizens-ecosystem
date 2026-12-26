@@ -1128,7 +1128,7 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
   // openCreate(kind) opens a blank create sheet; openCreate(kind, record)
   // opens the same sheet pre-filled to edit that record.
   // A new one: openCreate('event', null, { letsStarter }) presets a Let's gathering; { date: 'YYYY-MM-DD' } the day; { placeId } one of
-  // their places; { copy } another listing; { draft } one they kept. An old one: { part, view } is where the editor opens (create.tsx).
+  // their places; { copy } another listing; { draft } one they kept; { words } what they had begun to say; { asMe } theirs, not an organisation's. An old one: { part, view } is where the editor opens (create.tsx).
   const openCreate = useCallback((kind, record, preset) => {
     setCreateEditing(record || null);
     setCreatePreset(preset || null);
@@ -1524,7 +1524,9 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
   const createEvent = useCallback((form, done) => {
     // done(ok, row): the created row comes back too (the Suggestions tab links a suggestion to it).
     const finish = (ok: boolean, row?: any) => { if (done) done(ok, row); };
-    if (realUser && listingRole === 'viewer') { toast('You can view this listing, not change it.', 'gold'); finish(false); return; }
+    // asMe (Me's share box): made by the person for themself, whichever organisation is on screen
+    const asMe = form.asMe === true;
+    if (realUser && !asMe && listingRole === 'viewer') { toast('You can view this listing, not change it.', 'gold'); finish(false); return; }
     if (!realUser || !window.CC_SUPABASE) {
       const instant = (time) => { const d = form.date && time ? new Date(form.date + 'T' + time) : null; return d && !isNaN(d.getTime()) ? d : null; };
       const from = instant(form.time);
@@ -1534,7 +1536,7 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
         date: form.date, time: fmtTime(from), endTime: fmtTime(till), time24: form.time || '', endTime24: form.endTime || '',
         startsAt: from ? from.toISOString() : '', endsAt: till ? till.toISOString() : '', status: 'published', visibility: 'public',
         location: form.location, address: form.address,
-        organizerName: activeContributor.name, organizerId: activeContributorId,
+        organizerName: asMe ? user.name : activeContributor.name, organizerId: asMe ? user.id : activeContributorId,
         isLive: false, isBusy: false, connectCount: 0, considerCount: 0,
         volunteeringEnabled: !!form.volunteeringEnabled,
         placeId: form.placeId || '', purpose: window.EventExtras.cleanPurpose(form.purpose), bringItems: window.EventExtras.cleanBring(form.bring),
@@ -1572,7 +1574,7 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
           end_time: end && !isNaN(end.getTime()) ? end.toISOString() : null,
           location: [form.location, form.address].filter(Boolean).join(', '),
           created_by: realUser.id,
-          contributor_id: listingRole === 'owner' || listingRole === 'editor' ? activeContributorId : null,
+          contributor_id: !asMe && (listingRole === 'owner' || listingRole === 'editor') ? activeContributorId : null,
           image_url: form.coverPhoto || null,
           website_url: webAddress(form.website),
           volunteer_openings: !!form.volunteeringEnabled,
@@ -1596,7 +1598,7 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
         if (rest.length < more.length) toast('The first date is on the map, but not the others. Open the event to add them.', 'red');
         else toast(geo ? (rest.length ? 'All ' + (rest.length + 1) + ' dates are on the map.' : 'Your event is on the map.') : 'Your event is published. We couldn’t place that address on the map with confidence, so edit it and set the pin.', 'green');
         if (!told) toast(DETAILS_LOST, 'red');
-        if (form.launchBroadcast && role === 'contributor') sendBroadcast('event', data.id, form.launchBroadcast);
+        if (form.launchBroadcast && !asMe && role === 'contributor') sendBroadcast('event', data.id, form.launchBroadcast);
         finish(true, data);
       } catch (e) {
         console.warn('[createEvent]', e);
@@ -1611,7 +1613,7 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
         finish(false);
       }
     })();
-  }, [activeContributor, activeContributorId, realUser, role, listingRole, sendBroadcast, toast]);
+  }, [activeContributor, activeContributorId, user.id, user.name, realUser, role, listingRole, sendBroadcast, toast]);
 
   // Update event: same field mapping as createEvent, targeted with .eq('id').
   // RLS already grants UPDATE to the owner (or admin) — no server route needed.
