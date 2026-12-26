@@ -1,8 +1,5 @@
 // ════════════════════════════════════════════════════════════════════
 //  Quiet discovery cards (INNOV-03 and INNOV-04, founder's yes of 2026-11-28). One card at a time, never loud:
-//   · Explore's slot: one thing under the intro, chosen fairly (new listings first, else a place or contributor's turn;
-//     this week's events are already listed right below it), rotating daily with the same hash Explore uses, so a small
-//     contributor gets the same turn as a big one. × hides it until tomorrow.
 //   · The weekly card on the map (Settings, ON by default): "This week near you", at most once a week (Monday to Sunday,
 //     Johannesburg), top right under the Search button; it folds itself away after 12 s if left alone.
 //   · Starting soon (Settings, OFF by default): a published event with a trusted pin that starts in 5 to 30 minutes and
@@ -33,8 +30,6 @@ const SETTLE_MS = 2000;         // and not until the map has been still this lon
 const FOLD_MS = 12000;          // the weekly card leaves by itself after this
 const GONE_CAP = 50;
 const S = {
-  slotNew: 'New this week',
-  slotTurn: 'Worth knowing',
   hide: 'Hide until tomorrow',
   weekTitle: 'This week near you',
   weekLine: (n) => [
@@ -106,25 +101,10 @@ function weekEnd(ms) {
 const hhmm = (ms: number) => { const d = new Date(ms + JHB); const p = (n: number) => (n < 10 ? '0' : '') + n; return p(d.getUTCHours()) + ':' + p(d.getUTCMinutes()); };
 
 // ── choosing (pure; unit-tested in src/__tests__/frontend/connectQuiet.test.ts) ─────────────────────
-const LISTING = { event: 1, place: 1, contributor: 1 };
 const at = (s) => { const t = Date.parse(s || ''); return Number.isFinite(t) ? t : NaN; };
-const isNew = (i, now) => { const t = at(i.createdAt); return t <= now && now - t <= NEW_DAYS * DAY; };
 const startsIn = (i, from, to: number) => { const t = at(i.startsAt); return i.type === 'event' && t >= from && t <= to; };
-function fairFirst(list, day: number, turn) { return list.slice().sort((a, b) => turn(a.id, day) - turn(b.id, day))[0] || null; }
 
-/**
- * Explore's slot: one listing and why. New first (any kind), else a place or contributor's fair turn. This week's events
- * are left out of the turn: the This week view already lists every one of them right under the slot, so picking one
- * only repeated it (found in review, 2026-11-28).
- */
-function slotPick(items, now: number, turn: Fn) {
-  const pool = (items || []).filter((i) => i && LISTING[i.type]);
-  const day = dayKey(now);
-  const fresh = pool.filter((i) => isNew(i, now));
-  if (fresh.length) return { item: fairFirst(fresh, day, turn), why: 'new' };
-  const rest = pool.filter((i) => i.type !== 'event');
-  return rest.length ? { item: fairFirst(rest, day, turn), why: 'turn' } : null;
-}
+const isNew = (i, now) => { const t = at(i.createdAt); return t <= now && now - t <= NEW_DAYS * DAY; };
 /** The weekly card's counts near `origin`: this week's events, and listings new in the last week. */
 function weekSummary(items, now: number, origin, km: Fn) {
   const n = { events: 0, contributors: 0, places: 0 };
@@ -158,7 +138,6 @@ function soonPick(items, now: number, origin, km: Fn, trusted: Fn, skip) {
 const L = () => window.CCLocation || ({} as typeof window.CCLocation);
 const kmFn = () => (L().haversineKm ? (a, b) => L().haversineKm(a, b) : null);
 const trustFn = () => (L().pinTrust ? (i) => L().pinTrust(i).level === 'ok' : null);
-const turnFn = () => (window.ConnectExplore && window.ConnectExplore.fairTurn) || ((id) => String(id).length);
 function nearestCity(p) {
   const cities = (window.ConnectChrome && window.ConnectChrome.CITIES) || [];
   let best = null; let bestD = 0.45 * 0.45;
@@ -166,25 +145,6 @@ function nearestCity(p) {
   return best;
 }
 
-// ── Explore's slot ─────────────────────
-function ExploreSlot({ items, onOpen, metaLine }: { items: any; onOpen: Fn; metaLine: Fn }) {
-  const now = Date.now();
-  const [hidden, setHidden] = useState(() => seen().slotDay === dayKey(now));
-  if (hidden) return null;
-  const pick = slotPick(items, now, turnFn());
-  if (!pick || !pick.item) return null;
-  const it = pick.item;
-  const label = pick.why === 'new' ? S.slotNew : S.slotTurn;
-  return h('aside', { 'data-mv2': 'quiet', 'data-where': 'explore', 'data-why': pick.why, 'aria-label': label },
-    h('button', { type: 'button', 'data-mv2': 'quiet-main', onClick: (e: React.MouseEvent<HTMLButtonElement>) => onOpen(it, e.currentTarget) },
-      h('span', { 'data-mv2': 'quiet-label' }, I('Sparkles', 14), label),
-      h('span', { 'data-mv2': 'quiet-title' }, it.title),
-      metaLine ? h('span', { 'data-mv2': 'quiet-line' }, metaLine(it)) : null),
-    h('button', {
-      type: 'button', 'data-mv2': 'quiet-x', 'aria-label': S.hide,
-      onClick: () => { markSeen({ slotDay: dayKey(Date.now()) }); setHidden(true); },
-    }, I('X', 16)));
-}
 
 // ── the map's card (weekly, or starting soon) ─────────────────────
 /**
@@ -308,8 +268,8 @@ function MapCard({ items, view, busy, go }: { items: any; view: Fn; busy: boolea
 }
 
 export const ConnectQuiet = {
-  ExploreSlot, MapCard, usePref, readPref, setPref,
-  slotPick, weekSummary, soonPick, dayKey, weekKey, weekEnd, hhmm,
+  MapCard, usePref, readPref, setPref,
+  weekSummary, soonPick, dayKey, weekKey, weekEnd, hhmm,
   NEAR_KM, SOON_FROM, SOON_TO, TRAVEL_KMH, FOLD_MS,
 };
 window.ConnectQuiet = ConnectQuiet;

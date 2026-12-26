@@ -1,5 +1,5 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
-import { openListing, openMe } from "./support/map-v2";
+import { openExploreAll, openListing, openMe } from "./support/map-v2";
 
 declare global {
   interface Window {
@@ -168,8 +168,8 @@ const screenName = (page: Page) =>
     return el ? el.getAttribute("data-screen") : null;
   });
 
-test.describe("Explore cards render at full size, and the preview carries the details", () => {
-  test("a card is a real card, not a collapsed hairline, and its preview says what it is with its actions", async ({ page }) => {
+test.describe("Explore's lines render at full size, and the sheet carries the details", () => {
+  test("a line is a real line, not a collapsed hairline, and its sheet says what it is with its actions", async ({ page }) => {
     await mockNetwork(page);
     await page.goto("/");
     await expect(page.locator('[data-screen="discover"]')).toBeVisible({ timeout: 15_000 });
@@ -178,35 +178,29 @@ test.describe("Explore cards render at full size, and the preview carries the de
     await page.evaluate(() => window.__cc.go("explore"));
     const screen = page.locator('[data-screen="explore"]');
     await expect(screen).toBeVisible();
-    await screen.locator("[data-mv2='xs-search'] input").fill("Hatfield Sunday");
+    const search = screen.getByRole("searchbox", { name: "Search everything in Connect" });
+    await search.fill("Hatfield Sunday");
 
-    // THE regression guard: a card must have real height (a collapsed grid once measured ~2px).
-    const card = screen.locator("[data-mv2='xs-results'] [data-mv2='xs-card']").filter({ hasText: "Hatfield Sunday Celebration" }).first();
+    // THE regression guard: a line must have real height (a collapsed grid once measured ~2px).
+    const card = screen.getByRole("button", { name: /Hatfield Sunday Celebration/ }).first();
     await expect(card).toBeVisible({ timeout: 15_000 });
     const box = await card.boundingBox();
     expect(box).not.toBeNull();
-    expect(box!.height).toBeGreaterThan(56);
+    expect(box!.height).toBeGreaterThan(50);
     expect(box!.width).toBeGreaterThan(200);
 
-    // the preview: the details the founder asked to see, one gold action, quiet ones, and the full profile
+    // the sheet: when it is, what can be done with it, and the way to its full page
     await card.click();
-    const preview = page.locator("[data-mv2='xs-preview']");
-    await expect(preview).toBeVisible();
-    await expect(preview.getByText("A weekly gathering open to everyone in the city.")).toBeVisible();
-    await expect(preview.getByText("1186 Burnett Street, Hatfield, Pretoria")).toBeVisible();
-    await expect(preview.locator("[data-mv2='xs-act'][data-primary]")).toHaveCount(1);
-    await expect(preview.getByRole("button", { name: /Connect/ })).toBeVisible();
-    await expect(preview.getByRole("button", { name: /Consider/ })).toBeVisible();
-    await expect(preview.getByRole("button", { name: /Share/ })).toBeVisible();
-    await expect(preview.getByRole("button", { name: "Full profile" })).toBeVisible();
-    await preview.getByRole("button", { name: "Close" }).click();
-    await expect(preview).toHaveCount(0);
+    const sheet = page.locator("[data-sheet][role='dialog']");
+    await expect(sheet.getByRole("heading", { name: "Hatfield Sunday Celebration" })).toBeVisible();
+    await expect(sheet.getByText(/Hatfield/).last()).toBeVisible();
+    for (const name of ["Connect", "Consider", "Show on map", "Share", "Full page"]) await expect(sheet.getByRole("button", { name, exact: true })).toBeVisible();
+    await sheet.getByRole("button", { name: "Close" }).click();
+    await expect(sheet).toHaveCount(0);
 
     // An uncategorised Contributor still says what kind of organisation it is.
-    await screen.locator("[data-mv2='xs-search'] input").fill("Anchor Community Church");
-    const org = screen.locator("[data-mv2='xs-card']").filter({ hasText: "Anchor Community Church" }).first();
-    await expect(org).toBeVisible();
-    await expect(org.locator("[data-mv2='xs-kind']")).toHaveText("Ministry");
+    await search.fill("Anchor Community Church");
+    await expect(screen.getByRole("button", { name: /Anchor Community Church.*Ministry/ }).first()).toBeVisible();
   });
 });
 
@@ -312,9 +306,7 @@ test.describe("Finished events", () => {
 
     await page.evaluate(() => window.__cc.go("explore"));
     const list = page.locator('[data-screen="explore"]');
-    await list.getByRole("button", { name: "Events", exact: true }).click();
-    await expect(list.locator("[data-mv2='xs-results'] [data-mv2='xs-card']")).toHaveCount(1, { timeout: 10_000 });
-    await expect(list.getByText("Hatfield Sunday Celebration").first()).toBeVisible();
+    await expect(list.locator("[data-card='days']").getByText("Hatfield Sunday Celebration").first()).toBeVisible({ timeout: 10_000 });
     await expect(list.getByText("Last Summer's Beach Camp")).toHaveCount(0);
 
     // The organiser's own profile keeps it, under its own heading.
@@ -326,7 +318,7 @@ test.describe("Finished events", () => {
     await expect(profile.getByText("Last Summer's Beach Camp")).toBeVisible();
   });
 
-  test("with no upcoming events the Events tab says so plainly instead of showing a blank list", async ({ page }) => {
+  test("with no upcoming events Explore draws no What's on at all", async ({ page }) => {
     await mockNetwork(page, { events: [PAST_EVENT] });
     await page.goto("/");
     await expect(page.locator('[data-screen="discover"]')).toBeVisible({ timeout: 15_000 });
@@ -337,10 +329,9 @@ test.describe("Finished events", () => {
     await page.evaluate(() => window.__cc.go("explore"));
     const list = page.locator('[data-screen="explore"]');
     await expect(list).toBeVisible();
-    await list.getByRole("button", { name: "Events", exact: true }).click();
-    await expect(list.locator("[data-cc='explore-empty']")).toBeVisible();
-    await expect(list.locator("[data-cc='explore-empty']")).toContainText("Nothing matches these filters");
-    await expect(list.locator("[data-mv2='xs-results'] [data-mv2='xs-card']")).toHaveCount(0);
+    await expect(list.locator("[data-card]").first()).toBeVisible();
+    await expect(list.locator("[data-card='days']")).toHaveCount(0);
+    await expect(list.getByText("Last Summer's Beach Camp")).toHaveCount(0);
   });
 });
 
@@ -451,11 +442,10 @@ test.describe("One profile entry point", () => {
     expect(me!.y + 40).toBeLessThanOrEqual(vp.height);
     // a phone has no rail (founder, 2026-11-25): Explore is in the floating nav, and it raises the map's pull-up (2026-12-17)
     await page.locator("[data-mv2='explore-nav'][data-nav='explore']").click();
-    await expect(page.locator("[data-mv2='explore']")).toHaveAttribute("data-open", "");
-    await expect(page.locator("[data-mv2='xswitch']")).toBeVisible();
+    await expect(page.locator("[data-mv2='explore']")).toHaveAttribute("data-level", "up");
   });
 
-  test("the map's top bar is search only, and the categories are inside the Explore panel", async ({ page }) => {
+  test("the map's top bar is search only, and the kinds are inside Explore's pull-up", async ({ page }) => {
     await mockNetwork(page);
     await page.goto("/");
     const screen = page.locator('[data-screen="discover"]');
@@ -465,20 +455,14 @@ test.describe("One profile entry point", () => {
     await expect(page.getByRole("button", { name: "Filter by category" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Kingdom Discovery" })).toHaveCount(0);
 
-    // #210 (founder, 2026-10-26 and 2026-10-30): the choices are the category GROUPS, which between them cover every event
-    // category, place category and Contributor type (mapV2Explore.test.tsx checks the mapping). They are no longer a pill row
-    // over the map: they are a list inside the Explore panel, behind its title, starting with All.
     await expect(screen.getByRole("group", { name: "Show on the map" })).toHaveCount(0);
     await expect(screen.getByRole("button", { name: "Your account" })).toHaveCount(0);
     await expect(screen.getByRole("button", { name: "Search", exact: true })).toBeVisible();
-    // a phone rests on the nav over its nudge, which shows the Where to… tiles; a tablet rests on the crown; a wide screen
-    // shows them from the start
-    const opener = screen.locator("[data-mv2='explore-nudge'], [data-mv2='explore-crown']").first();
-    if (await opener.isVisible()) await opener.click();
-    const tiles = screen.locator("[data-mv2='explore-tiles']");
-    // Only what has something is drawn (founder, 2026-12-16): this mock holds one church service and one church, so Church
-    // is there and Coffee, which has nothing, is not.
-    await expect(tiles.getByRole("button", { name: "Church", exact: true })).toBeVisible();
-    await expect(tiles.getByRole("button", { name: "Coffee", exact: true })).toHaveCount(0);
+    // a phone rests on its nav; a wide screen's pull-up is low from the start. Either way it is one press up.
+    await openExploreAll(page);
+    // Only what has something is drawn: this mock holds one church service and one church, so Worship is there and Eat is not.
+    const near = screen.locator("[data-mv2='explore']");
+    await expect(near.getByRole("button", { name: "Worship", exact: true })).toBeVisible();
+    await expect(near.getByRole("button", { name: "Eat", exact: true })).toHaveCount(0);
   });
 });

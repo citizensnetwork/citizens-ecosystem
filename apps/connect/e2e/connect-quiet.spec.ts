@@ -3,9 +3,8 @@ import { mockMapNetwork, openMap, centreOnE2eTown, smallSeed, FIXED_NOW } from "
 
 // ════════════════════════════════════════════════════════════════════
 //  Quiet discovery cards (INNOV-03/04, founder's yes of 2026-11-28; app/connect-quiet.tsx).
-//  Explore's slot shows one listing (new, or a place or contributor's fair turn) and hides until tomorrow on ×. The weekly card on the map (ON by
-//  default) waits for a quiet, settled map, sits top right under Search without covering it, opens Explore on This week,
-//  shows once a week and folds away by itself; Settings turns it off. "Starting soon" (OFF by default) wins over it,
+//  The weekly card on the map (ON by default) waits for a quiet, settled map, sits top right under Search without covering it, opens
+//  Explore, shows once a week and folds away by itself; Settings turns it off. "Starting soon" (OFF by default) wins over it,
 //  offers Directions and never comes back once dismissed. The specs freeze Date.now (mockMapNetwork), so "time passing"
 //  is the frozen clock moved forward.
 // ════════════════════════════════════════════════════════════════════
@@ -31,28 +30,7 @@ function soonSeed() {
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-  test("Explore's slot: one thing from this week, × hides it until tomorrow", async ({ page }) => {
-    await mockMapNetwork(page, smallSeed(FIXED_NOW));
-    await openMap(page, "/", 1);
-    await go(page, "explore");
-    const slot = page.locator("[data-screen='explore'] [data-mv2='quiet'][data-where='explore']");
-    await expect(slot).toBeVisible();
-    await expect(slot).toHaveAttribute("data-why", "turn");   // nothing new in the seed: a place or contributor's fair turn
-    await expect(slot.getByText("Worth knowing")).toBeVisible();
-    // it never repeats an event the This week view already shows below it
-    const title = await slot.locator("[data-mv2='quiet-title']").textContent();
-    expect(title).not.toMatch(/Gathering/);
-    await slot.locator("[data-mv2='quiet-main']").click();
-    await expect(page.locator("[data-mv2='xs-preview']")).toBeVisible();
-    await page.keyboard.press("Escape");
-    await slot.getByRole("button", { name: "Hide until tomorrow" }).click();
-    await expect(slot).toHaveCount(0);
-    await page.reload();
-    await expect(page.locator("[data-screen='explore']")).toBeVisible({ timeout: 20_000 });
-    await expect(page.locator("[data-mv2='quiet'][data-where='explore']")).toHaveCount(0);
-  });
-
-  test("the weekly card waits for a quiet map, sits under Search, opens This week, and shows once a week", async ({ page }) => {
+  test("the weekly card waits for a quiet map, sits under Search, opens Explore, and shows once a week", async ({ page }) => {
     await mockMapNetwork(page, smallSeed(FIXED_NOW));
     await openMap(page, "/", 1);
     await page.waitForTimeout(1500);
@@ -81,7 +59,7 @@ test.describe("on a phone", () => {
 
     await card(page).getByRole("button", { name: "See them" }).click();
     await expect(page.locator("[data-screen='explore']")).toBeVisible();
-    await expect(page.locator("[data-mv2='xs-view'][aria-pressed='true']")).toContainText("This week");
+    await expect(page.getByRole("heading", { name: "What’s on" })).toBeVisible();
 
     // once a week: back on the map, later the same week, it does not come again
     await go(page, "home");

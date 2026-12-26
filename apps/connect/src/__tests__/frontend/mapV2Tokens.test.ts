@@ -92,11 +92,11 @@ describe("Map v2 tokens", () => {
 
   it("a phone's nav stands at one height on every screen: the map's (founder, 2026-12-24)", () => {
     expect(css.match(/--nav-lift:/g)).toHaveLength(1);
-    const phone = css.slice(css.indexOf("@media (max-width: 47.9375rem) {\n  [data-mv2='explore-host']"));
+    const phone = css.slice(css.indexOf("@media (max-width: 47.9375rem) {\n  [data-mv2='explore-dock']"));
     const lifted = "transform: translate(-50%, calc(var(--nav-lift) * -1));";
     const rule = (sel: string) => phone.slice(phone.indexOf(`  ${sel} {`)).split("}")[0];
-    expect(rule("[data-mv2='explore-dock']")).toContain(lifted);                             // Me, Do, the portal, Explore's open panel
-    expect(rule("[data-mv2='explore-dock'][data-ride][data-rest]")).toContain(lifted);       // the map
+    expect(rule("[data-mv2='explore-dock']")).toContain(lifted);                             // every screen, the map included
+    expect(css).not.toMatch(/\[data-mv2='explore-dock'\]\[data-ride\](\[data-rest\])? \{[^}]*transform/);   // which moves it nowhere else
     const shell = readFileSync(join(process.cwd(), "src/frontend/assets/connect-shell.css"), "utf8");
     expect(shell).toMatch(/--phone-dock-clear:calc\(var\(--xp-dock-h\) \+ var\(--nav-lift\)/);   // and the end of a page clears it there
   });

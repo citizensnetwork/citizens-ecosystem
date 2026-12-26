@@ -138,11 +138,10 @@ test.describe("Kingdom Discovery — self-serve Contributor, admin approval (D-1
     const searchExplore = async () => {
       await goTo(page, "explore");
       await expect(discoveryScreen).toBeVisible();
-      await discoveryScreen.locator("[data-mv2='xs-search'] input").fill(ORG_NAME);
-      await expect(discoveryScreen.locator("[data-mv2='xs-results']")).toBeVisible();
+      await discoveryScreen.getByRole("searchbox", { name: "Search everything in Connect" }).fill(ORG_NAME);
     };
     await searchExplore();
-    await expect(discoveryScreen.locator("[data-mv2='xs-card']").filter({ hasText: ORG_NAME })).toHaveCount(0);
+    await expect(discoveryScreen.getByRole("button", { name: new RegExp(ORG_NAME) })).toHaveCount(0);
 
     await goTo(page, "home");
     await expect(page.locator('[data-screen="discover"]')).toBeVisible();
@@ -166,7 +165,7 @@ test.describe("Kingdom Discovery — self-serve Contributor, admin approval (D-1
 
     // ── Kingdom Discovery — the new Contributor is listed ──
     await searchExplore();
-    await expect(discoveryScreen.locator("[data-mv2='xs-card']").filter({ hasText: ORG_NAME }).first()).toBeVisible({ timeout: 10_000 });
+    await expect(discoveryScreen.getByRole("button", { name: new RegExp(ORG_NAME) }).first()).toBeVisible({ timeout: 10_000 });
 
     // ── Map — a new Contributor with no place or event is not pinned.
     //     They show on Kingdom Discovery and on their profile. ──
@@ -176,7 +175,7 @@ test.describe("Kingdom Discovery — self-serve Contributor, admin approval (D-1
 
     await searchExplore();
     await discoveryScreen.getByRole("button", { name: new RegExp(ORG_NAME) }).first().click();
-    await page.locator("[data-mv2='xs-preview']").getByRole("button", { name: "Full profile" }).click();
+    await page.locator("[data-sheet]").getByRole("button", { name: "Full page" }).click();
     await expect(page.locator('[data-screen="profile"]')).toBeVisible({ timeout: 10_000 });
     await expect(page.getByText(ORG_NAME).first()).toBeVisible();
 
