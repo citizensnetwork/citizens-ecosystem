@@ -312,15 +312,24 @@ test("a swipe across the button brings the next way to share, and never presses 
   const world = await open(page);
   await openBox(page);
   await words(page).fill("Not yet");
-  await page.waitForTimeout(400);                                   // it has finished opening
-  const b = (await send(page).boundingBox())!;
-  const y = b.y + b.height / 2;
-  const swipe = async (from: number, to: number) => { await page.mouse.move(from, y); await page.mouse.down(); await page.mouse.move((from + to) / 2, y, { steps: 3 }); await page.mouse.move(to, y, { steps: 3 }); await page.mouse.up(); };
-  await swipe(b.x + 130, b.x + 40);
+  // by hand, from where the button really is: it may stand below the fold, and what is over it loads a moment later
+  const swipe = async (from: number, to: number) => {
+    await send(page).hover();
+    const b = (await send(page).boundingBox())!;
+    const y = b.y + b.height / 2;
+    await page.mouse.move(b.x + from, y);
+    await page.mouse.down();
+    await page.mouse.move(b.x + (from + to) / 2, y, { steps: 3 });
+    await page.mouse.move(b.x + to, y, { steps: 3 });
+    await page.mouse.up();
+  };
+  await swipe(130, 40);
   await expect(box(page)).toHaveAttribute("data-kind-now", "gather");
   await page.waitForTimeout(300);
-  await swipe(b.x + 40, b.x + 130);
+  await swipe(40, 130);
   await expect(box(page)).toHaveAttribute("data-kind-now", "note");
+  await page.waitForTimeout(400);
+  await expect(page).toHaveURL(/\/me$/);                             // the page's own swipe, back to the map, stays out of it
   await expect(words(page)).toHaveValue("Not yet");
   expect(world.wrote).toEqual([]);
 });

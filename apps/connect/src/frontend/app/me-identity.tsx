@@ -240,7 +240,7 @@ function Example({ who, kind, words, title, icon, photo, pin, event }: { who: Id
 const PULL = 72;            // px the example follows a finger, at most
 const TURN = 32;            // px that make it the next one
 const STILL = 10;           // px a finger may move and still be a press
-/** Left or right on the example and the button under it brings the next way to share. A swipe that ends on a button does not press it. */
+/** Left or right on the example and the button under it brings the next way to share (data-hscroll there keeps the page's own swipe, back to the map, out of it). A swipe that ends on a button does not press it. */
 function useSwipe(onTurn: (by: number) => void) {
   const from = useRef<number | null>(null);
   const swiped = useRef(false);
@@ -477,7 +477,7 @@ function ShareBox({ app, who, me, up, version, drafts, setDrafts, onSelf, onUp, 
         events.map((e) => h('option', { key: e.id, value: e.id }, [e.title, e.startsAt ? window.MapV2Time.dateLine(e.startsAt) : ''].filter(Boolean).join(W.comma)))) : null,
       open && photo && described ? h('input', { type: 'text', className: 'me-share-field', 'data-gap': 'alt', 'aria-label': W.photoAlt, placeholder: W.photoAlt, maxLength: window.EventUpdates.ALT_MAX, value: draft.alt, onChange: (e: React.ChangeEvent<HTMLInputElement>) => set({ alt: e.target.value }) }) : null,
       open ? h('div', { className: 'me-share-more' }, h('div', null, h('hr'),
-        h('div', { className: 'me-share-act' }, arrow(-1),
+        h('div', { className: 'me-share-act', 'data-hscroll': '' }, arrow(-1),
           h('div', Object.assign({ className: 'me-example', 'data-shape': kind, 'aria-hidden': kind === 'place' ? undefined : true }, hold),
             kind === 'place' ? h(React.Fragment, null, thumb ? h('img', { src: thumb, alt: '', draggable: false }) : null, h(PlacePart, { places, picked: draft.place, words: draft.text, onPick: (place) => set({ place }) }))
               : h(Example, { who, kind, words: draft.text, title: titled, icon: starter && kind === 'gather' ? starter.icon : '', photo: thumb, pin, event })),
