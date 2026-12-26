@@ -1,32 +1,17 @@
 import { test, expect, type Page } from "@playwright/test";
-import { mockMapNetwork, openMap, makeSeed, FIXED_NOW, mapSettled } from "./support/map-v2";
+import { mockMapNetwork, openMap, makeSeed, FIXED_NOW, mapSettled, openExploreAll } from "./support/map-v2";
 
 // ════════════════════════════════════════════════════════════════════
 //  Map-icon behaviour (founder, 2026-12-16):
 //   1. a chosen icon comes to the MIDDLE of the screen
 //   2. an icon outside a circle (1/6 of the map's shorter side, from the middle) is a dot in its category colour
-//   3. Where to…: rotating through the cards only pans (zoom unchanged); the second tap on an icon zooms in and opens the
-//      minimized pull-up
+//   3. the pins of Explore's pull-up are whole wherever they stand (2026-12-26)
 //   4. the minimized pull-up tugs twice, rests, and repeats, until the person touches anything
 // ════════════════════════════════════════════════════════════════════
 
 type Seed = Parameters<typeof mockMapNetwork>[1];
-const panel = (page: Page) => page.locator("[data-mv2='explore']");
 const peek = (page: Page) => page.locator("[data-mv2='pinpeek']:not([hidden])");
 
-async function openShop(page: Page) {
-  const seed = makeSeed({ contributors: 10, places: 40, events: 20, now: FIXED_NOW, spread: 0.02, seed: 23 }) as unknown as Seed;
-  await mockMapNetwork(page, seed);
-  await openMap(page, "/", 5);
-  await mapSettled(page);
-  const nudge = page.locator("[data-mv2='explore-nudge']");
-  if (await nudge.count()) await nudge.click();
-  await page.getByRole("button", { name: "Shop", exact: true }).click();
-  await expect(panel(page)).toHaveAttribute("data-mode", "focus");
-  await page.waitForTimeout(600);
-}
-
-const zoom = (page: Page) => page.evaluate(() => (window as unknown as { __ccMap: { getZoom(): number } }).__ccMap.getZoom());
 /** The camera has stopped: the same centre and zoom three times running, 150 ms apart (an ease starts a frame or two after a tap). */
 const settled = async (page: Page) => {
   let last = "", same = 0;
@@ -73,7 +58,6 @@ async function offCentre(page: Page, id: string) {
   const m = await page.evaluate(() => { const b = document.querySelector(".cc-map")!.getBoundingClientRect(); return { cx: b.left + b.width / 2, cy: b.top + b.height / 2 }; });
   return { dx: p.x - m.cx, dy: p.y - m.cy };
 }
-const cardIds = (page: Page) => panel(page).locator("[data-row='tile'] [data-mv2='xcard']").evaluateAll((els) => els.map((e) => e.getAttribute("data-explore-id")!));
 
 test.describe("focus circle (phone)", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -133,6 +117,20 @@ test.describe("focus circle (phone)", () => {
     for (const p of after.list) expect(p.dot, `${p.id} d=${Math.round(p.d)}`).toBe(p.d > after.r + 2 ? true : p.d < after.r - 2 ? false : p.dot);
   });
 
+  test("while Explore's pull-up is up, its own pins are never dots, and the chosen one is gold (founder's drawing, 2026-12-26)", async ({ page }) => {
+    await mockMapNetwork(page, makeSeed({ contributors: 10, places: 40, events: 20, now: FIXED_NOW, spread: 0.02, seed: 23 }) as unknown as Seed);
+    await openMap(page, "/", 5);
+    await openExploreAll(page);
+    await settled(page);
+    const shown = (await pins(page)).list;
+    expect(shown.length).toBeGreaterThan(1);
+    expect(shown.length).toBeLessThanOrEqual(8);
+    expect(shown.filter((p) => p.dot)).toEqual([]);
+    expect(shown.filter((p) => p.selected).length).toBe(1);
+    const gold = await page.locator(".mv2-pin.is-selected [data-mv2='body']").first().evaluate((e) => getComputedStyle(e).getPropertyValue("--pin-cat").trim());
+    expect(gold).toMatch(/^#f2bd22$|242,\s*189,\s*34/i);
+  });
+
   test("a dot is still a hit target and still says what it is", async ({ page }) => {
     await mockMapNetwork(page, makeSeed({ contributors: 10, places: 40, events: 20, now: FIXED_NOW, spread: 0.02, seed: 23 }) as unknown as Seed);
     await openMap(page, "/", 5);
@@ -167,126 +165,6 @@ test.describe("focus circle (phone)", () => {
     await page.evaluate(() => (window as unknown as { __ccMap: { panBy(o: number[], x: object, d: object): void } }).__ccMap.panBy([0, -240], { duration: 0 }, { originalEvent: {} }));
     await settled(page);
     await expect(wrap.locator(".mv2-pin")).not.toHaveAttribute("data-dot", "");
-  });
-});
-
-test.describe("Where to… (phone)", () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-
-  test("rotating through the cards centres each icon and never changes the zoom", async ({ page }) => {
-    await openShop(page);
-    const z0 = await zoom(page);
-    const ids = (await cardIds(page)).slice(0, 4);
-    expect(ids.length).toBeGreaterThan(2);
-    for (const id of ids) {
-      const card = panel(page).locator(`[data-row='tile'] [data-explore-id="${id}"]`).first();
-      await card.scrollIntoViewIfNeeded();
-      await card.click();
-      await expect(card).toHaveAttribute("data-selected", "");
-      await settled(page);
-      expect(Math.abs((await zoom(page)) - z0), `zoom after choosing ${id}`).toBeLessThan(0.01);
-      const c = await offCentre(page, id);
-      expect(Math.abs(c.dx), `${id} horizontally centred`).toBeLessThan(14);
-      expect(Math.abs(c.dy), `${id} vertically centred`).toBeLessThan(14);
-      await expect(peek(page)).toHaveCount(0);
-    }
-  });
-
-  test("an event chosen from the raised panel's Events filter comes to the middle, not the top edge (2026-12-23)", async ({ page }) => {
-    const seed = makeSeed({ contributors: 10, places: 40, events: 20, now: FIXED_NOW, spread: 0.02, seed: 23 }) as unknown as Seed;
-    await mockMapNetwork(page, seed);
-    await openMap(page, "/", 5);
-    await mapSettled(page);
-    const nudge = page.locator("[data-mv2='explore-nudge']");
-    await nudge.click();
-    await expect(panel(page)).toHaveAttribute("data-mode", "strip");
-    await nudge.click();
-    await expect(panel(page)).toHaveAttribute("data-mode", "open");
-    await panel(page).getByRole("tab", { name: "Events", exact: true }).click();
-    const card = panel(page).locator("[data-mv2='xlist'][data-kind='events'] [data-mv2='xlrow']").first();
-    await expect(card).toBeVisible();
-    const id = (await card.getAttribute("data-explore-id"))!;
-    await card.click();
-    await expect(panel(page)).not.toHaveAttribute("data-mode", "open");
-    await page.waitForTimeout(600);
-    await settled(page);
-    const p = (await pins(page)).list.find((q) => q.id === id)!;
-    // where the shared rule puts a chosen icon once the panel rests: the middle of the screen, or, when the resting panel
-    // covers the middle, the middle of what is left between the top bar and the panel (map.tsx centreOffset)
-    const want = await page.evaluate(() => {
-      const map = document.querySelector(".cc-map")!.getBoundingClientRect();
-      const home = document.querySelector("[data-mv2='home']")!;
-      const probe = document.createElement("span");
-      probe.style.cssText = "position:absolute;visibility:hidden;width:0;height:var(--explore-h, 0px)";
-      home.appendChild(probe);
-      const cover = probe.offsetHeight;
-      home.removeChild(probe);
-      const topEl = document.querySelector("[data-mv2='home-top']");
-      const top = topEl ? Math.max(0, topEl.getBoundingClientRect().bottom - map.top) : 0;
-      const h = map.height;
-      const y = h / 2 + 56 <= h - cover ? h / 2 : (top + h - cover) / 2;
-      return { x: map.left + map.width / 2, y: map.top + y, cover };
-    });
-    expect(want.cover, "the resting panel's cover is known").toBeGreaterThan(0);
-    expect(Math.abs(p.x - want.x), "horizontally centred").toBeLessThan(14);
-    // never up at the top edge: where the rule says, within the icon's own size
-    expect(Math.abs(p.y - want.y), "at the shared height").toBeLessThan(40);
-  });
-
-  test("a pin tapped in Where to… is chosen and centred without a zoom; its second tap zooms in and opens the minimized pull-up", async ({ page }) => {
-    await openShop(page);
-    await jumpZoom(page, 15);
-    const z0 = await zoom(page);
-    const all = (await pins(page)).list;
-    const id = lonely(all, all.filter((p) => p.match && p.x > 20 && p.x < 370 && p.y > 150 && p.y < 520))[0].id;
-    const wrap = page.locator(`.maplibregl-marker[data-cc-id="${id}"]`);
-    await wrap.click({ force: true });
-    await expect(wrap.locator(".mv2-pin")).toHaveClass(/is-selected/);
-    await settled(page);
-    expect(Math.abs((await zoom(page)) - z0)).toBeLessThan(0.01);
-    await expect(peek(page)).toHaveCount(0);
-    const c = await offCentre(page, id);
-    expect(Math.hypot(c.dx, c.dy)).toBeLessThan(14);
-
-    await wrap.click({ force: true });
-    await expect(peek(page)).toBeVisible();
-    await expect(peek(page)).not.toHaveAttribute("data-raised", "");
-    await settled(page);
-    expect(await zoom(page)).toBeGreaterThanOrEqual(13.99);
-    await expect(peek(page).locator("[data-mv2='xcard'][data-selected]")).toHaveAttribute("data-explore-id", id);
-    const c2 = await offCentre(page, id);
-    expect(Math.hypot(c2.dx, c2.dy), "still in the middle after the zoom").toBeLessThan(40);
-  });
-
-  test("a card's second tap does the same: zoom in, minimized pull-up with that icon's details", async ({ page }) => {
-    await openShop(page);
-    const z0 = await zoom(page);
-    const id = (await cardIds(page))[1];
-    const card = panel(page).locator(`[data-row='tile'] [data-explore-id="${id}"]`).first();
-    await card.click();
-    await settled(page);
-    expect(Math.abs((await zoom(page)) - z0)).toBeLessThan(0.01);
-    await card.click();
-    await expect(peek(page)).toBeVisible();
-    await expect(peek(page)).not.toHaveAttribute("data-raised", "");
-    await settled(page);
-    expect(await zoom(page)).toBeGreaterThanOrEqual(13.99);
-    await expect(peek(page).locator("[data-mv2='xcard'][data-selected]")).toHaveAttribute("data-explore-id", id);
-  });
-
-  test("outside Where to… (a pin on the plain map) a first tap still opens the lowered carousel as before", async ({ page }) => {
-    await mockMapNetwork(page, makeSeed({ contributors: 10, places: 40, events: 20, now: FIXED_NOW, spread: 0.02, seed: 23 }) as unknown as Seed);
-    await openMap(page, "/", 5);
-    await mapSettled(page);
-    await jumpZoom(page, 15);
-    const all = (await pins(page)).list;
-    const id = lonely(all, all.filter((p) => p.x > 20 && p.x < 370 && p.y > 150 && p.y < 520))[0].id;
-    await page.locator(`.maplibregl-marker[data-cc-id="${id}"]`).click({ force: true });
-    await expect(peek(page)).toBeVisible();
-    await expect(peek(page)).not.toHaveAttribute("data-raised", "");
-    await settled(page);
-    const c = await offCentre(page, id);
-    expect(Math.hypot(c.dx, c.dy), "the icon is in the middle of the screen").toBeLessThan(40);
   });
 });
 
@@ -344,29 +222,5 @@ test.describe("pull-up hint (phone)", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await openLowered(page);
     await expect(peek(page)).not.toHaveAttribute("data-hint", "");
-  });
-});
-
-test.describe("desktop", () => {
-  test.use({ viewport: { width: 1280, height: 900 } });
-
-  test("dots outside the circle, a centred chosen icon, Where to… without zoom, second tap zooms and minimizes", async ({ page }) => {
-    await openShop(page);
-    const s = await pins(page);
-    expect(s.r).toBe(Math.round(Math.min(s.w, s.h) / 6));
-    for (const p of s.list) expect(p.dot, `${p.id} d=${Math.round(p.d)}`).toBe(p.d > s.r + 2 ? true : p.d < s.r - 2 ? false : p.dot);
-    const z0 = await zoom(page);
-    const id = (await cardIds(page))[1];
-    const card = panel(page).locator(`[data-row='tile'] [data-explore-id="${id}"]`).first();
-    await card.click();
-    await settled(page);
-    expect(Math.abs((await zoom(page)) - z0)).toBeLessThan(0.01);
-    const c = await offCentre(page, id);
-    expect(Math.hypot(c.dx, c.dy)).toBeLessThan(16);
-    await card.click();
-    await expect(peek(page)).toBeVisible();
-    await expect(peek(page)).not.toHaveAttribute("data-raised", "");
-    await settled(page);
-    expect(await zoom(page)).toBeGreaterThanOrEqual(13.99);
   });
 });

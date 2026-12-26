@@ -1009,6 +1009,7 @@ function AdminPage() {
 
       tab === 'overview' && h(window.AdminOverview, { setTab }),
       tab === 'overview' && h(PinsToCheck),
+      tab === 'overview' && h(window.QuietCorner.Inbox, { app: { toast } }),
       tab === 'overview' && window.CCServices && h(window.CCServices.AdminReview),
 
       tab === 'contributors' && h(AdminListings, { createOpen: createOpen, onCreateOpenChange: setCreateOpen }),

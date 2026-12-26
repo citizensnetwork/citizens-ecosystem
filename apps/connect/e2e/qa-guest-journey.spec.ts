@@ -35,10 +35,11 @@ test("CC-01 a guest looks around, a save asks for sign-in, and nothing is writte
   await page.evaluate(() => (window as unknown as { __cc: { go: (p: string) => void } }).__cc.go("explore"));
   const explore = page.locator("[data-screen='explore']");
   await expect(explore).toBeVisible();
-  await explore.getByLabel("Search Explore").fill("zzqx nothing");
-  await expect(explore.locator("[data-cc='explore-empty']")).toBeVisible();
-  await explore.getByRole("button", { name: "Clear the search" }).click();
-  await expect(explore.locator("[data-cc='explore-empty']")).toHaveCount(0);
+  const search = explore.getByRole("searchbox", { name: "Search everything in Connect" });
+  await search.fill("zzqx nothing");
+  await expect(explore.getByRole("heading", { name: "Nothing yet" })).toBeVisible();
+  await search.fill("");
+  await expect(explore.getByRole("heading", { name: "Nothing yet" })).toHaveCount(0);
 
   await page.evaluate(() => (window as unknown as { __cc: { go: (p: string) => void } }).__cc.go("home"));
   await expect(page.locator("[data-screen='discover']")).toBeVisible();

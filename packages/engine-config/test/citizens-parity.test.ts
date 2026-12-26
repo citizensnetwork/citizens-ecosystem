@@ -248,11 +248,12 @@ describe('map groups', () => {
     expect([...seen].sort()).toEqual([...groupOf.keys()].sort());
   });
 
-  it('are in the order of the pills, with Connect’s labels and colours', () => {
-    const pills = [...explore.matchAll(/\{ id: '([a-z]+)', group: true \}/g)].map(
-      (match) => match[1],
-    );
-    expect(config.categories.mapGroups.map((group) => group.id)).toEqual(pills);
+  // Connect's pill row left with its old Explore (2026-12-26), so the order is this package's own; which groups there are is Connect's.
+  it('are the groups Connect has, with Connect’s labels and colours', () => {
+    const list = /const GROUPS = \[([^\]]+)\]/.exec(explore)?.[1] ?? '';
+    const groups = [...list.matchAll(/'([a-z]+)'/g)].map((match) => match[1] ?? '');
+    expect(groups.length).toBe(6);
+    expect(config.categories.mapGroups.map((group) => group.id).sort()).toEqual(groups.sort());
 
     const strings = raw(`${APP}/map-v2-strings.tsx`);
     const css = raw(`${CONNECT}/src/frontend/assets/map-v2.css`);

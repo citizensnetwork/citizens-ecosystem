@@ -214,7 +214,7 @@ function useHost(type: string, item) {
   const { contributors } = app;
   const org = item ? hostOf(item, contributors).org : null;
   const detail = window.ContributorProfile.useDetail(org && org.slug);
-  const actions = window.ListingActions.useActions({ type, item, owner: org, display: app.previewDisplay || (detail.data ? detail.data.display : null), waiting: !app.preview && detail.status === 'loading' });
+  const actions = window.ListingActions.useActions({ type, item, owner: org, display: app.previewDisplay || (detail.data ? detail.data.display : null), waiting: !app.preview && detail.status === 'loading', page: true });
   return { org, detail: detail.data || {}, actions };
 }
 

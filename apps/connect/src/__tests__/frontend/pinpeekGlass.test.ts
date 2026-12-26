@@ -18,9 +18,7 @@ describe("the raised pin pull-up keeps its frosted glass (founder, 2026-12-16)",
     expect(raised).toMatch(/--theme-base/);
   });
 
-  it("uses the same blur token as the lowered peek and the Explore panel", () => {
-    for (const sel of ["[data-mv2='pinpeek']:not([data-raised])::before", "[data-mv2='explore']::before"]) {
-      expect(rule(sel)).toMatch(/backdrop-filter:\s*blur\(var\(--map-feather-blur\)\)/);
-    }
+  it("uses the same blur token as the lowered peek", () => {
+    expect(rule("[data-mv2='pinpeek']:not([data-raised])::before")).toMatch(/backdrop-filter:\s*blur\(var\(--map-feather-blur\)\)/);
   });
 });
