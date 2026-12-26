@@ -323,7 +323,7 @@ function Personal({ app, listing, shown, onSpace, onEdit, onStatus, onExplore, v
           h('span', null, h('b', null, 'You are browsing as a guest'), h('small', null, 'Sign in to save, follow and message as yourself.')),
           h('button', { type: 'button', className: 'cn-primary', onClick: () => app.showSignIn() }, 'Sign in')) : null,
         h('div', { className: 'me-space-links', 'aria-label': 'Messages, friends and settings' },
-          [['Messages', unread ? unread + ' waiting' : 'Conversations', 'messages'], ['Friends', 'People you walk with', 'friends'], ['Settings', 'Make it yours', 'settings']].map((c) =>
+          [['Messages', unread ? unread + ' waiting' : 'Your chats', 'messages'], ['Friends', 'People you walk with', 'friends'], ['Settings', 'Make it yours', 'settings']].map((c) =>
             h('button', { key: c[0], type: 'button', className: 'cn-glass', onClick: () => onSpace(c[0]) },
               h(Glyph, { name: c[2] }),
               h('b', null, c[0], c[0] === 'Messages' && unread ? h('span', { className: 'count-dot' }, String(unread)) : null),

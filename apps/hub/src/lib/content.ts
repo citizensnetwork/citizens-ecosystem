@@ -27,7 +27,7 @@ export const PAGES = {
   getInvolved: `${PATH_ROOT}/get-involved`,
 } as const;
 
-/** Where Connect's own screens live under the shared domain (app-relative paths from Connect's routes.jsx). */
+/** Where Connect's own screens live under the shared domain (app-relative paths from Connect's routes.tsx). */
 export const CONNECT = {
   home: `${PATH_ROOT}/connect`,
   search: `${PATH_ROOT}/connect/explore`, // Explore replaced the Kingdom Exploration list (2026-11-26)

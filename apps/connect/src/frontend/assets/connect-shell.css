@@ -396,13 +396,14 @@
 .cs-plate.sm{min-height:36px;padding:7px 16px;font-size:var(--fs-1)!important}
 .me-role{display:grid;justify-items:start;gap:6px;margin:0 0 14px}
 .me-role-seg{display:inline-flex;flex-wrap:wrap;gap:3px;padding:4px;border-radius:var(--radius-full)}
-.me-role-seg button{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:6px 14px 6px 8px;border-radius:var(--radius-full);border:1px solid transparent;background:none;color:color-mix(in srgb,var(--cn-ink) 70.2%,transparent);font-size:var(--fs-1)!important;font-weight:500;transition:background .25s,color .25s,box-shadow .25s}
+.me-role-seg>*{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:6px 14px 6px 8px;border-radius:var(--radius-full);border:1px solid transparent;background:none;color:color-mix(in srgb,var(--cn-ink) 70.2%,transparent);font-size:var(--fs-1)!important;font-weight:500;transition:background .25s,color .25s,box-shadow .25s}
 .me-role-seg .inline-icon{inline-size:18px}
-.me-role-seg button.on{color:var(--cn-ink);font-weight:600}
+.me-role-seg>*.on{color:var(--cn-ink);font-weight:600}
 .me-role-seg .me-role-me.on{background:var(--cn-card);border-color:color-mix(in srgb,var(--cn-ink) 14.9%,transparent);box-shadow:0 4px 12px color-mix(in srgb,var(--cn-ink) 5.9%,transparent)}
 .me-role-seg .me-role-contributor.on{border-color:var(--rc);background:linear-gradient(90deg,color-mix(in srgb,var(--rc) 26%,var(--cn-card)),color-mix(in srgb,var(--rc) 7%,var(--cn-card)))}
 .me-role-seg .me-role-admin.on{background:var(--cn-ink);color:var(--cn-cream);box-shadow:0 0 0 1.5px var(--cn-gold)}
 .me-role-mark{display:grid;place-items:center;inline-size:22px;aspect-ratio:1;border-radius:50%;background:var(--cn-ink);color:var(--cn-cream);font-size:var(--cn-fs-10);font-weight:700;letter-spacing:.03em;box-shadow:0 0 0 1.5px var(--rc);flex:0 0 auto}
+.me-contrib>span:last-child,[data-door-choices] .ps-row>span:last-child{margin-inline-start:auto}
 .me-contrib .me-role-mark{inline-size:26px;font-size:var(--fs-1)}
 .me-role-note{font-size:var(--fs-1);color:color-mix(in srgb,var(--cn-ink) 60%,transparent);margin-left:12px}
 .mc-cal h2{font-size:var(--fs-3);font-weight:600;letter-spacing:-.02em;margin:0 0 10px;display:flex;align-items:center;gap:8px}
@@ -499,8 +500,8 @@
 [data-theme='dark'] .notice-x:hover{color:var(--cn-cream);border-color:color-mix(in srgb,var(--cn-cream) 32.5%,transparent)}
 [data-theme='dark'] .cs-plate{border:1px solid var(--acc);background:linear-gradient(90deg,color-mix(in srgb,var(--acc) 40%,var(--cn-night-card)) 0%,color-mix(in srgb,var(--acc) 20%,var(--cn-night-card)) 45%,color-mix(in srgb,var(--acc) 8%,var(--cn-night-card)) 100%);color:var(--cn-cream);box-shadow:none}
 [data-theme='dark'] .cs-plate:hover{background:linear-gradient(90deg,color-mix(in srgb,var(--acc) 50%,var(--cn-night-card)) 0%,color-mix(in srgb,var(--acc) 12%,var(--cn-night-card)) 100%)}
-[data-theme='dark'] .me-role-seg button{border:1px solid transparent;background:none;color:color-mix(in srgb,var(--cn-cream) 70.2%,transparent)}
-[data-theme='dark'] .me-role-seg button.on{color:var(--cn-cream)}
+[data-theme='dark'] .me-role-seg>*{border:1px solid transparent;background:none;color:color-mix(in srgb,var(--cn-cream) 70.2%,transparent)}
+[data-theme='dark'] .me-role-seg>*.on{color:var(--cn-cream)}
 [data-theme='dark'] .me-role-seg .me-role-me.on{background:var(--cn-night-card);border-color:color-mix(in srgb,var(--cn-cream) 19.2%,transparent);box-shadow:0 4px 12px color-mix(in srgb,var(--cn-black) 17.6%,transparent)}
 [data-theme='dark'] .me-role-seg .me-role-contributor.on{border-color:var(--rc);background:linear-gradient(90deg,color-mix(in srgb,var(--rc) 26%,var(--cn-night-card)),color-mix(in srgb,var(--rc) 7%,var(--cn-night-card)))}
 [data-theme='dark'] .me-role-seg .me-role-admin.on{background:var(--cn-cream);color:var(--cn-night);box-shadow:0 0 0 1.5px var(--cn-gold)}

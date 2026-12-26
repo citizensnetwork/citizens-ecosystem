@@ -466,11 +466,11 @@ function swapPlaceholders(html, kind, files) {
   });
 }
 
-/** Recursive copy; `skip` (a Set of names) applies to the top level only. */
+/** Recursive copy; `skip` (a Set of names) applies to the top level only. Type declarations are never published. */
 function copyDir(src, dest, skip) {
   fs.mkdirSync(dest, { recursive: true });
   for (const name of fs.readdirSync(src)) {
-    if (skip.has(name)) continue;
+    if (skip.has(name) || name.endsWith('.d.ts')) continue;
     const s = path.join(src, name);
     const d = path.join(dest, name);
     if (fs.statSync(s).isDirectory()) {

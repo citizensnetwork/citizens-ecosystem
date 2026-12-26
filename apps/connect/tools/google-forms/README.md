@@ -226,7 +226,7 @@ Retreat / Healing · Clinic · Education / Equipping · Rehab / Development.
 Matching ignores capitals, extra spaces, `&` vs "and", and the spacing around `/`. If you **rename
 an option on the Form**, Connect must learn the new wording first. The lists live in
 `apps/connect/src/lib/intake/googleForm.ts` (types) and `src/lib/categories.ts` +
-`src/frontend/app/data.jsx` (categories). Until then, rows with the new wording end in `Error` with a
+`src/frontend/app/data.tsx` (categories). Until then, rows with the new wording end in `Error` with a
 clear note; they are never published under a guessed category.
 
 **What isn't imported:**
