@@ -954,7 +954,9 @@ function StylizedMap({ markers, filterCategory, selectedId, litId, apiRef, onSel
 //  Small embedded MapLibre map with a FIXED center pin (Uber/Airbnb-style
 //  drop pin, not a draggable maplibregl.Marker — dragging the map under a
 //  fixed pin is far more robust on touch than marker-drag handling).
-//  · Drag the map → moveend reverse-geocodes the new center into an address.
+//  · Move the map → moveend reverse-geocodes the new center into an address. Zooming keeps the pin, so it changes no words; words
+//    typed while the answer was on its way win over it; words changed afterwards keep the pin while they still name the same spot.
+//  onReading(true) from the move until its address is in, or could not be read: a form can wait for it (optional).
 //  · Typed address (debounced) → forward-geocodes and flies the map there.
 //  A `lastResolvedRef` guard against the type→geocode→reverse-geocode→
 //  refill loop: we only re-geocode typed text that doesn't already match
@@ -965,7 +967,8 @@ function StylizedMap({ markers, filterCategory, selectedId, litId, apiRef, onSel
 //  not sure, and marks it needsConfirm: true; the form will not publish until the owner drags the map to the venue or
 //  presses "This is the right spot". Without confirmMode only a confident hit moves the pin (location-lib.tsx).
 //  An existing pin is never replaced by re-placing the SAME words (on an edit, or when a wizard step remounts this).
-function LocationPicker({ value, onChange, height, confirmMode }: { value: any; onChange: Fn; height?: number; confirmMode?: boolean }) {
+const STILL_DEG = 0.00001;       // about a metre: the pin has not moved
+function LocationPicker({ value, onChange, onReading, height, confirmMode }: { value: any; onChange: Fn; onReading?: (on: boolean) => void; height?: number; confirmMode?: boolean }) {
   const h = React.createElement;
   const { useRef, useEffect, useState } = React;
   const hasPin = typeof value.lat === 'number' && typeof value.lng === 'number';
@@ -978,9 +981,34 @@ function LocationPicker({ value, onChange, height, confirmMode }: { value: any; 
   const doubtRef = useRef(!!value.needsConfirm);
   doubtRef.current = !!value.needsConfirm;
   const suppressMoveRef = useRef(false);
-  const draggedRef = useRef(false);
   const lastResolvedRef = useRef(hasPin ? (value.address || '').trim() : '');
   const [busy, setBusy] = useState<false | 'geocode' | 'reverse' | 'locate'>(false); // false | 'geocode' | 'reverse' | 'locate'
+  const readingRef = useRef(onReading);
+  readingRef.current = onReading;
+  const wordsRef = useRef('');
+  wordsRef.current = (value.address || '').trim();
+  const pinRef = useRef(null);             // where the pin is now
+  pinRef.current = hasPin ? { lat: value.lat, lng: value.lng } : null;
+  const byHandRef = useRef(false);         // the owner put it there, not the words
+  const movesRef = useRef(0);
+
+  // The owner puts the pin at a spot: the pin is theirs at once, the words follow as soon as the map has them.
+  const putPin = (at: { lat: number; lng: number }, settled: boolean) => {
+    const move = ++movesRef.current;
+    const words = wordsRef.current;
+    byHandRef.current = true;
+    onChangeRef.current(settled ? { ...at, needsConfirm: false } : at);
+    setBusy('reverse');
+    if (readingRef.current) readingRef.current(true);
+    window.reverseGeocode(at.lat, at.lng).then((addr) => {
+      if (move !== movesRef.current) return;       // moved again since: that answer is on its way
+      setBusy(false);
+      if (addr && wordsRef.current === words) { lastResolvedRef.current = addr; onChangeRef.current({ ...at, address: addr }); }
+      if (readingRef.current) readingRef.current(false);
+    });
+  };
+  const putPinRef = useRef(putPin);
+  putPinRef.current = putPin;
 
   useEffect(() => {
     if (mapRef.current || !containerRef.current) return;
@@ -998,6 +1026,8 @@ function LocationPicker({ value, onChange, height, confirmMode }: { value: any; 
           container: containerRef.current, style,
           center: hasPin ? [value.lng, value.lat] : PRETORIA,
           zoom: hasPin ? 15 : 11,
+          // Zooming goes in and out on the pin itself, so looking closer never moves it.
+          scrollZoom: { around: 'center' }, touchZoomRotate: { around: 'center' },
           // The © MapTiler / © OpenStreetMap credit is required on every map, this small one included.
           attributionControl: { compact: true },
         });
@@ -1007,22 +1037,17 @@ function LocationPicker({ value, onChange, height, confirmMode }: { value: any; 
       }
       map.addControl(mapTilerLogoControl(), 'bottom-left');
       map.addControl(new window.maplibregl.NavigationControl({ showCompass: false }), 'bottom-right');
-      // A drag is the owner putting the pin where the venue is: that settles any "is this the right spot?".
-      map.on('dragstart', () => { draggedRef.current = true; });
+      let last = map.getCenter();
       map.on('moveend', (e) => {
+        const before = last;
+        last = map.getCenter();
         if (suppressMoveRef.current) { suppressMoveRef.current = false; return; }
         // Only a move the person made places the pin (MapLibre attaches the input event to those). A resize also ends in
         // 'moveend': it used to drop a pin nobody chose at the centre, and to bring back a doubtful pin the form had cleared.
         if (!e || !e.originalEvent) return;
-        const c = map.getCenter();
-        const settled = draggedRef.current && confirmRef.current;
-        draggedRef.current = false;
-        onChangeRef.current(settled ? { lat: c.lat, lng: c.lng, needsConfirm: false } : { lat: c.lat, lng: c.lng });
-        setBusy('reverse');
-        window.reverseGeocode(c.lat, c.lng).then((addr) => {
-          setBusy(false);
-          if (addr) { lastResolvedRef.current = addr; onChangeRef.current({ lat: c.lat, lng: c.lng, address: addr }); }
-        });
+        if (Math.abs(last.lat - before.lat) < STILL_DEG && Math.abs(last.lng - before.lng) < STILL_DEG) return;   // only zoomed
+        // the owner put the pin where the venue is: that settles any "is this the right spot?"
+        putPinRef.current({ lat: last.lat, lng: last.lng }, confirmRef.current);
       });
       mapRef.current = map;
       let ro = null;
@@ -1062,6 +1087,10 @@ function LocationPicker({ value, onChange, height, confirmMode }: { value: any; 
     if (mountedRef.current) setBusy('geocode');
     return window.CCLocation.resolveLocation(addr, { near: window.viewCentre ? window.viewCentre() : null }).then((r) => {
       if (mountedRef.current) setBusy(false);
+      // a pin put down by hand is nearer the truth than the words, as long as they still mean the same spot
+      const pin = pinRef.current;
+      if (pin && byHandRef.current && r.best && window.CCLocation.haversineKm(pin, r.best) <= window.CCLocation.SAME_SPOT_KM) { lastResolvedRef.current = addr; return; }
+      byHandRef.current = false;
       if (r.status === 'ok') { lastResolvedRef.current = addr; onChangeRef.current({ lat: r.best.lat, lng: r.best.lng, needsConfirm: false }); }
       else if (confirmRef.current && r.best) { lastResolvedRef.current = addr; onChangeRef.current({ lat: r.best.lat, lng: r.best.lng, needsConfirm: true }); }
       // New words found nothing: a doubtful guess for the OLD words is dropped (a pin the owner set or confirmed stays).
@@ -1084,7 +1113,7 @@ function LocationPicker({ value, onChange, height, confirmMode }: { value: any; 
     if (!navigator.geolocation) return;
     setBusy('locate');
     navigator.geolocation.getCurrentPosition(
-      (pos) => { setBusy(false); onChangeRef.current({ lat: pos.coords.latitude, lng: pos.coords.longitude }); },
+      (pos) => putPinRef.current({ lat: pos.coords.latitude, lng: pos.coords.longitude }, confirmRef.current),
       () => setBusy(false),
       { enableHighAccuracy: false, timeout: 6000, maximumAge: 300000 },
     );

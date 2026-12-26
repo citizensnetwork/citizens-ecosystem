@@ -125,7 +125,7 @@ function Switch({ list, who, me, onPick }: { list: Identity[]; who: Identity; me
 // ── sharing ───────────────────────────────────────────────────────
 
 /** A photo to send, and its words. Nothing is uploaded before the whole thing is sent. */
-function PhotoPart({ draft, set, described, busy, onProblem }: { draft: Draft; set: (patch: Partial<Draft>) => void; described: boolean; busy: boolean; onProblem: (words: string) => void }) {
+function PhotoPart({ draft, set, described, busy, onPicking, onProblem }: { draft: Draft; set: (patch: Partial<Draft>) => void; described: boolean; busy: boolean; onPicking: (on: boolean) => void; onProblem: (words: string) => void }) {
   const W = T();
   const file = useRef<HTMLInputElement>(null);
   const [thumb, setThumb] = useState('');
@@ -135,10 +135,13 @@ function PhotoPart({ draft, set, described, busy, onProblem }: { draft: Draft; s
     setThumb(url);
     return () => URL.revokeObjectURL(url);
   }, [draft.photo]);
-  const choose = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files && e.target.files[0];
+  const choose = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const picked = e.target.files && e.target.files[0];
     e.target.value = '';
-    if (!f) return;
+    if (!picked) return;
+    onPicking(true);                                    // nothing goes out without the photo that is on its way
+    const f = await window.CCPhoto.shrink(picked);      // a phone's photo, small enough to send, before its size is judged
+    onPicking(false);
     const bad = window.CCPlacePosts.photoProblem(f);
     onProblem(bad);
     if (!bad) set({ photo: f });
@@ -196,6 +199,7 @@ const limitOf = (kind: Kind) => (kind === 'note' || kind === 'moment' ? window.C
 function ShareBox({ app, who, me, drafts, setDrafts, onSelf }: { app: App; who: Identity; me: Identity; drafts: Record<string, Draft>; setDrafts: (next: (was: Record<string, Draft>) => Record<string, Draft>) => void; onSelf: () => void }) {
   const W = T();
   const [busy, setBusy] = useState(false);
+  const [picking, setPicking] = useState(false);
   const [note, setNote] = useState('');
   const [sent, setSent] = useState(0);
   const isMe = who.role === 'me';
@@ -234,7 +238,7 @@ function ShareBox({ app, who, me, drafts, setDrafts, onSelf }: { app: App; who: 
   };
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (busy || !full || !ready) return;
+    if (busy || picking || !full || !ready) return;
     if (kind === 'event') { app.openCreate('event', null, { asMe: isMe, words: draft.text.trim() }); return; }
     const sb = window.CC_SUPABASE;
     if (!sb || !app.realUser) { setNote(W.signIn); return; }
@@ -273,11 +277,11 @@ function ShareBox({ app, who, me, drafts, setDrafts, onSelf }: { app: App; who: 
     kind === 'place' ? h(PlacePart, { places, picked: draft.place, onPick: (place) => set({ place }) }) : null,
     kind === 'update' && event ? h('label', { className: 'me-share-field' }, h('span', null, W.whichEvent),
       h('select', { value: event.id, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => set({ event: e.target.value }) }, events.map((e) => h('option', { key: e.id, value: e.id }, [e.title, e.startsAt ? window.MapV2Time.dateLine(e.startsAt) : ''].filter(Boolean).join(', '))))) : null,
-    pictured ? h(PhotoPart, { draft, set, described, busy, onProblem: setNote }) : null,
+    pictured ? h(PhotoPart, { draft, set, described, busy: busy || picking, onPicking: setPicking, onProblem: setNote }) : null,
     h('p', { id: 'me-share-why', className: 'me-share-why' }, W.why[kind]),
     left <= LEFT_FROM && kind !== 'event' ? h('p', { className: 'me-share-left', 'data-over': left < 0 ? '' : undefined, 'aria-live': 'polite' }, left < 0 ? W.over(-left) : W.left(left)) : null,
     note ? h('p', { role: 'alert', className: 'me-share-note' }, note) : null,
-    h('button', { type: 'submit', className: 'me-share-send', disabled: busy || !full || !ready }, h(Face, { who, size: 28 }), h('span', null, busy ? W.sending : W.send[kind](who.short))),
+    h('button', { type: 'submit', className: 'me-share-send', disabled: busy || picking || !full || !ready }, h(Face, { who, size: 28 }), h('span', null, busy ? W.sending : W.send[kind](who.short))),
     isMe ? null : self,
     kinds.indexOf('note') !== -1 || kinds.indexOf('moment') !== -1 ? h(UpNow, { who, app, version: sent }) : null);
 }

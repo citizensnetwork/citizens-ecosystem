@@ -105,6 +105,7 @@ declare global {
     // listing-pages.tsx
     ListingPages: typeof import('./app/listing-pages').ListingPages;
     // location-lib.tsx
+    CCPhoto: typeof import('./app/photo-lib').CCPhoto;
     CCLocation: typeof import('./app/location-lib').CCLocation;
     // map.tsx
     LocationPicker: typeof import('./app/map').LocationPicker;

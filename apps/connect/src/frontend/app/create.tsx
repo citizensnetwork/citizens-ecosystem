@@ -64,6 +64,7 @@ function Essentials({ kind, form, ctx, onForm, onNext, onClose }: { kind: any; f
   const S = window.Studio;
   const [f, setF] = useState(form);
   const [asked, setAsked] = useState(false);
+  const [reading, setReading] = useState(0);        // the pin was moved and its address is not in yet
   const set = (patch) => setF((was) => Object.assign({}, was, patch));
   useEffect(() => { onForm(f); }, [f]);     // eslint-disable-line react-hooks/exhaustive-deps
   const gaps = L.missing(kind, f);
@@ -73,14 +74,14 @@ function Essentials({ kind, form, ctx, onForm, onNext, onClose }: { kind: any; f
   return h(Pull, {
     title: W.title, onClose: () => onClose(f), guarded: false, foot: h(React.Fragment, null,
       wrong ? h('p', { role: 'alert', 'data-mv2': 'portal-error' }, wrong) : null,
-      h(window.PageHero.Button, { primary: true, label: W.see[kind], onClick: next })),
+      h('button', { type: 'button', 'data-mv2': 'cp-action', 'data-primary': '', disabled: reading > 0, onClick: next }, W.see[kind])),
   }, h('div', { 'data-mv2': 'portal-stack' },
     h(S.NameEdit, { f, set, type: kind }),
     event ? h('div', { 'data-mv2': 'studio-three' },
       h(Field, { label: T().fields.day, type: 'date', value: f.date, onChange: (e) => set({ date: e.target.value }) }),
       h(Field, { label: T().fields.from, type: 'time', value: f.time, onChange: (e) => set({ time: e.target.value }) }),
       h(Field, { label: T().fields.to, type: 'time', value: f.endTime, onChange: (e) => set({ endTime: e.target.value }) })) : null,
-    h(S.WhereEdit, { f, set, type: kind, ctx }),
+    h(S.WhereEdit, { f, set, type: kind, ctx, onWait: (by: number) => setReading((n) => n + by) }),
     h('div', { 'data-mv2': 'portal-group' }, h('h3', { 'data-mv2': 'cp-h' }, T().parts.kind), h('small', null, T().why.kind), h(S.KindEdit, { f, set, type: kind }))));
 }
 

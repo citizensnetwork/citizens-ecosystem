@@ -203,6 +203,37 @@ test("a visitor's post waiting on an organisation's place is counted on Me, and 
   await expect(page.locator("[data-screen='dashboard'] [data-waiting='posts']")).toContainText("Lovely morning here");
 });
 
+test("a photo straight from a phone's camera goes up with the words", async ({ page }) => {
+  const world = await open(page);
+  const sizes: number[] = [];
+  await page.route("**/api/media/upload", (r: Route) => { sizes.push((r.request().postDataJSON() as { size: number }).size); return r.fulfill({ json: { bucket: "photos", path: "p/one.jpg", token: "t", publicUrl: "https://photos.example/one.jpg" } }); });
+  await page.route(`${FAKE_PROJECT}/storage/**`, (r: Route) => r.fulfill({ json: { Key: "p/one.jpg" }, headers: FAKE_PROJECT_CORS }));
+  await words(page).fill("Look at this sky");
+  const bytes = await box(page).locator("input[type='file']").evaluate(async (input: HTMLInputElement) => {
+    // noise is the hardest picture there is to make small
+    const c = document.createElement("canvas");
+    c.width = 3000;
+    c.height = 4000;
+    const pen = c.getContext("2d")!;
+    const tile = pen.createImageData(500, 500);
+    for (let i = 0; i < tile.data.length; i++) tile.data[i] = i % 4 === 3 ? 255 : Math.floor(Math.random() * 256);
+    for (let x = 0; x < 3000; x += 500) for (let y = 0; y < 4000; y += 500) pen.putImageData(tile, x, y);
+    const blob = await new Promise<Blob>((r) => c.toBlob((b) => r(b!), "image/jpeg", 0.95));
+    const list = new DataTransfer();
+    list.items.add(new File([blob], "IMG_1.jpeg", { type: "image/jpeg" }));
+    input.files = list.files;
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    return blob.size;
+  });
+  expect(bytes).toBeGreaterThan(5 * 1024 * 1024);              // over what a photo may be, as it leaves the camera
+  await expect(box(page).locator(".me-share-photo img")).toBeVisible();
+  await send(page).click();
+  await expect.poll(() => world.wrote.length).toBe(1);
+  expect(world.wrote[0]).toEqual({ table: "moments", row: { author_id: ANN.id, body: "Look at this sky", image_url: "https://photos.example/one.jpg" } });
+  expect(sizes).toHaveLength(1);
+  expect(sizes[0]).toBeLessThan(5 * 1024 * 1024);
+});
+
 test("somebody who runs nothing sees no switch, only the box", async ({ page }) => {
   await open(page, []);
   await expect(page.locator(".me-as")).toHaveCount(0);

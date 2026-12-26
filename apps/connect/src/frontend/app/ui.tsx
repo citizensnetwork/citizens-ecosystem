@@ -298,7 +298,8 @@ function Overlay({ variant = 'modal', onClose, children, title, maxWidth = 560 }
 //  `scope` routes the device upload to the right backend path / Storage bucket:
 //  'avatar' (persists profiles.avatar_url) · 'cover' (persists cover_photo_urls[0])
 //  · 'event-cover' · 'place-cover' · 'contributor-cover'.
-function MediaPicker({ value, onChange, aspect = '16/9', label = 'cover photo', scope = 'event-cover' }: { value: string; onChange: Fn; aspect?: string; label?: string; scope?: string }) {
+//  onBusy(true) while a photo is on its way, so a form is not sent without it.
+function MediaPicker({ value, onChange, onBusy, aspect = '16/9', label = 'cover photo', scope = 'event-cover' }: { value: string; onChange: Fn; onBusy?: (on: boolean) => void; aspect?: string; label?: string; scope?: string }) {
   const [open, setOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [err, setErr] = useState('');
@@ -310,14 +311,17 @@ function MediaPicker({ value, onChange, aspect = '16/9', label = 'cover photo', 
     if (!file) return;
     setErr('');
     setUploading(true);
+    if (onBusy) onBusy(true);
     try {
       const url = await window.uploadImage(file, { scope });
       onChange(url);
       setOpen(false);
     } catch (ex) {
       setErr((ex && ex.message) || 'Upload failed. Please try again.');
+      setOpen(true);
     } finally {
       setUploading(false);
+      if (onBusy) onBusy(false);
     }
   };
 

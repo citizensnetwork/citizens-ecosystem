@@ -97,6 +97,8 @@ async function uploadImage(file, opts) {
   const token = await window.CC_AUTH.getAccessToken();
   if (!token) throw new Error('Sign in to upload your own photo.');
   const base = (window.__CC_ENV && window.__CC_ENV.API_BASE_URL) || '';
+  // a photo straight from a phone's camera is too large to send as it is (photo-lib.tsx)
+  if (scope !== 'profile-video') file = await window.CCPhoto.shrink(file);
   const readErr = async (res, fallback: string) => {
     const body = await res.json().catch(() => ({}));
     return new Error((body && body.error) || fallback);
@@ -318,16 +320,19 @@ const fromPicker = (form) => !!form && Object.prototype.hasOwnProperty.call(form
 // MapTiler key/endpoint as geocodeAddress, just {lng,lat} instead of a
 // query string). Powers the location-picker map — drag the pin, the
 // address field fills in. Returns a string or null.
+const REVERSE_MAX_MS = 6000;
 async function reverseGeocode(lat, lng) {
+  const giveUp = new AbortController();
+  const late = setTimeout(() => giveUp.abort(), REVERSE_MAX_MS);     // a form waits for this answer, never for long
   try {
     const key = window.__CC_ENV && window.__CC_ENV.MAPTILER_KEY;
     if (!key || typeof lat !== 'number' || typeof lng !== 'number') return null;
-    const res = await fetch('https://api.maptiler.com/geocoding/' + lng + ',' + lat + '.json?key=' + key + '&limit=1');
+    const res = await fetch('https://api.maptiler.com/geocoding/' + lng + ',' + lat + '.json?key=' + key + '&limit=1', { signal: giveUp.signal });
     if (!res.ok) return null;
     const json = await res.json();
     const f = json && json.features && json.features[0];
     return (f && f.place_name) || null;
-  } catch (e) { return null; }
+  } catch (e) { return null; } finally { clearTimeout(late); }
 }
 window.reverseGeocode = reverseGeocode;
 
@@ -2119,6 +2124,7 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
       return;
     }
     (async () => {
+      let up = '';           // the post, once it is stored: without its photos it is taken out again, so trying again makes no second one
       try {
         const authorId = activeContributorId;
         const row = {
@@ -2130,6 +2136,7 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
         };
         const { data, error } = await window.CC_SUPABASE.from('news_posts').insert(row).select('*').single();
         if (error) throw error;
+        up = data.id;
         const media = [];
         for (let i = 0; i < photos.length; i++) {
           const p = photos[i];
@@ -2142,6 +2149,7 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
           if (mediaErr) throw mediaErr;
           media.push({ url, alt });
         }
+        up = '';
         if (media.length) {
           const { error: imgErr } = await window.CC_SUPABASE.from('news_posts').update({ image_url: media[0].url }).eq('id', data.id);
           if (imgErr) console.warn('[createNewsPost] image_url', imgErr);
@@ -2176,6 +2184,7 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
         finish(true, data);
       } catch (e) {
         console.warn('[createNewsPost]', e);
+        if (up) await window.CC_SUPABASE.from('news_posts').delete().eq('id', up);
         toast('Could not publish that post — please try again.', 'red');
         finish(false);
       }

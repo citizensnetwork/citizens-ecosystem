@@ -79,7 +79,7 @@ beforeAll(() => {
     uploadImage: vi.fn(async () => pic("new")),
   });
   [
-    "kept-lib.tsx", "routes.tsx", "map-v2-lib.tsx", "cohost-lib.tsx", "moments-lib.tsx", "serving-areas-lib.tsx", "location-lib.tsx", "data.tsx", "lets-lib.tsx", "event-extras.tsx", "listing-details.tsx", "portal-lib.tsx", "studio-lib.tsx", "pop-ups-lib.tsx", "services-lib.tsx", "map-v2-strings.tsx", "map-v2-time.tsx",
+    "kept-lib.tsx", "photo-lib.tsx", "routes.tsx", "map-v2-lib.tsx", "cohost-lib.tsx", "moments-lib.tsx", "serving-areas-lib.tsx", "location-lib.tsx", "data.tsx", "lets-lib.tsx", "event-extras.tsx", "listing-details.tsx", "portal-lib.tsx", "studio-lib.tsx", "pop-ups-lib.tsx", "services-lib.tsx", "map-v2-strings.tsx", "map-v2-time.tsx",
     "map-v2-qr.tsx", "map-v2-gallery.tsx", "map-v2-news.tsx", "map-v2-card.tsx", "map-v2-row.tsx", "map-v2-nearby.tsx", "map-v2-sheet.tsx", "map-v2-switch.tsx", "page-hero.tsx", "engagement.tsx", "report.tsx", "moments.tsx", "posts-composer.tsx", "services.tsx", "connected-accounts.tsx", "place-posts.tsx", "event-updates.tsx",
     "pop-ups.tsx", "listing-actions.tsx", "pull-up.tsx", "map-v2-explore.tsx", "connect-me.tsx", "contributor-profile.tsx", "contact-connect.tsx", "profiles.tsx", "listing-pages.tsx",
     "portal-kit.tsx", "dashboard.tsx", "studio.tsx", "create.tsx", "automation.tsx", "portal-items.tsx", "portal.tsx",
@@ -451,13 +451,66 @@ describe("changing a listing on the page itself", () => {
     expect(app.closeCreate).toHaveBeenCalled();
     expect(app.updatePlace).not.toHaveBeenCalled();
   });
-  it("keeps the owner's own words for the address: only the pin comes from the map", async () => {
-    await editor({ kind: "place", editing: place, });
+  it("a moved pin writes the address of its new spot, and the owner can still change the words (founder, 2026-12-26)", async () => {
+    await editor({ kind: "place", editing: place });
     await press(q("[data-part='where']"));
     await press(within(top()).getByTestId("pin"));
+    const address = within(top()).getByRole("textbox", { name: "Address" }) as HTMLInputElement;
+    expect(address.value).toBe("Somewhere the map guessed");
+    fireEvent.change(address, { target: { value: "Unit 4, Somewhere the map guessed" } });
     await press(row("Done"));
     await press(screen.getByRole("button", { name: "Put 1 change live" }));
-    expect(app.updatePlace.mock.calls[0][1]).toMatchObject({ address: "12 Park Street, Hatfield", lat: -25.7, lng: 28.2 });
+    expect(app.updatePlace.mock.calls[0][1]).toMatchObject({ address: "Unit 4, Somewhere the map guessed", lat: -25.7, lng: 28.2 });
+  });
+  it("does the same for an event, and leaves its venue's name alone", async () => {
+    await editor({ kind: "event", editing: app.ownEvents[0] });
+    await press(q("[data-part='where']"));
+    await press(within(top()).getByTestId("pin"));
+    expect((within(top()).getByRole("textbox", { name: "Address" }) as HTMLInputElement).value).toBe("Somewhere the map guessed");
+    expect((within(top()).getByRole("textbox", { name: "Venue name" }) as HTMLInputElement).value).toBe("Hope Hall");
+  });
+  describe("photos on their way (founder, 2026-12-26: they were lost when the form closed first)", () => {
+    const file = (n: string) => new File(["x"], n + ".jpg", { type: "image/jpeg" });
+    let sent: { done: (url: string) => void; fail: () => void }[];
+    beforeEach(() => { sent = []; w.uploadImage = vi.fn(() => new Promise((done, no) => { sent.push({ done: done as (url: string) => void, fail: () => no(new Error("no")) }); })); });
+    afterEach(() => { w.uploadImage = vi.fn(async () => pic("new")); });
+    const add = async (...names: string[]) => {
+      await editor({ kind: "place", editing: place });
+      await press(q("[data-part='photos']"));
+      await act(async () => { fireEvent.change(q("[data-photo-input]", top())!, { target: { files: names.map(file) } }); });
+    };
+    it("says how far it is, shows each one as it lands, and Done waits for the last", async () => {
+      await add("a", "b");
+      expect(row("Adding 1 of 2")).toHaveProperty("disabled", true);
+      expect(row("Done")).toHaveProperty("disabled", true);
+      await act(async () => { sent[0].done(pic("a")); });
+      expect(within(top()).getAllByRole("listitem")).toHaveLength(2);
+      expect(row("Adding 2 of 2")).toBeTruthy();
+      await act(async () => { sent[1].done(pic("b")); });
+      await press(row("Done"));
+      await press(screen.getByRole("button", { name: "Put 1 change live" }));
+      expect(app.updatePlace.mock.calls[0][1]).toMatchObject({ coverPhoto: pic("p1"), gallery: [pic("a"), pic("b")] });
+    });
+    it("Back and Close say so once and stay; a second press leaves without them", async () => {
+      await add("a");
+      await back();
+      expect(row("Adding it")).toBeTruthy();
+      expect(app.toast).toHaveBeenLastCalledWith("Still adding your photos. Close again to leave them out.", "gold");
+      await press(row("Close"));
+      expect(screen.queryByRole("button", { name: "Adding it" })).toBeNull();
+      await act(async () => { sent[0].done(pic("a")); });
+      expect(screen.queryByRole("button", { name: /Put \d+ change/ })).toBeNull();
+    });
+    it("one that fails takes no other with it, and one taken out meanwhile stays out", async () => {
+      await add("a", "b");
+      await act(async () => { sent[0].fail(); });
+      await press(row("Remove photo 1"));
+      await act(async () => { sent[1].done(pic("b")); });
+      expect(app.toast).toHaveBeenLastCalledWith("That photo did not upload. Please try again.", "red");
+      await press(row("Done"));
+      await press(screen.getByRole("button", { name: "Put 1 change live" }));
+      expect(app.updatePlace.mock.calls[0][1]).toMatchObject({ coverPhoto: pic("b"), gallery: [] });
+    });
   });
   it("opening hours are set day by day, and a place's page gets them as the text it always had", async () => {
     await editor({ kind: "place", editing: place });

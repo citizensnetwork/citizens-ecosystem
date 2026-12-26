@@ -75,20 +75,49 @@ function Stage({ type, item, view, display, onPart }: { type: any; item: any; vi
 //  Each gets { f, set(patch), type, ctx } and changes only its own fields of `f`.
 
 const F = () => T().fields;
-function Photos({ list, onChange, most, scope, first }: { list: any; onChange: Fn; most: number; scope: string; first?: boolean }) {
+type OnWait = (by: 1 | -1) => void;
+/** Tells what holds an editor how many answers it still waits for, and takes its own back when it goes. */
+function useWait(onWait?: OnWait) {
+  const waiting = useRef(false);
+  const tell = (on: boolean) => { if (on === waiting.current) return; waiting.current = on; if (onWait) onWait(on ? 1 : -1); };
+  const latest = useRef(tell);
+  latest.current = tell;
+  useEffect(() => () => latest.current(false), []);
+  return tell;
+}
+
+/** While photos are on their way, what holds this stays open: closed before they are in, they would be lost (founder, 2026-12-26). */
+function Photos({ list, onChange, most, scope, first, onWait }: { list: string[]; onChange: (list: string[]) => void; most: number; scope: string; first?: boolean; onWait?: OnWait }) {
   const W = T().photos;
   const app = window.useApp();
   const pick = useRef(null);
-  const [busy, setBusy] = useState(false);
+  const [at, setAt] = useState<[number, number] | null>(null);      // the one being sent, and how many there are
+  const busy = !!at;
+  const now = useRef(list);         // one taken out while the next is on its way stays out
+  now.current = list;
+  const here = useRef(true);
+  const wait = useWait(onWait);
+  useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
   const add = async (e) => {
     const files = Array.from(e.target.files || []);
     e.target.value = '';
     if (!files.length) return;
-    setBusy(true);
-    const added = [];
-    try { for (const file of files.slice(0, most - list.length)) added.push(await window.uploadImage(file, { scope })); } catch (err) { app.toast(W.failed, 'red'); }
-    setBusy(false);
-    if (added.length) onChange(list.concat(added));
+    const all = files.slice(0, most - list.length);
+    wait(true);
+    let failed = 0;
+    for (let i = 0; i < all.length && here.current; i++) {
+      setAt([i + 1, all.length]);
+      try {
+        const url = await window.uploadImage(all[i], { scope });
+        if (!here.current) return;
+        now.current = now.current.concat(url);
+        onChange(now.current);
+      } catch (err) { failed += 1; }
+    }
+    if (!here.current) return;
+    setAt(null);
+    wait(false);
+    if (failed) app.toast(W.failed(failed), 'red');
   };
   return h('div', { 'data-mv2': 'portal-group' },
     list.length ? h('ul', { 'data-mv2': 'studio-photos', role: 'list' }, list.map((url, i) => h('li', { key: url },
@@ -98,21 +127,21 @@ function Photos({ list, onChange, most, scope, first }: { list: any; onChange: F
         list.length > 1 ? h('button', { type: 'button', 'data-mv2': 'portal-round', 'aria-label': W.earlier(i + 1), disabled: !i, onClick: () => onChange(L.moved(list, i, -1)) }, Glyph({ name: 'ChevronLeft', size: 18 })) : null,
         list.length > 1 ? h('button', { type: 'button', 'data-mv2': 'portal-round', 'aria-label': W.later(i + 1), disabled: i === list.length - 1, onClick: () => onChange(L.moved(list, i, 1)) }, Glyph({ name: 'ChevronRight', size: 18 })) : null,
         h('button', { type: 'button', 'data-mv2': 'portal-round', 'aria-label': W.remove(i + 1), onClick: () => onChange(list.filter((u) => u !== url)) }, Glyph({ name: 'X', size: 18 })))))) : null,
-    list.length < most ? h('button', { type: 'button', 'data-mv2': 'cp-action', disabled: busy, onClick: () => pick.current.click() }, Glyph({ name: 'ImagePlus', size: 16 }), busy ? W.adding : W.add)
+    list.length < most ? h('button', { type: 'button', 'data-mv2': 'cp-action', disabled: busy, onClick: () => pick.current.click() }, Glyph({ name: 'ImagePlus', size: 16 }), h('span', { 'aria-live': 'polite' }, at ? W.adding(at[0], at[1]) : W.add))
       : h('small', null, W.full(most)),
     h('input', { ref: pick, type: 'file', accept: 'image/*', multiple: true, hidden: true, 'data-photo-input': '', onChange: add }));
 }
 
-function PhotosEdit({ f, set, type, ctx }) {
-  if (type !== 'contributor') return h(Photos, { first: true, most: L.PHOTOS_MAX + 1, scope: type + '-cover', list: L.photosOf(f), onChange: (list) => set(L.withPhotos(list)) });
+function PhotosEdit({ f, set, type, ctx, onWait }) {
+  if (type !== 'contributor') return h(Photos, { first: true, most: L.PHOTOS_MAX + 1, scope: type + '-cover', list: L.photosOf(f), onChange: (list) => set(L.withPhotos(list)), onWait });
   const W = F();
   return h('div', { 'data-mv2': 'portal-stack' },
     h('div', { 'data-mv2': 'portal-group' }, h('h3', { 'data-mv2': 'cp-h' }, W.logo),
-      h(Photos, { most: 1, scope: 'event-cover', list: f.profilePhoto ? [f.profilePhoto] : [], onChange: (list) => set({ profilePhoto: list[0] || '' }) })),
+      h(Photos, { most: 1, scope: 'event-cover', list: f.profilePhoto ? [f.profilePhoto] : [], onChange: (list) => set({ profilePhoto: list[0] || '' }), onWait })),
     ctx.isOwner ? h('div', { 'data-mv2': 'portal-group' }, h('h3', { 'data-mv2': 'cp-h' }, W.covers), h('small', null, W.coversWhy),
       h(Plate, null, h(window.PortalTools.CoverPhotoManager, { photos: ctx.item.coverPhotos }))) : null,
     h('div', { 'data-mv2': 'portal-group' }, h('h3', { 'data-mv2': 'cp-h' }, W.gallery),
-      h(Photos, { most: window.PortalTools.GALLERY_MAX, scope: 'event-cover', list: f.gallery, onChange: (gallery) => set({ gallery }) })));
+      h(Photos, { most: window.PortalTools.GALLERY_MAX, scope: 'event-cover', list: f.gallery, onChange: (gallery) => set({ gallery }), onWait })));
 }
 
 const NameEdit = ({ f, set, type }: { f: any; set: Fn; type: any }) => {
@@ -153,13 +182,6 @@ function WhenEdit({ f, set, ctx }) {
         h('small', null, R.why)) : null));
 }
 
-// The picker reports the pin and whether it is settled. Its reverse-geocoded address is not used: the owner's own words stay the
-// listing's address, and the pin is what the map shows.
-const pinOnly = (set) => (patch) => {
-  const out = {};
-  ['lat', 'lng', 'needsConfirm'].forEach((k) => { if (k in patch) out[k] = patch[k]; });
-  set(out);
-};
 const MyPlaces = ({ f, set, ctx }: { f: any; set: any; ctx: any }) => (ctx.places.length ? h('div', { 'data-mv2': 'portal-group' },
   h('h3', { 'data-mv2': 'cp-h' }, T().first.yours),
   h(Chips, {
@@ -169,8 +191,9 @@ const MyPlaces = ({ f, set, ctx }: { f: any; set: any; ctx: any }) => (ctx.place
       set(f.placeId === id ? { placeId: '' } : { placeId: id, location: p.name, address: p.address || '', lat: p.lat, lng: p.lng, needsConfirm: false });
     },
   })) : null);
-function WhereEdit({ f, set, type, ctx }: { f: any; set: Fn; type: any; ctx: any }) {
+function WhereEdit({ f, set, type, ctx, onWait }: { f: any; set: Fn; type: any; ctx: any; onWait?: OnWait }) {
   const W = F();
+  const wait = useWait(onWait);
   if (type === 'contributor') {
     const areas = window.CCServing.offersPicker(f) && window.CCServing.isUuid(ctx.item.id);
     return h('div', { 'data-mv2': 'portal-stack' },
@@ -184,7 +207,9 @@ function WhereEdit({ f, set, type, ctx }: { f: any; set: Fn; type: any; ctx: any
     event ? h(Field, { label: W.venue, placeholder: W.venueHint, value: f.location, onChange: (e) => set({ location: e.target.value, placeId: '' }) }) : null,
     h(Field, { label: W.address, placeholder: W.addressHint, value: f.address, onChange: (e) => set({ address: e.target.value }) }),
     h('div', { 'data-mv2': 'portal-group' },
-      h(window.LocationPicker, { value: { address: f.address || (event ? f.location : ''), lat: f.lat, lng: f.lng, needsConfirm: f.needsConfirm }, onChange: pinOnly(set), confirmMode: true, height: 190 }),
+      h(window.LocationPicker, { value: { address: f.address || (event ? f.location : ''), lat: f.lat, lng: f.lng, needsConfirm: f.needsConfirm },
+        // moving the pin writes the address of the new spot, and the owner can still change its words (founder, 2026-12-26)
+        onChange: set, onReading: wait, confirmMode: true, height: 190 }),
       h('small', null, W.pin)));
 }
 
@@ -333,17 +358,29 @@ function Part({ part, type, form, ctx, view, onDone, onClose }: { part: string; 
   const own = OWN_SAVE.indexOf(part) !== -1;
   const W = T();
   const waits = part === 'where' && !!f.needsConfirm;
+  const [sending, setSending] = useState(0);         // photos on their way, or a spot whose address is being read
+  const told = useRef(false);
+  // closed now, they would be lost: said once, and a second press leaves without them
+  const early = () => {
+    if (!sending || told.current) return false;
+    told.current = true;
+    ctx.app.toast(W.waiting[part] || W.waiting.where, 'gold');
+    return true;
+  };
+  const close = () => { if (!early()) onClose(); };
   const back = () => {
-    if (own || L.same(f, form)) { onClose(); return; }
-    if (waits) { ctx.app.toast(W.first.pin, 'red'); onClose(); return; }
+    if (early()) return 'stay';
+    if (own || L.same(f, form)) { onClose(); return undefined; }
+    if (waits) { ctx.app.toast(W.first.pin, 'red'); onClose(); return undefined; }
     ctx.app.toast(W.keptPart, 'gold');
     onDone(f);
+    return undefined;
   };
   return h(Pull, {
-    title: W.parts[part], why: W.why[part], over: true, onClose, onBack: back,
+    title: W.parts[part], why: W.why[part], over: true, onClose: close, onBack: back,
     backdrop: h(K.PullPicture, { src: ctx.item.coverPhoto || ctx.item.profilePhoto, cat: window.DATA.getItemCategory(Object.assign({}, ctx.item, { type })) }),
-    foot: h('button', { type: 'button', 'data-mv2': 'cp-action', 'data-primary': '', disabled: waits, onClick: () => { if (own) onClose(); else onDone(f); } }, W.done),
-  }, h(EDITORS[part], { f, set, type, ctx, part, view }));
+    foot: h('button', { type: 'button', 'data-mv2': 'cp-action', 'data-primary': '', disabled: waits || sending > 0, onClick: () => { if (own) onClose(); else onDone(f); } }, W.done),
+  }, h(EDITORS[part], { f, set, type, ctx, part, view, onWait: (by: number) => { told.current = false; setSending((n) => n + by); } }));
 }
 
 // ── the editor ────────────────────────────────────────────────────
