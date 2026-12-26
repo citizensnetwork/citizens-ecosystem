@@ -384,7 +384,8 @@ function PhoneChrome() {
     onClickCapture: (e) => { if (!swiped.current) return; swiped.current = false; e.preventDefault(); e.stopPropagation(); },
   };
   return React.createElement(React.Fragment, null,
-    React.createElement('div', { className: 'cn-phone-crown', 'data-words': onMap ? undefined : '' },
+    // Me carries the crown on its own picture (me-identity.tsx, HeroTools)
+    isOwnMe(nav) ? null : React.createElement('div', { className: 'cn-phone-crown', 'data-words': onMap ? undefined : '' },
       React.createElement('button', {
         type: 'button', className: 'cn-phone-crown-btn', 'aria-label': 'Citizens Connect: back to the map',
         onClick: () => crownHome(app, onMap),

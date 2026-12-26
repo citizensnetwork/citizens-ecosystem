@@ -5,7 +5,7 @@
 import React from "react";
 import ReactDOM from "react-dom";
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
-import { render, cleanup, fireEvent, act, screen } from "@testing-library/react";
+import { render, cleanup, fireEvent, act, screen, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { browserJs } from "./support/browserJs";
@@ -113,7 +113,7 @@ describe("Me", () => {
     await signIn("contributor");
     await go("profile");
     expect(doors()).toEqual(["listing"]);
-    expect(screen.getByText(words().another)).toBeTruthy();
+    expect(screen.getByText(words().start)).toBeTruthy();
     const choice = () => [...document.querySelectorAll<HTMLElement>("[data-as]")];
     expect(choice().map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
     fireEvent.click(choice()[1]);
@@ -176,10 +176,13 @@ describe("Me", () => {
     await open();
     await signIn("contributor");
     await go("profile");
-    fireEvent.click(screen.getByRole("button", { name: /^Settings/ }));
+    fireEvent.click(document.querySelector("[data-space='settings']")!);
     await settle();
     expect(document.querySelector("[data-settings]")).toBeTruthy();
-    expect(doors()).toEqual([]);
-    expect(screen.queryByText(/^(Apply|Add another|Become)/)).toBeNull();
+    // Me is still behind the sheet, and out of reach until it is closed
+    const sheet = document.querySelector<HTMLElement>("[role='dialog']")!;
+    expect(sheet.querySelectorAll("[data-door]").length).toBe(0);
+    expect(within(sheet).queryByText(/^(Apply|Add an|Become)/)).toBeNull();
+    expect(document.querySelector("[data-screen='profile']")!.hasAttribute("inert")).toBe(true);
   });
 });

@@ -217,10 +217,10 @@ test.describe("the map home on a phone", () => {
     await dock(page).locator("[data-nav='me']").click();
     await expect(page.locator(".me-page")).toBeVisible();
     await expect(page.getByRole("button", { name: "Messages" })).toBeVisible();
-    // off the map: the same nav, and the crown with its words
+    // off the map: the same nav, and the crown on Me's own picture (founder's drawing, 2026-12-26)
     await expect(page.locator(".cn-phone-dock [data-nav='me']")).toHaveAttribute("aria-current", "page");
-    await expect(page.locator(".cn-phone-word")).toBeVisible();
-    await topCrown(page).click();
+    await expect(topCrown(page)).toHaveCount(0);
+    await page.locator("[data-me='crown']").click();
     await expect(page.locator('[data-screen="discover"]')).toBeVisible();
     await expect(sheet(page)).toHaveAttribute("data-mode", "rest");
     await nudge(page).click();
@@ -552,13 +552,12 @@ test.describe("Me on a phone (founder, 2026-11-25)", () => {
     await expect(page.locator(".me-page")).toBeVisible();
     const fits = await page.locator(".connect-scroll").evaluate((e) => e.scrollWidth <= e.clientWidth + 1);
     expect(fits).toBe(true);
-    // the crown has a band of its own: the cover starts under it with the same space below as above, and the page
-    // scrolls below the band, so nothing ever slides beneath the crown (founder, 2026-11-25)
-    const crownBox = (await page.locator(".cn-phone-crown").boundingBox())!;
+    // the picture reaches the top and both sides, and the crown sits on it and goes with it when the page scrolls
+    // (founder's drawing, 2026-12-26)
+    const crownBox = (await page.locator("[data-me='crown']").boundingBox())!;
     const cover = (await page.locator(".me-page .cn-cover").boundingBox())!;
-    expect(Math.round(cover.y - (crownBox.y + crownBox.height))).toBe(Math.round(crownBox.y));
-    const scroller = (await page.locator(".connect-scroll").boundingBox())!;
-    expect(scroller.y).toBeGreaterThanOrEqual(crownBox.y + crownBox.height);
+    expect([Math.round(cover.x), Math.round(cover.y), Math.round(cover.width)]).toEqual([0, 0, 390]);
+    expect(crownBox.y + crownBox.height).toBeLessThan(cover.y + cover.height);
     await page.locator(".me-part").filter({ hasText: "Coming up" }).getByRole("button", { name: "Calendar" }).click();
     await expect(page.locator(".mc-cal-month")).toHaveCount(12);
     await expect(page.locator(".mc-cal-month h3").first()).toHaveText("October");

@@ -3,7 +3,8 @@
 //  ------------------------------------------------------------------
 //  Person       the page's parts in their order: what waits, what is coming up, your people, how others see you, what you can help
 //               with, what you are looking for, and the quiet corner (settings, saved, an organisation of your own)
-//  Panel        a page of its own behind one of them, with one way back
+//  Panel        a sheet over the page for what stands behind one of them, with one way back
+//  Looking      choosing what they look for, on its sheet
 //  People       everyone: friends, who follows you, the Contributors you follow and those nearby
 //  Saved        what the person kept. Only they see it
 //  Reasons      what they can be looking for. Each stands for real categories, so choosing one always changes what is shown
@@ -12,7 +13,7 @@
 //  Words: MapV2Strings.me. Styles: assets/connect-shell.css, "Me: as yourself". Public surface: window.MePerson.
 // ════════════════════════════════════════════════════════════════════
 const h = React.createElement;
-const { useState, useMemo } = React;
+const { useState, useMemo, useEffect, useRef } = React;
 
 interface EventRow { id: string; title?: string; startsAt?: string; date?: string; endsAt?: string; status?: string; location?: string; category?: string; coverPhoto?: string; organizerId?: string; lat?: number; lng?: number }
 interface PlaceRow { id: string; name?: string; address?: string; category?: string; status?: string; coverPhoto?: string; lat?: number; lng?: number }
@@ -54,29 +55,33 @@ interface Point { lat: number; lng: number }
 
 const W = () => window.MapV2Strings.me;
 const Glyph = ({ name, size }: { name: string; size: number }) => h(window.Icon, { name, size });
-const Face = ({ photo, name, size }: { photo?: string; name?: string; size: number }) => h('span', { className: 'me-pic', 'aria-hidden': 'true' }, h(window.UI.Avatar, { src: window.UI.safeUrl(photo), name, size, rounded: 'full' }));
+const Face = ({ photo, name, size, colour }: { photo?: string; name?: string; size: number; colour?: string }) => h(window.MeIdentity.Pic, { photo, name, size, colour });
+const toneOf = (category?: string) => (window.ConnectChrome ? window.ConnectChrome.groupHex(category) : '') || undefined;
 const byName = (a: { name?: string }, b: { name?: string }) => String(a.name).localeCompare(String(b.name));
 
 const WAITING = 3;      // chats, followers and notices shown at once, each
-const SOON = 3;         // events under "Coming up"
+const SOON = 6;         // events on the row under "Coming up"
 const FACES = 12;       // people on the row before "Everyone"
 const FOUND = 4;        // what a choice under "I'm looking for" brings up
 const NEARBY = 8;
 
 // ── what you're looking for ───────────────────────────────────────
 // The categories (data.tsx) each reason stands for. The ids are kept in person_details.looking_for: never rename one.
-const REASONS: { id: string; cats: string[] }[] = [
-  { id: 'friends', cats: ['social-gatherings', 'sport-recreation', 'mens-community', 'womens-community', 'youth-students'] },
-  { id: 'community', cats: ['churches-ministries', 'church-services', 'mens-community', 'womens-community', 'youth-students'] },
-  { id: 'faith', cats: ['worship-prayer', 'church-services', 'conferences-summits', 'churches-ministries'] },
-  { id: 'learn', cats: ['education-equipping', 'education-training', 'conferences-summits'] },
-  { id: 'express', cats: ['worship-prayer', 'arts-culture', 'arts-creative'] },
-  { id: 'serve', cats: ['outreach-missions', 'community-upliftment'] },
-  { id: 'family', cats: ['marriage-family', 'kids'] },
-  { id: 'quiet', cats: ['retreat-healing', 'safe-spaces'] },
-  { id: 'unwind', cats: ['hospitality-cafes', 'recreation-sport', 'sport-recreation'] },
-  { id: 'support', cats: ['care-recovery', 'health-wellness', 'clinic', 'rehab-development'] },
-  { id: 'business', cats: ['christian-businesses', 'retail-shopping', 'markets-expos'] },
+// `room` is the heading it stands under when somebody chooses.
+type Room = 'belong' | 'grow' | 'express' | 'rest' | 'build';
+const ROOMS: Room[] = ['belong', 'grow', 'express', 'rest', 'build'];
+const REASONS: { id: string; room: Room; cats: string[] }[] = [
+  { id: 'friends', room: 'belong', cats: ['social-gatherings', 'sport-recreation', 'mens-community', 'womens-community', 'youth-students'] },
+  { id: 'community', room: 'belong', cats: ['churches-ministries', 'church-services', 'mens-community', 'womens-community', 'youth-students'] },
+  { id: 'faith', room: 'grow', cats: ['worship-prayer', 'church-services', 'conferences-summits', 'churches-ministries'] },
+  { id: 'learn', room: 'grow', cats: ['education-equipping', 'education-training', 'conferences-summits'] },
+  { id: 'express', room: 'express', cats: ['worship-prayer', 'arts-culture', 'arts-creative'] },
+  { id: 'serve', room: 'express', cats: ['outreach-missions', 'community-upliftment'] },
+  { id: 'family', room: 'belong', cats: ['marriage-family', 'kids'] },
+  { id: 'quiet', room: 'rest', cats: ['retreat-healing', 'safe-spaces'] },
+  { id: 'unwind', room: 'rest', cats: ['hospitality-cafes', 'recreation-sport', 'sport-recreation'] },
+  { id: 'support', room: 'rest', cats: ['care-recovery', 'health-wellness', 'clinic', 'rehab-development'] },
+  { id: 'business', room: 'build', cats: ['christian-businesses', 'retail-shopping', 'markets-expos'] },
 ];
 interface Found { id: string; page: 'event' | 'place'; title: string; sub: string; photo: string; category: string }
 
@@ -106,28 +111,35 @@ const whereYouAre = (): Point | null => {
   return v && v.user ? v.user : null;
 };
 
-function LookingFor({ app, mine }: { app: App; mine: EventRow[] }) {
+const chosenOf = (app: App) => app.myDetails.lookingFor.filter((id) => REASONS.some((r) => r.id === id));
+function LookingFor({ app, mine, onChoose }: { app: App; mine: EventRow[]; onChoose: () => void }) {
   const T = W();
-  const [choosing, setChoosing] = useState(false);
-  const [busy, setBusy] = useState(false);
   const near: number = window.MapV2Nearby.useRadiusKm();
-  const chosen = app.myDetails.lookingFor.filter((id) => REASONS.some((r) => r.id === id));
+  const chosen = chosenOf(app);
   const found = useMemo(() => matches({ events: app.events || [], places: app.places || [], chosen, skip: new Set(mine.map((e) => e.id)), now: Date.now(), here: whereYouAre(), near }), [app.events, app.places, chosen.join(), mine, near]);   // eslint-disable-line react-hooks/exhaustive-deps
+  return h(window.MeIdentity.Part, { title: T.looksFor, why: T.looksForWhy, tight: true },
+    h('div', { className: 'me-chips', role: 'group', 'aria-label': T.looksFor, 'data-me': 'looking-for' },
+      REASONS.filter((r) => chosen.indexOf(r.id) !== -1).map((r) => h('span', { key: r.id, 'data-reason': r.id }, T.reasons[r.id as keyof typeof T.reasons])),
+      h('button', { type: 'button', 'data-add': '', 'aria-haspopup': 'dialog', onClick: onChoose }, T.choose)),
+    chosen.length ? h('div', { className: 'me-found', 'data-me': 'found' },
+      found.length ? found.map((f) => h(Pictured, { key: f.page + f.id, item: f, onClick: () => app.go(f.page, { id: f.id }) })) : h('p', null, T.nothingFound)) : null);
+}
+/** Every reason, under its room. Each press is kept at once. */
+function Looking({ app, onDone }: { app: App; onDone: () => void }) {
+  const T = W();
+  const [busy, setBusy] = useState(false);
+  const chosen = chosenOf(app);
   const flip = async (id: string) => {
     setBusy(true);
     const ok = await app.saveMyDetails({ lookingFor: chosen.indexOf(id) === -1 ? chosen.concat(id) : chosen.filter((x) => x !== id) });
     if (!ok) app.toast(T.notSaved, 'red');
     setBusy(false);
   };
-  const shown = choosing ? REASONS : REASONS.filter((r) => chosen.indexOf(r.id) !== -1);
-  return h(window.MeIdentity.Part, { title: T.looksFor, why: T.looksForWhy },
-    h('div', { className: 'me-chips', role: 'group', 'aria-label': T.looksFor, 'data-me': 'looking-for' },
-      shown.map((r) => (choosing
-        ? h('button', { key: r.id, type: 'button', 'data-reason': r.id, 'aria-pressed': chosen.indexOf(r.id) !== -1, disabled: busy, onClick: () => flip(r.id) }, T.reasons[r.id as keyof typeof T.reasons])
-        : h('span', { key: r.id, 'data-reason': r.id }, T.reasons[r.id as keyof typeof T.reasons]))),
-      h('button', { type: 'button', 'data-add': '', 'aria-expanded': choosing, onClick: () => setChoosing(!choosing) }, h(Glyph, { name: choosing ? 'Check' : 'Plus', size: 16 }), choosing ? T.chosen : T.choose)),
-    chosen.length && !choosing ? h('div', { className: 'me-found', 'data-me': 'found' },
-      found.length ? found.map((f) => h(Pictured, { key: f.page + f.id, item: f, onClick: () => app.go(f.page, { id: f.id }) })) : h('p', null, T.nothingFound)) : null);
+  return h('div', { className: 'me-looking' },
+    ROOMS.map((room) => h('section', { key: room, className: 'me-part', 'data-tight': '' }, h('div', { className: 'me-part-head' }, h('h2', null, T.rooms[room])),
+      h('div', { className: 'me-chips', role: 'group', 'aria-label': T.rooms[room] }, REASONS.filter((r) => r.room === room).map((r) =>
+        h('button', { key: r.id, type: 'button', 'data-reason': r.id, 'aria-pressed': chosen.indexOf(r.id) !== -1, disabled: busy, onClick: () => flip(r.id) }, T.reasons[r.id as keyof typeof T.reasons]))))),
+    h('button', { type: 'button', className: 'me-spot-do', 'data-lead': '', onClick: onDone }, T.chosen));
 }
 function Pictured({ item, onClick }: { item: Found; onClick: () => void }) {
   const photo = window.UI.safeUrl(item.photo);
@@ -135,8 +147,7 @@ function Pictured({ item, onClick }: { item: Found; onClick: () => void }) {
   return h('button', { type: 'button', className: 'me-row', 'data-found': item.page, onClick },
     h('span', { className: 'me-row-pic', 'aria-hidden': 'true', style: colour ? { '--who': colour } as React.CSSProperties : undefined },
       photo ? h('img', { src: photo, alt: '', loading: 'lazy' }) : h(Glyph, { name: item.page === 'event' ? 'CalendarDays' : 'MapPin', size: 20 })),
-    h('span', null, h('b', null, item.title), item.sub ? h('small', null, item.sub) : null),
-    h(Glyph, { name: 'ChevronRight', size: 18 }));
+    h('span', null, h('b', null, item.title), item.sub ? h('small', null, item.sub) : null));
 }
 
 // ── what waits ────────────────────────────────────────────────────
@@ -153,12 +164,12 @@ function openNotice(app: App, n: Notice) {
 const openPerson = (app: App, p: Someone) => (p.handle ? app.go('profile', { handle: p.handle }) : app.startConversationWith(p.name, p.profilePhoto, false, p.id));
 
 /** A person or a chat on one line: a face, words, and what can be done. */
-function Line({ photo, name, title, sub, onClick, hook, children }: { photo?: string; name?: string; title: string; sub?: string; onClick?: () => void; hook?: Record<string, string>; children?: React.ReactNode }) {
-  const inside = [h(Face, { key: 'f', photo, name: name || title, size: 44 }), h('span', { key: 'w' }, h('b', null, title), sub ? h('small', null, sub) : null)];
+function Line({ photo, name, colour, title, sub, onClick, hook, children }: { photo?: string; name?: string; colour?: string; title: string; sub?: string; onClick?: () => void; hook?: Record<string, string>; children?: React.ReactNode }) {
+  const inside = [h(Face, { key: 'f', photo, colour, name: name || title, size: 48 }), h('span', { key: 'w' }, h('b', null, title), sub ? h('small', null, sub) : null)];
   return h('div', Object.assign({ className: 'me-line' }, hook), onClick ? h('button', { type: 'button', className: 'me-line-open', onClick }, inside) : h('div', { className: 'me-line-open' }, inside), children);
 }
 const FollowBack = ({ app, person }: { app: App; person: Someone }) => h(Line, { photo: person.profilePhoto, title: W().followsYou(person.name), name: person.name, sub: W().followsYouWhy, hook: { 'data-follower': person.id }, onClick: person.handle ? () => openPerson(app, person) : undefined },
-  h('button', { type: 'button', className: 'me-do', onClick: () => app.toggleFollow(person.id, person.name) }, W().followBack));
+  h('button', { type: 'button', className: 'me-tag', onClick: () => app.toggleFollow(person.id, person.name) }, W().followBack));
 
 function Waiting({ app }: { app: App }) {
   const T = W();
@@ -170,8 +181,7 @@ function Waiting({ app }: { app: App }) {
     chats.map((c) => h(Line, { key: c.id, photo: c.participantPhoto, title: c.participantName || T.aChat, sub: c.lastMessage, hook: { 'data-waiting': 'chat' }, onClick: () => app.go('messages', { convId: c.id }) }, h('i', { className: 'me-count' }, c.unread))),
     followers.map((p) => h(FollowBack, { key: p.id, app, person: p })),
     notices.map((n) => h('div', { key: n.id, className: 'me-line', 'data-waiting': 'notice' },
-      h('button', { type: 'button', className: 'me-line-open', onClick: () => openNotice(app, n) }, h('span', { className: 'me-row-icon', 'aria-hidden': 'true' }, h(Glyph, { name: 'Bell', size: 20 })), h('span', null, h('b', null, n.title), n.body ? h('small', null, n.body) : null)),
-      h('button', { type: 'button', className: 'me-x', 'aria-label': T.dismiss(n.title || ''), onClick: () => app.readNotification(n.id) }, h(Glyph, { name: 'X', size: 18 })))),
+      h('button', { type: 'button', className: 'me-line-open', onClick: () => openNotice(app, n) }, h('span', { className: 'me-row-icon', 'aria-hidden': 'true' }, h(Glyph, { name: 'Bell', size: 20 })), h('span', null, h('b', null, n.title), n.body ? h('small', null, n.body) : null)))),
     chats.length + followers.length + notices.length ? null : h('p', { 'data-waiting': 'none' }, T.caughtUp));
 }
 
@@ -179,24 +189,17 @@ function ComingUp({ app, mine, onCalendar }: { app: App; mine: EventRow[]; onCal
   const T = W();
   const next: EventRow[] = window.CCPortal.splitEvents(mine, Date.now()).upcoming.slice(0, SOON);
   return h(window.MeIdentity.Part, { title: T.comingUp, act: T.calendar, onAct: onCalendar },
-    next.length ? next.map((e) => {
-      const d = window.MapV2Time.dateParts(whenOf(e));
-      const time = window.MapV2Time.clockTime(whenOf(e));
-      return h('button', { key: e.id, type: 'button', className: 'me-row', 'data-coming': e.id, onClick: () => app.go('event', { id: e.id }) },
-        h('span', { className: 'me-date', style: { '--who': window.ConnectChrome ? window.ConnectChrome.groupHex(e.category) : undefined } as React.CSSProperties }, h('b', null, d ? d.day : ''), h('small', null, d ? d.month : '')),
-        h('span', null, h('b', null, e.title), h('small', null, [time, e.location].filter(Boolean).join(T.comma))),
-        h(Glyph, { name: 'ChevronRight', size: 18 }));
-    }) : h('p', null, T.nothingComing));
+    next.length ? h(window.MeIdentity.Dates, { events: next, onOpen: (id) => app.go('event', { id }) }) : h('p', null, T.nothingComing));
 }
 
 function YourPeople({ app, onAll }: { app: App; onAll: () => void }) {
   const T = W();
   const followed = (app.contributors || []).filter((c) => !!c.name && app.followedOrgs.has(c.id)).sort(byName);
-  const people = (app.citizenFriends || []).map((p) => ({ id: p.id, name: p.name, photo: p.profilePhoto, role: T.friend, open: () => openPerson(app, p) }))
-    .concat(followed.map((c) => ({ id: c.id, name: c.name || '', photo: c.profilePhoto || '', role: T.youFollow, open: () => app.go('profile', { id: c.id }) }))).slice(0, FACES);
+  const people = (app.citizenFriends || []).map((p) => ({ id: p.id, name: p.name, photo: p.profilePhoto, role: T.friend, tone: undefined as string | undefined, open: () => openPerson(app, p) }))
+    .concat(followed.map((c) => ({ id: c.id, name: c.name || '', photo: c.profilePhoto || '', role: T.youFollow, tone: toneOf(c.category), open: () => app.go('profile', { id: c.id }) }))).slice(0, FACES);
   return h(window.MeIdentity.Part, { title: T.people, act: T.messages, onAct: () => app.go('messages') },
     people.length ? null : h('p', null, T.noPeople),
-    h('ul', { className: 'me-people', 'data-me': 'people' }, people.map((p) => h('li', { key: p.id }, h('button', { type: 'button', 'data-person': p.id, onClick: p.open }, h(Face, { photo: p.photo, name: p.name, size: 60 }), h('b', null, p.name), h('small', null, p.role)))),
+    h('ul', { className: 'me-people me-hs', 'data-hscroll': '', 'data-me': 'people' }, people.map((p) => h('li', { key: p.id }, h('button', { type: 'button', 'data-person': p.id, onClick: p.open }, h(Face, { photo: p.photo, name: p.name, size: 68, colour: p.tone }), h('b', null, p.name), h('small', null, p.role)))),
       h('li', null, h('button', { type: 'button', 'data-person': 'all', onClick: onAll }, h('span', { className: 'me-face-all', 'aria-hidden': 'true' }, h(Glyph, { name: 'Users', size: 24 })), h('b', null, people.length ? T.everyone : T.findPeople)))));
 }
 
@@ -225,10 +228,9 @@ function ThisIsMe({ app, onEdit }: { app: App; onEdit: () => void }) {
   const bio = app.user && app.user.bio;
   const video = window.UI.safeUrl(meta.profileVideoUrl);
   return h(window.MeIdentity.Part, { title: T.thisIsMe, why: meta.discoverable ? T.seenByAll : app.myDetails.ready ? T.seenByFriends : T.seenByYou, act: T.change, onAct: onEdit },
-    h('p', { className: 'me-quote', 'data-me': 'bio' }, bio || T.noWords),
+    h('p', { className: bio ? 'me-quote' : '', 'data-me': 'bio' }, bio || T.noWords),
     h(Links, { of: app.myDetails }),
-    video ? h('video', { className: 'me-video', 'data-me': 'intro-video-view', 'aria-label': T.intro, src: video, controls: true, playsInline: true, preload: 'metadata' }) : null,
-    meta.handle ? h('button', { type: 'button', className: 'me-link', 'data-me': 'my-page', onClick: () => app.go('profile', { handle: meta.handle || '' }) }, h(Glyph, { name: 'Eye', size: 18 }), T.seePage) : null);
+    video ? h('video', { className: 'me-video', 'data-me': 'intro-video-view', 'aria-label': T.intro, src: video, controls: true, playsInline: true, preload: 'metadata' }) : null);
 }
 
 function CanHelp({ app, onOpen }: { app: App; onOpen: () => void }) {
@@ -236,43 +238,59 @@ function CanHelp({ app, onOpen }: { app: App; onOpen: () => void }) {
   const { list, state } = window.CCServices.useMine(app);
   if (state !== 'ready') return null;
   const live = list.filter((s) => s.status !== 'paused');
-  return h(window.MeIdentity.Part, { title: T.canHelp, why: list.length && !live.length ? T.canHelpOff : T.canHelpWhy },
+  return h(window.MeIdentity.Part, { title: T.canHelp, why: list.length && !live.length ? T.canHelpOff : T.canHelpWhy, tight: true },
     h('div', { className: 'me-chips', 'data-me': 'can-help' },
       list.map((s) => h('button', { key: s.id, type: 'button', 'data-off': s.status === 'paused' ? '' : undefined, onClick: onOpen }, s.headline)),
-      h('button', { type: 'button', 'data-add': '', onClick: onOpen }, h(Glyph, { name: 'Plus', size: 16 }), T.add)));
+      h('button', { type: 'button', 'data-add': '', 'aria-haspopup': 'dialog', onClick: onOpen }, T.add)));
 }
 
-type Space = 'Calendar' | 'People' | 'Saved' | 'Settings' | 'Services';
+type Space = 'Calendar' | 'People' | 'Saved' | 'Settings' | 'Services' | 'Looking';
 /** `listing`: the one way to an organisation of their own (connect-me.tsx, ListingDoor). `mine`: their own plans (plansOf). */
 function Person({ app, mine, listing, onSpace, onEdit }: { app: App; mine: EventRow[]; listing: React.ReactNode; onSpace: (s: Space) => void; onEdit: () => void }) {
   const T = W();
   const { Row, Part } = window.MeIdentity;
-  const kept = app.savedPlaces.size + app.savedContributors.size;
   const to = (s: Space) => () => onSpace(s);
-  const quiet = h('section', { className: 'me-quiet', 'aria-label': T.quiet, 'data-me': 'quiet' },
+  const quiet = h('div', { className: 'me-quiet', 'data-me': 'quiet' }, h(Part, { title: T.quiet },
     h(Row, { icon: 'Settings', title: T.settings, sub: T.settingsWhy, onClick: to('Settings'), hook: { 'data-space': 'settings' } }),
-    h(Row, { icon: 'Bookmark', title: T.saved, sub: kept ? T.savedCount(kept) : T.savedWhy, onClick: to('Saved'), hook: { 'data-space': 'saved' } }),
+    h(Row, { icon: 'Bookmark', title: T.saved, sub: T.savedWhy, onClick: to('Saved'), hook: { 'data-space': 'saved' } }),
     app.isAdmin ? h(Row, { icon: 'ShieldCheck', title: T.admin, sub: T.adminWhy, onClick: () => app.go('admin'), hook: { 'data-door': 'admin' } }) : null,
-    listing);
+    listing));
   if (!app.authed) {
     return h('div', { className: 'me-person', 'data-guest': '' }, h('div', null,
-      h(Part, { title: T.guest, why: T.guestWhy }, h('button', { type: 'button', className: 'me-do', 'data-lead': '', onClick: () => app.showSignIn() }, T.signInDo)),
+      h(Part, { title: T.guest, why: T.guestWhy }, h('button', { type: 'button', className: 'me-spot-do', 'data-lead': '', onClick: () => app.showSignIn() }, T.signInDo)),
       h(YourPeople, { app, onAll: to('People') }), quiet));
   }
   return h('div', { className: 'me-person' },
     h('div', null, h(Waiting, { app }), h(ComingUp, { app, mine, onCalendar: to('Calendar') }), h(YourPeople, { app, onAll: to('People') })),
-    h('div', null, h(ThisIsMe, { app, onEdit }), h(CanHelp, { app, onOpen: to('Services') }), app.myDetails.ready ? h(LookingFor, { app, mine }) : null, quiet));
+    h('div', null, h(ThisIsMe, { app, onEdit }), h(CanHelp, { app, onOpen: to('Services') }), app.myDetails.ready ? h(LookingFor, { app, mine, onChoose: to('Looking') }) : null, quiet));
 }
 
-// ── the pages behind it ───────────────────────────────────────────
+// ── the sheets over it ───────────────────────────────────────────
 
-/** `held`: whoever drew it already answers the phone's Back. */
-function Panel({ title, why, back, onBack, screen, held, children }: { title: string; why?: string; back?: string; onBack: () => void; screen?: string; held?: boolean; children?: React.ReactNode }) {
+/**
+ * A sheet over the page: its name, one way back, and a scroller of its own. A press beside it, Escape and the phone's Back all close it.
+ * `held`: whoever drew it already answers the phone's Back. `inner`: it stands on another sheet, so its button says Back.
+ */
+function Panel({ title, why, inner, onBack, screen, held, children }: { title: string; why?: string; inner?: boolean; onBack: () => void; screen?: string; held?: boolean; children?: React.ReactNode }) {
   window.useBackGuard(!held, onBack);
-  return h('div', { className: 'connect-scroll', 'data-screen': screen || 'profile' },
-    h('div', { className: 'cn-page me-page me-panel' },
-      h('button', { type: 'button', className: 'me-link', 'data-me': 'back', onClick: onBack }, h(Glyph, { name: 'ArrowLeft', size: 18 }), back || W().backToMe),
-      h('h1', null, title), why ? h('p', { className: 'me-panel-why' }, why) : null, children));
+  const box = useRef<HTMLDivElement>(null);
+  const close = useRef(onBack);
+  close.current = onBack;
+  useEffect(() => {
+    const from = document.activeElement as HTMLElement | null;
+    if (box.current) box.current.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) close.current(); };
+    document.addEventListener('keydown', onKey);
+    // the page behind can take focus again a moment after the sheet is gone
+    return () => { document.removeEventListener('keydown', onKey); window.setTimeout(() => { if (from && from.isConnected && document.activeElement === document.body) from.focus({ preventScroll: true }); }, 0); };
+  }, []);
+  const T = W();
+  return h('div', { className: 'me-sheet', 'data-hscroll': '', 'data-inner': inner ? '' : undefined },
+    h('div', { className: 'me-sheet-dim', 'aria-hidden': 'true', onClick: onBack }),
+    h('div', { ref: box, className: 'me-sheet-box', role: 'dialog', 'aria-modal': true, 'aria-label': title, tabIndex: -1 },
+      h('header', null, h('div', null, h('h1', null, title), why ? h('p', null, why) : null),
+        h('button', { type: 'button', className: 'me-round', 'data-me': 'back', 'aria-label': inner ? T.back : T.close, onClick: onBack }, h(Glyph, { name: inner ? 'ChevronLeft' : 'X', size: 20 }))),
+      h('div', { className: 'me-sheet-scroll', 'data-screen': screen }, children)));
 }
 
 function People({ app }: { app: App }) {
@@ -286,13 +304,13 @@ function People({ app }: { app: App }) {
   const following = all.filter((c) => app.followedOrgs.has(c.id)).sort(byName);
   const others = all.filter((c) => !app.followedOrgs.has(c.id));
   const nearby: Contributor[] = near.nearbyPeople(here, others, nearKm, NEARBY);
-  const org = (c: Contributor, on: boolean) => h(Line, { key: c.id, photo: c.profilePhoto, title: c.name || '', sub: c.location, onClick: () => app.go('profile', { id: c.id }) },
-    h('button', { type: 'button', className: 'me-do', 'aria-pressed': on, onClick: () => app.toggleFollow(c.id, c.name || '') }, on ? T.following : T.follow));
+  const org = (c: Contributor, on: boolean) => h(Line, { key: c.id, photo: c.profilePhoto, colour: toneOf(c.category), title: c.name || '', sub: c.location, onClick: () => app.go('profile', { id: c.id }) },
+    h('button', { type: 'button', className: 'me-tag', 'aria-pressed': on, onClick: () => app.toggleFollow(c.id, c.name || '') }, on ? T.following : T.follow));
   const block = (id: string, title: string, rows: React.ReactNode[], empty: string) => h('div', { 'data-people': id }, h(window.MeIdentity.Part, { title }, rows.length ? rows : h('p', null, empty)));
-  return h('div', { className: 'me-org' },
+  return h('div', { className: 'me-everyone' },
     (app.newFollowers || []).length ? block('new', T.newFollowers, app.newFollowers.map((p) => h(FollowBack, { key: p.id, app, person: p })), '') : null,
     block('friends', T.friends, (app.citizenFriends || []).map((p) => h(Line, { key: p.id, photo: p.profilePhoto, title: p.name, sub: p.handle ? '@' + p.handle : '', onClick: p.handle ? () => openPerson(app, p) : undefined },
-      h('button', { type: 'button', className: 'me-do', onClick: () => app.startConversationWith(p.name, p.profilePhoto, false, p.id) }, T.message))), T.noFriends),
+      h('button', { type: 'button', className: 'me-tag', onClick: () => app.startConversationWith(p.name, p.profilePhoto, false, p.id) }, T.message))), T.noFriends),
     block('following', T.youFollowThem, following.map((c) => org(c, true)), T.noFollowing),
     block('nearby', T.nearby, nearby.map((c) => org(c, false)), here ? T.nobodyWithin(nearKm) : T.nobodyNearby));
 }
@@ -301,7 +319,7 @@ function Saved({ app }: { app: App }) {
   const T = W();
   const list = (app.places || []).filter((p) => app.savedPlaces.has(p.id)).map((p) => ({ id: p.id, name: p.name || '', kind: 'place', page: 'place', sub: p.address, category: p.category, photo: p.coverPhoto || '' }))
     .concat((app.contributors || []).filter((c) => app.savedContributors.has(c.id)).map((c) => ({ id: c.id, name: c.name || '', kind: 'contributor', page: 'profile', sub: c.location, category: c.category, photo: c.profilePhoto || '' }))).sort(byName);
-  if (!list.length) return h('p', { className: 'me-panel-why', 'data-saved': 'empty' }, T.nothingSaved);
+  if (!list.length) return h('p', { 'data-saved': 'empty' }, T.nothingSaved);
   return h('div', { className: 'me-list' }, list.map((p) => h('div', { key: p.kind + p.id, className: 'me-line', 'data-saved': 'row' },
     h('button', { type: 'button', className: 'me-line-open', 'data-saved': 'open', onClick: () => app.go(p.page, { id: p.id }) },
       h('span', { className: 'me-row-pic', 'aria-hidden': 'true', style: { '--who': window.ConnectChrome ? window.ConnectChrome.groupHex(p.category) : undefined } as React.CSSProperties }, window.UI.safeUrl(p.photo) ? h('img', { src: window.UI.safeUrl(p.photo), alt: '', loading: 'lazy' }) : h(Glyph, { name: p.kind === 'place' ? 'MapPin' : 'User', size: 20 })),
@@ -309,5 +327,5 @@ function Saved({ app }: { app: App }) {
     h('button', { type: 'button', className: 'me-x', 'data-saved': 'remove', 'aria-label': T.unsave(p.name), onClick: () => app.toggleSave(p.kind, p.id, p.name) }, h(Glyph, { name: 'X', size: 18 })))));
 }
 
-export const MePerson = { REASONS, matches, linksOf, Links, Person, Panel, People, Saved, Line };
+export const MePerson = { REASONS, matches, linksOf, Links, Person, Panel, People, Saved, Looking, Line };
 window.MePerson = MePerson;

@@ -65,6 +65,8 @@ async function open(page: Page, { live = true, seat = false, dark = false, detai
   return w;
 }
 const part = (page: Page, title: string) => page.locator(".me-part").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+/** The sheet that is open over Me. */
+const over = (page: Page) => page.getByRole("dialog");
 const shot = async (page: Page, name: string) => { if (process.env.E2E_SHOTS) { await page.waitForTimeout(400); await page.screenshot({ path: `${process.env.E2E_SHOTS}/${name}.png` }); } };
 /** The whole of a page that scrolls inside itself. */
 const tall = async (page: Page, name: string) => {
@@ -90,7 +92,7 @@ for (const [name, width, dark] of [["phone", 390, false], ["phone-dark", 390, tr
 test("each part shows what is really there, in the approved order", async ({ page }) => {
   await open(page);
   await expect(page.locator("[data-follower]")).toBeVisible();
-  await expect(page.locator(".me-person h2")).toHaveText(["Waiting for you", "Coming up", "Your people", "This is me", "I can help with", "I’m looking for"]);
+  await expect(page.locator(".me-person h2")).toHaveText(["Waiting for you", "Coming up", "Your people", "This is me", "I can help with", "I’m looking for", "The quiet corner"]);
   await expect(part(page, "Waiting for you")).toContainText("Are you bringing the guitar on Saturday?");
   await expect(page.locator("[data-coming]")).toContainText("Night of worship");
   await expect(page.locator("[data-me='people'] [data-person]")).toHaveText([/Thabo.*Friend/, /Hope Kitchen.*You follow/, "Everyone"]);
@@ -110,18 +112,18 @@ test("following somebody back makes them a friend", async ({ page }) => {
 
 test("what you look for is kept, and brings up what is really listed", async ({ page }) => {
   const w = await open(page);
-  await part(page, "I’m looking for").getByRole("button", { name: "Choose" }).click();
-  await page.locator("[data-reason='serve']").click();
-  await expect(page.locator("[data-reason='serve']")).toHaveAttribute("aria-pressed", "true");
-  await page.locator("[data-reason='quiet']").click();
+  await part(page, "I’m looking for").getByRole("button", { name: "+ Choose" }).click();
+  await over(page).locator("[data-reason='serve']").click();
+  await expect(over(page).locator("[data-reason='serve']")).toHaveAttribute("aria-pressed", "true");
+  await over(page).locator("[data-reason='quiet']").click();
   await expect.poll(() => w.saved.map((s) => s.looking_for)).toEqual([["serve"], ["serve", "quiet"]]);
-  await part(page, "I’m looking for").getByRole("button", { name: "Done" }).click();
+  await over(page).getByRole("button", { name: "Done" }).click();
   await expect(page.locator("[data-found] b")).toHaveText(["Pack hampers", "Stillwater garden"]);   // never an event that is over
   w.refuse = true;
-  await part(page, "I’m looking for").getByRole("button", { name: "Choose" }).click();
-  await page.locator("[data-reason='learn']").click();
+  await part(page, "I’m looking for").getByRole("button", { name: "+ Choose" }).click();
+  await over(page).locator("[data-reason='learn']").click();
   await expect(page.getByText("That was not saved. Try again.")).toBeVisible();
-  await expect(page.locator("[data-reason='learn']")).toHaveAttribute("aria-pressed", "false");
+  await expect(over(page).locator("[data-reason='learn']")).toHaveAttribute("aria-pressed", "false");
 });
 
 test("the boxes behind Change are kept, tidied, and refused when they cannot be right", async ({ page }) => {
@@ -147,7 +149,8 @@ test("the boxes behind Change are kept, tidied, and refused when they cannot be 
 test("settings say how they stand, and who may write is kept", async ({ page }) => {
   const w = await open(page);
   await page.locator("[data-space='settings']").click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings");
+  await expect(over(page).getByRole("heading", { level: 1 })).toHaveText("Settings");
+  await expect(page.locator("[data-screen='profile']")).toHaveAttribute("inert", /./);   // what is behind it is out of reach
   await expect(page.locator("[data-group='notifications']")).toContainText("4 of 5 on");
   await tall(page, "settings");
   await page.locator("[data-group='privacy']").click();
@@ -155,9 +158,15 @@ test("settings say how they stand, and who may write is kept", async ({ page }) 
   await expect.poll(() => w.saved.map((s) => s.message_from)).toEqual(["friends"]);
   await tall(page, "settings-privacy");
   await page.goBack();                                  // the phone's own Back is one step, not the way out
-  await expect(page.locator("[data-group='privacy']")).toContainText("friends can message");
+  await expect(page.locator("[data-group='privacy']")).toContainText("2 of 2 on");
   await page.locator("[data-me='back']").click();
+  await expect(over(page)).toHaveCount(0);
   await expect(page.locator(".me-person")).toBeVisible();
+  // the gear on the picture opens the same sheet, and Escape closes it
+  await page.locator("[data-me='gear']").click();
+  await expect(page.locator("[data-group='notifications']")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(over(page)).toHaveCount(0);
 });
 
 test("the calendar, everyone and saved each open and come back", async ({ page }) => {
@@ -190,7 +199,7 @@ test("an editor can leave the team, asked once more", async ({ page }) => {
 
 test("before migration 230 nothing is offered that could not be kept", async ({ page }) => {
   await open(page, { live: false, seat: true });
-  await expect(page.locator(".me-person h2")).toHaveText(["Waiting for you", "Coming up", "Your people", "This is me", "I can help with"]);
+  await expect(page.locator(".me-person h2")).toHaveText(["Waiting for you", "Coming up", "Your people", "This is me", "I can help with", "The quiet corner"]);
   await part(page, "This is me").getByRole("button", { name: "Change" }).click();
   await expect(page.locator(".personal-edit").getByLabel("Display name")).toBeVisible();
   await expect(page.locator(".personal-edit").getByLabel("WhatsApp")).toHaveCount(0);

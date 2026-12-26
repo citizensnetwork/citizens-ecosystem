@@ -135,7 +135,7 @@ test.describe("P2-04 the saved list under Me", () => {
     const { seed } = await open(page, "place", 0, (s) => { s.places[0].name = "Alpha Place"; s.places[1].name = "Zeta Chapel"; });
     await openSaved(page);
     await expect(page.locator("[data-saved='empty']")).toHaveText(/Nothing saved yet/);
-    await expect(page.getByText("Only you see this. A listing is never told you saved it.")).toBeVisible();
+    await expect(page.getByText("Only you can see this list.")).toBeVisible();
 
     await goTo(page, "home");
     // Remount re-lands on country overview (pins gated); jump back to the fixture town.

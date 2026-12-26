@@ -1,6 +1,6 @@
 /**
- * The phone's month calendar on Me (founder, 2026-11-25): months scroll down from this one, each name large; today wears
- * a soft gold; an event is a bar in each of its days (SAST); a day with events opens its list, and an item opens the event.
+ * The phone's month calendar on Me (founder, 2026-11-25): months scroll down from this one, each name large; today is
+ * ringed; a day with an event is gold (SAST; founder's drawing, 2026-12-26), opens its list, and an item opens the event.
  */
 import React from "react";
 import { describe, it, expect, beforeAll, afterEach, vi } from "vitest";
@@ -21,6 +21,7 @@ let M: MeApi;
 const NOW = Date.UTC(2026, 9, 10, 8, 0, 0);
 
 beforeAll(() => {
+  Object.assign(window, { Icon: () => null });
   new Function("window", "React", "document", browserJs(read("src/frontend/app/connect-me.tsx")))(window, React, document);
   M = (window as unknown as { ConnectMe: MeApi }).ConnectMe;
 });
@@ -76,7 +77,7 @@ describe("MonthCalendar", () => {
     expect(screen.getByText(/Nothing on your calendar yet/)).toBeTruthy();
   });
 
-  it("draws bars in each day of an event; a day opens its list and an item opens the event", () => {
+  it("fills each day of an event; a day opens its list and an item opens the event", () => {
     vi.useFakeTimers({ now: NOW, toFake: ["Date"] });
     const onOpen = vi.fn();
     render(React.createElement(M.MonthCalendar, {
@@ -88,9 +89,9 @@ describe("MonthCalendar", () => {
       ],
     }));
     const day = (k: string) => document.querySelector(`.mc-cal-day[data-day='${k}']`) as HTMLButtonElement;
-    expect([...day("2026-10-20").querySelectorAll("i")].map((i) => i.textContent)).toEqual(["Youth camp", "One"]);
-    expect(day("2026-10-20").querySelector("small")!.textContent).toBe("+1");
-    expect([...day("2026-10-21").querySelectorAll("i")].map((i) => i.textContent)).toEqual(["Youth camp"]);
+    expect([...document.querySelectorAll("[data-on]")].map((d) => d.getAttribute("data-day"))).toEqual(["2026-10-20", "2026-10-21"]);
+    // how many is said to whoever cannot see the colour
+    expect(day("2026-10-20").getAttribute("aria-label")).toMatch(/3/);
     // a day without events cannot be pressed
     expect(day("2026-10-22").disabled).toBe(true);
     fireEvent.click(day("2026-10-21"));

@@ -204,7 +204,7 @@ test.describe("the note under Consider and the switch in Settings", () => {
     await expect(page.locator('[data-screen="settings"]')).toBeVisible();
     await page.locator("[data-group='privacy']").click();
     const row = page.locator('[data-setting="share-considering"]');
-    await expect(row).toContainText("Friends can see what I’m considering");
+    await expect(row).toContainText("Friends see what you’re considering");
     const toggle = row.getByRole("switch");
     await expect(toggle).toHaveAttribute("aria-checked", "true");
     await toggle.click();

@@ -70,9 +70,13 @@ test("Me opens as the person, whatever they run, and a note is theirs", async ({
   await expect(page.locator("[data-as]")).toHaveCount(4);
   await expect(as(page, "me")).toHaveAttribute("aria-pressed", "true");
   await expect(as(page, HOPE.id)).toContainText("On the team");
-  expect(await kinds(page)).toEqual(["note", "place", "event"]);
+  expect(await kinds(page)).toEqual(["note", "gather", "event", "place"]);
   await expect(send(page)).toHaveText(/Share as Ann$/);
-  await expect(send(page)).toBeDisabled();
+  // with no words yet it does not send, and a press goes to what is missing
+  await expect(send(page)).toHaveAttribute("aria-disabled", "true");
+  await send(page).dispatchEvent("click");
+  await expect(words(page)).toBeFocused();
+  expect(world.wrote).toEqual([]);
   await words(page).fill("First rain of the summer");
   await send(page).click();
   await expect(page.locator("[data-note]")).toContainText("First rain of the summer");
@@ -89,7 +93,7 @@ test("one press speaks for the organisation, under its name only", async ({ page
   await expect(words(page)).toHaveValue("");                 // what she wrote as herself stays hers
   await expect.poll(() => kinds(page)).toEqual(["moment", "post", "update", "event"]);
   await words(page).fill("The kettle is on");
-  await expect(send(page)).toHaveText(/Share as Copper Kettle Coffee$/);
+  await expect(send(page)).toHaveText(/Share as Copper Kettle$/);
   await send(page).click();
   await expect(page.locator("[data-note]")).toContainText("The kettle is on");
   expect(world.wrote).toEqual([{ table: "moments", row: { contributor_id: KETTLE.id, body: "The kettle is on", image_url: null } }]);
@@ -121,9 +125,9 @@ test("an editor posts for the organisation; a Moment and a post's photos are its
   await as(page, HOPE.id).click();
   await expect(page.locator(".me-as > p")).toHaveText("You’re helping Hope Kitchen. You’re still Ann to your friends.");
   expect(await kinds(page)).toEqual(["post", "event"]);
-  await expect(box(page).getByText("Add a photo")).toHaveCount(0);
+  await expect(box(page).getByRole("button", { name: "Add a photo" })).toHaveCount(0);
   await words(page).fill("Soup is ready on Sunday.");
-  await expect(send(page)).toBeDisabled();                    // a post has a title
+  await expect(send(page)).toHaveAttribute("aria-disabled", "true");   // a post has a title
   await box(page).getByLabel("Title").fill("Sunday soup");
   await send(page).click();
   await expect.poll(() => world.wrote.map((w) => w.table)).toEqual(["news_posts"]);
@@ -234,6 +238,17 @@ test("a photo straight from a phone's camera goes up with the words", async ({ p
   expect(sizes[0]).toBeLessThan(5 * 1024 * 1024);
 });
 
+test("a gathering opens as the Let's it was started from, with the words in it", async ({ page }) => {
+  await open(page);
+  await box(page).locator("[data-kind='gather']").click();
+  await words(page).fill("Bring a mug.");
+  await expect(send(page)).toHaveAttribute("aria-disabled", "true");   // which one is not chosen yet
+  await box(page).locator("[data-starter]").first().click();
+  await send(page).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.getByRole("dialog")).not.toContainText(KETTLE.full_name);
+});
+
 test("somebody who runs nothing sees no switch, only the box", async ({ page }) => {
   await open(page, []);
   await expect(page.locator(".me-as")).toHaveCount(0);
@@ -250,11 +265,16 @@ for (const dark of [false, true]) {
         await page.waitForTimeout(350);
         expect(await page.locator(".connect-scroll").evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
         await page.locator(".connect-scroll").evaluate((e) => { e.scrollTop = 0; });
-        // the page starts under the crown's own band on a phone, in both looks
+        // on a phone the picture reaches the top and both sides, and the crown and Settings sit on it (founder's drawing, 2026-12-26)
         if (width < 768) {
-          const crown = (await page.locator(".cn-phone-crown").boundingBox())!;
+          const crown = (await page.locator("[data-me='crown']").boundingBox())!;
+          const gear = (await page.locator("[data-me='gear']").boundingBox())!;
+          const picture = (await page.locator(".me-hero > :first-child").boundingBox())!;
           const scroller = (await page.locator(".connect-scroll").boundingBox())!;
-          expect(scroller.y).toBeGreaterThanOrEqual(crown.y + crown.height);
+          await expect(page.locator(".cn-phone-crown")).toHaveCount(0);
+          expect([Math.round(picture.x), Math.round(picture.y), Math.round(picture.width)]).toEqual([0, 0, width]);
+          expect(Math.round(crown.y)).toBe(Math.round(gear.y));
+          expect(crown.y + crown.height).toBeLessThan(picture.y + picture.height);
           expect(scroller.y + scroller.height).toBeLessThanOrEqual(844 + 1);
         }
         await page.screenshot({ path: info.outputPath(`${name}-${who}.png`) });

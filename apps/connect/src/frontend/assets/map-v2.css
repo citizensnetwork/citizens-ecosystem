@@ -115,18 +115,41 @@
   --cn-amber-ink: #8a5a12;
   --cn-tan: #c6b08d;
 
+  /* The ground, the paper and the ink of the founder's drawings (2026-12-26). Dark values are in the dark block below. */
+  --paper-0: #fbf9f5;    /* the ground of a screen or a sheet */
+  --paper-1: #ffffff;    /* a card on it */
+  --paper-2: #efeae0;    /* a quieter card, a round button on a sheet */
+  --paper-ink: #0a0908;
+  --paper-ink-2: #5c5444;
+  --paper-line: rgba(10, 9, 8, 0.13);
+  --paper-dim: rgba(10, 9, 8, 0.5);    /* what is behind an open sheet */
+  --paper-shade: rgba(54, 48, 25, 0.1);
+  --paper-shade-2: rgba(54, 48, 25, 0.14);
+  --paper-off: #c9c2b2;  /* a switch that is off */
+  /* a card that takes a colour of its own: this much of the colour, over this; and the colour itself as an icon */
+  --paper-tint: 13%;
+  --paper-tint-on: #fbf9f5;
+  --paper-acc: 100%;
+  --me-self: #6f3f8f;    /* a person as themself; an organisation has its category's colour */
+
   /* The shell's text sizes and corners between the shared steps above. */
   --cn-fs-10: 10px;
   --cn-fs-11: 11px;
   --cn-fs-13: 13px;
+  --cn-fs-15: 15px;
   --cn-fs-16: 16px;
   --cn-fs-20: 20px;
+  --cn-fs-22: 22px;
   --cn-fs-24: 24px;
   --cn-fs-28: 28px;
+  --cn-fs-30: 30px;
   --cn-fs-36: 36px;
+  --cn-fs-44: 44px;
   --radius-card: 16px;
   --radius-xl: 24px;
   --radius-2xl: 28px;
+  --radius-3xl: 32px;
+  --radius-4xl: 36px;
 
   /* type: three sizes, two weights */
   --fs-1: 12px;
@@ -440,6 +463,17 @@
   --warn: #ffb961;
   --info: #93b3e0;
   --plum: #cfabe8;
+
+  --paper-0: #0d0c0b;
+  --paper-1: #1c1916;
+  --paper-2: #2b2620;
+  --paper-ink: #f7f4ee;
+  --paper-ink-2: #b9ae9a;
+  --paper-line: rgba(247, 244, 238, 0.16);
+  --paper-off: #4a443b;
+  --paper-tint: 42%;
+  --paper-tint-on: #14120f;
+  --paper-acc: 45%;
   --cat-ink: 42%;
 
   --pin-border: #ffffff;

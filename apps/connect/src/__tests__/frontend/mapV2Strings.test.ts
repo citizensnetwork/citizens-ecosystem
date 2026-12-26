@@ -56,7 +56,8 @@ describe("the strings file", () => {
       // Facebook and Instagram are the names of the platforms a listing connects (Connected accounts, Phase 2).
       // Citizens Wear, Learn, Impact and Move (and the short names) are Citizens apps' own names: the app hero's tabs
       // name the apps (stage 1, 2026-12-22; the Coming apps, 2026-12-23).
-      const cleaned = s.text.replace(/Sample name|View Full Profile|Kingdom Projects|Connecting the Kingdom|Citizens Connect|Where Christians|Near and Now|New on Connect|Where to|Facebook|Instagram|Citizens (?:Wear|Learn|Impact|Move)|\b(?:Wear|Learn|Impact|Move)\b|\b(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day\b/g, "name");
+      // Let’s is the founder's own name for a gathering people start together (Me’s share box, 2026-12-26), Connect the app’s.
+      const cleaned = s.text.replace(/Sample name|(?:A|Which) Let\u2019s|their own Connect$|^\+ |View Full Profile|Kingdom Projects|Connecting the Kingdom|Citizens Connect|Where Christians|Near and Now|New on Connect|Where to|Facebook|Instagram|Citizens (?:Wear|Learn|Impact|Move)|\b(?:Wear|Learn|Impact|Move)\b|\b(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day\b/g, "name");
       const rest = cleaned.split(/(?<=[.!?])\s+/).map((sentence) => sentence.split(/\s+/).slice(1).join(" ")).join(" ");
       expect(rest, `${s.path}: ${s.text}`).not.toMatch(/\b[A-Z][a-z]+\b(?<!\bMon|\bTue|\bWed|\bThu|\bFri|\bSat|\bSun)/);
     }

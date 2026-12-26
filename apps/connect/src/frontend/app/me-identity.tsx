@@ -10,6 +10,7 @@
 //    Switch              "You're here as", drawn only when there is somebody else to be
 //    ShareBox            one box; the kind decides where it goes. Every kind is a real way to share that existed before this page
 //    Hero                the picture, the plate and the name of an organisation (the person's own is in connect-me.tsx: theirs can be changed)
+//    HeroTools           what stands on either picture: the crown, back to the map (a phone has no rail), and the settings
 //    Organisation        what an organisation, or the team of one, finds under the box. Everything else is in its portal
 //
 //  Two rules keep the voices apart:
@@ -17,20 +18,22 @@
 //    2. Nothing is sent as an organisation until the store acts for that same one (app.activeContributorId), so a slow change of
 //       organisation can never publish under the wrong name.
 //
+//  The look is the founder's drawing of 26 December 2026, measure for measure.
 //  Words: MapV2Strings.me. Styles: assets/connect-shell.css, "Me: who you are here as". Public surface: window.MeIdentity.
 // ════════════════════════════════════════════════════════════════════
 const h = React.createElement;
 const { useState, useEffect, useRef, useCallback } = React;
 
 type Role = 'me' | 'owner' | 'editor' | 'viewer';
-type Kind = 'note' | 'place' | 'moment' | 'post' | 'update' | 'event';
-interface Identity { id: string; role: Role; name: string; short: string; photo: string; cover: string; colour: string; bio: string; slug: string; kind: string; area: string }
-interface Listing { id: string; name?: string; profilePhoto?: string; coverPhoto?: string; category?: string; bio?: string; slug?: string; kind?: string; location?: string; noFixedLocation?: boolean }
+type Kind = 'note' | 'gather' | 'place' | 'moment' | 'post' | 'update' | 'event';
+interface Identity { id: string; role: Role; name: string; short: string; photo: string; cover: string; colour: string; bio: string; slug: string; kind: string; area: string; verified: boolean }
+interface Listing { id: string; name?: string; profilePhoto?: string; coverPhoto?: string; category?: string; bio?: string; slug?: string; kind?: string; location?: string; noFixedLocation?: boolean; verified?: boolean }
 interface Seat { id: string; role: Role; contributor: Listing }
-interface EventRow { id: string; title?: string; startsAt?: string; status?: string; location?: string; coverPhoto?: string }
+interface EventRow { id: string; title?: string; startsAt?: string; date?: string; status?: string; location?: string; coverPhoto?: string }
 interface PlaceRow { id: string; name?: string; address?: string; status?: string }
 interface Note { id: string; body: string; created_at: string; image_url?: string }
 interface Member { id: string; role: string; status: string; member: MemberName | MemberName[] | null }
+interface PopUp { id: string; endsAt: string; hidden: boolean; asked: boolean }
 interface MemberName { full_name?: string; avatar_url?: string }
 /** What this page asks of the app's store (store.tsx). */
 interface App {
@@ -48,22 +51,23 @@ interface App {
   volunteerApps: { status: string }[];
   toast: (words: string, tone?: string) => void;
   go: (page: string, params?: Record<string, string>) => void;
-  openCreate: (kind: string, record?: Listing | null, preset?: { asMe?: boolean; words?: string; view?: string }) => void;
+  openCreate: (kind: string, record?: Listing | null, preset?: { asMe?: boolean; words?: string; view?: string; letsStarter?: string }) => void;
   noteUpdate: (eventId: string, words: string) => void;
   myDetails: { ready: boolean };
   leaveTeam: (id: string) => Promise<boolean>;
   createNewsPost: (form: { title: string; body: string; photos: { file: File; alt: string }[] }, done: (ok: boolean) => void) => void;
 }
 /** What somebody has begun to share: kept while the app is open, one for each identity. */
-interface Draft { kind: Kind | ''; text: string; title: string; alt: string; photo: File | null; place: PlaceRow | null; event: string }
+interface Draft { kind: Kind | ''; text: string; title: string; alt: string; photo: File | null; place: PlaceRow | null; event: string; gather: string }
 
 const ME = 'me';
-const EMPTY: Draft = { kind: '', text: '', title: '', alt: '', photo: null, place: null, event: '' };
+const EMPTY: Draft = { kind: '', text: '', title: '', alt: '', photo: null, place: null, event: '', gather: '' };
 const TITLE_MAX = 200;      // news_posts.title
 const POST_MAX = 5000;      // news_posts.body
 const LEFT_FROM = 40;       // the count of characters left appears near the end only
 const FOUND = 5;            // places offered at a time
-const SOON = 3;             // events under "What's next"
+const SOON = 6;             // events on the row under "What's next"
+const SHORT = 13;           // letters of a name that fit under a face, three across on a phone
 const PHOTOS = 'image/jpeg,image/png,image/webp';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -73,15 +77,25 @@ const colourOf = (category?: string) => (window.ConnectChrome && window.ConnectC
 
 // ── who ───────────────────────────────────────────────────────────
 
+const JOINS = /\s+(?:of|the|and|for|in|at|&|\+)$/i;
+/** As much of a name as fits under its face, in whole words. */
+function shortName(name: string): string {
+  const words = name.trim().split(/\s+/);
+  let out = words[0] || '';
+  for (let i = 1; i < words.length && (out + ' ' + words[i]).length <= SHORT; i++) out += ' ' + words[i];
+  while (out !== name && JOINS.test(out)) out = out.replace(JOINS, '');
+  return out;
+}
+
 function asIdentity(c: Listing, role: Role): Identity {
   const name = c.name || window.MapV2Strings.portal.door.mine;
   const area = c.noFixedLocation || !window.ContributorProfile ? '' : window.ContributorProfile.areaOf(c.location) || '';
-  return { id: c.id, role, name, short: name, photo: c.profilePhoto || '', cover: c.coverPhoto || '', colour: colourOf(c.category), bio: c.bio || '', slug: c.slug || '', kind: c.kind || '', area };
+  return { id: c.id, role, name, short: shortName(name), photo: c.profilePhoto || '', cover: c.coverPhoto || '', colour: colourOf(c.category), bio: c.bio || '', slug: c.slug || '', kind: c.kind || '', area, verified: !!c.verified };
 }
 
 function identitiesOf(app: App): Identity[] {
   const name = (app.user && app.user.name) || window.WORLD.term('user', 'One');
-  const me: Identity = { id: ME, role: 'me', name, short: name.trim().split(/\s+/)[0], photo: (app.user && app.user.profilePhoto) || '', cover: '', colour: 'var(--grp-worship)', bio: '', slug: '', kind: '', area: '' };
+  const me: Identity = { id: ME, role: 'me', name, short: name.trim().split(/\s+/)[0], photo: (app.user && app.user.profilePhoto) || '', cover: '', colour: 'var(--me-self)', bio: '', slug: '', kind: '', area: '', verified: false };
   const own: Listing[] = app.ownListings || [];
   const team: Seat[] = app.teamListings || [];
   const list = [me].concat(own.map((o) => asIdentity(o, 'owner')), team.map((t) => asIdentity(Object.assign({}, t.contributor, { id: t.id }), t.role)));
@@ -90,12 +104,14 @@ function identitiesOf(app: App): Identity[] {
     const kept: Listing | null = app.activeContributor;
     list.push(asIdentity(kept && kept.id === app.activeContributorId ? kept : { id: app.activeContributorId }, app.listingRole || 'owner'));
   }
+  // two organisations that shorten to the same words keep their whole names
+  list.forEach((x) => { if (x.role !== 'me' && list.some((y) => y !== x && y.short === x.short)) x.short = x.name; });
   return list;
 }
 
 /** The ways this identity may share. `events`: it has an event an update could be about. */
 function kindsOf(who: { role: Role }, has: { events: boolean }): Kind[] {
-  if (who.role === 'me') return ['note', 'place', 'event'];
+  if (who.role === 'me') return ['note', 'gather', 'event', 'place'];
   if (who.role === 'viewer') return [];
   const both: Kind[] = has.events ? ['post', 'update', 'event'] : ['post', 'event'];
   return who.role === 'owner' ? (['moment'] as Kind[]).concat(both) : both;
@@ -106,6 +122,15 @@ function Face({ who, size }: { who: Identity; size: number }) {
   return h('span', { className: 'me-face', 'data-org': who.role === 'me' ? undefined : '', style: { '--who': who.colour, '--face': size + 'px' } as React.CSSProperties, 'aria-hidden': 'true' },
     photo ? h('img', { src: photo, alt: '' }) : initials(who.name));
 }
+const TONES = ['var(--grp-worship)', 'var(--grp-learn)', 'var(--grp-culture)', 'var(--grp-serve)', 'var(--grp-business)', 'var(--grp-audiences)'];
+/** Somebody's picture, or their letters on a colour that is always theirs. */
+function Pic({ photo, name, size, colour }: { photo?: string; name?: string; size: number; colour?: string }) {
+  const src = window.UI.safeUrl(photo);
+  const words = name || '';
+  let n = 0;
+  for (let i = 0; i < words.length; i++) n = (n * 31 + words.charCodeAt(i)) % 9973;
+  return h('span', { className: 'me-face', style: { '--who': colour || TONES[n % TONES.length], '--face': size + 'px' } as React.CSSProperties, 'aria-hidden': 'true' }, src ? h('img', { src, alt: '', loading: 'lazy' }) : initials(words));
+}
 function initials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   return ((parts[0] || 'C')[0] + (parts[1] ? parts[1][0] : '')).toUpperCase();
@@ -114,20 +139,20 @@ function initials(name: string) {
 function Switch({ list, who, me, onPick }: { list: Identity[]; who: Identity; me: Identity; onPick: (id: string) => void }) {
   if (list.length < 2) return null;
   const W = T();
-  return h('section', { className: 'me-as', 'aria-label': W.as, style: { '--who': who.colour } as React.CSSProperties },
+  return h('section', { className: 'me-as', 'aria-label': W.as, 'data-count': Math.min(list.length, 3), style: { '--who': who.colour } as React.CSSProperties },
     h('h2', null, W.as),
-    h('div', { className: 'me-as-list', role: 'group', 'aria-label': W.as, 'data-many': list.length > 3 ? '' : undefined }, list.map((x) => h('button', {
-      key: x.id, type: 'button', 'data-as': x.id, 'aria-pressed': x.id === who.id, onClick: () => onPick(x.id),
+    h('div', { className: 'me-as-list', role: 'group', 'aria-label': W.as }, list.map((x) => h('button', {
+      key: x.id, type: 'button', 'data-as': x.id, 'aria-pressed': x.id === who.id, title: x.name, onClick: () => onPick(x.id),
     },
     h('span', { className: 'me-as-face' }, h(Face, { who: x, size: 60 }), x.id === who.id ? h('i', { 'aria-hidden': 'true' }, h(Glyph, { name: 'Check', size: 12 })) : null),
-    h('b', null, x.short), h('small', null, W.role[x.role])))),
+    h('span', null, h('b', null, x.short), h('small', null, W.role[x.role]))))),
     h('p', { 'aria-live': 'polite' }, who.role === 'me' ? W.promiseMe : who.role === 'owner' ? W.promiseOwner(who.name, me.short) : W.promiseTeam(who.name, me.short)));
 }
 
 // ── sharing ───────────────────────────────────────────────────────
 
 /** A photo to send, and its words. Nothing is uploaded before the whole thing is sent. */
-function PhotoPart({ draft, set, described, busy, onPicking, onProblem }: { draft: Draft; set: (patch: Partial<Draft>) => void; described: boolean; busy: boolean; onPicking: (on: boolean) => void; onProblem: (words: string) => void }) {
+function PhotoPart({ draft, set, described, busy, why, onPicking, onProblem }: { draft: Draft; set: (patch: Partial<Draft>) => void; described: boolean; busy: boolean; why: React.ReactNode; onPicking: (on: boolean) => void; onProblem: (words: string) => void }) {
   const W = T();
   const file = useRef<HTMLInputElement>(null);
   const [thumb, setThumb] = useState('');
@@ -152,9 +177,9 @@ function PhotoPart({ draft, set, described, busy, onPicking, onProblem }: { draf
     h('input', { ref: file, type: 'file', accept: PHOTOS, hidden: true, 'aria-label': W.photo, onChange: choose }),
     draft.photo ? h('div', { className: 'me-share-photo' },
       thumb ? h('img', { src: thumb, alt: '' }) : null,
-      described ? h('label', null, h('span', null, W.photoAlt), h('input', { type: 'text', maxLength: window.EventUpdates.ALT_MAX, value: draft.alt, onChange: (e: React.ChangeEvent<HTMLInputElement>) => set({ alt: e.target.value }) })) : null) : null,
-    h('button', { type: 'button', className: 'me-link', disabled: busy, onClick: () => { if (draft.photo) set({ photo: null, alt: '' }); else if (file.current) file.current.click(); } },
-      h(Glyph, { name: draft.photo ? 'X' : 'Camera', size: 18 }), draft.photo ? W.photoOff : W.photo));
+      described ? h('label', null, h('span', null, W.photoAlt), h('input', { type: 'text', 'data-gap': 'alt', maxLength: window.EventUpdates.ALT_MAX, value: draft.alt, onChange: (e: React.ChangeEvent<HTMLInputElement>) => set({ alt: e.target.value }) })) : null) : null,
+    h('div', { className: 'me-share-line' }, why, h('button', { type: 'button', className: 'me-share-photo-do', disabled: busy, 'aria-label': draft.photo ? W.photoOff : W.photo, title: draft.photo ? W.photoOff : W.photo, onClick: () => { if (draft.photo) set({ photo: null, alt: '' }); else if (file.current) file.current.click(); } },
+      h(Glyph, { name: draft.photo ? 'X' : 'Camera', size: 20 }))));
 }
 
 /** Which place this is about: typed, then pressed. Only places people can open are offered. */
@@ -204,6 +229,7 @@ function ShareBox({ app, who, me, drafts, setDrafts, onSelf }: { app: App; who: 
   const [picking, setPicking] = useState(false);
   const [note, setNote] = useState('');
   const [sent, setSent] = useState(0);
+  const form = useRef<HTMLFormElement>(null);
   const isMe = who.role === 'me';
   const ready = isMe || (app.activeContributorId === who.id && !app.assistMode);
   const split = window.CCPortal.splitEvents(isMe || !ready ? [] : app.ownEvents, Date.now());
@@ -225,12 +251,19 @@ function ShareBox({ app, who, me, drafts, setDrafts, onSelf }: { app: App; who: 
 
   const long = kind === 'note' || kind === 'moment' ? window.CCMoments.size(draft.text) : draft.text.length;
   const left = limitOf(kind) - long;
-  const pictured = kind !== 'event' && !(kind === 'post' && who.role !== 'owner');     // a post's photos are its owner's to add (migration 219)
+  const planned = kind === 'event' || kind === 'gather';                                // the form that opens next asks for the rest
+  const pictured = !planned && !(kind === 'post' && who.role !== 'owner');     // a post's photos are its owner's to add (migration 219)
   const described = kind === 'post' || kind === 'place' || kind === 'update';          // a note has no place for a photo's words
   const photo = pictured ? draft.photo : null;
   const event = events.find((e) => e.id === draft.event) || events[0];
   const places: PlaceRow[] = (app.places || []).filter((p) => UUID.test(p.id) && p.name && (p.status || 'published') === 'published');
-  const full = kind === 'event' || (!!draft.text.trim() && left >= 0 && (kind !== 'post' || !!draft.title.trim()) && (kind !== 'place' || !!draft.place) && (!photo || !described || !!draft.alt.trim()));
+  const starters = window.LETS.STARTERS;
+  // what is still to be filled in, in the order it stands: pressing the button goes to the first of them
+  const gaps = [
+    [!planned && (!draft.text.trim() || left < 0), 'textarea'], [kind === 'post' && !draft.title.trim(), "[data-gap='title']"], [kind === 'gather' && !starters.some((s) => s.id === draft.gather), '[data-starter]'],
+    [kind === 'place' && !draft.place, '.me-share-place input'], [!!photo && described && !draft.alt.trim(), "[data-gap='alt']"],
+  ].filter((g) => g[0]).map((g) => String(g[1]));
+  const full = !gaps.length;
 
   const finish = (words: string) => {
     if (words) app.toast(words, 'gold');
@@ -240,8 +273,9 @@ function ShareBox({ app, who, me, drafts, setDrafts, onSelf }: { app: App; who: 
   };
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (busy || picking || !full || !ready) return;
-    if (kind === 'event') { app.openCreate('event', null, { asMe: isMe, words: draft.text.trim() }); return; }
+    if (busy || picking || !ready) return;
+    if (!full) { const at = form.current && form.current.querySelector<HTMLElement>(gaps[0]); if (at) at.focus(); return; }
+    if (planned) { app.openCreate('event', null, Object.assign({ asMe: isMe, words: draft.text.trim() }, kind === 'gather' ? { letsStarter: draft.gather } : {})); return; }
     const sb = window.CC_SUPABASE;
     if (!sb || !app.realUser) { setNote(W.signIn); return; }
     setBusy(true);
@@ -270,47 +304,75 @@ function ShareBox({ app, who, me, drafts, setDrafts, onSelf }: { app: App; who: 
     setBusy(false);
   };
 
-  const words = kind === 'event' ? W.eventAsk : isMe ? W.askMe(who.short) : W.askOrg(who.name);
-  return h('form', { className: 'me-share', 'aria-label': W.share, 'data-share-as': who.id, onSubmit: send },
-    h('label', { className: 'me-share-words' }, h('span', null, words),
-      h('textarea', { rows: 2, value: draft.text, placeholder: kind === 'event' ? W.eventHint : isMe ? W.hintMe : W.hintOrg, 'aria-describedby': 'me-share-why', onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => set({ text: e.target.value }) })),
-    h('div', { className: 'me-share-kinds', role: 'group', 'aria-label': W.whatKind }, kinds.map((k) => h('button', { key: k, type: 'button', 'data-kind': k, 'aria-pressed': k === kind, disabled: busy, onClick: () => set({ kind: k }) }, W.kinds[k]))),
-    kind === 'post' ? h('label', { className: 'me-share-field' }, h('span', null, W.title), h('input', { type: 'text', value: draft.title, maxLength: TITLE_MAX, onChange: (e: React.ChangeEvent<HTMLInputElement>) => set({ title: e.target.value }) })) : null,
+  const why = h('p', { id: 'me-share-why', className: 'me-share-why' }, kind === 'event' && !isMe ? W.whyNewEvent : kind === 'post' && who.role !== 'owner' ? W.whyPostFor(who.short) : W.why[kind]);
+  const pills = (label: string, list: React.ReactNode[]) => h('div', { className: 'me-share-kinds me-hs', 'data-hscroll': '', role: 'group', 'aria-label': label }, list);
+  return h('form', { ref: form, noValidate: true, className: 'me-share', 'aria-label': W.share, 'data-share-as': who.id, onSubmit: send },
+    h('label', { className: 'me-share-words' }, h('span', null, isMe ? W.askMe(who.short) : W.askOrg(who.short)),
+      h('textarea', { rows: 2, value: draft.text, placeholder: isMe ? W.hintMe : W.hintOrg, 'aria-describedby': 'me-share-why', onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => set({ text: e.target.value }) })),
+    pills(W.whatKind, kinds.map((k) => h('button', { key: k, type: 'button', 'data-kind': k, 'aria-pressed': k === kind, disabled: busy, onClick: () => set({ kind: k }) }, k === 'event' && !isMe ? W.newEventKind : W.kinds[k]))),
+    kind === 'gather' ? pills(W.whichGather, starters.map((s) => h('button', { key: s.id, type: 'button', 'data-starter': s.id, 'aria-pressed': s.id === draft.gather, onClick: () => set({ gather: s.id }) }, s.label))) : null,
+    kind === 'post' ? h('label', { className: 'me-share-field' }, h('span', null, W.title), h('input', { type: 'text', 'data-gap': 'title', value: draft.title, maxLength: TITLE_MAX, onChange: (e: React.ChangeEvent<HTMLInputElement>) => set({ title: e.target.value }) })) : null,
     kind === 'place' ? h(PlacePart, { places, picked: draft.place, onPick: (place) => set({ place }) }) : null,
     kind === 'update' && event ? h('label', { className: 'me-share-field' }, h('span', null, W.whichEvent),
       h('select', { value: event.id, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => set({ event: e.target.value }) }, events.map((e) => h('option', { key: e.id, value: e.id }, [e.title, e.startsAt ? window.MapV2Time.dateLine(e.startsAt) : ''].filter(Boolean).join(', '))))) : null,
-    pictured ? h(PhotoPart, { draft, set, described, busy: busy || picking, onPicking: setPicking, onProblem: setNote }) : null,
-    h('p', { id: 'me-share-why', className: 'me-share-why' }, W.why[kind]),
-    left <= LEFT_FROM && kind !== 'event' ? h('p', { className: 'me-share-left', 'data-over': left < 0 ? '' : undefined, 'aria-live': 'polite' }, left < 0 ? W.over(-left) : W.left(left)) : null,
+    pictured ? h(PhotoPart, { draft, set, described, busy: busy || picking, why, onPicking: setPicking, onProblem: setNote }) : why,
+    left <= LEFT_FROM && !planned ? h('p', { className: 'me-share-left', 'data-over': left < 0 ? '' : undefined, 'aria-live': 'polite' }, left < 0 ? W.over(-left) : W.left(left)) : null,
     note ? h('p', { role: 'alert', className: 'me-share-note' }, note) : null,
-    h('button', { type: 'submit', className: 'me-share-send', disabled: busy || picking || !full || !ready }, h(Face, { who, size: 28 }), h('span', null, busy ? W.sending : W.send[kind](who.short))),
+    h('button', { type: 'submit', className: 'me-share-send', disabled: busy || picking || !ready, 'aria-disabled': full ? undefined : true }, h(Face, { who, size: 28 }), h('span', null, busy ? W.sending : W.send[kind](who.short))),
     isMe ? null : self,
     kinds.indexOf('note') !== -1 || kinds.indexOf('moment') !== -1 ? h(UpNow, { who, app, version: sent }) : null);
 }
 
 // ── an organisation's corner ──────────────────────────────────────
 
-function Hero({ who }: { who: Identity }) {
+/** On either picture: back to the map on the left, where the crown stands on every phone screen, and the person's settings on the right. */
+function HeroTools({ app, onSettings }: { app: { go: App['go'] }; onSettings: () => void }) {
+  const wide = window.ConnectChrome ? window.ConnectChrome.useWide() : false;
+  const W = T();
+  return h('div', { className: 'me-hero-tools' },
+    wide ? h('span') : h('button', { type: 'button', className: 'me-round', 'data-me': 'crown', 'aria-label': W.crown, onClick: () => app.go('home', {}) }, h(window.CrownMark, { size: 28 })),
+    h('button', { type: 'button', className: 'me-round', 'data-me': 'gear', 'aria-label': W.set.title, onClick: onSettings }, h(Glyph, { name: 'Settings', size: 20 })));
+}
+
+function Hero({ app, who, onSettings }: { app: App; who: Identity; onSettings: () => void }) {
   const W = T();
   const cover = window.UI.safeUrl(who.cover);
   const kind = window.MapV2Strings.pin.kind[who.kind] || '';
+  const what = kind && who.area ? W.ofIn(kind, who.area) : kind || who.area;
   return h('header', { className: 'me-hero', 'data-org': '', style: { '--who': who.colour } as React.CSSProperties },
     h('div', { className: 'me-hero-pic', 'aria-hidden': 'true' }, cover ? h('img', { src: cover, alt: '' }) : null),
+    h(HeroTools, { app, onSettings }),
     h('div', { className: 'me-hero-plate' }, h(Face, { who, size: 104 })),
     h('h1', null, who.name),
-    h('p', null, who.role === 'editor' || who.role === 'viewer' ? W.youAre[who.role] : [kind, who.area].filter(Boolean).join(W.comma)));
+    h('p', null, who.role === 'editor' || who.role === 'viewer' ? W.youAre[who.role] : [what, who.verified ? W.verified : ''].filter(Boolean).join(W.comma)));
 }
 
 function Row({ icon, title, sub, count, onClick, hook }: { icon: string; title: string; sub?: string; count?: number; onClick: () => void; hook?: Record<string, string> }) {
   return h('button', Object.assign({ type: 'button' as const, className: 'me-row', onClick }, hook),
     h('span', { className: 'me-row-icon', 'aria-hidden': 'true' }, h(Glyph, { name: icon, size: 20 })),
     h('span', null, h('b', null, title), sub ? h('small', null, sub) : null),
-    count ? h('i', null, count) : h(Glyph, { name: 'ChevronRight', size: 18 }));
+    count ? h('i', null, count) : null);
 }
-function Part({ title, why, act, onAct, children }: { title: string; why?: string; act?: string; onAct?: () => void; children?: React.ReactNode }) {
-  return h('section', { className: 'me-part' },
-    h('div', { className: 'me-part-head' }, h('h2', null, title), act ? h('button', { type: 'button', className: 'me-link', onClick: onAct }, act) : null),
-    why ? h('p', null, why) : null, children);
+/** A card with one thing to do. */
+function Spot({ title, text, act, lead, busy, hook, onAct }: { title: string; text?: string; act?: string; lead?: boolean; busy?: boolean; hook?: Record<string, string>; onAct?: () => void }) {
+  return h('section', { className: 'me-spot' }, h('div', null, h('h3', null, title), text ? h('p', null, text) : null),
+    act ? h('button', Object.assign({ type: 'button' as const, className: 'me-spot-do', 'data-lead': lead ? '' : undefined, disabled: busy, onClick: onAct }, hook), act) : null);
+}
+/** Events side by side, each with its day written large. */
+function Dates({ events, onOpen }: { events: EventRow[]; onOpen: (id: string) => void }) {
+  const M = window.MapV2Time;
+  return h('div', { className: 'me-hs me-dates', 'data-hscroll': '' }, events.map((e) => {
+    const at = e.startsAt || e.date || '';
+    const d = M.dateParts(at);
+    const time = at ? M.clockTime(at) : '';
+    return h('button', { key: e.id, type: 'button', 'data-coming': e.id, onClick: () => onOpen(e.id) },
+      h('span', { className: 'me-day' }, h('b', null, d ? d.day : ''), h('strong', null, d ? [d.month, M.weekdayShort(at)].filter(Boolean).join(T().comma) : '')),
+      h('span', null, h('b', null, e.title), h('small', null, time && e.location ? T().eventIn(time, e.location) : time || e.location || '')));
+  }));
+}
+function Part({ title, why, act, tight, onAct, children }: { title: string; why?: string; act?: string; tight?: boolean; onAct?: () => void; children?: React.ReactNode }) {
+  return h('section', { className: 'me-part', 'data-tight': tight ? '' : undefined },
+    h('div', { className: 'me-part-head' }, h('div', null, h('h2', null, title), why ? h('p', null, why) : null), act ? h('button', { type: 'button', className: 'me-link', onClick: onAct }, act) : null), children);
 }
 
 const nameOf = (m: Member): MemberName => (Array.isArray(m.member) ? m.member[0] : m.member) || {};
@@ -327,10 +389,11 @@ function Team({ who, onInvite }: { who: Identity; onInvite?: () => void }) {
     return () => { on = false; };
   }, [who.slug]);
   if (!members.length) return null;
-  return h(Part, { title: W.team, why: W.teamWhy, act: onInvite ? W.invite : '', onAct: onInvite },
-    h('ul', { className: 'me-people' }, members.map((m) => {
+  const mine = who.role === 'owner';
+  return h(Part, { title: mine ? W.team : W.whoTeam, why: mine ? W.teamWhy : '', act: onInvite ? W.invite : '', onAct: onInvite },
+    h('ul', { className: 'me-people me-hs', 'data-hscroll': '' }, members.map((m) => {
       const p = nameOf(m);
-      return h('li', { key: m.id }, h(window.UI.Avatar, { src: p.avatar_url, name: p.full_name, size: 56, rounded: 'full' }), h('b', null, p.full_name), h('small', null, m.status === 'pending' ? W.invited : W.seat[m.role as keyof typeof W.seat] || ''));
+      return h('li', { key: m.id }, h(Pic, { photo: p.avatar_url, name: p.full_name, size: 68 }), h('b', null, p.full_name), h('small', null, m.status === 'pending' ? W.invited : W.seat[m.role as keyof typeof W.seat] || ''));
     })));
 }
 
@@ -350,30 +413,60 @@ function Leave({ app, who, onSelf }: { app: App; who: Identity; onSelf: () => vo
     h('div', null, h('button', { type: 'button', className: 'me-do', disabled: busy, 'data-lead': '', onClick: leave }, W.leaveYes), h('button', { type: 'button', className: 'me-do', disabled: busy, onClick: () => setAsking(false) }, W.leaveNo)));
 }
 
+/** "Catch us here" on one card: put the spot up, or take it down. A question somebody asked about it is answered in the portal. */
+function OutToday({ app, who, onOpen }: { app: App; who: Identity; onOpen: () => void }) {
+  const W = T();
+  const mine: { status: string; popUp: PopUp | null; reload: () => void } = window.PopUps.useMine(who.id);
+  const [busy, setBusy] = useState(false);
+  const P = window.CCPopUps;
+  const up = mine.popUp;
+  if (mine.status === 'missing' || mine.status === 'loading') return null;      // nothing is offered that could not be kept
+  const packUp = async (id: string) => {
+    setBusy(true);
+    const r = await P.end(window.CC_SUPABASE, id);
+    setBusy(false);
+    app.toast(r.ok ? window.MapV2Strings.popUp.off : W.notSaved, r.ok ? 'gold' : 'red');
+    mine.reload();
+  };
+  if (up && (up.hidden || up.asked)) return h(Spot, { title: window.MapV2Strings.popUp.stillHere, text: up.hidden ? window.MapV2Strings.popUp.hiddenWhy : window.MapV2Strings.popUp.askedWhy, act: W.outAsk, onAct: onOpen, hook: { 'data-door': 'spot' } });
+  if (up) return h(Spot, { title: W.outOn(P.clock(up.endsAt)), text: W.outOnWhy, act: W.packUp, busy, onAct: () => packUp(up.id), hook: { 'data-door': 'pack-up' } });
+  return h(Spot, { title: W.outToday, text: W.outWhy, act: window.MapV2Strings.popUp.putOn, lead: true, onAct: onOpen, hook: { 'data-door': 'spot' } });
+}
+
 function Organisation({ app, who, onSelf }: { app: App; who: Identity; onSelf: () => void }) {
   const W = T();
   const here = app.activeContributorId === who.id;
   const posts = window.CCPlacePosts.useWaiting(who.role === 'viewer' ? '' : who.id);
   if (!here) return null;                          // the store is still changing over: nothing of the last one may show under this name
-  const canEdit = who.role === 'owner' || who.role === 'editor';
   const isOwner = who.role === 'owner';
   const tab = (id: string) => () => app.go('dashboard', { tab: id });
+  const portal = () => app.go('dashboard');
+  const editPage = () => app.openCreate('contributor', app.activeContributor, { view: 'page' });
   const helpers = isOwner && app.realUser ? (app.volunteerApps || []).filter((v) => v.status === 'pending').length : 0;
+  const waiting = posts.waiting.length || helpers ? h(Part, { title: W.waiting(who.short) },
+    helpers ? h(Row, { icon: 'HandHeart', title: W.helpers, sub: W.helpersWhy, count: helpers, onClick: tab('volunteers') }) : null,
+    posts.waiting.length ? h(Row, { icon: 'MapPin', title: W.placePosts, sub: W.placePostsWhy, count: posts.waiting.length, onClick: tab('today') }) : null) : null;
+  if (!isOwner) {
+    const editor = who.role === 'editor';
+    const leave = app.myDetails.ready && !app.assistMode;
+    return h('div', { className: 'me-org', 'data-org': who.id },
+      h(Spot, { title: W.canDo, text: W.can[who.role === 'viewer' ? 'viewer' : 'editor'].join(' '), act: editor ? W.openPage : W.portal, onAct: editor ? editPage : portal, hook: { 'data-door': editor ? 'page' : 'portal' } }),
+      waiting,
+      editor ? h(Team, { who }) : null,
+      editor || leave ? h(Part, { title: W.quiet },
+        editor ? h(Row, { icon: 'LayoutDashboard', title: W.portal, sub: W.portalWhy, onClick: portal, hook: { 'data-door': 'portal' } }) : null,
+        leave ? h(Leave, { app, who, onSelf }) : null) : null);
+  }
   const next: EventRow[] = window.CCPortal.splitEvents(app.ownEvents, Date.now()).upcoming.slice(0, SOON);
-  const door = h(Row, { icon: 'LayoutDashboard', title: W.portal, sub: canEdit ? W.portalWhy : W.portalLook, onClick: () => app.go('dashboard'), hook: { 'data-door': 'portal' } });
   return h('div', { className: 'me-org', 'data-org': who.id },
-    isOwner ? null : h(Part, { title: W.canDo, why: W.can[who.role] }),
-    posts.waiting.length || helpers ? h(Part, { title: W.waiting(who.name) },
-      helpers ? h(Row, { icon: 'HandHeart', title: W.helpers, sub: W.helpersWhy, count: helpers, onClick: tab('volunteers') }) : null,
-      posts.waiting.length ? h(Row, { icon: 'MapPin', title: W.placePosts, sub: W.placePostsWhy, count: posts.waiting.length, onClick: tab('today') }) : null) : null,
-    h(Part, { title: W.next, act: canEdit ? W.newEvent : '', onAct: () => app.openCreate('event') },
-      next.length ? next.map((e) => h(Row, { key: e.id, icon: 'CalendarDays', title: e.title || '', sub: [e.startsAt ? window.MapV2Time.dateLine(e.startsAt) : '', e.location].filter(Boolean).join(W.comma), onClick: () => app.go('event', { id: e.id }) })) : h('p', null, W.nothingNext)),
-    canEdit && window.PopUps ? h(Row, { icon: 'Store', title: window.MapV2Strings.popUp.name, sub: W.popUpWhy, onClick: tab('catch-us-here') }) : null,
-    who.role === 'viewer' ? null : h(Team, { who, onInvite: isOwner ? tab('team') : undefined }),
-    who.bio || canEdit ? h(Part, { title: W.known, act: canEdit ? W.change : '', onAct: () => app.openCreate('contributor', app.activeContributor, { view: 'page' }) }, h('p', { className: 'me-quote' }, who.bio || W.noBio)) : null,
-    h('div', { className: 'me-door' }, door),
-    !isOwner && app.myDetails.ready && !app.assistMode ? h(Leave, { app, who, onSelf }) : null);
+    waiting,
+    window.PopUps ? h(OutToday, { app, who, onOpen: tab('catch-us-here') }) : null,
+    h(Part, { title: W.next, act: W.newEvent, onAct: () => app.openCreate('event') },
+      next.length ? h(Dates, { events: next, onOpen: (id) => app.go('event', { id }) }) : h('p', null, W.nothingNext)),
+    h(Team, { who, onInvite: tab('team') }),
+    h(Part, { title: W.known, act: W.change, onAct: editPage }, h('p', { className: who.bio ? 'me-quote' : '' }, who.bio || W.noBio)),
+    h(Spot, { title: W.portalRest, text: W.portalWhy, act: W.portal, onAct: portal, hook: { 'data-door': 'portal' } }));
 }
 
-export const MeIdentity = { ME, identitiesOf, kindsOf, Switch, ShareBox, Hero, Organisation, Row, Part };
+export const MeIdentity = { ME, identitiesOf, kindsOf, Switch, ShareBox, Hero, HeroTools, Organisation, Row, Part, Spot, Dates, Pic };
 window.MeIdentity = MeIdentity;

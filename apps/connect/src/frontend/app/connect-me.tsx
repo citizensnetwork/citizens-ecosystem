@@ -10,14 +10,6 @@ function initials(name) {
   const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
   return ((parts[0] || 'C')[0] + (parts[1] ? parts[1][0] : '')).toUpperCase();
 }
-function icon(paths) {
-  return h('svg', {
-    viewBox: '0 0 24 24', width: '100%', fill: 'none', stroke: 'currentColor',
-    strokeWidth: '2', strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true',
-  }, paths.map((d, i) => h('path', { key: i, d })));
-}
-const PENCIL = ['M4 20h4l10-10-4-4L4 16z', 'M13 7l4 4'];
-const Pencil = () => h('span', { className: 'inline-icon' }, icon(PENCIL));
 function jhb(date, opt) {
   return new Intl.DateTimeFormat('en-GB', Object.assign({ timeZone: 'Africa/Johannesburg' }, opt)).format(date);
 }
@@ -76,8 +68,8 @@ function ListingDoor({ app, listing }: { app: any; listing: { name: string } | n
   const choice = (id: string, title: string, sub: string, onClick: () => void) => h('button', { type: 'button', className: 'ps-row cn-glass', 'data-door': id, disabled: busy, onClick },
     h('span', null, h('b', null, title), h('small', null, sub)), h('span', { 'aria-hidden': 'true' }, '→'));
   return h(React.Fragment, null,
-    card(listing ? T.another : rejected ? T.rejected : T.start, listing ? T.anotherWhy : rejected ? T.rejectedWhy : T.startWhy, () => setOpen(true)),
-    open ? h(ListingChoices, { title: listing ? T.another : T.start, onClose: () => setOpen(false) },
+    card(rejected ? T.rejected : T.start, rejected ? T.rejectedWhy : T.startWhy, () => setOpen(true)),
+    open ? h(ListingChoices, { title: T.start, onClose: () => setOpen(false) },
       choice('apply', rejected ? T.applyAgain : window.WORLD.t('screen.apply.invite'), T.applyWhy, () => { setOpen(false); app.go('apply'); }),
       app.authed
         ? (app.realUser ? choice('claim', window.WORLD.t('screen.claim.action'), T.claimWhy, claim) : null)
@@ -101,20 +93,29 @@ function ListingChoices({ title, onClose, children }: { title: string; onClose: 
       children));
 }
 
+interface Dated { id: string; organizerId?: string; startsAt?: string; date?: string; endsAt?: string }
 /** A person's own plans: what they are connected to and what they planned as themself. An organisation's events are in its own corner. */
-function plansOf(app: { realUser: { id: string } | null; ownEvents: { id: string }[]; events: { id: string; organizerId?: string }[]; connected: Set<string> }) {
+function plansOf(app: { realUser: { id: string } | null; ownEvents: Dated[]; events: Dated[]; connected: Set<string> }) {
   const all = app.events || [];
   const me = app.realUser && app.realUser.id;
   const theirs = me ? all.filter((e) => e.organizerId === me) : app.ownEvents || [];
   return theirs.concat(all.filter((e) => !!app.connected && app.connected.has(e.id) && theirs.indexOf(e) === -1));
 }
 
+/** How many of these are still to come before this month is over. */
+function leftThisMonth(events: Dated[]): number {
+  const now = Date.now();
+  const month = sastKey(now).slice(0, 7);
+  const ahead: Dated[] = window.CCPortal.splitEvents(events, now).upcoming;
+  return ahead.filter((e) => { const t = Date.parse(e.startsAt || e.date || ''); return !Number.isNaN(t) && sastKey(t).slice(0, 7) === month; }).length;
+}
+
 // ── The phone's month calendar (founder, 2026-11-25) ──
-// Months scroll down from this one, each name large; today wears a soft gold; an event is a bar in each of its days
-// (every day it runs, up to a month). A day with events opens its list under that month. Dates are read in SAST.
+// Months scroll down from this one; a day with something on it is gold (every day an event runs, up to a month), and today has a
+// ring (founder's drawing, 2026-12-26). A day with events opens its list under that month. Dates are read in SAST.
 const CAL_MONTHS = 12;
 const CAL_SPAN_MAX = 31;
-const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+const WEEKDAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
 const DAY_MS = 86400000;
 let sastDay: Intl.DateTimeFormat | null = null;   // one formatter for every cell (en-CA writes YYYY-MM-DD)
 function sastKey(t: number) {
@@ -147,7 +148,6 @@ function MonthCalendar({ events, onOpen }: { events: any; onOpen: Fn }) {
   const todayKey = sastKey(Date.now());
   const y0 = Number(todayKey.slice(0, 4));
   const m0 = Number(todayKey.slice(5, 7)) - 1;
-  const tint = (e) => (window.ConnectChrome && window.ConnectChrome.groupHex && window.ConnectChrome.groupHex(e.category)) || '';
   const months = [];
   for (let i = 0; i < CAL_MONTHS; i++) {
     const y = y0 + Math.floor((m0 + i) / 12);
@@ -168,12 +168,12 @@ function MonthCalendar({ events, onOpen }: { events: any; onOpen: Fn }) {
         'aria-pressed': list.length ? picked === key : undefined,
         'aria-current': key === todayKey ? 'date' : undefined,
         disabled: !list.length || undefined,
+        'data-on': list.length ? '' : undefined,
+        'data-past': key < todayKey ? '' : undefined,
         className: 'mc-cal-day' + (key === todayKey ? ' today' : '') + (picked === key ? ' picked' : ''),
         onClick: () => setPicked((p) => (p === key ? '' : key)),
       },
-      h('b', null, d),
-      list.slice(0, 2).map((e, n) => h('i', { key: (e.id || n) + '', style: tint(e) ? { '--bar': tint(e) } : null }, e.title || 'Gathering')),
-      list.length > 2 ? h('small', null, '+' + (list.length - 2)) : null));
+      h('b', null, d)));
     }
     const open = picked && picked.indexOf(prefix) === 0 ? (byDay.get(picked) || []) : [];
     months.push(h('section', { key: prefix, className: 'mc-cal-month', 'aria-label': jhb(first, { month: 'long', year: 'numeric' }) },
@@ -182,9 +182,9 @@ function MonthCalendar({ events, onOpen }: { events: any; onOpen: Fn }) {
         WEEKDAYS.map((w, n) => h('span', { key: 'w' + n, className: 'mc-cal-wd', 'aria-hidden': 'true' }, w)),
         cells),
       open.length ? h('div', { className: 'mc-cal-list' }, open.map((e, n) => h('button', {
-        key: (e.id || n) + '', type: 'button', style: tint(e) ? { '--bar': tint(e) } : null,
+        key: (e.id || n) + '', type: 'button', className: 'me-row',
         onClick: () => { if (e.id && onOpen) onOpen(e.id); },
-      }, h('b', null, e.title || 'Gathering'), h('small', null, [e.time, e.location].filter(Boolean).join(' · '))))) : null));
+      }, h('span', { className: 'me-row-icon', 'aria-hidden': 'true' }, h(window.Icon, { name: 'CalendarDays', size: 20 })), h('span', null, h('b', null, e.title || 'Gathering'), h('small', null, [e.time, e.location].filter(Boolean).join(', ')))))) : null));
   }
   return h('div', { className: 'mc-cal', 'aria-label': 'Your calendar, month by month' },
     byDay.size ? null : h('p', { className: 'mc-cal-empty' }, 'Nothing on your calendar yet. Events you connect to appear here.'),
@@ -215,8 +215,7 @@ function Personal({ app, listing, shown, onSpace, onEdit, between }: { app: any;
         disabled: coverTap.busy,
         onClick: coverTap.open,
       }, shown.coverPhoto ? h('img', { src: shown.coverPhoto, alt: '' }) : null),
-      h('div', { className: 'me-hero-tools' },
-        h('button', { type: 'button', className: 'cn-round', 'aria-label': 'Edit your personal profile', onClick: onEdit }, h(Pencil))),
+      h(window.MeIdentity.HeroTools, { app, onSettings: () => onSpace('Settings') }),
       h('div', { className: 'me-hero-plate' },
         h('button', {
           type: 'button',
@@ -225,13 +224,12 @@ function Personal({ app, listing, shown, onSpace, onEdit, between }: { app: any;
           disabled: avatarTap.busy,
           onClick: avatarTap.open,
         },
-          shown.profilePhoto ? h('img', { src: shown.profilePhoto, alt: '' }) : h('span', null, initials(name)),
-          h('span', { className: 'me-avatar-edit', 'aria-hidden': 'true' }, h(Pencil)))),
+          shown.profilePhoto ? h('img', { src: shown.profilePhoto, alt: '' }) : h('span', null, initials(name)))),
       h('h1', null, name),
       h('p', null,
         handle ? h('button', { type: 'button', className: 'me-handle', onClick: () => app.go && app.go('profile', { handle }) }, '@' + handle)
           : app.realUser ? h('button', { type: 'button', className: 'me-handle', onClick: onEdit }, window.MapV2Strings.me.noHandle) : null,
-        app.myDetails.homeArea ? h('span', null, app.myDetails.homeArea) : null)),
+        app.myDetails.homeArea ? h('span', null, handle ? window.MapV2Strings.me.comma + app.myDetails.homeArea : app.myDetails.homeArea) : null)),
     between,
     h(window.MePerson.Person, { app, mine, listing: h(ListingDoor, { app, listing }), onSpace, onEdit }));
 }
@@ -421,7 +419,7 @@ function Page({ space }: { space?: string }) {
   // the listing they look after: their own, or one whose team they are on. Its row is read a moment after they are
   const kept = app.activeContributor;
   const listing = app.isContributor || app.listingRole ? { name: (kept && kept.id === app.activeContributorId && kept.name) || W().mine } : null;
-  const [panel, setPanel] = useState(space || '');
+  const [panel, setPanel] = useState('');
   const [edit, setEdit] = useState(false);
   // Who they are here as. Me opens as themself; the choice lasts while the app is open, and signing out forgets it.
   const [as, setAs] = window.useKept('me-as', window.MeIdentity.ME);
@@ -439,21 +437,31 @@ function Page({ space }: { space?: string }) {
   const shown = app.user || {};
   const back = () => setPanel('');
   const T = window.MapV2Strings.me;
-  const { Panel, People, Saved } = window.MePerson;
-  if (panel === 'Settings') return h(window.MeSettings.Settings, { app, page: space === panel, onBack: space === panel ? () => app.goBack() : back });
-  if (panel === 'Calendar') return h(Panel, { title: T.calendar, why: T.calendarWhy, onBack: back }, h(MonthCalendar, { events: plansOf(app), onOpen: (id: string) => app.go('event', { id }) }));
-  if (panel === 'People') return h(Panel, { title: T.peopleTitle, onBack: back }, h(People, { app }));
-  if (panel === 'Saved') return h(Panel, { title: T.saved, why: T.savedOnlyYou, onBack: back }, h(Saved, { app }));
-  if (panel === 'Services') return h(Panel, { title: T.canHelp, onBack: back }, h(window.CCServices.MyServices, { app }));
+  const { Panel, People, Saved, Looking } = window.MePerson;
+  // Its own address (/settings) has no Me behind it: Back is where the person came from.
+  if (space) return h('div', { className: 'me-alone' }, h(window.MeSettings.Settings, { app, page: true, onBack: () => app.goBack() }));
+  const plans = () => plansOf(app);
+  const sheets: Partial<Record<string, () => React.ReactNode>> = {
+    Settings: () => h(window.MeSettings.Settings, { app, page: false, onBack: back }),
+    Calendar: () => h(Panel, { title: T.calendar, why: T.plansLeft(leftThisMonth(plans())), onBack: back }, h(MonthCalendar, { events: plans(), onOpen: (id: string) => app.go('event', { id }) })),
+    People: () => h(Panel, { title: T.peopleTitle, onBack: back }, h(People, { app })),
+    Saved: () => h(Panel, { title: T.saved, why: T.savedOnlyYou, onBack: back }, h(Saved, { app })),
+    Services: () => h(Panel, { title: T.canHelp, onBack: back }, h(window.CCServices.MyServices, { app })),
+    Looking: () => h(Panel, { title: T.looksAsk, why: T.looksAskWhy.join(' '), onBack: back }, h(Looking, { app, onDone: back })),
+  };
   const { Switch: As, ShareBox, Hero, Organisation } = window.MeIdentity;
   const between = app.authed ? h(React.Fragment, null,
     h(As, { list: who, who: now, me, onPick: pick }),
     h(ShareBox, { key: now.id, app, who: now, me, drafts, setDrafts, onSelf: () => setAs(me.id) })) : null;
-  return h('div', { className: 'connect-scroll', 'data-screen': 'profile' },
-    h('div', { className: 'cn-page me-page', 'data-as-now': now.id, style: { '--who': now.colour } as React.CSSProperties },
-      now !== me ? h(React.Fragment, null, h(Hero, { who: now }), between, h(Organisation, { key: now.id, app, who: now, onSelf: () => setAs(me.id) }))
-        : h(Personal, { app, listing, shown, onSpace: setPanel, onEdit: () => setEdit(true), between }),
-      edit ? h(Editor, { app, shown, onClose: () => setEdit(false) }) : null));
+  const sheet = sheets[panel];
+  // what is behind an open sheet is out of reach until it is closed
+  return h(React.Fragment, null,
+    h('div', { className: 'connect-scroll me-scroll', 'data-screen': 'profile', inert: sheet || edit ? 'true' : undefined },
+      h('div', { className: 'cn-page me-page', 'data-as-now': now.id, style: { '--who': now.colour } as React.CSSProperties },
+        now !== me ? h(React.Fragment, null, h(Hero, { app, who: now, onSettings: () => setPanel('Settings') }), between, h(Organisation, { key: now.id, app, who: now, onSelf: () => setAs(me.id) }))
+          : h(Personal, { app, listing, shown, onSpace: setPanel, onEdit: () => setEdit(true), between }))),
+    edit ? h(Editor, { app, shown, onClose: () => setEdit(false) }) : null,
+    sheet ? sheet() : null);
 }
 
 export const ConnectMe = { Page, MonthCalendar, tidy, eventDays, dayKey: sastKey, say: jhb };

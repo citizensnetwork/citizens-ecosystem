@@ -1,7 +1,7 @@
 // ════════════════════════════════════════════════════════════════════
 //  Citizens Connect — a person's settings (Me; founder, 2026-12-26)
 //  ------------------------------------------------------------------
-//  One short list. Each line says how its group stands now and opens it; the look and the account need no page of their own.
+//  A sheet with one short list. Each line says how much of its group is on and opens it on a second sheet; the dark look is a switch.
 //  An organisation's settings are in its portal. Notification switches use the existing preference keys; "who can message me" is
 //  kept by the database (person_details.message_from, migration 230) and is not offered before that is live.
 //
@@ -11,7 +11,7 @@ const h = React.createElement;
 const { useState, useEffect } = React;
 
 type From = 'everyone' | 'friends' | 'nobody';
-type Group = '' | 'notifications' | 'privacy' | 'connect' | 'map';
+type Group = '' | 'notifications' | 'privacy' | 'connect' | 'map' | 'account';
 interface App {
   authed: boolean;
   myProfileMeta: { discoverable?: boolean; notificationPrefs?: Record<string, boolean> } | null;
@@ -27,14 +27,13 @@ const T = () => window.MapV2Strings.me.set;
 const NOTICES = ['announcements', 'friends_activity', 'event_reminders', 'contributor_updates', 'weekly_digest'] as const;
 const OFF_AT_FIRST = 'event_reminders';
 const FROM: From[] = ['everyone', 'friends', 'nobody'];
-const THEMES = ['System', 'Light', 'Dark'] as const;
 
 function Switch({ on, onClick, label }: { on: boolean; onClick: () => void; label: string }) {
-  return h('button', { type: 'button', className: 'ps-switch' + (on ? ' on' : ''), role: 'switch', 'aria-checked': on, 'aria-label': label, onClick }, h('i'));
+  return h('button', { type: 'button', className: 'me-switch', role: 'switch', 'aria-checked': on, 'aria-label': label, onClick }, h('i'));
 }
 /** One setting: its name, what it means, and its control. */
-function Item({ title, sub, hook, children }: { title: string; sub?: string; hook?: string; children?: React.ReactNode }) {
-  return h('div', { className: 'me-line', 'data-setting': hook }, h('div', { className: 'me-line-open' }, h('span', null, h('b', null, title), sub ? h('small', null, sub) : null)), children);
+function Item({ title, sub, hook, icon, children }: { title: string; sub?: React.ReactNode; hook?: string; icon?: string; children?: React.ReactNode }) {
+  return h('div', { className: 'me-line', 'data-setting': hook }, h('div', { className: 'me-line-open' }, icon ? h('span', { className: 'me-row-icon', 'aria-hidden': 'true' }, h(window.Icon, { name: icon, size: 20 })) : null, h('span', null, h('b', null, title), sub ? h('small', null, sub) : null)), children);
 }
 /** A few choices, one of them on. */
 function Choice<K extends string>({ label, value, options, onPick, stacked }: { label: string; value: K; options: { id: K; name: string; why?: string }[]; onPick: (id: K) => void; stacked?: boolean }) {
@@ -42,7 +41,7 @@ function Choice<K extends string>({ label, value, options, onPick, stacked }: { 
     stacked ? h('span', null, h('b', null, o.name), o.why ? h('small', null, o.why) : null) : o.name, stacked ? h('i', { className: 'ps-radio', 'aria-hidden': 'true' }) : null)));
 }
 
-/** The look of the app on this device. */
+/** The look of the app on this device: dark or light, or whatever the phone says. */
 function Look() {
   const M = window.MapV2;
   const [pref, setPref] = useState<string>(() => M.themePref());
@@ -52,8 +51,10 @@ function Look() {
     return () => window.removeEventListener('cc-map-theme', sync);
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   const S = T();
-  return h(Item, { title: S.look, sub: pref === 'System' ? S.lookSystem(M.resolvedTheme() === 'dark') : S.lookDevice, hook: 'look' },
-    h(Choice, { label: S.look, value: pref, options: THEMES.map((id) => ({ id: id as string, name: S.themes[id] })), onPick: (p: string) => { M.setThemePref(p); setPref(p); } }));
+  const choose = (p: string) => { M.setThemePref(p); setPref(p); };
+  const dark = M.resolvedTheme() === 'dark';
+  return h(Item, { title: S.dark, icon: 'Moon', hook: 'look', sub: pref === 'System' ? S.darkFollows : h('button', { type: 'button', className: 'me-follow', onClick: () => choose('System') }, S.darkFollow) },
+    h(Switch, { on: dark, label: S.dark, onClick: () => choose(dark ? 'Light' : 'Dark') }));
 }
 
 /** `page`: opened at its own address, so Back is where the person came from. */
@@ -79,14 +80,18 @@ function Settings({ app, page, onBack }: { app: App; page: boolean; onBack: () =
   const messageFrom = async (from: From) => { if (!(await app.saveMyDetails({ messageFrom: from }))) app.toast(window.MapV2Strings.me.notSaved, 'red'); };
 
   const sw = (title: string, sub: string, value: boolean, onClick: () => void, hook?: string) => h(Item, { key: title, title, sub, hook }, h(Switch, { on: value, label: title, onClick }));
+  const legal = (path: string, title: string, sub: string) => h('a', { className: 'me-line', 'data-setting': 'legal', href: window.ConnectedAccounts ? window.ConnectedAccounts.legalHref(path) : path }, h('span', { className: 'me-line-open' }, h('span', null, h('b', null, title), sub ? h('small', null, sub) : null)));
   if (group) {
     const inside: Record<Exclude<Group, ''>, () => React.ReactNode> = {
+      account: () => h(React.Fragment, null,
+        h('button', { type: 'button', className: 'me-row', 'data-setting': 'session', onClick: () => (app.authed ? app.signOut() : app.showSignIn()) }, h('span', { className: 'me-row-icon', 'aria-hidden': 'true' }, h(window.Icon, { name: app.authed ? 'LogOut' : 'LogIn', size: 20 })), h('span', null, h('b', null, app.authed ? S.signOut : S.signIn))),
+        legal('/privacy', S.policy, S.policyWhy), legal('/terms', S.terms, '')),
       notifications: () => NOTICES.map((key) => sw(S.notices[key][0], S.notices[key][1] || window.WORLD.t('screen.settings.weeklyDigest'), on(key), () => flip(key))),
       privacy: () => [
         sw(S.findable, open ? S.findableOn : S.findableOff, open, () => app.setDiscoverable(!open), 'discoverable'),
         sw(S.considering, S.consideringWhy, on('share_considering'), () => flip('share_considering'), 'share-considering'),
         app.myDetails.ready ? h('section', { key: 'from', className: 'me-part', 'data-setting': 'message-from' },
-          h('div', { className: 'me-part-head' }, h('h2', null, S.from)), h('p', null, S.fromWhy),
+          h('div', { className: 'me-part-head' }, h('div', null, h('h2', null, S.from), h('p', null, S.fromWhy))),
           h(Choice, { stacked: true, label: S.from, value: app.myDetails.messageFrom as string, options: FROM.map((id) => ({ id: id as string, name: S.fromWho[id][0], why: S.fromWho[id][1] })), onPick: (id: string) => messageFrom(id as From) })) : null,
       ],
       connect: () => [
@@ -105,23 +110,20 @@ function Settings({ app, page, onBack }: { app: App; page: boolean; onBack: () =
         oneHand.on ? h(Item, { key: 'hand', title: S.hand, sub: S.handWhy }, h(Choice, { label: S.hand, value: oneHand.hand as string, options: [{ id: 'left', name: S.left }, { id: 'right', name: S.right }], onPick: (hand: string) => window.MapOneHand.setPref({ hand }) })) : null,
       ],
     };
-    const hooks = { notifications: 'notifications', privacy: 'privacy', connect: 'connect-default', map: 'map' };
-    return h(window.MePerson.Panel, { key: group, title: S.groups[group], why: group === 'connect' ? CC.settingsSub : '', back: S.title, onBack: () => setGroup(''), screen: 'settings' },
+    const hooks = { notifications: 'notifications', privacy: 'privacy', connect: 'connect-default', map: 'map', account: 'account' };
+    return h(window.MePerson.Panel, { key: group, title: S.groups[group], why: group === 'connect' ? CC.settingsSub : '', inner: true, onBack: () => setGroup(''), screen: 'settings' },
       h('div', { className: 'me-list', 'data-setting': hooks[group] }, inside[group]()));
   }
   const ons = (list: boolean[]) => S.onOf(list.filter(Boolean).length, list.length);
   const row = (id: Exclude<Group, ''>, icon: string, sub: string) => h(window.MeIdentity.Row, { icon, title: S.groups[id], sub, onClick: () => setGroup(id), hook: { 'data-group': id } });
-  const legal = (path: string, title: string, sub: string) => h('a', { className: 'me-line', 'data-setting': 'legal', href: window.ConnectedAccounts ? window.ConnectedAccounts.legalHref(path) : path }, h('span', { className: 'me-line-open' }, h('span', null, h('b', null, title), sub ? h('small', null, sub) : null)));
-  return h(window.MePerson.Panel, { key: 'all', title: S.title, why: S.intro, back: page ? window.MapV2Strings.sheet.citizen.back : '', onBack, screen: 'settings', held: true },
+  return h(window.MePerson.Panel, { key: 'all', title: S.title, why: S.intro, onBack, screen: 'settings', held: true },
     h('div', { className: 'me-list', 'data-settings': '' },
       app.authed ? row('notifications', 'Bell', ons(NOTICES.map(on))) : null,
-      app.authed ? row('privacy', 'Shield', [open ? S.openPage : S.friendsPage, app.myDetails.ready ? S.fromShort[app.myDetails.messageFrom] : ''].filter(Boolean).join(window.MapV2Strings.me.dot)) : null,
-      row('connect', 'CalendarCheck', connect.ask ? S.asks : ons([connect.notify, connect.calendar])),
-      row('map', 'Map', S.mapNow(nearKm)),
-      h(Look)),
-    h('section', { className: 'me-part' }, h('div', { className: 'me-part-head' }, h('h2', null, S.account)),
-      legal('/privacy', S.policy, S.policyWhy), legal('/terms', S.terms, ''),
-      h('button', { type: 'button', className: 'me-link', 'data-setting': 'session', onClick: () => (app.authed ? app.signOut() : app.showSignIn()) }, app.authed ? S.signOut : S.signIn)));
+      app.authed ? row('privacy', 'Shield', ons([open, on('share_considering')])) : null,
+      row('connect', 'CalendarCheck', ons([connect.ask, connect.notify, connect.calendar])),
+      row('map', 'Map', ons([quiet.weekly, quiet.soon, oneHand.on])),
+      h(Look),
+      row('account', 'User', app.authed ? S.accountWhy : S.accountGuest)));
 }
 
 export const MeSettings = { Settings };
