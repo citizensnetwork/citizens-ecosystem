@@ -557,11 +557,11 @@ test.describe("Back is built from taps only (Chrome's history-manipulation inter
       const pad = document.createElement("div");
       pad.style.height = "4000px";
       e.appendChild(pad);
-      e.scrollTop = 600;
+      e.scrollTop = 120;      // the choice below is still on screen, so the press itself scrolls nothing
     });
-    expect(await scrolled()).toBeGreaterThan(500);
+    expect(await scrolled()).toBe(120);
     await page.getByRole("radio", { name: "Dark" }).click();
-    expect(await scrolled()).toBeGreaterThan(500);
+    expect(await scrolled()).toBe(120);
     expect(path(page)).toBe("/settings");
   });
 
