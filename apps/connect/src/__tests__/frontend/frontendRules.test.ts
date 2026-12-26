@@ -51,7 +51,7 @@ describe("every global is declared with its real type (globals.d.ts)", () => {
 });
 
 describe("a colour, a text size and a corner are written down once", () => {
-  const sheets = ["connect-shell.css", "map-v2.css"];
+  const sheets = ["connect-shell.css", "map-v2.css", "explore.css"];
 
   it.each(sheets)("%s names a colour, and writes one only where it gives it its name", (sheet) => {
     const css = withoutComments(read(`src/frontend/assets/${sheet}`)).replace(/url\([^)]*\)/g, "");
@@ -59,8 +59,8 @@ describe("a colour, a text size and a corner are written down once", () => {
     expect(loose).toEqual([]);
   });
 
-  it("the shell gives nothing its name: its colours come from map-v2.css", () => {
-    expect(withoutComments(read("src/frontend/assets/connect-shell.css"))).not.toMatch(RAW_COLOUR);
+  it.each(["connect-shell.css", "explore.css"])("%s gives nothing its name: its colours come from map-v2.css", (sheet) => {
+    expect(withoutComments(read(`src/frontend/assets/${sheet}`))).not.toMatch(RAW_COLOUR);
   });
 
   it.each(sheets)("%s uses the shared text sizes", (sheet) => {
@@ -69,7 +69,7 @@ describe("a colour, a text size and a corner are written down once", () => {
   });
 
   it("every token a sheet uses exists", () => {
-    const all = ["base.css", "map-v2.css", "connect-shell.css", "report.css", "listing-claim.css"].map((f) => withoutComments(read(`src/frontend/assets/${f}`))).join("\n");
+    const all = ["base.css", "map-v2.css", "connect-shell.css", "explore.css", "report.css", "listing-claim.css"].map((f) => withoutComments(read(`src/frontend/assets/${f}`))).join("\n");
     const code = files.map((f) => read(`${APP}/${f}`)).join("\n");
     const known = new Set([...all.matchAll(/(--[\w-]+)\s*:/g)].map((m) => m[1]).concat([...code.matchAll(/'(--[\w-]+)'/g)].map((m) => m[1])));
     const missing = [...new Set([...all.matchAll(/var\((--[\w-]+)\)/g)].map((m) => m[1]).filter((t) => !known.has(t)))];

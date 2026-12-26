@@ -1,5 +1,5 @@
 import { test, expect, type Page, type BrowserContext } from "@playwright/test";
-import { mockMapNetwork, mockContributorDetail, openMap, openListing, openExploreAll, openPinSheet, smallSeed, FIXED_NOW, type MapSeed } from "./support/map-v2";
+import { mockMapNetwork, mockContributorDetail, openMap, openListing, mapSettled, openPinSheet, smallSeed, FIXED_NOW, type MapSeed } from "./support/map-v2";
 import { touchSession, swipe, type Pt } from "./support/touch";
 import { scanTheme } from "./support/theme-scan";
 
@@ -24,7 +24,6 @@ const dialog = (page: Page) => page.locator("[data-mv2='la-dialog']");
 const body = (page: Page) => page.locator("[data-mv2='pinpeek-body']");
 const rowKinds = (page: Page) => sheet(page).locator("[data-row-kind]").evaluateAll((els) => els.map((e) => e.getAttribute("data-row-kind")));
 const explore = (page: Page) => page.locator("[data-mv2='explore']");
-const cardOf = (page: Page, id: string) => explore(page).locator(`[data-explore-id="${id}"]`);
 const tabNames = (page: Page) => sheet(page).getByRole("tab").allInnerTexts();
 
 type MapHook = { jumpTo: (o: object, d: object) => void };
@@ -121,9 +120,9 @@ test.describe("the listing pull-up (375 x 812, touch)", () => {
     const seed = await setUp(page, baseURL!);
     const p = seed.places[1];
     await jump(page, seed.contributors[0].physical_longitude, seed.contributors[0].physical_latitude);
-    await openExploreAll(page);
-    const card = () => cardOf(page, p.id).first();
-    await card().click();
+    await mapSettled(page);
+    await page.locator(`.maplibregl-marker[data-cc-id="${p.id}"]`).evaluate((el) => (el as HTMLElement).click());
+    const card = () => peek(page).locator(`[data-mv2='xcard'][data-explore-id="${p.id}"]`).first();
     await expect(card()).toHaveAttribute("data-selected", "");
     await expect(card().locator("[data-mv2='xcard-dist']")).toHaveText(/^(Under 100 m|\d+ m|\d+(\.\d)? km)( from( the map)? centre)?$/);
     await card().click();
@@ -240,7 +239,7 @@ test.describe("the listing pull-up (375 x 812, touch)", () => {
     await openPull(page, seed.contributors[0], "tap");
     await page.getByRole("button", { name: "Close details" }).tap();
     await expect(peek(page)).toHaveCount(0);
-    await expect(explore(page)).toBeVisible();
+    await expect(explore(page)).toHaveCount(1);
     await expect(page.locator(".mv2-pin.is-selected")).toHaveCount(0);
     await expect.poll(at).toBe(before);
   });

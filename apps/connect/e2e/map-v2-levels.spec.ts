@@ -319,7 +319,7 @@ for (const size of [{ name: "phone", width: 390, height: 844 }, { name: "desktop
     });
 
     test("the crown and a tap on empty map go straight back to the crown alone, leaving no history behind", async ({ page }) => {
-      // a long journey (two full climbs, the strip, bare-map taps and a pan): close to the 30 s default on a busy machine
+      // a long journey (two full climbs, the pull-up, bare-map taps and a pan): close to the 30 s default on a busy machine
       test.slow();
       await open(page);
       const start = await depth(page);
@@ -327,7 +327,7 @@ for (const size of [{ name: "phone", width: 390, height: 844 }, { name: "desktop
       const reset = async () => {
         await expect(peek(page)).toHaveCount(0);
         await expect(page.getByRole("radiogroup", { name: "Filter the map by category" })).toHaveCount(0);
-        await expect(page.locator("[data-mv2='explore-host']")).toHaveAttribute("data-mode", size.name === "phone" ? "rest" : "strip");
+        await expect(page.locator("[data-mv2='explore-host']")).toHaveAttribute("data-mode", size.name === "phone" ? "rest" : "low");
         if (size.name === "phone") await expect(page.locator("[data-mv2='home-search']")).toHaveCount(0);
         await expect(page.locator(".mv2-pin.is-selected")).toHaveCount(0);
         // every level's entry is gone: Back from here would leave the map home, not walk through dead entries
@@ -381,18 +381,19 @@ for (const size of [{ name: "phone", width: 390, height: 844 }, { name: "desktop
       expect(spot).not.toBeNull();
       await page.mouse.click(spot!.x, spot!.y);
       await reset();
-      // from the Where to… strip too (a phone: a wide screen rests on its strip)
+      // from Explore's pull-up too (a phone: a wide screen keeps it low beside the map)
       if (size.name === "phone") {
-        await page.locator("[data-mv2='explore-nudge']").click();
-        await expect(page.locator("[data-mv2='explore-host']")).toHaveAttribute("data-mode", "strip");
+        await page.locator("[data-mv2='explore-nav'][data-nav='explore']").click();
+        await expect(page.locator("[data-mv2='explore-host']")).toHaveAttribute("data-mode", "up");
+        await idle(page);
         const spot1 = (await bareMap(page))!;
         await page.mouse.click(spot1.x, spot1.y);
         await expect(page.locator("[data-mv2='explore-host']")).toHaveAttribute("data-mode", "rest");
-        // with nothing open, the next tap on bare map, whenever it comes, opens the pull-up at its strip (founder,
+        // with nothing open, the next tap on bare map, whenever it comes, opens the pull-up low, so the map can still be seen (founder,
         // 2026-12-23: "2nd untimed map tap opens the explore pull-up"); past a double tap's gap, so it is a new tap
         await page.waitForTimeout(700);
         await page.mouse.click(spot1.x, spot1.y);
-        await expect(page.locator("[data-mv2='explore-host']")).toHaveAttribute("data-mode", "strip");
+        await expect(page.locator("[data-mv2='explore-host']")).toHaveAttribute("data-mode", "low");
         // ...and a tap on bare map folds it again
         await page.waitForTimeout(700);
         const spot3 = (await bareMap(page))!;

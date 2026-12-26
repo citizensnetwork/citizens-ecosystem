@@ -11,7 +11,6 @@ type Item = { id: string; type: string; title?: string; createdAt?: string; star
 type Pt = { lat: number; lng: number };
 type Km = (a: Pt, b: Pt) => number;
 type Api = {
-  slotPick: (items: Item[], now: number, turn: (id: string, day: number) => number) => { item: Item; why: string } | null;
   weekSummary: (items: Item[], now: number, origin: Pt | null, km: Km | null) => { events: number; contributors: number; places: number };
   soonPick: (items: Item[], now: number, origin: Pt | null, km: Km | null, trusted: ((i: Item) => boolean) | null, skip: string[]) => { item: Item; km: number } | null;
   dayKey: (ms: number) => number;
@@ -30,7 +29,6 @@ const iso = (ms: number) => new Date(ms).toISOString();
 // a flat-earth km good enough for tests: 1 degree = 111 km
 const km: Km = (a, b) => Math.hypot(a.lat - b.lat, a.lng - b.lng) * 111;
 const PTA = { lat: -25.75, lng: 28.19 };
-const turn = (id: string) => id.charCodeAt(id.length - 1);   // a stand-in for Explore's fair hash
 
 let store: Record<string, string>;
 let Q: Api;
@@ -60,35 +58,6 @@ describe("Johannesburg time", () => {
   });
   it("shows times in local hours", () => {
     expect(Q.hhmm(Date.UTC(2026, 10, 25, 16, 30))).toBe("18:30");
-  });
-});
-
-describe("Explore's slot", () => {
-  const old = iso(NOW - 40 * DAY);
-  it("puts a new listing first, whatever its size", () => {
-    const pick = Q.slotPick([
-      { id: "big", type: "contributor", createdAt: old },
-      { id: "small", type: "place", createdAt: iso(NOW - 2 * DAY) },
-    ], NOW, turn);
-    expect(pick).toEqual({ item: expect.objectContaining({ id: "small" }), why: "new" });
-  });
-  it("never this week's events (the This week view already lists them right below the slot)", () => {
-    const pick = Q.slotPick([
-      { id: "p", type: "place", createdAt: old },
-      { id: "e", type: "event", createdAt: old, startsAt: iso(NOW + 2 * DAY) },
-    ], NOW, turn);
-    expect(pick).toEqual({ item: expect.objectContaining({ id: "p" }), why: "turn" });
-    expect(Q.slotPick([{ id: "e", type: "event", createdAt: old, startsAt: iso(NOW + DAY) }], NOW, turn)).toBeNull();
-  });
-  it("then anyone's fair turn, and never an idea", () => {
-    const pick = Q.slotPick([{ id: "i", type: "idea" }, { id: "p1", type: "place", createdAt: old }, { id: "p2", type: "place", createdAt: old }], NOW, turn);
-    expect(pick?.why).toBe("turn");
-    expect(pick?.item.id).toBe("p1");   // the stand-in hash puts "1" before "2"
-    expect(Q.slotPick([{ id: "i", type: "idea" }], NOW, turn)).toBeNull();
-  });
-  it("ignores a created date in the future (a bad clock)", () => {
-    const pick = Q.slotPick([{ id: "p", type: "place", createdAt: iso(NOW + DAY) }], NOW, turn);
-    expect(pick?.why).toBe("turn");
   });
 });
 

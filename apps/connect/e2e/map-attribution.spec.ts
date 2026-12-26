@@ -97,10 +97,11 @@ for (const [label, path] of [
       const s = await logoState(page);
       const map = await page.locator(".maplibregl-canvas").boundingBox();
       expect(s.uncovered).toBe(true);
-      expect(s.x - map!.x).toBeLessThan(40);
-      // Map v2 (#210): the Explore row sits at the foot of the map, so the logo sits just above the row instead
-      const row = path.includes("v2") ? await page.locator("[data-mv2='explore']").boundingBox() : null;
-      const floor = row ? row.y : map!.y + map!.height;
+      // Explore's pull-up stands at the map's left, so the logo stands at the foot of the map just right of it
+      const near = (await page.locator("[data-mv2='explore']").boundingBox())!;
+      expect(s.x - (near.x + near.width)).toBeGreaterThanOrEqual(0);
+      expect(s.x - (near.x + near.width)).toBeLessThan(40);
+      const floor = map!.y + map!.height;
       expect(s.bottom).toBeLessThanOrEqual(floor);
       expect(floor - s.bottom).toBeLessThan(60);
     });

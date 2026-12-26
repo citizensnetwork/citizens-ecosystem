@@ -2374,6 +2374,26 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
     openMessagesPanel(id);
   }, [conversations, realUser, openMessagesPanel, toast]);
 
+  // Write to somebody without leaving the screen (Explore's message sheet): the conversation is started or found, the words are
+  // sent, and both are in Messages. `as`: an organisation of theirs, or '' for the person. Answers whether it was really sent.
+  const writeMessage = useCallback(async (to: { id: string; name: string; photo: string; isOrg: boolean }, text: string, as: string): Promise<boolean> => {
+    if (!realUser || !isRealId(to.id)) return false;
+    const headers = { 'x-contributor-id': as || 'person' };   // anything that is not an organisation of theirs means themself (lib/contributors/own.ts)
+    try {
+      const res = await authedFetch('/api/conversations', { method: 'POST', headers, body: JSON.stringify({ recipient_id: to.id }) });
+      const started = await res.json().catch(() => ({}));
+      if (!res.ok || !started.conversation_id) return false;
+      const id: string = started.conversation_id;
+      const sent = await authedFetch('/api/conversations/' + id + '/messages', { method: 'POST', headers, body: JSON.stringify({ body: text }) });
+      if (!sent.ok) return false;
+      setConversations((prev) => [{
+        id, isOrg: to.isOrg, participantId: to.id, participantName: to.name, participantPhoto: to.photo, unread: 0, status: 'active', messages: [], messagesLoaded: false,
+        ...(prev.find((c) => c.id === id) || {}), lastMessage: text, lastTime: 'now',
+      }, ...prev.filter((c) => c.id !== id)]);
+      return true;
+    } catch { return false; }
+  }, [realUser]);
+
   // A genuine guest (Supabase is configured, nobody is signed in) has nowhere to keep a follow, a save, a consider or a
   // connect: say so, with a "Sign in" button on the toast, BEFORE any optimistic flip (issue #201), instead of flipping a
   // heart that is gone on the next refresh. Demo mode (no CC_AUTH at all) keeps its local-only toggle.
@@ -3890,7 +3910,7 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
     adminStats, myProfileMeta, saveProfile, setDiscoverable, saveNotificationPref,
     creationStyle, setCreationStyle, bubbleStyle, setBubbleStyle,
     submitApplication, reviewApplication, completeOnboarding, syncListingVisibility,
-    createEvent, createPlace, sendBroadcast, noteUpdate, sendMessage, openConversation, startConversationWith,
+    createEvent, createPlace, sendBroadcast, noteUpdate, sendMessage, openConversation, startConversationWith, writeMessage,
     messagesPanelOpen, messagesPanelConvId, openMessagesPanel, closeMessagesPanel, toggleMessagesPanel,
     acceptRequest, rejectRequest, muteConversation, unmuteConversation, blockUser,
     toggleConnect, toggleConsider, toggleFollow, togglePlaceFollow, toggleSave, dismissBubble, markNotifsRead, readNotification,

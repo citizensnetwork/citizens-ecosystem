@@ -54,9 +54,10 @@ function contactOf(item, owner, canMessage: boolean) {
  * owner     the Contributor who runs a place or an event, when there is one in the directory
  * display   what the Contributor chose (display_for), or null; waiting: that answer is still on its way
  * onLeave   runs after a button that opens a page (the pull-up closes itself)
+ * page      on the listing's own page: the way there is "Show on map", and Directions stay with the map (founder, 2026-12-26)
  * Returns what Tiles draws: connect, chosen (beside it) and rest (under More). An action: { key, icon, label, on, toggle, href, external, onClick }.
  */
-function useActions({ type, item, owner, display, waiting, onLeave }: { type: any; item: any; owner: any; display: any; waiting: boolean; onLeave?: any }) {
+function useActions({ type, item, owner, display, waiting, onLeave, page }: { type: any; item: any; owner: any; display: any; waiting: boolean; onLeave?: any; page?: boolean }) {
   const app = window.useApp();
   const question = window.ContactConnect.useConnect();
   const [open, setOpen] = useState(null);          // { kind: 'more' | 'contact' | 'qr', from }
@@ -77,6 +78,7 @@ function useActions({ type, item, owner, display, waiting, onLeave }: { type: an
   const message = () => app.startConversationWith(writeTo.name, writeTo.profilePhoto, true, writeTo.id);
   const visit = (page: string, params) => { app.go(page, params); if (onLeave) onLeave(); };
   const way = window.CCLocation ? window.CCLocation.directionsFor(item).url : '';
+  const pinned = !cancelled && Number.isFinite(item.lat) && Number.isFinite(item.lng) && !(type === 'event' && window.DATA.isPastEvent(item));
   const site = webHref(item.website);
   const contact = type === 'place' ? contactOf(item, owner, !!writeTo) : { choices: [], mode: 'none' };
   const serves = (x) => x.organizerId === id && x.volunteeringEnabled && x.status !== 'cancelled';
@@ -88,7 +90,7 @@ function useActions({ type, item, owner, display, waiting, onLeave }: { type: an
   // In the order they stand when nobody chose: what a visitor came for first.
   const make = {
     consider: () => type === 'event' && !cancelled && toggle(app.considering.has(id), Str.consider, Str.considering, 'Star', 'Star', () => app.toggleConsider(id)),
-    directions: () => !!way && { icon: 'Navigation', label: Str.directions, href: way, external: true },
+    directions: () => (page ? pinned && { icon: 'MapPin', label: Str.showOnMap, onClick: () => window.ExploreNear.showOnMap(app, type + ':' + id, { page: pageOf(type), params: { id } }) } : !!way && { icon: 'Navigation', label: Str.directions, href: way, external: true }),
     contact: () => (contact.mode === 'direct'
       ? { icon: contact.choices[0].icon, label: L.contact, href: contact.choices[0].href, external: contact.choices[0].external }
       : contact.mode === 'list' && { icon: 'Phone', label: L.contact, dialog: true, onClick: (from) => setOpen({ kind: 'contact', from }) }),

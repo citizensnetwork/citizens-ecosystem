@@ -47,6 +47,7 @@ const BBOX = { west: 28.10, east: 28.36, south: -25.86, north: -25.66 };
 //  shows up here only as a place or an event listing.
 //  This is the ONE place the thresholds live; each type hides when z < gate.
 const ZOOM_GATES = { place: 9.5, event: 7.5 };
+const FRAME_ZOOM = 14;       // Explore's pull-up never frames its cards closer than this
 //  What the current zoom is showing — reported upward so the map screen can
 //  say WHY pins vanished instead of leaving it a mystery.
 //    'all'          places and events
@@ -244,11 +245,12 @@ function framePadding(el) {
     return fromTop ? Math.max(0, r.bottom - box.top) : Math.max(0, box.bottom - r.top);
   };
   const top = FRAME_GAP + reach("[data-mv2='home-top']", true);
-  const bottom = FRAME_GAP + Math.max(reach("[data-mv2='explore']", false), reach("[data-mv2='nav-toggle']", false, document));
+  const side = sideCover(el);
+  const bottom = FRAME_GAP + Math.max(side ? 0 : footCover(el, 0), reach("[data-mv2='nav-toggle']", false, document));
   const h = box.height || el.clientHeight || 0;
   // never ask for more padding than the map is tall (MapLibre would refuse to fit at all)
   if (h && top + bottom > h * 0.8) return 70;
-  return { top, bottom, left: FRAME_GAP, right: FRAME_GAP };
+  return { top, bottom, left: FRAME_GAP + (side < box.width / 2 ? side : 0), right: FRAME_GAP };
 }
 
 // The share of the map's height a focused point sits above the middle (founder, 2026-11-17: "25% higher").
@@ -264,27 +266,24 @@ function liftOffset(el) {
  * Founder 2026-11-22: Where-to town centre and pin reveal share this band (no fixed % guess when measurable).
  */
 // How much of the map's foot a panel covers, in px: `footPx` when the caller knows it, else measured from the lowered
-// carousel or the Explore panel (a panel that is off screen covers nothing).
-// Founder, 2026-12-23: an event chosen from the raised panel's Events filter landed at the top edge of the screen. The
-// panel was still sliding down from its raised height when the map measured it, so the pin was placed above a panel
-// that was already leaving. The Explore panel slides by transform only (translateY(100% - --xp-vis)), and --xp-vis
-// changes with its mode at once, so its RESTING top is its untransformed box less --xp-vis. Every focus measures where
-// the panel is going, never where it is on the way. The lowered pin carousel is measured as before (its callers pass
-// its resting cover, --pp-peek, as footPx).
-function exploreRestingTop(xp) {
-  if (!xp || typeof window === 'undefined' || !window.getComputedStyle) return null;
-  const probe = document.createElement('span');
-  probe.style.cssText = 'position:absolute;visibility:hidden;width:0;top:0;height:var(--xp-vis, 0px)';
-  xp.appendChild(probe);
-  const vis = probe.offsetHeight || 0;
-  xp.removeChild(probe);
-  const t = window.getComputedStyle(xp).transform;
-  let ty = 0;
-  if (t && t !== 'none' && typeof DOMMatrixReadOnly === 'function') {
-    try { ty = new DOMMatrixReadOnly(t).m42; } catch (e) { ty = 0; }
-  }
-  const box = xp.getBoundingClientRect();
-  return (box.bottom - ty) - vis;
+// carousel or the Explore pull-up (at rest it covers nothing).
+// The pull-up is measured where it is going, never where it is on the way (founder, 2026-12-23: a pin was placed above a panel that was
+// already leaving): --near-top is where its height begins, as a share of the screen, and it changes at once. On a wide screen the
+// pull-up stands beside the map's middle instead, so it covers a side (`sideCover`) and no foot. The lowered pin carousel is measured
+// as before (its callers pass its resting cover, --pp-peek, as footPx).
+function nearPanel(el) {
+  const home = (el.closest && el.closest("[data-mv2='home']")) || el;
+  const xp = home.querySelector && home.querySelector("[data-mv2='explore']");
+  const host = xp && xp.parentElement;
+  if (!host || host.hidden || typeof window === 'undefined' || !window.getComputedStyle) return null;
+  const share = parseFloat(window.getComputedStyle(xp).getPropertyValue('--near-top')) / 100;
+  if (!Number.isFinite(share) || share >= 1) return null;
+  const box = host.getBoundingClientRect();
+  return { top: box.top + box.height * share, right: xp.getBoundingClientRect().right, beside: xp.offsetWidth < host.clientWidth * 0.9 };
+}
+function sideCover(el) {
+  const near = nearPanel(el);
+  return near && near.beside ? Math.max(0, near.right - el.getBoundingClientRect().left) : 0;
 }
 function footCover(el, footPx) {
   const box = el.getBoundingClientRect();
@@ -292,12 +291,9 @@ function footCover(el, footPx) {
   let bottom = Math.max(0, Number(footPx) || 0);
   if (!(bottom > 0)) {
     const peek = home.querySelector && home.querySelector("[data-mv2='pinpeek']:not([hidden])");
-    const xp = home.querySelector && home.querySelector("[data-mv2='explore']:not([hidden])");
+    const near = nearPanel(el);
     if (peek) bottom = Math.max(0, box.bottom - peek.getBoundingClientRect().top);
-    else if (xp) {
-      const top = exploreRestingTop(xp);
-      bottom = Math.max(0, box.bottom - (top == null ? xp.getBoundingClientRect().top : top));
-    }
+    else if (near && !near.beside) bottom = Math.max(0, box.bottom - near.top);
   }
   return bottom;
 }
@@ -313,7 +309,7 @@ function bandOffset(el, footPx) {
   if (topEl) top = Math.max(0, topEl.getBoundingClientRect().bottom - box.top);
   const bottom = footCover(el, footPx);
   const mid = (top + (h - bottom)) / 2;
-  return [0, Math.round(mid - h / 2)];
+  return [Math.round(sideCover(el) / 2), Math.round(mid - h / 2)];
 }
 
 // A chosen icon sits in the MIDDLE of the screen (founder, 2026-12-16). The only exception: a foot panel tall enough to
@@ -324,7 +320,7 @@ function centreOffset(el, footPx?: number) {
   if (!el) return [0, 0];
   const h = el.clientHeight || 0;
   if (!(h > 0)) return [0, 0];
-  if (h / 2 + CENTRE_CLEAR <= h - footCover(el, footPx)) return [0, 0];
+  if (h / 2 + CENTRE_CLEAR <= h - footCover(el, footPx)) return [Math.round(sideCover(el) / 2), 0];
   return bandOffset(el, footPx);
 }
 
@@ -337,7 +333,7 @@ function frameCountry(mp, el) {
   if (dy) mp.easeTo({ center: SOUTH_AFRICA, zoom: COUNTRY_ZOOM, offset: [0, dy], duration: 0 }, { originalEvent: {} });
 }
 
-function StylizedMap({ markers, filterCategory, selectedId, litId, apiRef, onSelect, onDismissBubble, onZoomBandChange }: { markers: any; filterCategory: Fn; selectedId: any; litId: any; apiRef: any; onSelect: Fn; onDismissBubble: any; onZoomBandChange: Fn }) {
+function StylizedMap({ markers, filterCategory, selectedId, litId, apiRef, few, onSelect, onDismissBubble, onZoomBandChange }: { markers: any; few?: boolean; filterCategory: Fn; selectedId: any; litId: any; apiRef: any; onSelect: Fn; onDismissBubble: any; onZoomBandChange: Fn }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   // mapRef is a ref, so setting it alone doesn't re-run the pin-rendering
@@ -379,7 +375,7 @@ function StylizedMap({ markers, filterCategory, selectedId, litId, apiRef, onSel
     markerObjs.current.forEach((mk) => {
       const w = mk.getElement();
       if (!w) return;
-      const hidden = !mk._ccKeep && markerHidden(mk._ccType, z, selectedRef.current === mk._ccId);
+      const hidden = !mk._ccKeep && !fewRef.current && markerHidden(mk._ccType, z, selectedRef.current === mk._ccId);
       w.style.display = hidden ? 'none' : '';
     });
     const band = zoomBandFor(z);
@@ -411,6 +407,8 @@ function StylizedMap({ markers, filterCategory, selectedId, litId, apiRef, onSel
   // colour; inside it keeps its full icon (the chosen and the lit pin always do). Worked out from the map's own
   // `move` events, one pass per animation frame, with plain projection maths: no layout is read per frame (the map's
   // size is measured when it changes) and a pin's attribute is written only when it crosses the circle.
+  const fewRef = useRef(few);               // Explore's pull-up shows only its own cards' pins: each stays whole, at any zoom, wherever it stands
+  fewRef.current = few;
   const litRef = useRef(litId);
   litRef.current = litId;
   const dotBox = useRef({ cx: 0, cy: 0, r: 0 });
@@ -425,7 +423,7 @@ function StylizedMap({ markers, filterCategory, selectedId, litId, apiRef, onSel
       const w = mk.getElement();
       if (!w || w.style.display === 'none') return;
       const p = mp.project(mk.getLngLat());
-      const keep = mk._ccPopUp || mk._ccId === selectedRef.current || mk._ccId === litRef.current;   // somebody who is out right now is never a dot
+      const keep = fewRef.current || mk._ccPopUp || mk._ccId === selectedRef.current || mk._ccId === litRef.current;   // somebody who is out right now is never a dot
       P.applyDot(mk, P.isDot(p.x, p.y, box.cx, box.cy, box.r, keep));
     });
   }, []);
@@ -742,7 +740,7 @@ function StylizedMap({ markers, filterCategory, selectedId, litId, apiRef, onSel
     applyZoomGates();
     layoutV2();
     scheduleDots();
-  }, [markers, filterCategory, selectedId, litId, applyZoomGates, layoutV2, scheduleDots, mapReady]);
+  }, [markers, filterCategory, selectedId, litId, few, applyZoomGates, layoutV2, scheduleDots, mapReady]);
 
   // Keep the Tab stops and the spoken count in step with what is on the screen (see syncTabStops above).
   useEffect(() => {
@@ -842,6 +840,26 @@ function StylizedMap({ markers, filterCategory, selectedId, litId, apiRef, onSel
         else if (!(opts && opts.lift === false)) offset = liftOffset(containerRef.current);
         mp.easeTo({
           center: [lng, lat], zoom: zoom, offset,
+          duration: window.MapV2.dur('slow'), essential: true,
+        }, { originalEvent: {} });
+      },
+      // Explore's pull-up (explore-near.tsx): every listing on its cards in view, in the part of the map that `foot` px of panel leaves
+      // open. Never so close that one pin is a street, never so far that the pins are hidden (ZOOM_GATES).
+      frame(points: { lat: number; lng: number }[], foot: number) {
+        const mp = mapRef.current;
+        const el = containerRef.current;
+        const at = points.filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng));
+        if (!mp || !el || !at.length) return;
+        userMovedRef.current = true;
+        const lats = at.map((p) => p.lat);
+        const lngs = at.map((p) => p.lng);
+        const top = el.clientHeight * 0.14;
+        const side = sideCover(el);
+        const room = Math.max(0, Math.min(side ? 0 : foot, el.clientHeight - top - 120)) + 32;
+        const cam = mp.cameraForBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], { padding: { top, bottom: room, left: 48 + Math.min(side, Math.max(0, el.clientWidth - 216)), right: 48 }, maxZoom: FRAME_ZOOM });
+        const zoom = Math.max(ZOOM_GATES.place + 0.5, cam && Number.isFinite(cam.zoom) ? cam.zoom : FRAME_ZOOM);
+        mp.easeTo({
+          center: [(Math.min(...lngs) + Math.max(...lngs)) / 2, (Math.min(...lats) + Math.max(...lats)) / 2], zoom, offset: [side / 2, (top - room) / 2],
           duration: window.MapV2.dur('slow'), essential: true,
         }, { originalEvent: {} });
       },

@@ -25,40 +25,41 @@ async function openExplore(page: Page) {
   await page.evaluate(() => (window as unknown as { __cc: { go: (p: string) => void } }).__cc.go("explore"));
   await expect(page.locator("[data-screen='explore']")).toBeVisible();
 }
-const search = (page: Page) => page.getByLabel("Search Explore");
-const resultTitles = (page: Page) => page.locator("[data-screen='explore'] [data-mv2='xs-results'] [data-mv2='xs-title']");
+const search = (page: Page) => page.getByRole("searchbox", { name: "Search everything in Connect" });
+const found = (page: Page, name: string) => page.locator("[data-screen='explore']").getByRole("button", { name: new RegExp(name) });
 
-test("Explore keeps to the city within 35 km, says so, and can widen to all of South Africa", async ({ page }) => {
+test("Explore keeps to the city within 35 km, and can widen to all of South Africa", async ({ page }) => {
   await openExplore(page);
-  const scope = page.locator("[data-cc='explore-scope']");
-  await expect(scope).toContainText(/Showing Pretoria: \d+ listings? within 35 km\./);
+  const city = page.locator("[data-screen='explore'] [data-city]");
+  await expect(city).toHaveText("Pretoria");
   await search(page).fill("Far Place");
-  await expect(resultTitles(page).filter({ hasText: JOBURG_PLACE })).toHaveCount(0);
+  await expect(found(page, JOBURG_PLACE)).toHaveCount(0);
 
-  await scope.getByRole("button", { name: "Widen to all South Africa" }).click();
-  await expect(scope).toContainText("Showing all of South Africa.");
-  await expect(resultTitles(page).filter({ hasText: JOBURG_PLACE })).toHaveCount(1);
-
-  await scope.getByRole("button", { name: "Back to Pretoria" }).click();
-  await expect(resultTitles(page).filter({ hasText: JOBURG_PLACE })).toHaveCount(0);
+  await city.click();
+  const sheet = page.locator("[data-sheet='city']");
+  // only the places there is something near, and the one that is on says so
+  await expect(sheet.getByRole("button", { name: /Pretoria/ })).toContainText("Now");
+  await expect(sheet.getByRole("button", { name: /Johannesburg/ })).toBeVisible();
+  await expect(sheet.getByRole("button", { name: /Cape Town/ })).toHaveCount(0);
+  await sheet.getByRole("button", { name: /All of South Africa/ }).click();
+  await expect(city).toHaveText("All of South Africa");
+  await expect(found(page, JOBURG_PLACE)).toHaveCount(1);
 });
 
-test("a listing with no pin is never hidden by the city: it has its own group", async ({ page }) => {
+test("a listing with no pin is never hidden by the city", async ({ page }) => {
   await openExplore(page);
-  const online = page.locator("[data-cc='explore-online']");
-  await expect(online).toContainText("Online and serving across South Africa");
-  await expect(online.locator("[data-mv2='xs-title']").filter({ hasText: ONLINE_ONE })).toHaveCount(1);
+  await search(page).fill("Online Fellowship");
+  await expect(found(page, ONLINE_ONE)).toHaveCount(1);
 });
 
-test("a search that finds nothing says so and offers a way out", async ({ page }) => {
+test("a search that finds nothing says so and offers to keep looking", async ({ page }) => {
   await openExplore(page);
   await search(page).fill("zzqx nothing");
-  const empty = page.locator("[data-cc='explore-empty']");
-  await expect(empty).toHaveAttribute("role", "status");
-  await expect(empty).toContainText("Nothing for “zzqx nothing” in Pretoria yet.");
-  await expect(empty.getByRole("button", { name: "Widen to all South Africa" })).toBeVisible();
-  await expect(empty.getByRole("button", { name: "Add a listing" })).toBeVisible();
-  await empty.getByRole("button", { name: "Clear the search" }).click();
-  await expect(empty).toHaveCount(0);
-  await expect(search(page)).toHaveValue("");
+  await expect(page.getByRole("heading", { name: "Nothing yet" })).toBeVisible();
+  await page.getByRole("button", { name: "Let me know when someone does" }).click();
+  const sheet = page.locator("[data-sheet^='eye']");
+  await sheet.getByRole("button", { name: "zzqx nothing" }).click();
+  await sheet.getByRole("button", { name: "Keep an eye out" }).click();
+  await expect(sheet).toHaveCount(0);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("cc_explore") || "{}").eye.words)).toEqual(["zzqx nothing"]);
 });
