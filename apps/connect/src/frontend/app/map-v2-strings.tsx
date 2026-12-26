@@ -26,6 +26,7 @@ export const MapV2Strings = {
     collapse: 'Show less',
     snapMessage: { peek: 'Showing a summary', half: 'Showing details', full: 'Showing everything' },
     directions: 'Directions',
+    showOnMap: 'Show on map',
     share: 'Share',
     // P2-04: the same Follow the profile page and the card have (a Contributor only; a Place or an Event keeps its card)
     follow: 'Follow',
@@ -609,48 +610,82 @@ export const MapV2Strings = {
       retry: 'Try again',
     },
 
+  // Explore and its pull-up (founder's drawing, approved 2026-12-26): the drawing's own words. Read by explore-lib and what draws from it.
+  ex: {
+    title: 'What are you looking for?',
+    crown: 'Citizens Connect, back to the map',
+    search: 'Search everything in Connect', searchHint: 'A place to be quiet',
+    allSA: 'All of South Africa', cityTitle: 'Where?', now: 'Now',
+    need: 'What do you need?', openRoom: (t: string, s: string) => 'Open ' + t + ': ' + s,
+    more: 'More that\u2019s new', choose: 'Choose', openTopic: (t: string, n: number) => 'Open ' + t + ', ' + n + ' new', bubble: (t: string) => 'Make ' + t + ' a bubble again',
+    on: 'What\u2019s on', allDates: 'All dates', chooseDay: 'Choose a day',
+    watch: 'Watch and listen', watchWhy: 'From channels on Connect',
+    join: 'Join in', joinWhy: 'Groups that keep meeting', learn: 'Learn something', visit: 'Worth a visit', visitWhy: 'Websites of people on Connect',
+    citizens: 'More from Citizens', wear: 'Wear', wearWhy: 'Faith-rooted clothing',
+    empty: (city: string) => 'Nothing is listed near ' + city + ' yet', emptyAll: 'Nothing is listed yet', emptyWhy: 'Look wider, or be the first', emptyGo: 'List something',
+    tell: 'Looking for something?', tellWhy: 'It pops up here when it\u2019s listed', tellGo: 'Tell Explore', tellCard: 'Tell Explore what to look out for',
+    asked: 'You asked for this', newWeek: 'New this week',
+    start: 'Start here', startRooms: 'Rooms', found: 'Events, places and people', updates: 'News and updates', services: 'Services', servicesWhy: 'People near you who offer this',
+    none: 'Nothing yet', noneWhy: 'Not listed yet, but we can keep looking', noneGo: 'Let me know when someone does',
+    goTo: 'Go to', meet: 'Meet', sit: 'Go and sit', brings: 'What brings you here', people: 'People who can help', seeWho: 'See who offers it near you',
+    missing: 'Don\u2019t see what you\u2019re looking for?', missingWhy: 'We can look out for it, or start it yourself', lookFor: 'Look out for this', lookingFor: 'We\u2019re looking out for you',
+    added: 'Added to what you\u2019re looking for', dropped: 'Taken off your list',
+    topics: { artists: 'Artists', biz: 'Business', fresh: 'New here' },
+    artistsWhy: 'From artists on Connect', postBy: (n: string, when: string) => n + (when ? '. ' + when : ''), freshWhy: (city: string) => 'Joined this week, near ' + city, freshWide: 'Joined this week',
+    biz: { kinds: 'What kind', all: 'Businesses', find: 'Find a business', none: 'No business here fits that yet.', see: (n: number) => (n === 1 ? 'See the business' : 'See all ' + n + ' businesses'), seeWhere: (t: string, n: number) => 'See ' + (n === 1 ? '' : 'all ' + n + ' in ') + t, findWhere: (t: string) => 'Find in ' + t, noneWhere: 'Nothing here fits that yet.', title: 'Businesses', why: 'Nearest first', whyAZ: 'From A to Z', hint: 'Plumber, books, Hatfield', kind: 'Kind' },
+    savedNone: 'Nothing saved yet',
+    act: { connect: 'Connect', connected: 'Connected', follow: 'Follow', following: 'Following', save: 'Save', saved: 'Saved', consider: 'Consider', considering: 'Considering', map: 'Show on map', directions: 'Directions', share: 'Share' },
+    message: 'Message', full: 'Full page', runs: 'Runs this', own: 'From their own page', here: 'Coming up here', helpers: 'Helpers welcome',
+    msg: { to: (n: string) => 'Message ' + n, about: (t: string) => 'About ' + t, why: 'They answer in your messages', label: 'Your message', hint: 'Hello! I wanted to ask\u2026', send: (n: string) => 'Send as ' + n, as: 'Send as', other: 'Send as someone else', you: 'Just you', run: 'You run it', sent: 'Sent', signIn: 'Sign in to send a message.', signInGo: 'Sign in', empty: 'Write a few words first.', failed: 'Not sent. Try again.' },
+    mine: { title: 'What belongs on your Explore?', why: 'Switch off what you don\u2019t need', need: 'What you need', first: 'Your picks come first', pick: 'Choose yours' },
+    look: { title: 'What are you looking for?', why: ['Pick as many as you like.', 'Only you see this.'], done: 'Done' },
+    eye: { title: 'Look out for', why: 'It pops up at the top of Explore', what: 'What', when: 'When', far: 'How far', keep: 'Keep an eye out', kept: 'We\u2019re looking out for it' },
+    when: { any: 'Any day', weekend: 'Weekends', evening: 'Evenings', month: 'This month' },
+    far: { '5': '5 km', '10': '10 km', '50': '50 km', online: 'Online too' },
+    plans: (n: number) => (n === 1 ? '1 plan left this month' : n + ' plans left this month'), planned: (d: string) => d + ', you have a plan',
+    svcWhy: 'Nearest first, just message them', weekdays: ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'],
+    close: 'Close', back: 'Back', backTo: 'Back to Explore',
+    near: { title: 'Near you', all: 'All of Explore', open: 'Open the whole Explore page', show: 'Show what is near', lower: 'Lower this and see the map', kinds: 'What kind', nothing: 'Nothing is listed near here yet', now: (n: number) => n + ' open or on today', within: (n: number, km: number) => n + ' within ' + km + ' km', here: (n: number) => n + ' around here', again: ', press again to open', later: 'Later this week' },
+    kinds: { now: 'Now', eat: 'Eat and coffee', worship: 'Worship', serve: 'Serve', learn: 'Learn', meet: 'Meet', biz: 'Business' },
+    word: { event: 'Event', place: 'Place', ministry: 'Ministry', organization: 'Organisation', business: 'Business', individual: 'Artist or individual' },
+    km: (n: string) => n + ' km', away: (n: string) => n + ' km away', centre: (n: string, city: string) => n + ' km from the middle of ' + (city || 'the map'),
+    inPlace: (what: string, where: string) => what + ' in ' + where,
+    time: {
+      open24: 'Open all day', closesAt: (t: string) => 'Open until ' + t, opensAt: (t: string) => 'Opens at ' + t, opensTomorrow: (t: string) => 'Opens tomorrow, ' + t,
+      opensDay: (d: string, t: string) => 'Opens ' + d + ', ' + t, closedToday: 'Closed today', closed: 'Closed', out: (t: string) => 'Out until ' + t,
+      today: (t: string) => 'Today, ' + t, tomorrow: (t: string) => 'Tomorrow, ' + t, onNow: (t: string) => 'On now, until ' + t, until: (t: string) => 'Until ' + t,
+      dayShort: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+    },
+    room: {
+      belong: { title: 'Belong', sub: 'Find your people' },
+      grow: { title: 'Grow', sub: 'Learn, ask, go deeper' },
+      express: { title: 'Express', sub: 'Sing, serve, speak up' },
+      rest: { title: 'Rest', sub: 'Be quiet for a while' },
+      build: { title: 'Build', sub: 'Work, services, teams' },
+      wander: { title: 'Wander', sub: 'The wider church' },
+    },
+    reason: {
+      friends: { title: 'Build friendships', note: 'Small things, close by' },
+      community: { title: 'Find community', note: 'Groups and churches' },
+      learn: { title: 'Gain knowledge', note: 'Skills and courses' },
+      faith: { title: 'Expand your faith', note: 'Teaching and prayer' },
+      express: { title: 'Express your faith', note: 'Worship, art and outreach' },
+      serve: { title: 'Serve someone', note: 'Places asking for helpers' },
+      quiet: { title: 'Find quiet', note: 'Gardens, chapels and quiet corners' },
+      unwind: { title: 'Wind down', note: 'Something easy after a long week' },
+      service: { title: 'Find a service', note: 'Sound, food, transport and more' },
+      network: { title: 'Network on purpose', note: 'People open to working together' },
+      team: { title: 'Build a team', note: 'People who can help' },
+      wider: { title: 'See more of it', note: 'Somewhere new each week' },
+      online: { title: 'Visit online', note: 'Join from home' },
+    },
+  },
   // Issue #210: the map home's category pills and the Explore row (app/map-v2-explore.tsx).
   // One muted colour per group (founder, 2026-10-26); the group names are the pills.
   explore: {
     title: 'Explore',
-    // The kind switch inside the pulled-up panel (All, Events, Places, Contributors) and its lists.
-    sw: {
-      label: 'What to list',
-      all: 'All',
-      events: 'Events',
-      places: 'Places',
-      contributors: 'Contributors',
-      nearest: 'Nearest first',
-      alphabetical: 'A to Z until we know where you are',
-      none: { events: 'No events to show.', places: 'No places to show.', contributors: 'No contributors to show.' },
-      placesN: (n) => (n === 1 ? '1 place' : n + ' places'),
-      upcomingN: (n) => (n === 1 ? '1 upcoming event' : n + ' upcoming events'),
-      pastN: (n) => (n === 1 ? '1 past event' : n + ' past events'),
-      nothingYet: 'No places or events yet',
-      lit: 'Their places and events are lit on the map.',
-      notOnMap: 'Nothing of theirs is on the map right now.',
-      tapAgain: 'Tap again to open the profile',
-      openProfile: (name) => 'Open the profile of ' + name,
-      chosen: (name) => name + ' chosen. Tap again to open the profile.',
-      online: 'Online, no fixed place',
-    },
-    // The quiet round button that opens the category choice (right of the bar under Where to…). The choices are the category groups
-    // (explore.groups), the same list the map's search bar shows.
-    filter: {
-      open: 'Choose a category',
-      close: 'Close the category choice',
-      title: 'Categories',
-      all: 'All categories',
-      pick: (name) => 'Show ' + name,
-      note: (name) => 'Showing ' + name + ' in this list',
-      clear: 'Show all categories',
-      none: (name) => 'Nothing in ' + name + ' here yet.',
-    },
     seeAll: 'See all',
-    seeAllLabel: 'See all listings',
     label: 'Nearest listings',
-    labelCentre: 'Nearest from the map centre',
-    pillsLabel: 'Show on the map',
     search: 'Search events, places, people…',
     clearSearch: 'Clear search',
     // search that finds nothing says so (QA review, 2026-12-22), and points to listing what was looked for
@@ -677,9 +712,6 @@ export const MapV2Strings = {
       audiences: 'Audiences',
       ideas: 'Ideas',
     },
-    // a card (or a pin) chosen: the card says what the next tap does, in words laid over its picture
-    selectedBadge: 'Tap again',
-    selectedAnnounce: (name) => name + ' chosen. Tap again to open.',
     // the search bar's category chips (founder, 2026-11-18: one small row that swipes sideways)
     chipsLabel: 'Filter the map by category',
     // the pin carousel (founder, 2026-11-18): a pin's card and its neighbours at the foot of the map
@@ -702,53 +734,11 @@ export const MapV2Strings = {
       lower: 'Back to cards',
       details: (name) => 'Details · ' + name,
     },
-    // the panel's own controls (founder, 2026-10-30): the title switches to the category list, the handle lowers the panel
-    chooseCategory: 'Categories',
-    backToListings: 'Back',
-    categoriesLabel: 'Categories',
     // Where to…: an activity language (Stephen, 2026-12-17). One verb per tile, read as "Where to coffee", "Where to heal".
     // One short word each: something a person does or goes to; never who a listing is for (kids, men, members...).
     tiles: {
       coffee: 'Coffee', church: 'Church', worship: 'Worship', pray: 'Pray', gather: 'Gather', market: 'Market', social: 'Social',
       bond: 'Bond', run: 'Run', learn: 'Learn', serve: 'Serve', heal: 'Heal', create: 'Create', shop: 'Shop', ideas: 'Projects',
-    },
-    // The app hero (founder, 2026-12-21): one tab per app of the Citizens Economy. Connect is the map itself.
-    apps: {
-      label: 'Citizens apps',
-      // a tab whose app is not built yet, and that app's last card (stage 3: the answer is counted)
-      coming: 'Coming',
-      want: 'I would use this',
-      wanted: 'Thanks, you are counted',
-      // on a Wear tile made by one of Wear's sample accounts, like Connect's demo listings
-      demo: 'Demo',
-      connect: { name: 'Connect' },
-      wear: {
-        name: 'Wear',
-        empty: 'Nothing nearby for Wear yet.',
-        endTitle: 'Citizens Wear',
-        endLine: 'Shop, save and follow faith-rooted brands.',
-        endButton: 'Open Wear',
-        // under a community concept's tile: who proposed it
-        by: (name) => 'by ' + name,
-      },
-      learn: {
-        name: 'Learn',
-        empty: 'Nothing nearby for Learn yet.',
-        endTitle: 'Citizens Learn',
-        endLine: 'Courses, classes and training near you are coming.',
-      },
-      impact: {
-        name: 'Impact',
-        empty: 'Nothing nearby for Impact yet.',
-        endTitle: 'Citizens Impact',
-        endLine: 'Ways to serve and back local ideas are coming.',
-      },
-      move: {
-        name: 'Move',
-        empty: 'Nothing nearby for Move yet.',
-        endTitle: 'Citizens Move',
-        endLine: 'Sport, walks and active groups are coming.',
-      },
     },
     lower: 'Show more map',
     raise: 'Raise panel',
@@ -763,8 +753,6 @@ export const MapV2Strings = {
     empty: 'Nothing here. Move the map or change the filter.',
     // Pack 08: the home sheet. Tiles and tabs stay frosted grey; gold is only the crown's ring.
     panel: {
-      // Where to…: the chosen card's quick details under the row (founder, 2026-11-25); its button opens the full drawer
-      details: { label: (name) => name + ', quick details', full: 'View full details' },
       where: 'Where to…',
       whereLead: 'Where Christians…',
       brandMark: 'Citizens Connect',
@@ -780,32 +768,19 @@ export const MapV2Strings = {
       more: 'More nearby',
       moreHint: 'Closest of every kind',
       seeAll: 'Explore more',
-      seeAllHint: 'Every type and area',
       allTypes: 'All types',
       closeRow: 'Close',
       rows: 'Rows',
       scrollLeft: 'Scroll left',
       scrollRight: 'Scroll right',
-      hideNav: 'Hide nav',
-      showNav: 'Show nav',
-      // the crown (founder, 2026-11-17): it shows and hides Where to…, and with a filter on it clears everything
-      open: 'Where to…',
-      close: 'Hide',
-      reset: 'Clear filters',
-      home: 'Back to map',
       // the handle
-      raise: 'Show all rows',
       lower: 'Lower panel',
       emptyTile: (word) => 'Nothing for ' + word + ' nearby.',
       emptyRow: 'Nothing in this row yet.',
-      // while words are typed in the search, the panel shows one list of what matches, each listing once
-      results: (q) => 'Results for \u201c' + q + '\u201d',
       matches: (n, kind) => n + ' ' + kind,
       kind: { event: 'events', place: 'places', contributor: 'contributors', idea: 'ideas' },
       dock: 'Connect',
       nav: { me: 'Me', map: 'Map', central: 'Central', do: 'Do', explore: 'Explore' },
-      // the phone's arrow under the nav (founder, 2026-11-25)
-      nudge: 'More to explore: Where to…',
     },
   },
 

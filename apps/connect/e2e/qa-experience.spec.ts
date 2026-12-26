@@ -62,20 +62,20 @@ for (const { id, width, height, touch } of profiles) {
       if (touch) await edge.tap();
       else await edge.click();
       const explore = page.locator("[data-screen='explore']");
-      await expect(explore.getByRole("heading", { level: 1 })).toHaveText("Explore.");
+      await expect(explore.getByRole("heading", { level: 1 })).toHaveText("What are you looking for?");
       const exploreVisibleMs = Math.round(performance.now() - started);
       const exploreSnapshot = await timed(() => expectSnapshotDetail(page));
       await screenshot("02-explore");
       await scan("explore");
 
-      const card = explore.locator("[data-mv2='xs-card']").first();
+      const card = explore.locator("[data-card='days'] .ex-ln").first();
       const previewStarted = performance.now();
       if (touch) await card.tap();
       else await card.click();
-      const preview = page.locator("[data-mv2='xs-preview']");
+      const preview = page.locator("[data-sheet][role='dialog']");
       await expect(preview).toBeVisible();
       const previewVisibleMs = Math.round(performance.now() - previewStarted);
-      const close = preview.getByRole("button", { name: "Close" });
+      const close = preview.getByRole("button", { name: "Close", exact: true });
       await expect(close).toBeFocused();
       await screenshot("03-preview");
       await scan("preview");
@@ -87,16 +87,16 @@ for (const { id, width, height, touch } of profiles) {
       await expect(card).toBeFocused();
       await screenshot("04-focus-return");
 
-      await explore.getByRole("button", { name: "Events", exact: true }).click();
-      const results = explore.locator("[data-mv2='xs-results']");
-      await expect(results.getByText("Fixture Gathering 1", { exact: true })).toBeVisible();
-      await screenshot("05-event-filter");
+      const search = explore.getByRole("searchbox", { name: "Search everything in Connect" });
+      await search.fill("Fixture Gathering");
+      await expect(explore.getByRole("button", { name: /Fixture Gathering 1/ })).toBeVisible();
+      await screenshot("05-search");
 
-      await explore.getByRole("searchbox", { name: "Search Explore" }).fill("no-synthetic-match");
-      await expect(results.getByRole("heading", { name: "No matches here" })).toBeVisible();
+      await search.fill("no-synthetic-match");
+      await expect(explore.getByRole("heading", { name: "Nothing yet" })).toBeVisible();
       await screenshot("06-empty-search");
-      await results.getByRole("button", { name: "Clear the search", exact: true }).click();
-      await expect(results).toHaveCount(0);
+      await search.fill("");
+      await expect(explore.getByRole("heading", { name: "Nothing yet" })).toHaveCount(0);
       await screenshot("07-search-recovery");
 
       const nav = page.getByRole("navigation", { name: "Connect", exact: true });

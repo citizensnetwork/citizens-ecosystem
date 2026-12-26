@@ -233,10 +233,9 @@ test.describe("Dashboard keeps every status; the map shows published only", () =
     await page.evaluate(() => window.__cc.go("explore"));
     const list = page.locator('[data-screen="explore"]');
     await expect(list).toBeVisible();
-    await list.locator("[data-mv2='xs-search'] input").fill("test event");
-    await expect(list.locator("[data-mv2='xs-results']")).toBeVisible();
-    await expect(list.locator("[data-mv2='xs-card']").filter({ hasText: "Cancelled test event" })).toHaveCount(0);
-    await list.locator("[data-mv2='xs-search'] input").fill("Kayaking");
+    await list.getByRole("searchbox", { name: "Search everything in Connect" }).fill("test event");
+    await expect(list.getByRole("button", { name: "Cancelled test event" })).toHaveCount(0);
+    await list.getByRole("searchbox", { name: "Search everything in Connect" }).fill("Kayaking");
     await expect(list.getByText("Kayaking!").first()).toBeVisible();
 
     // Its own page opens from the Dashboard's View, and says it is cancelled.
@@ -268,8 +267,7 @@ test.describe("Dashboard keeps every status; the map shows published only", () =
     await expect(pins(page, "event")).toHaveCount(2, { timeout: 15_000 });
     await page.evaluate(() => window.__cc.go("explore"));
     const list = page.locator('[data-screen="explore"]');
-    await list.locator("[data-mv2='xs-search'] input").fill("Leaders");
-    await expect(list.locator("[data-mv2='xs-results']")).toBeVisible();
-    await expect(list.locator("[data-mv2='xs-card']").filter({ hasText: "Leaders only" })).toHaveCount(0);
+    await list.getByRole("searchbox", { name: "Search everything in Connect" }).fill("Leaders");
+    await expect(list.getByRole("button", { name: "Leaders only" })).toHaveCount(0);
   });
 });

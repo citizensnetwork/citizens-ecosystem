@@ -112,10 +112,12 @@ function HomePage({ under }: { under?: boolean } = {}) {
   const [focus, setFocus] = useState(null);
   const [secIds, setSecIds] = useState([]);
   const [sheet, setSheet] = useState(null);
-  const [panelOpen, setPanelOpen] = useState(false);
-  const [reveal, setReveal] = useState(null);   // { id, focus, n }: n counts pin taps, so a keyboard pin brings its card into the sheet
+  // Explore's pull-up (explore-near.tsx): 'rest', 'low', 'up', or 'sheet' while it shows a listing over the map; the listings its cards
+  // hold (the map then shows those pins only); and the pin pressed while it is up, which it opens.
+  const [exploreMode, setExploreMode] = useState('rest');
+  const [shown, setShown] = useState<string[] | null>(null);
+  const [nearPin, setNearPin] = useState<{ id: string; type: string; n: number } | null>(null);
   const rootRef = useRef(null);
-  const skipFrame = useRef(false);
   // The map home's levels (founder, 2026-11-18). 0: the crown alone. 1: the search bar open, with its row of category
   // chips (searchOpen). 2: a pin tapped, its card and its neighbours in the pin carousel at the foot (peek). 3: the chosen
   // card tapped again, the carousel raised with that card's details below it (peek.raised). Each level is ONE history
@@ -128,11 +130,10 @@ function HomePage({ under }: { under?: boolean } = {}) {
   const [peek, setPeek] = useState(null);
   const peekRef = useRef(null);
   peekRef.current = peek;
-  const [exploreMode, setExploreMode] = useState('rest');
   const press = useRef(null);       // where a press on the map began: a pan is not a tap on empty map
-  const [restSignal, setRestSignal] = useState(0);   // a tap on empty map: the Explore panel goes back to its rest too
-  const [stripSignal, setStripSignal] = useState(0); // close-search: reopen Where-to strip under the crown
-  const bareOpen = useRef(null);    // a tap on empty map with nothing open: the strip opens once a double tap is ruled out
+  const [restSignal, setRestSignal] = useState(0);   // a tap on empty map: Explore's pull-up goes back to its rest too
+  const [stripSignal, setStripSignal] = useState(0); // close-search: the pull-up comes back, low
+  const bareOpen = useRef(null);    // a tap on empty map with nothing open: the pull-up opens low once a double tap is ruled out
   useEffect(() => () => clearTimeout(bareOpen.current), []);
   const chosen = useRef({ id: null, type: null });
   const narrow = X.useNarrow();
@@ -140,7 +141,7 @@ function HomePage({ under }: { under?: boolean } = {}) {
   // One-hand mode (INNOV-02, Settings): its pad shows wherever the map's own zoom and locate buttons would (a lowered
   // panel or the clean map on a phone), never under a sheet, the pin carousel, Explore or Me.
   const oneHand = useOneHand();
-  const padUp = oneHand.on && !under && !sheet && !peek && (clean || !narrow || !panelOpen);
+  const padUp = oneHand.on && !under && !sheet && !peek && (clean || !narrow || exploreMode !== 'up');
   // the listings the quiet card reads (the same rows Explore builds), rebuilt only when the data changes
   const quietItems = useMemo(() => (window.ConnectPreviews ? window.ConnectPreviews.listingsFrom(app, 'all', '') : []),
     [app.events, app.places, app.contributors]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -149,11 +150,8 @@ function HomePage({ under }: { under?: boolean } = {}) {
   const tileRec = tile && X.tileOf ? X.tileOf(tile) : null;
   const secKey = focus && focus.kind === 'sec' ? secIds.join('|') : '';
   const focusKey = focus ? focus.kind + ':' + focus.id : '';
-  // A Where to… tile, an Explore row or an app hero tab (founder, 2026-12-21): each shows its town and keeps its own pins.
-  const townKind = !!(focus && (focus.kind === 'tile' || focus.kind === 'sec' || focus.kind === 'app'));
-  const appFocus = focus && focus.kind === 'app' ? focus.id : '';
-  const focusRef = useRef(focus);
-  focusRef.current = focus;
+  // A Where to… tile or a row chosen in a raised listing's details: each shows its town and keeps its own pins.
+  const townKind = !!(focus && (focus.kind === 'tile' || focus.kind === 'sec'));
   // Camera town for the active Where-to / section focus. Captured synchronously on focusKey change
   // so the pin filter and the survey share the same town on the first paint (founder, 2026-11-23).
   const townHold = useRef({ key: '', town: null });
@@ -173,16 +171,11 @@ function HomePage({ under }: { under?: boolean } = {}) {
     }
   }
   const town = townHold.current.town;
-  // A Contributor chosen in the Explore list (first tap): only their own places and events stay lit, and their own pin while they
-  // are out (Catch us here); at any other time a Contributor is not a pin.
-  const contribFocus = focus && focus.kind === 'contrib' ? focus.id : '';
   const focusTest = useMemo(() => {
-    if (contribFocus) return (m) => m.ownerId === contribFocus;   // a pop-up's marker carries its Contributor as owner
-    if (appFocus && X.appMatches) return (m) => X.appMatches(appFocus, m);
     if (tileRec && !tileRec.ideas && X.tileMatches) return (m) => X.tileMatches(tile, m);
     if (secKey) { const set = new Set(secKey.split('|')); return (m) => set.has(m.id); }
     return null;
-  }, [X, tile, tileRec, secKey, contribFocus, appFocus]);
+  }, [X, tile, tileRec, secKey]);
   const pinFilter = useMemo(() => {
     if (!focusTest && !group) return null;
     const near = window.MapV2Nearby;
@@ -214,27 +207,14 @@ function HomePage({ under }: { under?: boolean } = {}) {
     if (!townKind) return;
     const api = mapApi.current;
     if (!api || !api.survey) return;
-    skipFrame.current = true;
     const camNow = api.camera ? api.camera() : null;
     const zNow = camNow && Number.isFinite(camNow.zoom) ? camNow.zoom
       : (Number.isFinite(town.zoom) ? town.zoom : TOWN_ZOOM);
     if (zNow <= TOWN_ZOOM) return;
     api.survey(town.lat, town.lng, TOWN_ZOOM, { lift: false });
   }, [focusKey, town]);
-  // How much room the panel takes is the stylesheet's job (--explore-h follows the panel's look, map-v2.css Pack 08), so it is
-  // right even when the CSS arrives after the first render. This only frames the data again as the panel takes room, but
-  // never because the person lowered or raised it (the map would jump), and never under an active Where to… focus.
-  const onExploreHeight = useCallback((px) => {
-    if (!rootRef.current || !(px > 0)) return;
-    if (skipFrame.current) { skipFrame.current = false; return; }
-    if (focusRef.current) return;
-    if (mapApi.current && mapApi.current.reframe) mapApi.current.reframe();
-  }, []);
-  // Lower or raise the panel (the handle, or a pin tap that needs its card). Only a real change skips the next framing.
-  const onPanel = useCallback((isOpen) => {
-    setPanelOpen(!!isOpen);
-  }, []);
-
+  /** A listing chosen in Explore's pull-up: its pin is the gold one. null: nothing is. */
+  const chooseNear = useCallback((id: string | null, type?: string) => { setSelected(id); setLitId(id); if (id && type) setSelType(type); }, []);
   const q = query.trim().toLowerCase();
   // A search matches a listing's name, its owner's name, or where it is (a suburb typed finds what is there).
   const matches = (t) => !q || [t.title || t.name, t.organizerName, t.location, t.address]
@@ -244,7 +224,7 @@ function HomePage({ under }: { under?: boolean } = {}) {
     const row = id && contributors.find((c) => c.id === id);
     return (row && row.name) || fallback || '';
   };
-  // the public feeds have answered (or failed): until then the Explore panel draws no Where to… tile or category row
+  // the public feeds have answered (or failed): until then nothing says that nothing was found
   const feedsLoaded = app.feedsSettled ? !!(app.feedsSettled.events && app.feedsSettled.places) : true;
   const now = Date.now();
   const markers = [
@@ -265,13 +245,7 @@ function HomePage({ under }: { under?: boolean } = {}) {
   const searchOffers = searchNone && window.CCServicesLib ? (window.CCServicesLib.matchQuery(q)[0] || '') : '';
   const byId = new Map(rowMarkers.map((m) => [m.id, m]));
   const sources = useMemo(() => ({ events, places, contributors }), [events, places, contributors]);
-  // The chosen Contributor's first pin comes to the middle (the zoom stays); with no pin on the map nothing moves.
-  useEffect(() => {
-    if (!contribFocus) return;
-    const mine = rowMarkers.find((m) => m.ownerId === contribFocus);
-    const api = mapApi.current;
-    if (mine && api && api.focusLifted) api.focusLifted(undefined, mine.id);
-  }, [contribFocus]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const shownKeys = shown ? new Set(shown) : null;
 
   // ── the levels ──
   const camera = () => (mapApi.current && mapApi.current.camera ? mapApi.current.camera() : null);
@@ -459,7 +433,7 @@ function HomePage({ under }: { under?: boolean } = {}) {
     if (searchOpen) { closeSearch(); return; }
     resetLevels();
   };
-  // X / Back from search: close completely and bring back the crown + Where-to strip (founder, 2026-11-22).
+  // X / Back from search: close completely and bring back Explore's pull-up, low (founder, 2026-11-22).
   const closeSearch = () => {
     setSearchOpen(false);
     setQuery('');
@@ -496,7 +470,7 @@ function HomePage({ under }: { under?: boolean } = {}) {
   // Two-tap for every preview (founder, 2026-12-09): 1st centres the map icon; 2nd raises the shared
   // pull-up with details under the card (no separate Where-to duplicate card).
   chosen.current = { id: selected, type: selType };
-  const whereTo = !!(focus && (focus.kind === 'tile' || focus.kind === 'app'));
+  const whereTo = !!(focus && focus.kind === 'tile');
   const tapCard = (id, t) => {
     if (t === 'idea') { setSheet(null); setSelected(id); setSelType(t); return; }
     if (selected === id) {
@@ -510,17 +484,13 @@ function HomePage({ under }: { under?: boolean } = {}) {
     // Where to…: rotating through the cards only pans (the zoom stays where the person left it); elsewhere a card zooms in.
     if (mapApi.current && mapApi.current.focusLifted) mapApi.current.focusLifted(whereTo ? undefined : CARD_ZOOM, id);
   };
-  // A Where to… card picked inside the raised details (tapped, or scrolled to in its row) acts as a first touch
-  // (founder, 2026-12-22): the pull-up lowers to the map's own Where to… carousel on that card, the zoom stays where
-  // it is, and the map centres on the card's pin. The Where to… choice (focus) is the same one, so the carousel is
-  // already there under the details.
+  // A Where to… card picked inside the raised details (tapped, or scrolled to in its row): the pull-up lowers to its cards, on that
+  // one, and the rest of that choice stands beside it (founder, 2026-12-22).
   const whereFromDetails = (id, t) => {
     if (t === 'idea' || !byId.get(id)) { tapCard(id, t); return; }
-    setPeek(null); setSheet(null);
-    chosen.current = { id, type: t };
-    setSelected(id); setSelType(t); setLitId(id);
-    // after the panel has lowered, so the pin is centred in the map the person now sees
-    requestAnimationFrame(() => { if (mapApi.current && mapApi.current.focusLifted) mapApi.current.focusLifted(undefined, id); });
+    peekRef.current = null;
+    setPeek(null);
+    openPeek(id, t, false);
   };
   // The filter chip: what is on, in its colour, and a clear button. A tile takes the colour of its group.
   const chip = (() => {
@@ -535,14 +505,6 @@ function HomePage({ under }: { under?: boolean } = {}) {
         return { label: cat.word, colour: g ? 'var(--grp-' + g + ')' : 'var(--accent)' };
       }
       return { label: (XS.panel && XS.panel[focus.id]) || focus.id, colour: 'var(--accent)' };
-    }
-    if (appFocus) {
-      const words = (XS.apps && XS.apps[appFocus]) || {};
-      return { label: words.name || appFocus, colour: 'var(--grp-business)' };
-    }
-    if (contribFocus) {
-      const who = contributors.find((c) => c.id === contribFocus);
-      return { label: (who && who.name) || '', colour: 'var(--accent)' };
     }
     if (group) return { label: (XS.groups && XS.groups[group]) || group, colour: 'var(--grp-' + group + ')' };
     return null;
@@ -574,7 +536,7 @@ function HomePage({ under }: { under?: boolean } = {}) {
     return () => window.removeEventListener('cc-rail-map', min);
   }, []);
   // Province scale (founder, 2026-11-25): when the person zooms in from the country view to where events are drawn,
-  // the panel lifts one step and shows Where to…. Only the person's own zoom counts (not the app flying somewhere).
+  // Explore's pull-up comes up low. Only the person's own zoom counts (not the app flying somewhere).
   // Zooming further in leaves it up; a tap on empty map folds it as ever.
   const bandRef = useRef(zoomBand);
   const onZoomBand = (band, byPerson) => {
@@ -609,8 +571,7 @@ function HomePage({ under }: { under?: boolean } = {}) {
     setSearchOpen(true);
     requestAnimationFrame(() => { if (searchRef.current) searchRef.current.focus(); });
   };
-  const ideaMarkers = ideas.filter((i) => i.status === 'voting').filter(matches).map((i) => ({ id: i.id, type: 'idea', title: i.title, category: i.category, lat: i.lat, lng: i.lng, mapX: i.mapX, mapY: i.mapY, createdAt: i.createdAt }));
-  return React.createElement('div', { ref: rootRef, className: 'flex-1 relative overflow-hidden', style: { height: '100%' }, 'data-screen': under ? undefined : 'discover', 'data-mv2': 'home', 'data-clean': clean ? '' : undefined, 'data-narrow': narrow ? '' : undefined, 'data-crown': clean ? undefined : '', 'data-explore-min': (!clean && !panelOpen) ? '' : undefined, 'data-one-hand': padUp ? oneHand.hand : undefined },
+  return React.createElement('div', { ref: rootRef, className: 'flex-1 relative overflow-hidden', style: { height: '100%' }, 'data-screen': under ? undefined : 'discover', 'data-mv2': 'home', 'data-clean': clean ? '' : undefined, 'data-narrow': narrow ? '' : undefined, 'data-crown': clean ? undefined : '', 'data-explore-min': (!clean && exploreMode !== 'up') ? '' : undefined, 'data-one-hand': padUp ? oneHand.hand : undefined, 'data-near': exploreMode === 'up' || exploreMode === 'sheet' ? '' : undefined },
     // QA 2026-11-25 (CCQA-0004): the first Tab stop skips the map. It lands on the list in the Explore panel when there is
     // one, else on the nav, else opens Explore, the list of everything; the map is never the only way in.
     React.createElement('a', {
@@ -637,7 +598,7 @@ function HomePage({ under }: { under?: boolean } = {}) {
         if (e.target && (e.target as HTMLElement).closest && (e.target as HTMLElement).closest('.maplibregl-ctrl, .maplibregl-marker')) return;
         // The second click of a double tap is the map's zoom: it neither folds nor opens anything.
         if (e.detail > 1) { clearTimeout(bareOpen.current); return; }
-        // With nothing open (the crown alone), a tap on empty map opens the Explore pull-up at its Where to… strip, at
+        // With nothing open (the crown alone), a tap on empty map opens Explore's pull-up at its low height, at
         // any time after the tap that folded everything (founder, 2026-12-23: "2nd untimed map tap opens the explore
         // pull-up"). It waits a double tap's length, so a double tap zooms and opens nothing.
         if (!clean && !under && !peekRef.current && !searchOpen && !selected && !sheet && exploreMode === 'rest') {
@@ -650,33 +611,23 @@ function HomePage({ under }: { under?: boolean } = {}) {
       },
     },
       React.createElement(window.StylizedMap, {
-        markers, filterCategory: pinFilter, selectedId: selected, litId: litId, apiRef: mapApi,
-        // #210: a pin chooses its card in the Explore panel (the panel scrolls to it); the card's second tap opens the
-        // full listing. The clean map (the nav's Map) has no panel, so there a pin opens the sheet as before. Ideas keep their panel.
+        markers: shownKeys ? markers.filter((m) => shownKeys.has(m.type + ':' + m.id)) : markers, filterCategory: pinFilter, selectedId: selected, litId: litId, apiRef: mapApi, few: !!shownKeys,
+        // A pin opens its cards at the foot (the pin carousel, founder 2026-11-18). While Explore's pull-up is up its pins are its own
+        // cards, so there a pin opens that listing in it. The clean map (the nav's Map) opens the half sheet; ideas keep their panel.
         onSelect: (id, t) => {
           if (t === 'idea') { setSheet(null); setSelected((p) => (p === id ? null : id)); setSelType(t); return; }
           if (clean) { openSheet(id, t); return; }
           const a = document.activeElement;
           const byKey = !!(a && a.closest && a.closest('.maplibregl-marker') && a.matches && (() => { try { return a.matches(':focus-visible'); } catch { return false; } })());
-          // founder, 2026-11-18: a pin opens the pin carousel (level 2), unless the panel already holds a row of cards (a
-          // focus, or every row), where the pin chooses its card in that row as before
-          if (exploreMode !== 'focus' && exploreMode !== 'open') { openPeek(id, t, byKey); return; }
-          // Where to…: the chosen pin's second tap zooms in and opens the minimized pull-up (founder, 2026-12-16).
-          if (whereTo && selected === id) {
-            openPeek(id, t, byKey, { zoom: true });
-            return;
-          }
-          // A pin chooses itself. The keyboard follows into the sheet; a finger tap leaves the sheet where it is.
-          setSheet(null); setSelected(id); setSelType(t); setLitId(null); setReveal((r) => ({ id, focus: byKey, n: (r ? r.n : 0) + 1 }));
-          // ...and comes to the middle of the screen, the zoom unchanged.
-          if (mapApi.current && mapApi.current.focusLifted) mapApi.current.focusLifted(undefined, id);
+          if (exploreMode === 'up' || exploreMode === 'sheet') { setNearPin((was) => ({ id, type: t, n: (was ? was.n : 0) + 1 })); return; }
+          openPeek(id, t, byKey);
         },
         onDismissBubble: dismissBubble,
         onZoomBandChange: onZoomBand,
       })),
 
     // top: search bar stays its own width; category chips float below and scroll under/past the Find button
-    // (founder, 2026-11-22). On a phone the bar folds into Find until tapped. X closes search → Where-to strip.
+    // (founder, 2026-11-22). On a phone the bar folds into Find until tapped. X closes search and brings the pull-up, low.
     React.createElement('div', { 'data-mv2': 'home-top', 'data-search': searchOpen ? '' : undefined },
       React.createElement('div', { 'data-mv2': 'home-bar', 'data-search': showSearch ? '' : undefined },
         showSearch && React.createElement('div', { 'data-mv2': 'home-search', onClick: () => setSearchOpen(true) },
@@ -712,7 +663,7 @@ function HomePage({ under }: { under?: boolean } = {}) {
           ref: filtersRef, 'data-mv2': 'home-filters', role: 'radiogroup', 'aria-label': XS.chipsLabel,
           onScroll: measureFilters,
         },
-          // the one category list, shared with the pulled-up panel's Filter (MapV2Explore.GroupChips)
+          // the one category list, (MapV2Explore.GroupChips)
           X.GroupChips({ value: group, onPick: setGroup, hook: 'filter-row', radio: true })),
         filterEdges.r ? React.createElement('button', {
           type: 'button', 'data-mv2': 'home-filters-arrow', 'data-dir': 'next',
@@ -746,25 +697,16 @@ function HomePage({ under }: { under?: boolean } = {}) {
     // the quiet card, top right under Search (INNOV-03/04; founder 2026-11-28): the weekly card or "starting soon"
     !under && window.ConnectQuiet && React.createElement(window.ConnectQuiet.MapCard, {
       items: quietItems, view: () => (mapApi.current ? mapApi.current.view() : null),
-      busy: !!sheet || !!peek || searchOpen, go: (page) => app.go(page),
+      busy: !!sheet || !!peek || searchOpen || exploreMode === 'up' || exploreMode === 'sheet', go: (page) => app.go(page),
     }),
     padUp && window.MapOneHand && React.createElement(window.MapOneHand.Pad, { hand: oneHand.hand, view: () => (mapApi.current ? mapApi.current.view() : null) }),
 
-    // ONE bottom area: the Explore panel, or the pull-up of the card that was tapped twice, never both.
-    // covered by Explore or Me (under): the panel and its nav are not drawn at all, so there is one nav on screen
-    !clean && !under && React.createElement(X.Explore, {
-      hidden: !!sheet,
-      markers: rowMarkers, ideas: ideaMarkers, sources, apiRef: mapApi, selectedId: selected, reveal, loaded: feedsLoaded,
-      focus, filtered: !!group || !!q, query: query.trim(),
-      peek: !!peek, level: searchOpen || peek ? 1 : 0, onLevelReset: stepLevels, onMode: setExploreMode, restSignal, stripSignal,
-      onFocus: (next) => { setFocus(next); setLitId(null); },
-      onSectionIds: setSecIds,
-      onReset: resetHome,
-      onOpenChange: onPanel,
-      onOpen: tapCard, onSeeAll: () => app.go('explore'), onHeight: onExploreHeight,
-      // Where to…: the quick details' button opens the full drawer straight away (what the card's third tap does)
-      onFull: (id, t) => openPeek(id, t, false, { raised: true }),
-      onGo: (page, params) => app.go(page, params),
+    // ONE bottom area: Explore's pull-up, or the cards of the pin that was tapped, never both.
+    // covered by Explore or Me (under): the pull-up and its nav are not drawn at all, so there is one nav on screen
+    !clean && !under && React.createElement(window.ExploreNear.Panel, {
+      hidden: !!sheet, markers: rowMarkers, apiRef: mapApi, peek: !!peek, level: searchOpen || peek ? 1 : 0, onLevelReset: stepLevels,
+      restSignal, stripSignal, pin: nearPin, onMode: setExploreMode, onShown: setShown, onSelect: chooseNear,
+      onGo: (page, params) => app.go(page, params || {}),
     }),
     // Levels 2 and 3: the pin carousel, and once raised the chosen listing's own pull-up (pull-up.tsx).
     peek && !clean && !under && React.createElement(X.PinCarousel, {
@@ -791,7 +733,7 @@ function HomePage({ under }: { under?: boolean } = {}) {
           user: peek.view ? peek.view.user : null,
           distWords: (XS.peek && XS.peek.dist) || { under: '< 100 m', metres: (n) => n + ' m', km: (n) => n + ' km' },
           onFocus: (next) => { setFocus(next); setLitId(null); },
-          onOpen: tapCard,
+          onOpen: tapCard, onSectionIds: setSecIds,
           onWhere: whereFromDetails,
           onSeeAll: () => app.go('explore'),
         },

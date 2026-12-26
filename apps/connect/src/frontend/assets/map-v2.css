@@ -179,8 +179,6 @@
   --dur-slow: 320ms;
   --dur-hop: 1100ms;           /* a chosen event's icon hops and sways once, then rests */
   --dur-peek: 1600ms;          /* an event in the focus circle peeks past its neighbours (every 5 s, MapV2Pins.PEEK_EVERY) */
-  --dur-nudge-idle: 8s;                     /* the Where-to arrow: one tug pair, then a long rest */
-  --dur-nudge-first: 3s;
   --ease-enter: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
   --shimmer-dur: 1200ms;
@@ -267,18 +265,15 @@
   --select-w: 3px;                          /* the gold ring of the nav button and a selected Explore card */
   --nav-btn: 56px;                          /* the folded nav: one round button */
   --nav-zone: calc(var(--nav-btn) + var(--space-3) * 2 + var(--safe-bottom));
-  --explore-card-w: 280px;                  /* the Discover page's large cards */
   /* founder, 2026-10-30: more map. The home panel's cards, its buttons and the map's own buttons are a little smaller
      than the Discover page's (which the founder keeps as it is). The tap targets stay at least 36 px. */
   --explore-row-card-w: 236px;              /* the cards in the home screen's Explore panel */
   --explore-cover-ratio: 5 / 2;             /* ...and their picture: flatter than the Discover page's 16 / 9 */
-  --explore-grab-h: 24px;                   /* the panel's handle: 4 px to the eye, the panel's whole width to a thumb */
   --explore-head-h: 36px;                   /* the title and See all line */
   --icon-sm: 16px;                          /* the small line icons beside a fact or a category */
   --explore-body-min: 160px;                /* the least the panel holds, so the category list always has room */
   --ctrl-btn: 36px;                         /* the map's own zoom and locate buttons */
   --crown: 52px;                            /* the home button: a glass circle on a 1px gold ring */
-  --xp-strip: 164px;                        /* handle + the app tabs + tiles (founder, 2026-11-22; app tabs 2026-12-22) */
   --xp-apps-h: 36px;                        /* the app hero's tab row at the head of the strip (it took the 24 px lead's place) */
   --safe-bottom: env(safe-area-inset-bottom, 0px); /* the home-indicator inset; one name so a test can stand in for a notched phone */
   --edge-hair: 2px;                         /* the hairline of air between a foot card and the screen edge (never clipped, never flush) */
@@ -322,7 +317,6 @@
   --cp-tick: 22px;                          /* the verified tick inside its circle */
   --cp-tile-w: 152px;                       /* an event tile on the profile */
   --cp-tile-h: 96px;
-  --xl-media: 56px;                         /* the picture or glyph at the left of an Events / Places / Contributors list row */
   --xp-arrow-h: 20px;                       /* a phone's pull-up arrow row under the Where to… tiles */
   /* a phone's lowered Where to… strip: handle band + the app tabs + tiles + the arrow row (the safe-area inset is added where it is used) */
   --xp-strip-phone: calc(var(--space-2) + var(--space-1) + var(--space-1) + var(--xp-apps-h) + var(--space-1) + var(--space-1) + var(--xp-tile-size-phone) + var(--xp-arrow-h));
@@ -341,7 +335,6 @@
   --pp-peek: calc(var(--hit) + var(--space-1) + var(--pp-square) + var(--pp-foot) + var(--safe-bottom));
   --xp-sheet: transparent;                  /* Explore: map is the panel (feathered blur, no filled sheet) */
   --map-feather-blur: 20px;                 /* map softens under Explore / lowered peek content */
-  --xp-strip-w: 90%;                        /* desktop Where-to span while pull-up is not open */
   --xp-tile: rgba(236, 238, 240, 0.72);     /* frosted grey glass: tiles and tabs, including the selected one */
   --xp-tile-line: rgba(39, 42, 37, 0.1);
   --xp-tile-on: rgba(255, 255, 255, 0.94);  /* the selected tab: a more opaque grey plate, ink text, no gold */
@@ -379,9 +372,6 @@
   --lh-4: 28px;
   --fs-display: 52px;                       /* the one page title, "Explore." (the heading face) */
   --lh-display: 56px;
-  --xs-max: 1080px;                         /* Explore's reading width on a wide screen */
-  --xs-row-img: 56px;                       /* a row's picture */
-  --xs-feature-img: 180px;                  /* the week's feature picture */
   --xs-feature-img-wide: 240px;
   --oh-ring: 92px;                          /* One-hand mode: the pad's ring (map-one-hand.tsx) */
   --oh-zknob: 36px;                         /* One-hand mode: the zoom pill's circle */
@@ -400,12 +390,7 @@
   --fade-bar-solid: var(--veil-tint);       /* the fade bar's foot; it is clear at its top edge, where it meets the map */
   --fade-bar-mask: 50%;                     /* the band is fully drawn up to here from the foot, then feathers out */
   --xs-swipe: 52px;                         /* the swipe that pulls Explore in */
-  --xs-dot: 8px;                            /* the ring before a kind label */
-  --xs-preview-w: 520px;                    /* the preview on a wide screen */
-  --xs-preview-img: 168px;
-  --xs-refine-w: 380px;
   --nav-over: var(--space-2);               /* the nav's band runs this far past the foot of the screen: where a phone rounds to its own pixels, no line of the page shows under it */
-  --xs-dock-clear: 132px;                   /* room under Explore's last row for the floating nav */
   --pt-ico: 36px;                           /* the Contributor portal (4p): a row's round icon */
   --pt-pic: 44px;                           /* ...its picture */
   --pt-row: 56px;                           /* ...its height */
@@ -446,6 +431,49 @@
   --pin-stall: 20px;
   --pin-live-ring: 56px;
   --dur-live: 5s;                           /* one slow turn of the live ring, most of it at rest */
+
+  /* ── Explore and its pull-up (founder's drawing, approved 2026-12-26; assets/explore.css) ── */
+  --ex-s0: #fbf9f5;                         /* the page */
+  --ex-s1: #ffffff;                         /* a card */
+  --ex-s2: #efeae0;                         /* a quiet round button, every second date */
+  --ex-pill: #ffffff;                       /* a pill inside a card */
+  --ex-line: rgba(10, 9, 8, 0.13);
+  --ex-gild: #836100;                       /* a round icon in an open section */
+  --ex-tint-n: 13%;                         /* how much of a colour is in its tint... */
+  --ex-tint-to: #fbf9f5;                    /* ...and what the rest is */
+  --ex-acc-n: 100%;                         /* a colour as an icon: pure on light, lifted on dark */
+  --ex-off: #c9c2b2;                        /* a switch that is off */
+  --ex-glint: rgba(255, 255, 255, 0.75);    /* the light along the pull-up's top edge */
+  --ex-rd: rgba(255, 255, 255, 0.92);       /* a round button over a picture */
+  /* the same in both looks */
+  --ex-white: #ffffff;
+  --ex-ink: #0a0908;
+  --ex-dark: #242624;                       /* behind a picture before it arrives */
+  --ex-gold: #f2bd22;
+  --ex-brown: #836100;
+  --ex-gold-t2: #40330a;
+  --ex-gold-pill: #ffe89f;
+  --ex-crown: #b98600;
+  --ex-open: #7fd6a4;                       /* the dot on a card: open now */
+  --ex-shade: #363019;                      /* every shadow */
+  --ex-person: #6f3f8f;
+  --ex-rest: #3d6478;
+  --ex-build: #8a5a12;
+  --ex-wander: #6d4a63;
+  --ex-business: #5c7018;
+  --ex-max: 720px;                          /* the page's column on a wide screen */
+  --ex-sheet-max: 560px;
+  --ex-near-w: 480px;                       /* the pull-up on a wide screen... */
+  --ex-near-left: 40px;                     /* ...in from the map's edge */
+  --ex-rail: 64px;                          /* the rail beside the map, shut... */
+  --ex-rail-open: 220px;                    /* ...and open */
+  --z-ex-near: 1;                           /* inside the map's Explore host: the pull-up and its fade, under the nav */
+  --z-ex-back: 46;                          /* "Back to Explore" over the map */
+  --z-ex-sheet: 130;                        /* over the nav */
+  --ex-fs-15: 15px;
+  --ex-fs-17: 17px;
+  --ex-fs-38: 38px;
+  --ex-fs-44: 44px;
 }
 
 /* ── 2. Tokens: dark (the setting, built from the same brand tokens) ── */
@@ -532,6 +560,18 @@
   --wash: 22%;
   --veil-rgb: 12 11 10;
   --pt-track: #4a443b;
+  --ex-s0: #0d0c0b;
+  --ex-s1: #1c1916;
+  --ex-s2: #2b2620;
+  --ex-pill: #1c1916;
+  --ex-line: rgba(247, 244, 238, 0.16);
+  --ex-gild: #dcc78f;
+  --ex-tint-n: 42%;
+  --ex-tint-to: #14120f;
+  --ex-acc-n: 45%;
+  --ex-off: #4a443b;
+  --ex-glint: rgba(255, 255, 255, 0.08);
+  --ex-rd: rgba(28, 25, 22, 0.92);
 }
 
 /* ── 3. Reduced motion: every duration collapses, so no transition or
@@ -702,6 +742,17 @@
 }
 .mv2-pin:not(.is-selected):not(.is-lit) [data-mv2='shape-hair'] {
   stroke: none;
+}
+/* While Explore's pull-up is up, the chosen card's pin is gold, as its card's ring is (founder's drawing, approved 2026-12-26) */
+[data-mv2='home'][data-near] .mv2-pin.is-selected {
+  filter: drop-shadow(0 0 var(--space-2) var(--ex-gold));
+}
+[data-mv2='home'][data-near] .mv2-pin.is-selected [data-mv2='body'] {
+  --pin-cat: var(--ex-gold);
+  --pin-glyph: var(--ex-ink);
+}
+[data-mv2='home'][data-near] .mv2-pin.is-selected [data-mv2='shape'] {
+  fill: var(--ex-gold);
 }
 
 /* contributor: disc on a tail */
@@ -2817,61 +2868,6 @@ a[data-mv2='card2'],
   color: var(--text-2);
   cursor: pointer;
 }
-[data-mv2='pills'] {
-  display: flex;
-  gap: var(--space-2);
-  overflow-x: auto;
-  padding: var(--space-1) var(--space-3);
-  scrollbar-width: none;
-  overscroll-behavior-x: contain;
-  touch-action: pan-x;
-  pointer-events: auto;
-}
-[data-mv2='pills']::-webkit-scrollbar {
-  display: none;
-}
-[data-mv2='pill'] {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--hit);
-  padding: 0 var(--space-4);
-  border: 1px solid var(--divider);
-  border-radius: var(--radius-full);
-  background: var(--surface-1);
-  box-shadow: var(--elev-1);
-  color: var(--text-1);
-  font-family: var(--font-body);
-  font-size: var(--fs-2);
-  line-height: var(--lh-2);
-  font-weight: var(--fw-semibold);
-  white-space: nowrap;
-  cursor: pointer;
-  transition: transform var(--dur-fast) var(--ease-enter);
-}
-[data-mv2='pill'] svg {
-  color: var(--accent-ink);
-}
-[data-mv2='pill'][aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--accent-contrast);
-}
-[data-mv2='pill'][aria-pressed='true'] svg {
-  color: var(--accent-contrast);
-}
-[data-mv2='pill-dot'] {
-  flex: none;
-  width: var(--space-3);
-  height: var(--space-3);
-  border-radius: var(--radius-full);
-  background: var(--cat-c, var(--text-2));
-}
-[data-mv2='pill']:active {
-  transform: scale(0.97);
-}
-[data-mv2='pill']:focus-visible,
 [data-mv2='home-clear']:focus-visible {
   outline: var(--focus-w) solid var(--focus-ring);
   outline-offset: var(--focus-offset);
@@ -3239,34 +3235,10 @@ button[data-mv2='quiet-main'] {
   flex: none;
   color: var(--accent-ink);
 }
-/* the handle: tap or swipe it to lower the panel to its title strip (the map's own buttons come back) and to raise it */
-[data-mv2='explore-grab'] {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: var(--explore-grab-h);
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: pointer;
-  touch-action: none;
-}
 /* what the panel is filtered to, beside the title, while it is anything but All */
-[data-mv2='explore-grab']:focus-visible,
 [data-mv2='cat']:focus-visible {
   outline: var(--focus-w) solid var(--focus-ring);
   outline-offset: var(--focus-offset);
-}
-/* the category list: compact rows, two across, scrolled vertically; each row about half an Explore card (founder, 2026-10-30) */
-[data-mv2='cats'] {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-  margin: 0;
-  padding: var(--space-1) 0;
-  list-style: none;
 }
 [data-mv2='cat'] {
   display: flex;
@@ -3290,17 +3262,6 @@ button[data-mv2='quiet-main'] {
 [data-mv2='cat'] svg {
   flex: none;
   color: var(--accent-ink);
-}
-/* a long name ("Churches & worship") takes two short lines in its half-width row rather than being cut */
-[data-mv2='cat-name'] {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  line-height: var(--lh-1);
-  overflow-wrap: anywhere;
 }
 [data-mv2='cat'][aria-pressed='true'] {
   border-color: var(--accent-ink);
@@ -3513,16 +3474,14 @@ button[data-mv2='quiet-main'] {
   outline-offset: var(--focus-offset);
 }
 @media (hover: hover) {
-  [data-mv2='pill']:not([aria-pressed='true']):hover,
-[data-mv2='nav-item']:not([aria-current='page']):hover,
+  [data-mv2='nav-item']:not([aria-current='page']):hover,
 [data-mv2='nav-close']:hover,
 [data-mv2='home-clear']:hover {
     background: var(--surface-2);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  [data-mv2='pill']:active,
-  [data-mv2='nav-toggle']:active {
+    [data-mv2='nav-toggle']:active {
     transform: none;
   }
 }
@@ -3578,12 +3537,10 @@ button[data-mv2='quiet-main'] {
   }
 }
 
-/* ── Pack 08. The home Explore panel, the crown, and the nav (app/map-v2-explore.tsx, app/home.tsx).
-   Founder, 2026-11-17: four looks of one panel (data-mode): rest (the crown alone, a phone's default), strip (the
-   handle and the Where to… tiles), focus (one row's tabs and cards at ONE fixed height) and open (every row). The panel
-   is always its full height and slides by transform (never by height), so moving it costs the phone no layout; the
-   crown and the sticky nav swap outright with a short fade, no morph. Tiles and tabs are frosted grey; gold is the
-   crown's ring and the Explore more mark. */
+
+/* ── Pack 08. The map's own room, the listings' rows and tiles, and the phone's nav (app/map-v2-explore.tsx, app/explore-near.tsx).
+   Explore's pull-up itself is assets/explore.css; this file only says what it covers, so the map's corner, credit and controls sit
+   just above it. */
 [data-mv2='home'][data-crown] {
   --explore-h: 0px;
   --nav-clear: 0px;
@@ -3594,168 +3551,28 @@ button[data-mv2='quiet-main'] {
 [data-mv2='home'][data-screen] {
   overflow: clip;
 }
-/* What the panel covers, for the map's corner, credit and controls (they sit just above it). Read from the panel's look,
-   so it never waits on a measurement. At rest they clear the crown. */
-[data-mv2='home'][data-crown]:has([data-mv2='explore-host'][data-mode='rest']) {
-  --explore-h: calc(var(--crown) + var(--space-4));
+/* What the pull-up covers, per height (explore.css, .ex-near). On a wide screen it stands beside the map's middle and covers no foot. */
+@media (max-width: 47.9375rem) {
+  [data-mv2='home'][data-crown]:has([data-mv2='explore-host'][data-mode='low']) {
+    --explore-h: 31dvh;
+  }
+  [data-mv2='home'][data-crown]:has([data-mv2='explore-host'][data-mode='up']) {
+    --explore-h: 60dvh;
+  }
 }
-[data-mv2='home'][data-crown]:has([data-mv2='explore-host'][data-mode='strip']) {
-  --explore-h: var(--xp-strip);
+@media (min-width: 48rem) {
+  [data-mv2='home']:has([data-mv2='explore-host']:not([hidden]):is([data-mode='low'], [data-mode='up'])) [data-mv2='home-corner'] {
+    left: calc(var(--ex-near-left) + min(var(--ex-near-w), 52%) + var(--space-3));
+  }
 }
-[data-mv2='home'][data-crown]:has([data-mv2='explore-host'][data-mode='focus']) {
-  --explore-h: var(--xp-focus);
-}
-/* Where to…: a chosen card's quick details sit under the row (founder, 2026-11-25), so the focus panel grows to hold them */
-/* Where-to no longer grows for a duplicate quick-details card (founder, 2026-12-09). */
 [data-mv2='explore-host'] {
-  --xp-vis: 0px;
   position: absolute;
   inset: 0;
   z-index: calc(var(--z-controls) + 2);
   pointer-events: none;
 }
-[data-mv2='explore-host'][data-mode='strip'] {
-  --xp-vis: var(--xp-strip);
-}
-[data-mv2='explore-host'][data-mode='focus'] {
-  --xp-vis: var(--xp-focus);
-}
-[data-mv2='explore-host'][data-mode='open'] {
-  --xp-vis: 100%;
-}
 [data-mv2='explore-host'][hidden] {
   display: none;
-}
-[data-mv2='explore-scrim'] {
-  position: absolute;
-  inset: 0;
-  background: transparent;
-  pointer-events: none;
-  transition: background var(--dur-base) var(--ease-enter);
-}
-[data-mv2='explore-host'][data-open] [data-mv2='explore-scrim'] {
-  background: var(--nav-dim);
-  pointer-events: auto;
-}
-[data-mv2='explore'] {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: var(--safe-bottom);
-  z-index: var(--z-xp-layer);
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-  height: calc(100% - var(--xp-dock-h) - var(--safe-bottom));
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  /* Map-as-panel (founder mockup 2026-12-08): no rim / filled sheet — feathered map blur only. */
-  background: transparent;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  box-shadow: none;
-  color: var(--text-1);
-  font-family: var(--font-body);
-  pointer-events: auto;
-  overflow: hidden;
-  /* Strip/focus: the panel owns vertical swipes (raise/lower). Open scrolls below. */
-  touch-action: none;
-  transform: translateY(calc(100% - var(--xp-vis)));
-  transition: transform var(--dur-slow) var(--ease-enter), visibility 0s;
-}
-/* The veil: the map softens under the panel, one blur and tint from its top edge down, so the Where to… row and every
-   row after it sit on the same glass (founder, 2026-12-22; it used to start clear and thicken toward the foot).
-   Children stay crisp above. */
-[data-mv2='explore']::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background: color-mix(in srgb, var(--theme-base) var(--veil-tint), transparent);
-  -webkit-backdrop-filter: blur(var(--map-feather-blur));
-  backdrop-filter: blur(var(--map-feather-blur));
-}
-/* A wide screen's panel floats over the map: its top edge feathers in, as before */
-[data-mv2='home']:not([data-narrow]) [data-mv2='explore']::before {
-  -webkit-mask-image: linear-gradient(180deg, transparent 0%, black var(--space-6), black 100%);
-  mask-image: linear-gradient(180deg, transparent 0%, black var(--space-6), black 100%);
-}
-[data-mv2='explore'] > * {
-  position: relative;
-  z-index: var(--z-sticky);
-}
-/* Overflow ends the touch-action chain: every child must restate the value (same as the listing sheet). */
-[data-mv2='explore']:not([data-open]) *,
-[data-mv2='explore']:not([data-open]) *::before,
-[data-mv2='explore']:not([data-open]) *::after {
-  touch-action: none;
-}
-/* Focus / strip: category tiles and card rows scroll sideways; vertical stays the panel's. */
-[data-mv2='explore']:not([data-open]) [data-mv2='xrow'],
-[data-mv2='explore']:not([data-open]) [data-mv2='xrow'] *,
-[data-mv2='explore']:not([data-open]) [data-mv2='explore-tiles'],
-[data-mv2='explore']:not([data-open]) [data-mv2='explore-tiles'] * {
-  touch-action: pan-x;
-}
-/* At rest the panel is off screen: out of reach of a tap (and, through `inert`, of the keyboard) once it has slid away. */
-[data-mv2='explore'][data-mode='rest'] {
-  visibility: hidden;
-  transition: transform var(--dur-slow) var(--ease-enter), visibility 0s linear var(--dur-slow);
-}
-[data-mv2='home']:not([data-narrow]) [data-mv2='explore'] {
-  left: 50%;
-  right: auto;
-  width: min(var(--xp-max), calc(100% - var(--space-8)));
-  transform: translateX(-50%) translateY(calc(100% - var(--xp-vis)));
-}
-/* PC: Where-to strip spans most of the map while the pull-up is not fully open. */
-[data-mv2='home']:not([data-narrow]) [data-mv2='explore']:not([data-open]) {
-  width: var(--xp-strip-w);
-  max-width: var(--xp-strip-w);
-}
-[data-mv2='home']:not([data-narrow]) [data-mv2='explore'][data-open] {
-  width: min(var(--xp-max), calc(100% - var(--space-8)));
-  max-width: min(var(--xp-max), calc(100% - var(--space-8)));
-}
-/* Drawer chrome: centred handle (+ up chevron when lowest) and muted brand mark at top-right */
-[data-mv2='explore-grab'] {
-  position: relative;
-  flex: 0 0 auto;
-  height: var(--space-6);
-  border: 0;
-  background: none;
-  color: inherit;
-  cursor: grab;
-  touch-action: none;
-}
-[data-mv2='explore-handle'] {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--handle-stack-gap);
-  min-width: calc(var(--hit) * 1.5);
-  min-height: var(--hit);
-  color: var(--accent);
-  opacity: 0.95;
-  transform: translate(-50%, -50%);
-  pointer-events: none;
-}
-[data-mv2='explore-handle'] [data-mv2='handle-bar'] {
-  width: var(--handle-w);
-  height: var(--handle-h);
-  border-radius: var(--radius-full);
-  background: var(--accent);
-  opacity: 0.95;
-}
-[data-mv2='explore'][data-open] [data-mv2='explore-handle'] {
-  opacity: 0.55;
 }
 [data-mv2='drawer-mark'] {
   position: absolute;
@@ -3790,274 +3607,11 @@ button[data-mv2='quiet-main'] {
   letter-spacing: -0.01em;
   color: var(--text-1);
 }
-/* The app hero (founder, 2026-12-21): one tab per Citizens app at the head of the strip and of an app's focus. The same
-   frosted plates as the Where to… tabs, one row high (--xp-apps-h), so the strip grew by the difference from the old lead.
-   Five apps outgrow a phone, so the row scrolls sideways. A scrolling row clips what leaves it, so the row is a full --hit
-   tall (each tab's hit area fits inside) and gives the difference back with negative margins: it still takes one row. */
-[data-mv2='app-tabs'] {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  height: var(--hit);
-  margin: calc((var(--xp-apps-h) - var(--hit)) / 2) 0;
-  padding: 0 var(--space-5);
-  overflow-x: auto;
-  overflow-y: hidden;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
-}
-[data-mv2='app-tabs']::-webkit-scrollbar {
-  display: none;
-}
-[data-mv2='xfocus'] [data-mv2='app-tabs'] {
-  margin-bottom: calc((var(--xp-apps-h) - var(--hit)) / 2 + var(--space-2));
-}
-[data-mv2='app-tab'] {
-  position: relative;
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  height: var(--xp-apps-h);
-  padding: 0 var(--space-3) 0 var(--space-2);
-  border: 1px solid var(--xp-tile-line);
-  border-radius: var(--radius-full);
-  background: var(--xp-tile);
-  color: var(--text-1);
-  font-family: var(--font-body);
-  font-size: var(--fs-2);
-  line-height: var(--lh-2);
-  font-weight: var(--fw-semibold);
-  white-space: nowrap;
-  cursor: pointer;
-}
-/* a thumb gets the full --hit, though the plate is one row high */
-[data-mv2='app-tab']::before {
-  content: '';
-  position: absolute;
-  inset: calc((var(--hit) - var(--xp-apps-h)) / -2) 0;
-}
-[data-mv2='app-tab'] svg {
-  width: var(--icon-sm);
-  height: var(--icon-sm);
-  color: var(--accent-ink);
-}
-[data-mv2='app-tab'][aria-selected='true'] {
-  background: var(--xp-tile-on);
-  color: var(--xp-tile-ink);
-  border-color: var(--text-1);
-}
-/* "Coming": an app that is not built yet (stage 2). Quiet, so the app's name still leads. */
-[data-mv2='app-soon'] {
-  padding: 0 var(--space-1);
-  border-radius: var(--radius-full);
-  background: var(--surface-0);
-  color: var(--text-2);
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  font-weight: var(--fw-regular);
-}
-[data-mv2='app-tab'][aria-selected='true'] [data-mv2='app-soon'] {
-  color: var(--text-1);
-}
-[data-mv2='app-tab']:focus-visible,
-[data-mv2='app-end-go']:focus-visible,
-[data-mv2='app-end']:focus-visible {
-  outline: var(--focus-w) solid var(--focus-ring);
-  outline-offset: var(--focus-offset);
-}
-/* An app's last card: as big as a preview card, in the accent, and the way into the full app. */
-[data-mv2='app-end'] {
-  flex: 0 0 auto;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: var(--space-2);
-  width: var(--pp-square);
-  height: var(--pp-square);
-  padding: var(--space-3);
-  box-sizing: border-box;
-  border-radius: var(--radius-card);
-  background: var(--accent);
-  color: var(--accent-contrast);
-  font-family: var(--font-body);
-  text-decoration: none;
-  scroll-snap-align: start;
-}
-[data-mv2='app-end'] strong {
-  font-size: var(--fs-3);
-  line-height: var(--lh-3);
-  font-weight: var(--fw-semibold);
-}
-[data-mv2='app-end'] span {
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-}
-[data-mv2='app-end'] [data-mv2='app-end-go'] {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-1);
-  min-height: var(--hit);
-  border-radius: var(--radius-full);
-  background: var(--surface-0);
-  color: var(--text-1);
-  font-size: var(--fs-2);
-  line-height: var(--lh-2);
-  font-weight: var(--fw-semibold);
-}
-/* a Coming app's card asks, with a button in place of the link; once answered it says thanks and rests */
-button[data-mv2='app-end-go'] {
-  border: 0;
-  font-family: var(--font-body);
-  cursor: pointer;
-}
-button[data-mv2='app-end-go']:disabled {
-  background: var(--accent-contrast);
-  color: var(--accent);
-  cursor: default;
-}
-[data-mv2='app-end-go'] svg {
-  width: var(--icon-sm);
-  height: var(--icon-sm);
-}
-/* A window into Wear (2026-12-23): its brands and concepts as Wear shows them, a square picture in a light frame with the
-   name under it, so they read as Wear's, not as Connect's listing cards. As big as a preview card, so the row keeps one
-   height. */
-[data-mv2='wear-tile'] {
-  flex: 0 0 auto;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  width: var(--pp-square);
-  height: var(--pp-square);
-  padding: var(--space-1);
-  box-sizing: border-box;
-  border: 1px solid var(--xp-tile-line);
-  border-radius: var(--radius-card);
-  background: var(--surface-0);
-  color: var(--text-1);
-  font-family: var(--font-body);
-  text-decoration: none;
-  scroll-snap-align: start;
-}
-[data-mv2='wear-tile-img'] {
-  position: relative;
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: hidden;
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-}
-[data-mv2='wear-tile-img'] img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-/* no photo yet: the name's first letter, large, in the frame */
-[data-mv2='wear-tile-mono'] {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 100%;
-  color: var(--text-2);
-  font-family: var(--font-display);
-  font-size: var(--fs-3);
-  line-height: var(--lh-3);
-  font-weight: var(--fw-semibold);
-}
-[data-mv2='wear-tile-img'] [data-mv2='app-demo'] {
-  position: absolute;
-  top: var(--space-1);
-  left: var(--space-1);
-}
-[data-mv2='app-demo'] {
-  padding: 0 var(--space-1);
-  border-radius: var(--radius-full);
-  background: var(--surface-0);
-  color: var(--text-2);
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  font-weight: var(--fw-semibold);
-}
-[data-mv2='wear-tile-cap'] {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  padding: 0 var(--space-1);
-}
-[data-mv2='wear-tile-cap'] strong,
-[data-mv2='wear-tile-cap'] span {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-[data-mv2='wear-tile-cap'] strong {
-  font-size: var(--fs-2);
-  line-height: var(--lh-2);
-  font-weight: var(--fw-semibold);
-}
-[data-mv2='wear-tile-cap'] span {
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  color: var(--text-2);
-}
-[data-mv2='wear-tile']:focus-visible {
-  outline: var(--focus-w) solid var(--focus-ring);
-  outline-offset: var(--focus-offset);
-}
-/* nothing of the app's nearby yet: the words, then the way into the app all the same */
-[data-mv2='app-empty'] {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: 0 var(--space-5);
-}
 [data-mv2='explore-scroll'] {
   flex: 1 1 auto;
   min-height: 0;
   overflow: hidden;
   scrollbar-width: none;
-}
-/* Phone + desktop: same scroll model as the open panel — focus can scroll into details under the row. */
-[data-mv2='explore'][data-mode='focus'] [data-mv2='explore-scroll'] {
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: none;
-  -webkit-overflow-scrolling: touch;
-  touch-action: pan-y;
-}
-[data-mv2='explore'][data-mode='focus'] [data-mv2='explore-scroll'] *,
-[data-mv2='explore'][data-mode='focus'] [data-mv2='explore-scroll'] *::before,
-[data-mv2='explore'][data-mode='focus'] [data-mv2='explore-scroll'] *::after {
-  touch-action: pan-y;
-}
-[data-mv2='explore'][data-mode='focus'] [data-mv2='xrow'],
-[data-mv2='explore'][data-mode='focus'] [data-mv2='xrow'] *,
-[data-mv2='explore'][data-mode='focus'] [data-mv2='explore-tiles'],
-[data-mv2='explore'][data-mode='focus'] [data-mv2='explore-tiles'] * {
-  touch-action: pan-x pan-y;
-}
-[data-mv2='explore'][data-open] [data-mv2='explore-scroll'] {
-  overflow-x: hidden;
-  overflow-y: auto;
-  /* none (not contain): at scroll-top a downward swipe must not chain to the page / reload */
-  overscroll-behavior: none;
-  touch-action: pan-y;
-  padding-bottom: calc(var(--xp-dock-h) + var(--nav-lift) + var(--space-8));
-}
-[data-mv2='explore'][data-open] [data-mv2='explore-scroll'] *,
-[data-mv2='explore'][data-open] [data-mv2='explore-scroll'] *::before,
-[data-mv2='explore'][data-open] [data-mv2='explore-scroll'] *::after {
-  touch-action: pan-y;
-}
-[data-mv2='explore'][data-open] [data-mv2='xrow'],
-[data-mv2='explore'][data-open] [data-mv2='xrow'] *,
-[data-mv2='explore'][data-open] [data-mv2='explore-tiles'],
-[data-mv2='explore'][data-open] [data-mv2='explore-tiles'] * {
-  touch-action: pan-x pan-y;
 }
 [data-mv2='xsec-h'] small {
   font-family: var(--font-body);
@@ -4170,34 +3724,6 @@ button[data-mv2='app-end-go']:disabled {
   color: var(--text-1);
   outline: var(--focus-w) solid var(--focus-ring);
   outline-offset: var(--focus-offset);
-}
-[data-mv2='tiles-wrap'] {
-  position: relative;
-  min-width: 0;
-}
-[data-mv2='tiles-wrap'] > [data-mv2='xarrow'] {
-  position: absolute;
-  top: 50%;
-  z-index: var(--z-xp-layer);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--hit);
-  height: var(--hit);
-  padding: 0;
-  border: 1px solid var(--divider);
-  border-radius: var(--radius-full);
-  background: var(--surface-0);
-  box-shadow: var(--elev-1);
-  color: var(--text-1);
-  transform: translateY(-50%);
-  cursor: pointer;
-}
-[data-mv2='tiles-wrap'] > [data-mv2='xarrow'][data-dir='prev'] {
-  left: var(--space-1);
-}
-[data-mv2='tiles-wrap'] > [data-mv2='xarrow'][data-dir='next'] {
-  right: var(--space-1);
 }
 /* the focus: tabs and the cards. Its height is the panel's (--xp-focus). */
 [data-mv2='xsec-h'] {
@@ -4506,35 +4032,6 @@ button[data-mv2='app-end-go']:disabled {
   height: var(--icon-sm);
   color: var(--accent);
 }
-/* The crown: a glass circle on a gold ring, riding just above the panel (or the foot of the screen at rest). */
-[data-mv2='explore-crown'] {
-  position: absolute;
-  left: 50%;
-  bottom: calc(var(--safe-bottom) + var(--space-4));
-  z-index: var(--z-xp-crown);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--crown);
-  height: var(--crown);
-  padding: 0;
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-full);
-  background: var(--glass-bg);
-  -webkit-backdrop-filter: blur(var(--glass-blur));
-  backdrop-filter: blur(var(--glass-blur));
-  box-shadow: var(--elev-1);
-  pointer-events: auto;
-  cursor: pointer;
-  transform: translate(-50%, calc(var(--xp-vis) * -1));
-  transition: transform var(--dur-slow) var(--ease-enter);
-  animation: mv2-fade-in var(--dur-fast) linear;
-}
-[data-mv2='explore-crown'] img {
-  width: var(--space-7);
-  height: auto;
-}
-/* The sticky nav the crown gives way to while Explore is open: a plain swap, no morph (founder, 2026-11-17). */
 /* the nav's swipe zone exists on a phone only (the fade bar, below) */
 [data-mv2='nav-swipe'] {
   display: none;
@@ -4576,24 +4073,12 @@ button[data-mv2='app-end-go']:disabled {
 /* A phone (founder, 2026-11-25): the nav is always up. It rides where the crown rode (on the panel's top edge, or over
    the nudge at rest) and glides down to the foot when the panel opens. Transform only, so a phone does no layout work. */
 @media (max-width: 47.9375rem) {
-  [data-mv2='explore-host'] {
-    /* Tight equal gaps nav↔pill and pill↔tiles; both sit lower (founder, 2026-12-09). */
-    --nudge-room: var(--space-1);
-    --nudge-shadow: drop-shadow(0 1px 1px rgba(10, 9, 8, 0.28));
-  }
   [data-mv2='explore-dock'] {
     bottom: calc(var(--safe-bottom) + var(--space-1));
     transform: translate(-50%, calc(var(--nav-lift) * -1));
     transition: transform var(--dur-slow) var(--ease-enter), opacity var(--dur-fast) linear;
   }
-  [data-mv2='explore-dock'][data-ride] {
-    transform: translate(-50%, calc(var(--xp-vis) * -1));
-  }
-  [data-mv2='explore-dock'][data-ride][data-rest] {
-    /* dock sits just above the grip; grip hugs the screen foot */
-    transform: translate(-50%, calc(var(--nav-lift) * -1));
-  }
-  /* strokes on the riding nav and the nudge step the panel: the browser must not take them for a pan */
+  /* strokes on the map's nav step the pull-up: the browser must not take them for a pan */
   [data-mv2='explore-dock'][data-ride] {
     touch-action: none;
   }
@@ -4679,78 +4164,15 @@ button[data-mv2='app-end-go']:disabled {
     mask-image: linear-gradient(to top, black calc(var(--fade-bar-mask) + var(--nav-over) / 2), transparent 100%);
     bottom: calc((var(--safe-bottom) + var(--space-1) + var(--nav-lift) + var(--nav-over)) * -1);
   }
-  [data-mv2='home']:has([data-mv2='explore-host'][data-mode='strip']) [data-mv2='explore-dock'][data-ride]::before {
-    bottom: calc((var(--space-1) + var(--nudge-room)) * -1);
-    -webkit-mask-image: linear-gradient(to top, black calc(var(--fade-bar-mask) + var(--space-2)), transparent 100%);
-    mask-image: linear-gradient(to top, black calc(var(--fade-bar-mask) + var(--space-2)), transparent 100%);
-  }
-  /* Gold nudge: at rest it sits under the nav; with the Where-to tiles up it moves to the foot, under the tiles, and
-     tugs every now and then. It is the panel's only arrow (the handle bar and the arrow above the title are gone). */
-  [data-mv2='explore-nudge'] {
-    position: absolute;
-    left: 50%;
-    bottom: var(--safe-bottom);
-    z-index: var(--z-xp-crown);
-    display: grid;
-    place-items: center;
-    width: min(calc(var(--hit) * 6), calc(100% - var(--space-7)));
-    height: var(--space-4);
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: var(--accent);
-    filter: var(--nudge-shadow);
-    pointer-events: auto;
-    cursor: pointer;
-    touch-action: none;
-    transform: translateX(-50%);
-  }
-  /* Rest only: a short nudge bob. Keyframes must not run in focus — they reset transform. */
-  [data-mv2='explore-nudge'][data-mode='rest'] {
-    animation: mv2-nudge 1.1s var(--ease-enter) 0.6s 2;
-  }
-  [data-mv2='explore-nudge'][data-mode='strip'] {
-    height: var(--xp-arrow-h);
-    animation: mv2-nudge-idle var(--dur-nudge-idle) var(--ease-enter) var(--dur-nudge-first) infinite;
-  }
   /* The phone's own sizes: smaller tiles, a handle band of 8 px, the arrow row inside the strip. */
   [data-mv2='home'] {
-    --xp-strip: calc(var(--xp-strip-phone) + var(--safe-bottom));
     --xp-tile-size: var(--xp-tile-size-phone);
     --xp-focus-head: var(--xp-focus-head-phone);
     --xp-focus: calc(var(--xp-focus-head-phone) + var(--space-1) + var(--pp-square) + var(--card-foot));
   }
-  [data-mv2='home']:has([data-mv2='explore-host'][data-mode='strip']) [data-mv2='explore-grab'],
-  [data-mv2='home']:has([data-mv2='explore-host'][data-mode='focus']) [data-mv2='explore-grab'] {
-    height: var(--space-2);
-  }
-  [data-mv2='home']:has([data-mv2='explore-host'][data-mode='strip']) [data-mv2='explore-handle'],
-  [data-mv2='home']:has([data-mv2='explore-host'][data-mode='focus']) [data-mv2='explore-handle'] {
-    display: none;
-  }
   /* the tiles keep the arrow row clear below them, so the next row never peeks into it */
   [data-mv2='where-block'] [data-mv2='explore-tiles'] {
     padding-bottom: calc(var(--xp-arrow-h) + var(--safe-bottom));
-  }
-  /* Strip: the nav rides just above the panel's top edge. */
-  [data-mv2='home']:has([data-mv2='explore-host'][data-mode='strip']) [data-mv2='explore-dock'][data-ride] {
-    transform: translate(-50%, calc((var(--xp-strip) - var(--safe-bottom) + var(--nudge-room)) * -1));
-  }
-  /* Where-to carousel: hide the foot nav; leave the gold edge pill (nudge) for raise/lower. */
-  [data-mv2='home']:has([data-mv2='explore-host'][data-mode='focus']) [data-mv2='explore-dock'] {
-    visibility: hidden;
-    pointer-events: none;
-    opacity: 0;
-  }
-  [data-mv2='home']:has([data-mv2='explore-host'][data-mode='focus']) [data-mv2='explore-nudge'] {
-    display: none;
-  }
-  [data-mv2='home']:has([data-mv2='explore-host'][data-mode='focus']) [data-mv2='phone-pull'] {
-    display: none;
-  }
-  [data-mv2='explore-nudge']:focus-visible {
-    outline: var(--focus-w) solid var(--focus-ring);
-    outline-offset: var(--focus-offset);
   }
   [data-mv2='home']:has([data-mv2='pinpeek']:not([hidden])) [data-mv2='explore-dock'][data-ride] {
     visibility: hidden;
@@ -4758,27 +4180,8 @@ button[data-mv2='app-end-go']:disabled {
     opacity: 0;
   }
   /* Peek owns the foot: hide phone-pull fade and gold nudge under the carousel. */
-  [data-mv2='home']:has([data-mv2='pinpeek']:not([hidden])) [data-mv2='phone-pull'],
-  [data-mv2='home']:has([data-mv2='pinpeek']:not([hidden])) [data-mv2='explore-nudge'] {
+  [data-mv2='home']:has([data-mv2='pinpeek']:not([hidden])) [data-mv2='phone-pull'] {
     display: none;
-  }
-}
-@keyframes mv2-nudge {
-  0%, 100% { transform: translateX(-50%) translateY(0); }
-  40% { transform: translateX(-50%) translateY(calc(var(--space-1) * -1)); }
-}
-/* the Where-to arrow's idle tug: two small lifts, then a long rest */
-@keyframes mv2-nudge-idle {
-  0%, 12%, 100% { transform: translateX(-50%) translateY(0); }
-  3%, 9% { transform: translateX(-50%) translateY(calc(var(--space-1) * -1)); }
-  6% { transform: translateX(-50%) translateY(0); }
-}
-@media (prefers-reduced-motion: reduce) {
-  [data-mv2='explore-nudge'] {
-    animation: none;
-  }
-  [data-mv2='explore-nudge'][data-mode] {
-    animation: none;
   }
 }
 [data-mv2='me-wrap'] {
@@ -4833,34 +4236,23 @@ button[data-mv2='app-end-go']:disabled {
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
-[data-mv2='explore-nav'] svg,
-[data-mv2='desktop-item'] svg {
+[data-mv2='explore-nav'] svg {
   width: var(--space-5);
   height: var(--space-5);
 }
-[data-mv2='explore-nav'] small,
-[data-mv2='desktop-item'] small {
+[data-mv2='explore-nav'] small {
   font-size: var(--fs-1);
   line-height: var(--lh-1);
   font-weight: var(--fw-semibold);
 }
-[data-mv2='explore-nav'][data-emphasis] svg,
-[data-mv2='desktop-item'][data-emphasis] svg {
+[data-mv2='explore-nav'][data-emphasis] svg {
   width: calc(var(--space-5) * 1.15);
   height: calc(var(--space-5) * 1.15);
 }
-[data-mv2='desktop-item'][data-emphasis][aria-current='page'] {
-  background: var(--surface-2);
-  color: var(--text-1);
-}
-[data-mv2='explore-grab']:focus-visible,
 [data-mv2='explore-tile']:focus-visible,
 [data-mv2='xsec-go']:focus-visible,
 [data-mv2='xcard']:focus-visible,
-[data-mv2='explore-crown']:focus-visible,
 [data-mv2='explore-nav']:focus-visible,
-[data-mv2='desktop-crown']:focus-visible,
-[data-mv2='desktop-item']:focus-visible,
 [data-mv2='xarrow']:focus-visible,
 [data-mv2='explore-more']:focus-visible,
 [data-mv2='filter-row']:focus-visible,
@@ -4944,26 +4336,7 @@ button[data-mv2='app-end-go']:disabled {
     [data-mv2='xarrow'][data-dir='next'] { right: var(--space-2); }
   }
 }
-/* The desktop nav (founder, 2026-11-17): beside the search bar at the top left, its capsule exactly the crown's width. */
-[data-mv2='desktop-nav'] {
-  display: none;
-}
 @media (min-width: 64rem) {
-  [data-mv2='explore-host']:not([data-open]) [data-mv2='desktop-nav'] {
-    position: absolute;
-    left: var(--space-3);
-    top: max(var(--space-3), env(safe-area-inset-top, 0px));
-    z-index: var(--z-xp-rail);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--space-2);
-    width: var(--crown);
-    pointer-events: auto;
-  }
-  [data-mv2='explore-crown'] {
-    display: none;
-  }
   /* the search bar starts after the crown, its middle level with the crown's */
   [data-mv2='home'] [data-mv2='home-top'] {
     padding-top: calc(max(var(--space-3), env(safe-area-inset-top, 0px)) + (var(--crown) - var(--hit)) / 2);
@@ -4981,57 +4354,6 @@ button[data-mv2='app-end-go']:disabled {
   [data-mv2='home'] [data-mv2='home-filters-arrow'][data-dir='prev'] {
     left: calc(var(--space-3) + var(--crown) + var(--space-3));
   }
-}
-[data-mv2='desktop-crown'],
-[data-mv2='desktop-items'] {
-  box-sizing: border-box;
-  width: var(--crown);
-  border: 1px solid var(--divider);
-  background: var(--surface-0);
-  color: var(--text-1);
-  box-shadow: var(--elev-1);
-}
-[data-mv2='desktop-crown'] {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: var(--crown);
-  padding: 0;
-  border-radius: var(--radius-full);
-  cursor: pointer;
-}
-[data-mv2='desktop-crown'] img {
-  width: calc(var(--crown) / 2);
-  height: auto;
-}
-[data-mv2='desktop-items'] {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-1);
-  padding: var(--space-2) 0;
-  border-radius: var(--radius-full);
-}
-[data-mv2='desktop-item'] {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0;
-  width: calc(var(--crown) - var(--space-2));
-  min-height: var(--hit);
-  padding: var(--space-1) 0;
-  border: 0;
-  border-radius: var(--radius-full);
-  background: transparent;
-  color: var(--text-1);
-  cursor: pointer;
-}
-[data-mv2='desktop-item'] small {
-  font-size: var(--fs-1);
-}
-[data-mv2='desktop-item'][aria-current='page'] {
-  background: var(--surface-2);
 }
 /* The top bar's round Search button, where the account button was (founder, 2026-11-17). */
 [data-mv2='home-bar'] {
@@ -5530,9 +4852,6 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   z-index: calc(var(--z-controls) + 4);
   pointer-events: none;
 }
-[data-mv2='home']:has([data-mv2='pinpeek']:not([hidden]):not([data-raised])) [data-mv2='explore-crown'] {
-  pointer-events: auto;
-}
 [data-mv2='pinpeek-back'],
 [data-mv2='pinpeek-close'] {
   flex: none;
@@ -5952,14 +5271,6 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 [data-mv2='sheet'][data-inline] [data-mv2='scroller'] [data-mv2='xrow'] * {
   touch-action: var(--mv2-ta-row, pan-x pan-y);
 }
-/* the crown on the carousel's top edge (lowered); raised, the bar's Close does its job and the crown waits there hidden,
-   so lowering the carousel never sends it gliding up from the foot */
-[data-mv2='home']:has([data-mv2='pinpeek']:not([hidden])) [data-mv2='explore-crown'] {
-  transform: translate(-50%, calc((var(--pp-peek) - var(--safe-bottom) - var(--space-4) - var(--crown) / 2) * -1));
-}
-[data-mv2='home']:has([data-mv2='pinpeek'][data-raised]:not([hidden])) [data-mv2='explore-crown'] {
-  visibility: hidden;
-}
 /* the map's corner, credit and controls clear the lowered carousel */
 [data-mv2='home'][data-crown]:has([data-mv2='pinpeek']:not([hidden])) {
   --explore-h: var(--pp-peek);
@@ -5975,12 +5286,6 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 @media (max-width: 47.9375rem) {
   [data-mv2='home'][data-crown]:has([data-mv2='explore-host'][data-mode='rest']) {
     --explore-h: calc(var(--xp-dock-h) + var(--space-4) + var(--space-5));
-  }
-  [data-mv2='home'][data-crown]:has([data-mv2='explore-host'][data-mode='strip']) {
-    --explore-h: calc(var(--xp-strip) + var(--space-4) + var(--xp-dock-h));
-  }
-  [data-mv2='home'][data-crown]:has([data-mv2='explore-host'][data-mode='focus']) {
-    --explore-h: calc(var(--xp-focus) + var(--space-4) + var(--xp-dock-h));
   }
   [data-mv2='home'][data-crown]:has([data-mv2='pinpeek']:not([hidden]):not([data-raised])) {
     /* cards flush to screen foot; foot nav hidden while peek shows */
@@ -6021,7 +5326,6 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 /* One nav only: hide the under-map dock / nudge while Explore or Me show the shared glass pill. */
 [data-mv2='map-stage'][data-over] [data-mv2='explore-host'],
 [data-mv2='map-stage'][data-over] [data-mv2='explore-dock'],
-[data-mv2='map-stage'][data-over] [data-mv2='explore-nudge'],
 [data-mv2='map-stage'][data-over] [data-mv2='phone-pull'],
 [data-mv2='map-stage'][data-over] [data-mv2='pinpeek'] {
   visibility: hidden;
@@ -6063,121 +5367,9 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
     rgb(var(--veil-rgb) / calc((var(--veil-right) + var(--veil-left)) / 2)) 55%,
     rgb(var(--veil-rgb) / var(--veil-left)) 100%);
 }
-
-/* the group tones: one muted, contrast-tested colour per group (4j's tokens) */
-[data-mv2='xs'] [data-group='worship'] { --tone: var(--cat-worship); }
-[data-mv2='xs'] [data-group='serve'],
-[data-mv2='xs'] [data-group='ideas'] { --tone: var(--cat-serve); }
-[data-mv2='xs'] [data-group='culture'] { --tone: var(--cat-culture); }
-[data-mv2='xs'] [data-group='learn'] { --tone: var(--cat-learn); }
-[data-mv2='xs'] [data-group='audiences'] { --tone: var(--cat-audiences); }
-[data-mv2='xs'] [data-group='business'] { --tone: var(--cat-business); }
-[data-mv2='xs'] [data-group='events'] { --tone: var(--accent-ink); }
-
-[data-mv2='xs'] {
-  --tone: var(--accent-ink);
-  position: absolute;
-  inset: 0;
-  z-index: var(--z-controls);
-  color: var(--text-1);
-  font-family: var(--font-body);
-  animation: xs-in var(--dur-slow) var(--ease-enter);
-}
 @keyframes xs-in {
   from { transform: translateX(100%); }
   to { transform: translateX(0); }
-}
-[data-mv2='xs-veil'] {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(to left,
-    rgb(var(--veil-rgb) / var(--veil-right)) 0%,
-    rgb(var(--veil-rgb) / calc((var(--veil-right) + var(--veil-left)) / 2)) 55%,
-    rgb(var(--veil-rgb) / var(--veil-left)) 100%);
-}
-/* The page scrolls up and down; a sideways drag stays ours, for the swipe back to the map. A sideways row (the pills) is
-   its own scroller, which ends the touch-action chain, so it still scrolls sideways. */
-[data-mv2='xs-scroll'] {
-  position: absolute;
-  inset: 0;
-  container: xs / inline-size;              /* the wide grids below ask how much room Explore has, not the window */
-  touch-action: pan-y;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding-bottom: var(--xs-dock-clear);
-}
-[data-mv2='xs-wrap'] {
-  width: 100%;
-  max-width: var(--xs-max);
-  margin-inline: auto;
-  padding-inline: var(--space-4);
-}
-[data-mv2='xs-sr'] {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-[data-mv2='xs-intro'] {
-  padding-top: calc(var(--space-8) + var(--space-6) + env(safe-area-inset-top, 0px));
-  padding-bottom: var(--space-3);
-}
-[data-mv2='xs-intro'] h1 {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--fs-display);
-  line-height: var(--lh-display);
-  font-weight: var(--fw-semibold);
-  letter-spacing: -0.06em;
-}
-[data-mv2='xs-intro'] h1 span {
-  color: var(--accent);
-}
-[data-mv2='xs-intro'] p {
-  margin: var(--space-2) 0 0;
-  max-width: 56ch;
-  color: var(--text-2);
-  font-size: var(--fs-2);
-  line-height: var(--lh-2);
-}
-[data-mv2='xs-views'] {
-  display: flex;
-  gap: var(--space-1);
-  width: max-content;
-  max-width: 100%;
-  margin-top: var(--space-4);
-  padding: var(--space-1);
-  border-radius: var(--radius-full);
-  background: var(--float-bg);
-  box-shadow: inset 0 1px var(--float-glint), var(--float-shadow);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-[data-mv2='xs-view'] {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-height: var(--ctrl-btn);
-  padding: 0 var(--space-2);
-  border: 0;
-  border-radius: var(--radius-full);
-  background: transparent;
-  color: var(--text-2);
-  font-size: var(--fs-2);
-  font-weight: var(--fw-semibold);
-  white-space: nowrap;
-  cursor: pointer;
-}
-[data-mv2='xs-view'][aria-pressed='true'] {
-  background: var(--surface-1);
-  color: var(--text-1);
-  box-shadow: var(--elev-1);
-}
-[data-mv2='xs-view'][aria-pressed='true'] svg {
-  color: var(--accent-ink);
 }
 /* A small phone (320 px) cannot fit all three views with their icons: the words matter more (INNOV-01, 2026-11-28) */
 @container xs (max-width: 22.4rem) {
@@ -6185,634 +5377,13 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
     display: none;
   }
 }
-[data-mv2='xs-sentinel'] {
-  height: 1px;
-}
-/* the search and the pills: they stick to the top once the intro has scrolled away */
-[data-mv2='xs-controls'] {
-  position: sticky;
-  top: 0;
-  z-index: var(--z-sticky);
-  padding: var(--space-2) 0 var(--space-3);
-}
-[data-mv2='xs-controls'][data-stuck] {
-  padding-top: calc(var(--space-8) + var(--space-5) + env(safe-area-inset-top, 0px));
-  background: var(--float-solid);
-  box-shadow: var(--float-shadow);
-}
-[data-mv2='xs-search-line'] {
-  display: flex;
-  gap: var(--space-2);
-}
-[data-mv2='xs-search'] {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--hit);
-  padding: 0 var(--space-4);
-  border: 1px solid var(--float-line);
-  border-radius: var(--radius-full);
-  background: var(--float-solid);
-  color: var(--text-2);
-}
-[data-mv2='xs-search']:focus-within {
-  outline: var(--focus-w) solid var(--focus-ring);
-  outline-offset: var(--focus-offset);
-}
-[data-mv2='xs-search'] input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  outline: none;
-  background: transparent;
-  color: var(--text-1);
-  font-size: var(--fs-2);
-}
-[data-mv2='xs-refine-btn'] {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--hit);
-  padding: 0 var(--space-4);
-  border: 1px solid var(--float-line);
-  border-radius: var(--radius-full);
-  background: var(--float-solid);
-  color: var(--text-1);
-  font-size: var(--fs-2);
-  font-weight: var(--fw-semibold);
-  cursor: pointer;
-}
-[data-mv2='xs-refine-btn'][data-active] {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-}
-[data-mv2='xs-pills'] {
-  display: flex;
-  gap: var(--space-2);
-  margin-top: var(--space-2);
-  overflow-x: auto;
-  scrollbar-width: none;
-  padding-bottom: var(--space-1);
-}
-[data-mv2='xs-pill'] {
-  flex: none;
-  min-height: var(--ctrl-btn);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--float-line);
-  border-radius: var(--radius-full);
-  background: var(--float-solid);
-  color: var(--text-1);
-  font-size: var(--fs-2);
-  font-weight: var(--fw-semibold);
-  white-space: nowrap;
-  cursor: pointer;
-}
-[data-mv2='xs-pill'][aria-pressed='true'] {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-contrast);
-}
-
-/* sections */
-main[data-mv2='xs-wrap'] {
-  padding-top: var(--space-3);
-}
-[data-mv2='xs-section'] {
-  margin-bottom: var(--space-7);
-}
-[data-mv2='xs-section-head'] {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: var(--space-3);
-  margin-bottom: var(--space-3);
-}
-[data-mv2='xs-section-head'] h2,
-[data-mv2='xs-results-head'] h2,
-[data-mv2='xs-dir-nav'] h2 {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--fs-4);
-  line-height: var(--lh-4);
-  font-weight: var(--fw-semibold);
-  letter-spacing: -0.03em;
-}
-[data-mv2='xs-section-head'] p {
-  margin: var(--space-1) 0 0;
-  color: var(--text-2);
-  font-size: var(--fs-1);
-}
-[data-mv2='xs-link'] {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-height: var(--ctrl-btn);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--accent-ink);
-  font-size: var(--fs-2);
-  font-weight: var(--fw-semibold);
-  white-space: nowrap;
-  cursor: pointer;
-}
-[data-mv2='xs-link']:hover {
-  text-decoration: underline;
-}
-
-/* a card: the shared look. A row by default; the week's feature is larger */
-[data-mv2='xs-card'],
-[data-mv2='xs-question'],
-[data-mv2='xs-dir-nav'],
-[data-mv2='xs-empty'] {
-  border: 1px solid var(--float-line);
-  border-radius: var(--radius-card);
-  background:
-    linear-gradient(105deg, color-mix(in srgb, var(--tone) var(--wash), transparent) 0%, transparent 45%),
-    var(--float-bg);
-  box-shadow: inset 0 1px var(--float-glint), var(--float-shadow);
-}
-[data-mv2='xs-card'],
-[data-mv2='xs-question'],
-[data-mv2='xs-dir-btn'] {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  min-width: 0;
-  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2);
-  color: var(--text-1);
-  text-align: left;
-  cursor: pointer;
-  transition: transform var(--dur-fast) var(--ease-enter);
-}
-[data-mv2='xs-card']:active,
-[data-mv2='xs-question']:active {
-  transform: scale(0.98);
-}
-[data-mv2='xs-rows'] {
-  display: grid;
-  gap: var(--space-2);
-}
-[data-mv2='xs-art'] {
-  position: relative;
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: var(--xs-row-img);
-  height: var(--xs-row-img);
-  overflow: hidden;
-  border-radius: var(--radius-inner);
-  background: color-mix(in srgb, var(--tone) 14%, var(--surface-1));
-  color: var(--tone);
-}
-[data-mv2='xs-art'] img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-[data-mv2='xs-glyph'],
-[data-mv2='xs-glyph'] svg {
-  display: grid;
-  place-items: center;
-  width: var(--pin-glyph-size);
-  height: var(--pin-glyph-size);
-}
-[data-mv2='xs-copy'] {
-  display: grid;
-  gap: var(--space-1);
-  flex: 1;
-  min-width: 0;
-}
-[data-mv2='xs-kind'] {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: color-mix(in srgb, var(--tone) 72%, var(--text-1));
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  font-weight: var(--fw-semibold);
-}
-[data-mv2='xs-kind']::before {
-  content: '';
-  flex: none;
-  width: var(--xs-dot);
-  height: var(--xs-dot);
-  border: var(--focus-w) solid var(--tone);
-  border-radius: var(--radius-full);
-}
-[data-mv2='xs-title'] {
-  font-size: var(--fs-2);
-  line-height: var(--lh-2);
-  font-weight: var(--fw-semibold);
-  letter-spacing: -0.01em;
-  overflow-wrap: anywhere;
-}
-[data-mv2='xs-meta'] {
-  color: var(--text-2);
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-}
-[data-mv2='xs-chev'] {
-  flex: none;
-  color: var(--text-2);
-}
-/* the week's feature: picture and words side by side on a wide screen, stacked on a phone */
-[data-mv2='xs-feature-grid'] {
-  display: grid;
-  gap: var(--space-3);
-}
-[data-mv2='xs-side'] {
-  display: grid;
-  gap: var(--space-2);
-}
-[data-mv2='xs-card'][data-mode='feature'] {
-  position: relative;
-  flex-direction: column;
-  align-items: stretch;
-  padding: var(--space-2);
-  background:
-    linear-gradient(115deg, var(--float-bg) 35%, color-mix(in srgb, var(--tone) var(--wash), var(--float-bg))),
-    var(--float-bg);
-}
-[data-mv2='xs-card'][data-mode='feature'] [data-mv2='xs-art'] {
-  width: 100%;
-  height: var(--xs-feature-img);
-}
-[data-mv2='xs-card'][data-mode='feature'] [data-mv2='xs-copy'] {
-  padding: var(--space-2) var(--space-7) var(--space-2) var(--space-2);
-}
-[data-mv2='xs-card'][data-mode='feature'] [data-mv2='xs-title'] {
-  font-family: var(--font-display);
-  font-size: var(--fs-4);
-  line-height: var(--lh-4);
-  letter-spacing: -0.03em;
-}
-[data-mv2='xs-card'][data-mode='feature'] [data-mv2='xs-chev'] {
-  position: absolute;
-  right: var(--space-4);
-  bottom: var(--space-4);
-}
-/* Things to do: the "where to" questions */
-[data-mv2='xs-todo'] {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-[data-mv2='xs-q-glyph'] {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: var(--ctrl-btn);
-  height: var(--ctrl-btn);
-  border-radius: var(--radius-full);
-  background: var(--accent-soft);
-  color: var(--accent-ink);
-}
-[data-mv2='xs-todo'][data-big] [data-mv2='xs-question'] {
-  min-height: calc(var(--hit) * 2);
-}
-[data-mv2='xs-lanes'] {
-  display: grid;
-  gap: 0 var(--space-4);
-}
-/* Categories: the directory beside its rows */
-[data-mv2='xs-directory'] {
-  display: grid;
-  gap: var(--space-5);
-}
-[data-mv2='xs-dir-nav'] {
-  display: grid;
-  gap: var(--space-1);
-  align-self: start;
-  padding: var(--space-3);
-}
-[data-mv2='xs-dir-nav'] h2 {
-  margin: var(--space-1) var(--space-2) var(--space-2);
-}
-[data-mv2='xs-dir-btn'] {
-  --tone: var(--accent-ink);
-  border: 0;
-  border-radius: var(--radius-inner);
-  background: transparent;
-}
-[data-mv2='xs-dir-btn']:hover {
-  background: color-mix(in srgb, var(--tone) 10%, transparent);
-}
-[data-mv2='xs-dir-btn'] [data-mv2='xs-q-glyph'] {
-  background: color-mix(in srgb, var(--tone) 16%, var(--surface-1));
-  color: var(--tone);
-}
-[data-mv2='xs-count'] {
-  color: var(--text-2);
-  font-size: var(--fs-1);
-  font-variant-numeric: tabular-nums;
-}
-/* results */
-[data-mv2='xs-results-head'] {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  margin-bottom: var(--space-3);
-}
-[data-mv2='xs-results-head'] h2:focus {
-  outline: none;
-}
-[data-mv2='xs-results-head'] p {
-  margin: var(--space-1) 0 0;
-  color: var(--text-2);
-  font-size: var(--fs-2);
-}
-[data-mv2='xs-sort'] {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-}
-[data-mv2='xs-sort'] svg {
-  position: absolute;
-  right: var(--space-3);
-  pointer-events: none;
-}
-[data-mv2='xs-select'] {
-  appearance: none;
-  min-height: var(--ctrl-btn);
-  padding: 0 var(--space-7) 0 var(--space-3);
-  border: 1px solid var(--float-line);
-  border-radius: var(--radius-full);
-  background: var(--float-solid);
-  color: var(--text-1);
-  font-size: var(--fs-2);
-}
-[data-mv2='xs-active'] {
-  margin: 0 0 var(--space-2);
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-md);
-  background: var(--accent-soft);
-  color: var(--text-1);
-  font-size: var(--fs-2);
-}
-[data-mv2='xs-empty'] {
-  display: grid;
-  gap: var(--space-2);
-  justify-items: start;
-  padding: var(--space-5);
-}
-[data-mv2='xs-empty'] h3,
-[data-mv2='xs-empty'] p {
-  margin: 0;
-}
-[data-mv2='xs-empty'] h3 {
-  font-size: var(--fs-3);
-  font-weight: var(--fw-semibold);
-}
-[data-mv2='xs-empty'] p {
-  color: var(--text-2);
-  font-size: var(--fs-2);
-}
-[data-mv2='xs-scope'] {
-  margin: 0 0 var(--space-4);
-  color: var(--text-2);
-  font-size: var(--fs-1);
-}
-/* Wear / Learn discovery bridges (sibling apps; founder lock 2026-12-07) */
-[data-mv2='xs-bridges'] {
-  margin: var(--space-5) 0 var(--space-4);
-  padding: var(--space-4);
-  border: 1px solid var(--float-line);
-  border-radius: var(--radius-lg);
-  background: var(--float-solid);
-}
-[data-mv2='xs-bridges-title'] {
-  margin: 0;
-  font-size: var(--fs-2);
-  font-weight: var(--fw-semibold);
-  color: var(--text-1);
-}
-[data-mv2='xs-bridges-lead'] {
-  margin: var(--space-1) 0 var(--space-3);
-  font-size: var(--fs-1);
-  color: var(--text-2);
-}
-[data-mv2='xs-bridges-acts'] {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-[data-mv2='xs-bridge'] {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--ctrl-btn);
-  padding: 0 var(--space-4);
-  border: 1px solid var(--float-line);
-  border-radius: var(--radius-full);
-  background: var(--surface-1);
-  color: var(--text-1);
-  font-size: var(--fs-2);
-  font-weight: var(--fw-semibold);
-  text-decoration: none;
-}
-[data-mv2='xs-bridge']:hover {
-  border-color: var(--accent);
-}
-/* buttons in previews, empty states and Refine */
-[data-mv2='xs-acts'] {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-[data-mv2='xs-act'] {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--ctrl-btn);
-  padding: 0 var(--space-4);
-  border: 1px solid var(--float-line);
-  border-radius: var(--radius-full);
-  background: var(--float-solid);
-  color: var(--text-1);
-  font-size: var(--fs-2);
-  font-weight: var(--fw-semibold);
-  text-decoration: none;
-  cursor: pointer;
-}
-[data-mv2='xs-act'][aria-pressed='true'] {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
-[data-mv2='xs-act'][data-primary] {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--accent-contrast);
-}
-[data-mv2='xs-full'] {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-height: var(--ctrl-btn);
-  margin-left: auto;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--accent-ink);
-  font-size: var(--fs-2);
-  font-weight: var(--fw-semibold);
-  cursor: pointer;
-}
-[data-mv2='xs-card']:focus-visible,
-[data-mv2='xs-question']:focus-visible,
-[data-mv2='xs-dir-btn']:focus-visible,
-[data-mv2='xs-view']:focus-visible,
-[data-mv2='xs-pill']:focus-visible,
-[data-mv2='xs-act']:focus-visible,
-[data-mv2='xs-full']:focus-visible,
-[data-mv2='xs-link']:focus-visible,
-[data-mv2='xs-close']:focus-visible,
-[data-mv2='xs-refine-btn']:focus-visible,
 [data-mv2='xs-edge']:focus-visible > span {
   outline: var(--focus-w) solid var(--focus-ring);
   outline-offset: var(--focus-offset);
 }
-
-/* the preview and Refine: a bottom sheet on a phone, a centred panel on a wide screen */
-[data-mv2='xs-preview'],
-[data-mv2='xs-refine'] {
-  width: 100%;
-  max-width: none;
-  max-height: calc(94dvh - env(safe-area-inset-top, 0px));
-  margin: auto 0 0;
-  padding: 0;
-  border: 1px solid var(--float-line);
-  border-radius: var(--radius-card) var(--radius-card) 0 0;
-  background: var(--float-bg);
-  backdrop-filter: blur(var(--float-blur));
-  color: var(--text-1);
-  box-shadow: var(--elev-2);
-  overscroll-behavior: contain;
-}
-[data-mv2='xs-preview']::backdrop,
-[data-mv2='xs-refine']::backdrop {
-  background: var(--nav-dim);
-}
-[data-mv2='xs-preview'][open],
-[data-mv2='xs-refine'][open] {
-  animation: xs-sheet-in var(--dur-slow) var(--ease-enter);
-}
 @keyframes xs-sheet-in {
   from { transform: translateY(var(--space-8)); opacity: 0; }
   to { transform: translateY(0); opacity: 1; }
-}
-[data-mv2='xs-preview'] {
-  background:
-    linear-gradient(160deg, color-mix(in srgb, var(--tone) var(--wash), transparent) 0%, transparent 40%),
-    var(--float-bg);
-}
-[data-mv2='xs-dialog-top'] {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-5);
-}
-[data-mv2='xs-dialog-top'] strong {
-  font-size: var(--fs-2);
-  font-weight: var(--fw-semibold);
-}
-[data-mv2='xs-close'] {
-  display: grid;
-  place-items: center;
-  width: var(--hit);
-  height: var(--hit);
-  border: 0;
-  border-radius: var(--radius-full);
-  background: transparent;
-  color: var(--text-1);
-  cursor: pointer;
-}
-[data-mv2='xs-close']:hover {
-  background: var(--surface-2);
-}
-[data-mv2='xs-dialog-body'] {
-  display: grid;
-  gap: var(--space-3);
-  padding: 0 var(--space-5) calc(var(--space-6) + var(--safe-bottom));
-}
-[data-mv2='xs-dialog-body'] [data-mv2='xs-art'][data-role='preview']:not([data-empty]) {
-  width: 100%;
-  height: var(--xs-preview-img);
-}
-[data-mv2='xs-dialog-body'] h2 {
-  margin: 0;
-  font-size: var(--fs-4);
-  line-height: var(--lh-4);
-  font-weight: var(--fw-semibold);
-  letter-spacing: -0.02em;
-}
-[data-mv2='xs-preview'] [data-mv2='xs-dialog-body'] h2 {
-  font-family: var(--font-display);
-  letter-spacing: -0.03em;
-}
-[data-mv2='xs-detail'] {
-  margin: 0;
-  color: var(--text-2);
-  font-size: var(--fs-2);
-  line-height: var(--lh-2);
-  display: -webkit-box;
-  -webkit-line-clamp: 4;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-[data-mv2='xs-dialog-body'] dl {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: var(--space-2) var(--space-3);
-  margin: 0;
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--float-line);
-  font-size: var(--fs-2);
-  line-height: var(--lh-2);
-}
-[data-mv2='xs-dialog-body'] dt {
-  font-weight: var(--fw-semibold);
-}
-[data-mv2='xs-dialog-body'] dd {
-  margin: 0;
-  color: var(--text-2);
-  overflow-wrap: anywhere;
-}
-[data-mv2='xs-field'] {
-  display: grid;
-  gap: var(--space-1);
-  margin: 0;
-  padding: var(--space-2) var(--space-3) var(--space-3);
-  border: 0;
-  border-radius: var(--radius-inner);
-  background: var(--float-solid);
-}
-[data-mv2='xs-field'] legend {
-  padding: var(--space-2) 0 0;
-  font-size: var(--fs-2);
-  font-weight: var(--fw-semibold);
-}
-[data-mv2='xs-chips'] {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-[data-mv2='xs-check'] {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--ctrl-btn);
-  font-size: var(--fs-2);
-}
-[data-mv2='xs-check'] input {
-  accent-color: var(--accent-ink);
 }
 
 /* Half-circle edge fades (half prior size). True circle + overflow clip — no rectangular
@@ -6894,8 +5465,7 @@ main[data-mv2='xs-wrap'] {
   padding-left: var(--xs-edge-arrow-inset);
 }
 /* the edges hide while the map's own panels are up */
-[data-mv2='map-stage']:has([data-mv2='pinpeek']:not([hidden])) > [data-mv2='xs-edge'],
-[data-mv2='map-stage']:has([data-mv2='explore'][data-open]) > [data-mv2='xs-edge'] {
+[data-mv2='map-stage']:has([data-mv2='pinpeek']:not([hidden])) > [data-mv2='xs-edge'] {
   display: none;
 }
 
@@ -6947,34 +5517,6 @@ main[data-mv2='xs-wrap'] {
 [data-mv2='pinpeek'] [data-mv2='card-media'] {
   border-radius: var(--radius-card);
 }
-/* a preview with no photo: a small plate, not an empty picture */
-[data-mv2='xs-art'][data-role='preview'][data-empty] {
-  width: var(--xs-row-img);
-  height: var(--xs-row-img);
-}
-/* a feature with no photo: the picture shrinks to a row's, and the words carry the card */
-[data-mv2='xs-card'][data-mode='feature'][data-noimg] {
-  flex-direction: row;
-  align-items: center;
-}
-[data-mv2='xs-card'][data-mode='feature'][data-noimg] [data-mv2='xs-art'] {
-  width: var(--xs-row-img);
-  height: var(--xs-row-img);
-}
-/* a wide screen (ConnectChrome.useWide, the same switch as the rail) */
-[data-mv2='xs'][data-wide] [data-mv2='xs-view'] {
-  gap: var(--space-2);
-  padding: 0 var(--space-3);
-}
-[data-mv2='xs'][data-wide] [data-mv2='xs-wrap'] {
-  padding-inline: var(--space-7);
-}
-[data-mv2='xs'][data-wide] [data-mv2='xs-intro'] {
-  padding-top: var(--space-8);
-}
-[data-mv2='xs'][data-wide] [data-mv2='xs-controls'][data-stuck] {
-  padding-top: var(--space-3);
-}
 /* The side-by-side grids need room, not just the rail: beside the rail on a tablet (768 px) Explore is about 550 px wide,
    and two columns there squeezed every label onto three lines (INNOV-01, 2026-11-28). Under 40rem they stay stacked. */
 @container xs (min-width: 40rem) {
@@ -6998,55 +5540,7 @@ main[data-mv2='xs-wrap'] {
     grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   }
 }
-[data-mv2='xs'][data-wide] [data-mv2='xs-rows'] {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--explore-card-w)), 1fr));
-}
-[data-mv2='xs'][data-wide] [data-mv2='xs-dir-rows'] [data-mv2='xs-rows'],
-[data-mv2='xs'][data-wide] [data-mv2='xs-lanes'] [data-mv2='xs-rows'] {
-  grid-template-columns: minmax(0, 1fr);
-}
-[data-mv2='xs'][data-wide] [data-mv2='xs-preview'],
-[data-mv2='xs'][data-wide] [data-mv2='xs-refine'] {
-  width: min(var(--xs-preview-w), calc(100% - var(--space-7)));
-  margin: auto;
-  border-radius: var(--radius-card);
-}
-[data-mv2='xs'][data-wide] [data-mv2='xs-refine'] {
-  width: min(var(--xs-refine-w), calc(100% - var(--space-7)));
-}
-@media (prefers-reduced-motion: reduce) {
-  [data-mv2='xs'],
-  [data-mv2='xs-preview'][open],
-  [data-mv2='xs-refine'][open] {
-    animation: none;
-  }
-}
-
 /* ── 4n. Explore kind switch (app/map-v2-switch.tsx): All / Events / Places / Contributors, the round Filter button, vertical lists ── */
-[data-mv2='xsbar'] {
-  position: sticky;
-  top: 0;
-  z-index: var(--z-sticky);
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  /* no white band of its own (founder, 2026-12-22): the panel's veil shows through; rows that scroll under it blur */
-  background: transparent;
-  -webkit-backdrop-filter: blur(var(--map-feather-blur));
-  backdrop-filter: blur(var(--map-feather-blur));
-}
-[data-mv2='xswitch'],
-[data-mv2='xfilter-row'] {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-[data-mv2='xswitch-tab'],
 [data-mv2='xfilter-chip'] {
   flex: 0 0 auto;
   display: inline-flex;
@@ -7066,7 +5560,6 @@ main[data-mv2='xs-wrap'] {
   white-space: nowrap;
   cursor: pointer;
 }
-[data-mv2='xswitch-tab'][aria-selected='true'],
 [data-mv2='xfilter-chip'][aria-pressed='true'] {
   background: var(--xp-tile-on);
   border-color: var(--text-1);
@@ -7082,170 +5575,9 @@ main[data-mv2='xs-wrap'] {
   background: var(--chip, var(--text-1));
   box-shadow: 0 0 var(--space-2) var(--chip, var(--text-1));
 }
-/* A category is chosen: a small gold dot on the round Filter, and a quiet line under the bar that says so (with its way out). */
-[data-mv2='xfilter-btn'] {
-  position: relative;
-}
-[data-mv2='xfilter-btn'][data-on]:not([data-open])::after {
-  content: '';
-  position: absolute;
-  top: var(--space-1);
-  right: var(--space-1);
-  width: var(--space-2);
-  height: var(--space-2);
-  border-radius: var(--radius-full);
-  background: var(--accent);
-}
-[data-mv2='xfilter-note'] {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  margin: 0;
-  padding: var(--space-1) var(--space-4) var(--space-2);
-  color: var(--text-2);
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-}
-[data-mv2='xfilter-note'] button {
-  flex: none;
-  min-height: var(--hit);
-  padding: 0 var(--space-2);
-  border: 0;
-  background: none;
-  color: var(--text-1);
-  font: inherit;
-  font-weight: var(--fw-semibold);
-  text-decoration: underline;
-  cursor: pointer;
-}
-/* The Filter: a quiet round button, always in the bar's top right corner while the list scrolls under it. */
-[data-mv2='xfilter-btn'] {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--hit);
-  height: var(--hit);
-  padding: 0;
-  border: 1px solid var(--xp-tile-line);
-  border-radius: var(--radius-full);
-  background: var(--xp-tile);
-  color: var(--text-1);
-  box-shadow: inset 0 1px var(--float-glint), var(--float-shadow);
-  cursor: pointer;
-}
-[data-mv2='xfilter-btn'][data-open] {
-  background: var(--xp-tile-on);
-  border-color: var(--text-1);
-}
-[data-mv2='xswitch-tab']:focus-visible,
-[data-mv2='xfilter-chip']:focus-visible,
-[data-mv2='xfilter-btn']:focus-visible,
-[data-mv2='xlrow']:focus-visible,
-[data-mv2='xcrow']:focus-visible {
+[data-mv2='xfilter-chip']:focus-visible {
   outline: var(--focus-w) solid var(--focus-ring);
   outline-offset: var(--focus-offset);
-}
-[data-mv2='explore'][data-open] [data-mv2='xswitch'],
-[data-mv2='explore'][data-open] [data-mv2='xswitch'] *,
-[data-mv2='explore'][data-open] [data-mv2='xfilter-row'],
-[data-mv2='explore'][data-open] [data-mv2='xfilter-row'] * {
-  touch-action: pan-x pan-y;
-}
-[data-mv2='xlist'] {
-  padding: 0 var(--space-4);
-}
-[data-mv2='xlist-note'] {
-  margin: 0;
-  padding: var(--space-1) 0 var(--space-2);
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  color: var(--xp-muted);
-}
-[data-mv2='xlist-rows'] {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-[data-mv2='xfocus'] [data-mv2='xlist-rows'] {
-  padding: 0 var(--space-4);
-}
-[data-mv2='xlrow'],
-[data-mv2='xcrow'] {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  min-height: var(--hit);
-  padding: var(--space-2) 0;
-  border: 0;
-  border-bottom: 1px solid var(--divider);
-  background: transparent;
-  color: var(--text-1);
-  font-family: var(--font-body);
-  text-align: left;
-  cursor: pointer;
-}
-[data-mv2='xlrow-media'] {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--xl-media);
-  height: var(--xl-media);
-  border-radius: var(--radius-md);
-  background: var(--xp-tile);
-  color: var(--xp-tile-ink);
-  overflow: hidden;
-}
-[data-mv2='xlrow-media'] img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-[data-mv2='xlrow-body'],
-[data-mv2='xcrow-body'] {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-[data-mv2='xlrow-body'] b,
-[data-mv2='xcrow-body'] b {
-  font-size: var(--fs-2);
-  line-height: var(--lh-2);
-  font-weight: var(--fw-semibold);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-[data-mv2='xlrow-body'] small,
-[data-mv2='xcrow-body'] small {
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  color: var(--xp-muted);
-}
-[data-mv2='xcrow-body'] [data-mv2='followers'] {
-  color: var(--text-2);
-}
-[data-mv2='xlrow-cue'],
-[data-mv2='xcrow-cue'] {
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  font-weight: var(--fw-semibold);
-  color: var(--accent-ink);
-}
-[data-mv2='xcrow-dist'] {
-  flex: none;
-  font-size: var(--fs-1);
-  color: var(--xp-muted);
-}
-[data-mv2='xlrow'][data-selected],
-[data-mv2='xcrow'][data-expanded] {
-  border-bottom-color: var(--accent-ink);
 }
 /* A thin gold ring while a Contributor has an unread live note (D19 superseded 2026-12-17): no countdown, no count, no motion. */
 [data-mv2='moment-ring'] {

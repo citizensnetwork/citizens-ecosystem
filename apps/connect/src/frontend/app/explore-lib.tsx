@@ -1,0 +1,380 @@
+// ════════════════════════════════════════════════════════════════════
+//  Citizens Connect — Explore, the part that decides what is shown (founder's drawing, approved 2026-12-26)
+//  ------------------------------------------------------------------
+//  Every section, bubble, filter and day in Explore and its pull-up is worked out here, from listings the app already holds.
+//  A section with nothing in it is not drawn: nothing is hard coded, and nothing is shown that is not listed.
+//
+//    rowsOf        every event, place, Contributor and running "Catch us here", in one shape
+//    stat          the one short, true line about a listing: open until, on today, or when
+//    ROOMS         "What do you need?": six rooms, each with its own reasons; a reason is a test on real fields
+//    KINDS         the pull-up's kinds (Now, Eat, Worship…)
+//    businesses, artists, fresh, meetsAgain, learning, sites: the page's own sections
+//    lookOuts      what somebody asked Explore to look out for, kept on their own device
+//
+//  No React, so exploreLib.test.ts feeds it plain rows. Drawn by explore-kit, explore-sheets, connect-explore and explore-near.
+// ════════════════════════════════════════════════════════════════════
+
+export type Kind = 'event' | 'place' | 'contributor';
+export interface Point { lat: number; lng: number }
+interface Listed { id: string; category?: string; status?: string; visibility?: string; coverPhoto?: string; website?: string; createdAt?: string; lat?: number | null; lng?: number | null; organizerId?: string | null; organizerName?: string; volunteeringEnabled?: boolean }
+export interface EventIn extends Listed { title?: string; startsAt?: string; endsAt?: string; location?: string; seriesId?: string; placeId?: string }
+export interface PlaceIn extends Listed { name?: string; address?: string; openHours?: string }
+export interface PersonIn extends Listed { name?: string; kind?: string | null; profilePhoto?: string; location?: string; noFixedLocation?: boolean; openToCollaborate?: boolean; slug?: string | null; bio?: string }
+export interface PostIn { id: string; contributorId: string; title?: string; body?: string; image?: string; date?: string; createdAt?: string }
+export interface PopUpIn { contributorId: string; lat: number; lng: number; spot?: string; endsAt: string }
+export interface Sources { events?: EventIn[]; places?: PlaceIn[]; contributors?: PersonIn[] }
+
+/** One listing, whatever it is. `start` and `end` in ms, 0 when there is none. `out`: a Contributor who is out right now. */
+export interface Row {
+  key: string; id: string; type: Kind; title: string; what: string; kindWord: string; cat: string; group: string; where: string; address: string;
+  start: number; end: number; hours: string; photo: string; ownerId: string; ownerName: string; site: string; helps: boolean; born: number;
+  series: string; placeId: string; online: boolean; roams: boolean; collab: boolean; lat: number; lng: number; pinned: boolean; km: number; out: { until: number } | null; blob: string;
+}
+/** Where distances are measured from. `mine`: the person's own location, so "away" is true. */
+export interface From { lat: number; lng: number; mine: boolean }
+export interface Stat { text: string; now: boolean; tone: 'today' | 'open' | 'plain' }
+
+const HOUR = 3600000;
+const DAY = 24 * HOUR;
+const WEEK = 7 * DAY;
+const DAYS_SHOWN = 7;          // days in the strip under "What's on"
+const DAYS_AHEAD = 28;         // ...and how far ahead they may be: under a month, so a day's number is never said twice
+
+// The words live in map-v2-strings (`ex`), the one file every new word in Connect lives in.
+export const W = window.MapV2Strings.ex;
+
+// ── small helpers ───────────────────────────────────────────────────
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const ms = (v?: string | null) => { const t = v ? Date.parse(v) : NaN; return Number.isFinite(t) ? t : 0; };
+const fold = (t: string) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const byTitle = (a: Row, b: Row) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id);
+const kindWord = (k?: string | null) => (k === 'ministry' || k === 'organization' || k === 'business' || k === 'individual' ? W.word[k] : '');
+const NOWHERE = /^(?:\d+|south africa|gauteng|limpopo|mpumalanga|north west|free state|kwazulu-natal|western cape|eastern cape|northern cape|.*metropolitan municipality|.*\bward \d+)$/i;
+
+/** The suburb (or town) of an address: the part before the city. "12 Main Rd, Hatfield, Pretoria, 0083" gives "Hatfield". */
+export function areaName(address: string) {
+  const street = window.MapV2Explore.looksStreet;
+  const parts = String(address || '').split(',').map((p) => p.replace(/^\s*\d{4}\s+/, '').trim()).filter((p) => !!p && !NOWHERE.test(p));
+  const areas = parts.filter((p) => !street(p));
+  const list = areas.length ? areas : parts;
+  return list.length > 1 ? list[list.length - 2] : (list[0] || '');
+}
+/** A website as { href, host }, or null: https only, never a link with somebody's session in it. */
+export function siteOf(url: string) {
+  const t = String(url || '').trim();
+  if (!t) return null;
+  try {
+    const u = new URL(/^https?:\/\//i.test(t) ? t.replace(/^http:/i, 'https:') : 'https://' + t);
+    return u.protocol === 'https:' && u.hostname.indexOf('.') > 0 ? { href: u.href, host: u.hostname.replace(/^www\./, '') } : null;
+  } catch { return null; }
+}
+/** "1.4", "12", "0.1": a distance for the eye, never finer than a pin is. */
+export const kmText = (km: number) => (km < 0.1 ? '0.1' : km < 10 ? String(Number(km.toFixed(1))) : String(Math.round(km)));
+
+const ONLINE = /\b(?:online|zoom|live ?stream|google meet|microsoft teams)\b/i;
+
+/** Every listing the app holds, in one shape. A finished, cancelled or private event is not something to turn up to. */
+export function rowsOf(src: Sources, popUps: PopUpIn[], now: number, from: From | null): Row[] {
+  const D = window.DATA;
+  const groupOf = (category?: string): string => window.MapV2Explore.groupOf({ category });
+  const safe = (u?: string): string => (u ? window.UI.safeUrl(u) || '' : '');
+  const people = src.contributors || [];
+  const names = new Map(people.map((c) => [c.id, c.name || '']));
+  const out: Row[] = [];
+  const add = (type: Kind, x: Listed, more: Partial<Row> & { title: string; address: string }) => {
+    const pinned = isNum(x.lat) && isNum(x.lng);
+    const lat = pinned ? Number(x.lat) : NaN;
+    const lng = pinned ? Number(x.lng) : NaN;
+    const cat = x.category || '';
+    const found = D.getItemCategory({ category: cat, type }) as { name?: string } | null;
+    const what = cat && found && found.name ? found.name : '';
+    const row: Row = {
+      key: type + ':' + x.id, id: x.id, type, what: type === 'event' ? '' : what, kindWord: what, cat, group: groupOf(cat), where: areaName(more.address),
+      start: 0, end: 0, hours: '', photo: safe(x.coverPhoto), ownerId: x.organizerId || '', ownerName: names.get(x.organizerId || '') || x.organizerName || '',
+      site: x.website || '', helps: !!x.volunteeringEnabled, born: ms(x.createdAt), series: '', placeId: '', online: false, roams: false, collab: false,
+      lat, lng, pinned, km: from && pinned ? window.MapV2Nearby.metersBetween(from, { lat, lng }) / 1000 : NaN, out: null, blob: '', ...more,
+    };
+    row.blob = fold([row.title, what, row.address, row.ownerName, type === 'contributor' ? row.what : W.word[type], row.hours].join(' '));
+    out.push(row);
+  };
+  (src.events || []).forEach((e) => {
+    if (e.status === 'cancelled' || (e.visibility && e.visibility !== 'public') || D.isPastEvent(e, now)) return;
+    const at = e.location || '';
+    add('event', e, { title: e.title || '', address: at, start: ms(e.startsAt), end: ms(e.endsAt), series: e.seriesId || '', placeId: e.placeId || '', online: ONLINE.test(at) });
+  });
+  (src.places || []).forEach((p) => { if (p.name) add('place', p, { title: p.name, address: p.address || '', hours: p.openHours || '' }); });
+  people.forEach((c) => {
+    if (!c.name) return;
+    const at = popUps.find((p) => p.contributorId === c.id && ms(p.endsAt) > now) || null;
+    const seen: Listed = at ? { ...c, lat: at.lat, lng: at.lng } : c;
+    add('contributor', { ...seen, coverPhoto: c.coverPhoto || c.profilePhoto }, {
+      title: c.name, address: (at && at.spot) || c.location || '', roams: !!c.noFixedLocation, collab: !!c.openToCollaborate, out: at ? { until: ms(at.endsAt) } : null,
+      ...(c.category ? {} : { what: kindWord(c.kind) }), ...(c.kind === 'business' && !groupOf(c.category) ? { group: 'business' } : {}),
+    });
+  });
+  return out;
+}
+
+/** Nearest first, then by name. What has no spot comes last. */
+export const nearest = (rows: Row[]) => rows.slice().sort((a, b) => ((isNum(a.km) ? a.km : Infinity) - (isNum(b.km) ? b.km : Infinity)) || byTitle(a, b));
+export const soonest = (rows: Row[]) => rows.slice().sort((a, b) => a.start - b.start || byTitle(a, b));
+
+/**
+ * One listing said once: a Contributor whose own place carries the same name is that place (it has the address and the hours), and a
+ * run of dates made together is its next date.
+ */
+export function once(rows: Row[]) {
+  const spots = new Set(rows.filter((r) => r.type === 'place').map((r) => fold(r.title)));
+  const runs = new Map<string, Row>();
+  rows.forEach((r) => { const was = r.series ? runs.get(r.series) : undefined; if (r.series && (!was || r.start < was.start)) runs.set(r.series, r); });
+  return rows.filter((r) => !(r.type === 'contributor' && !r.out && spots.has(fold(r.title))) && (!r.series || runs.get(r.series) === r));
+}
+
+// ── when ────────────────────────────────────────────────────────────
+const T = () => window.MapV2Time;
+/** "Sat 26 Dec, 17:30" */
+export const whenLine = (at: number) => T().dateLine(at).replace(' \u00b7 ', ', ');
+const clock = (at: number): string => T().clockTime(at) || '';
+const isoDay = (at: number) => new Intl.DateTimeFormat('en-CA', { timeZone: T().TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(at));
+const dayStart = (at: number) => T().todayRange(at).start;
+
+/** One short, true line for a listing: open until, on today, or when it is. null when there is nothing true to say. */
+export function stat(r: Row, now: number): Stat | null {
+  const S = W.time;
+  if (r.out) return { text: S.out(clock(r.out.until)), now: true, tone: 'open' };
+  if (r.type === 'event') {
+    if (!r.start) return null;
+    const days = Math.round((dayStart(r.start) - dayStart(now)) / DAY);
+    if (r.start <= now) return { text: r.end ? S.onNow(clock(r.end)) : S.today(clock(r.start)), now: true, tone: 'today' };
+    if (days === 0) return { text: S.today(clock(r.start)), now: true, tone: 'today' };
+    return { text: days === 1 ? S.tomorrow(clock(r.start)) : whenLine(r.start), now: false, tone: 'plain' };
+  }
+  if (r.hours) {
+    const o = T().openState(r.hours, now, S);
+    if (o.status !== 'unknown') return { text: o.text, now: o.status === 'open', tone: o.status === 'open' ? 'open' : 'plain' };
+    if (r.hours.length <= 40) return { text: r.hours, now: false, tone: 'plain' };
+  }
+  return r.helps ? { text: W.helpers, now: false, tone: 'plain' } : null;
+}
+
+/** The line under a listing's name in a list: when, where and how far. `timed`: its time already stands beside it. */
+export function under(r: Row, now: number, timed?: boolean) {
+  const s = timed ? null : r.type === 'event' ? (r.start ? { text: whenLine(r.start) } : null) : stat(r, now);
+  return [s ? s.text : '', r.where, isNum(r.km) ? W.km(kmText(r.km)) : ''].filter(Boolean).join(', ');
+}
+/** The line under its name on its own sheet: what it is, where, and how far, said the way it was measured. */
+export function about(r: Row, from: From | null, city: string) {
+  const far = !isNum(r.km) || !from ? '' : from.mine ? W.away(kmText(r.km)) : W.centre(kmText(r.km), city);
+  return [r.what, r.where, far].filter(Boolean).join(', ');
+}
+
+/** The next days with something on, soonest first: { at, day, wd, rows }. A day with nothing on it is not there. */
+export function daysOf(rows: Row[], now: number) {
+  const evs = soonest(rows.filter((r) => r.type === 'event' && r.start));
+  const first = dayStart(now);
+  const out: { at: number; day: string; wd: string; rows: Row[] }[] = [];
+  for (let i = 0; i < DAYS_AHEAD && out.length < DAYS_SHOWN; i++) {
+    const at = first + i * DAY;
+    const list = evs.filter((r) => (i === 0 ? r.start < at + DAY : r.start < at + DAY && Math.max(r.start, r.end) >= at && (r.start >= at || r.end - r.start > DAY)));
+    if (list.length) out.push({ at, day: T().dateParts(at + 12 * HOUR)?.day || '', wd: T().dateLine(at + 12 * HOUR).slice(0, 3), rows: list });
+  }
+  return out;
+}
+
+// ── the sections ────────────────────────────────────────────────────
+/** A fair order that changes with `turn` (a day, a week) and never with size, age or name. */
+export const fair = (rows: Row[], turn: number) => { const f = window.ConnectExplore.fairTurn; return rows.slice().sort((a, b) => f(a.id, turn) - f(b.id, turn)); };
+export const isBusiness = (r: Row) => r.type !== 'event' && r.group === 'business';
+const ARTS = ['arts-creative', 'arts-culture'];
+export const isArtist = (r: Row) => r.type !== 'event' && ARTS.indexOf(r.cat) !== -1;
+/**
+ * Where to (founder, 2026-12-26: "include coffee and other where-to items"): the places and things people go out for, beside the
+ * businesses and among the pull-up's kinds. Worship, serve, learn and meet have their own names there.
+ */
+const inCats = (...cats: string[]) => (r: Row) => cats.indexOf(r.cat) !== -1;
+export type WhereId = 'coffee' | 'shop' | 'market' | 'run' | 'create' | 'heal';
+export const WHERE_TO: { id: WhereId; icon: string; fits: (r: Row) => boolean }[] = [
+  { id: 'coffee', icon: 'coffee', fits: inCats('hospitality-cafes') },
+  { id: 'shop', icon: 'bag', fits: inCats('retail-shopping', 'christian-businesses') },
+  { id: 'market', icon: 'tent', fits: inCats('markets-expos') },
+  { id: 'run', icon: 'run', fits: inCats('sport-recreation', 'recreation-sport') },
+  { id: 'create', icon: 'palette', fits: inCats('arts-culture', 'arts-creative') },
+  { id: 'heal', icon: 'pulse', fits: inCats('care-recovery', 'health-wellness', 'safe-spaces', 'retreat-healing', 'clinic', 'rehab-development') },
+];
+/** Only the ones with something behind them, each nearest first. */
+export const whereTo = (rows: Row[]) => { const list = nearest(once(rows)); return WHERE_TO.map((w) => ({ id: w.id, rows: list.filter(w.fits) })).filter((w) => w.rows.length); };
+/** Businesses that answer the words somebody typed; all of them while nothing is typed. */
+export const findIn = (rows: Row[], q: string) => { const words = fold(q).split(/\s+/).filter(Boolean); return rows.filter((r) => words.every((w) => r.blob.indexOf(w) !== -1)); };
+export const newHere = (rows: Row[], now: number) => rows.filter((r) => r.type !== 'event' && r.born > 0 && now - r.born >= 0 && now - r.born <= WEEK).sort((a, b) => b.born - a.born);
+/** Events that meet again and again: a run of dates somebody made together, said once, with its next date. */
+export function meetsAgain(all: Row[]) {
+  const dates = new Map<string, number>();
+  all.forEach((r) => { if (r.series) dates.set(r.series, (dates.get(r.series) || 0) + 1); });
+  return soonest(once(all).filter((r) => (dates.get(r.series) || 0) > 1));
+}
+const LEARN = ['education-equipping', 'education-training'];
+export const learning = (rows: Row[]) => soonest(rows.filter((r) => r.type === 'event' && LEARN.indexOf(r.cat) !== -1)).concat(nearest(rows.filter((r) => r.type !== 'event' && LEARN.indexOf(r.cat) !== -1)));
+export function sites(rows: Row[], day: number) {
+  const seen = new Set<string>();
+  return fair(rows.filter((r) => r.type !== 'event' && r.site), day).map((r) => ({ row: r, site: siteOf(r.site) }))
+    .filter((x): x is { row: Row; site: { href: string; host: string } } => !!x.site && !seen.has(x.site.host) && !!seen.add(x.site.host)).slice(0, 6);
+}
+
+/** News by an artist, newest first (a month at most), then the artists themselves. `post`: what they wrote. */
+export function artistItems(rows: Row[], posts: PostIn[], now: number) {
+  const artists = rows.filter(isArtist);
+  const by = new Map(artists.filter((r) => r.type === 'contributor').map((r) => [r.id, r]));
+  const said = posts.filter((p) => by.has(p.contributorId) && !!p.title && now - ms(p.createdAt || p.date) < 30 * DAY)
+    .map((p) => ({ row: by.get(p.contributorId), post: p })).filter((x): x is { row: Row; post: PostIn } => !!x.row);
+  const seen = new Set(said.map((x) => x.row.key));
+  return said.map((x): { row: Row; post: PostIn | null } => x).concat(nearest(artists.filter((r) => !seen.has(r.key))).map((row) => ({ row, post: null })));
+}
+/** The month on the calendar: its days, how many empty cells come before the 1st (Monday first), and today. */
+export function monthOf(now: number) {
+  const at = T().dateParts(now);
+  const [y, m] = isoDay(now).split('-').map(Number);
+  const first = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+  return { name: new Intl.DateTimeFormat('en-ZA', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, 1))), lead: (first + 6) % 7, days: new Date(Date.UTC(y, m, 0)).getUTCDate(), today: Number(at ? at.day : 1), key: y + '-' + m };
+}
+export const dayIn = (at: number, key: string) => { const [y, m, d] = isoDay(at).split('-').map(Number); return y + '-' + m === key ? d : 0; };
+
+// ── What do you need? ───────────────────────────────────────────────
+export type RoomId = 'belong' | 'grow' | 'express' | 'rest' | 'build' | 'wander';
+export type TopicId = 'artists' | 'biz' | 'fresh';
+export interface Reason { id: string; title: string; note: string; fits?: (r: Row) => boolean; services?: 'kinds' | 'people'; wide?: 'week' }
+export interface Room { id: RoomId; title: string; sub: string; icon: string; reasons: Reason[] }
+/** Each reason is a test on what a listing really says about itself: its category, whether it asks for helpers, whether it is online. */
+export const ROOMS: Room[] = [
+  { id: 'belong', ...W.room.belong, icon: 'users', reasons: [
+    { id: 'friends', ...W.reason.friends, fits: inCats('social-gatherings', 'sport-recreation', 'mens-community', 'womens-community', 'youth-students') },
+    { id: 'community', ...W.reason.community, fits: inCats('churches-ministries', 'church-services', 'mens-community', 'womens-community', 'youth-students') }] },
+  { id: 'grow', ...W.room.grow, icon: 'book', reasons: [
+    { id: 'learn', ...W.reason.learn, fits: inCats('education-equipping', 'education-training', 'conferences-summits') },
+    { id: 'faith', ...W.reason.faith, fits: inCats('worship-prayer', 'church-services', 'conferences-summits', 'churches-ministries') }] },
+  { id: 'express', ...W.room.express, icon: 'music', reasons: [
+    { id: 'express', ...W.reason.express, fits: inCats('worship-prayer', 'arts-culture', 'arts-creative', 'outreach-missions') },
+    { id: 'serve', ...W.reason.serve, fits: (r) => r.helps }] },
+  { id: 'rest', ...W.room.rest, icon: 'heart', reasons: [
+    { id: 'quiet', ...W.reason.quiet, fits: inCats('retreat-healing', 'safe-spaces') },
+    { id: 'unwind', ...W.reason.unwind, fits: inCats('hospitality-cafes', 'recreation-sport', 'sport-recreation') }] },
+  { id: 'build', ...W.room.build, icon: 'store', reasons: [
+    { id: 'service', ...W.reason.service, services: 'kinds' },
+    { id: 'network', ...W.reason.network, fits: (r) => r.collab },
+    { id: 'team', ...W.reason.team, services: 'people' }] },
+  { id: 'wander', ...W.room.wander, icon: 'globe', reasons: [
+    { id: 'wider', ...W.reason.wider, fits: inCats('churches-ministries', 'media-broadcasting', 'outreach-missions'), wide: 'week' },
+    { id: 'online', ...W.reason.online, fits: (r) => r.online }] },
+];
+export const reasonOf = (id: string) => { for (const room of ROOMS) { const r = room.reasons.find((x) => x.id === id); if (r) return { room, reason: r }; } return null; };
+export const REASONS = ROOMS.flatMap((room) => room.reasons.map((reason) => ({ room, reason })));
+const WEEKLY = 3;
+/** What a reason brings up. `all`: every listing in the country, which only "See more of it" reads, three a week in a fair turn. */
+export function reasonRows(reason: Reason, rows: Row[], all: Row[], now: number) {
+  if (!reason.fits) return [];
+  if (reason.wide === 'week') return fair(all.filter((r) => r.type !== 'event' && reason.fits?.(r)), Math.floor(now / WEEK)).slice(0, WEEKLY);
+  return rows.filter(reason.fits);
+}
+
+/** A picture for each room: the first of its listings that has one, and not the same one twice while there is a choice. */
+export function roomPics(rows: Row[], all: Row[], now: number) {
+  const used = new Set<string>();
+  const out: Partial<Record<RoomId, string>> = {};
+  ROOMS.forEach((room) => {
+    const pics = room.reasons.flatMap((o) => nearest(reasonRows(o, rows, all, now))).map((r) => r.photo).filter(Boolean);
+    const pic = pics.find((p) => !used.has(p)) || pics[0] || '';
+    if (pic) used.add(pic);
+    out[room.id] = pic;
+  });
+  return out;
+}
+
+// ── the pull-up ─────────────────────────────────────────────────────
+export const NEAR_CARDS = 8;
+export const KINDS: { id: string; icon: string; fits: (r: Row, now: number) => boolean }[] = [
+  { id: 'now', icon: 'clock', fits: (r, now) => { const s = stat(r, now); return !!s && s.now; } },
+  { id: 'eat', icon: 'food', fits: inCats('hospitality-cafes') },
+  { id: 'worship', icon: 'music', fits: (r) => r.group === 'worship' },
+  { id: 'serve', icon: 'help', fits: (r) => r.group === 'serve' || r.helps },
+  { id: 'learn', icon: 'book', fits: inCats(...LEARN) },
+  { id: 'meet', icon: 'users', fits: (r) => r.group === 'culture' || r.group === 'audiences' },
+  { id: 'biz', icon: 'store', fits: (r) => r.group === 'business' },
+  ...WHERE_TO.filter((w) => w.id !== 'coffee'),      // coffee is the first kind, with everything to eat
+];
+/** Only the kinds with something in them, each nearest first. `km`: how far "near" goes (Infinity: as far as there is anything). */
+export function nearKinds(rows: Row[], now: number, km: number) {
+  const list = nearest(once(rows.filter((r) => r.pinned && !(r.km > km))));
+  return KINDS.map((k) => ({ id: k.id, icon: k.icon, rows: list.filter((r) => k.fits(r, now)) })).filter((k) => k.rows.length);
+}
+export const laterThisWeek = (rows: Row[], now: number, km: number) => {
+  const next = dayStart(now) + DAY;
+  return soonest(once(rows.filter((r) => r.type === 'event' && r.start >= next && r.start < next + 6 * DAY && !(r.km > km))));
+};
+
+// ── search ──────────────────────────────────────────────────────────
+const SMALL = ['the', 'for', 'and', 'with', 'near', 'place', 'somewhere', 'something'];
+export const wordsOf = (q: string) => fold(q).split(/[^a-z0-9]+/).filter((w) => w.length > 2 && SMALL.indexOf(w) === -1).map((w) => (w.length > 3 ? w.replace(/s$/, '') : w));
+export const hits = (words: string[], text: string) => { const t = fold(text); return words.some((w) => t.indexOf(w) !== -1); };
+/** Listings that answer the words, best answer first: more of the words, then nearer. */
+export function searchRows(rows: Row[], q: string) {
+  const words = wordsOf(q);
+  const score = (r: Row) => words.filter((w) => r.blob.indexOf(w) !== -1).length;
+  return nearest(rows).map((r) => ({ r, n: score(r) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n).map((x) => x.r);
+}
+
+// ── what somebody asked Explore to look out for ─────────────────────
+export type When = 'any' | 'weekend' | 'evening' | 'month';
+export type Far = '5' | '10' | '50' | 'online';
+export const WHENS: When[] = ['any', 'weekend', 'evening', 'month'];
+export const FARS: Far[] = ['5', '10', '50', 'online'];
+/** `what`: a reason's id, or '' when only words are looked for. */
+export interface Eye { what: string; words: string[]; when: When; far: Far }
+export const NO_EYE: Eye = { what: '', words: [], when: 'any', far: '50' };
+const EVENING = 17 * 60;
+const FARTHEST = 50;
+function fitsWhen(r: Row, when: When, now: number) {
+  if (when === 'any') return true;
+  if (r.type === 'event') {
+    if (!r.start) return false;
+    if (when === 'month') return whenLine(r.start).split(' ')[2] === whenLine(now).split(' ')[2] && r.start - now < 31 * DAY;
+    if (when === 'evening') return (r.start - dayStart(r.start)) / 60000 >= EVENING;
+    return /^(?:Sat|Sun)/.test(T().dateLine(r.start));
+  }
+  if (when === 'month') return true;
+  const open = r.hours ? T().parseHours(r.hours) : null;
+  if (!open) return false;
+  const days: number[][][] = open.days;
+  return when === 'weekend' ? days[0].length > 0 || days[6].length > 0 : days.some((d) => d.some((span) => span[1] > EVENING));
+}
+/** The listings that fit what was asked for, soonest and nearest first. Nothing asked, nothing found. */
+export function lookOuts(eye: Eye, rows: Row[], now: number) {
+  const hit = reasonOf(eye.what);
+  const reason = hit && hit.reason.fits ? hit.reason.fits : null;
+  if (!reason && !eye.words.length) return [];
+  const km = eye.far === 'online' ? FARTHEST : Number(eye.far);
+  return nearest(rows.filter((r) => ((reason && reason(r)) || (eye.words.length > 0 && eye.words.some((w) => searchRows([r], w).length > 0)))
+    && fitsWhen(r, eye.when, now) && (isNum(r.km) ? r.km <= km : eye.far === 'online' && (r.online || r.roams))));
+}
+
+/** What this device remembers about somebody's Explore. It never leaves the device. */
+export interface Kept { look: string[]; eye: Eye; off: string[] }
+const KEY = 'cc_explore';
+const words = (v: unknown, max: number) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && x.length > 0 && x.length <= 60).slice(0, max) : []);
+export function readKept(): Kept {
+  let raw: { look?: unknown; off?: unknown; eye?: { what?: unknown; words?: unknown; when?: unknown; far?: unknown } } = {};
+  try { raw = JSON.parse(window.localStorage.getItem(KEY) || '{}') || {}; } catch { raw = {}; }
+  const e = raw.eye || {};
+  return {
+    look: words(raw.look, REASONS.length).filter((id) => !!reasonOf(id)), off: words(raw.off, 20),
+    eye: {
+      what: typeof e.what === 'string' && reasonOf(e.what) ? e.what : '', words: words(e.words, 5),
+      when: WHENS.find((x) => x === e.when) || 'any', far: FARS.find((x) => x === e.far) || '50',
+    },
+  };
+}
+export function writeKept(k: Kept) { try { window.localStorage.setItem(KEY, JSON.stringify(k)); } catch { /* private mode: it holds for this visit */ } }
+
+export const ExploreLib = {
+  W, areaName, siteOf, kmText, rowsOf, nearest, soonest, once, whenLine, stat, under, about, daysOf, fair, artistItems, monthOf, dayIn, isBusiness, isArtist, findIn, WHERE_TO, whereTo, newHere, meetsAgain, learning, sites,
+  ROOMS, REASONS, reasonOf, reasonRows, roomPics, KINDS, NEAR_CARDS, nearKinds, laterThisWeek, wordsOf, hits, searchRows, WHENS, FARS, NO_EYE, lookOuts, readKept, writeKept,
+};
+window.ExploreLib = ExploreLib;

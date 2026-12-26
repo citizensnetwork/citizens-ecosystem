@@ -78,6 +78,14 @@ declare global {
     EventExtras: typeof import('./app/event-extras').EventExtras;
     // event-updates.tsx
     EventUpdates: typeof import('./app/event-updates').EventUpdates;
+    // explore-kit.tsx
+    ExploreKit: typeof import('./app/explore-kit').ExploreKit;
+    // explore-lib.tsx
+    ExploreLib: typeof import('./app/explore-lib').ExploreLib;
+    // explore-near.tsx
+    ExploreNear: typeof import('./app/explore-near').ExploreNear;
+    // explore-sheets.tsx
+    ExploreSheets: typeof import('./app/explore-sheets').ExploreSheets;
     // home.tsx
     HomePage: typeof import('./app/home').HomePage;
     // icons.tsx
