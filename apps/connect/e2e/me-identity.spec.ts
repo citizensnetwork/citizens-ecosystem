@@ -36,7 +36,7 @@ async function open(page: Page, seats: { org: Row; role: string }[] = [{ org: KE
     updates.push({ path: new URL(r.request().url()).pathname, as: r.request().headers()["x-contributor-id"], body });
     return r.fulfill({ json: { update: { id: "u1", body: body.body, created_at: new Date().toISOString() }, told: 4 } });
   });
-  const table = (name: string, answer: (r: Route, url: URL) => unknown) => page.route(new RegExp(`${FAKE_PROJECT.replace(/\./g, "\\.")}/rest/v1/${name}(\\?|$)`), (r: Route) => {
+  const table = (name: string, answer: (r: Route, url: URL) => unknown) => page.route((url) => url.origin === FAKE_PROJECT && url.pathname === `/rest/v1/${name}`, (r: Route) => {
     const req = r.request();
     if (req.method() === "OPTIONS") return r.fallback();
     if (req.method() === "POST") {
