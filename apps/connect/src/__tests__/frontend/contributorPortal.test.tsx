@@ -501,6 +501,27 @@ describe("from one page to another in the editor", () => {
     expect(app.openCreate).toHaveBeenCalledWith("event", app.ownEvents[0], { view: "pull" });
     expect(app.closeCreate).not.toHaveBeenCalled();
   });
+  it("however many are looked at, one Back leaves them all and focus is where it started", async () => {
+    const Flow = () => {
+      const [at, setAt] = React.useState<Any | null>(null);
+      Object.assign(app, { openCreate: (kind: string, editing: Any) => setAt({ kind, editing }), closeCreate: () => setAt(null) });
+      return el("div", null, el("button", { onClick: () => setAt({ kind: "contributor", editing: owner }) }, "See and change"), at ? el(w.CreateFlow, at) : null);
+    };
+    await show(el(Flow));
+    const opener = screen.getByRole("button", { name: "See and change" });
+    opener.focus();
+    await press(opener);
+    for (const name of ["Hope Hall", "Open evening"]) {
+      const chip = within(screen.getByRole("group", { name: "Which page to look at" })).getByRole("button", { name });
+      chip.focus();
+      await press(chip);
+    }
+    expect(q("[data-studio]")!.dataset.studio).toBe("event");
+    expect(guards).toHaveLength(1);
+    await back();
+    expect(q("[data-studio]")).toBeNull();
+    expect(document.activeElement).toBe(opener);
+  });
   it("is not offered while something new is being made", async () => {
     app.createPreset = { draft: { id: "d1", form: { title: "Garden day", date: day(at(10)), time: "09:00", location: "Hope Hall", lat: -25.75, lng: 28.23, category: "worship" } } };
     await editor({ kind: "event" });

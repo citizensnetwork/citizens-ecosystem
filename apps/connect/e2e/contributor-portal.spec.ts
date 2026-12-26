@@ -167,7 +167,7 @@ test("How others see you: from their page to a place and an event, in the same l
   await info.attach("studio-switch", { body: await page.screenshot(), contentType: "image/png" });
   await which.getByRole("button", { name: "The roastery" }).click();
   const place = page.locator("[data-studio='place']");
-  await expect(place.getByRole("button", { name: "Full page" })).toHaveAttribute("aria-pressed", "true");
+  await expect(place.getByRole("button", { name: "Full page", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(place.locator("[data-mv2='studio-stage']")).toContainText("Watch the beans go in.");
   await place.locator("[data-part='name']").click();
   await dialog(page).getByRole("textbox", { name: "What is it called?" }).fill("The old roastery");
