@@ -17,7 +17,7 @@
 //  explore.panel (the nav). Styles: assets/explore.css; the nav's own are in map-v2.css (4757). Public surface: window.ExploreNear.
 // ════════════════════════════════════════════════════════════════════
 import type { PointerEvent as Press, MouseEvent as Click, KeyboardEvent as Key, RefObject } from 'react';
-import type { Row, From } from './explore-lib';
+import type { Row, From, WhereId } from './explore-lib';
 import type { Chip, IconName } from './explore-kit';
 
 const h = React.createElement;
@@ -338,10 +338,10 @@ function Panel(props: Props) {
       h('div', { className: 'ex-near-panel' },
         h('button', { type: 'button', className: 'ex-grab', 'data-pull': '', 'aria-label': low ? W.near.show : W.near.open, onClick: tap(up),
           onKeyDown: (e: Key<HTMLElement>) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); if (e.key === 'ArrowUp') up(); else down(); } } }, h('span')),
-        h('div', { ref: body, className: 'ex-near-in' },
-          h('div', { className: 'ex-near-top' }, h('button', { type: 'button', className: 'ex-near-tuck', 'data-pull': '', 'aria-label': W.near.title + ', ' + count + '. ' + (low ? W.near.show : W.near.lower), onClick: tap(() => to(low ? 'up' : 'low')) }, h('b', null, W.near.title), h('small', { 'aria-live': 'polite' }, x.loaded ? count : '')),
+        h('div', { ref: body, className: 'ex-near-in', onFocus: K.seen },
+          h('div', { className: 'ex-near-top' }, h('button', { type: 'button', className: 'ex-near-tuck', 'data-pull': '', title: low ? W.near.show : W.near.lower, onClick: tap(() => to(low ? 'up' : 'low')) }, h('b', null, W.near.title), h('small', { 'aria-live': 'polite' }, x.loaded ? count : '')),
             h('button', { type: 'button', className: 'ex-link', onClick: full }, W.near.all)),
-          kinds.length ? h('div', { className: 'ex-hs ex-kinds', role: 'group', 'aria-label': W.near.kinds }, kinds.map((k): Chip & { icon: IconName } => ({ id: k.id, label: W.kinds[k.id as keyof typeof W.kinds], on: now === k, icon: k.icon as IconName, go: tap(() => { setKind(k.id); setSel(''); to('up'); }) }))
+          kinds.length ? h('div', { className: 'ex-hs ex-kinds', role: 'group', 'aria-label': W.near.kinds }, kinds.map((k): Chip & { icon: IconName } => ({ id: k.id, label: (W.kinds as Record<string, string>)[k.id] || window.ExploreSheets.whereName(k.id as WhereId), on: now === k, icon: k.icon as IconName, go: tap(() => { setKind(k.id); setSel(''); to('up'); }) }))
             .map((k) => h('button', { key: k.id, type: 'button', className: 'ex-pill', 'data-kind': k.id, 'aria-pressed': k.on, onClick: k.go }, h(K.Ico, { n: k.icon, s: 18 }), k.label))) : null,
           low ? null : h(React.Fragment, null,
             cards.length ? h('div', { key: now ? now.id : '', className: 'ex-hs ex-near-cards' }, cards.map((r) => h(K.NearCard, { key: r.key, row: r, stat: L.stat(r, x.now), on: r === first, go: () => press(r),

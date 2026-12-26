@@ -211,10 +211,10 @@ test.describe("strokes, pulls and the province lift on a phone (founder, 2026-11
     // the stroke did not press Map (which would have lowered it again)
     await page.waitForTimeout(300);
     await expect(sheet(page)).toHaveAttribute("data-level", "up");
-    await swipe(cdp, await centreOf(page, "[data-mv2='explore-dock'] [data-nav='explore']"), 90);
+    await swipe(cdp, await centreOf(page, "[data-mv2='explore-dock'] [data-nav='explore']"), 34);      // the nav stands at the foot: a thumb has this much room below it
     await expect(sheet(page)).toHaveAttribute("data-level", "low");
     await page.waitForTimeout(400);
-    await swipe(cdp, await centreOf(page, "[data-mv2='explore-dock'] [data-nav='explore']"), 90);
+    await swipe(cdp, await centreOf(page, "[data-mv2='explore-dock'] [data-nav='explore']"), 34);
     await expect(sheet(page)).toHaveAttribute("data-level", "rest");
     await expect(page).not.toHaveURL(/\/explore$/);
   });

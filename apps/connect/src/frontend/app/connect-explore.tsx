@@ -132,8 +132,9 @@ function Page() {
     });
   };
   const artists = L.artistItems(rows, app.newsPosts, now);
-  const biz = window.ExploreSheets.businesses(x);
   const fresh = L.newHere(L.once(rows), now);
+  const about = window.ExploreSheets;
+  const biz = Array.from(new Set(about.businesses(x).concat(L.whereTo(rows).flatMap((w) => w.rows))));
   const count: Record<TopicId, number> = { artists: artists.length, biz: biz.length, fresh: fresh.length };
   const topics = TOPICS.filter((t) => count[t] > 0 || off(t));
   const s = window.ExploreSheets.useSheets(x, {
@@ -156,12 +157,14 @@ function Page() {
       return h(K.Card, { key: t, id: t, title: W.topics.fresh, icon: 'pin', wash: 'color-mix(in srgb, var(--grp-serve) 15%, transparent)', shrink: shrink(t) },
         h(K.Faces, { rows: fresh, open }), h(K.Note, null, x.city ? W.freshWhy(x.city) : W.freshWide));
     }
-    const found = L.findIn(biz, s.fb);
+    const out = about.outings(x, s.where);
+    const found = L.findIn(out.rows, s.fb);
+    const name = out.id ? about.whereName(out.id) : '';
     return h(K.Card, { key: t, id: t, title: W.topics.biz, icon: 'store', gold: true, shrink: shrink(t) },
-      h(K.Pills, { label: W.biz.kinds, list: [{ id: 'all', label: W.biz.all, on: true, go: () => s.setFb('') }] }),
-      h(K.Find, { label: W.biz.find, hint: W.biz.find, value: s.fb, type: s.setFb }),
-      found.length ? h(K.Cols, { rows: found, sub: (r) => [r.what, Number.isFinite(r.km) ? W.km(L.kmText(r.km)) : r.where].filter(Boolean).join(', '), open }) : h(K.Note, null, W.biz.none),
-      h(K.Btn, { words: W.biz.see(biz.length), quiet: true, go: () => s.open('biz') }));
+      h(K.Pills, { label: W.biz.kinds, list: out.pills.map((p) => ({ id: p || 'all', label: p ? about.whereName(p) : W.biz.all, on: out.id === p, go: () => { s.setWhere(p); s.setFb(''); } })) }),
+      h(K.Find, { label: name ? W.biz.findWhere(name) : W.biz.find, hint: name ? W.biz.findWhere(name) : W.biz.find, value: s.fb, type: s.setFb }),
+      found.length ? h(K.Cols, { rows: found, sub: (r) => (r.type === 'event' ? L.under(r, now) : [r.what, Number.isFinite(r.km) ? W.km(L.kmText(r.km)) : r.where].filter(Boolean).join(', ')), open }) : h(K.Note, null, name ? W.biz.noneWhere : W.biz.none),
+      h(K.Btn, { words: name ? W.biz.seeWhere(name, out.rows.length) : W.biz.see(out.rows.length), quiet: true, go: () => s.open('biz') }));
   };
   const live = (t: TopicId) => count[t] > 0 && !off(t);
   const home = (t: TopicId) => (live(t) && at.home.indexOf(t) !== -1 ? topic(t) : null);
@@ -192,9 +195,14 @@ function Page() {
 
   const family = h(K.Open, { key: 'family', id: 'family' }, h(K.Head, { title: W.citizens }),
     h(K.Lines, { rows: [{ key: 'wear', icon: 'shirt', title: W.wear, sub: W.wearWhy, href: HUB + '/wear' }] }));
+  // The end of the page, the same quiet corner as Me's (founder, 2026-12-26): what somebody kept, and a word to the team.
+  const quiet = h(K.Open, { key: 'quiet', id: 'quiet' }, h(K.Head, { title: W.quiet.title }), h(K.Lines, { rows: [
+    { key: 'saved', icon: 'save', title: W.quiet.saved, sub: W.quiet.savedWhy, go: () => s.open('saved') },
+    { key: 'suggest', icon: 'idea', title: W.quiet.suggest, sub: W.quiet.suggestWhy, go: () => s.open('suggest') }] }));
   const cards = !rows.length ? [
     x.loaded ? h(K.Open, { key: 'empty', id: 'empty' }, h(K.Spot, { title: x.city ? W.empty(x.city) : W.emptyAll, text: W.emptyWhy, words: W.emptyGo, quiet: true, go: () => app.go('lets') })) : null,
     family,
+    quiet,
   ] : [
     h(K.Open, { key: 'top', id: 'top' }, pops.length ? h(K.Pops, { list: pops, open, tell: () => s.open('eye') })
       : h(K.Spot, { title: W.tell, text: W.tellWhy, words: W.tellGo, quiet: true, go: () => s.open('eye') })),
@@ -211,12 +219,13 @@ function Page() {
     learn.length ? h(K.Open, { key: 'learn', id: 'learn' }, h(K.Head, { title: W.learn }), lines(learn)) : null,
     sites.length ? h(K.Open, { key: 'sites', id: 'sites' }, h(K.Head, { title: W.visit, sub: W.visitWhy }), h(K.Sites, { list: sites })) : null,
     family,
+    quiet,
   ];
 
   // A swipe (or flick) to the right puts Explore away and shows the map again (founder, 2026-11-26).
   const swipes = swipeHandlers(press, (dir: string) => { if (dir === 'right' && !s.top) slideAway(root.current, 'right', () => app.go('home', {})); }, SWIPE_IGNORE);
   return h(React.Fragment, null,
-    h('div', { ref: root, className: 'ex ex-page', 'data-screen': 'explore', ...swipes },
+    h('div', { ref: root, className: 'ex ex-page', 'data-screen': 'explore', onFocus: K.seen, ...swipes },
       h('div', { className: 'ex-in', 'data-asking': asking ? '' : undefined },
         rows.length && glow ? h('div', { className: 'ex-glow', 'aria-hidden': 'true' }, h(K.Pic, { src: glow, eager: true })) : null,
         h('div', { className: 'ex-top' }, h('button', { type: 'button', className: 'ex-rd', 'data-quiet': '', 'aria-label': W.crown, onClick: () => app.go('home', {}) }, h(Crown)),

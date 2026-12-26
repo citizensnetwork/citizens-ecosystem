@@ -187,8 +187,22 @@ export const fair = (rows: Row[], turn: number) => { const f = window.ConnectExp
 export const isBusiness = (r: Row) => r.type !== 'event' && r.group === 'business';
 const ARTS = ['arts-creative', 'arts-culture'];
 export const isArtist = (r: Row) => r.type !== 'event' && ARTS.indexOf(r.cat) !== -1;
-/** What a business is, for the filter over the list: only the kinds that are there. */
-export const kindsOf = (rows: Row[]) => Array.from(new Set(rows.map((r) => r.what).filter(Boolean))).sort();
+/**
+ * Where to (founder, 2026-12-26: "include coffee and other where-to items"): the places and things people go out for, beside the
+ * businesses and among the pull-up's kinds. Worship, serve, learn and meet have their own names there.
+ */
+const inCats = (...cats: string[]) => (r: Row) => cats.indexOf(r.cat) !== -1;
+export type WhereId = 'coffee' | 'shop' | 'market' | 'run' | 'create' | 'heal';
+export const WHERE_TO: { id: WhereId; icon: string; fits: (r: Row) => boolean }[] = [
+  { id: 'coffee', icon: 'coffee', fits: inCats('hospitality-cafes') },
+  { id: 'shop', icon: 'bag', fits: inCats('retail-shopping', 'christian-businesses') },
+  { id: 'market', icon: 'tent', fits: inCats('markets-expos') },
+  { id: 'run', icon: 'run', fits: inCats('sport-recreation', 'recreation-sport') },
+  { id: 'create', icon: 'palette', fits: inCats('arts-culture', 'arts-creative') },
+  { id: 'heal', icon: 'pulse', fits: inCats('care-recovery', 'health-wellness', 'safe-spaces', 'retreat-healing', 'clinic', 'rehab-development') },
+];
+/** Only the ones with something behind them, each nearest first. */
+export const whereTo = (rows: Row[]) => { const list = nearest(once(rows)); return WHERE_TO.map((w) => ({ id: w.id, rows: list.filter(w.fits) })).filter((w) => w.rows.length); };
 /** Businesses that answer the words somebody typed; all of them while nothing is typed. */
 export const findIn = (rows: Row[], q: string) => { const words = fold(q).split(/\s+/).filter(Boolean); return rows.filter((r) => words.every((w) => r.blob.indexOf(w) !== -1)); };
 export const newHere = (rows: Row[], now: number) => rows.filter((r) => r.type !== 'event' && r.born > 0 && now - r.born >= 0 && now - r.born <= WEEK).sort((a, b) => b.born - a.born);
@@ -229,7 +243,6 @@ export type RoomId = 'belong' | 'grow' | 'express' | 'rest' | 'build' | 'wander'
 export type TopicId = 'artists' | 'biz' | 'fresh';
 export interface Reason { id: string; title: string; note: string; fits?: (r: Row) => boolean; services?: 'kinds' | 'people'; wide?: 'week' }
 export interface Room { id: RoomId; title: string; sub: string; icon: string; reasons: Reason[] }
-const inCats = (...cats: string[]) => (r: Row) => cats.indexOf(r.cat) !== -1;
 /** Each reason is a test on what a listing really says about itself: its category, whether it asks for helpers, whether it is online. */
 export const ROOMS: Room[] = [
   { id: 'belong', ...W.room.belong, icon: 'users', reasons: [
@@ -285,6 +298,7 @@ export const KINDS: { id: string; icon: string; fits: (r: Row, now: number) => b
   { id: 'learn', icon: 'book', fits: inCats(...LEARN) },
   { id: 'meet', icon: 'users', fits: (r) => r.group === 'culture' || r.group === 'audiences' },
   { id: 'biz', icon: 'store', fits: (r) => r.group === 'business' },
+  ...WHERE_TO.filter((w) => w.id !== 'coffee'),      // coffee is the first kind, with everything to eat
 ];
 /** Only the kinds with something in them, each nearest first. `km`: how far "near" goes (Infinity: as far as there is anything). */
 export function nearKinds(rows: Row[], now: number, km: number) {
@@ -360,7 +374,7 @@ export function readKept(): Kept {
 export function writeKept(k: Kept) { try { window.localStorage.setItem(KEY, JSON.stringify(k)); } catch { /* private mode: it holds for this visit */ } }
 
 export const ExploreLib = {
-  W, areaName, siteOf, kmText, rowsOf, nearest, soonest, once, whenLine, stat, under, about, daysOf, fair, artistItems, monthOf, dayIn, isBusiness, isArtist, kindsOf, findIn, newHere, meetsAgain, learning, sites,
+  W, areaName, siteOf, kmText, rowsOf, nearest, soonest, once, whenLine, stat, under, about, daysOf, fair, artistItems, monthOf, dayIn, isBusiness, isArtist, findIn, WHERE_TO, whereTo, newHere, meetsAgain, learning, sites,
   ROOMS, REASONS, reasonOf, reasonRows, roomPics, KINDS, NEAR_CARDS, nearKinds, laterThisWeek, wordsOf, hits, searchRows, WHENS, FARS, NO_EYE, lookOuts, readKept, writeKept,
 };
 window.ExploreLib = ExploreLib;

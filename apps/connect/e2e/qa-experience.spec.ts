@@ -75,7 +75,7 @@ for (const { id, width, height, touch } of profiles) {
       const preview = page.locator("[data-sheet][role='dialog']");
       await expect(preview).toBeVisible();
       const previewVisibleMs = Math.round(performance.now() - previewStarted);
-      const close = preview.getByRole("button", { name: "Close" });
+      const close = preview.getByRole("button", { name: "Close", exact: true });
       await expect(close).toBeFocused();
       await screenshot("03-preview");
       await scan("preview");

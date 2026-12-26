@@ -43,12 +43,20 @@ export function appStub(over: Any = {}): AppStub {
   } as AppStub;
 }
 
-const files = ["data.tsx", "map-v2-strings.tsx", "map-v2-lib.tsx", "map-v2-time.tsx", "location-lib.tsx", "map-v2-nearby.tsx", "map-v2-card.tsx", "map-v2-row.tsx", "map-v2-switch.tsx", "map-v2-explore.tsx", "services-lib.tsx",
+const files = ["data.tsx", "map-v2-strings.tsx", "map-v2-lib.tsx", "map-v2-time.tsx", "location-lib.tsx", "map-v2-nearby.tsx", "map-v2-card.tsx", "map-v2-row.tsx", "map-v2-gallery.tsx", "map-v2-news.tsx", "map-v2-sheet.tsx", "portal-lib.tsx", "listing-details.tsx", "engagement.tsx", "event-updates.tsx", "pull-up.tsx", "map-v2-switch.tsx", "map-v2-explore.tsx", "services-lib.tsx",
   "explore-lib.tsx", "explore-kit.tsx", "explore-sheets.tsx", "connect-explore.tsx", "explore-near.tsx"];
 export const w = window as unknown as Record<string, unknown>;
 let app: AppStub;
 export const setApp = (a: AppStub) => { app = a; };
 export const setPopUps = (list: Any[]) => { w.PopUps = { useLive: () => list }; };
+/** What the server answers, by the end of its path. Anything else is empty. */
+export const answers: Record<string, unknown> = {};
+export const asked: { path: string; body: unknown }[] = [];
+const answer = async (path: string, opts?: { body?: string }) => {
+  asked.push({ path, body: opts && opts.body ? JSON.parse(opts.body) : null });
+  const key = Object.keys(answers).find((k) => path.endsWith(k));
+  return { ok: !key || answers[key] !== false, status: 200, json: async () => (key ? answers[key] : { data: {} }) };
+};
 export const setWide = (wide: boolean) => { (w.ConnectChrome as Any).useWide = () => wide; };
 
 export function loadExplore() {
@@ -61,6 +69,8 @@ export function loadExplore() {
   w.ListingPages = { DEMO_OWNER_ID: "demo", isDemo: (i: Any) => i.organizerId === "demo" };
   w.ContactConnect = { useConnect: () => ({ connect: vi.fn(), dialog: null }) };
   w.EntityCardUtils = { profileTarget: ({ type, id }: { type: string; id: string }) => ({ page: type === "contributor" ? "profile" : type, params: { id } }) };
+  w.authedFetch = answer;
+  vi.stubGlobal("fetch", answer);
   setPopUps([]);
   setApp(appStub());
   Element.prototype.scrollIntoView = function scrollIntoView() {};

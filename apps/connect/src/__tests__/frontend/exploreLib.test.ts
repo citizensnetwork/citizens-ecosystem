@@ -11,7 +11,7 @@ type Kept = { look: string[]; eye: Record<string, unknown>; off: string[] };
 type Lib = {
   rowsOf: (src: unknown, popUps: unknown[], now: number, from: unknown) => Row[]; once: (r: Row[]) => Row[]; areaName: (a: string) => string;
   stat: (r: Row, now: number) => { text: string } | null; about: (r: Row, from: unknown, city: string) => string; daysOf: (r: Row[], now: number) => { rows: Row[] }[];
-  nearKinds: (r: Row[], now: number, km: number) => { id: string; rows: Row[] }[]; ROOMS: { id: string }[]; reasonOf: (id: string) => { reason: Reason } | null;
+  whereTo: (r: Row[]) => { id: string; rows: Row[] }[]; nearKinds: (r: Row[], now: number, km: number) => { id: string; rows: Row[] }[]; ROOMS: { id: string }[]; reasonOf: (id: string) => { reason: Reason } | null;
   reasonRows: (o: Reason, r: Row[], all: Row[], now: number) => Row[]; meetsAgain: (r: Row[]) => Row[]; newHere: (r: Row[], now: number) => Row[];
   sites: (r: Row[], day: number) => { site: unknown }[]; siteOf: (u: string) => unknown; searchRows: (r: Row[], q: string) => Row[]; NO_EYE: Record<string, unknown>;
   lookOuts: (eye: unknown, r: Row[], now: number) => Row[]; readKept: () => Kept; writeKept: (k: unknown) => void;
@@ -69,6 +69,11 @@ describe("one short, true line", () => {
 });
 
 describe("a section, a bubble, a filter or a day is there only with something in it", () => {
+  it("knows where to go out: coffee and the other places, only the ones that are there, nearest first (founder, 2026-12-26)", () => {
+    expect(L.whereTo(rows()).map((x) => [x.id, ids(x.rows)])).toEqual([["coffee", ["p-cafe"]], ["run", ["e-run1"]]]);
+    expect(L.whereTo([])).toEqual([]);
+  });
+
   it("shows only the days something is on", () => {
     const days = L.daysOf(L.once(rows()), NOW);
     expect(days.map((d) => ids(d.rows))).toEqual([["e-today"], ["e-run1"], ["e-far"]]);
@@ -77,7 +82,7 @@ describe("a section, a bubble, a filter or a day is there only with something in
 
   it("offers only the kinds that are near, at most as far as Settings says", () => {
     const kinds = L.nearKinds(rows(), NOW, 50);
-    expect(kinds.map((k) => k.id)).toEqual(["now", "eat", "worship", "meet", "biz"]);
+    expect(kinds.map((k) => k.id)).toEqual(["now", "eat", "worship", "meet", "biz", "run"]);
     expect(ids(kinds[4].rows)).toEqual(["p-cafe"]);
     expect(ids(kinds[0].rows)).toEqual(["p-cafe", "e-today"]);   // nearest first
     expect(L.nearKinds(rows(), NOW, 0.5)).toEqual([]);

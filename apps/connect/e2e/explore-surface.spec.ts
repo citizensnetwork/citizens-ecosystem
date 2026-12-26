@@ -108,7 +108,7 @@ test.describe("on a phone", () => {
     const line = explore(page).getByRole("button", { name: /Fixture Place 1/ });
     await line.click();
     await expect(sheet(page)).toBeVisible();
-    await expect(sheet(page).getByRole("button", { name: "Close" })).toBeFocused();
+    await expect(sheet(page).getByRole("button", { name: "Close", exact: true })).toBeFocused();
     await expect(sheet(page).getByText("Directions")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(sheet(page)).toHaveCount(0);

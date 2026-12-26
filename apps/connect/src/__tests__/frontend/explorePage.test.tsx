@@ -5,7 +5,7 @@
 import React from "react";
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
 import { render, screen, fireEvent, cleanup, act, within } from "@testing-library/react";
-import { loadExplore, setApp, setPopUps, setWide, appStub, NOW, places, events, w } from "./support/exploreScreens";
+import { answers, asked, loadExplore, setApp, setPopUps, setWide, appStub, NOW, places, events, w } from "./support/exploreScreens";
 import type { AppStub, Any } from "./support/exploreScreens";
 
 let app: AppStub;
@@ -34,7 +34,7 @@ describe("the page", () => {
     expect(screen.getByRole("heading", { level: 1, name: "What are you looking for?" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Pretoria" })).toBeTruthy();
     const titles = [...document.querySelectorAll("h2")].map((t) => t.textContent);
-    expect(titles).toEqual(["What do you need?", "What’s on", "Business", "More that’s new", "Join in", "Worth a visit", "More from Citizens"]);
+    expect(titles).toEqual(["What do you need?", "What’s on", "Business", "More that’s new", "Join in", "Worth a visit", "More from Citizens", "The quiet corner"]);
     // no channel is connected, nobody is an artist, nothing near is a course: not one of those is drawn
     for (const gone of ["Watch and listen", "Artists", "Learn something"]) expect(document.body.textContent).not.toContain(gone);
   });
@@ -149,6 +149,70 @@ describe("a listing's sheet", () => {
   });
 });
 
+describe("the founder's notes of 26 December 2026", () => {
+  const block = () => within(document.querySelector("[data-card='biz']") as HTMLElement);
+
+  it("the business block also finds coffee and other places to go, only the ones that are there", async () => {
+    await page();
+    const pills = within(block().getByRole("group", { name: "What kind" })).getAllByRole("button");
+    expect(pills.map((p) => p.textContent)).toEqual(["Businesses", "Coffee", "Run"]);
+    fireEvent.click(block().getByRole("button", { name: "Run" }));
+    expect(block().getByRole("button", { name: /Saturday run/ })).toBeTruthy();
+    expect(block().queryByRole("button", { name: /Olive Cafe/ })).toBeNull();
+    fireEvent.click(block().getByRole("button", { name: "See Run" }));
+    expect(within(sheet()!).getByRole("heading", { name: "Run" })).toBeTruthy();
+    fireEvent.click(within(sheet()!).getByRole("button", { name: "Coffee" }));
+    expect(within(sheet()!).getByRole("button", { name: /Olive Cafe/ })).toBeTruthy();
+  });
+
+  it("a listing's sheet carries what its owner added, and nothing where they added nothing", async () => {
+    const id = "11111111-1111-4111-8111-111111111111";
+    answers["/api/events/" + id + "/updates"] = { updates: [{ id: "u1", body: "Bring a torch, we start at dusk", created_at: new Date(NOW - 3600000).toISOString() }] };
+    answers["/contributors/hillside"] = { data: { social: { youtube: { items: [{ id: "v1", kind: "video", title: "Last year's carols", url: "https://www.youtube.com/watch?v=abc", thumbnail: "https://pics.test/v1.jpg", published_at: new Date(NOW - 86400000).toISOString() }] } } } };
+    start({ events: [{ ...events[0], id, description: "Songs under the trees.", bringItems: ["A blanket", "Something to drink"] }] });
+    await page();
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search everything in Connect" }), { target: { value: "carols" } });
+    await act(async () => { fireEvent.click(screen.getAllByRole("button", { name: /Carols in the park/ })[0]); });
+    const own = document.querySelector("[data-own='event']") as HTMLElement;
+    for (let i = 0; i < 5; i++) await act(async () => { await Promise.resolve(); });
+    expect(own.textContent).toContain("Songs under the trees.");
+    expect(own.textContent).toContain("What to bring");
+    expect(own.textContent).toContain("A blanket, Something to drink");
+    expect(own.querySelector("[data-updates='strip']")!.textContent).toContain("Bring a torch");
+    expect(own.querySelector("[data-social='youtube']")!.textContent).toContain("Last year's carols");
+    // the way there is Show on map here, so the address is not a link to directions
+    expect(own.querySelector("a[data-fact='where']")).toBeNull();
+    cleanup();
+    start({ events: [events[0]] });
+    await page();
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search everything in Connect" }), { target: { value: "carols" } });
+    await act(async () => { fireEvent.click(screen.getAllByRole("button", { name: /Carols in the park/ })[0]); });
+    expect(document.querySelector("[data-own='event']")!.textContent).not.toMatch(/What to bring|Updates/);
+  });
+
+  it("the page ends in the quiet corner: what somebody kept, and a word to the team that really goes out", async () => {
+    start({ savedPlaces: new Set(["p-cafe"]) });
+    await page();
+    fireEvent.click(screen.getByRole("button", { name: /^Saved/ }));
+    expect(within(sheet()!).getByRole("button", { name: /Olive Cafe/ })).toBeTruthy();
+    fireEvent.click(within(sheet()!).getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Suggest something/ }));
+    const send = () => within(sheet()!).getByRole("button", { name: "Send" });
+    fireEvent.change(within(sheet()!).getByRole("textbox", { name: "Your idea" }), { target: { value: "Short" } });
+    fireEvent.click(send());
+    expect(app.toast).toHaveBeenCalledWith("Tell us a little more", "gold");
+    fireEvent.change(within(sheet()!).getByRole("textbox", { name: "Your idea" }), { target: { value: "A swimming club in Hatfield" } });
+    answers["/api/suggestions"] = false;
+    await act(async () => { fireEvent.click(send()); });
+    expect(app.toast).toHaveBeenCalledWith("Not sent. Try again.", "red");
+    expect(sheet()).not.toBeNull();                    // what was written stays
+    answers["/api/suggestions"] = { id: null };
+    await act(async () => { fireEvent.click(send()); });
+    expect(asked[asked.length - 1]).toEqual({ path: "/api/suggestions", body: { title: "A swimming club in Hatfield", body: "A swimming club in Hatfield", page_url: expect.stringMatching(/^https?:/) } });
+    expect(sheet()).toBeNull();
+  });
+});
+
 describe("the pull-up over the map", () => {
   const PTA = { lat: -25.7479, lng: 28.2293 };
   const api = { view: () => ({ centre: PTA, user: null }), onView: () => () => {}, frame: vi.fn(), revealSelected: vi.fn(), survey: vi.fn() };
@@ -176,7 +240,7 @@ describe("the pull-up over the map", () => {
   it("offers only kinds that are near, and the map shows exactly the cards", async () => {
     await act(async () => { render(React.createElement(Panel(), props)); });
     fireEvent.click(nav("explore"));
-    expect([...document.querySelectorAll("button[data-kind]")].map((k) => k.textContent)).toEqual(["Now", "Eat", "Worship", "Meet", "Business"]);
+    expect([...document.querySelectorAll("button[data-kind]")].map((k) => k.textContent)).toEqual(["Now", "Eat and coffee", "Worship", "Meet", "Business", "Run"]);
     expect(screen.getByText("2 open or on today")).toBeTruthy();
     expect(calls.onShown).toHaveBeenLastCalledWith(["place:p-cafe", "event:e-today"]);
     expect(calls.onSelect).toHaveBeenLastCalledWith("p-cafe", "place");
@@ -193,13 +257,13 @@ describe("the pull-up over the map", () => {
     fireEvent.click(nav("explore"));
     expect(document.querySelectorAll(".ex-ncard").length).toBe(2);
     expect(document.querySelector(".ex-ncard")!.textContent).not.toMatch(/ km/);
-    fireEvent.click(screen.getByRole("button", { name: "Eat" }));
+    fireEvent.click(screen.getByRole("button", { name: "Eat and coffee" }));
     expect(screen.getByText("1 around here")).toBeTruthy();
     cleanup();
     const me = { ...api, view: () => ({ centre: PTA, user: PTA }) };
     await act(async () => { render(React.createElement(Panel(), { ...props, apiRef: { current: me } })); });
     fireEvent.click(nav("explore"));
-    fireEvent.click(screen.getByRole("button", { name: "Eat" }));
+    fireEvent.click(screen.getByRole("button", { name: "Eat and coffee" }));
     expect(screen.getByText("1 within 50 km")).toBeTruthy();
     expect(document.querySelector(".ex-ncard")!.textContent).toMatch(/1 km/);
   });
@@ -226,7 +290,7 @@ describe("the pull-up over the map", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Near you/ }));
     expect(level()).toBe("low");
     expect(document.querySelector(".ex-ncard")).toBeNull();
-    expect(document.querySelectorAll("button[data-kind]").length).toBe(5);
+    expect(document.querySelectorAll("button[data-kind]").length).toBe(6);
   });
 
   it("shows a listing another screen asked for, with the way back to it", async () => {

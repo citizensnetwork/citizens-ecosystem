@@ -14,6 +14,21 @@ async function picture(page: Page, info: TestInfo, name: string) {
   await info.attach(name, { body: await page.screenshot({ animations: "disabled" }), contentType: "image/png" });
 }
 
+/** What the browser really drew, in numbers: place, size, corner, type and colours of each part, one line per state in the log. */
+async function numbers(page: Page, name: string, parts: string[]) {
+  const seen = await page.evaluate((list) => list.map((sel) => {
+    const el = Array.from(document.querySelectorAll(sel)).find((e) => (e as HTMLElement).offsetParent) as HTMLElement | undefined;
+    if (!el) return [sel, null];
+    const r = el.getBoundingClientRect();
+    const c = getComputedStyle(el);
+    return [sel, [r.left, r.top, r.width, r.height].map((n) => Math.round(n * 10) / 10), c.fontSize + "/" + c.lineHeight + " " + c.fontWeight + " " + c.fontFamily.split(",")[0], c.borderTopLeftRadius, c.color, c.backgroundColor, c.padding, c.gap];
+  }), parts);
+  console.log("EXPLORE_LOOK " + JSON.stringify({ name, seen }));
+}
+const PAGE = [".ex-in", ".ex-top .ex-rd", ".ex-top .ex-pill", ".ex-h1", ".ex-search", ".ex-search input", ".ex-pop", ".ex-pop-why", ".ex-pop-words b", ".ex-pop-tell", ".ex-bub", ".ex-bub > :first-child", ".ex-head .ex-h2", ".ex-head .ex-link", ".ex-day", ".ex-day b", ".ex-ln", ".ex-ln b", ".ex-ln small", ".ex-ln-pic", ".ex-ln-icon", ".ex-std > div", ".ex-std-top h2", ".ex-minus", ".ex-std .ex-pill", ".ex-find", ".ex-cols > div", ".ex-cols .ex-face", ".ex-std .ex-btn2", ".ex-site", ".ex-site b", "[data-card='top']", "[data-card='needs']", "[data-card='days']", "[data-card='biz']", "[data-card='sites']", "[data-card='quiet']"];
+const NEAR = [".ex-near", ".ex-near-panel", ".ex-grab", ".ex-grab span", ".ex-near-tuck b", ".ex-near-tuck small", ".ex-near-top .ex-link", ".ex-kinds .ex-pill", ".ex-ncard", ".ex-ncard-stat", ".ex-ncard-words b", ".ex-ncard-words", "[data-mv2='explore-dock']"];
+const SHEET = [".ex-sheet", ".ex-sheet-top", ".ex-sheet-top > img", ".ex-sheet-top h2", ".ex-sheet-top p", ".ex-sheet-top .ex-rd", ".ex-tile", ".ex-sheet .ex-ln", ".ex-pair > *", ".ex-sheet .ex-btn", ".ex-own", ".ex-own [data-mv2='pull-fact']", ".ex-own [data-mv2='profile-row-title']"];
+
 for (const scheme of ["light", "dark"] as const) {
   test.describe(`the drawing's measurements (${scheme})`, () => {
     test.use({ viewport: { width: 390, height: 844 }, colorScheme: scheme, hasTouch: true, isMobile: true });
@@ -30,6 +45,7 @@ for (const scheme of ["light", "dark"] as const) {
       await openExploreAll(page);
       await page.waitForTimeout(700);
       await keep(page, info, "pull-up");
+      await numbers(page, `${scheme}-pull-up`, NEAR);
       const near = page.locator("[data-mv2='explore']");
       // it covers the foot 60% of the map
       const box = (await near.boundingBox())!;
@@ -42,6 +58,7 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(page.locator("[data-sheet][role='dialog']")).toBeVisible();
       await page.waitForTimeout(500);
       await keep(page, info, "pull-up-listing");
+      await numbers(page, `${scheme}-listing`, SHEET);
     });
 
     test("the page", async ({ page }, info) => {
@@ -52,6 +69,7 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(screen.getByRole("heading", { level: 1 })).toBeVisible();
       await page.waitForTimeout(700);
       await keep(page, info, "page");
+      await numbers(page, `${scheme}-page`, PAGE);
       expect(await style(page, ".ex-h1", ["font-size", "line-height", "font-weight"])).toEqual(["38px", "44px", "600"]);
       expect(await style(page, ".ex-search", ["height", "font-size"])).toEqual(["62px", "17px"]);
       expect((await style(page, ".ex-page", ["background-color"]))[0]).toBe(scheme === "light" ? "rgb(251, 249, 245)" : "rgb(13, 12, 11)");

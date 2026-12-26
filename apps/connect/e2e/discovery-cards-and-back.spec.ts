@@ -195,7 +195,7 @@ test.describe("Explore's lines render at full size, and the sheet carries the de
     await expect(sheet.getByRole("heading", { name: "Hatfield Sunday Celebration" })).toBeVisible();
     await expect(sheet.getByText(/Hatfield/).last()).toBeVisible();
     for (const name of ["Connect", "Consider", "Show on map", "Share", "Full page"]) await expect(sheet.getByRole("button", { name, exact: true })).toBeVisible();
-    await sheet.getByRole("button", { name: "Close" }).click();
+    await sheet.getByRole("button", { name: "Close", exact: true }).click();
     await expect(sheet).toHaveCount(0);
 
     // An uncategorised Contributor still says what kind of organisation it is.
@@ -463,6 +463,6 @@ test.describe("One profile entry point", () => {
     // Only what has something is drawn: this mock holds one church service and one church, so Worship is there and Eat is not.
     const near = screen.locator("[data-mv2='explore']");
     await expect(near.getByRole("button", { name: "Worship", exact: true })).toBeVisible();
-    await expect(near.getByRole("button", { name: "Eat", exact: true })).toHaveCount(0);
+    await expect(near.getByRole("button", { name: "Eat and coffee", exact: true })).toHaveCount(0);
   });
 });

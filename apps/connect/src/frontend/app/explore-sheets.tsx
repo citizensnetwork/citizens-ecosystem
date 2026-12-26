@@ -12,7 +12,7 @@
 //  What is shown is decided in explore-lib, how it looks in explore-kit. Words: MapV2Strings.ex. Public surface: window.ExploreSheets.
 // ════════════════════════════════════════════════════════════════════
 import type { ReactNode } from 'react';
-import type { Row, From, Kept, Eye, Sources, PopUpIn, PostIn, EventIn, PersonIn, TopicId, RoomId, Room, Reason } from './explore-lib';
+import type { WhereId, Row, From, Kept, Eye, Sources, PopUpIn, PostIn, EventIn, PersonIn, TopicId, RoomId, Room, Reason } from './explore-lib';
 import type { Watch, Line, Act, Chip, Sender, IconName } from './explore-kit';
 
 const h = React.createElement;
@@ -172,6 +172,26 @@ function MessageBody({ x, to, done }: { x: Explore; to: To; done: () => void }) 
   return h(React.Fragment, null, h(K.Field, { label: W.msg.label, hint: W.msg.hint, value: text, type: setText }), h(K.Send, { who, list, pick: setAs, go, busy }));
 }
 
+/** A few words to the team. They land in the admin's Suggestions, from somebody signed in or not. */
+const LEAST = 10;       // the shortest the server takes
+function SuggestBody({ app, done }: { app: App; done: () => void }) {
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    const said = text.trim();
+    if (said.length < LEAST) { app.toast(W.quiet.short, 'gold'); return; }
+    setBusy(true);
+    let ok = false;
+    try {
+      const r = await window.authedFetch('/api/suggestions', { method: 'POST', body: JSON.stringify({ title: said.slice(0, 80), body: said, page_url: window.location.origin + window.location.pathname }) });
+      ok = !!r && r.ok;
+    } catch { ok = false; }
+    setBusy(false);
+    if (ok) { app.toast(W.quiet.sent, 'gold'); done(); } else app.toast(W.quiet.failed, 'red');
+  };
+  return h(React.Fragment, null, h(K.Field, { label: W.quiet.label, hint: W.quiet.hint, value: text, type: setText, long: true }), h(K.Btn, { words: W.quiet.send, go, disabled: busy }));
+}
+
 // ── what a listing says and can do ──────────────────────────────────
 export interface Doors { open: (key: string) => void; page: (r: Row) => void; toMap: (r: Row) => void; onMap: boolean; connect: (id: string) => void }
 function actsOf(x: Explore, r: Row, d: Doors): Act[] {
@@ -207,7 +227,7 @@ function factsOf(x: Explore, r: Row, d: Doors): Line[] {
   const out: Line[] = [];
   const when = r.type === 'event' && r.start ? L.whenLine(r.start) : '';
   if (s) {
-    out.push({ key: 'when', icon: r.type === 'event' ? 'cal' : 'clock', title: s.text, sub: r.type === 'event' ? (when !== s.text ? when : '') : r.out ? r.where : W.own,
+    out.push({ key: 'when', icon: r.type === 'event' ? 'cal' : 'clock', title: s.text, sub: r.type === 'event' ? (when !== s.text ? when : '') : r.out ? r.where : r.hours && r.hours !== s.text ? r.hours : W.own,
       go: () => (r.type === 'event' ? d.open('cal') : d.page(r)) });
   }
   if (r.ownerId === window.ListingPages.DEMO_OWNER_ID) {
@@ -226,7 +246,7 @@ export interface PageDoors { room?: (id: RoomId, reason?: string) => void; topic
 function useSheets(x: Explore, page: PageDoors) {
   const [stack, setStack] = useState<string[]>([]);
   const [fb, setFb] = useState('');            // the business somebody looks for: the same words in the block and in the list
-  const [kind, setKind] = useState('');
+  const [where, setWhere] = useState<WhereId | ''>('');       // ...and where to: '' is every business
   const [eye, setEye] = useState<Eye | null>(null);
   const question = window.ContactConnect.useConnect();
   const open = useCallback((key: string) => setStack((s) => s.concat(key)), []);
@@ -237,7 +257,7 @@ function useSheets(x: Explore, page: PageDoors) {
   const top = stack[stack.length - 1] || '';
   const { app } = x;
   const onMap = !!page.onMap;
-  const full = (r: Row) => { const t = window.EntityCardUtils.profileTarget({ type: r.type, id: r.id }); close(); app.go(t.page, t.params); };
+  const full = (r: Row, part?: string) => { const t = window.EntityCardUtils.profileTarget({ type: r.type, id: r.id }); close(); app.go(t.page, part ? { ...t.params, part } : t.params); };
   const doors: Doors = {
     open, page: full, onMap, toMap: (r) => { close(); if (page.showOnMap) page.showOnMap(r); },
     connect: (id) => question.connect(app.events.find((e) => e.id === id)),
@@ -260,7 +280,9 @@ function useSheets(x: Explore, page: PageDoors) {
       return { title: r.title, why: L.about(r, x.from, x.middle), photo: r.photo, body: h(React.Fragment, null,
         h(K.Acts, { list: actsOf(x, r, doors) }), facts.length ? h(K.Lines, { rows: facts }) : null,
         to ? h('div', { className: 'ex-pair' }, h(K.Btn, { words: W.message, go: write }), h('button', { type: 'button', className: 'ex-pill', onClick: () => full(r) }, W.full)) : h(K.Btn, { words: W.full, go: () => full(r) }),
-        here.length ? h(React.Fragment, null, h(K.Head, { title: W.here }), h(K.Lines, { rows: here.map(line) })) : null) };
+        here.length ? h(React.Fragment, null, h(K.Head, { title: W.here }), h(K.Lines, { rows: here.map(line) })) : null,
+        h(window.ListingPullUp.More, { key: r.key, id: r.id, type: r.type, says: ['when', 'next'].concat(L.stat(r, x.now) ? 'hours' : []), ways: onMap,
+          onPick: (id, type) => open('l:' + type + ':' + id), onPage: (part) => full(r, part) })) };
     }
     if (k === 'msg') {
       const r = x.find(a);
@@ -272,13 +294,17 @@ function useSheets(x: Explore, page: PageDoors) {
       return s ? { title: W.msg.to(s.name), why: W.msg.about(s.headline), body: h(MessageBody, { x, to: { id: s.providerId, name: s.name, photo: s.photo, isOrg: false }, done: close }) } : null;
     }
     if (k === 'biz') {
-      const list = businesses(x);
-      const kinds = L.kindsOf(list);
-      const found = L.findIn(list, fb).filter((r) => !kind || r.what === kind);
-      return { title: W.biz.title, why: x.from ? W.biz.why : W.biz.whyAZ, body: h(React.Fragment, null, h(K.Find, { label: W.biz.find, hint: W.biz.hint, value: fb, type: setFb }),
-        kinds.length > 1 ? h(K.Pills, { label: W.biz.kind, list: kinds.map((t): Chip => ({ id: t, label: t, on: kind === t, go: () => setKind(kind === t ? '' : t) })) }) : null,
-        found.length ? h(K.Lines, { rows: found.map(line) }) : h(K.Note, null, W.biz.none)) };
+      const at = outings(x, where);
+      const found = L.findIn(at.rows, fb);
+      return { title: at.id ? whereName(at.id) : W.biz.title, why: x.from ? W.biz.why : W.biz.whyAZ, body: h(React.Fragment, null, h(K.Find, { label: at.id ? W.biz.findWhere(whereName(at.id)) : W.biz.find, hint: W.biz.hint, value: fb, type: setFb }),
+        h(K.Pills, { label: W.biz.kind, list: at.pills.map((p): Chip => ({ id: p || 'all', label: p ? whereName(p) : W.biz.all, on: at.id === p, go: () => setWhere(p) })) }),
+        found.length ? h(K.Lines, { rows: found.map(line) }) : h(K.Note, null, at.id ? W.biz.noneWhere : W.biz.none)) };
     }
+    if (k === 'saved') {
+      const kept = L.nearest(x.all.filter((r) => (r.type === 'place' ? app.savedPlaces : r.type === 'contributor' ? app.savedContributors : new Set<string>()).has(r.id)));
+      return { title: W.quiet.saved, why: W.quiet.savedWhy, body: kept.length ? h(K.Lines, { rows: kept.map(line) }) : h(K.Note, null, W.quiet.nothing) };
+    }
+    if (k === 'suggest') return { title: W.quiet.suggest, why: W.quiet.suggestWhy, body: h(SuggestBody, { app, done: close }) };
     if (k === 'artists') {
       return { title: W.topics.artists, why: W.artistsWhy, body: h(K.Lines, { rows: L.artistItems(x.rows, app.newsPosts, x.now).map(({ row, post }) => (post
         ? { key: post.id, pic: window.UI.safeUrl(post.image) || undefined, face: { name: row.title, photo: row.photo, colour: K.colourOf(row) }, title: post.title || '', sub: W.postBy(row.title, postDay(post)), go: () => open('post:' + post.id) }
@@ -332,7 +358,7 @@ function useSheets(x: Explore, page: PageDoors) {
   const gone = !!top && !v;
   useEffect(() => { if (gone) back(); }, [gone, back]);       // what it was about is no longer listed
   const node = h(React.Fragment, null, v ? h(K.Sheet, { id: top, title: v.title, why: v.why, photo: v.photo, stacked: stack.length > 1, onMap: onMap && top.indexOf('l:') === 0, onBack: back, onClose: close, children: v.body }) : null, question.dialog);
-  return { open, only, close, back, top, node, line, fb, setFb };
+  return { open, only, close, back, top, node, line, fb, setFb, where, setWhere };
 }
 
 const postDay = (p: PostIn) => { const at = Date.parse(p.createdAt || p.date || ''); return Number.isFinite(at) ? window.MapV2Time.dateLine(at).split(' \u00b7 ')[0] : ''; };
@@ -340,6 +366,15 @@ const postDay = (p: PostIn) => { const at = Date.parse(p.createdAt || p.date || 
 const reasonsIn = (x: Explore, room: Room) => room.reasons.filter((o) => (o.services ? x.services.length > 0 : L.reasonRows(o, x.rows, x.all, x.now).length > 0 || watchFor(x, o).length > 0));
 const watchFor = (x: Explore, o: Reason) => (o.fits ? x.watch.filter((m) => { const r = x.find('contributor:' + m.owner); return !!r && !!o.fits && o.fits(r); }) : []);
 const businesses = (x: Explore) => L.nearest(L.once(x.rows.filter(L.isBusiness)));
+const whereName = (id: WhereId): string => window.MapV2Strings.explore.tiles[id];
+/** Businesses, and the other places people go out to: what there is to choose (`pills`), what is chosen, and what it holds. */
+function outings(x: Explore, chosen: WhereId | '') {
+  const all = businesses(x);
+  const out = L.whereTo(x.rows);
+  const pills: (WhereId | '')[] = (all.length ? [''] as (WhereId | '')[] : []).concat(out.map((w) => w.id));
+  const id = pills.indexOf(chosen) !== -1 ? chosen : pills[0] || '';
+  return { pills, id, rows: id ? (out.find((w) => w.id === id) || { rows: [] }).rows : all };
+}
 const plans = (x: Explore) => L.soonest(x.all.filter((r) => r.type === 'event' && x.app.connected.has(r.id)));
 const plansLeft = (x: Explore) => { const m = L.monthOf(x.now); return plans(x).filter((r) => L.dayIn(r.start, m.key) >= m.today).length; };
 /** This month, with the days somebody connected to in gold, and those plans under it. */
@@ -352,5 +387,5 @@ function Calendar({ x, line }: { x: Explore; line: (r: Row) => Line }) {
   mine.length ? h(K.Lines, { rows: mine.map(line) }) : null);
 }
 
-export const ExploreSheets = { useExplore, useSheets, reasonsIn, watchFor, businesses, spotOf, runs, sendersFor, hostedBy };
+export const ExploreSheets = { useExplore, useSheets, reasonsIn, watchFor, businesses, outings, whereName, spotOf, runs, sendersFor, hostedBy };
 window.ExploreSheets = ExploreSheets;
