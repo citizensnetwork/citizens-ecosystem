@@ -527,8 +527,8 @@ const whenText = (iso) => {
   return isNaN(d.getTime()) ? '' : d.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 };
 
-function SuggestionCard({ s, auto, pick }: { s: any; auto: any; pick: any }) {
-  const [editing, setEditing] = useState(false);
+function SuggestionCard({ s, auto, pick, open }: { s: any; auto: any; pick?: any; open?: boolean }) {
+  const [editing, setEditing] = useState(!!open);
   const [draft, setDraft] = useState(() => draftFromSuggestion(s));
   const [problem, setProblem] = useState('');
   const rowRef = useRef(null);
@@ -597,7 +597,8 @@ function SuggestionCard({ s, auto, pick }: { s: any; auto: any; pick: any }) {
       h(Button, { variant: 'ghost', size: 'sm', icon: 'X', className: tall, disabled: auto.busy, onClick: () => auto.dismiss(s.id) }, 'Dismiss')));
 }
 
-function SuggestionsTab({ auto, onOpenSettings, onViewEvent }: { auto: any; onOpenSettings: Fn; onViewEvent: Fn }) {
+/** only: the id of the one suggestion to change (the portal's menu of it); without it all of them, to answer several at once. */
+function SuggestionsTab({ auto, only, onOpenSettings, onViewEvent }: { auto: any; only?: string; onOpenSettings: Fn; onViewEvent: Fn }) {
   if (auto && auto.viewOnly) {
     return h(Empty, { icon: 'Sparkles', title: 'View only', sub: 'You can look at this listing. Suggesting and publishing updates stays with an editor or the owner.' });
   }
@@ -608,7 +609,8 @@ function SuggestionsTab({ auto, onOpenSettings, onViewEvent }: { auto: any; onOp
   if (auto.status === 'unavailable') {
     return h(Empty, { icon: 'Sparkles', title: 'Suggestions are not available right now', sub: 'Please check back soon.' });
   }
-  return h(Inbox, { auto, onOpenSettings, onViewEvent });
+  const one = only ? auto.pending.find((s) => s.id === only) : null;
+  return only ? (one ? h(SuggestionCard, { s: one, auto, open: true }) : null) : h(Inbox, { auto, onOpenSettings, onViewEvent });
 }
 
 // The selection bar: "Select all", how many are chosen (announced politely as it changes), and the one

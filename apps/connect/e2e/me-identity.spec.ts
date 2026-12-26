@@ -53,7 +53,7 @@ async function open(page: Page, seats: { org: Row; role: string }[] = [{ org: KE
   await table("contributors", () => seats.map((s) => s.org));
   await table("events", (_r, url) => (mine(url, "contributor_id") === KETTLE.id ? [EVENT] : []));
   await table("news_posts", () => []);
-  await table("place_posts", () => []);
+  await table("place_posts", (_r, url) => (mine(url, "place.contributor_id") === KETTLE.id && mine(url, "status") === "pending" ? [{ id: "f0000000-0000-4000-8000-000000000001", body: "Lovely morning here", image_url: null, image_alt: null, status: "pending", created_at: new Date().toISOString(), author: { full_name: "Jess Botha" }, place: { id: PLACE.id, name: PLACE.name, contributor_id: KETTLE.id } }] : []));
   await table("moments", (_r, url) => notes.filter((n) => (mine(url, "contributor_id") ? n.contributor_id === mine(url, "contributor_id") : n.author_id === mine(url, "author_id"))));
   await page.goto("/me");
   await expect(page.locator(".me-page")).toContainText("Ann Baker", { timeout: 20_000 });
@@ -194,6 +194,13 @@ test("the organisation's corner: what is next, its team, and one door to the por
   await expect(page.locator("[data-screen='dashboard']").getByRole("heading", { name: KETTLE.full_name }).first()).toBeVisible();
   await page.goBack();
   await expect(as(page, KETTLE.id)).toHaveAttribute("aria-pressed", "true");
+});
+
+test("a visitor's post waiting on an organisation's place is counted on Me, and opens where it can be answered", async ({ page }) => {
+  await open(page);
+  await as(page, KETTLE.id).click();
+  await page.locator(".me-org").getByRole("button", { name: /^Posts from visitors/ }).click();
+  await expect(page.locator("[data-screen='dashboard'] [data-waiting='posts']")).toContainText("Lovely morning here");
 });
 
 test("somebody who runs nothing sees no switch, only the box", async ({ page }) => {

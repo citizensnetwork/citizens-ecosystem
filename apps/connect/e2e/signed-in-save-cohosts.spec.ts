@@ -384,13 +384,13 @@ test.describe("Moments, signed in: Post a note", () => {
     const me = await openBox(page, db);
     await page.locator("[data-moments-text]").fill("  Prayer walk tonight at the north gate.  ");
     await page.locator("[data-moments-post]").click();
-    await expect(page.locator("[data-moments-list] [data-moment-body]")).toHaveText(["Prayer walk tonight at the north gate."]);
+    await expect(page.locator("[data-moments-list] [data-moment-row] b")).toHaveText(["Prayer walk tonight at the north gate."]);
     await expect(page.locator("[data-moments-text]")).toHaveValue("");
     expect(db.log.filter((l) => l.startsWith("POST moments"))).toEqual([`POST moments ${JSON.stringify({ contributor_id: me.id, body: "Prayer walk tonight at the north gate.", image_url: null })}`]);
     await expect(page.getByText("Your note is up. It clears itself after a day.")).toBeVisible();
   });
 
-  test("my own live notes are listed (only mine, only live), and Take down deletes exactly that one", async ({ page }) => {
+  test("my own live notes are listed (only mine, only live), and taking one down deletes exactly that one", async ({ page }) => {
     const db = newDb();
     const seed = seed0();
     const me = seed.contributors[0];
@@ -404,10 +404,12 @@ test.describe("Moments, signed in: Post a note", () => {
     await goTo(page, "dashboard");
     await page.getByRole("tab", { name: "Social" }).click();
     await page.locator("[data-choice='moment']").click();
-    await expect(page.locator("[data-moments-list] [data-moment-body]")).toHaveText(["Mine, newest", "Mine, older"]);
+    await expect(page.locator("[data-moments-list] [data-moment-row] b")).toHaveText(["Mine, newest", "Mine, older"]);
     expect(db.log.some((l) => l.startsWith("GET moments") && l.includes(`contributor_id=eq.${me.id}`) && l.includes("expires_at=gt."))).toBe(true);
-    await page.locator(`[data-moment-takedown="${live(2, "", me.id).id}"]`).click();
-    await expect(page.locator("[data-moments-list] [data-moment-body]")).toHaveText(["Mine, newest"]);
+    await page.locator(`[data-moment-row="${live(2, "", me.id).id}"]`).click();
+    await page.getByRole("button", { name: "Take it down now" }).click();
+    await page.getByRole("button", { name: "Yes, take it down" }).click();
+    await expect(page.locator("[data-moments-list] [data-moment-row] b")).toHaveText(["Mine, newest"]);
     expect(db.log.filter((l) => l.startsWith("DELETE moments"))).toEqual([`DELETE moments ?id=eq.${live(2, "", me.id).id}`]);
     expect(db.moments.map((r) => r.id)).toContain(live(4, "", me.id).id);   // nobody else's note was touched
   });
@@ -422,7 +424,7 @@ test.describe("Moments, signed in: Post a note", () => {
     await goTo(page, "dashboard");
     await page.getByRole("tab", { name: "Social" }).click();
     await page.locator("[data-choice='moment']").click();
-    await expect(page.locator("[data-moments-list] li")).toHaveCount(4);
+    await expect(page.locator("[data-moments-list] [data-moment-row]")).toHaveCount(4);
     db.momentsFail = { status: 400, body: { code: "P0001", message: "moments_limit", details: null, hint: null } };   // another device filled the fifth slot meanwhile
     await page.locator("[data-moments-text]").fill("A fifth note");
     await page.locator("[data-moments-post]").click();

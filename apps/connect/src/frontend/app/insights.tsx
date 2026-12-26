@@ -1,12 +1,11 @@
 // ════════════════════════════════════════════════════════════════════
-//  Citizens Connect — Insights: Volunteer Manager ·
-//  Admin Overview · Admin Reports · Assist-login
+//  Citizens Connect — Insights: Admin Overview · Admin Reports · Assist-login
 // ════════════════════════════════════════════════════════════════════
 const h = React.createElement;
 const W = window.WORLD; // words and categories of this world (engine-world.js)
 const F = React.Fragment;
 const { useState } = React;
-const { Avatar, SmartImage, Button, Segmented, Empty } = window.UI;
+const { Avatar, Button, Segmented, Empty } = window.UI;
 const Icon = window.Icon;
 
 // ── tiny charts ─────────────────────────────────────────────────────
@@ -39,92 +38,6 @@ const KpiCard = (label: string, value, color: string, sub?: any) => h('div', { c
 const SectionCard = ({ title, right, children }: { title: string; right?: any; children?: React.ReactNode }) => h('div', { className: 'bg-card rounded-2xl border border-border p-4' },
   h('div', { className: 'flex items-center justify-between mb-3' }, h('p', { className: 'text-sm font-bold text-foreground' }, title), right),
   children);
-
-const VSTATUS = { pending: { label: 'Pending', color: 'var(--warn)', bg: window.UI.tint('var(--warn)') }, approved: { label: 'Approved', color: 'var(--ok)', bg: window.UI.tint('var(--ok)') }, declined: { label: 'Declined', color: 'var(--error)', bg: window.UI.tint('var(--error)') } };
-
-// ══════════════════════ VOLUNTEER MANAGER ══════════════════════════
-function VolunteerRow({ v, hex, onReview, onMessage }: { v: any; hex: any; onReview: any; onMessage: any }) {
-  const st = VSTATUS[v.status];
-  return h('div', { className: 'p-3 rounded-xl bg-card border border-border' },
-    h('div', { className: 'flex items-start gap-3' },
-      h(Avatar, { src: v.photo, size: 40, rounded: 'xl' }),
-      h('div', { className: 'flex-1 min-w-0' },
-        h('div', { className: 'flex items-center gap-2 flex-wrap' },
-          h('p', { className: 'text-sm font-bold text-foreground' }, v.name),
-          h('span', { className: 'px-2 py-0.5 rounded-full text-[9px] font-bold', style: { background: st.bg, color: st.color } }, st.label)),
-        h('span', { className: 'inline-flex items-center gap-1 mt-1 text-xs font-bold px-2 py-0.5 rounded-full', style: { background: window.UI.tint(hex), color: window.UI.catInk(hex) } }, h(Icon, { name: 'HandHeart', size: 10 }), v.role),
-        h('p', { className: 'text-xs text-muted-foreground mt-1.5 leading-relaxed' }, v.message),
-        v.skills && v.skills.length > 0 && h('div', { className: 'flex flex-wrap gap-1 mt-2' },
-          v.skills.map((s) => h('span', { key: s, className: 'text-[9px] font-semibold px-1.5 py-0.5 rounded bg-muted text-muted-foreground' }, s))))),
-    v.status === 'pending'
-      ? h('div', { className: 'flex gap-2 mt-3' },
-          h(Button, { variant: 'success', size: 'sm', className: 'flex-1', icon: 'Check', onClick: () => onReview(v.id, 'approved') }, 'Approve'),
-          h(Button, { variant: 'danger', size: 'sm', className: 'flex-1', icon: 'X', onClick: () => onReview(v.id, 'declined') }, 'Decline'),
-          h(Button, { variant: 'outline', size: 'sm', icon: 'MessageCircle', onClick: () => onMessage(v) }, 'Message'))
-      : h('div', { className: 'flex justify-end mt-2' },
-          h(Button, { variant: 'ghost', size: 'sm', icon: 'MessageCircle', onClick: () => onMessage(v) }, 'Message')));
-}
-
-function EventVolunteers({ ev, apps, hex, onReview, onMessage }: { ev: any; apps: any; hex: string; onReview: any; onMessage: Fn }) {
-  const cat = window.DATA.getEventCategory(ev.category);
-  const c = cat ? cat.hex : hex;
-  const pending = apps.filter((a) => a.status === 'pending').length;
-  const approved = apps.filter((a) => a.status === 'approved').length;
-  const [open, setOpen] = useState(true);
-  return h('div', { className: 'bg-card rounded-2xl border border-border overflow-hidden' },
-    h('button', { onClick: () => setOpen((o) => !o), className: 'w-full flex items-center gap-3 p-3 text-left' },
-      h('div', { className: 'w-12 h-12 rounded-xl overflow-hidden shrink-0' }, h(SmartImage, { src: ev.coverPhoto, cat, alt: ev.title, className: 'w-full h-full' })),
-      h('div', { className: 'flex-1 min-w-0' },
-        h('p', { className: 'text-sm font-bold text-foreground truncate' }, ev.title),
-        h('div', { className: 'flex items-center gap-3 mt-0.5 text-xs text-muted-foreground' },
-          h('span', { className: 'flex items-center gap-1' }, h('span', { className: 'w-1.5 h-1.5 rounded-full', style: { background: 'var(--warn)' } }), pending + ' pending'),
-          h('span', { className: 'flex items-center gap-1' }, h('span', { className: 'w-1.5 h-1.5 rounded-full', style: { background: 'var(--ok)' } }), approved + ' on team'))),
-      pending > 0 && h('span', { className: 'px-2 py-0.5 rounded-full text-xs font-bold bg-warn/10 text-warn shrink-0' }, pending),
-      h(Icon, { name: open ? 'ChevronUp' : 'ChevronDown', size: 16, className: 'text-muted-foreground shrink-0' })),
-    open && h('div', { className: 'px-3 pb-3 space-y-2' },
-      apps.length === 0 ? h('p', { className: 'text-xs text-muted-foreground text-center py-3' }, 'No applications yet.')
-        : apps.slice().sort((a, b) => (a.status === 'pending' ? -1 : 1) - (b.status === 'pending' ? -1 : 1)).map((v) => h(VolunteerRow, { key: v.id, v, hex: c, onReview, onMessage }))));
-}
-
-function TeamRequests({ apps, hex, onReview, onMessage }: { apps: any; hex: string; onReview: any; onMessage: Fn }) {
-  const pending = apps.filter((a) => a.status === 'pending').length;
-  const [open, setOpen] = useState(true);
-  return h('div', { 'data-vm': 'team-requests', className: 'bg-card rounded-2xl border border-border overflow-hidden' },
-    h('button', { type: 'button', onClick: () => setOpen((o) => !o), className: 'w-full flex items-center gap-3 p-3 text-left' },
-      h('div', { className: 'w-12 h-12 rounded-xl flex items-center justify-center shrink-0', style: { background: window.UI.tint('var(--plum)'), color: 'var(--plum)' } }, h(Icon, { name: 'Users', size: 20 })),
-      h('div', { className: 'flex-1 min-w-0' },
-        h('p', { className: 'text-sm font-bold text-foreground truncate' }, 'Requests to join your team'),
-        h('p', { className: 'text-xs text-muted-foreground' }, 'Approving sends them an invite to accept.')),
-      pending > 0 && h('span', { className: 'px-2 py-0.5 rounded-full text-xs font-bold bg-warn/10 text-warn shrink-0' }, pending),
-      h(Icon, { name: open ? 'ChevronUp' : 'ChevronDown', size: 16, className: 'text-muted-foreground shrink-0' })),
-    open && h('div', { className: 'px-3 pb-3 space-y-2' },
-      apps.slice().sort((a, b) => (a.status === 'pending' ? -1 : 1) - (b.status === 'pending' ? -1 : 1)).map((v) => h(VolunteerRow, { key: v.id, v, hex, onReview, onMessage }))));
-}
-
-function VolunteerManager() {
-  const app = window.useApp();
-  const { activeContributorId, events, volunteerApps, reviewVolunteer, startConversationWith } = app;
-  const hex = 'var(--accent-ink)';
-  const myEvents = events.filter((e) => e.organizerId === activeContributorId);
-  const evs = myEvents.filter((e) => e.volunteeringEnabled || volunteerApps.some((v) => v.eventId === e.id));
-  const mine = volunteerApps.filter((v) => myEvents.some((e) => e.id === v.eventId));
-  const teamApps = volunteerApps.filter((v) => v.isTeam);
-  const pendingTotal = mine.filter((v) => v.status === 'pending').length;
-  const approvedTotal = mine.filter((v) => v.status === 'approved').length;
-  const onMessage = (v) => startConversationWith(v.name, v.photo, false, v.userId);
-
-  if (evs.length === 0 && teamApps.length === 0) return h('div', { className: 'fade-in' }, h(Empty, { icon: 'HandHeart', title: 'No volunteer roles yet', sub: 'Enable volunteering on an event to start receiving applications to serve.' }));
-
-  return h('div', { className: 'space-y-4 fade-in' },
-    evs.length ? h('div', { className: 'flex items-center gap-3 p-4 rounded-2xl bg-ok/10 border border-ok/30' },
-      h('div', { className: 'w-10 h-10 rounded-xl bg-ok flex items-center justify-center shrink-0' }, h(Icon, { name: 'HandHeart', size: 18, className: 'text-background' })),
-      h('div', { className: 'flex-1' },
-        h('p', { className: 'text-sm font-bold text-ok' }, pendingTotal + ' volunteer' + (pendingTotal === 1 ? '' : 's') + ' awaiting review'),
-        h('p', { className: 'text-xs text-ok' }, approvedTotal + ' already serving across ' + evs.length + ' event' + (evs.length === 1 ? '' : 's'))),
-      h('span', { className: 'text-2xl font-bold text-ok' }, pendingTotal)) : null,
-    teamApps.length ? h(TeamRequests, { apps: teamApps, hex, onReview: reviewVolunteer, onMessage }) : null,
-    evs.map((ev) => h(EventVolunteers, { key: ev.id, ev, apps: volunteerApps.filter((v) => v.eventId === ev.id), hex, onReview: reviewVolunteer, onMessage })));
-}
 
 // ════════════════════════ ADMIN OVERVIEW ═══════════════════════════
 const agoShort = (iso) => {
@@ -293,7 +206,6 @@ function AdminReports() {
       : h('div', { className: 'space-y-3' }, list.map((r) => h(ReportCard, { key: r.id, r, onResolve: resolveReport, onRemoveComment: removeReportedComment }))));
 }
 
-window.VolunteerManager = VolunteerManager;
 window.AdminOverview = AdminOverview;
 window.AdminReports = AdminReports;
-export { VolunteerManager, AdminOverview, AdminReports };
+export { AdminOverview, AdminReports };

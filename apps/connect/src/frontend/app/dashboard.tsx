@@ -3,7 +3,7 @@
 //  ------------------------------------------------------------------
 //  The screen itself is portal.tsx (founder, 2026-12-23); it opens these inside its sections and pull-ups. A listing's own words,
 //  pictures and details are changed on the page itself since 2026-12-24 (studio.tsx).
-//  Public surface: window.PortalTools = { CoverPhotoManager, GALLERY_MAX, NewsPostForm, activityRow }.
+//  Public surface: window.PortalTools = { CoverPhotoManager, GALLERY_MAX, activityRow }.
 // ════════════════════════════════════════════════════════════════════
 const h = React.createElement;
 const F = React.Fragment;
@@ -53,14 +53,14 @@ function CoverPhotoManager({ photos }: { photos: any }) {
     h('div', { className: 'flex gap-2.5 overflow-x-auto pb-1 -mx-1 px-1' },
       list.map((p, i) => h('div', { key: p.url + i, className: 'shrink-0 w-32' },
         h('div', { className: 'relative w-32 h-20 rounded-xl overflow-hidden border border-border bg-muted' },
-          h('img', { src: p.url, className: 'w-full h-full object-cover' }),
-          i === 0 && h('span', { className: 'absolute bottom-1 left-1 px-1.5 py-0.5 rounded-md bg-black/55 text-white text-[8px] font-bold' }, 'COVER'),
-          h('button', { type: 'button', onClick: () => deleteCoverPhoto(i), className: 'absolute top-1 right-1 w-5 h-5 rounded-full bg-black/55 text-white flex items-center justify-center' }, h(Icon, { name: 'X', size: 10 }))),
+          h('img', { src: p.url, alt: p.caption || '', className: 'w-full h-full object-cover' }),
+          i === 0 && h('span', { className: 'absolute bottom-1 left-1 px-1.5 py-0.5 rounded-md bg-black/55 text-white text-xs font-semibold' }, window.MapV2Strings.studio.photos.cover),
+          h('button', { type: 'button', 'aria-label': window.MapV2Strings.studio.photos.remove(i + 1), onClick: () => deleteCoverPhoto(i), className: 'absolute top-0 right-0 w-11 h-11 flex items-center justify-center' }, h('span', { className: 'w-6 h-6 rounded-full bg-black/55 text-white flex items-center justify-center' }, h(Icon, { name: 'X', size: 12 })))),
         h('input', {
-          value: captions[i] || '', placeholder: 'Caption…',
+          value: captions[i] || '', placeholder: 'Caption…', 'aria-label': 'Caption for ' + window.MapV2Strings.studio.photos.nth(i + 1).toLocaleLowerCase('en'),
           onChange: (e: React.ChangeEvent<HTMLInputElement>) => setCaptions((c) => c.map((v, j) => (j === i ? e.target.value : v))),
           onBlur: (e: React.FocusEvent<HTMLInputElement>) => { if (e.target.value !== (p.caption || '')) updateCoverPhotoCaption(i, e.target.value); },
-          className: 'mt-1 w-full text-xs bg-transparent outline-none text-muted-foreground placeholder:text-muted-foreground/60 border-b border-transparent focus:border-gold/40',
+          className: 'mt-1 w-full',
         }))),
       list.length < 5 && h('label', { className: cx('shrink-0 w-32 h-20 rounded-xl border-2 border-dashed border-border flex flex-col items-center justify-center gap-1 cursor-pointer hover:border-gold/40 transition-colors', uploading && 'opacity-60 pointer-events-none') },
         h('input', { type: 'file', accept: 'image/*', className: 'hidden', onChange: onFile, disabled: uploading }),
@@ -70,17 +70,8 @@ function CoverPhotoManager({ photos }: { photos: any }) {
     h('p', { className: 'text-xs text-muted-foreground' }, 'The first photo is your public cover image. Up to 5.'));
 }
 
-// ── News — a contributor-authored update feed on their own public listing.
-// Distinct from the Broadcast tool above: broadcasts are a 24h map bubble
-// tied to one event/place; news posts are persistent stories/updates on the
-// contributor's own page, dated by the contributor (not just "now").
-function NewsPostForm({ initial, onSave, onCancel, editing, listings }: { initial: any; onSave: Fn; onCancel: any; editing: boolean; listings: any }) {
-  // Migration 219/220: multi-photo + optional Moment (+ optional about place/event) via PostsComposer.
-  return h(window.PostsComposer.Form, { initial, listings, onSave, onCancel, editing: !!editing });
-}
-
 // as many as the profile save keeps (api/contributor/profile)
 const GALLERY_MAX = 6;
 
-export const PortalTools = { CoverPhotoManager, GALLERY_MAX, NewsPostForm, activityRow };
+export const PortalTools = { CoverPhotoManager, GALLERY_MAX, activityRow };
 window.PortalTools = PortalTools;

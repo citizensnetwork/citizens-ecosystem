@@ -9924,6 +9924,74 @@ button[data-mv2='portal-row']:not(:disabled) {
   flex-direction: column;
   gap: var(--space-4);
 }
+/* The forms from before the portal, in its own look: no card of their own inside a pull-up, words that can be read, fields, choices and
+   buttons as everywhere else in it. Their markup and what they do stay in their own files. */
+[data-mv2='portal-plate'] > .bg-card,
+[data-mv2='portal-plate'] > .border-t {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+[data-mv2='portal-plate'] .bg-card.rounded-2xl:not(button) {
+  border-color: var(--divider);
+  border-radius: var(--radius-inner);
+  background: var(--surface-1);
+}
+[data-mv2='portal-plate'] > .bg-card.rounded-2xl:not(button) {
+  border-radius: 0;
+  background: none;
+}
+[data-mv2='portal-plate'] .text-sm {
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+}
+[data-mv2='portal-plate'] .text-xs {
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+}
+[data-mv2='portal-plate'] label > .text-xs.font-bold,
+[data-mv2='portal-plate'] label > .text-xs.font-semibold {
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  font-weight: var(--fw-semibold);
+}
+[data-mv2='portal-plate'] input:not([type='checkbox'], [type='radio'], [type='file']),
+[data-mv2='portal-plate'] textarea,
+[data-mv2='portal-plate'] select {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: var(--hit);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+  color: var(--text-1);
+  font-family: inherit;
+  font-size: var(--fs-3);
+  line-height: var(--lh-3);
+}
+[data-mv2='portal-plate'] button.rounded-xl.border:not(.text-left) {
+  border-radius: var(--radius-full);
+}
+[data-mv2='portal-plate'] button.rounded-full.border {
+  font-size: var(--fs-2);
+  font-weight: var(--fw-semibold);
+}
+[data-mv2='portal-plate'] :is(input, textarea, select, button, a, summary):focus-visible {
+  outline: var(--focus-w) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+/* the picture of one item, in its menu and in the forms */
+[data-mv2='portal-shot'],
+[data-moment-row] > img,
+[data-post-photo] > img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-md);
+  object-fit: cover;
+}
 [data-mv2='portal-cover'] {
   position: relative;
   height: var(--pt-cover-h);

@@ -86,13 +86,13 @@ async function listEarlier(sb, who, nowIso?: any) {
 /**
  * Post one note as the signed-in person, or in the name of an organisation they own or edit (see whose). Resolves { status: 'posted', moment } | { status: 'empty' | 'too_long' }
  * (nothing was sent) | { status: 'limit' } (5 are already live) | { status: 'not_allowed' } (RLS denied — usually signed out).
- * Throws on any other failure. The expiry is the database's: it sets it, the caller never can.
+ * Throws on any other failure. The expiry is the database's: it sets it, the caller never can. newsPostId: the post it is about.
  */
-async function post(sb, who, text, imageUrl) {
+async function post(sb, who, text, imageUrl, newsPostId?: string) {
   const verdict = check(text);
   if (verdict !== 'ok') return { status: verdict };
   const image = typeof imageUrl === 'string' && imageUrl && imageUrl.length <= MAX_URL ? imageUrl : null;
-  const { data, error } = await sb.from(TABLE).insert({ [whose(who)[0]]: whose(who)[1], body: clean(text), image_url: image }).select(COLS).single();
+  const { data, error } = await sb.from(TABLE).insert(Object.assign({ [whose(who)[0]]: whose(who)[1], body: clean(text), image_url: image }, newsPostId ? { news_post_id: newsPostId } : null)).select(COLS).single();
   if (!error) return { status: 'posted', moment: data };
   if (error.code === 'P0001' && String(error.message || '').indexOf('moments_limit') !== -1) return { status: 'limit' };
   if (error.code === '42501') return { status: 'not_allowed' };

@@ -343,7 +343,7 @@ function Organisation({ app, who }: { app: App; who: Identity }) {
     isOwner ? null : h(Part, { title: W.canDo, why: W.can[who.role] }),
     posts.waiting.length || helpers ? h(Part, { title: W.waiting(who.name) },
       helpers ? h(Row, { icon: 'HandHeart', title: W.helpers, sub: W.helpersWhy, count: helpers, onClick: tab('volunteers') }) : null,
-      posts.waiting.length ? h(Row, { icon: 'MapPin', title: W.placePosts, sub: W.placePostsWhy, count: posts.waiting.length, onClick: tab('suggestions') }) : null) : null,
+      posts.waiting.length ? h(Row, { icon: 'MapPin', title: W.placePosts, sub: W.placePostsWhy, count: posts.waiting.length, onClick: tab('today') }) : null) : null,
     h(Part, { title: W.next, act: canEdit ? W.newEvent : '', onAct: () => app.openCreate('event') },
       next.length ? next.map((e) => h(Row, { key: e.id, icon: 'CalendarDays', title: e.title || '', sub: [e.startsAt ? window.MapV2Time.dateLine(e.startsAt) : '', e.location].filter(Boolean).join(W.comma), onClick: () => app.go('event', { id: e.id }) })) : h('p', null, W.nothingNext)),
     canEdit && window.PopUps ? h(Row, { icon: 'Store', title: window.MapV2Strings.popUp.name, sub: W.popUpWhy, onClick: tab('catch-us-here') }) : null,

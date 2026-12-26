@@ -91,14 +91,14 @@ test("the owner sees what waits on the Dashboard, approves it, and can take it d
   await expect(line).toHaveCount(1, { timeout: 20_000 });
   await expect(line).toContainText("Someone posted about Brooklyn Anchor Campus");
   await line.click();
-  const queue = page.locator("[data-pp='approvals']");
-  await expect(queue).toContainText("About Brooklyn Anchor Campus");
+  const menu = page.locator("[data-visit-menu]");
+  await expect(menu).toContainText("From Lerato");
   await page.screenshot({ path: "test-results/place-posts-queue.png" });
-  await queue.getByRole("button", { name: "Approve" }).click();
-  await expect(queue.locator("[data-pp='showing'] summary")).toHaveText("Showing now (1)");
-  await queue.locator("[data-pp='showing'] summary").click();
-  await queue.getByRole("button", { name: "Take down" }).click();
-  await expect(queue).toHaveCount(0);
+  await menu.getByRole("button", { name: "Show it" }).click();
+  await expect(menu).toHaveAttribute("data-status", "approved");
+  await menu.getByRole("button", { name: "Take it off the page" }).click();
+  await menu.getByRole("button", { name: "Yes, take it off" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(decisions).toEqual([
     { _id: rows[0].id, _action: "approve" },
     { _id: rows[0].id, _action: "decline" },

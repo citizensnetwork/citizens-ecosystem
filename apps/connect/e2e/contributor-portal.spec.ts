@@ -1,5 +1,6 @@
-import { test, expect, type Page } from "@playwright/test";
-import { EVENTS, OWNER, PLACE, openPortalWorld } from "./support/portal-world";
+import { test, expect, type Page, type Route } from "@playwright/test";
+import { FAKE_PROJECT, FAKE_PROJECT_CORS } from "./support/fake-project";
+import { EVENTS, OWNER, PERSON, PLACE, SLUG, openPortalWorld } from "./support/portal-world";
 
 // ════════════════════════════════════════════════════════════════════
 //  The Contributor portal (founder, 2026-12-23): five sections under the
@@ -107,6 +108,83 @@ test("an update: first on Social, and in the event's own menu", async ({ page })
   await expect(box.locator("[data-updates='post']")).toContainText("The kettle is on.");
   expect(world.updates).toHaveLength(1);
   await test.info().attach("portal-update", { body: await page.screenshot(), contentType: "image/png" });
+});
+
+test("every smaller item is a row with a menu: a post, a service, a connected account (founder, 2026-12-26)", async ({ page }, info) => {
+  await openPortalWorld(page);
+  const writes: string[] = [];
+  let service: Record<string, unknown> | null = {
+    id: "90000000-0000-4000-8000-000000000001", provider_id: PERSON.id, category_id: "pa-hire", headline: "Coffee cart for 200 people", details: "Two baristas.", status: "live",
+  };
+  const rest = (name: string, rows: () => unknown[], write?: (method: string, body: Record<string, unknown> | null) => void) => page.route(`${FAKE_PROJECT}/rest/v1/${name}**`, (route: Route) => {
+    const r = route.request();
+    if (r.method() === "OPTIONS") return route.fallback();
+    if (r.method() !== "GET") { writes.push(`${r.method()} ${name}`); write?.(r.method(), r.postData() ? r.postDataJSON() as Record<string, unknown> : null); }
+    return route.fulfill({ headers: FAKE_PROJECT_CORS, json: rows() });
+  });
+  await rest("news_posts", () => [{ id: "80000000-0000-4000-8000-000000000001", contributor_id: OWNER.id, title: "A second grinder", body: "The queue moves twice as fast.", image_url: "https://img.example/grinder.svg", post_date: "2026-12-01" }]);
+  await rest("offered_services", () => (service ? [service] : []), (method, body) => { if (method === "PATCH") service = { ...service, ...body }; if (method === "DELETE") service = null; });
+  await page.route(`**/api/contributor/${SLUG}/social-accounts`, (route: Route) => route.fulfill({ json: {
+    can_manage: true, configured: true, automation_on: false, meta_configured: true, tiktok_configured: false, facebook: null, instagram: null, tiktok: null,
+    youtube: { title: "Copper Kettle", handle: "@copperkettle", url: "https://www.youtube.com/@copperkettle", status: "active", last_status: "2 recent videos", last_synced_at: new Date().toISOString(), livestreams: false, items: [] },
+  } }));
+
+  await open(page, "/dashboard/page");
+  await page.locator("[data-service]").click();
+  const menu = page.locator("[data-service-menu]");
+  await info.attach("menu-service", { body: await page.screenshot(), contentType: "image/png" });
+  await menu.getByRole("button", { name: /^Stop offering it for now/ }).click();
+  await expect(menu).toHaveAttribute("data-status", "paused");
+  await menu.getByRole("button", { name: "Remove this service" }).click();
+  await menu.getByRole("button", { name: "Yes, remove it" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);           // what is gone takes its menu with it
+  expect(writes).toEqual(["PATCH offered_services", "DELETE offered_services"]);
+
+  await page.getByRole("tab", { name: "Social" }).click();
+  await page.locator("[data-account-row='youtube']").click();
+  await expect(dialog(page, "YouTube")).toContainText("Copper Kettle");
+  await info.attach("menu-account", { body: await page.screenshot(), contentType: "image/png" });
+  await page.goBack();
+  await page.locator("[data-post]").click();
+  await expect(dialog(page, "A second grinder")).toContainText("The queue moves twice as fast.");
+  await info.attach("menu-post", { body: await page.screenshot(), contentType: "image/png" });
+  await dialog(page).getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(dialog(page, "Edit this post").getByLabel("Post title")).toHaveValue("A second grinder");
+  await info.attach("form-post", { body: await page.screenshot(), contentType: "image/png" });
+  await page.goBack();
+  await dialog(page).getByRole("button", { name: "See it", exact: true }).click();
+  const profile = page.locator('[data-screen="profile"]');
+  await expect(profile.getByRole("tab", { name: "Socials" })).toHaveAttribute("aria-selected", "true");
+  await expect(profile).toContainText("The queue moves twice as fast.");
+});
+
+test("How others see you: from their page to a place and an event, in the same look, asking first about what is not live", async ({ page }, info) => {
+  await openPortalWorld(page);
+  await open(page, "/dashboard/page");
+  await page.locator("[data-section='look'] [data-mv2='portal-row']").click();
+  const which = page.getByRole("group", { name: "Which page to look at" });
+  await expect(which.getByRole("button")).toHaveText(["My page", "The roastery", "Carols and coffee"]);
+  await info.attach("studio-switch", { body: await page.screenshot(), contentType: "image/png" });
+  await which.getByRole("button", { name: "The roastery" }).click();
+  const place = page.locator("[data-studio='place']");
+  await expect(place.getByRole("button", { name: "Full page", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(place.locator("[data-mv2='studio-stage']")).toContainText("Watch the beans go in.");
+  await place.locator("[data-part='name']").click();
+  await dialog(page).getByRole("textbox", { name: "What is it called?" }).fill("The old roastery");
+  await dialog(page).getByRole("button", { name: "Done" }).click();
+  await which.getByRole("button", { name: "Carols and coffee" }).click();
+  await expect(page.getByRole("heading", { name: "Your changes are not live yet" })).toBeVisible();
+  await page.goBack();                                             // Back takes the question away, and they are still here
+  await expect(place).toBeVisible();
+  await which.getByRole("button", { name: "Carols and coffee" }).click();
+  await dialog(page).getByRole("button", { name: "Leave them out" }).click();
+  const event = page.locator("[data-studio='event']");
+  await expect(event).toBeVisible();
+  // however many were looked at, one Back leaves them all, and focus is where it started
+  await page.goBack();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(path(page)).toBe("/dashboard/page");
+  await expect(page.locator("[data-section='look'] [data-mv2='portal-row']")).toBeFocused();
 });
 
 test("your story: a card shows the section itself, and its one button edits it", async ({ page }) => {
@@ -229,6 +307,9 @@ test("Catch us here: running, it rings the portal and the page, stands on the ma
   await expect(page.locator(`[data-explore-id="${OWNER.id}"]`).first()).toContainText("Here now");
 
   await open(page);
+  await card.getByRole("button", { name: "More about this spot" }).click();
+  await expect(page.locator("[data-spot-menu]").getByRole("button", { name: /^(We moved|Finish at another time|Say it as a moment|Share where you are)/ })).toHaveCount(4);
+  await page.keyboard.press("Escape");
   await card.getByRole("button", { name: "Switch off" }).click();
   await expect(card).toContainText("Out and about?");
   expect(world.calls).toContain("rpc end_pop_up");

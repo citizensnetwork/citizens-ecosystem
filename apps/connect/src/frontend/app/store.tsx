@@ -2189,7 +2189,8 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
     if (!realUser || !window.CC_SUPABASE) { finish(true); return; }
     (async () => {
       try {
-        const row = { title: form.title, body: form.body, image_url: form.image || null, post_date: form.date || today() };
+        const row: Record<string, unknown> = { title: form.title, body: form.body, post_date: form.date || today() };
+        if (form.image !== undefined) row.image_url = form.image || null;      // the form does not hold the picture: an edit of the words keeps it
         const { error } = await window.CC_SUPABASE.from('news_posts').update(row).eq('id', id);
         if (error) throw error;
         toast('News post updated.', 'green');
@@ -2305,14 +2306,15 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
       });
   }, [realUser, toast]);
 
-  const blockUser = useCallback((blockedId, convId) => {
+  /** stay: true where the person is not in Messages (the portal), so they are not taken there. */
+  const blockUser = useCallback((blockedId, convId, stay?: boolean) => {
     if (!realUser || !isRealId(blockedId)) return;
     (async () => {
       try {
         const res = await authedFetch('/api/blocks', { method: 'POST', body: JSON.stringify({ blocked_id: blockedId }) });
         if (!res.ok) { const j = await res.json().catch(() => ({})); toast(j.error || 'Could not block user.', 'red'); return; }
         if (convId) setConversations((prev) => prev.filter((c) => c.id !== convId));
-        go('messages');
+        if (!stay) go('messages');
         toast('User blocked.', 'green');
       } catch (e) { toast('Could not block user.', 'red'); }
     })();

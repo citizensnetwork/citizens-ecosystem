@@ -1,66 +1,83 @@
 // ════════════════════════════════════════════════════════════════════
 //  Citizens Connect — Moments (tracker P2-05, ADAPTED; mig 188 + citizen parity 207).
 //  ------------------------------------------------------------------
-//  One component, PURE ON ITS PROPS (the Supabase client, the person's id and the toast are passed in), so a test can mount
-//  it against a stand-in client and Dashboard / Me just places it:
-//    MomentsBox  "Post a note": up to 280 characters and one optional picture, plus the author's own live notes with
-//                "Take down". The ONLY mention of time is "This clears itself after a day."
+//  PURE ON THEIR PROPS (the Supabase client, the person's id and the toast are passed in), so a test can mount them against a stand-in
+//  client and the portal / Me just place them:
+//    MomentsBox  the form: up to 280 characters and one optional picture, and under it the author's own live notes with "Take down".
+//                The ONLY mention of time is "This clears itself after a day."
+//    MomentsBox.useMine   those live notes, for a screen that shows them itself (`own`): in the portal each is a row with a menu
 //  What it never shows (tracker Q4 / D19 superseded 2026-12-17): a countdown, a time left, who or how many saw a note.
 //  The unread avatar ring is drawn elsewhere (Explore / profile / card), not inside this box.
 //  Every call goes through window.CCMoments (moments-lib.tsx), whose rules the database enforces again.
-//  Any signed-in person may post as themselves (mig 207); Contributors keep the same box on the News tab.
+//  Any signed-in person may post as themselves (mig 207); a Contributor posts for their organisation in the portal.
 //
-//  Public surface: window.MomentsBox.
+//  Styles: the portal's pieces (assets/map-v2.css, 4p). Public surface: window.MomentsBox.
 // ════════════════════════════════════════════════════════════════════
 const h = React.createElement;
 const { useState, useEffect, useCallback, useMemo } = React;
-const { Field, Textarea, Button, MediaPicker } = window.UI;
-const smallBtn = 'min-h-[44px] px-3 rounded-full text-xs font-bold border border-border bg-card text-foreground hover:bg-accent/60 disabled:opacity-50';
+const { MediaPicker } = window.UI;
+
+export interface MomentRow { id: string; body: string; image_url: string | null; created_at: string; expires_at: string; news_post_id?: string | null }
+type Client = typeof window.CC_SUPABASE;
+type Toast = (message: string, kind?: string) => void;
+interface Mine { list: MomentRow[]; status: 'loading' | 'ok' | 'error'; reload: () => Promise<void> }
+
+/** Somebody's own live notes, or their organisation's, newest first. */
+function useMine(sb: Client, me: string, contributorId?: string): Mine {
+  const [st, setSt] = useState<{ list: MomentRow[]; status: Mine['status'] }>({ list: [], status: 'loading' });
+  const who = useMemo(() => (contributorId ? { contributorId } : me), [contributorId, me]);
+  const reload = useCallback(async () => {
+    if (!sb || !me) { setSt({ list: [], status: 'ok' }); return; }
+    try { setSt({ list: await window.CCMoments.listMine(sb, who), status: 'ok' }); } catch (e) { setSt({ list: [], status: 'error' }); }
+  }, [sb, me, who]);
+  useEffect(() => { reload(); }, [reload]);
+  return { list: st.list, status: st.status, reload };
+}
+
+/** Take one down and say so. True when it is gone. */
+async function takeDown(sb: Client, id: string, toast: Toast) {
+  try { await window.CCMoments.takeDown(sb, id); } catch (e) { toast('We could not take that down. Please try again.', 'red'); return false; }
+  toast('Note taken down.', 'gold');
+  return true;
+}
 
 /**
  * sb          the signed-in Supabase client (window.CC_SUPABASE); without it the box says to sign in
  * me          the signed-in person's id: the note is their own
  * contributorId  optional: the organisation the note is posted for instead
+ * own         optional: useMine(), when the screen shows the notes that are up itself
+ * start       optional: words to begin with, when nothing is written yet
  * toast       (message, kind) => void
  * onChanged   optional: called after a note is posted or taken down, so a cached copy of the public page can be dropped
  */
-function MomentsBox({ sb, me, contributorId, toast, onChanged }: { sb: any; me: any; contributorId?: any; toast: any; onChanged: Fn }) {
+function MomentsBox({ sb, me, contributorId, own, start, toast, onChanged }: { sb: Client; me: string; contributorId?: string; own?: Mine; start?: string; toast: Toast; onChanged?: () => void }) {
   const M = window.CCMoments;
-  const [mine, setMine] = useState(null);      // null = loading; [] none; { error: true } the read failed
-  const [text, setText, forgetText] = window.useKept('moment:' + (contributorId || me), '');
+  const read = useMine(own ? undefined : sb, me, contributorId);
+  const mine = own || read;
+  const [text, setText, forgetText] = window.useKept('moment:' + (contributorId || me), start || '');
   const [image, setImage, forgetImage] = window.useKept('moment-photo:' + (contributorId || me), '');
   const [busy, setBusy] = useState('');        // 'post' | the id being taken down
 
-  const who = useMemo(() => (contributorId ? { contributorId } : me), [contributorId, me]);
+  if (!sb || !me) return h('p', { 'data-moments-box': '' }, 'Sign in to post a note.');
 
-  const refresh = useCallback(() => {
-    if (!sb || !me) { setMine([]); return Promise.resolve(); }
-    return M.listMine(sb, who).then(setMine).catch(() => setMine({ error: true }));
-  }, [sb, me, who]);
-  useEffect(() => { refresh(); }, [refresh]);
-
-  if (!sb || !me) return h('div', { 'data-moments-box': '', className: 'bg-card rounded-2xl border border-border p-4 text-xs text-muted-foreground' }, 'Sign in to post a note.');
-
-  const list = Array.isArray(mine) ? mine : [];
   const used = M.size(M.clean(text));
   const verdict = M.check(text);
-  const full = list.length >= M.MAX_LIVE;
+  const full = mine.list.length >= M.MAX_LIVE;
   const over = used > M.MAX_CHARS;
-  const ago = (m) => (window.MapV2Time ? window.MapV2Time.postedAgo(m.created_at, Date.now()) : '');
+  const changed = async () => { await mine.reload(); if (onChanged) onChanged(); };
 
   const post = async () => {
     if (verdict !== 'ok' || full || busy) return;
     setBusy('post');
     try {
-      const r = await M.post(sb, who, text, image);
+      const r = await M.post(sb, contributorId ? { contributorId } : me, text, image);
       if (r.status === 'posted') {
         toast('Your note is up. It clears itself after a day.', 'gold');
         setText(''); setImage(''); forgetText(); forgetImage();
-        await refresh();
-        if (onChanged) onChanged();
+        await changed();
       } else if (r.status === 'limit') {
         toast('You already have ' + M.MAX_LIVE + ' notes up. Take one down to post another.', 'red');
-        await refresh();
+        await mine.reload();
       } else if (r.status === 'not_allowed') {
         toast('We could not post your note. Please sign in again and try once more.', 'red');
       } else {
@@ -71,45 +88,32 @@ function MomentsBox({ sb, me, contributorId, toast, onChanged }: { sb: any; me: 
     }
     setBusy('');
   };
+  const down = async (m: MomentRow) => { setBusy(m.id); if (await takeDown(sb, m.id, toast)) await changed(); setBusy(''); };
 
-  const takeDown = async (m) => {
-    setBusy(m.id);
-    try {
-      await M.takeDown(sb, m.id);
-      toast('Note taken down.', 'gold');
-      await refresh();
-      if (onChanged) onChanged();
-    } catch (e) {
-      toast('We could not take that down. Please try again.', 'red');
-    }
-    setBusy('');
-  };
-
-  return h('div', { 'data-moments-box': '', className: 'bg-card rounded-2xl border border-border p-4 space-y-3' },
-    h('div', null,
-      h('p', { className: 'text-sm font-bold text-foreground' }, 'Post a note'),
-      h('p', { className: 'text-xs text-muted-foreground' }, 'A short word for today, on your page under Today. This clears itself after a day.')),
+  return h('div', { 'data-moments-box': '', 'data-mv2': 'portal-stack' },
     full
-      ? h('p', { 'data-moments-full': '', className: 'text-xs text-muted-foreground' }, 'You have ' + M.MAX_LIVE + ' notes up. Take one down to post another.')
-      : h('div', { className: 'space-y-3' },
-          h(Field, { label: 'Note' },
-            h(Textarea, { value: text, rows: 3, 'data-moments-text': '', 'aria-label': 'Your note for today', 'aria-describedby': 'moments-count', onChange: (e) => setText(e.target.value), placeholder: 'e.g. Tonight’s prayer walk starts at the north gate.' })),
-          h('p', { id: 'moments-count', 'data-moments-count': over ? 'over' : 'ok', className: 'text-xs ' + (over ? 'text-destructive font-bold' : 'text-muted-foreground') },
+      ? h('p', { 'data-moments-full': '' }, 'You have ' + M.MAX_LIVE + ' notes up. Take one down to post another.')
+      : h('div', { 'data-mv2': 'portal-stack' },
+          h('label', { 'data-mv2': 'portal-field' }, h('span', null, 'Note'),
+            h('textarea', { value: text, rows: 3, 'data-moments-text': '', 'aria-label': 'Your note for today', 'aria-describedby': 'moments-count', onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setText(e.target.value), placeholder: 'e.g. Tonight’s prayer walk starts at the north gate.' })),
+          h('small', { id: 'moments-count', 'data-moments-count': over ? 'over' : 'ok', 'data-mv2': over ? 'portal-error' : undefined },
             over ? (used - M.MAX_CHARS) + ' too many' : (M.MAX_CHARS - used) + ' left'),
-          h(Field, { label: 'Photo (optional)' }, h(MediaPicker, { value: image, onChange: setImage, aspect: '16/9', label: 'photo', scope: 'event-cover' })),
-          h(Button, { variant: 'gold', className: 'w-full', icon: 'Check', 'data-moments-post': '', disabled: verdict !== 'ok' || !!busy, onClick: post }, busy === 'post' ? 'Posting…' : 'Post')),
-    mine === null && h('p', { role: 'status', className: 'text-xs text-muted-foreground' }, 'Loading your notes…'),
-    mine && mine.error && h('p', { role: 'alert', className: 'text-xs text-destructive' }, 'We could not load your notes. Close this tab and open it again.'),
-    list.length > 0 && h('ul', { 'data-moments-list': '', role: 'list', className: 'space-y-2 pt-1' },
-      list.map((m) => h('li', { key: m.id, 'data-moment-row': m.id, className: 'p-3 rounded-xl border border-border bg-card' },
-        m.image_url && window.UI.safeUrl(m.image_url) && h('img', { src: m.image_url, alt: '', loading: 'lazy', className: 'w-full h-28 object-cover rounded-lg mb-2' }),
-        h('p', { 'data-moment-body': '', className: 'text-sm text-foreground whitespace-pre-line break-words' }, m.body),
-        h('div', { className: 'flex items-center justify-between gap-2 mt-2' },
-          h('span', { className: 'text-xs text-muted-foreground' }, ago(m)),
-          h('button', { type: 'button', 'data-moment-takedown': m.id, disabled: busy === m.id, className: smallBtn,
-            'aria-label': 'Take down the note: ' + String(m.body).slice(0, 40), onClick: () => takeDown(m) }, 'Take down')))))
-  );
+          h('div', { 'data-mv2': 'portal-group' }, h('h3', { 'data-mv2': 'cp-h' }, 'Photo, if you like'), h(MediaPicker, { value: image, onChange: setImage, aspect: '16/9', label: 'photo', scope: 'event-cover' })),
+          h('small', null, 'This clears itself after a day.'),
+          h('button', { type: 'button', 'data-mv2': 'cp-action', 'data-primary': '', 'data-moments-post': '', disabled: verdict !== 'ok' || !!busy, onClick: post }, busy === 'post' ? 'Posting…' : 'Post')),
+    mine.status === 'loading' ? h('p', { role: 'status', 'data-mv2': 'portal-empty' }, 'Loading your notes…') : null,
+    mine.status === 'error' ? h('p', { role: 'alert', 'data-mv2': 'portal-error' }, 'We could not load your notes. Close this and open it again.') : null,
+    !own && mine.list.length ? h('ul', { 'data-moments-list': '', role: 'list', 'data-mv2': 'portal-list' },
+      mine.list.map((m) => h('li', { key: m.id, 'data-moment-row': m.id, 'data-mv2': 'portal-card' },
+        m.image_url && window.UI.safeUrl(m.image_url) ? h('img', { src: m.image_url, alt: '', loading: 'lazy' }) : null,
+        h('p', { 'data-moment-body': '', className: 'whitespace-pre-line break-words' }, m.body),
+        h('div', { 'data-mv2': 'cp-actions' },
+          h('small', null, window.MapV2Time ? window.MapV2Time.postedAgo(m.created_at, Date.now()) : ''),
+          h('button', { type: 'button', 'data-mv2': 'cp-action', 'data-moment-takedown': m.id, disabled: busy === m.id,
+            'aria-label': 'Take down the note: ' + m.body.slice(0, 40), onClick: () => down(m) }, 'Take down'))))) : null);
 }
+MomentsBox.useMine = useMine;
+MomentsBox.takeDown = takeDown;
 
 window.MomentsBox = MomentsBox;
 export { MomentsBox };

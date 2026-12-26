@@ -18,7 +18,6 @@ type Waiting = { waiting: Post[]; showing: Post[]; busy: boolean; act: (p: Post,
 type Api = {
   STR: Record<string, string>;
   Section: React.ComponentType<{ placeId: string; ownerId?: string; closed?: boolean; demo?: boolean }>;
-  Approvals: React.ComponentType<{ posts: Waiting; canEdit: boolean }>;
   useWaiting: (ownerId: string) => Waiting;
   cleanBody: (t: unknown) => string;
   photoProblem: (f: unknown) => string;
@@ -230,31 +229,24 @@ describe('the Place page', () => {
   });
 });
 
-describe('the Dashboard', () => {
-  const Dash = ({ canEdit }: { canEdit: boolean }) => {
-    const posts = X.useWaiting(OWNER);
-    return React.createElement(X.Approvals, { posts, canEdit });
+describe('what waits for the owner', () => {
+  // the portal draws each of them as a row with a menu (contributorPortal.test.tsx); this is where the answers go
+  const Answers = () => {
+    const { waiting, showing, act } = X.useWaiting(OWNER);
+    const one = (p: Post, action: string) => React.createElement('button', { key: p.id, onClick: () => act(p, action) }, action + ' ' + p.placeName);
+    return React.createElement('div', null, waiting.map((p) => one(p, 'approve')), showing.map((p) => one(p, 'decline')));
   };
-
-  it('approves a waiting post, then takes it down, through decide_place_post', async () => {
+  it('is approved, then taken down, through decide_place_post alone', async () => {
     app.realUser = { id: OWNER };
     table = [row({ status: 'pending', place: { name: 'Grace Hall' } })];
-    render(React.createElement(Dash, { canEdit: true }));
-    await screen.findByText('About Grace Hall');
-    fireEvent.click(screen.getByText(X.STR.approve));
-    fireEvent.click(await screen.findByText(X.STR.takeDown));
-    await waitFor(() => expect(screen.queryByText('Lovely welcome')).toBeNull());
+    render(React.createElement(Answers));
+    fireEvent.click(await screen.findByText('approve Grace Hall'));
+    fireEvent.click(await screen.findByText('decline Grace Hall'));
+    await waitFor(() => expect(screen.queryByText(/Grace Hall/)).toBeNull());
     expect(rpcs).toEqual([
       { fn: 'decide_place_post', args: { _id: 'p1', _action: 'approve' } },
       { fn: 'decide_place_post', args: { _id: 'p1', _action: 'decline' } },
     ]);
     expect(calls.some((c) => c.op === 'update')).toBe(false);
-  });
-
-  it('a viewer reads what waits but gets no buttons', async () => {
-    table = [row({ status: 'pending' })];
-    render(React.createElement(Dash, { canEdit: false }));
-    await screen.findByText('Lovely welcome');
-    expect(screen.queryByText(X.STR.approve)).toBeNull();
   });
 });
