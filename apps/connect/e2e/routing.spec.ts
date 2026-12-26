@@ -183,7 +183,7 @@ test.describe("Every public screen has its own URL and survives a reload", () =>
     await form.getByLabel("Starts").fill("18:00");
     await form.getByPlaceholder("Where is it held?").fill("Hatfield station");
     await form.getByRole("button", { name: "See your event" }).click();
-    await page.getByRole("button", { name: "Put it on the map" }).click();
+    await page.locator("[data-studio='event']").getByRole("button", { name: "Put it on the map" }).click();
     await page.getByRole("button", { name: "Put it on the map now" }).click();
     await page.getByRole("button", { name: "Done" }).click();
     await expect(screen.locator("[data-part='happening'] [data-mv2='do-line']")).toContainText("worship in a park");
