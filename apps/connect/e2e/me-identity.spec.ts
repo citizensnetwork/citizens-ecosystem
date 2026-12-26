@@ -80,7 +80,7 @@ test("Me opens as the person, whatever they run, and a note is theirs", async ({
   await expect(words(page)).toBeFocused();
   expect(world.wrote).toEqual([]);
   // the example over the words is their own words, and grey while there are none (founder, 2026-12-26)
-  await expect(page.locator(".me-glimpse")).toHaveText("Ann");
+  await expect(page.locator(".me-glimpse b")).toHaveText("Ann");   // the initials in the picture are not part of the name
   await expect(page.locator(".me-glimpse i")).toHaveCount(1);
   await expect(page.locator(".me-hero-plate[data-up]")).toHaveCount(0);
   await words(page).fill("First rain of the summer");

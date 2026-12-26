@@ -123,7 +123,7 @@ function LookingFor({ app, mine, onChoose }: { app: App; mine: EventRow[]; onCho
   const near: number = window.MapV2Nearby.useRadiusKm();
   const chosen = chosenOf(app);
   const found = useMemo(() => matches({ events: app.events || [], places: app.places || [], chosen, skip: new Set(mine.map((e) => e.id)), now: Date.now(), here: whereYouAre(), near }), [app.events, app.places, chosen.join(), mine, near]);   // eslint-disable-line react-hooks/exhaustive-deps
-  return h(window.MeIdentity.Part, { title: T.looksFor, why: T.looksForWhy, tight: true },
+  return h(window.MeIdentity.Part, { title: T.looksFor, why: T.looksForWhy },
     h('div', { className: 'me-chips', role: 'group', 'aria-label': T.looksFor, 'data-me': 'looking-for' },
       REASONS.filter((r) => chosen.indexOf(r.id) !== -1).map((r) => h('span', { key: r.id, 'data-reason': r.id }, T.reasons[r.id as keyof typeof T.reasons])),
       h('button', { type: 'button', 'data-add': '', 'aria-haspopup': 'dialog', onClick: onChoose }, T.choose)),
