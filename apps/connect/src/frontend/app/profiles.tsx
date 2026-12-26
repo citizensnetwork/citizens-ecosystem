@@ -72,7 +72,7 @@ function CitizenProfilePage({ handle }: { handle: any }) {
         // a Citizen has no cover of their own: the colours of their picture stand behind the page
         h(Hero.Backdrop, { layers: [{ src: photo }], soft: true }),
         h(Hero.Hero, {
-          back: { label: Str.back, onClick: app.goBack }, logo: { src: photo, name }, title: name, words: p.bio,
+          back: { label: Str.back, onClick: app.goBack }, logo: { src: photo, name }, ring: moments.length > 0, title: name, words: p.bio,
           meta: [{ id: 'kind', text: window.WORLD.t('screen.role.user') }, { id: 'handle', text: '@' + (p.handle || handle) }].concat(d.home_area ? [{ id: 'area', text: d.home_area }] : []),
           actions: [
             isSelf ? h(Hero.Button, { key: 'edit', primary: true, icon: 'Pencil', label: Str.edit, onClick: () => go('profile', {}) })

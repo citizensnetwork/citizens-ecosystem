@@ -19,8 +19,6 @@ const L = () => window.CCServicesLib;
 
 const STR = {
   offer: 'Offer services',
-  offerHint: 'List what you offer for events, like sound, food or transport. Organisers can then find you and send you a message.',
-  stayCitizen: 'You stay a citizen. You become a Contributor only when you add a place or an event.',
   preview: 'A preview: you can fill in the form, but it saves only once Offer services goes live.',
   previewSave: 'Not saved: Offer services is not live yet.',
   loadError: 'Your services could not be loaded.',
@@ -28,9 +26,12 @@ const STR = {
   category: 'Category',
   niche: 'What exactly',
   pick: 'Choose…',
-  headline: 'One line about it',
-  headlineHint: 'For example: PA for up to 300 people, with a sound engineer.',
-  details: 'More details (optional)',
+  headline: 'What do you offer?',
+  headlineHint: 'Guitar lessons, a PA, fresh bread\u2026',
+  fits: 'Fits under',
+  elsewhere: 'Somewhere else',
+  whereFits: 'Where does it fit best?',
+  details: 'A bit more (optional)',
   area: 'Where you work (optional)',
   areaNone: 'Anywhere',
   save: 'Save service',
@@ -50,6 +51,9 @@ const STR = {
   failed: 'That did not work. Try again.',
   signIn: 'Sign in to offer your services.',
   max: 'You can list up to 20 services.',
+  search: 'Type what you need',
+  searchGo: 'Search',
+  hintWords: (words: string) => 'People on Connect offer \u201c' + words + '\u201d.',
   findTitle: 'Find help for your event',
   findLead: 'People on Connect who offer services for events, nearest first.',
   allOf: (name: string) => 'All of ' + name,
@@ -106,26 +110,28 @@ function ProviderRow({ s, app }: { s: any; app: any }) {
  * The finder. `start` opens it at a niche (an id) or a category (an id); `near` ({ lat, lng }) orders the people by how
  * far they work from there.
  */
-function Finder({ onClose, near, start }: { onClose: Fn; near: any; start: string }) {
+function Finder({ onClose, near, start, words = '' }: { onClose: Fn; near: any; start: string; words?: string }) {
   const app = window.useApp ? window.useApp() : null;
   const Lib = L();
   const startCat = Lib.category(start) ? start : (Lib.categoryOfNiche(start) || {}).id || '';
   const [cat, setCat] = useState(startCat);
   const [nicheIds, setNicheIds] = useState(() => (Lib.niche(start) ? [start] : []));
   const [state, setState] = useState({ busy: false, list: [], missing: false, error: false });
+  const [typed, setTyped] = useState(words);
+  const [asked, setAsked] = useState(words);      // the words that were searched for; '' while somebody looks through the list
 
   useEffect(() => {
     let live = true;
-    if (!nicheIds.length) return undefined;
+    if (!nicheIds.length && !asked) return undefined;
     setState({ busy: true, list: [], missing: false, error: false });
-    Lib.listLive(window.CC_SUPABASE, nicheIds)
+    (asked ? Lib.findLive(window.CC_SUPABASE, asked) : Lib.listLive(window.CC_SUPABASE, nicheIds))
       .then((r) => { if (live) setState({ busy: false, list: Lib.rank(r.list, near), missing: r.missing, error: false }); })
       .catch(() => { if (live) setState({ busy: false, list: [], missing: false, error: true }); });
     return () => { live = false; };
-  }, [nicheIds.join('|')]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [nicheIds.join('|'), asked]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const category = Lib.category(cat);
-  const backTo = () => { if (nicheIds.length) setNicheIds([]); else setCat(''); };
+  const backTo = () => { if (asked) { setAsked(''); setTyped(''); } else if (nicheIds.length) setNicheIds([]); else setCat(''); };
   const tile = (key: string, icon: string, label: string, onClick: Fn) => h('button', {
     key, type: 'button', onClick, 'data-svc': 'tile',
     className: 'flex items-center gap-2.5 px-3 py-3 rounded-2xl bg-card border border-border text-left hover:bg-muted',
@@ -133,9 +139,9 @@ function Finder({ onClose, near, start }: { onClose: Fn; near: any; start: strin
   h('span', { className: 'text-sm font-semibold text-foreground' }, label));
 
   let body;
-  if (!category) {
+  if (!asked && !category) {
     body = h('div', { className: 'grid grid-cols-1 sm:grid-cols-2 gap-2' }, Lib.CATEGORIES.map((c) => tile(c.id, c.icon, c.name, () => setCat(c.id))));
-  } else if (!nicheIds.length) {
+  } else if (!asked && category && !nicheIds.length) {
     body = h('div', { className: 'grid grid-cols-1 sm:grid-cols-2 gap-2' },
       [tile('all', category.icon, STR.allOf(category.name), () => setNicheIds(category.niches.map((n) => n.id)))]
         .concat(category.niches.map((n) => tile(n.id, category.icon, n.name, () => setNicheIds([n.id])))));
@@ -151,21 +157,25 @@ function Finder({ onClose, near, start }: { onClose: Fn; near: any; start: strin
     body = h('ul', { className: 'space-y-2', role: 'list', 'data-svc': 'providers' }, state.list.map((s) => h(ProviderRow, { key: s.id, s, app })));
   }
 
-  const heading = !category ? STR.findTitle : nicheIds.length === 1 ? (Lib.niche(nicheIds[0]) || {}).name : category.name;
+  const heading = asked || !category ? STR.findTitle : nicheIds.length === 1 ? (Lib.niche(nicheIds[0]) || {}).name : category.name;
   const O = window.UI.Overlay;
   return h(O, { variant: 'sheet', onClose },
     h('div', { className: 'flex flex-col max-h-[88vh]', 'data-svc': 'finder', role: 'dialog', 'aria-label': heading },
       h('div', { className: 'px-5 pt-4 pb-3 border-b border-border shrink-0 flex items-center gap-2' },
-        category ? h('button', { type: 'button', onClick: backTo, 'aria-label': STR.back, className: 'w-8 h-8 rounded-lg hover:bg-accent/60 flex items-center justify-center text-muted-foreground' }, h(Icon, { name: 'ChevronLeft', size: 18 })) : null,
+        asked || category ? h('button', { type: 'button', onClick: backTo, 'aria-label': STR.back, className: 'w-8 h-8 rounded-lg hover:bg-accent/60 flex items-center justify-center text-muted-foreground' }, h(Icon, { name: 'ChevronLeft', size: 18 })) : null,
         h('div', { className: 'flex-1 min-w-0' },
           h('h3', { className: 'text-foreground text-lg leading-tight font-semibold' }, heading),
-          !category ? h('p', { className: 'text-xs text-muted-foreground mt-0.5' }, STR.findLead) : null),
+          !asked && !category ? h('p', { className: 'text-xs text-muted-foreground mt-0.5' }, STR.findLead) : null),
         h('button', { type: 'button', onClick: onClose, 'aria-label': STR.close, className: 'w-8 h-8 rounded-lg hover:bg-accent/60 flex items-center justify-center text-muted-foreground' }, h(Icon, { name: 'X', size: 16 }))),
-      h('div', { className: 'flex-1 overflow-y-auto px-5 py-4' }, body)));
+      h('div', { className: 'flex-1 overflow-y-auto px-5 py-4 space-y-3' },
+        asked || !category ? h('form', { className: 'flex gap-2', role: 'search', onSubmit: (e: React.FormEvent) => { e.preventDefault(); setAsked(typed.trim()); } },
+          h('input', { type: 'search', value: typed, placeholder: STR.search, 'aria-label': STR.search, 'data-svc': 'search', className: 'flex-1 min-w-0 px-4 py-2.5 rounded-full bg-card border border-border text-sm text-foreground', onChange: (e: React.ChangeEvent<HTMLInputElement>) => setTyped(e.target.value) }),
+          h(window.UI.Button, { type: 'submit' }, STR.searchGo)) : null,
+        body)));
 }
 
 /** A card that opens the finder: one heading, one line, one button. */
-function OpenCard({ title, lead, label, near, start, cc }: { title: string; lead: string; label: string; near: any; start?: any; cc: string }) {
+function OpenCard({ title, lead, label, near, start, words, cc }: { title: string; lead: string; label: string; near: any; start?: any; words?: string; cc: string }) {
   const [open, setOpen] = useState(false);
   return h('section', { className: 'p-4 rounded-2xl bg-card border border-border space-y-2', 'data-svc': cc },
     h('div', { className: 'flex items-start gap-2.5' },
@@ -174,7 +184,7 @@ function OpenCard({ title, lead, label, near, start, cc }: { title: string; lead
         h('h3', { className: 'text-sm font-bold text-foreground leading-tight' }, title),
         h('p', { className: 'text-xs text-muted-foreground mt-0.5 leading-relaxed' }, lead))),
     h(window.UI.Button, { type: 'button', variant: 'outline', onClick: () => setOpen(true) }, label),
-    open ? h(Finder, { onClose: () => setOpen(false), near, start }) : null);
+    open ? h(Finder, { onClose: () => setOpen(false), near, start, words }) : null);
 }
 
 function PlanningCard({ near }: { near: any }) {
@@ -183,10 +193,20 @@ function PlanningCard({ near }: { near: any }) {
 function HelpForEvent({ near }: { near: any }) {
   return h(OpenCard, { title: STR.helpTitle, lead: STR.helpLead, label: STR.helpOpen, near, cc: 'event-help' });
 }
-/** Only when the words of a search name a service: one line and a button into the finder at that service. */
+/** Only when the words of a search name a service, or somebody typed them into one of theirs: one line and a button into the finder. */
 function SearchHint({ query, near }: { query: string; near: any }) {
   const ids = L().matchQuery(query);
-  if (!ids.length) return null;
+  const [theirs, setTheirs] = useState('');      // words no niche knows, that somebody's own service holds
+  useEffect(() => {
+    let live = true;
+    setTheirs('');
+    if (ids.length) return undefined;
+    const wait = window.setTimeout(() => {
+      L().findLive(window.CC_SUPABASE, query).then((r) => { if (live && r.list.length) setTheirs(query.trim()); }).catch(() => {});
+    }, 350);
+    return () => { live = false; window.clearTimeout(wait); };
+  }, [query, ids.length]);
+  if (!ids.length) return theirs ? h(OpenCard, { key: theirs, title: STR.hintWords(theirs), lead: STR.planLead, label: STR.hintOpen, near, words: theirs, cc: 'search-hint' }) : null;
   const first = L().niche(ids[0]);
   const cat = L().categoryOfNiche(ids[0]);
   const sameCat = ids.filter((id) => L().categoryOfNiche(id) === cat).length > 1;
@@ -198,7 +218,7 @@ function SearchHint({ query, near }: { query: string; near: any }) {
 // ── what I offer ──────────────────────────────────────────────────
 
 export interface Service { id: string; nicheId: string; headline: string; details: string; areaId: string; areaName: string; status: string }
-interface ServiceWords { categoryId: string; nicheId: string; headline: string; details: string; areaId: string }
+interface ServiceWords { categoryId: string; nicheId: string; headline: string; details: string; areaId: string; byHand?: boolean; tapped?: boolean }
 interface Area { id: string; name: string; level: string; parent_id: string | null }
 type AppNow = ReturnType<typeof window.useApp>;
 type Load = 'loading' | 'guest' | 'preview' | 'ready' | 'error';
@@ -246,7 +266,7 @@ type Mine = ReturnType<typeof useMine>;
 const statusWord = (s: Service) => (s.status === 'review' ? STR.review : s.status === 'paused' ? STR.paused : STR.live);
 /** What it is and where: 'PA hire, Pretoria'. */
 const lineOf = (s: Service) => [(L().niche(s.nicheId) || { name: '' }).name, s.areaName].filter(Boolean).join(', ');
-const wordsOf = (s: Service): ServiceWords => ({ categoryId: (L().categoryOfNiche(s.nicheId) || { id: '' }).id, nicheId: s.nicheId, headline: s.headline, details: s.details, areaId: s.areaId });
+const wordsOf = (s: Service): ServiceWords => ({ categoryId: (L().categoryOfNiche(s.nicheId) || { id: '' }).id, nicheId: s.nicheId, headline: s.headline, details: s.details, areaId: s.areaId, byHand: true });
 
 /** was: the service that is changed; without it a new one. The portal's pieces (assets/map-v2.css, 4p), on Me and in the portal alike. */
 function ServiceForm({ was, mine, onDone }: { was?: Service; mine: Mine; onDone: () => void }) {
@@ -260,23 +280,35 @@ function ServiceForm({ was, mine, onDone }: { was?: Service; mine: Mine; onDone:
   }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   const up = (patch: Partial<ServiceWords>) => setF((s: ServiceWords) => Object.assign({}, s, patch));
   const category = Lib.category(f.categoryId);
+  // what they type says where it fits; they can say otherwise (founder, 2026-12-26: type a service in)
+  const guesses: string[] = Lib.matchQuery(f.headline).slice(0, 3);
+  const under = (nicheId: string) => ({ nicheId, categoryId: (Lib.categoryOfNiche(nicheId) || { id: '' }).id });
+  const type = (headline: string) => {
+    const now: string[] = Lib.matchQuery(headline).slice(0, 3);
+    up(f.byHand || (f.tapped && now.indexOf(f.nicheId) !== -1) ? { headline } : Object.assign({ headline, tapped: false }, under(now[0] || '')));
+  };
+  const lost = !f.byHand && !guesses.length && Lib.cleanHeadline(f.headline).length >= 3;
   const label = (text: string, child: React.ReactNode) => h('label', { 'data-mv2': 'portal-field' }, h('span', null, text), child);
   const select = (text: string, value: string, none: string, onPick: (v: string) => void, options: React.ReactNode) => label(text,
     h('select', { value, 'aria-label': text, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => onPick(e.target.value) }, h('option', { value: '' }, none), options));
   // Province, then its cities and towns, then each town's suburbs, as one grouped list
-  const under = (id: string) => areas.filter((a) => a.parent_id === id);
+  const inside = (id: string) => areas.filter((a) => a.parent_id === id);
   const areaGroups = areas.filter((a) => a.level === 'province').map((p) => h('optgroup', { key: p.id, label: p.name }, h('option', { value: p.id }, p.name),
-    under(p.id).map((town) => [h('option', { key: town.id, value: town.id }, town.name)]
-      .concat(under(town.id).map((sub) => h('option', { key: sub.id, value: sub.id }, town.name + ' \u00b7 ' + sub.name))))));
+    inside(p.id).map((town) => [h('option', { key: town.id, value: town.id }, town.name)]
+      .concat(inside(town.id).map((sub) => h('option', { key: sub.id, value: sub.id }, town.name + ' \u00b7 ' + sub.name))))));
   const send = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (Lib.formReady(f) && await mine.save(f, was)) { forget(); onDone(); }
   };
   return h('form', { 'data-mv2': 'portal-stack', 'data-svc': 'form', onSubmit: send },
-    select(STR.category, f.categoryId, STR.pick, (categoryId) => up({ categoryId, nicheId: '' }), Lib.CATEGORIES.map((c) => h('option', { key: c.id, value: c.id }, c.name))),
-    category ? select(STR.niche, f.nicheId, STR.pick, (nicheId) => up({ nicheId }), category.niches.map((n) => h('option', { key: n.id, value: n.id }, n.name))) : null,
+    label(STR.headline, h('input', { type: 'text', value: f.headline, maxLength: Lib.HEADLINE_MAX, placeholder: STR.headlineHint, 'aria-label': STR.headline, onChange: (e: React.ChangeEvent<HTMLInputElement>) => type(e.target.value) })),
+    !f.byHand && guesses.length ? h('div', { className: 'svc-fits', role: 'group', 'aria-label': STR.fits }, h('small', null, STR.fits),
+      guesses.map((id) => h('button', { key: id, type: 'button', 'data-niche': id, 'aria-pressed': id === f.nicheId, onClick: () => up(Object.assign({ tapped: true }, under(id))) }, (Lib.niche(id) || { name: '' }).name)),
+      h('button', { type: 'button', 'data-niche': '', onClick: () => up({ byHand: true }) }, STR.elsewhere)) : null,
+    lost ? h('small', null, STR.whereFits) : null,
+    f.byHand || lost || (category && !guesses.length) ? select(STR.category, f.categoryId, STR.pick, (categoryId) => up({ categoryId, nicheId: '', byHand: true }), Lib.CATEGORIES.map((c) => h('option', { key: c.id, value: c.id }, c.name))) : null,
+    category && f.byHand ? select(STR.niche, f.nicheId, STR.pick, (nicheId) => up({ nicheId }), category.niches.map((n) => h('option', { key: n.id, value: n.id }, n.name))) : null,
     category && category.review ? h('small', null, STR.reviewHint) : null,
-    label(STR.headline, h('input', { type: 'text', value: f.headline, maxLength: Lib.HEADLINE_MAX, placeholder: STR.headlineHint, 'aria-label': STR.headline, onChange: (e: React.ChangeEvent<HTMLInputElement>) => up({ headline: e.target.value }) })),
     label(STR.details, h('textarea', { rows: 3, value: f.details, maxLength: Lib.DETAILS_MAX, 'aria-label': STR.details, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => up({ details: e.target.value }) })),
     areas.length ? select(STR.area, f.areaId, STR.areaNone, (areaId) => up({ areaId }), areaGroups) : null,
     h('div', { 'data-mv2': 'cp-actions' },
@@ -301,10 +333,9 @@ function MyServices({ app }: { app: AppNow }) {
   const removeOne = (s: Service) => { if (typeof window.confirm !== 'function' || window.confirm(STR.removeAsk)) mine.remove(s); };
 
   return h('section', { className: 'me-services cn-glass p-4 rounded-2xl space-y-3', 'data-me': 'services' },
-    h('div', { className: 'flex items-start gap-3' },
+    h('div', { className: 'flex items-center gap-3' },
       h('div', { className: 'flex-1' },
-        h('h2', { className: 'text-base font-bold text-foreground' }, STR.offer),
-        h('p', { className: 'text-xs text-muted-foreground mt-0.5 leading-relaxed' }, STR.offerHint)),
+        h('h2', { className: 'text-base font-bold text-foreground' }, STR.offer)),
       usable || state === 'guest' ? h('button', {
         type: 'button', role: 'switch', 'aria-checked': on ? 'true' : 'false', 'aria-label': STR.offer, disabled: mine.busy, onClick: flip,
         'data-mv2': 'portal-toggle', 'data-bare': '',
@@ -312,7 +343,6 @@ function MyServices({ app }: { app: AppNow }) {
     state === 'guest' ? h('p', { className: 'text-xs text-muted-foreground' }, STR.signIn) : null,
     state === 'preview' ? h('p', { className: 'text-xs text-muted-foreground', 'data-svc': 'preview' }, STR.preview) : null,
     state === 'error' ? h('p', { className: 'text-xs text-muted-foreground' }, STR.loadError) : null,
-    usable && on ? h('p', { className: 'text-xs text-muted-foreground' }, STR.stayCitizen) : null,
     state === 'ready' && list.length ? h('ul', { className: 'space-y-2', role: 'list' }, list.map((s) => (editing === s.id
       ? h('li', { key: s.id }, h(ServiceForm, { was: s, mine, onDone: () => setEditing('') }))
       : h('li', { key: s.id, className: 'p-3 rounded-xl bg-card border border-border', 'data-svc': 'mine' },

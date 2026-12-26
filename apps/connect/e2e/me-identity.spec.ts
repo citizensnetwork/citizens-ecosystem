@@ -70,6 +70,8 @@ test("Me opens as the person, whatever they run, and a note is theirs", async ({
   await expect(page.locator("[data-as]")).toHaveCount(4);
   await expect(as(page, "me")).toHaveAttribute("aria-pressed", "true");
   await expect(as(page, HOPE.id)).toContainText("On the team");
+  // the switch, then About me, then the box to share from (founder, 2026-12-26)
+  expect(await page.locator(".me-as, .me-about, .me-share").evaluateAll((l) => l.map((e) => e.classList[0]))).toEqual(["me-as", "me-about", "me-share"]);
   expect(await kinds(page)).toEqual(["note", "gather", "event", "place"]);
   await expect(send(page)).toHaveText(/Share as Ann$/);
   // with no words yet it does not send, and a press goes to what is missing
@@ -77,8 +79,15 @@ test("Me opens as the person, whatever they run, and a note is theirs", async ({
   await send(page).dispatchEvent("click");
   await expect(words(page)).toBeFocused();
   expect(world.wrote).toEqual([]);
+  // the example over the words is their own words, and grey while there are none (founder, 2026-12-26)
+  await expect(page.locator(".me-glimpse")).toHaveText("Ann");
+  await expect(page.locator(".me-glimpse i")).toHaveCount(1);
+  await expect(page.locator(".me-hero-plate[data-up]")).toHaveCount(0);
   await words(page).fill("First rain of the summer");
+  await expect(page.locator(".me-glimpse small")).toHaveText("First rain of the summer");
+  await expect(page.locator(".me-glimpse i")).toHaveCount(0);
   await send(page).click();
+  await expect(page.locator(".me-hero-plate[data-up]")).toHaveCount(1);   // the gold ring, for as long as the note is up
   await expect(page.locator("[data-note]")).toContainText("First rain of the summer");
   expect(world.wrote).toEqual([{ table: "moments", row: { author_id: ANN.id, body: "First rain of the summer", image_url: null } }]);
   await expect(words(page)).toHaveValue("");
@@ -89,7 +98,8 @@ test("one press speaks for the organisation, under its name only", async ({ page
   await words(page).fill("Only for my friends");
   await as(page, KETTLE.id).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(KETTLE.full_name);
-  await expect(page.locator(".me-as > p")).toHaveText("You’re speaking for Copper Kettle Coffee. Ann is one tap away.");
+  await expect(page.locator(".me-about")).toHaveCount(0);     // About me is hers alone
+  await expect(page.locator(".me-as > p")).toHaveText("You’re speaking for Copper Kettle Coffee");
   await expect(words(page)).toHaveValue("");                 // what she wrote as herself stays hers
   await expect.poll(() => kinds(page)).toEqual(["moment", "post", "update", "event"]);
   await words(page).fill("The kettle is on");
@@ -123,7 +133,7 @@ test("'Share it as yourself instead' takes the words along, and nothing goes out
 test("an editor posts for the organisation; a Moment and a post's photos are its owner's", async ({ page }) => {
   const world = await open(page);
   await as(page, HOPE.id).click();
-  await expect(page.locator(".me-as > p")).toHaveText("You’re helping Hope Kitchen. You’re still Ann to your friends.");
+  await expect(page.locator(".me-as > p")).toHaveText("You’re helping Hope Kitchen");
   expect(await kinds(page)).toEqual(["post", "event"]);
   await expect(box(page).getByRole("button", { name: "Add a photo" })).toHaveCount(0);
   await words(page).fill("Soup is ready on Sunday.");
@@ -137,7 +147,7 @@ test("an editor posts for the organisation; a Moment and a post's photos are its
 test("a viewer is told they can look, and is offered no way to speak for it", async ({ page }) => {
   await open(page);
   await as(page, CHOIR.id).click();
-  await expect(page.locator(".me-share")).toContainText("but not speak for it");
+  await expect(page.locator(".me-share")).toContainText("but not post for it");
   await expect(page.locator(".me-share textarea")).toHaveCount(0);
   await expect(page.locator(".me-org").getByText("New event")).toHaveCount(0);
   await page.locator("[data-share='self']").click();

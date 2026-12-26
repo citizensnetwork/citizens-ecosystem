@@ -18,10 +18,10 @@ const THABO = { id: "88888888-8888-4888-8888-888888888888", display_name: "Thabo
 test.use({ bypassCSP: true, viewport: { width: 390, height: 844 } });
 
 type Row = Record<string, unknown>;
-interface World { details: Row | null; saved: Row[]; follows: Row[]; left: Row[]; read: Row[]; profile: Row[]; refuse: boolean }
+interface World { details: Row | null; saved: Row[]; follows: Row[]; left: Row[]; read: Row[]; profile: Row[]; services: Row[]; suggested: Row[]; refuse: boolean }
 /** `live`: migration 230 is there. */
 async function open(page: Page, { live = true, seat = false, dark = false, details = null as Row | null, path = "/me" } = {}): Promise<World> {
-  const w: World = { details, saved: [], follows: [], left: [], read: [], profile: [], refuse: false };
+  const w: World = { details, saved: [], follows: [], left: [], read: [], profile: [], services: [], suggested: [], refuse: false };
   await mockAppShell(page, { supabaseUrl: FAKE_PROJECT, anonKey: "e2e-anon-key" });
   await signInToFakeProject(page, { user: ANN, profile: { role: "citizen", contributor_status: "not_applied" } });
   await page.route((url) => url.origin === FAKE_PROJECT && url.pathname === "/rest/v1/profiles" && (url.searchParams.get("select") ?? "").includes("discoverable"), (r: Route) =>
@@ -59,7 +59,8 @@ async function open(page: Page, { live = true, seat = false, dark = false, detai
   await rest("contributors", (r) => give(r, [HOPE]));
   await rest("rsvps", (r) => give(r, [{ event_id: EVENTS[0].id, status: "attending" }]));
   await rest("follows", (r) => give(r, [{ followee_id: HOPE.id }, { followee_id: THABO.id }]));
-  await rest("offered_services", (r) => give(r, [{ id: "s1", provider_id: ANN.id, category_id: "music-live", headline: "Guitar and voice", details: null, area_id: null, status: "live", created_at: day(-1) }]));
+  await page.route(/\/api\/suggestions$/, (r: Route) => { w.suggested.push(r.request().postDataJSON() as Row); return r.fulfill({ status: 201, json: { suggestion: { id: "1" } } }); });
+  await rest("offered_services", (r) => (r.request().method() === "POST" ? (w.services.push(r.request().postDataJSON() as Row), give(r, null, 201)) : give(r, [{ id: "s1", provider_id: ANN.id, category_id: "music-live", headline: "Guitar and voice", details: null, area_id: null, status: "live", created_at: day(-1) }])));
   await page.goto(path);
   await expect(page.locator(path === "/me" ? ".me-page" : "[data-screen]").first()).toBeVisible({ timeout: 20_000 });
   return w;
@@ -82,7 +83,7 @@ for (const [name, width, dark] of [["phone", 390, false], ["phone-dark", 390, tr
   test(`the whole page fits: ${name}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await open(page, { dark, details: { home_area: "Hatfield", website_url: "https://annbaker.example", instagram_handle: "ann.b", whatsapp_number: "+27821234567", message_from: "everyone", looking_for: ["serve", "quiet"] } });
-    await expect(part(page, "I’m looking for")).toBeVisible();
+    await expect(part(page, "What I’d like to find")).toBeVisible();
     await expect(page.locator("[data-coming]")).toHaveCount(1);
     expect(await page.locator(".connect-scroll").evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
     await tall(page, `me-${name}`);
@@ -92,11 +93,16 @@ for (const [name, width, dark] of [["phone", 390, false], ["phone-dark", 390, tr
 test("each part shows what is really there, in the approved order", async ({ page }) => {
   await open(page);
   await expect(page.locator("[data-follower]")).toBeVisible();
-  await expect(page.locator(".me-person h2")).toHaveText(["Waiting for you", "Coming up", "Your people", "This is me", "I can help with", "I’m looking for", "The quiet corner"]);
+  await expect(page.locator(".me-person h2")).toHaveText(["Waiting for you", "Coming up", "Your people", "Offering services?", "What I’d like to find", "The quiet corner"]);
   await expect(part(page, "Waiting for you")).toContainText("Are you bringing the guitar on Saturday?");
   await expect(page.locator("[data-coming]")).toContainText("Night of worship");
   await expect(page.locator("[data-me='people'] [data-person]")).toHaveText([/Thabo.*Friend/, /Hope Kitchen.*You follow/, "Everyone"]);
-  await expect(page.locator("[data-me='bio']")).toHaveText("Teacher by day, guitar by night.");
+  await expect(page.locator("[data-me='bio']")).toHaveText("“Teacher by day, guitar by night.”");
+  // About me stands on its own above the share box, with no words of explanation (founder, 2026-12-26)
+  await expect(part(page, "About me").locator("p")).toHaveCount(1);
+  const about = (await part(page, "About me").boundingBox())!;
+  const share = (await page.locator(".me-share").boundingBox())!;
+  expect(about.y + about.height).toBeLessThanOrEqual(share.y);
   await expect(page.locator("[data-me='can-help']")).toContainText("Guitar and voice");
   await page.locator("[data-waiting='chat'] button").click();
   await expect(page).toHaveURL(/\/messages\/c0000000/);
@@ -112,7 +118,7 @@ test("following somebody back makes them a friend", async ({ page }) => {
 
 test("what you look for is kept, and brings up what is really listed", async ({ page }) => {
   const w = await open(page);
-  await part(page, "I’m looking for").getByRole("button", { name: "+ Choose" }).click();
+  await part(page, "What I’d like to find").getByRole("button", { name: "+ Choose" }).click();
   await over(page).locator("[data-reason='serve']").click();
   await expect(over(page).locator("[data-reason='serve']")).toHaveAttribute("aria-pressed", "true");
   await over(page).locator("[data-reason='quiet']").click();
@@ -120,7 +126,7 @@ test("what you look for is kept, and brings up what is really listed", async ({ 
   await over(page).getByRole("button", { name: "Done" }).click();
   await expect(page.locator("[data-found] b")).toHaveText(["Pack hampers", "Stillwater garden"]);   // never an event that is over
   w.refuse = true;
-  await part(page, "I’m looking for").getByRole("button", { name: "+ Choose" }).click();
+  await part(page, "What I’d like to find").getByRole("button", { name: "+ Choose" }).click();
   await over(page).locator("[data-reason='learn']").click();
   await expect(page.getByText("That was not saved. Try again.")).toBeVisible();
   await expect(over(page).locator("[data-reason='learn']")).toHaveAttribute("aria-pressed", "false");
@@ -128,7 +134,7 @@ test("what you look for is kept, and brings up what is really listed", async ({ 
 
 test("the boxes behind Change are kept, tidied, and refused when they cannot be right", async ({ page }) => {
   const w = await open(page);
-  await part(page, "This is me").getByRole("button", { name: "Change" }).click();
+  await part(page, "About me").getByRole("button", { name: "Change" }).click();
   const form = page.locator(".personal-edit");
   await form.getByLabel("Home area").fill("Hatfield");
   await form.getByLabel("Website").fill("annbaker.example");
@@ -183,6 +189,45 @@ test("the calendar, everyone and saved each open and come back", async ({ page }
   await expect(page.locator("[data-saved='empty']")).toHaveText("Nothing saved yet.");
 });
 
+test("Suggest something is sent, once there is enough of it", async ({ page }) => {
+  const w = await open(page);
+  await page.locator("[data-space='suggest']").click();
+  const box = over(page).getByRole("textbox", { name: "Suggest something" });
+  await box.fill("Swings");
+  await over(page).getByRole("button", { name: "Send it" }).click();
+  await expect(over(page).getByRole("alert")).toHaveText("Tell us a little more");
+  expect(w.suggested).toEqual([]);
+  await box.fill("A list of parks with swings");
+  await over(page).getByRole("button", { name: "Send it" }).click();
+  await expect(over(page)).toHaveCount(0);
+  await expect(page.getByText("Thanks. We have it.")).toBeVisible();
+  expect(w.suggested).toEqual([{ title: "A list of parks with swings", body: "A list of parks with swings", page_url: expect.stringMatching(/\/me#suggestion$/) }]);
+});
+
+test("a service is typed in, and says itself where it fits", async ({ page }) => {
+  const w = await open(page);
+  await page.locator("[data-me='can-help'] [data-add]").click();
+  await over(page).getByRole("button", { name: "+ Add a service" }).click();
+  const form = over(page).locator("[data-svc='form']");
+  await form.getByLabel("What do you offer?").fill("Sound engineer for small gatherings");
+  await expect(form.locator("[data-niche][aria-pressed='true']")).toHaveCount(1);
+  await expect(form.locator("select")).toHaveCount(0);
+  await form.locator("[data-niche='sound-engineer']").click();
+  await form.getByRole("button", { name: "Save service" }).click();
+  await expect.poll(() => w.services).toMatchObject([{ provider_id: ANN.id, category_id: "sound-engineer", headline: "Sound engineer for small gatherings" }]);
+});
+
+test("a service nothing is known about asks where it fits", async ({ page }) => {
+  await open(page);
+  await page.locator("[data-me='can-help'] [data-add]").click();
+  await over(page).getByRole("button", { name: "+ Add a service" }).click();
+  const form = over(page).locator("[data-svc='form']");
+  await form.getByLabel("What do you offer?").fill("Zzyzx");
+  await expect(form.getByText("Where does it fit best?")).toBeVisible();
+  await expect(form.getByRole("combobox", { name: "Category" })).toBeVisible();
+  await expect(form.getByRole("button", { name: "Save service" })).toBeDisabled();
+});
+
 test("an editor can leave the team, asked once more", async ({ page }) => {
   const w = await open(page, { seat: true });
   await page.locator(`[data-as='${HOPE.id}']`).click();
@@ -199,8 +244,8 @@ test("an editor can leave the team, asked once more", async ({ page }) => {
 
 test("before migration 230 nothing is offered that could not be kept", async ({ page }) => {
   await open(page, { live: false, seat: true });
-  await expect(page.locator(".me-person h2")).toHaveText(["Waiting for you", "Coming up", "Your people", "This is me", "I can help with", "The quiet corner"]);
-  await part(page, "This is me").getByRole("button", { name: "Change" }).click();
+  await expect(page.locator(".me-person h2")).toHaveText(["Waiting for you", "Coming up", "Your people", "Offering services?", "The quiet corner"]);
+  await part(page, "About me").getByRole("button", { name: "Change" }).click();
   await expect(page.locator(".personal-edit").getByLabel("Display name")).toBeVisible();
   await expect(page.locator(".personal-edit").getByLabel("WhatsApp")).toHaveCount(0);
   await page.locator(".personal-edit").getByRole("button", { name: "Close" }).click();

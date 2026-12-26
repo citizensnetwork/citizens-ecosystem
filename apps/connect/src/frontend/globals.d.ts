@@ -145,6 +145,8 @@ declare global {
     MapV2Switch: typeof import('./app/map-v2-switch').MapV2Switch;
     // map-v2-time.tsx
     MapV2Time: typeof import('./app/map-v2-time').MapV2Time;
+    // quiet-corner.tsx
+    QuietCorner: typeof import('./app/quiet-corner').QuietCorner;
     // me-identity.tsx
     MeIdentity: typeof import('./app/me-identity').MeIdentity;
     // me-person.tsx

@@ -146,7 +146,7 @@ function Switch({ list, who, me, onPick }: { list: Identity[]; who: Identity; me
     },
     h('span', { className: 'me-as-face' }, h(Face, { who: x, size: 60 }), x.id === who.id ? h('i', { 'aria-hidden': 'true' }, h(Glyph, { name: 'Check', size: 12 })) : null),
     h('span', null, h('b', null, x.short), h('small', null, W.role[x.role]))))),
-    h('p', { 'aria-live': 'polite' }, who.role === 'me' ? W.promiseMe : who.role === 'owner' ? W.promiseOwner(who.name, me.short) : W.promiseTeam(who.name, me.short)));
+    h('p', { 'aria-live': 'polite' }, who.role === 'me' ? W.promiseMe : who.role === 'owner' ? W.promiseOwner(who.name) : W.promiseTeam(who.name)));
 }
 
 // ── sharing ───────────────────────────────────────────────────────
@@ -196,7 +196,7 @@ function PlacePart({ places, picked, onPick }: { places: PlaceRow[]; picked: Pla
 }
 
 /** The notes this identity has up now, each with a way to take it down. */
-function UpNow({ who, app, version }: { who: Identity; app: App; version: number }) {
+function UpNow({ who, app, version, onUp }: { who: Identity; app: App; version: number; onUp: (id: string, up: boolean) => void }) {
   const W = T();
   const sb = window.CC_SUPABASE;
   const mine = app.realUser ? app.realUser.id : '';
@@ -208,6 +208,7 @@ function UpNow({ who, app, version }: { who: Identity; app: App; version: number
     return window.CCMoments.listMine(sb, voice).then((rows: Note[]) => setNotes(window.CCMoments.live(rows, Date.now()))).catch(() => {});
   }, [who.id, mine]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [load, version]);
+  useEffect(() => { onUp(who.id, notes.length > 0); }, [who.id, notes.length]);   // eslint-disable-line react-hooks/exhaustive-deps
   if (!notes.length) return null;
   const takeDown = async (n: Note) => {
     setBusy(n.id);
@@ -223,7 +224,22 @@ const forgetPage = (who: Identity) => { if (who.slug && window.MapV2Sheet) windo
 
 const limitOf = (kind: Kind) => (kind === 'note' || kind === 'moment' ? window.CCMoments.MAX_CHARS : kind === 'place' ? window.CCPlacePosts.BODY_MAX : kind === 'update' ? window.EventUpdates.UPDATE_MAX : POST_MAX);
 
-function ShareBox({ app, who, me, drafts, setDrafts, onSelf }: { app: App; who: Identity; me: Identity; drafts: Record<string, Draft>; setDrafts: (next: (was: Record<string, Draft>) => Record<string, Draft>) => void; onSelf: () => void }) {
+const GLIMPSE: Partial<Record<Kind, string>> = { gather: 'Users', event: 'CalendarDays', place: 'MapPin', post: 'Newspaper', update: 'Megaphone' };
+/**
+ * What the chosen kind will look like once it is out, small, over the words (founder's note, 2026-12-26). It is drawn from what is
+ * already chosen and typed; what is still missing is a grey line, never a made-up example.
+ */
+function Glimpse({ who, kind, words, title, icon }: { who: Identity; kind: Kind; words: string; title: string; icon: string }) {
+  const ring = kind === 'note' || kind === 'moment';
+  const head = ring ? who.short : title;
+  const said = words.trim();
+  return h('span', { className: 'me-glimpse', 'aria-hidden': 'true', 'data-shape': ring ? 'ring' : kind },
+    ring ? h('span', { className: 'me-glimpse-face', 'data-up': '' }, h(Face, { who, size: 40 }))
+      : h('span', { className: 'me-glimpse-icon' }, h(Glyph, { name: icon || GLIMPSE[kind] || 'Star', size: 20 })),
+    h('span', null, head ? h('b', null, head) : h('i', { 'data-short': '' }), said ? h('small', null, said) : h('i')));
+}
+
+function ShareBox({ app, who, me, drafts, setDrafts, onSelf, onUp }: { onUp: (id: string, up: boolean) => void; app: App; who: Identity; me: Identity; drafts: Record<string, Draft>; setDrafts: (next: (was: Record<string, Draft>) => Record<string, Draft>) => void; onSelf: () => void }) {
   const W = T();
   const [busy, setBusy] = useState(false);
   const [picking, setPicking] = useState(false);
@@ -258,6 +274,7 @@ function ShareBox({ app, who, me, drafts, setDrafts, onSelf }: { app: App; who: 
   const event = events.find((e) => e.id === draft.event) || events[0];
   const places: PlaceRow[] = (app.places || []).filter((p) => UUID.test(p.id) && p.name && (p.status || 'published') === 'published');
   const starters = window.LETS.STARTERS;
+  const starter = starters.find((s) => s.id === draft.gather);
   // what is still to be filled in, in the order it stands: pressing the button goes to the first of them
   const gaps = [
     [!planned && (!draft.text.trim() || left < 0), 'textarea'], [kind === 'post' && !draft.title.trim(), "[data-gap='title']"], [kind === 'gather' && !starters.some((s) => s.id === draft.gather), '[data-starter]'],
@@ -308,6 +325,7 @@ function ShareBox({ app, who, me, drafts, setDrafts, onSelf }: { app: App; who: 
   const pills = (label: string, list: React.ReactNode[]) => h('div', { className: 'me-share-kinds me-hs', 'data-hscroll': '', role: 'group', 'aria-label': label }, list);
   return h('form', { ref: form, noValidate: true, className: 'me-share', 'aria-label': W.share, 'data-share-as': who.id, onSubmit: send },
     h('label', { className: 'me-share-words' }, h('span', null, isMe ? W.askMe(who.short) : W.askOrg(who.short)),
+      h(Glimpse, { who, kind, words: draft.text, title: kind === 'post' ? draft.title : kind === 'place' ? (draft.place && draft.place.name) || '' : kind === 'update' && event ? event.title || '' : kind === 'gather' ? starter ? starter.label : '' : '', icon: starter ? starter.icon : '' }),
       h('textarea', { rows: 2, value: draft.text, placeholder: isMe ? W.hintMe : W.hintOrg, 'aria-describedby': 'me-share-why', onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => set({ text: e.target.value }) })),
     pills(W.whatKind, kinds.map((k) => h('button', { key: k, type: 'button', 'data-kind': k, 'aria-pressed': k === kind, disabled: busy, onClick: () => set({ kind: k }) }, k === 'event' && !isMe ? W.newEventKind : W.kinds[k]))),
     kind === 'gather' ? pills(W.whichGather, starters.map((s) => h('button', { key: s.id, type: 'button', 'data-starter': s.id, 'aria-pressed': s.id === draft.gather, onClick: () => set({ gather: s.id }) }, s.label))) : null,
@@ -320,7 +338,7 @@ function ShareBox({ app, who, me, drafts, setDrafts, onSelf }: { app: App; who: 
     note ? h('p', { role: 'alert', className: 'me-share-note' }, note) : null,
     h('button', { type: 'submit', className: 'me-share-send', disabled: busy || picking || !ready, 'aria-disabled': full ? undefined : true }, h(Face, { who, size: 28 }), h('span', null, busy ? W.sending : W.send[kind](who.short))),
     isMe ? null : self,
-    kinds.indexOf('note') !== -1 || kinds.indexOf('moment') !== -1 ? h(UpNow, { who, app, version: sent }) : null);
+    kinds.indexOf('note') !== -1 || kinds.indexOf('moment') !== -1 ? h(UpNow, { who, app, version: sent, onUp }) : null);
 }
 
 // ── an organisation's corner ──────────────────────────────────────
@@ -334,7 +352,7 @@ function HeroTools({ app, onSettings }: { app: { go: App['go'] }; onSettings: ()
     h('button', { type: 'button', className: 'me-round', 'data-me': 'gear', 'aria-label': W.set.title, onClick: onSettings }, h(Glyph, { name: 'Settings', size: 20 })));
 }
 
-function Hero({ app, who, onSettings }: { app: App; who: Identity; onSettings: () => void }) {
+function Hero({ app, who, up, onSettings }: { app: App; who: Identity; up: boolean; onSettings: () => void }) {
   const W = T();
   const cover = window.UI.safeUrl(who.cover);
   const kind = window.MapV2Strings.pin.kind[who.kind] || '';
@@ -342,7 +360,7 @@ function Hero({ app, who, onSettings }: { app: App; who: Identity; onSettings: (
   return h('header', { className: 'me-hero', 'data-org': '', style: { '--who': who.colour } as React.CSSProperties },
     h('div', { className: 'me-hero-pic', 'aria-hidden': 'true' }, cover ? h('img', { src: cover, alt: '' }) : null),
     h(HeroTools, { app, onSettings }),
-    h('div', { className: 'me-hero-plate' }, h(Face, { who, size: 104 })),
+    h('div', { className: 'me-hero-plate', 'data-up': up ? '' : undefined }, h(Face, { who, size: 104 })),
     h('h1', null, who.name),
     h('p', null, who.role === 'editor' || who.role === 'viewer' ? W.youAre[who.role] : [what, who.verified ? W.verified : ''].filter(Boolean).join(W.comma)));
 }
@@ -390,7 +408,7 @@ function Team({ who, onInvite }: { who: Identity; onInvite?: () => void }) {
   }, [who.slug]);
   if (!members.length) return null;
   const mine = who.role === 'owner';
-  return h(Part, { title: mine ? W.team : W.whoTeam, why: mine ? W.teamWhy : '', act: onInvite ? W.invite : '', onAct: onInvite },
+  return h(Part, { title: mine ? W.team : W.whoTeam, act: onInvite ? W.invite : '', onAct: onInvite },
     h('ul', { className: 'me-people me-hs', 'data-hscroll': '' }, members.map((m) => {
       const p = nameOf(m);
       return h('li', { key: m.id }, h(Pic, { photo: p.avatar_url, name: p.full_name, size: 68 }), h('b', null, p.full_name), h('small', null, m.status === 'pending' ? W.invited : W.seat[m.role as keyof typeof W.seat] || ''));
@@ -453,7 +471,7 @@ function Organisation({ app, who, onSelf }: { app: App; who: Identity; onSelf: (
       h(Spot, { title: W.canDo, text: W.can[who.role === 'viewer' ? 'viewer' : 'editor'].join(' '), act: editor ? W.openPage : W.portal, onAct: editor ? editPage : portal, hook: { 'data-door': editor ? 'page' : 'portal' } }),
       waiting,
       editor ? h(Team, { who }) : null,
-      editor || leave ? h(Part, { title: W.quiet },
+      editor || leave ? h('section', { className: 'quiet-corner' }, h('h2', null, window.MapV2Strings.quietCorner.title),
         editor ? h(Row, { icon: 'LayoutDashboard', title: W.portal, sub: W.portalWhy, onClick: portal, hook: { 'data-door': 'portal' } }) : null,
         leave ? h(Leave, { app, who, onSelf }) : null) : null);
   }

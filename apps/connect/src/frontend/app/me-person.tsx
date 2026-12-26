@@ -71,17 +71,23 @@ const NEARBY = 8;
 type Room = 'belong' | 'grow' | 'express' | 'rest' | 'build';
 const ROOMS: Room[] = ['belong', 'grow', 'express', 'rest', 'build'];
 const REASONS: { id: string; room: Room; cats: string[] }[] = [
-  { id: 'friends', room: 'belong', cats: ['social-gatherings', 'sport-recreation', 'mens-community', 'womens-community', 'youth-students'] },
-  { id: 'community', room: 'belong', cats: ['churches-ministries', 'church-services', 'mens-community', 'womens-community', 'youth-students'] },
-  { id: 'faith', room: 'grow', cats: ['worship-prayer', 'church-services', 'conferences-summits', 'churches-ministries'] },
-  { id: 'learn', room: 'grow', cats: ['education-equipping', 'education-training', 'conferences-summits'] },
-  { id: 'express', room: 'express', cats: ['worship-prayer', 'arts-culture', 'arts-creative'] },
-  { id: 'serve', room: 'express', cats: ['outreach-missions', 'community-upliftment'] },
+  { id: 'friends', room: 'belong', cats: ['social-gatherings'] },
+  { id: 'community', room: 'belong', cats: ['churches-ministries', 'community-upliftment', 'social-gatherings'] },
   { id: 'family', room: 'belong', cats: ['marriage-family', 'kids'] },
+  { id: 'youth', room: 'belong', cats: ['youth-students'] },
+  { id: 'men', room: 'belong', cats: ['mens-community'] },
+  { id: 'women', room: 'belong', cats: ['womens-community'] },
+  { id: 'faith', room: 'grow', cats: ['church-services', 'churches-ministries', 'conferences-summits'] },
+  { id: 'learn', room: 'grow', cats: ['education-equipping', 'education-training', 'conferences-summits'] },
+  { id: 'express', room: 'express', cats: ['worship-prayer'] },
+  { id: 'arts', room: 'express', cats: ['arts-culture', 'arts-creative'] },
+  { id: 'serve', room: 'express', cats: ['outreach-missions', 'community-upliftment'] },
   { id: 'quiet', room: 'rest', cats: ['retreat-healing', 'safe-spaces'] },
-  { id: 'unwind', room: 'rest', cats: ['hospitality-cafes', 'recreation-sport', 'sport-recreation'] },
+  { id: 'unwind', room: 'rest', cats: ['hospitality-cafes'] },
+  { id: 'sport', room: 'rest', cats: ['sport-recreation', 'recreation-sport'] },
   { id: 'support', room: 'rest', cats: ['care-recovery', 'health-wellness', 'clinic', 'rehab-development'] },
-  { id: 'business', room: 'build', cats: ['christian-businesses', 'retail-shopping', 'markets-expos'] },
+  { id: 'business', room: 'build', cats: ['christian-businesses', 'retail-shopping'] },
+  { id: 'markets', room: 'build', cats: ['markets-expos'] },
 ];
 interface Found { id: string; page: 'event' | 'place'; title: string; sub: string; photo: string; category: string }
 
@@ -222,15 +228,16 @@ const Links = ({ of }: { of: { website?: string | null; instagram?: string | nul
   return links.length ? h('div', { className: 'me-chips', 'data-me': 'links' }, links.map((l) => h('a', { key: l.key, href: l.href, target: '_blank', rel: 'noopener noreferrer' }, h(Glyph, { name: l.icon, size: 16 }), l.text))) : null;
 };
 
-function ThisIsMe({ app, onEdit }: { app: App; onEdit: () => void }) {
+/** What the person says about themself, right under who they are here as (founder, 2026-12-26): a line, their links, and Change. */
+function AboutMe({ app, onEdit }: { app: App; onEdit: () => void }) {
   const T = W();
   const meta = app.myProfileMeta || {};
   const bio = app.user && app.user.bio;
   const video = window.UI.safeUrl(meta.profileVideoUrl);
-  return h(window.MeIdentity.Part, { title: T.thisIsMe, why: meta.discoverable ? T.seenByAll : app.myDetails.ready ? T.seenByFriends : T.seenByYou, act: T.change, onAct: onEdit },
-    h('p', { className: bio ? 'me-quote' : '', 'data-me': 'bio' }, bio || T.noWords),
+  return h('div', { className: 'me-about' }, h(window.MeIdentity.Part, { title: T.aboutMe, tight: true, act: T.change, onAct: onEdit },
+    h('p', { 'data-me': 'bio', 'data-empty': bio ? undefined : '' }, bio ? T.saidOf(bio.trim().replace(/^["\u201c]+|["\u201d]+$/g, '')) : T.noWords),
     h(Links, { of: app.myDetails }),
-    video ? h('video', { className: 'me-video', 'data-me': 'intro-video-view', 'aria-label': T.intro, src: video, controls: true, playsInline: true, preload: 'metadata' }) : null);
+    video ? h('video', { className: 'me-video', 'data-me': 'intro-video-view', 'aria-label': T.intro, src: video, controls: true, playsInline: true, preload: 'metadata' }) : null));
 }
 
 function CanHelp({ app, onOpen }: { app: App; onOpen: () => void }) {
@@ -238,23 +245,21 @@ function CanHelp({ app, onOpen }: { app: App; onOpen: () => void }) {
   const { list, state } = window.CCServices.useMine(app);
   if (state !== 'ready') return null;
   const live = list.filter((s) => s.status !== 'paused');
-  return h(window.MeIdentity.Part, { title: T.canHelp, why: list.length && !live.length ? T.canHelpOff : T.canHelpWhy, tight: true },
+  return h(window.MeIdentity.Part, { title: T.canHelp, why: list.length && !live.length ? T.canHelpOff : T.canHelpWhy },
     h('div', { className: 'me-chips', 'data-me': 'can-help' },
       list.map((s) => h('button', { key: s.id, type: 'button', 'data-off': s.status === 'paused' ? '' : undefined, onClick: onOpen }, s.headline)),
       h('button', { type: 'button', 'data-add': '', 'aria-haspopup': 'dialog', onClick: onOpen }, T.add)));
 }
 
-type Space = 'Calendar' | 'People' | 'Saved' | 'Settings' | 'Services' | 'Looking';
+type Space = 'Calendar' | 'People' | 'Saved' | 'Settings' | 'Services' | 'Looking' | 'Suggest';
 /** `listing`: the one way to an organisation of their own (connect-me.tsx, ListingDoor). `mine`: their own plans (plansOf). */
-function Person({ app, mine, listing, onSpace, onEdit }: { app: App; mine: EventRow[]; listing: React.ReactNode; onSpace: (s: Space) => void; onEdit: () => void }) {
+function Person({ app, mine, listing, onSpace }: { app: App; mine: EventRow[]; listing: React.ReactNode; onSpace: (s: Space) => void }) {
   const T = W();
   const { Row, Part } = window.MeIdentity;
   const to = (s: Space) => () => onSpace(s);
-  const quiet = h('div', { className: 'me-quiet', 'data-me': 'quiet' }, h(Part, { title: T.quiet },
-    h(Row, { icon: 'Settings', title: T.settings, sub: T.settingsWhy, onClick: to('Settings'), hook: { 'data-space': 'settings' } }),
-    h(Row, { icon: 'Bookmark', title: T.saved, sub: T.savedWhy, onClick: to('Saved'), hook: { 'data-space': 'saved' } }),
+  const quiet = h(window.QuietCorner.Corner, { onSettings: to('Settings'), onSaved: to('Saved'), onSuggest: to('Suggest') },
     app.isAdmin ? h(Row, { icon: 'ShieldCheck', title: T.admin, sub: T.adminWhy, onClick: () => app.go('admin'), hook: { 'data-door': 'admin' } }) : null,
-    listing));
+    listing);
   if (!app.authed) {
     return h('div', { className: 'me-person', 'data-guest': '' }, h('div', null,
       h(Part, { title: T.guest, why: T.guestWhy }, h('button', { type: 'button', className: 'me-spot-do', 'data-lead': '', onClick: () => app.showSignIn() }, T.signInDo)),
@@ -262,7 +267,7 @@ function Person({ app, mine, listing, onSpace, onEdit }: { app: App; mine: Event
   }
   return h('div', { className: 'me-person' },
     h('div', null, h(Waiting, { app }), h(ComingUp, { app, mine, onCalendar: to('Calendar') }), h(YourPeople, { app, onAll: to('People') })),
-    h('div', null, h(ThisIsMe, { app, onEdit }), h(CanHelp, { app, onOpen: to('Services') }), app.myDetails.ready ? h(LookingFor, { app, mine, onChoose: to('Looking') }) : null, quiet));
+    h('div', null, h(CanHelp, { app, onOpen: to('Services') }), app.myDetails.ready ? h(LookingFor, { app, mine, onChoose: to('Looking') }) : null, quiet));
 }
 
 // ── the sheets over it ───────────────────────────────────────────
@@ -327,5 +332,5 @@ function Saved({ app }: { app: App }) {
     h('button', { type: 'button', className: 'me-x', 'data-saved': 'remove', 'aria-label': T.unsave(p.name), onClick: () => app.toggleSave(p.kind, p.id, p.name) }, h(Glyph, { name: 'X', size: 18 })))));
 }
 
-export const MePerson = { REASONS, matches, linksOf, Links, Person, Panel, People, Saved, Looking, Line };
+export const MePerson = { REASONS, matches, linksOf, Links, AboutMe, Person, Panel, People, Saved, Looking, Line };
 window.MePerson = MePerson;

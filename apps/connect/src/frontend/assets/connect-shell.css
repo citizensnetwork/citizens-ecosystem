@@ -660,6 +660,20 @@
 .me-up li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 12px;padding:8px 0}
 .me-up li p{grid-column:1/-1;overflow-wrap:anywhere;white-space:pre-line}
 
+/* what the chosen kind looks like once it is out: a small card over the words, grey where nothing is typed yet */
+.me-share .me-glimpse{display:flex;align-items:center;gap:12px;margin:2px auto 4px;width:232px;max-width:100%;min-height:68px;padding:12px 14px;border-radius:var(--radius-xl);background:var(--me-tint)}
+.me-share .me-glimpse[data-shape='ring']{border-radius:var(--radius-full)}
+.me-glimpse>span:last-child{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
+.connect-frame .me-share .me-glimpse :is(b,small){font-size:var(--cn-fs-13);line-height:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.connect-frame .me-share .me-glimpse b{color:var(--text-1)}
+.me-glimpse i{display:block;width:86%;height:8px;margin:5px 0;border-radius:var(--radius-full);background:color-mix(in srgb,var(--text-2) 26%,transparent)}
+.me-glimpse i[data-short]{width:52%}
+.me-glimpse-icon{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:var(--radius-lg);background:var(--surface-1);color:var(--me-acc)}
+.me-glimpse-face{display:grid;flex:none;border-radius:50%}
+/* a note is up: the gold ring a listing's logo wears too */
+.me-glimpse-face[data-up]{box-shadow:0 0 0 2px var(--surface-1),0 0 0 4px var(--accent)}
+.me-hero-plate[data-up]{box-shadow:0 0 0 3px var(--accent)}
+
 /* what follows: headings, lines, date cards, faces, words, cards with one button */
 .me-org,.me-person,.me-person>div{display:flex;flex-direction:column;gap:18px;min-width:0}
 .me-org,.me-person{width:100%;max-width:688px;align-self:center;padding:0 24px}
@@ -707,6 +721,34 @@
 .connect-placed .connect-frame .me-chips>*{max-width:100%;white-space:normal;overflow-wrap:anywhere;text-decoration:none}
 .connect-placed .connect-frame .me-chips>[data-off]{color:var(--text-2)}
 .me-chips svg{flex:none}
+/* The quiet corner (quiet-corner.tsx): the foot of Me, or of any page. It carries its own colours, so it stands anywhere. */
+.quiet-corner{--divider:var(--paper-line);--text-1:var(--paper-ink);--me-tint:color-mix(in srgb,var(--who,var(--me-self)) var(--paper-tint),var(--paper-tint-on));--me-acc:color-mix(in srgb,var(--who,var(--me-self)) var(--paper-acc),var(--cn-white));display:flex;flex-direction:column;min-width:0;margin-top:34px}
+.connect-placed .connect-frame .quiet-corner h2{margin:0 0 4px;font-family:var(--font-display);font-size:var(--cn-fs-22);line-height:28px;font-weight:600;color:var(--paper-ink)}
+.quiet-corner .me-row{gap:14px;min-height:60px;padding:8px 0}
+.quiet-corner b{font-weight:600}
+.connect-frame .quiet-corner small{font-size:var(--cn-fs-13);line-height:18px;color:var(--paper-ink-2)}
+.quiet-corner .me-row-icon{width:38px;height:38px}
+.quiet-corner>.me-row:last-child{border-bottom:0}
+.quiet-suggest{display:flex;flex-direction:column;gap:16px}
+.connect-placed .connect-frame .quiet-suggest textarea{width:100%;min-height:120px;padding:14px 18px;border:1px solid var(--paper-line);border-radius:18px;background:var(--paper-1);color:var(--paper-ink);font-size:var(--cn-fs-16);line-height:24px;resize:none}
+.quiet-suggest [role='alert']{color:var(--error);font-weight:600}
+/* what a typed service fits under (services.tsx) */
+.svc-fits{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.svc-fits small{width:100%}
+.svc-fits button{min-height:44px;padding:0 16px;border:1px solid var(--divider);border-radius:var(--radius-full);background:transparent;font-size:var(--fs-2);font-weight:600;color:var(--text-1);cursor:pointer}
+.svc-fits button[aria-pressed='true']{background:var(--accent);border-color:var(--accent)}
+.connect-frame .svc-fits button[aria-pressed='true']{color:var(--accent-contrast)}
+
+/* About me, right under the switch: small, so the share box stays near */
+.me-about{width:100%;max-width:688px;align-self:center;padding:6px 24px 0}
+.me-about .me-part{gap:10px}
+.me-about [data-me='bio']{white-space:pre-line;overflow-wrap:anywhere}
+.me-about [data-me='bio']:not([data-empty]){color:var(--text-1);font-style:italic}
+.me-about .me-chips{gap:8px}
+.me-about .me-chips>*{position:relative;min-height:36px;padding:0 14px}
+.me-about .me-chips>*::after{content:'';position:absolute;inset:-4px 0}
+.connect-placed .connect-frame .me-about .me-chips>*{font-size:var(--cn-fs-13)}
+.me-about .me-video{max-height:160px}
 .me-video{width:100%;max-height:260px;border-radius:var(--radius-2xl);background:var(--cn-black)}
 .me-spot,.me-ask{display:flex;flex-direction:column;gap:16px;padding:22px;border-radius:var(--radius-2xl);background:var(--me-tint)}
 .me-spot>div,.me-ask{gap:6px}

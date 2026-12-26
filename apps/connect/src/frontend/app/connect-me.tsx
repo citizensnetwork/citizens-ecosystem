@@ -192,7 +192,7 @@ function MonthCalendar({ events, onOpen }: { events: any; onOpen: Fn }) {
 }
 
 /** `between`: who they are here as and the box they share from, under the name. The rest is me-person.tsx. */
-function Personal({ app, listing, shown, onSpace, onEdit, between }: { app: any; listing: any; shown: any; onSpace: Fn; onEdit: () => void; between: React.ReactNode }) {
+function Personal({ app, listing, shown, up, onSpace, onEdit, between }: { app: any; listing: any; shown: any; up: boolean; onSpace: Fn; onEdit: () => void; between: React.ReactNode }) {
   const name = shown.name || window.WORLD.term('user', 'One');
   const handle = (app.myProfileMeta && app.myProfileMeta.handle) || '';
   const mine = React.useMemo(() => plansOf(app), [app.ownEvents, app.events, app.connected, app.realUser]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -216,7 +216,7 @@ function Personal({ app, listing, shown, onSpace, onEdit, between }: { app: any;
         onClick: coverTap.open,
       }, shown.coverPhoto ? h('img', { src: shown.coverPhoto, alt: '' }) : null),
       h(window.MeIdentity.HeroTools, { app, onSettings: () => onSpace('Settings') }),
-      h('div', { className: 'me-hero-plate' },
+      h('div', { className: 'me-hero-plate', 'data-up': up ? '' : undefined },
         h('button', {
           type: 'button',
           className: 'me-avatar' + (shown.profilePhoto ? ' has-photo' : '') + (avatarTap.busy ? ' is-uploading' : ''),
@@ -231,7 +231,7 @@ function Personal({ app, listing, shown, onSpace, onEdit, between }: { app: any;
           : app.realUser ? h('button', { type: 'button', className: 'me-handle', onClick: onEdit }, window.MapV2Strings.me.noHandle) : null,
         app.myDetails.homeArea ? h('span', null, handle ? window.MapV2Strings.me.comma + app.myDetails.homeArea : app.myDetails.homeArea) : null)),
     between,
-    h(window.MePerson.Person, { app, mine, listing: h(ListingDoor, { app, listing }), onSpace, onEdit }));
+    h(window.MePerson.Person, { app, mine, listing: h(ListingDoor, { app, listing }), onSpace }));
 }
 
 /** What somebody typed for a link, as it is kept; null when it cannot be one. */
@@ -424,6 +424,7 @@ function Page({ space }: { space?: string }) {
   // Who they are here as. Me opens as themself; the choice lasts while the app is open, and signing out forgets it.
   const [as, setAs] = window.useKept('me-as', window.MeIdentity.ME);
   const [drafts, setDrafts] = window.useKept('me-share', {});   // one for each of them
+  const [up, setUp] = useState<Record<string, boolean>>({});
   const who = window.MeIdentity.identitiesOf(app);
   const me = who[0];
   const now = who.find((x) => x.id === as) || me;
@@ -436,7 +437,10 @@ function Page({ space }: { space?: string }) {
   useEffect(() => { if (now !== me && now.id !== acting && who.some((x) => x.id === acting)) setAs(acting); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   const shown = app.user || {};
   const back = () => setPanel('');
+  // whoever has a note up right now wears the gold ring
+  const onUp = (id: string, on: boolean) => setUp((was) => (!!was[id] === on ? was : Object.assign({}, was, { [id]: on })));
   const T = window.MapV2Strings.me;
+  const Q = window.MapV2Strings.quietCorner;
   const { Panel, People, Saved, Looking } = window.MePerson;
   // Its own address (/settings) has no Me behind it: Back is where the person came from.
   if (space) return h('div', { className: 'me-alone' }, h(window.MeSettings.Settings, { app, page: true, onBack: () => app.goBack() }));
@@ -445,21 +449,23 @@ function Page({ space }: { space?: string }) {
     Settings: () => h(window.MeSettings.Settings, { app, page: false, onBack: back }),
     Calendar: () => h(Panel, { title: T.calendar, why: T.plansLeft(leftThisMonth(plans())), onBack: back }, h(MonthCalendar, { events: plans(), onOpen: (id: string) => app.go('event', { id }) })),
     People: () => h(Panel, { title: T.peopleTitle, onBack: back }, h(People, { app })),
-    Saved: () => h(Panel, { title: T.saved, why: T.savedOnlyYou, onBack: back }, h(Saved, { app })),
+    Saved: () => h(Panel, { title: Q.saved, why: T.savedOnlyYou, onBack: back }, h(Saved, { app })),
     Services: () => h(Panel, { title: T.canHelp, onBack: back }, h(window.CCServices.MyServices, { app })),
-    Looking: () => h(Panel, { title: T.looksAsk, why: T.looksAskWhy.join(' '), onBack: back }, h(Looking, { app, onDone: back })),
+    Suggest: () => h(Panel, { title: Q.suggest, onBack: back }, h(window.QuietCorner.Suggest, { app, onDone: back })),
+    Looking: () => h(Panel, { title: T.looksAsk, why: T.looksAskWhy, onBack: back }, h(Looking, { app, onDone: back })),
   };
   const { Switch: As, ShareBox, Hero, Organisation } = window.MeIdentity;
   const between = app.authed ? h(React.Fragment, null,
     h(As, { list: who, who: now, me, onPick: pick }),
-    h(ShareBox, { key: now.id, app, who: now, me, drafts, setDrafts, onSelf: () => setAs(me.id) })) : null;
+    now === me ? h(window.MePerson.AboutMe, { app, onEdit: () => setEdit(true) }) : null,
+    h(ShareBox, { key: now.id, app, who: now, me, drafts, setDrafts, onUp, onSelf: () => setAs(me.id) })) : null;
   const sheet = sheets[panel];
   // what is behind an open sheet is out of reach until it is closed
   return h(React.Fragment, null,
     h('div', { className: 'connect-scroll me-scroll', 'data-screen': 'profile', inert: sheet || edit ? 'true' : undefined },
       h('div', { className: 'cn-page me-page', 'data-as-now': now.id, style: { '--who': now.colour } as React.CSSProperties },
-        now !== me ? h(React.Fragment, null, h(Hero, { app, who: now, onSettings: () => setPanel('Settings') }), between, h(Organisation, { key: now.id, app, who: now, onSelf: () => setAs(me.id) }))
-          : h(Personal, { app, listing, shown, onSpace: setPanel, onEdit: () => setEdit(true), between }))),
+        now !== me ? h(React.Fragment, null, h(Hero, { app, who: now, up: !!up[now.id], onSettings: () => setPanel('Settings') }), between, h(Organisation, { key: now.id, app, who: now, onSelf: () => setAs(me.id) }))
+          : h(Personal, { app, listing, shown, up: !!up[now.id], onSpace: setPanel, onEdit: () => setEdit(true), between }))),
     edit ? h(Editor, { app, shown, onClose: () => setEdit(false) }) : null,
     sheet ? sheet() : null);
 }

@@ -111,7 +111,7 @@ function Settings({ app, page, onBack }: { app: App; page: boolean; onBack: () =
       ],
     };
     const hooks = { notifications: 'notifications', privacy: 'privacy', connect: 'connect-default', map: 'map', account: 'account' };
-    return h(window.MePerson.Panel, { key: group, title: S.groups[group], why: group === 'connect' ? CC.settingsSub : '', inner: true, onBack: () => setGroup(''), screen: 'settings' },
+    return h(window.MePerson.Panel, { key: group, title: S.groups[group], inner: true, onBack: () => setGroup(''), screen: 'settings' },
       h('div', { className: 'me-list', 'data-setting': hooks[group] }, inside[group]()));
   }
   const ons = (list: boolean[]) => S.onOf(list.filter(Boolean).length, list.length);
