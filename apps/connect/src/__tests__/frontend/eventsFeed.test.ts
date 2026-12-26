@@ -1,5 +1,5 @@
 /**
- * The events feed request (tracker C11, `eventsFeedPath` in `src/frontend/app/data.jsx`).
+ * The events feed request (tracker C11, `eventsFeedPath` in `src/frontend/app/data.tsx`).
  *
  * `/api/v1/events` is ordered by start date, oldest first, one page of at most 100 rows, finished events included. A request
  * with no start date fills with finished events once 100 exist and the upcoming ones fall off the page. These tests fail if
@@ -14,7 +14,7 @@ type Data = { eventsFeedPath: (now?: Date) => string };
 let DATA: Data;
 
 beforeAll(() => {
-  DATA = loadFrontend("data.jsx").DATA as Data;
+  DATA = loadFrontend("data.tsx").DATA as Data;
 });
 
 const fromOf = (path: string) => new URL(path, "https://x.example").searchParams.get("from");
@@ -52,10 +52,10 @@ describe("eventsFeedPath: always says where to start", () => {
 });
 
 describe("the store uses it", () => {
-  const store = readFileSync(join(process.cwd(), "src/frontend/app/store.jsx"), "utf8");
+  const store = readFileSync(join(process.cwd(), "src/frontend/app/store.tsx"), "utf8");
 
   it("the live feed is fetched through eventsFeedPath, never as a bare page 1", () => {
-    expect(store).toContain("fetch(base + DATA.eventsFeedPath())");
+    expect(store).toContain("fetch(base + window.DATA.eventsFeedPath())");
     expect(store).not.toMatch(/\/api\/v1\/events\?limit=100['"]/);
   });
 });

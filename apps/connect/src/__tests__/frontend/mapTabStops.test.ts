@@ -1,8 +1,8 @@
 /**
- * Keyboard and screen-reader reach on the map (QA 2026-11-25, CCQA-0004; map-v2-pins.jsx chooseTabStops / applyTabStop).
+ * Keyboard and screen-reader reach on the map (QA 2026-11-25, CCQA-0004; map-v2-pins.tsx chooseTabStops / applyTabStop).
  * 22 Tab presses on the desktop home reached 6 pins off the screen and 3 under a panel. Only pins a sighted person can
  * see may be Tab stops; the rest leave the Tab order and the screen reader's view. The layout half (what counts as
- * shown) is measured in map.jsx and proven by e2e/keyboard-focus.spec.ts.
+ * shown) is measured in map.tsx and proven by e2e/keyboard-focus.spec.ts.
  */
 import { describe, it, expect, beforeAll } from "vitest";
 import { loadFrontend } from "./support/loadFrontend";
@@ -15,7 +15,7 @@ type Pins = {
 };
 let P: Pins;
 beforeAll(() => {
-  P = loadFrontend("map-v2-pins.jsx").MapV2Pins as Pins;
+  P = loadFrontend("map-v2-pins.tsx").MapV2Pins as Pins;
 });
 
 const many = (n: number, shown = true): Entry[] => Array.from({ length: n }, (_, i) => ({ id: "p" + i, shown, dist: n - i }));

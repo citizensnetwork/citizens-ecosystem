@@ -49,18 +49,18 @@ const SERVING = "src/app/api/v1/serving/route.ts";
 const OWNER = "src/app/api/contributor/service-areas/route.ts";
 const SQL = "../../supabase/migrations/195_service_areas.sql";
 const FIX = "../../supabase/migrations/197_service_areas_anon_read.sql";
-const SLIB = "src/frontend/app/serving-areas-lib.jsx";
-const SUI = "src/frontend/app/serving-areas.jsx";
-const APPLY = "src/frontend/app/apply.jsx";
-const STORE = "src/frontend/app/store.jsx";
-const DASH = "src/frontend/app/dashboard.jsx";
-const PEND = "src/frontend/app/pending-application.jsx";
+const SLIB = "src/frontend/app/serving-areas-lib.tsx";
+const SUI = "src/frontend/app/serving-areas.tsx";
+const APPLY = "src/frontend/app/apply.tsx";
+const STORE = "src/frontend/app/store.tsx";
+const DASH = "src/frontend/app/dashboard.tsx";
+const PEND = "src/frontend/app/pending-application.tsx";
 const HTML = "src/frontend/index.html";
 const BUILD = "scripts/build-frontend.js";
-const STRINGS = "src/frontend/app/map-v2-strings.jsx";
-const ONLINE = "src/frontend/app/map-v2-online.jsx";
-const MAPJSX = "src/frontend/app/map.jsx";
-const MV2LIB = "src/frontend/app/map-v2-lib.jsx";
+const STRINGS = "src/frontend/app/map-v2-strings.tsx";
+const ONLINE = "src/frontend/app/map-v2-online.tsx";
+const MAPJSX = "src/frontend/app/map.tsx";
+const MV2LIB = "src/frontend/app/map-v2-lib.tsx";
 const PROBE = "../../docs/audit/probes/195_service_areas.probe.sql";
 
 // edits: [{ file, find, replace, count = 1 }]. `equivalent` marks a mutant that SHOULD survive (a second layer covers it).
@@ -115,7 +115,7 @@ const MUTANTS = [
   { id: "owner-put-radius-dropped", kind: "unit", tests: T_OWNER, edits: [{ file: OWNER, find: "p_radius_km: selection.radiusKm,", replace: "p_radius_km: null," }] },
   { id: "owner-get-unauthenticated", kind: "unit", tests: T_OWNER, edits: [{ file: OWNER, find: "export async function GET(request: NextRequest) {\n  const { supabase, user } = await getRouteAuth(request);\n  if (!user) return NextResponse.json({ error: \"Unauthorized\" }, { status: 401 });", replace: "export async function GET(request: NextRequest) {\n  const { supabase, user: u } = await getRouteAuth(request);\n  const user = u ?? { id: \"00000000-0000-4000-8000-000000000000\" };" }] },
   { id: "owner-get-default-contributor", kind: "unit", tests: T_OWNER, edits: [{ file: OWNER, find: "(asked ?? user.id).toLowerCase()", replace: "(asked ?? OTHER_PLACEHOLDER).toLowerCase()" }, { file: OWNER, find: "export const runtime", replace: 'const OTHER_PLACEHOLDER = "00000000-0000-4000-8000-000000000000";\nexport const runtime' }] },
-  // ── PR B: the picker's rules (serving-areas-lib.jsx)
+  // ── PR B: the picker's rules (serving-areas-lib.tsx)
   { id: "b-tick-goes-upward", kind: "unit", tests: T_FLIB, edits: [{ file: SLIB, find: "sel.areaIds.concat([id])", replace: "sel.areaIds.concat([id], ancestorsOf(index, id))" }] },
   { id: "b-cap-removed", kind: "unit", tests: T_FLIB, edits: [{ file: SLIB, find: "if (!has && sel.areaIds.length >= MAX_AREAS) return", replace: "if (false) return" }] },
   { id: "b-radius-without-area (equivalent: normalise drops it, the second layer)", kind: "unit", tests: T_FLIB, equivalent: true, edits: [{ file: SLIB, find: "if (!sel.areaIds.length) return sel;\n    return normalise(index, { ...sel, radiusKm: km", replace: "return normalise(index, { ...sel, radiusKm: km" }] },
@@ -133,7 +133,7 @@ const MUTANTS = [
   { id: "b-presence-default-flipped", kind: "unit", tests: T_FLIB, edits: [{ file: SLIB, find: "const DEFAULT_PRESENCE = 'online';", replace: "const DEFAULT_PRESENCE = 'no_fixed_place';" }] },
   { id: "b-radius-max-raised", kind: "unit", tests: T_FLIB, edits: [{ file: SLIB, find: "const MAX_RADIUS_KM = 100;", replace: "const MAX_RADIUS_KM = 500;" }] },
   { id: "b-bad-rows-kept", kind: "unit", tests: T_FLIB, edits: [{ file: SLIB, find: ".filter(validArea) };", replace: " };" }] },
-  // ── PR B: the screen (serving-areas.jsx)
+  // ── PR B: the screen (serving-areas.tsx)
   { id: "b-chevron-also-ticks", kind: "unit", tests: T_FUI, edits: [{ file: SUI, find: "onClick: () => onToggleOpen(id), className: cx(target", replace: "onClick: () => { onToggleOpen(id); onTick(id); }, className: cx(target" }] },
   { id: "b-radius-never-disabled", kind: "unit", tests: T_FUI, edits: [{ file: SUI, find: "const enabled = sel.areaIds.length > 0;", replace: "const enabled = true;" }] },
   { id: "b-radius-reason-hidden", kind: "unit", tests: T_FUI, edits: [{ file: SUI, find: "!enabled && h('p', { 'data-serving-radius-reason': '1'", replace: "false && h('p', { 'data-serving-radius-reason': '1'" }] },
@@ -153,10 +153,10 @@ const MUTANTS = [
   { id: "b-store-saves-without-no-fixed", kind: "unit", tests: T_FUI, edits: [{ file: STORE, find: "if (form.noFixedLocation && form.serving && Array.isArray", replace: "if (form.serving && Array.isArray" }] },
   { id: "b-dashboard-viewer-sees-editor", kind: "unit", tests: T_FUI, edits: [{ file: DASH, find: "!locked && window.CCServing.offersPicker(f)", replace: "window.CCServing.offersPicker(f)" }] },
   { id: "b-pending-demo-mode-editor", kind: "unit", tests: T_FUI, edits: [{ file: PEND, find: "f.noFixedLocation && realUser && h(window.ServingAreas.Editor", replace: "f.noFixedLocation && h(window.ServingAreas.Editor" }] },
-  { id: "b-html-registration-lost", kind: "unit", tests: T_FUI, edits: [{ file: HTML, find: '<script type="text/babel" src="app/serving-areas.jsx?v=20261219a"></script>\n', replace: "" }] },
-  { id: "b-build-registration-lost", kind: "unit", tests: T_FUI, edits: [{ file: BUILD, find: "'serving-areas.jsx', ", replace: "" }] },
+  { id: "b-html-registration-lost", kind: "unit", tests: T_FUI, edits: [{ file: HTML, find: '<script type="text/babel" src="app/serving-areas.tsx?v=20261219a"></script>\n', replace: "" }] },
+  { id: "b-build-registration-lost", kind: "unit", tests: T_FUI, edits: [{ file: BUILD, find: "'serving-areas.tsx', ", replace: "" }] },
   { id: "b-strings-group-renamed", kind: "unit", tests: T_FSTR, edits: [{ file: STRINGS, find: "    serving: {\n      title:", replace: "    servingx: {\n      title:" }] },
-  // ── PR C: the area in view and the list read (serving-areas-lib.jsx)
+  // ── PR C: the area in view and the list read (serving-areas-lib.tsx)
   { id: "c-largest-rectangle-wins", kind: "unit", tests: T_FVIEW, edits: [{ file: SLIB, find: "const d = bboxSize(a) - bboxSize(best) ||", replace: "const d = bboxSize(best) - bboxSize(a) ||" }] },
   { id: "c-edge-not-inside", kind: "unit", tests: T_FVIEW, edits: [{ file: SLIB, find: "if (lat < a.bbox.s || lat > a.bbox.n || lng < a.bbox.w || lng > a.bbox.e) return;", replace: "if (lat <= a.bbox.s || lat >= a.bbox.n || lng <= a.bbox.w || lng >= a.bbox.e) return;" }] },
   { id: "c-no-province-gate (equivalent: the level filter below it already yields nothing under the gate)", kind: "unit", tests: T_FVIEW, equivalent: true, edits: [{ file: SLIB, find: "if (zoom < AREA_ZOOM.province) return null;", replace: "" }] },
@@ -165,7 +165,7 @@ const MUTANTS = [
   { id: "c-list-read-sends-coordinates", kind: "unit", tests: T_FVIEW, edits: [{ file: SLIB, find: "'/api/v1/serving?area=' + encodeURIComponent(areaId)", replace: "'/api/v1/serving?lat=-25.7&lng=28.2&area=' + encodeURIComponent(areaId)" }] },
   { id: "c-list-read-no-allowlist", kind: "unit", tests: T_FVIEW, edits: [{ file: SLIB, find: "? { id: r.id, name: text(r.name), slug:", replace: "? { ...r, id: r.id, name: text(r.name), slug:" }] },
   { id: "c-raw-tag-shown", kind: "unit", tests: T_FVIEW, edits: [{ file: SLIB, find: "presence: r.presence === 'no_fixed_place' ? 'no_fixed_place' : r.presence === 'online' ? 'online' : null }", replace: "presence: r.presence }" }] },
-  // ── PR C: when we ask, and what is drawn (map-v2-online.jsx)
+  // ── PR C: when we ask, and what is drawn (map-v2-online.tsx)
   { id: "c-asks-per-move", kind: "unit", tests: T_FON, edits: [{ file: ONLINE, find: "if (timer !== null) clearT(timer);\n      timer = setT(look, settleMs);", replace: "look();" }] },
   { id: "c-same-area-asked-again", kind: "unit", tests: T_FON, edits: [{ file: ONLINE, find: "if (areaId === state.areaId && (state.status === 'loading' || (state.status === 'ready' && hit && now() - hit.at < freshMs))) return;", replace: "" }] },
   { id: "c-fresh-answer-not-reused", kind: "unit", tests: T_FON, edits: [{ file: ONLINE, find: "if (hit && now() - hit.at < freshMs) { push({ areaId, status: 'ready', data: hit.data }); return; }", replace: "" }] },
@@ -180,7 +180,7 @@ const MUTANTS = [
   { id: "c-no-back-guard", kind: "unit", tests: T_FON, edits: [{ file: ONLINE, find: "    useBackGuard(true, onClose);\n    useEffect(() => {\n      const onKey", replace: "    useEffect(() => {\n      const onKey" }] },
   { id: "c-sheet-says-on-the-map", kind: "unit", tests: T_FON, edits: [{ file: STRINGS, find: "subtitle: (area) => 'Online or no fixed place · ' + area,", replace: "subtitle: (area) => 'On the map · ' + area," }] },
   { id: "c-map-ready-event-lost", kind: "unit", tests: T_FON, edits: [{ file: MAPJSX, find: "try { window.dispatchEvent(new Event('cc-map-ready')); } catch { /* old webview */ }", replace: "" }] },
-  { id: "c-registration-lost", kind: "unit", tests: T_FON, edits: [{ file: BUILD, find: "'map-v2-online.jsx', ", replace: "" }] },
+  { id: "c-registration-lost", kind: "unit", tests: T_FON, edits: [{ file: BUILD, find: "'map-v2-online.tsx', ", replace: "" }] },
   { id: "c-listener-left-behind", kind: "unit", tests: T_FON, edits: [{ file: ONLINE, find: "return () => { alive = false; map.off('moveend', onSettle); w.dispose(); watcher.current = null; };", replace: "return () => { alive = false; w.dispose(); watcher.current = null; };" }] },
   { id: "c-sheet-text-popularity", kind: "unit", tests: T_FON, edits: [{ file: STRINGS, find: "alsoFoot: 'Nearest first, then A to Z. No ranking.',", replace: "alsoFoot: 'Most popular first. Top ranked by followers.'," }] },
   // ── PR C: in a real browser with real touch (slow: each starts the dev server)

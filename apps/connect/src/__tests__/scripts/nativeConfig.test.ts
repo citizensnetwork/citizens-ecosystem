@@ -16,6 +16,7 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { buildFrontend } from "@citizens/frontend-build";
 import type { BuildFrontendOptions } from "@citizens/frontend-build";
+import { browserJs } from "../frontend/support/browserJs";
 
 vi.setConfig({ testTimeout: 120_000 });
 
@@ -26,7 +27,7 @@ const frontendConfig = require(path.join(ROOT, "scripts", "frontend-config.js"))
 // The screen load order stays in build-frontend.js (a dozen wiring tests read that file's text), so read it from there.
 const buildScript = fs.readFileSync(path.join(ROOT, "scripts", "build-frontend.js"), "utf8");
 const appFileOrderSource = /appFileOrder:\s*\[([\s\S]*?)\]\s*,/.exec(buildScript)?.[1] ?? "";
-const appFileOrder = [...appFileOrderSource.matchAll(/'([^']+\.jsx)'/g)].map((m) => m[1]);
+const appFileOrder = [...appFileOrderSource.matchAll(/'([^']+\.tsx)'/g)].map((m) => m[1]);
 
 const LIVE_API = "https://citizens-ecosystem-connect.vercel.app";
 const DEAD_API = "https://citizens-connect.vercel.app";
@@ -70,7 +71,7 @@ function build(mobile: boolean, env: Record<string, string> = {}, extra: Partial
 /** The config.js a build wrote, evaluated the way the page does. */
 function writtenConfig(dest: string): Record<string, string> {
   const win: Record<string, Record<string, string>> = {};
-  new Function("window", fs.readFileSync(path.join(dest, "config.js"), "utf8"))(win);
+  new Function("window", browserJs(fs.readFileSync(path.join(dest, "config.js"), "utf8")))(win);
   return win.__CC_ENV;
 }
 
@@ -173,8 +174,8 @@ describe("the build script uses the configuration this file tests", () => {
 
   it("the screen load order the tests build with is the whole list (a regex that read none would build nothing)", () => {
     expect(appFileOrder.length).toBeGreaterThan(40);
-    expect(appFileOrder[0]).toBe("icons.jsx");
-    expect(appFileOrder.at(-1)).toBe("app.jsx");
+    expect(appFileOrder[0]).toBe("icons.tsx");
+    expect(appFileOrder.at(-1)).toBe("app.tsx");
     for (const f of appFileOrder) expect(fs.existsSync(path.join(ROOT, "src", "frontend", "app", f)), f).toBe(true);
   });
 });

@@ -310,7 +310,7 @@ describe("profiles column privacy — app code", () => {
   });
 
   it("CONTRIBUTOR_SELECT (map + Kingdom Discovery hydration) is all PUBLIC", () => {
-    const src = readFileSync(join(SRC_DIR, "frontend/app/store.jsx"), "utf8");
+    const src = readFileSync(join(SRC_DIR, "frontend/app/store.tsx"), "utf8");
     const decl = src.match(/const CONTRIBUTOR_SELECT\s*=\s*([\s\S]*?);/);
     expect(decl).not.toBeNull();
     const list = literals(decl![1]).join("");

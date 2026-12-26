@@ -18,6 +18,11 @@ These instructions are MANDATORY and apply to every session in this repository.
 
 7. **Once checks, lints, audits, checks, fixes etc are done**, push to git (once, when the work is ready), then post ONE session-journal entry (see "Session journal" below) in such a way that any other conversation can pick up from EXACTLY where we left off and have complete understanding of our current project state — no lost conversation must result in a loss of context. Do NOT edit the resume-here md: only the daily fold does. And finally, report on what was completed, as well as what incomplete work we still have lying ahead of us.
 
+8. **Follow [`docs/FRONTEND_RULES.md`](./docs/FRONTEND_RULES.md) for anything in `src/frontend/`**:
+   typed `.tsx` screens, globals declared in `globals.d.ts`, colours and sizes from tokens. CI
+   enforces it. Fix the code, never the check: do not raise an allowance, add `@ts-ignore`, or
+   loosen a rule to get a change through.
+
 ---
 
 ## Session Offloading Protocol (MANDATORY)

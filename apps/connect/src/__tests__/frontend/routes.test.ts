@@ -1,6 +1,6 @@
 /**
- * C15: a real URL for every screen. `routes.jsx` is the single source of truth
- * for the path table; store.jsx, the server rewrites and the auth return path
+ * C15: a real URL for every screen. `routes.tsx` is the single source of truth
+ * for the path table; store.tsx, the server rewrites and the auth return path
  * all lean on it, so its behaviour is pinned here in full: every row of the
  * table round-trips, malformed ids fall back safely, the old /index.html?c=<slug>
  * links still resolve, and the return-path sanitiser can never be talked into
@@ -32,7 +32,7 @@ type Routes = {
 
 let R: Routes;
 beforeAll(() => {
-  R = loadFrontend("routes.jsx").CC_ROUTES as Routes;
+  R = loadFrontend("routes.tsx").CC_ROUTES as Routes;
 });
 
 const ID = "0f8fad5b-d9cb-469f-a165-70867728950e";
@@ -105,8 +105,8 @@ describe("pathFor ↔ navFromPath: every row of the route table", () => {
   });
 
   it("covers every tab the screens offer", () => {
-    // the portal's addresses are the ones its own table leads somewhere (portal-lib.jsx), its first section is /dashboard
-    const P = loadFrontend("portal-lib.jsx").CCPortal as { DESTINATIONS: Record<string, unknown>; SECTIONS: string[] };
+    // the portal's addresses are the ones its own table leads somewhere (portal-lib.tsx), its first section is /dashboard
+    const P = loadFrontend("portal-lib.tsx").CCPortal as { DESTINATIONS: Record<string, unknown>; SECTIONS: string[] };
     expect(R.DASHBOARD_TABS[0]).toBe(P.SECTIONS[0]);
     expect([...R.DASHBOARD_TABS].sort()).toEqual(Object.keys(P.DESTINATIONS).sort());
     // every tab of the dashboard before the portal still opens: e-mails and bookmarks hold them ("overview" was /dashboard itself)
@@ -498,7 +498,7 @@ describe("stripBase / withBase: the prefix crossing", () => {
       expect(R.safeReturnPath(`${BASE}/dashboard/events`)).toBeNull();
     });
     it("refuses the same attacks with a prefix configured", () => {
-      const prefixed = loadFrontend("routes.jsx", { __CC_ENV: { BASE_PATH: BASE } }).CC_ROUTES as Routes;
+      const prefixed = loadFrontend("routes.tsx", { __CC_ENV: { BASE_PATH: BASE } }).CC_ROUTES as Routes;
       for (const a of ["//evil.example", "https://evil.example", "/\\evil.example", "javascript:alert(1)", "/dashboard\n//evil.example", `${BASE}//evil.example`, "/%2f%2fevil.example"]) {
         expect(prefixed.safeReturnPath(a), JSON.stringify(a)).toBeNull();
       }
@@ -506,7 +506,7 @@ describe("stripBase / withBase: the prefix crossing", () => {
   });
 
   describe("BASE_PATH and appUrl (the build's own prefix, read once from config.js)", () => {
-    const load = (env: unknown) => loadFrontend("routes.jsx", env === undefined ? {} : { __CC_ENV: env }).CC_ROUTES as Routes;
+    const load = (env: unknown) => loadFrontend("routes.tsx", env === undefined ? {} : { __CC_ENV: env }).CC_ROUTES as Routes;
 
     it("is the site root when config.js has no BASE_PATH, so appUrl changes nothing", () => {
       for (const env of [undefined, {}, { BASE_PATH: "" }, { API_BASE_URL: "" }]) {

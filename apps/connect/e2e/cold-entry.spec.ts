@@ -131,7 +131,7 @@ test.describe("Cold entry: the guest button on a throttled 4G phone", () => {
     // PR F1: nothing asks for the Play CDN or Google Fonts, and MapLibre waits until the guest button is up.
     // PR F2: nor unpkg or jsDelivr; React, supabase-js and lucide come from our own origin
     const gone = new Set(["cdn.tailwindcss.com", "fonts.googleapis.com", "fonts.gstatic.com", "unpkg.com", "cdn.jsdelivr.net"]);
-    // The portal and admin screens are a script of their own (app/later.jsx): a visitor never fetches it.
+    // The portal and admin screens are a script of their own (app/later.tsx): a visitor never fetches it.
     expect(requests.filter((u) => u.includes("/app/later."))).toEqual([]);
     expect(requests.filter((u) => gone.has(new URL(u).hostname))).toEqual([]);
     expect(

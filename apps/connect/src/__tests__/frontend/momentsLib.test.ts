@@ -1,5 +1,5 @@
 /**
- * Moments (`src/frontend/app/moments-lib.jsx`, tracker P2-05 adapted, migration 188): the data side of a short note that
+ * Moments (`src/frontend/app/moments-lib.tsx`, tracker P2-05 adapted, migration 188): the data side of a short note that
  * clears itself after a day. The browser calls these with the SIGNED-IN Supabase client, so row-level security is the wall
  * (proved against the live table by docs/audit/probes/188_moments.probe.sql). What this file pins down is what the app
  * SENDS and how it reads an answer: the author's id and exactly the three columns the person chose, no expiry (the database
@@ -39,7 +39,7 @@ type Api = {
 };
 let M: Api;
 beforeAll(() => {
-  M = loadFrontend("moments-lib.jsx").CCMoments as Api;
+  M = loadFrontend("moments-lib.tsx").CCMoments as Api;
 });
 
 /** A stand-in for the supabase-js query builder that records every call and answers with what the test says. */

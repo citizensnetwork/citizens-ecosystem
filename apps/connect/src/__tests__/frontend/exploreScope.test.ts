@@ -12,8 +12,8 @@ type Explore = { matchesQuery: (i: Record<string, string>, q: string) => boolean
 let L: Loc;
 let X: Explore;
 beforeAll(() => {
-  L = loadFrontend("location-lib.jsx").CCLocation as Loc;
-  X = loadFrontend("connect-explore.jsx").ConnectExplore as Explore;
+  L = loadFrontend("location-lib.tsx").CCLocation as Loc;
+  X = loadFrontend("connect-explore.tsx").ConnectExplore as Explore;
 });
 
 const PRETORIA = () => L.CITIES.find((c) => c.name === "Pretoria")!;

@@ -1,5 +1,5 @@
 /**
- * Onboarding presets (`src/frontend/app/onboarding-presets-lib.jsx`, issue #202).
+ * Onboarding presets (`src/frontend/app/onboarding-presets-lib.tsx`, issue #202).
  *
  * `config/onboarding-presets.json` is the reviewed source; the browser carries a copy of the part the Apply wizard reads, and
  * this file holds the two equal. It also pins the founder's Care / Recovery rules of 2026-10-21 (extra admin review, map
@@ -33,7 +33,7 @@ const json = JSON.parse(readFileSync(join(process.cwd(), "config/onboarding-pres
 
 let api: Api;
 beforeAll(() => {
-  api = loadFrontend("onboarding-presets-lib.jsx").CCPresets as Api;
+  api = loadFrontend("onboarding-presets-lib.tsx").CCPresets as Api;
 });
 
 describe("the browser's presets equal config/onboarding-presets.json", () => {

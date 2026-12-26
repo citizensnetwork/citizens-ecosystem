@@ -88,10 +88,10 @@ share or QR link the app builds ever used it, so the entry could never verify. I
    exist until the app has a signed build (A8).
 2. After installing a signed build: `adb shell pm get-app-links com.citizensconnect.app` should list
    `219.co.za` as `verified`.
-3. **Routing the link: built (QA plan PR G, 2026-11-25).** `CC_ROUTES.routeFromAppLink(url)` (`routes.jsx`) takes
+3. **Routing the link: built (QA plan PR G, 2026-11-25).** `CC_ROUTES.routeFromAppLink(url)` (`routes.tsx`) takes
    the https link, accepts only `https://219.co.za/citizens/connect/...` (the manifest's App Link; a test checks
    they agree) or the build's own `PUBLIC_ORIGIN` + `PUBLIC_BASE_PATH`, strips the prefix and asks
-   `CC_ROUTES.navFromPath` for the screen. `store.jsx` calls it for `appUrlOpen` while the app runs and for
+   `CC_ROUTES.navFromPath` for the screen. `store.tsx` calls it for `appUrlOpen` while the app runs and for
    `App.getLaunchUrl()` once per start, and opens the screen with `go()` (sign-in gates still apply). The
    `citizensconnect://auth-callback` link stays `auth-client.js`'s.
    Found at the same time: the committed Android project did not include the `@capacitor/app` and
@@ -114,7 +114,7 @@ id). Universal links need the Associated Domains capability with `applinks:219.c
 Apple Developer account (F2 / A8).
 
 ## ✅ Step 0 — Precompile the frontend — DONE (2026-07-01) — addendum §B0
-`scripts/build-frontend.js` now precompiles the 19 `app/*.jsx` screens (esbuild JSX-strip per
+`scripts/build-frontend.js` now precompiles the 19 `app/*.tsx` screens (esbuild JSX-strip per
 file, concatenated in load order, minified into one content-hashed `app/bundle.<hash>.js`) —
 no more Babel-standalone JIT-compiling in the browser, no more `?v=` cache-bust ritual.
 **Scope note:** React/ReactDOM/supabase-js/maplibre-gl/lucide deliberately stay on CDN UMD
@@ -126,7 +126,7 @@ offline-first boot is a fast-follow if wanted. Detail: RESUME_HERE.md §3G.
 ## Step 1 — Android push (needs **Firebase project** — open question F1)
 1. Create the Firebase project; add Android app `com.citizensconnect.app`; download
    `google-services.json` → `android/app/`.
-2. Salvage `docs/salvage/usePushNotifications.ts.ref` into `store.jsx` (register on login,
+2. Salvage `docs/salvage/usePushNotifications.ts.ref` into `store.tsx` (register on login,
    POST token to `/api/push-token` — route + `push_tokens` table already exist).
 3. Add a send step: an edge function (or extension of `_shared/push.ts`) that delivers FCM
    pushes when a `notifications` row is written — today rows only feed the in-app list.
@@ -153,7 +153,7 @@ offline-first boot is a fast-follow if wanted. Detail: RESUME_HERE.md §3G.
    amount of further code work can substitute for. Detail: RESUME_HERE.md §3G.
 
 ## ✅ Step 4 — Native geolocation — DONE (2026-07-01) — addendum §B4
-`map.jsx`'s "user location first" framing now routes through `@capacitor/geolocation`
+`map.tsx`'s "user location first" framing now routes through `@capacitor/geolocation`
 (via `capacitor-bridge.js`) when running natively, raw `navigator.geolocation` on web — same
 permission-pre-prompt-on-first-map-view behaviour either way, never at boot. Android
 `ACCESS_FINE_LOCATION` + iOS usage strings were already present in the native manifests.

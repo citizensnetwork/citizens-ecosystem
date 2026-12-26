@@ -6,7 +6,7 @@
 // only e-mail/URL hosts are reserved (.example, .test).
 //
 // Rows use the shapes /api/v1/{contributors,places,events} return, which
-// store.jsx maps with adaptContributor / adaptPlace / adaptEvent.
+// store.tsx maps with adaptContributor / adaptPlace / adaptEvent.
 
 export const PRETORIA = { lat: -25.7479, lng: 28.2293 };
 

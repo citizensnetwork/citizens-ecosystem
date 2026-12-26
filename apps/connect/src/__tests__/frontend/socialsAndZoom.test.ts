@@ -1,15 +1,15 @@
 /**
- * The standalone frontend (`src/frontend/app/*.jsx`) is plain
+ * The standalone frontend (`src/frontend/app/*.tsx`) is plain
  * `React.createElement` inside IIFEs that publish onto `window`, with no build
  * step and therefore no import graph a test can hook into. Two pieces of it
  * carry real logic that a rendering test would never pin down, so they are
  * evaluated directly here:
  *
- *  1. `data.jsx`'s SOCIAL_PLATFORMS table — the single place a stored handle
+ *  1. `data.tsx`'s SOCIAL_PLATFORMS table — the single place a stored handle
  *     becomes a clickable link. Getting this wrong sends a citizen to the
  *     wrong page (or nowhere), and it is exactly what broke for the founder:
  *     handles that were saved but never rendered as anything usable.
- *  2. `map.jsx`'s zoom gates — the thresholds that decide whether a place or
+ *  2. `map.tsx`'s zoom gates — the thresholds that decide whether a place or
  *     an event is on the map at all. A silent off-by-one here empties the map.
  */
 import { describe, it, expect, beforeAll } from "vitest";
@@ -41,8 +41,8 @@ let DATA: DataGlobal;
 let MAP_ZOOM: MapZoom;
 
 beforeAll(() => {
-  DATA = loadFrontend("data.jsx").DATA as DataGlobal;
-  MAP_ZOOM = loadFrontend("map.jsx").MAP_ZOOM as MapZoom;
+  DATA = loadFrontend("data.tsx").DATA as DataGlobal;
+  MAP_ZOOM = loadFrontend("map.tsx").MAP_ZOOM as MapZoom;
 });
 
 describe("SOCIAL_PLATFORMS — one table for every surface", () => {
@@ -64,7 +64,7 @@ describe("SOCIAL_PLATFORMS — one table for every surface", () => {
     // mark turned every close button in the app into the X logo. Every key is
     // `Brand…`-prefixed now, which makes the collision impossible by
     // construction rather than by vigilance.
-    const iconsWin = loadFrontend("icons.jsx", {}) as { Icon: { BRANDS: Record<string, string> } };
+    const iconsWin = loadFrontend("icons.tsx", {}) as { Icon: { BRANDS: Record<string, string> } };
     for (const key of Object.keys(iconsWin.Icon.BRANDS)) {
       expect(key.startsWith("Brand"), `${key} is not Brand-prefixed`).toBe(true);
     }
@@ -74,9 +74,9 @@ describe("SOCIAL_PLATFORMS — one table for every surface", () => {
     // The founder's report was "I'm not sure which Social platform it is, as
     // there isn't any social media logo next to it": lucide 1.34.0 removed
     // Instagram/Facebook/Youtube/Twitter/Linkedin, and <Icon> degrades an
-    // unknown name to an EMPTY <svg>. Brand marks are shipped in icons.jsx
+    // unknown name to an EMPTY <svg>. Brand marks are shipped in icons.tsx
     // now, so every platform's icon must resolve there.
-    const iconsWin = loadFrontend("icons.jsx", {}) as { Icon: { BRANDS: Record<string, string> } };
+    const iconsWin = loadFrontend("icons.tsx", {}) as { Icon: { BRANDS: Record<string, string> } };
     for (const p of DATA.SOCIAL_PLATFORMS) {
       expect(iconsWin.Icon.BRANDS[p.icon], `${p.label} has no brand mark`).toBeTruthy();
     }

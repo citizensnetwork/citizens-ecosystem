@@ -69,6 +69,7 @@ function writeFixture(rootDir: string): void {
     path.join(src, 'assets', 'logo.svg'),
     '<svg xmlns="http://www.w3.org/2000/svg"/>\n',
   );
+  fs.writeFileSync(path.join(src, 'globals.d.ts'), 'interface Window { T: number }\n');
   fs.writeFileSync(path.join(src, 'config.example.js'), 'window.__T_ENV = { EXAMPLE: true };\n');
 }
 
@@ -151,6 +152,8 @@ describe('buildFrontend (end-to-end, web)', () => {
     expect(fs.existsSync(path.join(result.dest, 'auth-client.js'))).toBe(false);
     expect(fs.existsSync(path.join(result.dest, 'capacitor-bridge.js'))).toBe(false);
     expect(fs.existsSync(path.join(result.dest, 'config.example.js'))).toBe(false);
+    // type declarations are for the editor and the checks, never for the public folder
+    expect(fs.existsSync(path.join(result.dest, 'globals.d.ts'))).toBe(false);
 
     const html = fs.readFileSync(path.join(result.dest, 'index.html'), 'utf8');
     expect(html).not.toContain('@babel/standalone');

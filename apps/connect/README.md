@@ -32,7 +32,7 @@ what's shipped vs. still open is tracked in [`V1_SCOPE.md`](V1_SCOPE.md) and
 
 - **Frontend**: a standalone, no-build HTML/React app (`src/frontend/`) — screens are
   IIFE modules registered on `window`, routed by a single `nav.page` switch in
-  `shell.jsx`. Compiled by `scripts/build-frontend.js` (esbuild) into `public/` on
+  `shell.tsx`. Compiled by `scripts/build-frontend.js` (esbuild) into `public/` on
   every build; also wrapped for iOS/Android via Capacitor (`android/`, `ios/`).
 - **Backend**: Next.js, API-only (`src/app/api/`) — no server-rendered pages. Talks to
   the shared Supabase (Postgres) project: RLS on every table, SECURITY DEFINER RPCs for
@@ -64,7 +64,7 @@ Or from the monorepo root: `pnpm lint && pnpm typecheck && pnpm test && pnpm bui
 
 ## Key paths
 
-- `src/frontend/app/` — the frontend screens (`.jsx`, IIFE modules)
+- `src/frontend/app/` — the frontend screens (`.tsx`, IIFE modules)
 - `src/app/api/` — the Next.js API routes
 - `scripts/build-frontend.js` — compiles `src/frontend/` into `public/`
 - `e2e/` — Playwright end-to-end tests (`playwright.config.ts`)

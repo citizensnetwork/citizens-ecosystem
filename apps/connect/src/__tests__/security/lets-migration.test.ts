@@ -10,7 +10,7 @@ import { missingLetsColumn } from "@/lib/events/letsColumn";
 
 const root = join(process.cwd(), "..", "..");
 const sql = readFileSync(join(root, "supabase/migrations/202_lets_gatherings.sql"), "utf8");
-const lib = readFileSync(join(process.cwd(), "src/frontend/app/lets-lib.jsx"), "utf8");
+const lib = readFileSync(join(process.cwd(), "src/frontend/app/lets-lib.tsx"), "utf8");
 
 function starterIds(source: string): string[] {
   return [...source.matchAll(/'(evangelise|run|pray|worship|social|clean-up|coffee|flashmob)'/g)].map((m) => m[1]);

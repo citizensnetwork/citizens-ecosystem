@@ -4,7 +4,7 @@
  * Returns all contributor applications (all statuses) for the admin review UI.
  * Admin-only — enforced by requireAdmin guard.
  *
- * The response shape matches what admin.jsx AppCard expects:
+ * The response shape matches what admin.tsx AppCard expects:
  *   { id, userId, name, photo, bio, category, kind, website, location,
  *     noFixedLocation, hasPin, reason, socials, contactEmail, covers, status,
  *     submittedAt, reviewedAt, reviewNote, applicantName, previouslyRemovedAt }

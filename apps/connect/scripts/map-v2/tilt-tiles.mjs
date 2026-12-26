@@ -6,7 +6,7 @@
 //   node scripts/map-v2/tilt-tiles.mjs [out.json] [repeats=2] [--pitches=0,60]
 //
 // The pitch is switched with no rebuild: a setter on `window.MapV2` (installed before any page script) sets
-// MapV2.PITCH to the value under test the moment map-v2-lib.jsx publishes it. Requests to api.maptiler.com are
+// MapV2.PITCH to the value under test the moment map-v2-lib.tsx publishes it. Requests to api.maptiler.com are
 // the unit the Free plan meters, so they are what is counted: style, tiles, glyphs, sprites, other.
 //
 // Scenarios: "first view" is what a visitor gets on arrival (the app's own framing of Pretoria's pins),

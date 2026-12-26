@@ -1,5 +1,5 @@
 /**
- * Map v2 foundations (`src/frontend/app/map-v2-lib.jsx`, tracker P1-03):
+ * Map v2 foundations (`src/frontend/app/map-v2-lib.tsx`, tracker P1-03):
  * the motion constants and the map look (the `?map=` flag is gone, issue #179). The file is
  * an IIFE that publishes `window.MapV2`, so it is evaluated
  * against a stub window like the other frontend modules (boot() has no document, so
@@ -10,6 +10,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadFrontend } from "./support/loadFrontend";
+import { browserJs } from "./support/browserJs";
 
 type MapV2 = {
   motion: { fast: number; base: number; slow: number; enter: string; exit: string };
@@ -48,7 +49,7 @@ function boot(opts: { search?: string; storage?: ReturnType<typeof memoryStorage
   } else {
     win.localStorage = storage;
   }
-  loadFrontend("map-v2-lib.jsx", win);
+  loadFrontend("map-v2-lib.tsx", win);
   return { win, storage, api: win.MapV2 as MapV2 };
 }
 
@@ -77,8 +78,8 @@ function bootWithDocument(opts: { storage?: ReturnType<typeof memoryStorage> | "
   } else {
     win.localStorage = storage;
   }
-  const src = readFileSync(join(process.cwd(), "src/frontend/app/map-v2-lib.jsx"), "utf8");
-  new Function("window", "React", "document", src)(win, {}, doc);
+  const src = readFileSync(join(process.cwd(), "src/frontend/app/map-v2-lib.tsx"), "utf8");
+  new Function("window", "React", "document", browserJs(src))(win, {}, doc);
   return { storage, appended, win };
 }
 
@@ -111,7 +112,7 @@ describe("the old map is gone (issue #179, R6): no flag, and old choices are har
   });
 
   it("the source keeps no flag: no isMapV2, no DEFAULT_ON, no ?map= query read", () => {
-    const src = readFileSync(join(process.cwd(), "src/frontend/app/map-v2-lib.jsx"), "utf8");
+    const src = readFileSync(join(process.cwd(), "src/frontend/app/map-v2-lib.tsx"), "utf8");
     expect(src).not.toMatch(/window\.isMapV2\s*=/);
     expect(src).not.toContain("DEFAULT_ON");
     expect(src).not.toContain("URLSearchParams");
@@ -201,7 +202,7 @@ describe("the fixed tilt (tracker R8, founder decision D17)", () => {
   });
 
   it("the map reads it only when it is above 0 (the rollback is PITCH = 0)", () => {
-    const src = readFileSync(join(process.cwd(), "src/frontend/app/map.jsx"), "utf8");
+    const src = readFileSync(join(process.cwd(), "src/frontend/app/map.tsx"), "utf8");
     expect(src).toContain("window.MapV2.PITCH > 0 ? window.MapV2.PITCH : 0");
     // all four options come from the one angle, and nothing else in the file sets a pitch
     expect(src).toContain("pitch: tilt, minPitch: tilt, maxPitch: tilt, touchPitch: false, pitchWithRotate: false");
@@ -209,7 +210,7 @@ describe("the fixed tilt (tracker R8, founder decision D17)", () => {
   });
 
   it("the address-picker map is built without any pitch option (it stays flat)", () => {
-    const src = readFileSync(join(process.cwd(), "src/frontend/app/map.jsx"), "utf8");
+    const src = readFileSync(join(process.cwd(), "src/frontend/app/map.tsx"), "utf8");
     const picker = src.slice(src.indexOf("function LocationPicker"));
     expect(picker).not.toMatch(/pitch|PITCH|tilt/i);
   });
@@ -250,7 +251,7 @@ describe("public follower labels (founder, 2026-12-17): shown only from 1,000, a
 });
 
 describe("motion waits for the stylesheet (map-v2.css is added after the screen mounts)", () => {
-  const lib = readFileSync(join(process.cwd(), "src/frontend/app/map-v2-lib.jsx"), "utf8");
+  const lib = readFileSync(join(process.cwd(), "src/frontend/app/map-v2-lib.tsx"), "utf8");
   const css = readFileSync(join(process.cwd(), "src/frontend/assets/map-v2.css"), "utf8");
 
   it("turns motion on only once the stylesheet has loaded and painted, so nothing animates from its unstyled place", () => {

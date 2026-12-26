@@ -170,8 +170,8 @@ describe('place categories and partner types', () => {
     ).toEqual([...connect.EXTRA_REVIEW_CONTRIBUTOR_TYPES]);
   });
 
-  it('the app’s own copy (data.jsx) has the same short labels and icons', () => {
-    const lines = raw(`${APP}/data.jsx`).split('\n');
+  it('the app’s own copy (data.tsx) has the same short labels and icons', () => {
+    const lines = raw(`${APP}/data.tsx`).split('\n');
     const lists = [
       config.categories.events,
       config.categories.places,
@@ -204,24 +204,24 @@ describe('place categories and partner types', () => {
   });
 
   it('the screens read the partner kinds from the world (step E7)', () => {
-    for (const file of ['apply.jsx', 'admin.jsx', 'store.jsx']) {
+    for (const file of ['apply.tsx', 'admin.tsx', 'store.tsx']) {
       const source = raw(`${APP}/${file}`);
       expect(source, file).toContain('W.configuration.categories.partnerKinds.map(');
       expect(source, file).not.toContain("{ value: 'ministry', label:");
     }
-    for (const file of ['apply.jsx', 'admin.jsx', 'store.jsx', 'pending-application.jsx']) {
+    for (const file of ['apply.tsx', 'admin.tsx', 'store.tsx', 'pending-application.tsx']) {
       const source = raw(`${APP}/${file}`);
       expect(source, file).toContain('W.configuration.categories.defaultPartnerKind');
       expect(source, file).not.toContain("'ministry'");
     }
-    expect(raw(`${APP}/onboarding-presets-lib.jsx`)).toContain(
+    expect(raw(`${APP}/onboarding-presets-lib.tsx`)).toContain(
       'const START_KIND = W.configuration.categories.defaultPartnerKind;',
     );
   });
 });
 
 describe('map groups', () => {
-  const explore = raw(`${APP}/map-v2-explore.jsx`);
+  const explore = raw(`${APP}/map-v2-explore.tsx`);
 
   it('place every category where Connect places it', () => {
     const block = explore.slice(
@@ -254,7 +254,7 @@ describe('map groups', () => {
     );
     expect(config.categories.mapGroups.map((group) => group.id)).toEqual(pills);
 
-    const strings = raw(`${APP}/map-v2-strings.jsx`);
+    const strings = raw(`${APP}/map-v2-strings.tsx`);
     const css = raw(`${CONNECT}/src/frontend/assets/map-v2.css`);
     const dark = css.slice(css.indexOf("[data-theme='dark'] {"));
     const light = css.slice(0, css.indexOf("[data-theme='dark'] {"));
@@ -323,11 +323,12 @@ describe('theme', () => {
 
 describe('vocabulary', () => {
   const email = `${CONNECT}/src/lib/email/templates.ts`;
-  const pages = `${APP}/pages.jsx`;
-  const shell = `${APP}/shell.jsx`;
-  const routes = `${APP}/routes.jsx`;
-  const strings = `${APP}/map-v2-strings.jsx`;
-  const store = `${APP}/store.jsx`;
+  const pages = `${APP}/pages.tsx`;
+  const shell = `${APP}/shell.tsx`;
+  const me = `${APP}/connect-me.tsx`;
+  const routes = `${APP}/routes.tsx`;
+  const strings = `${APP}/map-v2-strings.tsx`;
+  const store = `${APP}/store.tsx`;
   const migration = (name: string) => `supabase/migrations/${name}.sql`;
 
   /**
@@ -335,15 +336,20 @@ describe('vocabulary', () => {
    * around it when the bare words would be too common to prove anything.
    */
   const SOURCES: Partial<Record<MessageKey, { file: string; wrap?: (text: string) => string }>> = {
-    'screen.map.navLabel': { file: shell, wrap: (text) => `{ page: 'home', label: '${text}'` },
+    'screen.map.navLabel': {
+      file: `${APP}/connect-chrome.tsx`,
+      wrap: (text) => `{ id: 'map', label: '${text}'`,
+    },
     'screen.ideas.mapType': { file: strings, wrap: (text) => `idea: '${text}'` },
     'screen.portal.title': { file: shell, wrap: (text) => `label: '${text}'` },
-    'screen.claim.action': { file: shell },
-    'screen.role.partner': { file: shell, wrap: (text) => `{ label: '${text}', color:` },
-    'screen.wordmark.primary': { file: shell, wrap: (text) => `font-display' }, '${text}')` },
+    'screen.role.partner': { file: strings, wrap: (text) => `contributor: '${text}'` },
+    'screen.wordmark.primary': {
+      file: shell,
+      wrap: (text) => `createElement('b', null, '${text}')`,
+    },
     'screen.wordmark.secondary': {
       file: shell,
-      wrap: (text) => `font-semibold mt-0.5' }, '${text}')`,
+      wrap: (text) => `createElement('small', null, '${text}')`,
     },
     'screen.map.type.partner': { file: strings, wrap: (text) => `contributor: '${text}'` },
     'notification.nearbyRsvp': { file: 'supabase/functions/notify-nearby-rsvp/index.ts' },
@@ -420,68 +426,68 @@ describe('vocabulary', () => {
     },
     'screen.ideas.confirmed': { files: [pages], text: 'Confirmed Kingdom Project' },
     'screen.apply.pendingTitle': {
-      files: [pages],
+      files: [me],
       text: 'Your Contributor application is being reviewed',
     },
-    'screen.apply.invite': { files: [pages], text: 'Apply to become a Contributor' },
+    'screen.claim.action': { files: [me], text: 'Claim a Contributor listing' },
+    'screen.apply.invite': { files: [me], text: 'Apply to become a Contributor' },
     'screen.communityEvents.rule': {
-      files: [pages],
+      files: [me],
       text: 'Citizens can post one community-organised event each week.',
     },
     'screen.settings.weeklyDigest': {
-      files: [pages],
+      files: [me],
       text: 'A weekly summary of Kingdom activity',
     },
-    'screen.loading': { files: [`${APP}/auth.jsx`], text: 'Loading Citizens Connect' },
-    'screen.wordmark.primary': { files: [`${APP}/auth.jsx`], text: 'Citizens' },
+    'screen.loading': { files: [`${APP}/auth.tsx`], text: 'Loading Citizens Connect' },
+    'screen.wordmark.primary': { files: [`${APP}/auth.tsx`], text: 'Citizens' },
     'screen.signIn.epigraph': {
-      files: [`${APP}/auth.jsx`],
+      files: [`${APP}/auth.tsx`],
       text: '"Now, therefore, you are no longer strangers and foreigners, but fellow —"',
     },
-    'screen.signIn.epigraphNumber': { files: [`${APP}/auth.jsx`], text: '19' },
+    'screen.signIn.epigraphNumber': { files: [`${APP}/auth.tsx`], text: '19' },
     'screen.listing.whereDirectory': {
-      files: [`${APP}/data.jsx`, email],
+      files: [`${APP}/data.tsx`, email],
       text: 'in Kingdom Discovery',
     },
     'screen.listing.whereMapAndDirectory': {
-      files: [`${APP}/data.jsx`, email],
+      files: [`${APP}/data.tsx`, email],
       text: 'on the map and in Kingdom Discovery',
     },
-    'screen.role.partner': { files: [pages], text: 'Contributor' },
-    'screen.map.type.partner': { files: [`${APP}/entity-card.jsx`], text: 'Contributor' },
+    'screen.map.type.partner': { files: [`${APP}/entity-card.tsx`], text: 'Contributor' },
     'screen.apply.title': {
-      files: [routes, `${APP}/apply.jsx`, store],
+      files: [routes, `${APP}/apply.tsx`, store],
       text: 'Become a Contributor',
     },
     'screen.apply.intro': {
-      files: [`${APP}/apply.jsx`],
+      files: [`${APP}/apply.tsx`],
       text: 'Contributors create events & places, broadcast updates, message citizens, and lead Kingdom initiatives across the map.',
     },
-    'screen.apply.aboutTitle': { files: [`${APP}/apply.jsx`], text: 'About your ministry' },
+    'screen.apply.aboutTitle': { files: [`${APP}/apply.tsx`], text: 'About your ministry' },
     'screen.apply.nameLabel': {
-      files: [`${APP}/apply.jsx`, `${APP}/admin.jsx`, `${APP}/pending-application.jsx`],
+      files: [`${APP}/apply.tsx`, `${APP}/admin.tsx`, `${APP}/pending-application.tsx`],
       text: 'Organisation / ministry name',
     },
     'screen.apply.namePlaceholder': {
-      files: [`${APP}/apply.jsx`, `${APP}/admin.jsx`],
+      files: [`${APP}/apply.tsx`, `${APP}/admin.tsx`],
       text: 'e.g. New Wine Fellowship',
     },
-    'screen.apply.fallbackName': { files: [`${APP}/apply.jsx`], text: 'Your ministry' },
+    'screen.apply.fallbackName': { files: [`${APP}/apply.tsx`], text: 'Your ministry' },
     'screen.apply.teamSubtitle': {
-      files: [`${APP}/apply.jsx`],
+      files: [`${APP}/apply.tsx`],
       text: 'Add the people and channels behind your ministry.',
     },
-    'screen.role.user': { files: [`${APP}/profiles.jsx`, `${APP}/messages.jsx`], text: 'Citizen' },
+    'screen.role.user': { files: [`${APP}/profiles.tsx`, `${APP}/messages.tsx`], text: 'Citizen' },
     'screen.fallback.userName': { files: [store], text: 'A Citizen' },
     'screen.fallback.partnerName': { files: [store], text: 'Unnamed Ministry' },
     'screen.fallback.ownPartnerName': { files: [store], text: 'My Ministry' },
     'screen.portal.title': {
-      files: [`${APP}/listing-claim.jsx`, `${APP}/admin.jsx`, email],
+      files: [`${APP}/listing-claim.tsx`, `${APP}/admin.tsx`, email],
       text: 'Contributor Portal',
     },
-    'screen.admin.tab.partners': { files: [`${APP}/admin.jsx`], text: 'Contributors' },
-    'screen.admin.tab.users': { files: [`${APP}/admin.jsx`], text: 'Citizens' },
-    'screen.cohost.invite': { files: [`${APP}/cohosts.jsx`], text: 'Invite another Contributor.' },
+    'screen.admin.tab.partners': { files: [`${APP}/admin.tsx`], text: 'Contributors' },
+    'screen.admin.tab.users': { files: [`${APP}/admin.tsx`], text: 'Citizens' },
+    'screen.cohost.invite': { files: [`${APP}/cohosts.tsx`], text: 'Invite another Contributor.' },
     // Connect's own emails and calendar file, read from the world since step E7 part 2.
     'email.senderName': { files: [`${CONNECT}/src/lib/email/send.ts`], text: 'Citizens Connect' },
     'email.signOff': {
@@ -605,7 +611,7 @@ describe('vocabulary', () => {
         'the Kingdom',
       ],
     });
-    const auth = js(`${APP}/auth.jsx`);
+    const auth = js(`${APP}/auth.tsx`);
     expect(auth).toContain('const SLOGAN = W.configuration.vocabulary.slogan || null;');
     expect(auth).not.toContain("'Non-Profits to People'");
   });
@@ -619,7 +625,7 @@ describe('vocabulary', () => {
     expect(world.term('discovery')).toBe('Kingdom Discovery');
     expect(world.term('user', 'One')).toBe('Citizen');
     expect(world.term('partner', 'One')).toBe('Contributor');
-    expect(js(`${APP}/onboarding-presets-lib.jsx`)).toContain(
+    expect(js(`${APP}/onboarding-presets-lib.tsx`)).toContain(
       `found in ' + W.term('discovery') + ' without it`,
     );
   });
@@ -641,7 +647,7 @@ describe('addresses', () => {
     expect(existsSync(resolve(ROOT, api, 'admin', world.address('partnerApplications')))).toBe(
       true,
     );
-    expect(raw(`${APP}/routes.jsx`)).toContain(
+    expect(raw(`${APP}/routes.tsx`)).toContain(
       `const ADMIN_TABS = ['applications', 'overview', '${world.address('partners')}', '${world.address('users')}', 'reports'];`,
     );
   });
@@ -652,7 +658,7 @@ describe('addresses', () => {
       readdirSync(resolve(ROOT, path), { withFileTypes: true })
         .filter((entry) => entry.isDirectory())
         .map((entry) => entry.name);
-    const routes = raw(`${APP}/routes.jsx`);
+    const routes = raw(`${APP}/routes.tsx`);
     const screens = [
       ...routes
         .slice(routes.indexOf('const STATIC_PATHS = {'), routes.indexOf('const PAGE_BY_SEGMENT'))
@@ -678,34 +684,30 @@ describe('addresses', () => {
 });
 
 describe('layout, map and the rest', () => {
-  it('the navigation is Connect’s tab bar, in order', () => {
-    const shell = raw(`${APP}/shell.jsx`);
-    const block = shell.slice(
-      shell.indexOf('const BASE_TABS = ['),
-      shell.indexOf('];', shell.indexOf('const BASE_TABS = [')),
-    );
-    const pages = [...block.matchAll(/\{ page: '([a-z-]+)'/g)].map((match) => match[1] ?? '');
-    const component: Record<string, string> = {
-      home: 'map',
-      explore: 'discover',
-      lets: 'gatherings',
+  it('every screen of the navigation is one the shell draws', () => {
+    const shell = raw(`${APP}/shell.tsx`);
+    const page: Record<string, string> = {
+      map: 'home',
+      discover: 'explore',
+      gatherings: 'lets',
       messages: 'messages',
       notifications: 'notifications',
     };
-    expect(pages.map((page) => component[page])).toEqual([...world.navigation]);
+    expect([...world.navigation]).toEqual(Object.keys(page));
+    for (const id of world.navigation) expect(shell, id).toContain(`case '${page[id]}': return`);
   });
 
   it('the map tilts and opens where Connect’s does', () => {
-    expect(raw(`${APP}/map-v2-lib.jsx`)).toContain(`const PITCH = ${config.map.tiltDegrees};`);
+    expect(raw(`${APP}/map-v2-lib.tsx`)).toContain(`const PITCH = ${config.map.tiltDegrees};`);
     const { lat, lng } = config.map.defaultCenter;
     expect(raw(`${CONNECT}/src/lib/map/config.ts`)).toContain(
       `DEFAULT_CENTER: [number, number] = [${lat}, ${lng}];`,
     );
-    expect(raw(`${APP}/map.jsx`)).toContain(`const PRETORIA = [${lng}, ${lat}];`);
+    expect(raw(`${APP}/map.tsx`)).toContain(`const PRETORIA = [${lng}, ${lat}];`);
   });
 
   it('the gathering starters are Connect’s eight', () => {
-    const lets = raw(`${APP}/lets-lib.jsx`);
+    const lets = raw(`${APP}/lets-lib.tsx`);
     for (const starter of config.categories.gatheringStarters) {
       expect(lets).toContain(
         `{ id: '${starter.id}', label: ${quoted(starter.label)}, category: '${starter.category}', icon: '${starter.icon}' }`,
@@ -725,7 +727,7 @@ describe('layout, map and the rest', () => {
       ['funders_challenge', 'Funders Challenge', 5000, 5000, true],
       ['provincial_vision', 'Provincial Vision', 10000, 10000, true],
     ]);
-    const pages = raw(`${APP}/pages.jsx`);
+    const pages = raw(`${APP}/pages.tsx`);
     expect(pages).toContain('W.configuration.ideas ? W.configuration.ideas.tiers : []');
     expect(pages).not.toContain("label: 'Provincial Vision'");
   });
@@ -733,7 +735,7 @@ describe('layout, map and the rest', () => {
   it('Connect has no partner level ladder (founder, 2026-11-16)', () => {
     expect(config.partnerLevels).toBeUndefined();
     expect(existsSync(resolve(ROOT, `${CONNECT}/src/lib/contributors/involvement.ts`))).toBe(false);
-    for (const file of ['store.jsx', 'profiles.jsx', 'shell.jsx', 'dashboard.jsx', 'data.jsx']) {
+    for (const file of ['store.tsx', 'profiles.tsx', 'shell.tsx', 'dashboard.tsx', 'data.tsx']) {
       expect(raw(`${APP}/${file}`), file).not.toMatch(/involvementLevel|Shepherd|TIERS = \[/);
     }
   });
@@ -749,7 +751,7 @@ describe('layout, map and the rest', () => {
   });
 
   it('Google sign-in is offered, as today', () => {
-    expect(raw(`${APP}/auth.jsx`)).toContain('Continue with Google');
+    expect(raw(`${APP}/auth.tsx`)).toContain('Continue with Google');
     expect(world.hasControl('googleSignInButton')).toBe(true);
   });
 });

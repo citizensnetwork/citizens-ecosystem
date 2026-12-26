@@ -1,7 +1,7 @@
 /**
  * Event groups (issue #222, founder 2026-10-21). The 17 event categories stay.
  * Each one belongs to exactly one group, and the card's sub-heading is
- * `Group | Category` from this mapping. `data.jsx` mirrors `group` and
+ * `Group | Category` from this mapping. `data.tsx` mirrors `group` and
  * `heading` because the classic frontend cannot import this module; the
  * mirror is checked here, and cards only read what getItemCategory returns.
  */
@@ -53,7 +53,7 @@ describe("event groups", () => {
   });
 
   it("is the same mapping window.DATA.getItemCategory returns", () => {
-    const DATA = loadFrontend("data.jsx").DATA as {
+    const DATA = loadFrontend("data.tsx").DATA as {
       EVENT_CATEGORIES: { id: string; name: string; group?: string; heading?: string }[];
       PLACE_CATEGORIES: { id: string; group?: string; heading?: string }[];
       getItemCategory: (item: { type?: string; category?: string }) => { name?: string; group?: string; heading?: string } | undefined;
@@ -76,7 +76,7 @@ describe("event groups", () => {
   });
 
   it("keeps the mapping out of the card component", () => {
-    const src = readFileSync(join(process.cwd(), "src/frontend/app/map-v2-card.jsx"), "utf8");
+    const src = readFileSync(join(process.cwd(), "src/frontend/app/map-v2-card.tsx"), "utf8");
     for (const label of ["Worship & church", "Learn & grow", "Culture & fun", "Care & Recovery", "Members Only", "Serve |"]) {
       expect(src).not.toContain(label);
     }

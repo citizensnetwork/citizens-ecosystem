@@ -212,7 +212,7 @@ test.describe("Where to… (phone)", () => {
     await settled(page);
     const p = (await pins(page)).list.find((q) => q.id === id)!;
     // where the shared rule puts a chosen icon once the panel rests: the middle of the screen, or, when the resting panel
-    // covers the middle, the middle of what is left between the top bar and the panel (map.jsx centreOffset)
+    // covers the middle, the middle of what is left between the top bar and the panel (map.tsx centreOffset)
     const want = await page.evaluate(() => {
       const map = document.querySelector(".cc-map")!.getBoundingClientRect();
       const home = document.querySelector("[data-mv2='home']")!;

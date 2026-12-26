@@ -134,7 +134,7 @@ describe("the page itself needs no inline code", () => {
 
   it("no screen renders a <style> element or sets an on* attribute from a string", () => {
     const app = join(FRONTEND, "app");
-    for (const file of readdirSync(app).filter((f) => f.endsWith(".jsx"))) {
+    for (const file of readdirSync(app).filter((f) => f.endsWith(".tsx"))) {
       const code = readFileSync(join(app, file), "utf8");
       expect(code, file).not.toMatch(/<style[\s>]|createElement\(\s*['"]style['"]/);
       expect(code, file).not.toMatch(/setAttribute\(\s*['"]on[a-z]+['"]/);

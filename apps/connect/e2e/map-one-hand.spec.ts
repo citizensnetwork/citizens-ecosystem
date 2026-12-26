@@ -3,7 +3,7 @@ import { mockMapNetwork, openMap, smallSeed, FIXED_NOW } from "./support/map-v2"
 import { touchSession, swipe } from "./support/touch";
 
 // ════════════════════════════════════════════════════════════════════
-//  One-hand mode (INNOV-02, founder 2026-11-28; app/map-one-hand.jsx): off by default, switched on in Settings with a
+//  One-hand mode (INNOV-02, founder 2026-11-28; app/map-one-hand.tsx): off by default, switched on in Settings with a
 //  hand (right by default). The pad sits on that side above the nav, takes the place of the map's +/- (locate and the
 //  Online globe move up, never under it), moves the map with ONE moveend per hold, zooms from its pill, answers the
 //  keyboard, and brings the map back to the city on a tap. The pure rules are in mapOneHand.test.ts.

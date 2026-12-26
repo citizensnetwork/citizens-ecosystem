@@ -1,5 +1,5 @@
 /**
- * Co-hosted events (`src/frontend/app/cohost-lib.jsx`, tracker P2-09, migration 184): the data side.
+ * Co-hosted events (`src/frontend/app/cohost-lib.tsx`, tracker P2-09, migration 184): the data side.
  *
  * The browser calls three SECURITY DEFINER functions with the signed-in client; the database checks who is asking
  * (docs/audit/probes/184_event_cohosts.probe.sql, 39 checks, against the live objects). What this file pins down is what the
@@ -22,7 +22,7 @@ type Api = {
 };
 let C: Api;
 beforeAll(() => {
-  C = loadFrontend("cohost-lib.jsx").CCCohosts as Api;
+  C = loadFrontend("cohost-lib.tsx").CCCohosts as Api;
 });
 
 function fake(answer: { data?: unknown; error?: unknown } = {}) {

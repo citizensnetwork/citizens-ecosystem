@@ -1,5 +1,5 @@
 /**
- * Offer services (migration 222, `src/frontend/app/services-lib.jsx`): the category list matches the migration's seed,
+ * Offer services (migration 222, `src/frontend/app/services-lib.tsx`): the category list matches the migration's seed,
  * search words find the right niches, texts are cleaned the way the database checks them, and the finder ranks one row
  * per service, nearest first.
  */
@@ -24,7 +24,7 @@ type Lib = {
 let S: Lib;
 
 beforeAll(() => {
-  S = loadFrontend("services-lib.jsx", { UI: { safeUrl: (u: string) => (/^https:\/\//.test(u) ? u : "") } }).CCServicesLib as Lib;
+  S = loadFrontend("services-lib.tsx", { UI: { safeUrl: (u: string) => (/^https:\/\//.test(u) ? u : "") } }).CCServicesLib as Lib;
 });
 
 const sql = readFileSync(join(process.cwd(), "../../supabase/migrations/222_offered_services.sql"), "utf8");

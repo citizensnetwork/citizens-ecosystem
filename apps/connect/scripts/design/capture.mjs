@@ -33,7 +33,7 @@ const EVENT_ID = 'e0000000-0000-4000-8000-000000000001';
 const SCREEN = '[data-screen]';
 
 /**
- * The 14 screens of routes.jsx plus the signed-out landing (15 states). `surface` is the id a Designer card uses (designer.md appendix A); `session` is the
+ * The 14 screens of routes.tsx plus the signed-out landing (15 states). `surface` is the id a Designer card uses (designer.md appendix A); `session` is the
  * demo session the page starts with ('none' shows the sign-in landing).
  */
 export const ROUTES = [
@@ -121,7 +121,7 @@ export async function captureAll({ routes = ROUTES, viewports = VIEWPORTS, looks
   const { openSession, settle } = await import('../map-v2/harness.mjs');
   const { makeSeed } = await import('../map-v2/fixtures.mjs');
   const seed = makeSeed({ contributors: 6, places: 6, events: 5, spread: 0.03 });
-  // /c/<slug> asks /api/v1/contributors/<slug> for one profile (store.jsx); the harness's catch-all would answer with
+  // /c/<slug> asks /api/v1/contributors/<slug> for one profile (store.tsx); the harness's catch-all would answer with
   // an empty list and the app would go back to the map. Answered from the same fixture rows, 404 for any other slug.
   const profileRoute = async (page) => {
     await page.route(/\/api\/v1\/contributors\/[a-z0-9-]+(?:\?.*)?$/, (route) => {

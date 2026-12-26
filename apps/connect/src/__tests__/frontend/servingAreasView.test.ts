@@ -1,5 +1,5 @@
 /**
- * "The area in view" and the globe's list (`src/frontend/app/serving-areas-lib.jsx`, issue #259, PR C).
+ * "The area in view" and the globe's list (`src/frontend/app/serving-areas-lib.tsx`, issue #259, PR C).
  *
  * The map's centre and zoom are matched ON THE DEVICE to the smallest area whose rectangle contains them (ties go to the nearest
  * centre), at the level the zoom allows: nothing zoomed right out, then the province, then a city or town, then a suburb. The
@@ -38,7 +38,7 @@ const ALL: Row[] = [GAUTENG, NATAL, PRETORIA, CENTURION, MIDRAND, ELDORAIGNE, HA
 let C: Api;
 let idx: Index;
 beforeAll(() => {
-  const win = loadFrontend("serving-areas-lib.jsx");
+  const win = loadFrontend("serving-areas-lib.tsx");
   C = win.CCServing as Api;
   idx = C.buildIndex(ALL);
 });

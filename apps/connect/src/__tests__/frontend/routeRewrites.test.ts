@@ -1,5 +1,5 @@
 /**
- * C15: the server must serve index.html for exactly the paths routes.jsx owns,
+ * C15: the server must serve index.html for exactly the paths routes.tsx owns,
  * and nothing else. If next.config.ts's list drifts from the route table a deep
  * link 404s; if it ever becomes a catch-all it shadows /api, /auth and the static
  * files. This keeps the two in lockstep.
@@ -24,7 +24,7 @@ const matches = (source: string, path: string) =>
   new RegExp("^" + source.split(/:[A-Za-z]+/).map(escapeRegExp).join("[^/]+") + "$").test(path);
 
 beforeAll(async () => {
-  R = loadFrontend("routes.jsx").CC_ROUTES as Routes;
+  R = loadFrontend("routes.tsx").CC_ROUTES as Routes;
   const all = (await nextConfig.rewrites!()) as Rewrite[];
   legal = all.filter((r) => r.destination.startsWith("/legal/"));
   rewrites = all.filter((r) => !r.destination.startsWith("/legal/"));
@@ -32,7 +32,7 @@ beforeAll(async () => {
 
 const ID = "0f8fad5b-d9cb-469f-a165-70867728950e";
 
-describe("next.config.ts rewrites ↔ routes.jsx", () => {
+describe("next.config.ts rewrites ↔ routes.tsx", () => {
   it("serves the same index.html for every route, and for nothing else", () => {
     expect(rewrites.length).toBeGreaterThan(10);
     for (const r of rewrites) expect(r.destination, r.source).toBe("/index.html");
@@ -74,7 +74,7 @@ describe("next.config.ts rewrites ↔ routes.jsx", () => {
     expect(rewrites.some((r) => matches(r.source, "/map"))).toBe(true);
   });
 
-  it("owns exactly the first path segments routes.jsx declares", () => {
+  it("owns exactly the first path segments routes.tsx declares", () => {
     const first = new Set(rewrites.filter((r) => r.source !== "/").map((r) => r.source.split("/")[1]));
     expect([...first].sort()).toEqual([...R.PREFIXES].sort());
   });
@@ -84,7 +84,7 @@ describe("next.config.ts rewrites ↔ routes.jsx", () => {
       expect(r.source, r.source).not.toMatch(/\*|\(|\.\./);
       expect(r.source, r.source).not.toMatch(/^\/(api|auth|_next|vendor|app|assets|icons|index\.html|sw\.js|manifest\.json|config\.js)(\/|$)/);
     }
-    for (const p of ["/api/v1/events", "/auth/callback", "/_next/static/x.js", "/vendor/maplibre-gl/maplibre-gl.mjs", "/app/store.jsx", "/index.html", "/sw.js", "/foo", "/dashboard/a/b"]) {
+    for (const p of ["/api/v1/events", "/auth/callback", "/_next/static/x.js", "/vendor/maplibre-gl/maplibre-gl.mjs", "/app/store.tsx", "/index.html", "/sw.js", "/foo", "/dashboard/a/b"]) {
       expect(
         rewrites.some((r) => matches(r.source, p)),
         `${p} must NOT be rewritten`,

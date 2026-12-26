@@ -1,12 +1,12 @@
 /**
- * The address a person can SHARE or print as a QR code (CC_ROUTES.publicUrl in routes.jsx).
+ * The address a person can SHARE or print as a QR code (CC_ROUTES.publicUrl in routes.tsx).
  *
  * Web and native differ: a web page shares its own origin plus the web prefix; the Capacitor shell's origin is
  * not an address anyone can open and its bundle sits at the shell's root, so it shares the PUBLIC site from the
  * mobile build's config.js (PUBLIC_ORIGIN + PUBLIC_BASE_PATH). With no config the native link is exactly what it
  * was before the keys existed (https://www.citizenscentral.co.za + path), and a web link never changes.
  *
- * The callers (store.jsx shareLink, map-v2-sheet.jsx QR) are pinned at the end: neither may build a link by hand.
+ * The callers (store.tsx shareLink, map-v2-sheet.tsx QR) are pinned at the end: neither may build a link by hand.
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
@@ -23,7 +23,7 @@ type Routes = {
   BASE_PATH: string;
 };
 
-const load = (env: unknown) => loadFrontend("routes.jsx", env === undefined ? {} : { __CC_ENV: env }).CC_ROUTES as Routes;
+const load = (env: unknown) => loadFrontend("routes.tsx", env === undefined ? {} : { __CC_ENV: env }).CC_ROUTES as Routes;
 
 const TODAY = "https://www.citizenscentral.co.za";
 const CUTOVER = { PUBLIC_ORIGIN: "https://219.co.za", PUBLIC_BASE_PATH: "/citizens/connect" };
@@ -172,8 +172,8 @@ describe("paths that are not a plain app path", () => {
 describe("the callers build no link by hand", () => {
   const read = (file: string) => readFileSync(join(process.cwd(), "src/frontend/app", file), "utf8");
 
-  it("store.jsx shareLink asks publicUrl, for web and native, and keeps no public origin of its own", () => {
-    const src = read("store.jsx");
+  it("store.tsx shareLink asks publicUrl, for web and native, and keeps no public origin of its own", () => {
+    const src = read("store.tsx");
     const body = src.slice(src.indexOf("const shareLink = useCallback"), src.indexOf("const updateAvatar"));
     expect(body).toContain("ROUTES.publicUrl(path, { native: isNative, webOrigin: window.location.origin })");
     expect(body).not.toMatch(/['"`]https:\/\/www\.citizenscentral/);
@@ -181,7 +181,7 @@ describe("the callers build no link by hand", () => {
   });
 
   it("the listing sheet's QR code asks publicUrl with the public site as its web origin, and the phone's native flag", () => {
-    const src = read("map-v2-sheet.jsx");
+    const src = read("map-v2-sheet.tsx");
     const at = src.indexOf("window.CC_ROUTES.publicUrl(");
     expect(at).toBeGreaterThan(-1);
     const call = src.slice(at, src.indexOf("name, slug:", at));
@@ -192,12 +192,12 @@ describe("the callers build no link by hand", () => {
 
   it("the web QR origin is the shared domain (the registry's SITE_ORIGIN), never the old citizenscentral.co.za", () => {
     // A printed code outlives the old domain's registration (2027-06-08); the front door forwards a root-mode /c/<slug>.
-    const qr = /const PUBLIC_ORIGIN = '([^']+)';/.exec(read("map-v2-qr.jsx"));
+    const qr = /const PUBLIC_ORIGIN = '([^']+)';/.exec(read("map-v2-qr.tsx"));
     expect(qr?.[1]).toBe(SITE_ORIGIN);
   });
 
   it("the phone app's fallback origin (no config) is still an address that answers: the old host, which forwards", () => {
-    const routes = /const DEFAULT_PUBLIC_ORIGIN = '([^']+)';/.exec(read("routes.jsx"));
+    const routes = /const DEFAULT_PUBLIC_ORIGIN = '([^']+)';/.exec(read("routes.tsx"));
     expect(routes?.[1]).toBe(TODAY);
   });
 });

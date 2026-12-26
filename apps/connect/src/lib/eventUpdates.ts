@@ -1,7 +1,7 @@
 /**
  * An event's Updates: posts of the organiser on the event (migration 226, public.broadcast_messages with entity_type 'event').
  * The database checks the same limits; these give a plain answer before it has to. The app's own copy of the two lengths is in
- * src/frontend/app/event-updates.jsx; updates.test.ts keeps them the same.
+ * src/frontend/app/event-updates.tsx; updates.test.ts keeps them the same.
  */
 export const UPDATE_MAX = 1000;
 export const UPDATE_ALT_MAX = 300;

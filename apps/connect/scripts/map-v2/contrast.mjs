@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const APP = join(HERE, '..', '..');
 export const CSS_PATH = join(APP, 'src', 'frontend', 'assets', 'map-v2.css');
-export const DATA_PATH = join(APP, 'src', 'frontend', 'app', 'data.jsx');
+export const DATA_PATH = join(APP, 'src', 'frontend', 'app', 'data.tsx');
 // Connect's older look keeps its gold ramp (--gold, --gold-light, --gold-deep, --gold-dark) in its base stylesheet's
 // :root (index.html's inline <style> until QA plan PR F3, when the CSP dropped inline styles).
 export const INDEX_PATH = join(APP, 'src', 'frontend', 'assets', 'base.css');
@@ -192,7 +192,7 @@ if (process.argv[1] && process.argv[1].endsWith('contrast.mjs')) {
       '- **Gold (D3, the crown gold since 2026-10-31):** `--accent #f2bd22` is a fill with the near-black label `#0a0908` (11.44:1). For gold text, rings and icons on light surfaces use `--accent-ink #836100` (4.5:1 or more on every light surface above); in the dark look the ink is the crown gold itself (9.09:1 or more). Plain crown gold on white is 1.74:1, so it is never used as text, a ring or an icon on the light set. The older look keeps the ramp `--gold-light #fcdd6c`, `--gold #f2bd22`, `--gold-deep #e3a00a` for gradients (near-black label on every stop) and `--gold-dark #836100` (the same ink) for text. Where a fill gold is only a decorative ring or edge (the nav button, a chip outline), the label or the words carry the meaning, never the gold.',
       "- **Difference from `packages/ui` (for RESUME C17):** `packages/ui/src/tokens.ts` still has gold `#C9A24A` (no consumer, not changed here: whether it becomes the shared source or is retired is #195). Connect's `index.html` `:root` and Map v2 now share one gold, the crown's `#F2BD22`. Vision and Wear still carry their own golds until their own pull requests.",
       '- **Pin on the light map:** white alone is 1.06:1 against the base, so the separation is the dark hairline (composited over the base) plus the shadow; on the dark map the white 3 px border carries it.',
-      '- **Category colours** stay in `data.jsx` (23 hexes, 9 below 3:1 on white). They are fills, not borders or text: the glyph colour is chosen per fill (white or near-black, whichever contrasts more) and category is shown by glyph and colour, never colour alone.',
+      '- **Category colours** stay in `data.tsx` (23 hexes, 9 below 3:1 on white). They are fills, not borders or text: the glyph colour is chosen per fill (white or near-black, whichever contrasts more) and category is shown by glyph and colour, never colour alone.',
       '- **Scrim:** no text sits on `--scrim` in Phase 1 (the stacked menu, E19, is deferred), so it has no pair.',
       '',
     ].join('\n');

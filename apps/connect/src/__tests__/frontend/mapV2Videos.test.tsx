@@ -1,6 +1,6 @@
 /**
  * Connected accounts on the public listing (migrations 209, 210): the rows, the Socials tab, and the "Live now" pill
- * (`src/frontend/app/map-v2-sheet.jsx`, `MapV2Sheet.videos`; the card itself is `map-v2-card.jsx`).
+ * (`src/frontend/app/map-v2-sheet.tsx`, `MapV2Sheet.videos`; the card itself is `map-v2-card.tsx`).
  *
  * What this pins down: only items with a safe link are shown; a video opens on YouTube in a new tab and never mounts a
  * player; its thumbnail is fetched with NO referrer (the founder allowed YouTube's image host on that condition); and
@@ -11,6 +11,7 @@ import { describe, it, expect, beforeAll, afterEach } from "vitest";
 import { render, cleanup } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { browserJs } from "./support/browserJs";
 
 type V = { in_explore?: boolean; id: string; kind: string; title: string; url: string; thumbnail: string | null; published_at: string | null; starts_at: string | null };
 type Videos = {
@@ -27,7 +28,7 @@ let videos: Videos;
 
 function load(file: string) {
   const src = readFileSync(join(process.cwd(), "src/frontend/app", file), "utf8");
-  new Function("window", "React", "document", src)(window, React, document);
+  new Function("window", "React", "document", browserJs(src))(window, React, document);
 }
 
 beforeAll(() => {
@@ -36,11 +37,11 @@ beforeAll(() => {
     return React.createElement("svg", { "data-icon": name });
   };
   w.UI = { safeUrl: (u: unknown) => (/^https:\/\//i.test(String(u || "").trim()) ? String(u).trim() : "") };
-  load("data.jsx");
-  load("map-v2-strings.jsx");
-  load("map-v2-time.jsx");
-  load("map-v2-card.jsx");
-  load("map-v2-sheet.jsx");
+  load("data.tsx");
+  load("map-v2-strings.tsx");
+  load("map-v2-time.tsx");
+  load("map-v2-card.tsx");
+  load("map-v2-sheet.tsx");
   videos = (window as unknown as { MapV2Sheet: { videos: Videos } }).MapV2Sheet.videos;
 });
 afterEach(() => cleanup());

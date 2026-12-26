@@ -11,6 +11,7 @@ import { describe, it, expect, beforeAll, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { citizensWorld } from "./support/loadFrontend";
+import { browserJs } from "./support/browserJs";
 
 type Helpers = {
   normaliseEmail: (v: unknown) => string;
@@ -27,7 +28,7 @@ beforeAll(() => {
   const win: Record<string, unknown> = { WORLD: citizensWorld };
   // The script warns once that Supabase isn't configured; that's expected here.
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-  new Function("window", src)(win);
+  new Function("window", browserJs(src))(win);
   warn.mockRestore();
   A = win.CC_AUTH_HELPERS as Helpers;
 });

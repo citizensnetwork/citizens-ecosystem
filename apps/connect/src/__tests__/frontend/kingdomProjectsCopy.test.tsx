@@ -9,9 +9,10 @@ import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { citizensWorld } from "./support/loadFrontend";
+import { browserJs } from "./support/browserJs";
 
 const read = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8");
-const load = (file: string) => new Function("window", "React", "document", read("src/frontend/app/" + file))(window, React, document);
+const load = (file: string) => new Function("window", "React", "document", browserJs(read("src/frontend/app/" + file)))(window, React, document);
 const h = React.createElement;
 
 type Props = Record<string, unknown> & { children?: React.ReactNode };
@@ -71,7 +72,7 @@ beforeAll(() => {
     },
     inputCls: "",
   };
-  load("pages.jsx");
+  load("pages.tsx");
   Page = w.CommunityPage as React.ComponentType;
 });
 
@@ -155,7 +156,7 @@ describe("what the explainer says is what the database does", () => {
 
   it("has the tiers the hub's explanation quotes (a small volunteer group up to 20 votes, a provincial vision of 10,000)", () => {
     // The screen reads its ladder from the world (engine step E7 part 2).
-    expect(read("src/frontend/app/pages.jsx")).toContain("W.configuration.ideas ? W.configuration.ideas.tiers : []");
+    expect(read("src/frontend/app/pages.tsx")).toContain("W.configuration.ideas ? W.configuration.ideas.tiers : []");
     const tiers = citizensWorld.configuration.ideas?.tiers ?? [];
     expect(tiers).toContainEqual({ id: "small_volunteer", label: "Small Volunteer", min: 1, max: 20, fixed: false });
     expect(tiers).toContainEqual({ id: "provincial_vision", label: "Provincial Vision", min: 10000, max: 10000, fixed: true });
@@ -164,8 +165,8 @@ describe("what the explainer says is what the database does", () => {
   });
 
   it("says 'need' in the toasts too, and nowhere says 'Post Idea' any more", () => {
-    const pages = read("src/frontend/app/pages.jsx");
-    const store = read("src/frontend/app/store.jsx");
+    const pages = read("src/frontend/app/pages.tsx");
+    const store = read("src/frontend/app/store.tsx");
     expect(pages).not.toMatch(/Post Idea|Post an Impact Idea/);
     expect(store).toContain("toast('Need suggested! 💡', 'green');");
     expect(store).toContain("toast('Need added to the board (demo) — sign in to make it real.', 'gold');");

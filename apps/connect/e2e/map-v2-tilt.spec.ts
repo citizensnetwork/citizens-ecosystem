@@ -5,7 +5,7 @@ import { touchSession, twoFingerSwipe, pinch, rotateGesture, swipe } from "./sup
 // ════════════════════════════════════════════════════════════════════
 //  Map v2's fixed tilt (tracker R8 / RESUME C23, decision D17).
 //  The main map is always drawn at one oblique angle (MapV2.PITCH, 45 degrees);
-//  zoom and rotation work as before. A pitch of 0 in map-v2-lib.jsx is the
+//  zoom and rotation work as before. A pitch of 0 in map-v2-lib.tsx is the
 //  rollback (MapLibre's own defaults: flat, and a person may tilt it).
 //  The address-picker map stays flat and untouched (unit-tested: no pitch option).
 //  Everything with fingers goes through CDP touch (e2e/support/touch.ts).

@@ -8,7 +8,7 @@
     if (native) document.querySelector('meta[name="viewport"]').setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover');
   } catch (e) { /* stay zoomable */ }
 })();
-// The look chosen in Settings (map-v2-lib.jsx owns it: citizens-theme), set here too so the boot screen already wears
+// The look chosen in Settings (map-v2-lib.tsx owns it: citizens-theme), set here too so the boot screen already wears
 // it. With no choice stored nothing is set, and the phone's own light or dark setting decides (base.css).
 (function () {
   try {

@@ -34,6 +34,11 @@ sessions opened inside that app dir); where they overlap, they are the same rule
    "Session journal" below), and report what was completed + what remains. Do NOT edit
    `apps/connect/RESUME_HERE.md`: only the daily fold does.
 
+8. **Follow [`apps/connect/docs/FRONTEND_RULES.md`](./apps/connect/docs/FRONTEND_RULES.md) for anything in `apps/connect/src/frontend/`**:
+   typed `.tsx` screens, globals declared in `globals.d.ts`, colours and sizes from tokens. CI
+   enforces it. Fix the code, never the check: do not raise an allowance, add `@ts-ignore`, or
+   loosen a rule to get a change through.
+
 ## Monorepo-specific rules
 
 - **`supabase/` at the root is THE migration lineage** for all three apps

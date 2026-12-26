@@ -21,27 +21,27 @@ const FRONTEND = 'apps/connect/src/frontend';
 
 const WIRED_SCREENS: readonly string[] = [
   'auth-client.js',
-  'app/admin.jsx',
-  'app/apply.jsx',
-  'app/auth.jsx',
-  'app/automation.jsx',
-  'app/cohost-lib.jsx',
-  'app/cohosts.jsx',
-  'app/dashboard.jsx',
-  'app/data.jsx',
-  'app/entity-card.jsx',
-  'app/insights.jsx',
-  'app/intake-upgrade.jsx',
-  'app/listing-claim.jsx',
-  'app/map-v2-sheet.jsx',
-  'app/messages.jsx',
-  'app/moments.jsx',
-  'app/onboarding-presets-lib.jsx',
-  'app/pages.jsx',
-  'app/pending-application.jsx',
-  'app/profiles.jsx',
-  'app/routes.jsx',
-  'app/store.jsx',
+  'app/admin.tsx',
+  'app/apply.tsx',
+  'app/auth.tsx',
+  'app/automation.tsx',
+  'app/cohost-lib.tsx',
+  'app/cohosts.tsx',
+  'app/dashboard.tsx',
+  'app/data.tsx',
+  'app/entity-card.tsx',
+  'app/insights.tsx',
+  'app/intake-upgrade.tsx',
+  'app/listing-claim.tsx',
+  'app/map-v2-sheet.tsx',
+  'app/messages.tsx',
+  'app/moments.tsx',
+  'app/onboarding-presets-lib.tsx',
+  'app/pages.tsx',
+  'app/pending-application.tsx',
+  'app/profiles.tsx',
+  'app/routes.tsx',
+  'app/store.tsx',
 ];
 
 const FRAMING = /\b(?:Kingdom|Citizens?|Contributors?)\b/;
@@ -65,11 +65,11 @@ describe('screens wired to the world', () => {
   });
 
   // A screen whose only hit was a code comment has no word to read from the world.
-  // moments.jsx: citizen parity toast is framing-free (no partner/Citizen copy).
-  // dashboard.jsx: only the photo and post tools are left there since the portal's round two; the portal's words are in map-v2-strings.jsx.
-  const NO_WORDS = new Set(['app/dashboard.jsx', 'app/map-v2-sheet.jsx', 'app/moments.jsx']);
+  // moments.tsx: citizen parity toast is framing-free (no partner/Citizen copy).
+  // dashboard.tsx: only the photo and post tools are left there since the portal's round two; the portal's words are in map-v2-strings.tsx.
+  const NO_WORDS = new Set(['app/dashboard.tsx', 'app/map-v2-sheet.tsx', 'app/moments.tsx']);
 
-  it.each(WIRED_SCREENS.filter((file) => file.endsWith('.jsx') && !NO_WORDS.has(file)))(
+  it.each(WIRED_SCREENS.filter((file) => file.endsWith('.tsx') && !NO_WORDS.has(file)))(
     '%s reads the world',
     (file) => {
       expect(readFileSync(resolve(ROOT, FRONTEND, file), 'utf8')).toMatch(/window\.WORLD\b/);

@@ -171,4 +171,4 @@ founder reviews any change to it. Three rules the tests enforce:
    Impact page shows which of its four steps already work (Proposed, Agreed and Launched, in Kingdom Projects) and which comes
    with Impact (Funded). Wear is not described as a shop: its checkout is not built.
 3. **Every door is a real address.** The links into Connect (`/citizens/connect/discover`, `/community`, `/lets`, `/apply`)
-   are checked against Connect's own route table (`apps/connect/src/frontend/app/routes.jsx`).
+   are checked against Connect's own route table (`apps/connect/src/frontend/app/routes.tsx`).

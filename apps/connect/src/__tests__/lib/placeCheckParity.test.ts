@@ -1,5 +1,5 @@
 /**
- * The server's geocoder rule (src/lib/location/placeCheck.ts) and the browser's (src/frontend/app/location-lib.jsx) are
+ * The server's geocoder rule (src/lib/location/placeCheck.ts) and the browser's (src/frontend/app/location-lib.tsx) are
  * two copies of one rule: a form, the intake and the listing helper must place (or refuse) the same address the same
  * way. This runs both on the same cases.
  */
@@ -13,7 +13,7 @@ type Browser = {
   haversineKm: (a: Point, b: Point) => number;
   chooseCandidate: (q: string, c: Candidate[], o?: { near?: Point | null }) => { status: string; best?: Candidate };
 };
-const B = loadFrontend("location-lib.jsx").CCLocation as Browser;
+const B = loadFrontend("location-lib.tsx").CCLocation as Browser;
 
 const PTA_EAST = { lat: -25.7845, lng: 28.3155 };
 const DURBAN_N = { lat: -29.7128, lng: 31.0679 };
@@ -32,7 +32,7 @@ const CASES: [string, Candidate[], Point | null][] = [
   ["Grace Hall", [{ ...PTA_EAST }], null],
 ];
 
-describe("placeCheck.ts and location-lib.jsx agree", () => {
+describe("placeCheck.ts and location-lib.tsx agree", () => {
   it("on the city list", () => {
     expect(B.CITIES).toEqual(CITIES.map((c) => ({ ...c, aliases: [...c.aliases] })));
   });

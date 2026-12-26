@@ -1,5 +1,5 @@
 /**
- * About sections (`src/frontend/app/about-sections.jsx`, migration 216).
+ * About sections (`src/frontend/app/about-sections.tsx`, migration 216).
  *
  * The real component in jsdom against a fake Supabase client: the public view draws only the sections that have text (plain text,
  * collapsible), draws nothing when the table is missing or the id is a demo id, and the owner's editor loads the right row
@@ -11,6 +11,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vite
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { browserJs } from './support/browserJs';
 
 type Row = Record<string, unknown>;
 type Api = {
@@ -56,14 +57,14 @@ function fakeClient() {
 beforeAll(() => {
   const w = window as unknown as Record<string, unknown>;
   w.React = React;
-  new Function('window', 'React', readFileSync(join(process.cwd(), 'src/frontend/app/map-v2-strings.jsx'), 'utf8'))(window, React);
+  new Function('window', 'React', browserJs(readFileSync(join(process.cwd(), 'src/frontend/app/map-v2-strings.tsx'), 'utf8')))(window, React);
   w.Icon = function Icon({ name }: { name: string }) { return React.createElement('i', { 'data-icon': name }); };
   w.UI = {
     Button: function Button({ children, icon, variant, ...rest }: Record<string, unknown> & { children?: React.ReactNode }) { void icon; void variant; return React.createElement('button', rest, children); },
     Textarea: function Textarea(props: Record<string, unknown>) { return React.createElement('textarea', props); },
   };
-  new Function('window', 'React', readFileSync(join(process.cwd(), 'src/frontend/app/kept-lib.jsx'), 'utf8'))(window, React);
-  new Function('window', 'React', readFileSync(join(process.cwd(), 'src/frontend/app/about-sections.jsx'), 'utf8'))(window, React);
+  new Function('window', 'React', browserJs(readFileSync(join(process.cwd(), 'src/frontend/app/kept-lib.tsx'), 'utf8')))(window, React);
+  new Function('window', 'React', browserJs(readFileSync(join(process.cwd(), 'src/frontend/app/about-sections.tsx'), 'utf8')))(window, React);
   X = (window as unknown as { AboutSections: Api }).AboutSections;
 });
 

@@ -1,6 +1,6 @@
 /**
- * The shared top of a listing: the pull-up (`src/frontend/app/pull-up.jsx`), its four buttons (`listing-actions.jsx`) and the Place
- * and Event pages (`listing-pages.jsx`), drawn with the real modules around them. Founder, 2026-12-23: places show everything,
+ * The shared top of a listing: the pull-up (`src/frontend/app/pull-up.tsx`), its four buttons (`listing-actions.tsx`) and the Place
+ * and Event pages (`listing-pages.tsx`), drawn with the real modules around them. Founder, 2026-12-23: places show everything,
  * events only their gallery, and the Contributor's own choice (contributor_display, migration 225) decides from there.
  */
 import React from "react";
@@ -9,11 +9,12 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vite
 import { render, cleanup, fireEvent, act, screen } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { browserJs } from "./support/browserJs";
 
 type Any = Record<string, unknown>;
 const w = window as unknown as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const load = (file: string) =>
-  new Function("window", "React", "ReactDOM", "document", readFileSync(join(process.cwd(), "src/frontend/app", file), "utf8"))(window, React, ReactDOM, document);
+  new Function("window", "React", "ReactDOM", "document", browserJs(readFileSync(join(process.cwd(), "src/frontend/app", file), "utf8")))(window, React, ReactDOM, document);
 
 const inDays = (n: number) => new Date(Date.now() + n * 86400000).toISOString();
 const pic = (n: string) => `https://img.example.org/${n}.jpg`;
@@ -55,9 +56,9 @@ beforeAll(() => {
     ProfileParts: { Scroll: ({ children }: { children: React.ReactNode }) => React.createElement("div", null, children), Loading: () => null },
   });
   [
-    "kept-lib.jsx", "routes.jsx", "map-v2-lib.jsx", "cohost-lib.jsx", "moments-lib.jsx", "location-lib.jsx", "data.jsx", "event-extras.jsx", "listing-details.jsx", "portal-lib.jsx", "studio-lib.jsx", "pop-ups-lib.jsx", "map-v2-strings.jsx", "map-v2-time.jsx",
-    "map-v2-qr.jsx", "map-v2-gallery.jsx", "map-v2-news.jsx", "map-v2-card.jsx", "map-v2-row.jsx", "map-v2-nearby.jsx", "map-v2-sheet.jsx", "map-v2-switch.jsx", "page-hero.jsx",
-    "pop-ups.jsx", "engagement.jsx", "event-updates.jsx", "listing-actions.jsx", "pull-up.jsx", "map-v2-explore.jsx", "contributor-profile.jsx", "contact-connect.jsx", "profiles.jsx", "listing-pages.jsx",
+    "kept-lib.tsx", "routes.tsx", "map-v2-lib.tsx", "cohost-lib.tsx", "moments-lib.tsx", "location-lib.tsx", "data.tsx", "event-extras.tsx", "listing-details.tsx", "portal-lib.tsx", "studio-lib.tsx", "pop-ups-lib.tsx", "map-v2-strings.tsx", "map-v2-time.tsx",
+    "map-v2-qr.tsx", "map-v2-gallery.tsx", "map-v2-news.tsx", "map-v2-card.tsx", "map-v2-row.tsx", "map-v2-nearby.tsx", "map-v2-sheet.tsx", "map-v2-switch.tsx", "page-hero.tsx",
+    "pop-ups.tsx", "engagement.tsx", "event-updates.tsx", "listing-actions.tsx", "pull-up.tsx", "map-v2-explore.tsx", "contributor-profile.tsx", "contact-connect.tsx", "profiles.tsx", "listing-pages.tsx",
   ].forEach((f) => load(f));
 });
 
@@ -312,7 +313,7 @@ describe("a Citizen's page, on the same top", () => {
 
 describe("Who's going", () => {
   it("says who would show there when nobody can be listed, instead of an empty part", async () => {
-    load("people-attending.jsx");
+    load("people-attending.tsx");
     const sb = { rpc: async () => ({ data: [], error: null }) };
     const { container, rerender } = render(React.createElement(w.PeopleAttending, { sb, eventId: "0f8fad5b-d9cb-469f-a165-70867728950e", empty: w.MapV2Strings.sheet.lp.peopleNone }));
     await screen.findByText("People who connect and choose to be seen show here.");

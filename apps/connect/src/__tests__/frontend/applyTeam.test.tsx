@@ -1,5 +1,5 @@
 /**
- * Apply to join a team (`src/frontend/app/apply-team.jsx`, migration 217).
+ * Apply to join a team (`src/frontend/app/apply-team.tsx`, migration 217).
  *
  * The real button and pop-up in jsdom against a fake Supabase client and a fake `authedFetch`: it invites an application
  * (optional note, cleaned and capped), sends it as a team application for the Contributor, then shows where the application
@@ -12,6 +12,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vite
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { browserJs } from './support/browserJs';
 
 type Api = {
   clean: (t: unknown) => string;
@@ -33,9 +34,9 @@ let user: { id: string } | null;
 beforeAll(() => {
   const w = window as unknown as Record<string, unknown>;
   w.React = React;
-  new Function('window', 'React', readFileSync(join(process.cwd(), 'src/frontend/app/map-v2-strings.jsx'), 'utf8'))(window, React);
+  new Function('window', 'React', browserJs(readFileSync(join(process.cwd(), 'src/frontend/app/map-v2-strings.tsx'), 'utf8')))(window, React);
   w.Icon = function Icon({ name }: { name: string }) { return React.createElement('i', { 'data-icon': name }); };
-  new Function('window', 'React', 'ReactDOM', readFileSync(join(process.cwd(), 'src/frontend/app/apply-team.jsx'), 'utf8'))(window, React, ReactDOM);
+  new Function('window', 'React', 'ReactDOM', browserJs(readFileSync(join(process.cwd(), 'src/frontend/app/apply-team.tsx'), 'utf8')))(window, React, ReactDOM);
   X = (window as unknown as { ApplyTeam: Api }).ApplyTeam;
 });
 

@@ -135,7 +135,7 @@ export function parseMapsCoordinates(link: unknown): LatLng | null {
 
 /**
  * Forward-geocode an address with MapTiler (same endpoint, South-Africa bias and acceptance rule as the frontend's
- * location-lib.jsx). Five candidates, biased toward the city the text names; a hit is kept only when it is close to
+ * location-lib.tsx). Five candidates, biased toward the city the text names; a hit is kept only when it is close to
  * that city (src/lib/location/placeCheck.ts, QA 2026-11-25: a first hit once put a Pretoria venue near Durban).
  * Best-effort: a failure or a doubtful hit is null and the caller records a warning instead of failing the intake.
  * `referer` is sent because the key may be origin-restricted in MapTiler.

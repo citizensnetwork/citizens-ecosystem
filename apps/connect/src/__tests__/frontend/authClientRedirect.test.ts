@@ -8,6 +8,7 @@ import { describe, it, expect, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { citizensWorld } from "./support/loadFrontend";
+import { browserJs } from "./support/browserJs";
 
 type Call = { options: { redirectTo?: string; emailRedirectTo?: string } };
 type Auth = {
@@ -34,7 +35,7 @@ function load(env: Record<string, unknown>, extra: Record<string, unknown> = {})
     ...extra,
   };
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-  new Function("window", src)(win);
+  new Function("window", browserJs(src))(win);
   warn.mockRestore();
   return { auth: win.CC_AUTH as Auth, oauth, otp };
 }

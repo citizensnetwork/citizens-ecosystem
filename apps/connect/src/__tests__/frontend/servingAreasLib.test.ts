@@ -1,5 +1,5 @@
 /**
- * Serving areas, the rules (`src/frontend/app/serving-areas-lib.jsx`, issue #259).
+ * Serving areas, the rules (`src/frontend/app/serving-areas-lib.tsx`, issue #259).
  *
  * The founder's selection rule is what this file pins: expanding is not ticking; a tick means that area and everything inside
  * it and NEVER propagates upward (choosing Eldoraigne does not choose Centurion or Gauteng); a distance is an add-on that
@@ -61,8 +61,8 @@ let C: Api;
 let S: Record<string, unknown>;
 let idx: Index;
 beforeAll(() => {
-  const win = loadFrontend("map-v2-strings.jsx");
-  loadFrontend("serving-areas-lib.jsx", win);
+  const win = loadFrontend("map-v2-strings.tsx");
+  loadFrontend("serving-areas-lib.tsx", win);
   C = win.CCServing as Api;
   S = (win.MapV2Strings as { serving: Record<string, unknown> }).serving;
   idx = C.buildIndex(AREAS);
@@ -326,7 +326,7 @@ describe("the requests", () => {
 
 describe("the words", () => {
   it("the public group says Online in this area; the owner group keeps 'serving' and never says on the map", () => {
-    const strings = loadFrontend("map-v2-strings.jsx").MapV2Strings as { online: { title: string; tag: { online: string; noFixedPlace: string }; alsoReaching: string }; serving: Record<string, unknown> };
+    const strings = loadFrontend("map-v2-strings.tsx").MapV2Strings as { online: { title: string; tag: { online: string; noFixedPlace: string }; alsoReaching: string }; serving: Record<string, unknown> };
     expect(strings.online.title).toBe("Online in this area");
     expect(strings.online.tag).toEqual({ online: "Online", noFixedPlace: "No fixed place" });
     expect(strings.online.alsoReaching).toBe("Also reaching this area");
@@ -336,7 +336,7 @@ describe("the words", () => {
     expect(JSON.stringify(strings.online)).not.toMatch(/serving|on the map/i);
   });
   it("the owner's tag labels are the public ones, so a row and its picker can never disagree", () => {
-    const src = readFileSync(join(process.cwd(), "src/frontend/app/serving-areas.jsx"), "utf8");
+    const src = readFileSync(join(process.cwd(), "src/frontend/app/serving-areas.tsx"), "utf8");
     expect(src).toMatch(/PubStr\(\)\.tag/);
   });
 });

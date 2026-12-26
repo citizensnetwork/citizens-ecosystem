@@ -429,7 +429,7 @@ describe('Kingdom Projects is "Suggest a need" (founder, 2026-11-04)', () => {
       "{ id: 'provincial_vision', label: 'Provincial Vision', min: 10000, max: 10000, fixed: true }",
     );
     const connectPages = readFileSync(
-      fileURLToPath(new URL('../../connect/src/frontend/app/pages.jsx', import.meta.url)),
+      fileURLToPath(new URL('../../connect/src/frontend/app/pages.tsx', import.meta.url)),
       'utf8',
     );
     expect(connectPages).toContain('W.configuration.ideas ? W.configuration.ideas.tiers : []');
@@ -548,10 +548,10 @@ describe('get involved (/citizens/get-involved)', () => {
 
   it('opens Connect only through screens its route table really has, at the address Connect serves them under the prefix', () => {
     const routes = readFileSync(
-      fileURLToPath(new URL('../../connect/src/frontend/app/routes.jsx', import.meta.url)),
+      fileURLToPath(new URL('../../connect/src/frontend/app/routes.tsx', import.meta.url)),
       'utf8',
     );
-    // [CONNECT key, Connect's page name in routes.jsx, its app-relative path]
+    // [CONNECT key, Connect's page name in routes.tsx, its app-relative path]
     const screens: [keyof typeof CONNECT, string, string][] = [
       ['search', 'explore', '/explore'],
       ['kingdomProjects', 'community', '/community'],

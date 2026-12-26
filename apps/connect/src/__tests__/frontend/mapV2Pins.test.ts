@@ -1,5 +1,5 @@
 /**
- * Map v2 pin rules (`src/frontend/app/map-v2-pins.jsx`, tracker P1-04): the pure
+ * Map v2 pin rules (`src/frontend/app/map-v2-pins.tsx`, tracker P1-04): the pure
  * parts. The DOM builders are covered by the Playwright spec (e2e/map-v2.spec.ts);
  * what is pinned down here is the logic a rendering test would never catch:
  * which zoom shows a logo (D8), which label survives a collision, who heads an
@@ -35,8 +35,8 @@ let P: Pins;
 let MAP_ZOOM: { PHOTO: number; GATES: Record<string, number>; LABELS: number };
 
 beforeAll(() => {
-  P = loadFrontend("map-v2-pins.jsx").MapV2Pins as Pins;
-  MAP_ZOOM = loadFrontend("map.jsx").MAP_ZOOM as typeof MAP_ZOOM;
+  P = loadFrontend("map-v2-pins.tsx").MapV2Pins as Pins;
+  MAP_ZOOM = loadFrontend("map.tsx").MAP_ZOOM as typeof MAP_ZOOM;
 });
 
 describe("a photo fills the disc, a logo stays whole (founder, 2026-12-23)", () => {
@@ -63,8 +63,8 @@ describe("an event pin's drawn icon (founder, 2026-12-23: EmojiTwo, only a shado
   const event = { type: "event", category: "kids" };
 
   it("every event category has an icon, and there is no icon without a category", () => {
-    const data = readFileSync(join(process.cwd(), "src/frontend/app/data.jsx"), "utf8");
-    const block = data.slice(data.indexOf("const EVENT_CATEGORIES = ["), data.indexOf("];", data.indexOf("const EVENT_CATEGORIES = [")));
+    const data = readFileSync(join(process.cwd(), "src/frontend/app/data.tsx"), "utf8");
+    const block = data.slice(data.indexOf("const EVENT_CATEGORIES: Category[] = ["), data.indexOf("];", data.indexOf("const EVENT_CATEGORIES: Category[] = [")));
     const slugs = [...block.matchAll(/\{ id: '([a-z-]+)'/g)].map((m) => m[1]);
     expect(slugs).toHaveLength(17);
     expect([...P.EVENT_ICONS].sort()).toEqual([...slugs].sort());
@@ -164,7 +164,7 @@ describe("an event pin's drawn icon (founder, 2026-12-23: EmojiTwo, only a shado
   });
 
   it("the map credits the icons, and the credits page names the makers and the licence", () => {
-    const map = readFileSync(join(process.cwd(), "src/frontend/app/map.jsx"), "utf8");
+    const map = readFileSync(join(process.cwd(), "src/frontend/app/map.tsx"), "utf8");
     expect(map).toContain("'/legal/credits.html'");
     expect(map).toContain("customAttribution: MAP_CREDITS");
     const page = readFileSync(join(process.cwd(), "src/frontend/legal/credits.html"), "utf8");
@@ -174,7 +174,7 @@ describe("an event pin's drawn icon (founder, 2026-12-23: EmojiTwo, only a shado
 });
 
 describe("which zoom shows the logo (D8)", () => {
-  it("the photo zoom lives next to the other zoom rules in map.jsx and sits inside 13-15", () => {
+  it("the photo zoom lives next to the other zoom rules in map.tsx and sits inside 13-15", () => {
     expect(MAP_ZOOM.PHOTO).toBeGreaterThanOrEqual(13);
     expect(MAP_ZOOM.PHOTO).toBeLessThanOrEqual(15);
   });
@@ -191,7 +191,7 @@ describe("which zoom shows the logo (D8)", () => {
 });
 
 describe("glyph colour on a category fill", () => {
-  const hexes = [...new Set([...readFileSync(join(process.cwd(), "src/frontend/app/data.jsx"), "utf8").matchAll(/hex: '(#[0-9A-Fa-f]{6})'/g)].map((m) => m[1]))];
+  const hexes = [...new Set([...readFileSync(join(process.cwd(), "src/frontend/app/data.tsx"), "utf8").matchAll(/hex: '(#[0-9A-Fa-f]{6})'/g)].map((m) => m[1]))];
 
   it("picks white on a dark fill and near-black on a light one", () => {
     expect(P.glyphColor("#212121")).toBe("#FFFFFF");
@@ -216,7 +216,7 @@ describe("glyph colour on a category fill", () => {
 
 describe("the pin's accessible name", () => {
   it("is '{name}, {category}', with 'live now' for a live event", () => {
-    const S = loadFrontend("map-v2-strings.jsx").MapV2Strings as { pin: { listing: string; live: string } };
+    const S = loadFrontend("map-v2-strings.tsx").MapV2Strings as { pin: { listing: string; live: string } };
     expect(P.ariaLabelFor({ title: "Anchor Church" }, "Churches", S.pin)).toBe("Anchor Church, Churches");
     expect(P.ariaLabelFor({ title: "Sunday Celebration", isLive: true }, "Church Services", S.pin)).toBe("Sunday Celebration, Church Services, live now");
     expect(P.ariaLabelFor({}, "", S.pin)).toBe("Listing");

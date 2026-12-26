@@ -8,6 +8,7 @@ import { describe, it, expect, beforeAll, afterEach, vi } from "vitest";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { browserJs } from "./support/browserJs";
 
 type Starter = { id: string; label: string; category: string; icon: string };
 type LetsApi = {
@@ -23,7 +24,7 @@ type LetsApi = {
 };
 
 const read = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8");
-const load = (file: string) => new Function("window", "React", "document", read("src/frontend/app/" + file))(window, React, document);
+const load = (file: string) => new Function("window", "React", "document", browserJs(read("src/frontend/app/" + file)))(window, React, document);
 
 let L: LetsApi;
 const showSignIn = vi.fn();
@@ -39,7 +40,7 @@ beforeAll(() => {
     useNarrow: () => false,
     groupOf: (item: { category?: string }) => (item && item.category === "worship-prayer" ? "worship" : ""),
   };
-  ["data.jsx", "lets-lib.jsx", "map-v2-strings.jsx", "lets.jsx"].forEach(load);
+  ["data.tsx", "lets-lib.tsx", "map-v2-strings.tsx", "lets.tsx"].forEach(load);
   L = w.LETS as LetsApi;
 });
 
@@ -228,18 +229,18 @@ describe("the page", () => {
   it("is wired into the nav, the shell and the build, and events still carry Report", () => {
     const html = read("src/frontend/index.html");
     const build = read("scripts/build-frontend.js");
-    const shell = read("src/frontend/app/shell.jsx");
-    expect(html.indexOf('src="app/lets-lib.jsx')).toBeGreaterThan(html.indexOf('src="app/data.jsx'));
-    expect(html.indexOf('src="app/lets-lib.jsx')).toBeLessThan(html.indexOf('src="app/store.jsx'));
-    expect(html.indexOf('src="app/lets.jsx')).toBeLessThan(html.indexOf('src="app/shell.jsx'));
-    expect(build.indexOf("'lets-lib.jsx'")).toBeGreaterThan(build.indexOf("'data.jsx'"));
-    expect(build.indexOf("'lets.jsx'")).toBeLessThan(build.indexOf("'shell.jsx'"));
+    const shell = read("src/frontend/app/shell.tsx");
+    expect(html.indexOf('src="app/lets-lib.tsx')).toBeGreaterThan(html.indexOf('src="app/data.tsx'));
+    expect(html.indexOf('src="app/lets-lib.tsx')).toBeLessThan(html.indexOf('src="app/store.tsx'));
+    expect(html.indexOf('src="app/lets.tsx')).toBeLessThan(html.indexOf('src="app/shell.tsx'));
+    expect(build.indexOf("'lets-lib.tsx'")).toBeGreaterThan(build.indexOf("'data.tsx'"));
+    expect(build.indexOf("'lets.tsx'")).toBeLessThan(build.indexOf("'shell.tsx'"));
     expect(shell).toContain("page: 'lets'");
     // Let's… and Kingdom Projects sit under Do (rail and phone nav alike)
     expect(shell).toMatch(/RAIL_DO = \[\s*\{ page: 'lets'[^}]*\},\s*\{ page: 'community', label: 'Kingdom Projects' \}/);
     expect(shell).toContain("case 'lets'");
     expect(shell).toContain("case 'community'");
-    const profiles = read("src/frontend/app/listing-pages.jsx");
+    const profiles = read("src/frontend/app/listing-pages.tsx");
     expect(profiles).toContain("targetType: type, targetId: item.id");
     expect(profiles).not.toContain("letsStarter");
   });

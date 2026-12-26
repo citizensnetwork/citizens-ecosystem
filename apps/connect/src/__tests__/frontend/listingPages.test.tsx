@@ -1,11 +1,12 @@
 /**
- * The Place and Event pages (`src/frontend/app/listing-pages.jsx`): the pure helpers behind them (which events belong
+ * The Place and Event pages (`src/frontend/app/listing-pages.tsx`): the pure helpers behind them (which events belong
  * to a place, the date line) and the circular link row the pull-up and the pages share (`MapV2Sheet.circleLinks`).
  */
 import React from 'react';
 import { describe, it, expect, beforeAll } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { browserJs } from './support/browserJs';
 
 type Api = {
   eventsHere: (
@@ -22,7 +23,7 @@ type Api = {
 
 const read = (rel: string) => readFileSync(join(process.cwd(), rel), 'utf8');
 const load = (file: string) =>
-  new Function('window', 'React', 'document', read('src/frontend/app/' + file))(
+  new Function('window', 'React', 'document', browserJs(read('src/frontend/app/' + file)))(
     window,
     React,
     document,
@@ -47,9 +48,9 @@ beforeAll(() => {
     return null;
   };
   w.MapV2Strings = { sheet: { lp: {} } };
-  load('listing-pages.jsx');
+  load('listing-pages.tsx');
   L = w.ListingPages as Api;
-  load('listing-actions.jsx');
+  load('listing-actions.tsx');
   A = w.ListingActions as Links;
 });
 
@@ -149,7 +150,7 @@ describe('isDemo: listings owned by Citizens Builder are demo listings', () => {
 
 describe('the demo note wording', () => {
   it('says plainly that demo places and events are not real', () => {
-    const strings = read('src/frontend/app/map-v2-strings.jsx');
+    const strings = read('src/frontend/app/map-v2-strings.tsx');
     expect(strings).toContain("demoPlace: 'Demo listing, not a real organisation. It shows how the app works.'");
     expect(strings).toContain("demoEvent: 'Demo event, not really happening. It shows how the app works.'");
   });

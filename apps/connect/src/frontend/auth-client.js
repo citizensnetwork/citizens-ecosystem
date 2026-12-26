@@ -4,7 +4,7 @@
 //  Browser client for the no-build app (it began as an adaptation of the
 //  design handoff's Vite reference, supabase-auth.js, removed 2026-11-01). It needs
 //  the @supabase/supabase-js UMD global (window.supabase) and window.__CC_ENV
-//  (config.js) loaded first, then exposes window.CC_AUTH for store.jsx.
+//  (config.js) loaded first, then exposes window.CC_AUTH for store.tsx.
 //
 //  Two ways in: Google OAuth, and a passwordless 6-digit code emailed to the
 //  person's address (Supabase email OTP — the same provider Wear uses). Role
@@ -109,8 +109,8 @@
   // its Redirect URLs allow-list (anything else silently falls back to the Site
   // URL). One fixed, allow-listed target is predictable and cannot be steered by
   // a crafted link. The screen the person was on is kept by the app instead:
-  // store.jsx stashes a validated same-origin path in sessionStorage before
-  // leaving and restores it after sign-in (routes.jsx safeReturnPath).
+  // store.tsx stashes a validated same-origin path in sessionStorage before
+  // leaving and restores it after sign-in (routes.tsx safeReturnPath).
   // "The app's root" is the site root today, and origin + BASE_PATH + "/" once the
   // app is served under a prefix (config.js has BASE_PATH only then; C39). That
   // URL has to be on Supabase's allow-list too (https://<domain>/citizens/connect/**).
@@ -185,7 +185,7 @@
   // system browser hands back after Google sign-in, closes the browser tab,
   // and exchanges the PKCE code for a session. onAuthStateChange (already
   // wired via onAuthChange below) then fires SIGNED_IN exactly as it does
-  // on web — no extra plumbing needed on the store.jsx side.
+  // on web — no extra plumbing needed on the store.tsx side.
   function listenForNativeAuthCallback() {
     if (!isNativeShell() || !window.CapApp) return;
     window.CapApp.addListener("appUrlOpen", async function (data) {

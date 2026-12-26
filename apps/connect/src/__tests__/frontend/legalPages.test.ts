@@ -49,7 +49,7 @@ describe("the legal pages", () => {
   });
 
   it("the sign-in screen shows Privacy and Terms without opening a menu (TikTok's review looks for them)", () => {
-    const auth = readFileSync(join(process.cwd(), "src/frontend/app/auth.jsx"), "utf8");
+    const auth = readFileSync(join(process.cwd(), "src/frontend/app/auth.tsx"), "utf8");
     expect(auth).toContain("legalLink('/privacy', 'Privacy')");
     expect(auth).toContain("legalLink('/terms', 'Terms')");
   });

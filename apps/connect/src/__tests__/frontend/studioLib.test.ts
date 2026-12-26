@@ -1,16 +1,16 @@
 /**
- * The rules of making and changing a listing (`src/frontend/app/studio-lib.jsx`): the form and the listing it makes, what a new one
+ * The rules of making and changing a listing (`src/frontend/app/studio-lib.tsx`): the form and the listing it makes, what a new one
  * still needs, dates that repeat, opening hours as text, and which part of a page was pressed. Pure functions, no React, no words.
  */
 import { describe, it, expect } from "vitest";
 import { loadFrontend } from "./support/loadFrontend";
 
 type Any = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
-const time = loadFrontend("map-v2-time.jsx").MapV2Time;
-const L = loadFrontend("studio-lib.jsx", {
+const time = loadFrontend("map-v2-time.tsx").MapV2Time;
+const L = loadFrontend("studio-lib.tsx", {
   MapV2Time: time,
-  EventExtras: loadFrontend("event-extras.jsx").EventExtras,
-  CCDetails: loadFrontend("listing-details.jsx").CCDetails,
+  EventExtras: loadFrontend("event-extras.tsx").EventExtras,
+  CCDetails: loadFrontend("listing-details.tsx").CCDetails,
 }).CCStudio as Any;
 
 describe("the form", () => {

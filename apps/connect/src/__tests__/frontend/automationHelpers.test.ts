@@ -1,5 +1,5 @@
 /**
- * The owner side of listing automation (automation.jsx): the pure helpers, plus
+ * The owner side of listing automation (automation.tsx): the pure helpers, plus
  * drift guards that keep its lists identical to the server library's, so the
  * dashboard can never offer a level, a source or a profile field the database and
  * the endpoint would refuse.
@@ -41,7 +41,7 @@ type Helpers = {
 let H: Helpers;
 beforeAll(() => {
   const noop = () => null;
-  const win = loadFrontend("automation.jsx", {
+  const win = loadFrontend("automation.tsx", {
     UI: {
       cx: noop,
       Button: noop,

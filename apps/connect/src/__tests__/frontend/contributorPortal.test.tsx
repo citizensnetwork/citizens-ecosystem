@@ -1,6 +1,6 @@
 /**
- * The Contributor portal (`portal.jsx`, `portal-kit.jsx`), the page editor (`studio.jsx`) and the making of a new listing
- * (`create.jsx`), drawn with the real pages around them. Founder, 2026-12-24: every item has its own menu, a card shows the very
+ * The Contributor portal (`portal.tsx`, `portal-kit.tsx`), the page editor (`studio.tsx`) and the making of a new listing
+ * (`create.tsx`), drawn with the real pages around them. Founder, 2026-12-24: every item has its own menu, a card shows the very
  * section it is about with one Edit button, what is changed is changed on the page people see, and nothing is there just for show.
  */
 import React from "react";
@@ -9,11 +9,12 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vite
 import { render, cleanup, fireEvent, act, screen, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { browserJs } from "./support/browserJs";
 
 type Any = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 const w = window as unknown as Any;
 const load = (file: string) =>
-  new Function("window", "React", "ReactDOM", "document", readFileSync(join(process.cwd(), "src/frontend/app", file), "utf8"))(window, React, ReactDOM, document);
+  new Function("window", "React", "ReactDOM", "document", browserJs(readFileSync(join(process.cwd(), "src/frontend/app", file), "utf8")))(window, React, ReactDOM, document);
 const el = React.createElement;
 
 const at = (days: number, hour = 18) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(hour, 0, 0, 0); return d; };
@@ -40,7 +41,7 @@ const ev = (id: string, title: string, days: number, more: Any = {}) => ({
 let app: Any;
 let fetched: { url: string; method: string; body: Any }[];
 let drafts: Any[];
-// what store.jsx keeps: who answers Back, the last one first; one that says "stay" is still open
+// what store.tsx keeps: who answers Back, the last one first; one that says "stay" is still open
 let guards: { back: () => unknown }[] = [];
 const back = async () => { await act(async () => { const g = guards.pop(); if (g && g.back() === "stay") guards.push(g); }); };
 
@@ -75,10 +76,10 @@ beforeAll(() => {
     uploadImage: vi.fn(async () => pic("new")),
   });
   [
-    "kept-lib.jsx", "routes.jsx", "map-v2-lib.jsx", "cohost-lib.jsx", "moments-lib.jsx", "serving-areas-lib.jsx", "location-lib.jsx", "data.jsx", "lets-lib.jsx", "event-extras.jsx", "listing-details.jsx", "portal-lib.jsx", "studio-lib.jsx", "pop-ups-lib.jsx", "map-v2-strings.jsx", "map-v2-time.jsx",
-    "map-v2-qr.jsx", "map-v2-gallery.jsx", "map-v2-news.jsx", "map-v2-card.jsx", "map-v2-row.jsx", "map-v2-nearby.jsx", "map-v2-sheet.jsx", "map-v2-switch.jsx", "page-hero.jsx", "engagement.jsx", "place-posts.jsx", "event-updates.jsx",
-    "pop-ups.jsx", "listing-actions.jsx", "pull-up.jsx", "map-v2-explore.jsx", "connect-me.jsx", "contributor-profile.jsx", "contact-connect.jsx", "profiles.jsx", "listing-pages.jsx",
-    "portal-kit.jsx", "dashboard.jsx", "studio.jsx", "create.jsx", "portal.jsx",
+    "kept-lib.tsx", "routes.tsx", "map-v2-lib.tsx", "cohost-lib.tsx", "moments-lib.tsx", "serving-areas-lib.tsx", "location-lib.tsx", "data.tsx", "lets-lib.tsx", "event-extras.tsx", "listing-details.tsx", "portal-lib.tsx", "studio-lib.tsx", "pop-ups-lib.tsx", "map-v2-strings.tsx", "map-v2-time.tsx",
+    "map-v2-qr.tsx", "map-v2-gallery.tsx", "map-v2-news.tsx", "map-v2-card.tsx", "map-v2-row.tsx", "map-v2-nearby.tsx", "map-v2-sheet.tsx", "map-v2-switch.tsx", "page-hero.tsx", "engagement.tsx", "place-posts.tsx", "event-updates.tsx",
+    "pop-ups.tsx", "listing-actions.tsx", "pull-up.tsx", "map-v2-explore.tsx", "connect-me.tsx", "contributor-profile.tsx", "contact-connect.tsx", "profiles.tsx", "listing-pages.tsx",
+    "portal-kit.tsx", "dashboard.tsx", "studio.tsx", "create.tsx", "portal.tsx",
   ].forEach(load);
   Object.assign(w.CCPlacePosts, { useWaiting: () => ({ waiting: [] }), Approvals: () => null });
 });

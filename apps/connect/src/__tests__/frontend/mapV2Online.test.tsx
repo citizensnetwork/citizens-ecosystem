@@ -1,5 +1,5 @@
 /**
- * "Online in this area" (`src/frontend/app/map-v2-online.jsx`, issue #259, PR C): the globe button and its list.
+ * "Online in this area" (`src/frontend/app/map-v2-online.tsx`, issue #259, PR C): the globe button and its list.
  *
  * Two things are pinned. (1) WHEN we ask: the pure watcher waits for the map to be still, asks once per area that comes into
  * view, reuses a fresh answer, drops a late answer for an area that is no longer in view, and never asks per frame. (2) WHAT a
@@ -14,6 +14,7 @@ import { createPortal } from "react-dom";
 import { render, screen, fireEvent, cleanup, act, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { browserJs } from "./support/browserJs";
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const GP = U(1), PTA = U(3), CEN = U(4), HAT = U(7);
@@ -39,7 +40,7 @@ const backGuards: (() => void)[] = [];
 
 function load(file: string) {
   const src = readFileSync(join(process.cwd(), "src/frontend/app", file), "utf8");
-  new Function("window", "React", "document", src)(window, React, document);
+  new Function("window", "React", "document", browserJs(src))(window, React, document);
 }
 beforeAll(() => {
   const w = window as unknown as Record<string, unknown>;
@@ -61,9 +62,9 @@ beforeAll(() => {
     }, [active]);
   }
   w.useBackGuard = useBackGuardStub;
-  load("map-v2-strings.jsx");
-  load("serving-areas-lib.jsx");
-  load("map-v2-online.jsx");
+  load("map-v2-strings.tsx");
+  load("serving-areas-lib.tsx");
+  load("map-v2-online.tsx");
   W = window as unknown as Win;
 });
 
@@ -490,26 +491,26 @@ describe("the sheet's own states", () => {
 
 describe("wiring", () => {
   const read = (f: string) => readFileSync(join(process.cwd(), "src/frontend", f), "utf8");
-  it("the one constant lives in map-v2-lib.jsx and is the only thing the globe asks", () => {
-    const lib = read("app/map-v2-lib.jsx");
+  it("the one constant lives in map-v2-lib.tsx and is the only thing the globe asks", () => {
+    const lib = read("app/map-v2-lib.tsx");
     expect(lib).toMatch(/const ONLINE_GLOBE_ON = true;/);
     expect(lib).toMatch(/get onlineGlobe\(\) \{ return ONLINE_GLOBE_ON; \}/);
-    expect(read("app/map-v2-online.jsx")).toMatch(/const globeOn = \(\) => !!\(window\.MapV2 && window\.MapV2\.onlineGlobe\);/);
+    expect(read("app/map-v2-online.tsx")).toMatch(/const globeOn = \(\) => !!\(window\.MapV2 && window\.MapV2\.onlineGlobe\);/);
   });
-  it("home.jsx mounts it, and a tap opens the profile", () => {
-    expect(read("app/home.jsx")).toMatch(/React\.createElement\(window\.MapV2Online\.Globe, \{ onOpenProfile: \(id\) => app\.go\('profile', \{ id \}\) \}\)/);
+  it("home.tsx mounts it, and a tap opens the profile", () => {
+    expect(read("app/home.tsx")).toMatch(/React\.createElement\(window\.MapV2Online\.Globe, \{ onOpenProfile: \(id\) => app\.go\('profile', \{ id \}\) \}\)/);
   });
-  it("map.jsx tells the globe the map exists", () => {
-    expect(read("app/map.jsx")).toMatch(/try \{ window\.dispatchEvent\(new Event\('cc-map-ready'\)\); \}/);
+  it("map.tsx tells the globe the map exists", () => {
+    expect(read("app/map.tsx")).toMatch(/try \{ window\.dispatchEvent\(new Event\('cc-map-ready'\)\); \}/);
   });
   it("is registered in the page (before the sheet and home) and in the build", () => {
     const html = read("index.html");
     const build = readFileSync(join(process.cwd(), "scripts/build-frontend.js"), "utf8");
-    expect(html).toContain("app/map-v2-online.jsx?v=");
-    expect(build).toContain("'map-v2-online.jsx'");
+    expect(html).toContain("app/map-v2-online.tsx?v=");
+    expect(build).toContain("'map-v2-online.tsx'");
     const tag = (f: string) => `app/${f}?v=`;
-    expect(html.indexOf(tag("serving-areas-lib.jsx"))).toBeLessThan(html.indexOf(tag("map-v2-online.jsx")));
-    expect(html.indexOf(tag("map-v2-strings.jsx"))).toBeLessThan(html.indexOf(tag("map-v2-online.jsx")));
-    expect(html.indexOf(tag("map-v2-online.jsx"))).toBeLessThan(html.indexOf(tag("home.jsx")));
+    expect(html.indexOf(tag("serving-areas-lib.tsx"))).toBeLessThan(html.indexOf(tag("map-v2-online.tsx")));
+    expect(html.indexOf(tag("map-v2-strings.tsx"))).toBeLessThan(html.indexOf(tag("map-v2-online.tsx")));
+    expect(html.indexOf(tag("map-v2-online.tsx"))).toBeLessThan(html.indexOf(tag("home.tsx")));
   });
 });

@@ -15,7 +15,7 @@
      page stays zoomable. -->
 <!-- Every screen has its own URL now (/explore, /e/<id>, /dashboard/events, ...), and the
      server serves this same file for all of them. Without a base, the relative script,
-     style and vendor paths below would resolve under those paths (/e/app/store.jsx) and
+     style and vendor paths below would resolve under those paths (/e/app/store.tsx) and
      404. next.config.ts rewrites an explicit list of paths here, never a catch-all. -->
 <base href="/" />
 <script src="viewport.js" async></script>
@@ -32,7 +32,7 @@
      UMD build entirely (ESM-only, GHSA-jrc7-96c5-q579 security bump from 4.7.1
      — critical XSS in the attribution-control sanitizer, fixed in 6.4.1), so
      it's loaded as a module and attached to window.maplibregl — every call
-     site in app/map.jsx already reads window.maplibregl.* defensively
+     site in app/map.tsx already reads window.maplibregl.* defensively
      (`if (!window.maplibregl) return`) from inside a React effect, so it
      tolerates the module resolving a tick after this tag runs.
      VENDORED (not unpkg): the ESM build resolves its worker relative to its
@@ -41,7 +41,7 @@
      worker is correctly blocked, so both files are served same-origin instead.
      Re-sync from node_modules/maplibre-gl/dist/ on every version bump.
      DEFERRED (QA plan PR F1, founder yes 2026-11-25): maplibre-loader.js imports the 294 KB module only when the map
-     first asks for it (whenMaplibreReady in app/map.jsx) or once the page has loaded, whichever comes first, so it no
+     first asks for it (whenMaplibreReady in app/map.tsx) or once the page has loaded, whichever comes first, so it no
      longer competes with the sign-in landing on a slow phone connection. -->
 <link href="vendor/maplibre-gl/maplibre-gl.css" rel="stylesheet" />
 <script type="module" src="maplibre-loader.js"></script>
@@ -64,7 +64,7 @@
      vendor/<name>.<hash>.js (scripts/frontend-vendor.js; @citizens/frontend-build `scripts`). They used to come from
      unpkg and jsDelivr: three more origins to reach on a slow phone connection before the guest button, and bytes
      OSV-Scanner never saw. Now they are the lockfile-pinned npm packages' own files:
-       - lucide 1.34.0, trimmed to the icons the source names (app/icons.jsx reads window.lucide.icons[name]);
+       - lucide 1.34.0, trimmed to the icons the source names (app/icons.tsx reads window.lucide.icons[name]);
          an icon must be NAMED literally in the source, never assembled ('Arrow' + dir), or it is left out;
        - React and ReactDOM 18.3.1, the production UMD builds (npm aliases react-umd / react-dom-umd, because the
          Next app's own react is 19, which has no UMD build);
@@ -84,98 +84,96 @@
 <!-- Cache-busting for our own no-build scripts. The static host (python
      http.server / Capacitor) sends no cache headers, so browsers serve stale
      copies after edits. Bump ?v= whenever you change auth-client.js or any
-     app/*.jsx so the live preview (and deployed clients) always load fresh code. -->
+     app/*.tsx so the live preview (and deployed clients) always load fresh code. -->
 <script src="auth-client.js?v=20261003a"></script>
 
-<script type="text/babel" src="app/icons.jsx?v=20261122m"></script>
-<script type="text/babel" src="app/routes.jsx?v=20261224h"></script>
-<script type="text/babel" src="app/map-v2-lib.jsx?v=20261224m"></script>
-<script type="text/babel" src="app/saved-lib.jsx?v=20261017a"></script>
-<script type="text/babel" src="app/cohost-lib.jsx?v=20261017a"></script>
-<script type="text/babel" src="app/moments-lib.jsx?v=20261217j"></script>
-<script type="text/babel" src="app/convince-lib.jsx?v=20261018a"></script>
-<script type="text/babel" src="app/serving-areas-lib.jsx?v=20261022b"></script>
-<script type="text/babel" src="app/services-lib.jsx?v=20261222a"></script>
-<script type="text/babel" src="app/location-lib.jsx?v=20261125a"></script>
-<script type="text/babel" src="app/onboarding-presets-lib.jsx?v=20261101a"></script>
-<script type="text/babel" src="app/data.jsx?v=20261224d"></script>
-<script type="text/babel" src="app/lets-lib.jsx?v=20261101a"></script>
-<script type="text/babel" src="app/event-extras.jsx?v=20261224g"></script>
-<script type="text/babel" src="app/listing-details.jsx?v=20261224g"></script>
-<script type="text/babel" src="app/taps.jsx?v=20261224h"></script>
-<script type="text/babel" src="app/portal-lib.jsx?v=20261224h"></script>
-<script type="text/babel" src="app/studio-lib.jsx?v=20261224g"></script>
-<script type="text/babel" src="app/pop-ups-lib.jsx?v=20261224a"></script>
-<script type="text/babel" src="app/kept-lib.jsx?v=20261224k"></script>
-<script type="text/babel" src="app/store.jsx?v=20261224k"></script>
-<script type="text/babel" src="app/ui.jsx?v=20261224f"></script>
-<script type="text/babel" src="app/later.jsx?v=20261224f"></script>
-<script type="text/babel" src="app/report.jsx?v=20261224h"></script>
-<script type="text/babel" src="app/engagement.jsx?v=20261224h"></script>
-<script type="text/babel" src="app/listing-claim.jsx?v=20261021a"></script>
-<script type="text/babel" src="app/auth.jsx?v=20261224b"></script>
-<script type="text/babel" src="app/cohosts.jsx?v=20261224b"></script>
-<script type="text/babel" src="app/moments.jsx?v=20261224k"></script>
-<script type="text/babel" src="app/posts-composer.jsx?v=20261224k"></script>
-<script type="text/babel" src="app/convince.jsx?v=20261224b"></script>
-<script type="text/babel" src="app/people-attending.jsx?v=20261224e"></script>
-<script type="text/babel" src="app/map-v2-strings.jsx?v=20261224k"></script>
-<script type="text/babel" src="app/serving-areas.jsx?v=20261224b"></script>
-<script type="text/babel" src="app/map-v2-time.jsx?v=20261025a"></script>
-<script type="text/babel" src="app/map-v2-qr.jsx?v=20261019f"></script>
-<script type="text/babel" src="app/map-v2-pins.jsx?v=20261224d"></script>
-<script type="text/babel" src="app/map.jsx?v=20261224d"></script>
-<script type="text/babel" src="app/entity-card.jsx?v=20261224d"></script>
-<script type="text/babel" src="app/map-v2-gallery.jsx?v=20261224c"></script>
-<script type="text/babel" src="app/map-v2-news.jsx?v=20261217h"></script>
-<script type="text/babel" src="app/map-v2-card.jsx?v=20261217a"></script>
-<script type="text/babel" src="app/map-v2-row.jsx?v=20261122m"></script>
-<script type="text/babel" src="app/map-v2-nearby.jsx?v=20261222a"></script>
-<script type="text/babel" src="app/map-v2-online.jsx?v=20261026a"></script>
-<script type="text/babel" src="app/map-v2-sheet.jsx?v=20261224d"></script>
-<script type="text/babel" src="app/map-v2-switch.jsx?v=20261217b"></script>
-<script type="text/babel" src="app/page-hero.jsx?v=20261224c"></script>
-<script type="text/babel" src="app/event-updates.jsx?v=20261224k"></script>
-<script type="text/babel" src="app/pop-ups.jsx?v=20261224k"></script>
-<script type="text/babel" src="app/listing-actions.jsx?v=20261224h"></script>
-<script type="text/babel" src="app/pull-up.jsx?v=20261224h"></script>
-<script type="text/babel" src="app/map-v2-explore.jsx?v=20261224h"></script>
-<script type="text/babel" src="app/connect-chrome.jsx?v=20261224c"></script>
-<script type="text/babel" src="app/connect-previews.jsx?v=20261224d"></script>
-<script type="text/babel" src="app/connect-explore.jsx?v=20261222v"></script>
-<script type="text/babel" src="app/map-one-hand.jsx?v=20261128a"></script>
-<script type="text/babel" src="app/connect-quiet.jsx?v=20261128a"></script>
-<script type="text/babel" src="app/connect-me.jsx?v=20261224a"></script>
-<script type="text/babel" src="app/map-v2-nav.jsx?v=20261224c"></script>
-<script type="text/babel" src="app/home.jsx?v=20261224h"></script>
-<script type="text/babel" src="app/apply.jsx?v=20261224k"></script>
-<script type="text/babel" src="app/pending-application.jsx?v=20261224b"></script>
-<script type="text/babel" src="app/admin.jsx?v=20261224b"></script>
-<script type="text/babel" src="app/portal-kit.jsx?v=20261224k"></script>
-<script type="text/babel" src="app/dashboard.jsx?v=20261224f"></script>
-<script type="text/babel" src="app/studio.jsx?v=20261224k"></script>
-<script type="text/babel" src="app/create.jsx?v=20261224k"></script>
-<script type="text/babel" src="app/portal.jsx?v=20261224k"></script>
-<script type="text/babel" src="app/automation.jsx?v=20261224b"></script>
-<script type="text/babel" src="app/connected-accounts.jsx?v=20261224b"></script>
-<script type="text/babel" src="app/about-sections.jsx?v=20261224k"></script>
-<script type="text/babel" src="app/services.jsx?v=20261224k"></script>
-<script type="text/babel" src="app/place-posts.jsx?v=20261224b"></script>
-<script type="text/babel" src="app/insights.jsx?v=20261224h"></script>
-<script type="text/babel" src="app/messages.jsx?v=20261224b"></script>
-<script type="text/babel" src="app/messages-panel.jsx?v=20261224b"></script>
-<script type="text/babel" src="app/inbox.jsx?v=20261224b"></script>
-<script type="text/babel" src="app/contributor-profile.jsx?v=20261224k"></script>
-<script type="text/babel" src="app/profiles.jsx?v=20261224k"></script>
-<script type="text/babel" src="app/contact-connect.jsx?v=20261217e"></script>
-<script type="text/babel" src="app/apply-team.jsx?v=20261217i"></script>
-<script type="text/babel" src="app/listing-pages.jsx?v=20261224k"></script>
-<script type="text/babel" src="app/pages.jsx?v=20261224h"></script>
-<script type="text/babel" src="app/lets.jsx?v=20261101a"></script>
-<script type="text/babel" src="app/intake-upgrade.jsx?v=20261025a"></script>
-<script type="text/babel" src="app/tweaks-panel.jsx?v=20260615b"></script>
-<script type="text/babel" src="app/tweaks.jsx?v=20260826c"></script>
-<script type="text/babel" src="app/shell.jsx?v=20261224h"></script>
-<script type="text/babel" src="app/app.jsx?v=20260615b"></script>
+<script type="text/babel" src="app/icons.tsx?v=20261122m"></script>
+<script type="text/babel" src="app/routes.tsx?v=20261224h"></script>
+<script type="text/babel" src="app/map-v2-lib.tsx?v=20261224n"></script>
+<script type="text/babel" src="app/saved-lib.tsx?v=20261017a"></script>
+<script type="text/babel" src="app/cohost-lib.tsx?v=20261017a"></script>
+<script type="text/babel" src="app/moments-lib.tsx?v=20261217j"></script>
+<script type="text/babel" src="app/convince-lib.tsx?v=20261018a"></script>
+<script type="text/babel" src="app/serving-areas-lib.tsx?v=20261022b"></script>
+<script type="text/babel" src="app/services-lib.tsx?v=20261222a"></script>
+<script type="text/babel" src="app/location-lib.tsx?v=20261125a"></script>
+<script type="text/babel" src="app/onboarding-presets-lib.tsx?v=20261101a"></script>
+<script type="text/babel" src="app/data.tsx?v=20261224d"></script>
+<script type="text/babel" src="app/lets-lib.tsx?v=20261101a"></script>
+<script type="text/babel" src="app/event-extras.tsx?v=20261224g"></script>
+<script type="text/babel" src="app/listing-details.tsx?v=20261224g"></script>
+<script type="text/babel" src="app/taps.tsx?v=20261224h"></script>
+<script type="text/babel" src="app/portal-lib.tsx?v=20261224h"></script>
+<script type="text/babel" src="app/studio-lib.tsx?v=20261224g"></script>
+<script type="text/babel" src="app/pop-ups-lib.tsx?v=20261224a"></script>
+<script type="text/babel" src="app/kept-lib.tsx?v=20261224k"></script>
+<script type="text/babel" src="app/store.tsx?v=20261224n"></script>
+<script type="text/babel" src="app/ui.tsx?v=20261224f"></script>
+<script type="text/babel" src="app/later.tsx?v=20261224f"></script>
+<script type="text/babel" src="app/report.tsx?v=20261224h"></script>
+<script type="text/babel" src="app/engagement.tsx?v=20261224h"></script>
+<script type="text/babel" src="app/listing-claim.tsx?v=20261021a"></script>
+<script type="text/babel" src="app/auth.tsx?v=20261224b"></script>
+<script type="text/babel" src="app/cohosts.tsx?v=20261224b"></script>
+<script type="text/babel" src="app/moments.tsx?v=20261224k"></script>
+<script type="text/babel" src="app/posts-composer.tsx?v=20261224k"></script>
+<script type="text/babel" src="app/convince.tsx?v=20261224b"></script>
+<script type="text/babel" src="app/people-attending.tsx?v=20261224e"></script>
+<script type="text/babel" src="app/map-v2-strings.tsx?v=20261224n"></script>
+<script type="text/babel" src="app/serving-areas.tsx?v=20261224b"></script>
+<script type="text/babel" src="app/map-v2-time.tsx?v=20261025a"></script>
+<script type="text/babel" src="app/map-v2-qr.tsx?v=20261019f"></script>
+<script type="text/babel" src="app/map-v2-pins.tsx?v=20261224d"></script>
+<script type="text/babel" src="app/map.tsx?v=20261224d"></script>
+<script type="text/babel" src="app/entity-card.tsx?v=20261224d"></script>
+<script type="text/babel" src="app/map-v2-gallery.tsx?v=20261224c"></script>
+<script type="text/babel" src="app/map-v2-news.tsx?v=20261217h"></script>
+<script type="text/babel" src="app/map-v2-card.tsx?v=20261217a"></script>
+<script type="text/babel" src="app/map-v2-row.tsx?v=20261122m"></script>
+<script type="text/babel" src="app/map-v2-nearby.tsx?v=20261222a"></script>
+<script type="text/babel" src="app/map-v2-online.tsx?v=20261026a"></script>
+<script type="text/babel" src="app/map-v2-sheet.tsx?v=20261224d"></script>
+<script type="text/babel" src="app/map-v2-switch.tsx?v=20261217b"></script>
+<script type="text/babel" src="app/page-hero.tsx?v=20261224c"></script>
+<script type="text/babel" src="app/event-updates.tsx?v=20261224k"></script>
+<script type="text/babel" src="app/pop-ups.tsx?v=20261224k"></script>
+<script type="text/babel" src="app/listing-actions.tsx?v=20261224h"></script>
+<script type="text/babel" src="app/pull-up.tsx?v=20261224h"></script>
+<script type="text/babel" src="app/map-v2-explore.tsx?v=20261224h"></script>
+<script type="text/babel" src="app/connect-chrome.tsx?v=20261224c"></script>
+<script type="text/babel" src="app/connect-previews.tsx?v=20261224d"></script>
+<script type="text/babel" src="app/connect-explore.tsx?v=20261222v"></script>
+<script type="text/babel" src="app/map-one-hand.tsx?v=20261128a"></script>
+<script type="text/babel" src="app/connect-quiet.tsx?v=20261128a"></script>
+<script type="text/babel" src="app/connect-me.tsx?v=20261224n"></script>
+<script type="text/babel" src="app/map-v2-nav.tsx?v=20261224c"></script>
+<script type="text/babel" src="app/home.tsx?v=20261224h"></script>
+<script type="text/babel" src="app/apply.tsx?v=20261224k"></script>
+<script type="text/babel" src="app/pending-application.tsx?v=20261224b"></script>
+<script type="text/babel" src="app/admin.tsx?v=20261224b"></script>
+<script type="text/babel" src="app/portal-kit.tsx?v=20261224k"></script>
+<script type="text/babel" src="app/dashboard.tsx?v=20261224f"></script>
+<script type="text/babel" src="app/studio.tsx?v=20261224k"></script>
+<script type="text/babel" src="app/create.tsx?v=20261224k"></script>
+<script type="text/babel" src="app/portal.tsx?v=20261224k"></script>
+<script type="text/babel" src="app/automation.tsx?v=20261224b"></script>
+<script type="text/babel" src="app/connected-accounts.tsx?v=20261224b"></script>
+<script type="text/babel" src="app/about-sections.tsx?v=20261224k"></script>
+<script type="text/babel" src="app/services.tsx?v=20261224k"></script>
+<script type="text/babel" src="app/place-posts.tsx?v=20261224b"></script>
+<script type="text/babel" src="app/insights.tsx?v=20261224h"></script>
+<script type="text/babel" src="app/messages.tsx?v=20261224b"></script>
+<script type="text/babel" src="app/messages-panel.tsx?v=20261224b"></script>
+<script type="text/babel" src="app/inbox.tsx?v=20261224b"></script>
+<script type="text/babel" src="app/contributor-profile.tsx?v=20261224k"></script>
+<script type="text/babel" src="app/profiles.tsx?v=20261224k"></script>
+<script type="text/babel" src="app/contact-connect.tsx?v=20261217e"></script>
+<script type="text/babel" src="app/apply-team.tsx?v=20261217i"></script>
+<script type="text/babel" src="app/listing-pages.tsx?v=20261224k"></script>
+<script type="text/babel" src="app/pages.tsx?v=20261224h"></script>
+<script type="text/babel" src="app/lets.tsx?v=20261101a"></script>
+<script type="text/babel" src="app/intake-upgrade.tsx?v=20261025a"></script>
+<script type="text/babel" src="app/shell.tsx?v=20261224h"></script>
+<script type="text/babel" src="app/app.tsx?v=20260615b"></script>
 </body>
 </html>

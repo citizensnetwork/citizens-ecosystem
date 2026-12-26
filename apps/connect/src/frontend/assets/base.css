@@ -16,7 +16,7 @@
   --boot-ink:#836100; --boot-ring:rgba(242,189,34,0.25); --boot-base:#F7F4EE; --boot-text:#0A0908;
 }
 /* Dark: the choice in Settings (data-theme, set by viewport.js before the first paint it can catch, then by
-   map-v2-lib.jsx), or the phone's own setting until either has run. The two blocks hold the same values. */
+   map-v2-lib.tsx), or the phone's own setting until either has run. The two blocks hold the same values. */
 [data-theme='dark'] {
   --boot-wash:radial-gradient(120% 70% at 50% 0%, #2C281F 0%, #1B1C18 55%, #11100E 100%);
   --boot-ink:#F2BD22; --boot-base:#0A0908; --boot-text:#F7F4EE; color-scheme:dark;
@@ -85,7 +85,7 @@ h1,h2,h3,h4 { font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif; font
 .maplibregl-ctrl-bottom-right { margin-bottom: 74px; }
 /* The © MapTiler / © OpenStreetMap credit is required on every map (MapTiler terms, the OSM licence), so it
    stays, but small and quiet: the same translucent near-black pill and white type as the MapTiler logo
-   (map.jsx), not a long white bar. Selectors match maplibre-gl.css's own specificity (the old one-class
+   (map.tsx), not a long white bar. Selectors match maplibre-gl.css's own specificity (the old one-class
    font-size rule never applied). The "i" button is MapLibre's dark icon, inverted to read on the pill. */
 .maplibregl-map .maplibregl-ctrl.maplibregl-ctrl-attrib,
 .maplibregl-map .maplibregl-ctrl-attrib.maplibregl-compact { font-size:9px; line-height:14px; background-color:rgba(23,19,16,.62); color:#fff; }

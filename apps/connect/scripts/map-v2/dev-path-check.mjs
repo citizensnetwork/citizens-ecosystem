@@ -1,4 +1,4 @@
-// Does the DEV path (raw src/frontend served as-is: Babel-standalone compiles the .jsx tags
+// Does the DEV path (raw src/frontend served as-is: Babel-standalone compiles the .tsx tags
 // in the browser) render? `?map=v1` and `?map=v2` are retired and must change nothing. The production path is `next dev` / the build.
 //   node scripts/map-v2/serve-static.mjs src/frontend 3103   (in another shell)
 //   MAPV2_DEV_URL=http://localhost:3103 node scripts/map-v2/dev-path-check.mjs

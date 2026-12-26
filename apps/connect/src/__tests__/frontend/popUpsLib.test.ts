@@ -1,4 +1,4 @@
-/** "Catch us here" (`src/frontend/app/pop-ups-lib.jsx`, migration 225): what is running, where it stands, and until when. */
+/** "Catch us here" (`src/frontend/app/pop-ups-lib.tsx`, migration 225): what is running, where it stands, and until when. */
 import { describe, it, expect } from "vitest";
 import { loadFrontend } from "./support/loadFrontend";
 
@@ -14,7 +14,7 @@ type Api = {
   missingTable: (e: unknown) => boolean;
   readMine: (sb: unknown, id: string) => Promise<{ status: string; popUp: PopUp | null }>;
 };
-const L = loadFrontend("pop-ups-lib.jsx").CCPopUps as Api;
+const L = loadFrontend("pop-ups-lib.tsx").CCPopUps as Api;
 const NOW = Date.parse("2026-12-23T10:10:00Z");
 const pop = (over: Partial<PopUp> = {}): PopUp => ({ id: "p1", contributorId: "c1", spot: "North gate", lat: -25.7, lng: 28.2, endsAt: "2026-12-23T12:00:00Z", ...over });
 

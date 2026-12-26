@@ -116,7 +116,7 @@ describe("the retired service worker", () => {
 
   it("nothing in the app registers a service worker", () => {
     const sources = readdirSync(FRONTEND, { recursive: true, encoding: "utf8" })
-      .filter((file) => /\.(jsx?|html)$/.test(file) && !/(^|[\\/])vendor[\\/]/.test(file))
+      .filter((file) => /\.([jt]sx?|html)$/.test(file) && !/(^|[\\/])vendor[\\/]/.test(file))
       .map((file) => [file, readFileSync(join(FRONTEND, file), "utf8")] as const);
     expect(sources.length).toBeGreaterThan(20);
     const registering = sources.filter(([, text]) => /serviceWorker\s*\.\s*register/.test(text)).map(([file]) => file);

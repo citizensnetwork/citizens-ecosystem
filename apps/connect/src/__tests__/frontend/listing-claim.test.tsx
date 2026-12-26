@@ -10,6 +10,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vite
 import { render, screen, fireEvent, cleanup, act } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { browserJs } from "./support/browserJs";
 
 type Claim = {
   found: true;
@@ -39,7 +40,7 @@ let app: Record<string, unknown>;
 
 function load(file: string) {
   const src = readFileSync(join(process.cwd(), "src/frontend/app", file), "utf8");
-  new Function("window", "React", "document", "ReactDOM", src)(window, React, document, ReactDOM);
+  new Function("window", "React", "document", "ReactDOM", browserJs(src))(window, React, document, ReactDOM);
 }
 
 beforeAll(() => {
@@ -57,7 +58,7 @@ beforeAll(() => {
   };
   w.DATA = { getContributorType: (id: string) => (id === "outreach-missions" ? { id, name: "Outreach / Mission" } : undefined) };
   w.useApp = () => app;
-  load("listing-claim.jsx");
+  load("listing-claim.tsx");
   api = (window as unknown as { CCListingClaim: Api }).CCListingClaim;
 });
 
@@ -326,8 +327,8 @@ describe("Host (what the app mounts)", () => {
 describe("how the store and the page are wired", () => {
   const read = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8");
 
-  it("the sign-in bootstrap only ASKS: no claim RPC and no POST to /api/contributor/claim remain in store.jsx", () => {
-    const store = read("src/frontend/app/store.jsx");
+  it("the sign-in bootstrap only ASKS: no claim RPC and no POST to /api/contributor/claim remain in store.tsx", () => {
+    const store = read("src/frontend/app/store.tsx");
     expect(store).not.toContain("mark_own_listing_claimed");
     expect(store).not.toContain("landOwnListing");
     expect(store).not.toMatch(/authedFetch\('\/api\/contributor\/claim', \{ method: 'POST'/);
@@ -336,24 +337,26 @@ describe("how the store and the page are wired", () => {
     expect(store).toContain("cc_listing_claim_later_v1:");
   });
 
-  it("the account menu's manual button only opens the screen; it no longer claims", () => {
-    const shell = read("src/frontend/app/shell.jsx");
-    expect(shell).not.toContain("/api/contributor/claim");
-    expect(shell).toContain("askAboutListing(realUser.id, true)");
+  it("the manual way in, on Me, only opens the screen; it no longer claims", () => {
+    const shell = read("src/frontend/app/shell.tsx");
+    const me = read("src/frontend/app/connect-me.tsx");
+    for (const src of [shell, me]) expect(src).not.toContain("/api/contributor/claim");
+    expect(me).toContain("askAboutListing(app.realUser.id, true)");
+    expect(shell).not.toContain("askAboutListing");
     expect(shell).toContain("window.CCListingClaim.Host");
   });
 
-  it("loads listing-claim.jsx after ui.jsx and before the screens, in the page and the build", () => {
+  it("loads listing-claim.tsx after ui.tsx and before the screens, in the page and the build", () => {
     const html = read("src/frontend/index.html");
     const build = read("scripts/build-frontend.js");
-    expect(html.indexOf("app/ui.jsx")).toBeLessThan(html.indexOf("app/listing-claim.jsx"));
-    expect(html.indexOf("app/listing-claim.jsx")).toBeLessThan(html.indexOf("app/auth.jsx"));
-    expect(build.indexOf("'ui.jsx'")).toBeLessThan(build.indexOf("'listing-claim.jsx'"));
-    expect(build.indexOf("'listing-claim.jsx'")).toBeLessThan(build.indexOf("'shell.jsx'"));
+    expect(html.indexOf("app/ui.tsx")).toBeLessThan(html.indexOf("app/listing-claim.tsx"));
+    expect(html.indexOf("app/listing-claim.tsx")).toBeLessThan(html.indexOf("app/auth.tsx"));
+    expect(build.indexOf("'ui.tsx'")).toBeLessThan(build.indexOf("'listing-claim.tsx'"));
+    expect(build.indexOf("'listing-claim.tsx'")).toBeLessThan(build.indexOf("'shell.tsx'"));
     // its stylesheet is joined into the page's one compiled stylesheet, in its old place (QA plan PR F3)
     expect(read("scripts/frontend-styles.js")).toContain("'assets/listing-claim.css'");
     expect(html).not.toContain('href="assets/listing-claim.css');
-    expect(html).toContain("app/listing-claim.jsx?v=20261021a");
+    expect(html).toContain("app/listing-claim.tsx?v=20261021a");
   });
 
   it("the stylesheet uses tokens only (no colours or pixel sizes of its own)", () => {

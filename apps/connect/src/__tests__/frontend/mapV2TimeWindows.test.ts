@@ -1,5 +1,5 @@
 /**
- * Dated discovery windows (map-v2-time.jsx; QA 2026-11-25, CCQA-0005). Johannesburg is a fixed UTC+2, so every instant
+ * Dated discovery windows (map-v2-time.tsx; QA 2026-11-25, CCQA-0005). Johannesburg is a fixed UTC+2, so every instant
  * below is written in UTC and the comment gives the local time. The weekend runs Friday 17:00 to Monday 00:00.
  */
 import { describe, it, expect, beforeAll } from "vitest";
@@ -15,8 +15,8 @@ type T = {
 };
 let Tm: T;
 beforeAll(() => {
-  const win = loadFrontend("map-v2-strings.jsx");
-  Tm = loadFrontend("map-v2-time.jsx", win).MapV2Time as T;
+  const win = loadFrontend("map-v2-strings.tsx");
+  Tm = loadFrontend("map-v2-time.tsx", win).MapV2Time as T;
 });
 const at = (iso: string) => Date.parse(iso);
 

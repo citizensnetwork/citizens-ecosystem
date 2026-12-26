@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 // ════════════════════════════════════════════════════════════════════
-//  Explore, pulled in over the map (founder's design, 2026-11-26; app/connect-explore.jsx, shell.jsx MapStage).
+//  Explore, pulled in over the map (founder's design, 2026-11-26; app/connect-explore.tsx, shell.tsx MapStage).
 //  The map stays mounted under Explore (the same map object, blurred), a swipe left from the Map's right-edge pill pulls
 //  Explore in, Back takes it away again, and a card's preview names where you are with one Close. The old Kingdom
 //  Exploration address lands on Explore.

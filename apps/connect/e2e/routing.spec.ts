@@ -900,7 +900,7 @@ test.describe("App links in the native shell (QA plan PR G)", () => {
     await expect.poll(() => screen(page)).toBe("explore");
 
     // a link to the build's own public address opens too: with no mobile config that is the address the app shares
-    // today (routes.jsx PUBLIC_ORIGIN's fallback), so a link it shared brings the person back in
+    // today (routes.tsx PUBLIC_ORIGIN's fallback), so a link it shared brings the person back in
     await open(`https://www.citizenscentral.co.za/e/${EVENT_ID}`);
     await expect.poll(() => screen(page)).toBe("event");
   });

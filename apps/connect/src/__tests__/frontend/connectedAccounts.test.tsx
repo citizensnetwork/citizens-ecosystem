@@ -1,5 +1,5 @@
 /**
- * Connected accounts, the Dashboard card (`src/frontend/app/connected-accounts.jsx`, migration 209).
+ * Connected accounts, the Dashboard card (`src/frontend/app/connected-accounts.tsx`, migration 209).
  *
  * The real component, mounted with the real React in jsdom, against stand-ins for `authedFetch`, the toast and the UI kit.
  * What this pins down is what the founder decided: the OWNER connects by pasting a link (no keys), can refresh, change and
@@ -12,6 +12,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vite
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { browserJs } from './support/browserJs';
 
 type Card = React.ComponentType<Record<string, unknown>>;
 let ConnectedAccountsCard: Card;
@@ -45,8 +46,8 @@ beforeAll(() => {
   w.UI = { cx, Button, Input, Toggle, safeUrl: (u: string) => (/^https:\/\//.test(String(u)) ? u : '') };
   w.useApp = () => ({ toast });
   w.CC_AUTOMATION_HELPERS = { timeAgo: (iso: string | null) => (iso ? 'Checked 2 hours ago' : 'Never checked') };
-  const src = readFileSync(join(process.cwd(), 'src/frontend/app/connected-accounts.jsx'), 'utf8');
-  new Function('window', 'React', 'document', src)(window, React, document);
+  const src = readFileSync(join(process.cwd(), 'src/frontend/app/connected-accounts.tsx'), 'utf8');
+  new Function('window', 'React', 'document', browserJs(src))(window, React, document);
   ConnectedAccountsCard = w.ConnectedAccountsCard as Card;
 });
 
@@ -313,8 +314,8 @@ describe('Connected accounts card: Facebook and Instagram', () => {
 
   it("Facebook's return trip is said once, and taken out of the address bar", async () => {
     window.history.replaceState(null, '', '/dashboard/profile?social=none&x=1');
-    const src = readFileSync(join(process.cwd(), 'src/frontend/app/connected-accounts.jsx'), 'utf8');
-    new Function('window', 'React', 'document', src)(window, React, document);
+    const src = readFileSync(join(process.cwd(), 'src/frontend/app/connected-accounts.tsx'), 'utf8');
+    new Function('window', 'React', 'document', browserJs(src))(window, React, document);
     const Fresh = (window as unknown as Record<string, Card>).ConnectedAccountsCard;
     expect(window.location.search).toBe('?x=1');
     Element.prototype.scrollIntoView = vi.fn();
@@ -390,8 +391,8 @@ describe('Connected accounts card: TikTok', () => {
 
   it("TikTok's return trip is said once, in TikTok's words", async () => {
     window.history.replaceState(null, '', '/dashboard/profile?social=tiktok-scopes');
-    const src = readFileSync(join(process.cwd(), 'src/frontend/app/connected-accounts.jsx'), 'utf8');
-    new Function('window', 'React', 'document', src)(window, React, document);
+    const src = readFileSync(join(process.cwd(), 'src/frontend/app/connected-accounts.tsx'), 'utf8');
+    new Function('window', 'React', 'document', browserJs(src))(window, React, document);
     const Fresh = (window as unknown as Record<string, Card>).ConnectedAccountsCard;
     expect(window.location.search).toBe('');
     Element.prototype.scrollIntoView = vi.fn();

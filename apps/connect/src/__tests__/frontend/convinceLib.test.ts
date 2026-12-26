@@ -1,5 +1,5 @@
 /**
- * Convince, the data side (`src/frontend/app/convince-lib.jsx`, FEAT-04).
+ * Convince, the data side (`src/frontend/app/convince-lib.tsx`, FEAT-04).
  *
  * The browser reads ONE database function and calls ONE API route; the database and the route decide who may be nudged
  * (docs/audit/probes/friends_considering.probe.sql, 41 checks, against the live objects). What this file pins down is what the app
@@ -29,7 +29,7 @@ let C: Api;
 let win: Record<string, unknown>;
 beforeAll(() => {
   win = { DATA: { isPastEvent: (e: { past?: boolean }) => !!e.past } };
-  C = loadFrontend("convince-lib.jsx", win).CCConvince as Api;
+  C = loadFrontend("convince-lib.tsx", win).CCConvince as Api;
 });
 
 function fakeSb(answer: { data?: unknown; error?: unknown; throws?: boolean } = {}) {

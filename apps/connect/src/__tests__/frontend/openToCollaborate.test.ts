@@ -10,7 +10,7 @@ import { loadFrontend } from "./support/loadFrontend";
 const read = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8");
 
 describe("open to collaborate", () => {
-  const strings = loadFrontend("map-v2-strings.jsx").MapV2Strings as {
+  const strings = loadFrontend("map-v2-strings.tsx").MapV2Strings as {
     sheet: { collaborate: string; collaborateHint: string };
   };
 
@@ -21,25 +21,25 @@ describe("open to collaborate", () => {
   });
 
   it("draws the chip only when the flag is on, and not as a button", () => {
-    const pull = read("src/frontend/app/pull-up.jsx");
+    const pull = read("src/frontend/app/pull-up.tsx");
     expect(pull).toContain("contributor && item.openToCollaborate ? h('span', { 'data-mv2': 'collab-chip' }");
-    const sheet = read("src/frontend/app/map-v2-sheet.jsx");
+    const sheet = read("src/frontend/app/map-v2-sheet.tsx");
     expect(sheet).toContain("isContributor && item.openToCollaborate");
     expect(sheet).toContain("'data-mv2': 'collab-chip'");
     expect(sheet).toContain("Str.collaborate");
     expect(sheet).toContain("if (collabChip) actions.unshift(collabChip)");
     expect(sheet).not.toMatch(/collab-chip'[^)]*<button/);
 
-    const profile = read("src/frontend/app/contributor-profile.jsx");
+    const profile = read("src/frontend/app/contributor-profile.tsx");
     expect(profile).toContain("c.openToCollaborate ? { id: 'collab', icon: 'Handshake', label: W.collaborate }");
-    expect(read("src/frontend/app/page-hero.jsx")).toContain("h('span', { key: c.id, 'data-mv2': c.part || 'collab-chip' }");
+    expect(read("src/frontend/app/page-hero.tsx")).toContain("h('span', { key: c.id, 'data-mv2': c.part || 'collab-chip' }");
     expect(profile).toContain("W.collaborate");
   });
 
   it("puts a disabled-for-viewers switch on the edit form and sends a boolean", () => {
-    const portal = read("src/frontend/app/portal.jsx");
+    const portal = read("src/frontend/app/portal.tsx");
     expect(portal).toContain("on: !!c.openToCollaborate, disabled: !canEdit");
-    const store = read("src/frontend/app/store.jsx");
+    const store = read("src/frontend/app/store.tsx");
     expect(store).toContain("openToCollaborate: r.open_to_collaborate === true");
     expect(store).toContain(
       "open_to_collaborate: fields.openToCollaborate !== undefined ? !!fields.openToCollaborate : undefined",

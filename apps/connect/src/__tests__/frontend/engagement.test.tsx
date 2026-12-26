@@ -1,5 +1,5 @@
 /**
- * Reactions and comments (`src/frontend/app/engagement.jsx`, migration 214).
+ * Reactions and comments (`src/frontend/app/engagement.tsx`, migration 214).
  *
  * The real component in jsdom against a fake Supabase client. Pins down what the founder decided: five fixed reactions with
  * public counts, one per person (tapping the same one takes it back, another moves it), a comment thread with the
@@ -10,6 +10,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vite
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { browserJs } from './support/browserJs';
 
 type Api = {
   Engagement: React.ComponentType<{ type: string; id: string; ownerId?: string }>;
@@ -60,11 +61,11 @@ function fakeClient() {
 beforeAll(() => {
   const w = window as unknown as Record<string, unknown>;
   w.React = React;
-  const strings = readFileSync(join(process.cwd(), 'src/frontend/app/map-v2-strings.jsx'), 'utf8');
-  new Function('window', 'React', strings)(window, React);
+  const strings = readFileSync(join(process.cwd(), 'src/frontend/app/map-v2-strings.tsx'), 'utf8');
+  new Function('window', 'React', browserJs(strings))(window, React);
   w.MapV2Time = { postedAgo: () => '2 h ago' };
   w.CCReport = { Action: ({ targetId }: { targetId: string }) => React.createElement('button', { 'data-report': 'comment', 'data-id': targetId }, 'Report') };
-  new Function('window', 'React', readFileSync(join(process.cwd(), 'src/frontend/app/engagement.jsx'), 'utf8'))(window, React);
+  new Function('window', 'React', browserJs(readFileSync(join(process.cwd(), 'src/frontend/app/engagement.tsx'), 'utf8')))(window, React);
   X = (window as unknown as { CCEngagement: Api }).CCEngagement;
 });
 

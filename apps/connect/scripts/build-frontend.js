@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Pre-build: copy src/frontend/* → public/ (or mobile-dist/ with --mobile),
- * precompile the app/*.jsx screens + auth-client.js into hashed, minified
+ * precompile the app/*.tsx screens + auth-client.js into hashed, minified
  * bundles (no runtime Babel-standalone JIT — addendum §B0), and generate
  * config.js from env vars.
  *
@@ -120,15 +120,15 @@ async function main() {
     // <script type="text/babel"> tags loaded them (later files reference
     // `window.X` set by earlier ones).
     appFileOrder: [
-      'icons.jsx', 'routes.jsx', 'map-v2-lib.jsx', 'saved-lib.jsx', 'cohost-lib.jsx', 'moments-lib.jsx', 'convince-lib.jsx', 'serving-areas-lib.jsx', 'services-lib.jsx', 'location-lib.jsx', 'onboarding-presets-lib.jsx', 'data.jsx', 'lets-lib.jsx', 'event-extras.jsx', 'listing-details.jsx', 'taps.jsx', 'portal-lib.jsx', 'studio-lib.jsx', 'pop-ups-lib.jsx', 'kept-lib.jsx', 'store.jsx', 'ui.jsx', 'later.jsx', 'report.jsx', 'engagement.jsx', 'listing-claim.jsx', 'auth.jsx', 'cohosts.jsx', 'moments.jsx', 'posts-composer.jsx', 'convince.jsx', 'people-attending.jsx', 'map-v2-strings.jsx', 'serving-areas.jsx', 'map-v2-time.jsx', 'map-v2-qr.jsx', 'map-v2-pins.jsx', 'map.jsx',
-      'entity-card.jsx', 'map-v2-gallery.jsx', 'map-v2-news.jsx', 'map-v2-card.jsx', 'map-v2-row.jsx', 'map-v2-nearby.jsx', 'map-v2-online.jsx', 'map-v2-sheet.jsx', 'map-v2-switch.jsx', 'page-hero.jsx', 'event-updates.jsx', 'pop-ups.jsx', 'listing-actions.jsx', 'pull-up.jsx', 'map-v2-explore.jsx', 'connect-chrome.jsx', 'connect-previews.jsx', 'connect-explore.jsx', 'map-one-hand.jsx', 'connect-quiet.jsx', 'connect-me.jsx', 'map-v2-nav.jsx', 'home.jsx', 'apply.jsx', 'pending-application.jsx', 'connected-accounts.jsx', 'about-sections.jsx', 'services.jsx', 'place-posts.jsx',
-      'messages.jsx', 'messages-panel.jsx', 'inbox.jsx', 'contributor-profile.jsx', 'profiles.jsx', 'contact-connect.jsx', 'apply-team.jsx', 'listing-pages.jsx', 'pages.jsx', 'lets.jsx', 'intake-upgrade.jsx',
-      'tweaks-panel.jsx', 'tweaks.jsx', 'shell.jsx', 'app.jsx',
+      'icons.tsx', 'routes.tsx', 'map-v2-lib.tsx', 'saved-lib.tsx', 'cohost-lib.tsx', 'moments-lib.tsx', 'convince-lib.tsx', 'serving-areas-lib.tsx', 'services-lib.tsx', 'location-lib.tsx', 'onboarding-presets-lib.tsx', 'data.tsx', 'lets-lib.tsx', 'event-extras.tsx', 'listing-details.tsx', 'taps.tsx', 'portal-lib.tsx', 'studio-lib.tsx', 'pop-ups-lib.tsx', 'kept-lib.tsx', 'store.tsx', 'ui.tsx', 'later.tsx', 'report.tsx', 'engagement.tsx', 'listing-claim.tsx', 'auth.tsx', 'cohosts.tsx', 'moments.tsx', 'posts-composer.tsx', 'convince.tsx', 'people-attending.tsx', 'map-v2-strings.tsx', 'serving-areas.tsx', 'map-v2-time.tsx', 'map-v2-qr.tsx', 'map-v2-pins.tsx', 'map.tsx',
+      'entity-card.tsx', 'map-v2-gallery.tsx', 'map-v2-news.tsx', 'map-v2-card.tsx', 'map-v2-row.tsx', 'map-v2-nearby.tsx', 'map-v2-online.tsx', 'map-v2-sheet.tsx', 'map-v2-switch.tsx', 'page-hero.tsx', 'event-updates.tsx', 'pop-ups.tsx', 'listing-actions.tsx', 'pull-up.tsx', 'map-v2-explore.tsx', 'connect-chrome.tsx', 'connect-previews.tsx', 'connect-explore.tsx', 'map-one-hand.tsx', 'connect-quiet.tsx', 'connect-me.tsx', 'map-v2-nav.tsx', 'home.tsx', 'apply.tsx', 'pending-application.tsx', 'connected-accounts.tsx', 'about-sections.tsx', 'services.tsx', 'place-posts.tsx',
+      'messages.tsx', 'messages-panel.tsx', 'inbox.tsx', 'contributor-profile.tsx', 'profiles.tsx', 'contact-connect.tsx', 'apply-team.tsx', 'listing-pages.tsx', 'pages.tsx', 'lets.tsx', 'intake-upgrade.tsx',
+      'shell.tsx', 'app.tsx',
     ],
 
-    // Only somebody who looks after a listing, or makes one, needs these: a script of their own, fetched when one of their pages opens (app/later.jsx),
+    // Only somebody who looks after a listing, or makes one, needs these: a script of their own, fetched when one of their pages opens (app/later.tsx),
     // so a visitor's phone never reads or parses them before its first button (e2e/cold-entry.spec.ts holds the budget).
-    laterFiles: ['admin.jsx', 'portal-kit.jsx', 'dashboard.jsx', 'studio.jsx', 'create.jsx', 'portal.jsx', 'automation.jsx', 'insights.jsx'],
+    laterFiles: ['admin.tsx', 'portal-kit.tsx', 'dashboard.tsx', 'studio.tsx', 'create.tsx', 'portal.tsx', 'automation.tsx', 'insights.tsx'],
 
     // Real-ESM entries bundled beside the screens: the world (words, categories, switches)
     // from @engine/config (engine step E7). index.html loads it before auth-client.js.

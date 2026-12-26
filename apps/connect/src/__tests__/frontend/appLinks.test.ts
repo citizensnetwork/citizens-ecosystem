@@ -2,7 +2,7 @@
  * App links (QA fix plan PR G; QA row CC-08 "share into the same listing, sign-in return"). An https link to a
  * Connect screen opens the native app once Android verifies the App Link; Capacitor hands it to the app as
  * `appUrlOpen` (app running) or App.getLaunchUrl() (the link started the app). One pure function,
- * CC_ROUTES.routeFromAppLink (routes.jsx), decides which screen a link names; store.jsx opens it with go().
+ * CC_ROUTES.routeFromAppLink (routes.tsx), decides which screen a link names; store.tsx opens it with go().
  *
  * The release key's assetlinks.json is not here yet (no Android release key, founder 2026-11-25): until the file is
  * served on the 219.co.za front door, Android opens these links in the browser, and the code below simply waits.
@@ -17,7 +17,7 @@ type Resolved = { ok: boolean; nav: Nav; canonical: string; legacy: boolean };
 type Routes = { routeFromAppLink: (url: unknown) => Resolved | null };
 
 const load = (env?: Record<string, string>) =>
-  loadFrontend("routes.jsx", env ? { __CC_ENV: env } : {}).CC_ROUTES as Routes;
+  loadFrontend("routes.tsx", env ? { __CC_ENV: env } : {}).CC_ROUTES as Routes;
 const R = load();
 const UUID = "0f8fad5b-d9cb-469f-a165-70867728950e";
 const ROOT = "https://219.co.za/citizens/connect";
@@ -77,7 +77,7 @@ describe("routeFromAppLink: a link that opened the app → the screen it names",
 
 describe("the code and the native shell agree", () => {
   const manifest = readFileSync(join(process.cwd(), "android/app/src/main/AndroidManifest.xml"), "utf8");
-  const store = readFileSync(join(process.cwd(), "src/frontend/app/store.jsx"), "utf8");
+  const store = readFileSync(join(process.cwd(), "src/frontend/app/store.tsx"), "utf8");
 
   it("routes exactly the https host and prefix Android verifies (the autoVerify intent filter)", () => {
     const filter = /<intent-filter android:autoVerify="true">([\s\S]*?)<\/intent-filter>/.exec(manifest)?.[1] ?? "";
@@ -86,7 +86,7 @@ describe("the code and the native shell agree", () => {
     expect(R.routeFromAppLink(`${data![1]}://${data![2]}${data![3]}/explore`)?.nav.page).toBe("explore");
   });
 
-  it("store.jsx routes both the running app's links and the launch link through routeFromAppLink", () => {
+  it("store.tsx routes both the running app's links and the launch link through routeFromAppLink", () => {
     expect(store).toContain("addListener('appUrlOpen'");
     expect(store).toContain("window.CapApp.getLaunchUrl()");
     expect(store).toMatch(/ROUTES\.routeFromAppLink\(url\)/);

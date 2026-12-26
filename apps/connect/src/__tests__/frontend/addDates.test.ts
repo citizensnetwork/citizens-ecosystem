@@ -1,11 +1,12 @@
-/** store.jsx addDates: the other dates of one event. Each is an event of its own, followers hear about it once, nothing half made stays. */
+/** store.tsx addDates: the other dates of one event. Each is an event of its own, followers hear about it once, nothing half made stays. */
 import { describe, it, expect, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { browserJs } from "./support/browserJs";
 
 type Row = Record<string, unknown>;
-const src = readFileSync(join(process.cwd(), "src/frontend/app/store.jsx"), "utf8");
-const part = src.slice(src.indexOf("  const SAME_ON_EACH_DATE"), src.indexOf("  // Slice C: keep event_photos"));
+const src = readFileSync(join(process.cwd(), "src/frontend/app/store.tsx"), "utf8");
+const part = src.slice(src.indexOf("const SAME_ON_EACH_DATE"), src.indexOf("// Slice C: keep event_photos"));
 
 const words = { cost: "free", know: [] };
 function world(answer: { made?: Row; listed?: (ids: string[]) => Row }) {
@@ -18,7 +19,7 @@ function world(answer: { made?: Row; listed?: (ids: string[]) => Row }) {
   const save = vi.fn(async () => true);
   const win = { CCDetails: { save }, CC_SUPABASE: { from }, DATA: { SOCIAL_COLUMNS: { event: { instagram: "instagram_url" } } } };
   const to24 = (d: Date) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-  const add = new Function("window", "to24", "syncListingGallery", "adaptEvent", "console", `${part}\nreturn addDates;`)(win, to24, async () => ["g"], (r: Row) => r, { warn: vi.fn() });
+  const add = new Function("window", "to24", "syncListingGallery", "adaptEvent", "console", `${browserJs(part)}\nreturn addDates;`)(win, to24, async () => ["g"], (r: Row) => r, { warn: vi.fn() });
   return { add: add as (first: Row, days: string[], form: Row, user: string) => Promise<Row[]>, calls, save };
 }
 const first = { id: "e1", title: "Supper", date: new Date("2027-01-05T18:30").toISOString(), end_time: new Date("2027-01-05T20:00").toISOString(), created_by: "c1", instagram_url: "https://instagram.com/x", visibility: "public", status: "published" };

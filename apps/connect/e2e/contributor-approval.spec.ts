@@ -167,18 +167,18 @@ test.describe("signed in: applying and waiting", () => {
     }
   });
 
-  test("a reload (and the /dashboard link) still lands a pending applicant on their application, and Settings says so", async ({ page }) => {
+  test("a reload (and the /dashboard link) still lands a pending applicant on their application, and Me says so", async ({ page }) => {
     const db = await openAsApplicant(page);
     db.profile.contributor_status = "pending"; // they applied in an earlier visit
     await bootAt(page, "/dashboard");
     await expect(page.locator('[data-screen="pending-application"]')).toBeVisible({ timeout: 10_000 });
     await expect(page.getByTestId("pending-banner")).toBeVisible();
 
-    // Settings no longer pitches "Apply to become a Contributor" to someone who already has.
-    await goTo(page, "settings");
+    // The card on Me no longer pitches "Put a listing on the map" to someone who already has.
+    await goTo(page, "profile");
     await expect(page.getByText("Your Contributor application is being reviewed")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Apply to become a Contributor" })).toHaveCount(0);
-    await page.getByRole("button", { name: "Open my application" }).click();
+    await expect(page.getByText("Put a listing on the map")).toHaveCount(0);
+    await page.locator("[data-door='listing']").click();
     await expect(page.locator('[data-screen="pending-application"]')).toBeVisible();
   });
 
@@ -470,8 +470,7 @@ test.describe("signed in: applying and waiting", () => {
     const db = await openAsApplicant(page, { no_fixed_location: true, physical_address: null, physical_latitude: null, physical_longitude: null });
     db.profile.contributor_status = "pending";
     await bootAt(page, "/dashboard");
-    await goTo(page, "settings");
-    await expect(page.getByText("It goes live once an admin approves it.")).toBeVisible();
+    await expect(page.locator('[data-screen="pending-application"]')).toBeVisible({ timeout: 10_000 });
     await expect(page.getByText(/It goes on the map once an admin approves it/)).toHaveCount(0);
   });
 
@@ -484,12 +483,13 @@ test.describe("signed in: applying and waiting", () => {
     await expect(page.locator('[data-screen="pending-application"]')).toHaveCount(0);
   });
 
-  test("a rejected applicant is told how to apply again from Settings", async ({ page }) => {
+  test("a rejected applicant is told how to apply again from Me", async ({ page }) => {
     const db = await openAsApplicant(page);
     db.profile.contributor_status = "rejected";
     await bootAt(page);
-    await goTo(page, "settings");
-    await expect(page.getByText(/wasn't approved this time/)).toBeVisible();
+    await goTo(page, "profile");
+    await expect(page.getByText("Your last application was not approved")).toBeVisible();
+    await page.locator("[data-door='listing']").click();
     await page.getByRole("button", { name: "Apply again" }).click();
     await expect(page.getByRole("heading", { name: "Become a Contributor" })).toBeVisible();
   });

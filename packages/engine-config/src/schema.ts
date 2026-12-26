@@ -379,7 +379,7 @@ function contractIssue(input: unknown, prefix = ''): Issue | null {
       ? (input as Record<string, unknown>).contract
       : undefined;
   const check = checkContractVersion(value);
-  return check.ok
+  return check.ok === true
     ? null
     : { code: 'unsupported-contract', path: `${prefix}contract`, message: check.message };
 }

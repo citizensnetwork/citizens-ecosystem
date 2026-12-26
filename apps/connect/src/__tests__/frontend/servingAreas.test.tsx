@@ -1,5 +1,5 @@
 /**
- * Serving areas, the screen (`src/frontend/app/serving-areas.jsx`, issue #259).
+ * Serving areas, the screen (`src/frontend/app/serving-areas.tsx`, issue #259).
  *
  * The real components, mounted with the real React in jsdom, against stand-ins for the public area index, `authedFetch` and the
  * toast. What this pins down is the founder's selection rule as a person meets it: opening an area ticks nothing; a tick means
@@ -13,6 +13,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vite
 import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { browserJs } from './support/browserJs';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const GP = U(1),
@@ -69,7 +70,7 @@ let W: Win;
 
 function load(file: string) {
   const src = readFileSync(join(process.cwd(), 'src/frontend/app', file), 'utf8');
-  new Function('window', 'React', 'document', src)(window, React, document);
+  new Function('window', 'React', 'document', browserJs(src))(window, React, document);
 }
 beforeAll(() => {
   const w = window as unknown as Record<string, unknown>;
@@ -91,9 +92,9 @@ beforeAll(() => {
   }
   w.Icon = Icon;
   w.UI = { cx, Button };
-  load('map-v2-strings.jsx');
-  load('serving-areas-lib.jsx');
-  load('serving-areas.jsx');
+  load('map-v2-strings.tsx');
+  load('serving-areas-lib.tsx');
+  load('serving-areas.tsx');
   W = window as unknown as Win;
 });
 
@@ -659,22 +660,22 @@ describe('the Dashboard editor', () => {
 describe('where the picker appears', () => {
   const read = (f: string) => readFileSync(join(process.cwd(), 'src/frontend/app', f), 'utf8');
   it("the Apply wizard shows it only under 'no fixed location', inside the same step (no new step)", () => {
-    const apply = read('apply.jsx');
+    const apply = read('apply.tsx');
     expect(apply).toMatch(/window\.CCServing\.offersPicker\(f\) && h\(window\.ServingAreas\.Field/);
     expect((apply.match(/title: copy\.title/g) ?? []).length).toBe(1);
     expect(apply).toMatch(/title: 'Your story'/);
     expect(apply).toMatch(/title: 'Review & submit'/);
   });
   it('the Dashboard and the pending Dashboard show it only for no fixed location, and never to a viewer or in demo mode', () => {
-    // the page editor, where a Contributor changes their own page (a viewer is never given it: portal.jsx seePage)
-    expect(read('studio.jsx')).toMatch(/window\.CCServing\.offersPicker\(f\) && window\.CCServing\.isUuid\(ctx\.item\.id\)/);
-    expect(read('portal.jsx')).toContain("seePage: () => (canEdit ? app.openCreate('contributor'");
-    expect(read('pending-application.jsx')).toMatch(
+    // the page editor, where a Contributor changes their own page (a viewer is never given it: portal.tsx seePage)
+    expect(read('studio.tsx')).toMatch(/window\.CCServing\.offersPicker\(f\) && window\.CCServing\.isUuid\(ctx\.item\.id\)/);
+    expect(read('portal.tsx')).toContain("seePage: () => (canEdit ? app.openCreate('contributor'");
+    expect(read('pending-application.tsx')).toMatch(
       /f\.noFixedLocation && realUser && h\(window\.ServingAreas\.Editor/,
     );
   });
   it('the application saves the areas only AFTER it is sent, only with no fixed location, and a failure never undoes it', () => {
-    const store = read('store.jsx');
+    const store = read('store.tsx');
     const i = store.indexOf('Serving areas (#259)');
     expect(i).toBeGreaterThan(store.indexOf("'/api/contributor/apply'"));
     const block = store.slice(i, i + 900);
@@ -685,19 +686,19 @@ describe('where the picker appears', () => {
   it('the files are registered for both the dev page and the production build', () => {
     const html = read('../index.html');
     const build = readFileSync(join(process.cwd(), 'scripts/build-frontend.js'), 'utf8');
-    for (const f of ['serving-areas-lib.jsx', 'serving-areas.jsx']) {
+    for (const f of ['serving-areas-lib.tsx', 'serving-areas.tsx']) {
       expect(html).toContain(`app/${f}?v=`);
       expect(build).toContain(`'${f}'`);
     }
     // the lib loads before the store and the apply wizard use it, the component after the strings and the UI primitives
     const order = (s: string, a: string, b: string) =>
       expect(s.indexOf(a)).toBeLessThan(s.indexOf(b));
-    const tag = (f: string) => `app/${f}?v=`; // the script tags, not the comment that mentions store.jsx
-    order(html, tag('serving-areas-lib.jsx'), tag('store.jsx'));
-    order(html, tag('map-v2-strings.jsx'), tag('serving-areas.jsx'));
-    order(html, tag('ui.jsx'), tag('serving-areas.jsx'));
-    order(html, tag('serving-areas.jsx'), tag('apply.jsx'));
-    order(html, tag('serving-areas.jsx'), tag('dashboard.jsx'));
-    order(html, tag('serving-areas.jsx'), tag('pending-application.jsx'));
+    const tag = (f: string) => `app/${f}?v=`; // the script tags, not the comment that mentions store.tsx
+    order(html, tag('serving-areas-lib.tsx'), tag('store.tsx'));
+    order(html, tag('map-v2-strings.tsx'), tag('serving-areas.tsx'));
+    order(html, tag('ui.tsx'), tag('serving-areas.tsx'));
+    order(html, tag('serving-areas.tsx'), tag('apply.tsx'));
+    order(html, tag('serving-areas.tsx'), tag('dashboard.tsx'));
+    order(html, tag('serving-areas.tsx'), tag('pending-application.tsx'));
   });
 });

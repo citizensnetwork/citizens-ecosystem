@@ -14,7 +14,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 
-/** The source set of each app (tracked files; `.jsx .js .css .html`; never a /vendor/ path or config.example.js). */
+/** The source set of each app (tracked files; `.tsx .js .css .html`; never a /vendor/ path or config.example.js). */
 export const SETS = {
   connect: ['apps/connect/src/frontend'],
   vision: ['apps/vision/src/frontend'],
@@ -22,7 +22,7 @@ export const SETS = {
 };
 /** `packages/ui` has no consumer: it is read for the gold survey only. */
 export const UI_DIRS = ['packages/ui/src'];
-const APP_EXT = /\.(jsx?|css|html)$/;
+const APP_EXT = /\.([jt]sx?|css|html)$/;
 const UI_EXT = /\.(tsx?|cjs|js)$/;
 
 /** The eight colours of the Google sign-in "G" mark: a third-party brand mark, not our drift. */

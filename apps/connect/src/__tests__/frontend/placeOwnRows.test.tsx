@@ -1,11 +1,12 @@
 /**
  * A Place's raised pull-up shows the Place's own events and posts, not everything its owner runs (QA review, 2026-12-22:
- * a trust in Atteridgeville seemed to run a dinner in Waterkloof). `ListingPullUp.ownRows` in `src/frontend/app/pull-up.jsx`.
+ * a trust in Atteridgeville seemed to run a dinner in Waterkloof). `ListingPullUp.ownRows` in `src/frontend/app/pull-up.tsx`.
  */
 import React from "react";
 import { describe, it, expect, beforeAll } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { browserJs } from "./support/browserJs";
 
 type Row = { id: string };
 type OwnRows = (
@@ -15,18 +16,18 @@ let ownRows: OwnRows;
 
 function load(file: string) {
   const src = readFileSync(join(process.cwd(), "src/frontend/app", file), "utf8");
-  new Function("window", "React", "document", src)(window, React, document);
+  new Function("window", "React", "document", browserJs(src))(window, React, document);
 }
 
 beforeAll(() => {
   const w = window as unknown as Record<string, unknown>;
   w.Icon = function Icon() { return null; };
   w.UI = { safeUrl: (u: unknown) => (/^https:\/\//i.test(String(u || "").trim()) ? String(u).trim() : "") };
-  load("data.jsx");
-  load("map-v2-strings.jsx");
-  load("map-v2-time.jsx");
-  load("map-v2-card.jsx");
-  load("pull-up.jsx");
+  load("data.tsx");
+  load("map-v2-strings.tsx");
+  load("map-v2-time.tsx");
+  load("map-v2-card.tsx");
+  load("pull-up.tsx");
   ownRows = (window as unknown as { ListingPullUp: { ownRows: OwnRows } }).ListingPullUp.ownRows;
 });
 

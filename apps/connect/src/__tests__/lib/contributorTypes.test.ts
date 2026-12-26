@@ -1,7 +1,7 @@
 /**
  * The 12 Contributor types (founder, 2026-09-26) live in TWO places by
  * necessity — `src/lib/categories.ts` (server validation) and
- * `src/frontend/app/data.jsx` (pickers, pins, cards; no build step, so no
+ * `src/frontend/app/data.tsx` (pickers, pins, cards; no build step, so no
  * shared import). This pins them together and pins the resolution rules the
  * map and cards depend on.
  */
@@ -10,6 +10,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { CONTRIBUTOR_TYPES, EVENT_CATEGORIES, isContributorType } from "@/lib/categories";
 import { CONTRIBUTOR_KINDS, CONTRIBUTOR_KIND_LABELS, isContributorKind } from "@/types/db";
+import { browserJs } from "../frontend/support/browserJs";
 
 type Cat = { id: string; name: string; short: string; hex: string; icon: string };
 type Data = {
@@ -22,9 +23,9 @@ type Data = {
 let DATA: Data;
 
 beforeAll(() => {
-  const src = readFileSync(join(process.cwd(), "src/frontend/app/data.jsx"), "utf8");
+  const src = readFileSync(join(process.cwd(), "src/frontend/app/data.tsx"), "utf8");
   const win: Record<string, unknown> = {};
-  new Function("window", src)(win);
+  new Function("window", browserJs(src))(win);
   DATA = win.DATA as Data;
 });
 

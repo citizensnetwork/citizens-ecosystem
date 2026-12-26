@@ -12,7 +12,7 @@ import {
 // ════════════════════════════════════════════════════════════════════
 //  The icon set is trimmed (QA fix plan PR F2, 2026-11-25): the page loads only the lucide icons the source names
 //  (scripts/frontend-vendor.js), not all ~2,000. An icon named only at runtime would draw as an empty square, so
-//  app/icons.jsx and map.jsx record every name the set lacks in window.__ccMissingIcons. This walks the main screens
+//  app/icons.tsx and map.tsx record every name the set lacks in window.__ccMissingIcons. This walks the main screens
 //  as a citizen, a contributor and an admin (demo mode, the same seeded map the other specs use) and fails on any.
 // ════════════════════════════════════════════════════════════════════
 

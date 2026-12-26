@@ -11,6 +11,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vite
 import { render, screen, fireEvent, cleanup, act } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { browserJs } from "./support/browserJs";
 
 type ReaderProps = {
   post: { id: string; title: string; body: string; image?: string; date?: string; createdAt?: string };
@@ -26,7 +27,7 @@ let back: { close: () => void } | null = null;
 
 function load(file: string) {
   const src = readFileSync(join(process.cwd(), "src/frontend/app", file), "utf8");
-  new Function("window", "React", "document", src)(window, React, document);
+  new Function("window", "React", "document", browserJs(src))(window, React, document);
 }
 
 beforeAll(() => {
@@ -51,7 +52,7 @@ beforeAll(() => {
     });
   }
   w.useBackGuard = useBackGuard;
-  load("map-v2-news.jsx");
+  load("map-v2-news.tsx");
   api = (window as unknown as { MapV2News: Api }).MapV2News;
 });
 
@@ -260,14 +261,14 @@ describe("where the reader is wired", () => {
   it("is registered after the gallery and before the sheet, in the page and the build", () => {
     const html = read("src/frontend/index.html");
     const build = read("scripts/build-frontend.js");
-    expect(html.indexOf("app/map-v2-gallery.jsx")).toBeLessThan(html.indexOf("app/map-v2-news.jsx"));
-    expect(html.indexOf("app/map-v2-news.jsx")).toBeLessThan(html.indexOf("app/map-v2-sheet.jsx"));
-    expect(build.indexOf("'map-v2-gallery.jsx'")).toBeLessThan(build.indexOf("'map-v2-news.jsx'"));
-    expect(build.indexOf("'map-v2-news.jsx'")).toBeLessThan(build.indexOf("'map-v2-sheet.jsx'"));
-    expect(html).toContain("app/map-v2-news.jsx?v=20261217h");
-    expect(html).toContain("app/profiles.jsx?v=20261224k");
-    expect(html).toContain("app/contributor-profile.jsx?v=20261224k");
-    expect(html).toContain("app/map-v2-strings.jsx?v=20261224k");
+    expect(html.indexOf("app/map-v2-gallery.tsx")).toBeLessThan(html.indexOf("app/map-v2-news.tsx"));
+    expect(html.indexOf("app/map-v2-news.tsx")).toBeLessThan(html.indexOf("app/map-v2-sheet.tsx"));
+    expect(build.indexOf("'map-v2-gallery.tsx'")).toBeLessThan(build.indexOf("'map-v2-news.tsx'"));
+    expect(build.indexOf("'map-v2-news.tsx'")).toBeLessThan(build.indexOf("'map-v2-sheet.tsx'"));
+    expect(html).toContain("app/map-v2-news.tsx?v=20261217h");
+    expect(html).toContain("app/profiles.tsx?v=20261224k");
+    expect(html).toContain("app/contributor-profile.tsx?v=20261224k");
+    expect(html).toContain("app/map-v2-strings.tsx?v=20261224n");
   });
 
   it("adds only the scrim blur and the reading width, and the card motion follows the duration token", () => {
@@ -286,12 +287,12 @@ describe("where the reader is wired", () => {
   });
 
   it("the profile news card is always the reader's button, with preserved line breaks", () => {
-    const src = read("src/frontend/app/contributor-profile.jsx");
+    const src = read("src/frontend/app/contributor-profile.tsx");
     expect(src).toContain("whitespace-pre-line");
     expect(src).toContain("line-clamp-3");
     expect(src).not.toContain("isMapV2");
     expect(src).toContain("MapV2News.Reader");
-    const sheet = read("src/frontend/app/map-v2-sheet.jsx");
+    const sheet = read("src/frontend/app/map-v2-sheet.tsx");
     expect(sheet).toContain("'data-news': ''");
     expect(sheet).toContain("aria-haspopup");
     expect(sheet).toContain("Str.news.readMore");
@@ -299,7 +300,7 @@ describe("where the reader is wired", () => {
   });
 
   it("raised pinpeek keeps the reader open for place/event posts (newsPosts, not only contributor posts)", () => {
-    const pull = read("src/frontend/app/pull-up.jsx");
+    const pull = read("src/frontend/app/pull-up.tsx");
     // every kind draws its posts from the store's own list, and the reader looks its post up there too, so nothing wipes it on mount
     expect(pull).toContain("events, newsPosts, places, now)");
     expect(pull).toContain("const post = reading && (newsPosts || []).find((p) => p.id === reading.id);");

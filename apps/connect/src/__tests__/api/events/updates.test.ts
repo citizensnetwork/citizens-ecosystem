@@ -165,7 +165,7 @@ describe("one update", () => {
 
 describe("the limits", () => {
   it("are the same in the app, the server and the database", () => {
-    const app = readFileSync(join(process.cwd(), "src/frontend/app/event-updates.jsx"), "utf8");
+    const app = readFileSync(join(process.cwd(), "src/frontend/app/event-updates.tsx"), "utf8");
     const sql = readFileSync(join(process.cwd(), "../../supabase/migrations/226_event_updates.sql"), "utf8");
     expect(app).toContain(`const UPDATE_MAX = ${UPDATE_MAX};`);
     expect(app).toContain(`const ALT_MAX = ${UPDATE_ALT_MAX};`);

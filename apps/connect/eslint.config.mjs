@@ -12,13 +12,10 @@ const eslintConfig = [
     typescript: true,
   }),
   {
-    // src/frontend/** is the standalone HTML/React frontend (browser React + Babel
-    // via CDN, no module imports). It is not part of the Next.js API build and must
-    // not be linted by the API's TypeScript/React rules. public/ and mobile-dist/
-    // are scripts/build-frontend.js's generated copies/bundles of that same
-    // frontend (gitignored build output) — same reasoning applies. .claude/** is
-    // gitignored session scratch (offload notes, design-reference uploads) —
-    // never product code.
+    // src/frontend/** is the browser app: typed by tsconfig.frontend.json and linted by
+    // eslint.frontend.config.mjs, not by the API's rules. public/ and mobile-dist/ are
+    // scripts/build-frontend.js's generated copies/bundles of it (gitignored build output).
+    // .claude/** is gitignored session scratch, never product code.
     ignores: [".next/**", "out/**", "build/**", "android/**", "ios/**", "src/frontend/**", "public/**", "mobile-dist/**", "coverage/**", ".claude/**", "next-env.d.ts"],
   },
 ];

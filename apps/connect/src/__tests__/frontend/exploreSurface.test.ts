@@ -1,5 +1,5 @@
 /**
- * Explore, pulled in over the map (founder's design, 2026-11-26; `src/frontend/app/connect-explore.jsx`). The pure
+ * Explore, pulled in over the map (founder's design, 2026-11-26; `src/frontend/app/connect-explore.tsx`). The pure
  * helpers behind its cards and previews: the label line, the line under a title, the facts a preview lists (only fields
  * we store), one gold main action per kind with at most three quiet ones, the fair daily order that keeps no listing at
  * the front for its size or age, and the sorts. The page itself, the swipe and the preview are in e2e/explore-surface.spec.ts.
@@ -36,7 +36,7 @@ beforeAll(() => {
   const DATA = {
     getItemCategory: (i: Item) => ({ "worship-prayer": { name: "Worship & Prayer" }, "hospitality-cafes": { name: "Hospitality & Cafés" } } as Record<string, { name: string }>)[String(i.category)] || null,
   };
-  W = loadFrontend("connect-explore.jsx", { DATA });
+  W = loadFrontend("connect-explore.tsx", { DATA });
   X = W.ConnectExplore as Api;
 });
 

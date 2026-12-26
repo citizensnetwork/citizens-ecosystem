@@ -84,7 +84,7 @@ const seed = smallSeed(FIXED_NOW);
 
 // ── category colour contrast (M5 inputs): every category hex vs white and vs the map bases
 {
-  const src = readFileSync('src/frontend/app/data.jsx', 'utf8');
+  const src = readFileSync('src/frontend/app/data.tsx', 'utf8');
   const hexes = [...new Set([...src.matchAll(/hex: '(#[0-9A-Fa-f]{6})'/g)].map((m) => m[1].toUpperCase()))];
   const bases = { white: '#FFFFFF', 'prod-map-base hsl(60,23%,97%)': '#F9F9F6', '--map-bg': '#EDE5D4' };
   const rows = hexes.map((h) => ({ hex: h, ...Object.fromEntries(Object.entries(bases).map(([k, v]) => [k, +contrast(h, v).toFixed(2)])) }));

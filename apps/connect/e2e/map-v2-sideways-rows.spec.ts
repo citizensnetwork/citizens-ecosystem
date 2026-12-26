@@ -3,7 +3,7 @@ import { mockMapNetwork, mockContributorDetail, openMap, makeSeed, FIXED_NOW, op
 import { touchSession, swipe, recordPointerEvents, pointerCounts, resetPointerCounts } from "./support/touch";
 
 // ════════════════════════════════════════════════════════════════════
-//  The News tab and Nearby are one row that scrolls sideways (app/map-v2-row.jsx), not a stack that grows with
+//  The News tab and Nearby are one row that scrolls sideways (app/map-v2-row.tsx), not a stack that grows with
 //  every post. This suite covers: the row renders (ten cards, one width, one height, the next card peeking),
 //  it scrolls sideways under a real thumb and snaps to a card, a vertical swipe on it still belongs to the sheet and
 //  the page, See all opens the whole list in place, the keyboard walks it without a trap, and the arrows
