@@ -444,10 +444,10 @@ function noteApp(id, kind: string) {
 // Search button now), so everything that button held is one tap from the nav.
 // Order (founder, 2026-12-09): Me, Map, Do, Explore — Do and Explore swapped on the pill.
 // Me still opens from the map's left edge and Explore from its right.
-const DOCK: { id: string; icon: string; page?: string; close?: boolean; emphasis?: boolean; door?: boolean; me?: boolean }[] = [
+const DOCK: { id: string; icon: string; page?: string; close?: boolean; emphasis?: boolean; me?: boolean }[] = [
   { id: 'me', icon: 'User', page: 'profile' },
   { id: 'map', icon: 'Map', close: true, emphasis: true },
-  { id: 'do', icon: 'LayoutGrid', door: true },
+  { id: 'do', icon: 'LayoutGrid', page: 'lets' },
   { id: 'explore', icon: 'Compass', page: 'explore' },
 ];
 const RAIL = [
@@ -758,7 +758,6 @@ function Explore(props) {
   const [stage, setStage] = useState(() => (matches(DESK_MQ) ? 'strip' : 'rest'));
   const [rail, setRail] = useState(true);
   const [me, setMe] = useState('');          // '' | 'rail' | 'dock': where the account menu is open
-  const [door, setDoor] = useState(false);
   // The kind switch in the pulled-up panel (All, Events, Places, Contributors), its category choice and the category it set.
   const [kind, setKind] = useState('all');
   const [filterOpen, setFilterOpen] = useState(false);
@@ -867,8 +866,6 @@ function Explore(props) {
     window.addEventListener('cc-explore-raise', take);
     return () => window.removeEventListener('cc-explore-raise', take);
   }, []);
-  // The Do menu folds whenever the panel changes its look.
-  useEffect(() => { setDoor(false); }, [mode]);
 
   // the chosen tab in view, in the middle of its row
   const tabKey = tile || sec;
@@ -1263,7 +1260,6 @@ function Explore(props) {
   const navSwiped = useRef(false);
   const stepPanel = (dir: number) => {
     setMe('');
-    setDoor(false);
     if (dir < 0) {
       if (props.level && props.onLevelReset) { props.onLevelReset(); return; }
       lower();
@@ -1290,7 +1286,6 @@ function Explore(props) {
       const next = onNav && X && X.swipeDir ? X.navNext('map', X.swipeDir(s, { x: ev.clientX, y: ev.clientY, t: ev.timeStamp })) : '';
       if (next && props.onGo) {
         navSwiped.current = true;
-        setDoor(false);
         props.onGo(next === 'explore' ? 'explore' : 'profile', {});
         return;
       }
@@ -1686,9 +1681,6 @@ function Explore(props) {
       onPointerDown: onStrokeDown, onClickCapture: onStrokeClick,
     },
       h('span', { 'data-mv2': 'nav-swipe', 'aria-hidden': 'true' }),
-      door && h('div', { 'data-mv2': 'dock-door', className: 'cn-glass', role: 'menu', 'aria-label': P.door.label },
-        h('button', { type: 'button', role: 'menuitem', onClick: () => { setDoor(false); if (props.onGo) props.onGo('lets', {}); } }, P.door.lets),
-        h('button', { type: 'button', role: 'menuitem', onClick: () => { setDoor(false); if (props.onGo) props.onGo('community', {}); } }, P.door.community)),
       DOCK.map((item) => {
         const lead = navIcon(item);
         if (item.me) return meItem('dock', item, { 'data-mv2': 'explore-nav' }, lead);
@@ -1697,14 +1689,11 @@ function Explore(props) {
           'data-emphasis': item.emphasis ? '' : undefined,
           // the highlight says where you are: with the panel up on a phone, that is Explore
           'aria-current': item.id === (phone && open ? 'explore' : 'map') ? 'page' : undefined,
-          'aria-expanded': item.door ? (door ? 'true' : 'false') : undefined,
           onClick: () => {
             setMe('');
             // Explore's second tap opens the Explore screen (founder, 2026-12-22: no time limit between the taps): the
             // first raises the pull-up, and a tap while it is open goes on to Explore
-            if (item.id === 'explore' && phone && open && props.onGo) { setDoor(false); props.onGo('explore', {}); return; }
-            if (item.door) { setDoor((v) => !v); return; }
-            setDoor(false);
+            if (item.id === 'explore' && phone && open && props.onGo) { props.onGo('explore', {}); return; }
             if (item.close) {
               if (props.level && props.onLevelReset) props.onLevelReset();
               setStage(desk ? 'strip' : 'rest');

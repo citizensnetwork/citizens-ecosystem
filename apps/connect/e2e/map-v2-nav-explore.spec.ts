@@ -313,10 +313,13 @@ test.describe("the map home on a phone", () => {
     }
   });
 
-  test("Do opens Let's… and Kingdom Projects from the nav", async ({ page }) => {
+  test("Do is a page of the nav, and stays the lit one on Kingdom Projects", async ({ page }) => {
     await open(page);
     await dock(page).locator("[data-nav='do']").click();
-    await page.getByRole("menuitem", { name: "Kingdom Projects" }).click();
+    await expect(page.locator('[data-screen="lets"]')).toBeVisible();
+    await expect(page.locator(".cn-phone-dock [data-nav='do']")).toHaveAttribute("aria-current", "page");
+    await page.getByRole("button", { name: /See what became of others/ }).click();
+    await expect(page.locator('[data-screen="community"]')).toBeVisible();
     await expect(page.locator(".cn-phone-dock [data-nav='do']")).toHaveAttribute("aria-current", "page");
   });
 });
@@ -573,7 +576,7 @@ test.describe("Me on a phone (founder, 2026-11-25)", () => {
 test.describe("desktop", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test("the nav sits beside the search bar, the crown's width, with no Do or Central; the sheet stays centred", async ({ page }) => {
+  test("the nav sits beside the search bar, the crown's width, with no Central; the sheet stays centred", async ({ page }) => {
     await open(page);
     await expect(page.locator(".cn-rail")).toHaveAttribute("data-open", "false");
     await expect(page.locator("aside")).toHaveCount(0);
@@ -584,7 +587,7 @@ test.describe("desktop", () => {
     expect(rail.width).toBeLessThan(80);
     expect(mark.x).toBeGreaterThanOrEqual(rail.x - 2);
     expect(mark.x + mark.width).toBeLessThanOrEqual(rail.x + rail.width + 8);
-    await expect(page.locator("[data-rail-item]")).toHaveCount(3);
+    expect(await page.locator("[data-rail-item]").evaluateAll((l) => l.map((x) => x.getAttribute("data-rail-item")))).toEqual(["me", "map", "do", "explore"]);
     await expect(page.getByRole("button", { name: "Your account" })).toHaveCount(0);
 
     await page.locator("[data-rail-item='me']").click();

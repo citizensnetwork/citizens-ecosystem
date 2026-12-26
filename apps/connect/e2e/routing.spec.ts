@@ -141,7 +141,7 @@ test.describe("Every public screen has its own URL and survives a reload", () =>
   const routes: [string, string, string][] = [
     ["/", "discover", "the map"],
     ["/explore", "explore", "Explore"],
-    ["/lets", "lets", "Let's…"],
+    ["/lets", "lets", "Do"],
     ["/community", "community", "Kingdom Projects"],
     [`/e/${EVENT_ID}`, "event", "an event"],
     [`/p/${PLACE_ID}`, "place", "a place"],
@@ -160,31 +160,50 @@ test.describe("Every public screen has its own URL and survives a reload", () =>
     });
   }
 
-  test("Let's lists the starters, keeps Kingdom Projects one tap away, and a starter publishes onto the page", async ({ page }) => {
+  test("Do's sentence starts a new event with its words, the event shows on Do, and Kingdom Projects is one tap away", async ({ page }) => {
     await openDemo(page);
     await page.goto("/lets");
     const screen = page.locator('[data-screen="lets"]');
     await expect(screen).toBeVisible({ timeout: 15_000 });
-    await expect(screen.getByRole("button", { name: "Let's Pray" })).toBeVisible();
-    await expect(screen.getByText("No gatherings yet. Start one above.")).toBeVisible();
-    await screen.getByRole("button", { name: "Kingdom Projects" }).click();
+    await expect(screen.getByText("Already happening")).toHaveCount(0);
+    await screen.getByRole("button", { name: /See what became of others/ }).click();
     await expect(page.locator('[data-screen="community"]')).toBeVisible();
     expect(path(page)).toBe("/community");
 
     await page.goto("/lets");
-    await screen.getByRole("button", { name: "Let's Pray" }).click();
+    await screen.locator("[data-slot='what']").click();
+    await page.getByRole("dialog").getByRole("button", { name: "worship" }).click();
+    await screen.locator("[data-slot='where']").click();
+    await page.getByRole("dialog").getByRole("button", { name: "in a park" }).click();
+    await screen.getByRole("button", { name: "Put it on the map" }).click();
     const form = page.getByRole("dialog", { name: "The essentials" });
-    await expect(form.getByLabel("What is it called?")).toHaveValue("Let's Pray");
-    await form.getByLabel("What is it called?").fill("Station prayer");
+    await expect(form.getByLabel("What is it called?")).toHaveValue("Let\u2019s worship in a park");
+    await expect(form.getByLabel("Day")).not.toHaveValue("");
     await form.getByLabel("Day").fill("2099-02-05");
     await form.getByLabel("Starts").fill("18:00");
     await form.getByPlaceholder("Where is it held?").fill("Hatfield station");
     await form.getByRole("button", { name: "See your event" }).click();
-    await page.getByRole("button", { name: "Put it on the map" }).click();
+    await page.locator("[data-studio='event']").getByRole("button", { name: "Put it on the map" }).click();
     await page.getByRole("button", { name: "Put it on the map now" }).click();
     await page.getByRole("button", { name: "Done" }).click();
-    await expect(page.locator("[data-mv2='lets-card']")).toContainText("Station prayer");
+    await expect(screen.locator("[data-part='happening'] [data-mv2='do-line']")).toContainText("worship in a park");
     expect(path(page)).toBe("/lets");
+  });
+
+  test("Do on a phone: the sentence starts clear of the crown, nothing runs off the side, and the last line clears the nav", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openDemo(page);
+    await page.goto("/lets");
+    const screen = page.locator('[data-screen="lets"]');
+    await expect(screen.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 15_000 });
+    const box = async (sel: string) => (await page.locator(sel).last().boundingBox())!;
+    const crown = await box(".cn-phone-crown");
+    expect((await box("[data-mv2='do-words'] h1")).y).toBeGreaterThanOrEqual(crown.y + crown.height);
+    expect((await box("[data-mv2='do-say']")).y).toBe(0);
+    await screen.locator("#main-scroll").evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    const last = await box("[data-mv2='do-line']");
+    expect(last.y + last.height).toBeLessThanOrEqual((await box(".cn-phone-dock [data-nav='do']")).y);
+    expect(await screen.locator("#main-scroll").evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
   });
 
   test("a link to something the first page of the feed does not hold is fetched by id, with a loading state, not 'not found'", async ({ page }) => {

@@ -44,7 +44,7 @@ async function goTo(page: Page, want: "peek" | "half" | "full") {
   expect(await snapOf()).toBe(want);
 }
 
-/** A plain screen (Let's…): a normal scrolling page with no gesture handlers of its own. */
+/** A plain screen (Do): a normal scrolling page with no gesture handlers of its own. */
 async function openPlainPage(page: Page, native = false) {
   if (native) {
     // what the native bridge does at document start: it defines window.Capacitor before any page script runs

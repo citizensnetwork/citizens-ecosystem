@@ -95,6 +95,9 @@ function fromApiRow(r) {
     date: valid ? start.toISOString().slice(0, 10) : '',
     status: 'published',
     visibility: 'public',
+    coverPhoto: r.image_url || '',
+    lat: typeof r.latitude === 'number' ? r.latitude : null,
+    lng: typeof r.longitude === 'number' ? r.longitude : null,
   };
 }
 
@@ -120,6 +123,81 @@ function letsFeedPath(now?: any) {
   return base + (base.indexOf('?') === -1 ? '?' : '&') + 'lets=1';
 }
 
+// ── Do's sentence: "Let's pray / this Saturday / in Hatfield" (lets.tsx) ──────────────
+//  Every choice is something the new gathering really starts from: a day of the calendar, or an area Connect lists.
+
+export interface WhenChoice { id: string; date: string; every: '' | 'week' }
+export interface Area { id: string; name: string; parent_id: string | null; level: string; centroid_lat: number | null; centroid_lng: number | null }
+export interface Spot { lat: number; lng: number }
+export interface WhereChoice { id: string; area: Area | null }
+
+/** Days that have a name of their own, always on the same date. Offered while they are at most two weeks away. */
+const NAMED_DAYS = [
+  { id: 'christmasEve', month: 12, day: 24 }, { id: 'christmas', month: 12, day: 25 },
+  { id: 'newYearsEve', month: 12, day: 31 }, { id: 'newYear', month: 1, day: 1 },
+];
+const NAMED_WITHIN = 14;
+const SATURDAY = 6;
+const dayKey = (d: Date) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const daysOn = (from: Date, n: number) => new Date(from.getFullYear(), from.getMonth(), from.getDate() + n);
+
+/** On a Saturday the day offered is the next one ('nextSaturday'): today may be over. A weekly one has no day yet: it is asked next. */
+function whenChoices(now: Date): WhenChoice[] {
+  const wait = (SATURDAY - now.getDay() + 7) % 7;
+  const out: WhenChoice[] = [
+    { id: wait ? 'saturday' : 'nextSaturday', date: dayKey(daysOn(now, wait || 7)), every: '' },
+  ];
+  if (wait !== 1) out.push({ id: 'tomorrow', date: dayKey(daysOn(now, 1)), every: '' });   // on a Friday tomorrow is this Saturday
+  for (let n = 2; n <= NAMED_WITHIN; n++) {
+    const d = daysOn(now, n);
+    const named = NAMED_DAYS.find((x) => x.month === d.getMonth() + 1 && x.day === d.getDate());
+    if (named) out.push({ id: named.id, date: dayKey(d), every: '' });
+  }
+  return out.concat({ id: 'weekly', date: '', every: 'week' });
+}
+
+const PHRASES = ['church', 'park', 'home'];
+const centreOf = (a: Area): Spot | null => (typeof a.centroid_lat === 'number' && typeof a.centroid_lng === 'number' ? { lat: a.centroid_lat, lng: a.centroid_lng } : null);
+/** The suburb a person stands in, as near as its middle can tell; null when nothing is close. */
+function areaAt(areas: Area[], here: Spot | null, within: number): Area | null {
+  const km = window.CCLocation && window.CCLocation.haversineKm;
+  if (!here || !km) return null;
+  let best: Area | null = null;
+  let least = within;
+  areas.forEach((a) => {
+    const c = centreOf(a);
+    const far = c ? km(here, c) : Infinity;
+    if (far <= least) { best = a; least = far; }
+  });
+  return best;
+}
+/** First the area they are in (or the city the map last showed), then the drawing's three, then the city and its other suburbs. */
+function whereChoices(city: Area | null, suburbs: Area[], near: Area | null): WhereChoice[] {
+  const of = (a: Area): WhereChoice => ({ id: a.id, area: a });
+  const first = near || city;
+  const rest = (near && city ? [city] : []).concat(suburbs.filter((a) => a !== near));
+  return (first ? [of(first)] : []).concat(PHRASES.map((id) => ({ id, area: null })), rest.map(of));
+}
+
+/** What the new event starts from (openCreate's preset): the sentence is its name, and an area is where its pin starts, still to be put right. */
+function presetOf(starterId: string, title: string, when: WhenChoice, where: WhereChoice) {
+  const at = where.area ? centreOf(where.area) : null;
+  return Object.assign({ letsStarter: starterId, title, date: when.date, every: when.every }, at ? { near: at } : null);
+}
+
+// ── A need: how many people it takes decides which goal it is (WORLD configuration ideas.tiers) ──
+export interface Tier { id: string; label: string; min: number; max: number; fixed?: boolean }
+const tierFor = (tiers: Tier[], people: number): Tier | null => (Number.isInteger(people) && tiers.find((t) => people >= t.min && people <= t.max)) || null;
+/** The numbers a goal can be, joined where they meet: [[1, 1000], [5000, 5000], [10000, 10000]]. */
+function goalRanges(tiers: Tier[]): [number, number][] {
+  const out: [number, number][] = [];
+  tiers.slice().sort((a, b) => a.min - b.min).forEach((t) => {
+    const last = out[out.length - 1];
+    if (last && t.min <= last[1] + 1) last[1] = Math.max(last[1], t.max); else out.push([t.min, t.max]);
+  });
+  return out;
+}
+
 export const LETS = {
   STARTERS: STARTERS,
   starterById: starterById,
@@ -130,5 +208,6 @@ export const LETS = {
   fromApiRow: fromApiRow,
   mergeActivities: mergeActivities,
   letsFeedPath: letsFeedPath,
+  whenChoices, whereChoices, areaAt, presetOf, tierFor, goalRanges,
 };
 window.LETS = LETS;

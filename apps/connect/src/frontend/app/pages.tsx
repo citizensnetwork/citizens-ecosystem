@@ -127,9 +127,10 @@ function IdeaComposer({ onClose }: { onClose: Fn }) {
     h(Button, { variant: 'gold', className: 'w-full', icon: 'Send', disabled: !valid || busy, onClick: submit }, busy ? 'Sending…' : 'Suggest this need'));
 }
 
+/** nav.params.tab: opened at one of its lists (Do's "See what became of others", lets.tsx). */
 function CommunityPage() {
-  const { ideas } = window.useApp();
-  const [tab, setTab] = useState('voting');
+  const { ideas, nav } = window.useApp();
+  const [tab, setTab] = useState((nav && nav.params && nav.params.tab) || 'voting');
   const [composing, setComposing] = useState(false);
   const map = { voting: 'voting', process: 'inProcess', confirmed: 'confirmed' };
   const list = ideas.filter((i) => i.status === map[tab]);
