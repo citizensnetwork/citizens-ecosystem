@@ -198,10 +198,11 @@ function Compose({ own, trial, busy, note, onSend, onCancel }: { own: boolean; t
     setThumb(url);
     return () => URL.revokeObjectURL(url);
   }, [form.photo]);
-  const pick = (e) => {
-    const f = e.target.files && e.target.files[0];
+  const pick = async (e) => {
+    const picked = e.target.files && e.target.files[0];
     e.target.value = '';
-    if (!f) return;
+    if (!picked) return;
+    const f = await window.CCPhoto.shrink(picked);      // a phone's photo, small enough to send, before its size is judged
     const bad = photoProblem(f);
     setProblem(bad);
     if (!bad) up({ photo: f });

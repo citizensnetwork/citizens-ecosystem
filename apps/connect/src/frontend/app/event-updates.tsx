@@ -371,10 +371,11 @@ function Composer({ eventId, onPosted }: { eventId: any; onPosted: Fn }) {
     setThumb(url);
     return () => URL.revokeObjectURL(url);
   }, [photo]);
-  const choose = (e) => {
-    const f = e.target.files && e.target.files[0];
+  const choose = async (e) => {
+    const picked = e.target.files && e.target.files[0];
     e.target.value = '';
-    if (!f) return;
+    if (!picked) return;
+    const f = await window.CCPhoto.shrink(picked);      // a phone's photo, small enough to send, before its size is judged
     const bad = PP.photoProblem(f);
     setNote(bad);
     if (!bad) setPhoto(f);

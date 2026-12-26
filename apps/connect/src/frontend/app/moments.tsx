@@ -57,6 +57,7 @@ function MomentsBox({ sb, me, contributorId, own, start, toast, onChanged }: { s
   const [text, setText, forgetText] = window.useKept('moment:' + (contributorId || me), start || '');
   const [image, setImage, forgetImage] = window.useKept('moment-photo:' + (contributorId || me), '');
   const [busy, setBusy] = useState('');        // 'post' | the id being taken down
+  const [adding, setAdding] = useState(false);  // the photo is on its way: the note waits for it
 
   if (!sb || !me) return h('p', { 'data-moments-box': '' }, 'Sign in to post a note.');
 
@@ -67,7 +68,7 @@ function MomentsBox({ sb, me, contributorId, own, start, toast, onChanged }: { s
   const changed = async () => { await mine.reload(); if (onChanged) onChanged(); };
 
   const post = async () => {
-    if (verdict !== 'ok' || full || busy) return;
+    if (verdict !== 'ok' || full || busy || adding) return;
     setBusy('post');
     try {
       const r = await M.post(sb, contributorId ? { contributorId } : me, text, image);
@@ -98,9 +99,9 @@ function MomentsBox({ sb, me, contributorId, own, start, toast, onChanged }: { s
             h('textarea', { value: text, rows: 3, 'data-moments-text': '', 'aria-label': 'Your note for today', 'aria-describedby': 'moments-count', onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setText(e.target.value), placeholder: 'e.g. Tonight’s prayer walk starts at the north gate.' })),
           h('small', { id: 'moments-count', 'data-moments-count': over ? 'over' : 'ok', 'data-mv2': over ? 'portal-error' : undefined },
             over ? (used - M.MAX_CHARS) + ' too many' : (M.MAX_CHARS - used) + ' left'),
-          h('div', { 'data-mv2': 'portal-group' }, h('h3', { 'data-mv2': 'cp-h' }, 'Photo, if you like'), h(MediaPicker, { value: image, onChange: setImage, aspect: '16/9', label: 'photo', scope: 'event-cover' })),
+          h('div', { 'data-mv2': 'portal-group' }, h('h3', { 'data-mv2': 'cp-h' }, 'Photo, if you like'), h(MediaPicker, { value: image, onChange: setImage, onBusy: setAdding, aspect: '16/9', label: 'photo', scope: 'event-cover' })),
           h('small', null, 'This clears itself after a day.'),
-          h('button', { type: 'button', 'data-mv2': 'cp-action', 'data-primary': '', 'data-moments-post': '', disabled: verdict !== 'ok' || !!busy, onClick: post }, busy === 'post' ? 'Posting…' : 'Post')),
+          h('button', { type: 'button', 'data-mv2': 'cp-action', 'data-primary': '', 'data-moments-post': '', disabled: verdict !== 'ok' || !!busy || adding, onClick: post }, busy === 'post' ? 'Posting…' : adding ? 'Adding your photo…' : 'Post')),
     mine.status === 'loading' ? h('p', { role: 'status', 'data-mv2': 'portal-empty' }, 'Loading your notes…') : null,
     mine.status === 'error' ? h('p', { role: 'alert', 'data-mv2': 'portal-error' }, 'We could not load your notes. Close this and open it again.') : null,
     !own && mine.list.length ? h('ul', { 'data-moments-list': '', role: 'list', 'data-mv2': 'portal-list' },
