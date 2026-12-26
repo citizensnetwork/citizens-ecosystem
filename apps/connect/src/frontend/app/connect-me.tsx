@@ -425,6 +425,8 @@ function Page({ space }: { space?: string }) {
   const [as, setAs] = window.useKept('me-as', window.MeIdentity.ME);
   const [drafts, setDrafts] = window.useKept('me-share', {});   // one for each of them
   const [up, setUp] = useState<Record<string, boolean>>({});
+  const [seen, setSeen] = useState<React.ComponentProps<typeof window.MeIdentity.NoteSheet>['note'] | null>(null);      // what is up now, opened
+  const [gone, setGone] = useState(0);
   const who = window.MeIdentity.identitiesOf(app);
   const me = who[0];
   const now = who.find((x) => x.id === as) || me;
@@ -454,19 +456,20 @@ function Page({ space }: { space?: string }) {
     Suggest: () => h(Panel, { title: Q.suggest, onBack: back }, h(window.QuietCorner.Suggest, { app, onDone: back })),
     Looking: () => h(Panel, { title: T.looksAsk, why: T.looksAskWhy, onBack: back }, h(Looking, { app, onDone: back })),
   };
-  const { Switch: As, ShareBox, Hero, Organisation } = window.MeIdentity;
+  const { Switch: As, ShareBox, NoteSheet, Hero, Organisation } = window.MeIdentity;
   const between = app.authed ? h(React.Fragment, null,
     h(As, { list: who, who: now, me, onPick: pick }),
     now === me ? h(window.MePerson.AboutMe, { app, onEdit: () => setEdit(true) }) : h(window.MeIdentity.AboutUs, { app, who: now }),
-    h(ShareBox, { key: now.id, app, who: now, me, drafts, setDrafts, onUp, onSelf: () => setAs(me.id) })) : null;
+    h(ShareBox, { key: now.id, app, who: now, me, up: !!up[now.id], version: gone, drafts, setDrafts, onUp, onSee: setSeen, onSelf: () => setAs(me.id) })) : null;
   const sheet = sheets[panel];
   // what is behind an open sheet is out of reach until it is closed
   return h(React.Fragment, null,
-    h('div', { className: 'connect-scroll me-scroll', 'data-screen': 'profile', inert: sheet || edit ? 'true' : undefined },
+    h('div', { className: 'connect-scroll me-scroll', 'data-screen': 'profile', inert: sheet || edit || seen ? 'true' : undefined },
       h('div', { className: 'cn-page me-page', 'data-as-now': now.id, style: { '--who': now.colour } as React.CSSProperties },
         now !== me ? h(React.Fragment, null, h(Hero, { app, who: now, up: !!up[now.id], onSettings: () => setPanel('Settings') }), between, h(Organisation, { key: now.id, app, who: now, onSelf: () => setAs(me.id) }))
           : h(Personal, { app, listing, shown, up: !!up[now.id], onSpace: setPanel, onEdit: () => setEdit(true), between }))),
     edit ? h(Editor, { app, shown, onClose: () => setEdit(false) }) : null,
+    seen ? h(NoteSheet, { app, who: now, note: seen, onBack: () => setSeen(null), onGone: () => { setSeen(null); setGone((n) => n + 1); } }) : null,
     sheet ? sheet() : null);
 }
 

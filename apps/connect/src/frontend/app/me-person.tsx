@@ -272,9 +272,9 @@ function Person({ app, mine, listing, onSpace }: { app: App; mine: EventRow[]; l
 
 /**
  * A sheet over the page: its name, one way back, and a scroller of its own. A press beside it, Escape and the phone's Back all close it.
- * `held`: whoever drew it already answers the phone's Back. `inner`: it stands on another sheet, so its button says Back.
+ * `small`: a quieter head, for one thing. `tone`: the colour of whoever it is about. `held`: whoever drew it already answers the phone's Back. `inner`: it stands on another sheet, so its button says Back.
  */
-function Panel({ title, why, inner, onBack, screen, held, children }: { title: string; why?: string; inner?: boolean; onBack: () => void; screen?: string; held?: boolean; children?: React.ReactNode }) {
+function Panel({ title, why, inner, small, tone, onBack, screen, held, children }: { title: string; why?: string; inner?: boolean; small?: boolean; tone?: string; onBack: () => void; screen?: string; held?: boolean; children?: React.ReactNode }) {
   window.useBackGuard(!held, onBack);
   const box = useRef<HTMLDivElement>(null);
   const close = useRef(onBack);
@@ -288,7 +288,7 @@ function Panel({ title, why, inner, onBack, screen, held, children }: { title: s
     return () => { document.removeEventListener('keydown', onKey); window.setTimeout(() => { if (from && from.isConnected && document.activeElement === document.body) from.focus({ preventScroll: true }); }, 0); };
   }, []);
   const T = W();
-  return h('div', { className: 'me-sheet', 'data-hscroll': '', 'data-inner': inner ? '' : undefined },
+  return h('div', { className: 'me-sheet', 'data-hscroll': '', 'data-inner': inner ? '' : undefined, 'data-small': small ? '' : undefined, style: tone ? { '--who': tone } as React.CSSProperties : undefined },
     h('div', { className: 'me-sheet-dim', 'aria-hidden': 'true', onClick: onBack }),
     h('div', { ref: box, className: 'me-sheet-box', role: 'dialog', 'aria-modal': true, 'aria-label': title, tabIndex: -1 },
       h('header', null, h('div', null, h('h1', null, title), why ? h('p', null, why) : null),

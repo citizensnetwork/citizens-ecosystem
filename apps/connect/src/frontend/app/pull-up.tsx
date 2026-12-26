@@ -364,7 +364,7 @@ function PullUp({ id, type, view, onPick, onClose, onFull, nest }: { id: any; ty
           ],
           by: ownerName ? {
             word: Str.by, name: ownerName, src: owner && owner.profilePhoto, fit: owner && window.UI.logoFit(owner.kind),
-            label: Str.lp.openOwner(ownerName), owner: owner && owner.id, onClick: owner ? () => onPick(owner.id, 'contributor') : undefined,
+            label: Str.lp.openOwner(ownerName), owner: owner && owner.id, ring: !!owner && owner.hasMoment === true, onClick: owner ? () => onPick(owner.id, 'contributor') : undefined,
           } : null,
           tiles: h(window.ListingActions.Tiles, { actions, full: { label: Str.pull.fullPage, onClick: openPage } }),
         })),

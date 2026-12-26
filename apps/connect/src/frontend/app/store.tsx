@@ -3398,10 +3398,12 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
     const M = window.CCMoments;
     if (!M || !M.refreshLive) return undefined;
     let alive = true;
+    // whoever runs it sees the ring for as long as the Moment is up; everybody else until they have read it
+    const own = (realUser && realUser.ownListingIds) || [];
     const apply = () => {
       if (!alive) return;
       setContributors((prev) => prev.map((c) => {
-        const next = M.hasUnread(c.id);
+        const next = M.hasUnread(c.id) || (own.indexOf(c.id) !== -1 && M.liveIdsFor(c.id).length > 0);
         return c.hasMoment === next ? c : Object.assign({}, c, { hasMoment: next });
       }));
       if (M.hasUnreadListing) {

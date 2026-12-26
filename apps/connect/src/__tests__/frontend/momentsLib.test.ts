@@ -16,6 +16,7 @@ type Api = {
   SEEN_KEY: string;
   clean: (t: unknown) => string;
   size: (t: unknown) => number;
+  titleOf: (words: string) => string;
   check: (t: unknown) => "ok" | "empty" | "too_long";
   live: (list: unknown, now?: number) => Moment[];
   KEEP_DAYS: number;
@@ -177,6 +178,33 @@ describe("post", () => {
   it("any other failure is thrown, and an unrelated P0001 is not mistaken for the limit", async () => {
     await expect(M.post(fake({ error: { code: "P0001", message: "something else" } }).sb, "me", "x")).rejects.toMatchObject({ code: "P0001" });
     await expect(M.post(fake({ error: { code: "500", message: "boom" } }).sb, "me", "x")).rejects.toMatchObject({ code: "500" });
+  });
+});
+
+describe("a title out of a note", () => {
+  it("is its first line, cut between two words", () => {
+    expect(M.titleOf("  Buns till ten\nCome early ")).toBe("Buns till ten");
+    const long = M.titleOf("The morning show moves to the square on Friday and everybody who wants to can come");
+    expect(long).toMatch(/ on Friday and\u2026$|\u2026$/);
+    expect(long.length).toBeLessThanOrEqual(61);
+  });
+});
+
+describe("the rings in this app", () => {
+  it("are on as soon as an organisation's Moment is up, and off as soon as it is down", async () => {
+    let told = 0;
+    const off = M.onChange(() => { told += 1; });
+    const row = { id: "fresh", body: "Hi", image_url: null, created_at: "", expires_at: "" };
+    await M.post(fake({ data: row }).sb, { contributorId: "c-new" }, "Hi");
+    expect(M.liveIdsFor("c-new")).toEqual(["fresh"]);
+    expect(M.hasUnread("c-new")).toBe(true);
+    await M.takeDown(fake({}).sb, "fresh");
+    expect(M.hasUnread("c-new")).toBe(false);
+    expect(told).toBe(2);
+    // a person's own note rings no listing
+    await M.post(fake({ data: { ...row, id: "mine" } }).sb, "user-1", "Hi");
+    expect(told).toBe(2);
+    off();
   });
 });
 

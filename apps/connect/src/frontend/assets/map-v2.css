@@ -126,6 +126,9 @@
   --paper-shade: rgba(54, 48, 25, 0.1);
   --paper-shade-2: rgba(54, 48, 25, 0.14);
   --paper-off: #c9c2b2;  /* a switch that is off */
+  --paper-land: #eae5d8;  /* a drawn bit of map: the ground, a road, a park */
+  --paper-road: #ffffff;
+  --paper-park: #d3dfc4;
   /* a card that takes a colour of its own: this much of the colour, over this; and the colour itself as an icon */
   --paper-tint: 13%;
   --paper-tint-on: #fbf9f5;
@@ -135,6 +138,7 @@
   /* The shell's text sizes and corners between the shared steps above. */
   --cn-fs-10: 10px;
   --cn-fs-11: 11px;
+  --cn-fs-12: 12px;
   --cn-fs-13: 13px;
   --cn-fs-15: 15px;
   --cn-fs-16: 16px;
@@ -498,6 +502,9 @@
   --paper-ink-2: #b9ae9a;
   --paper-line: rgba(247, 244, 238, 0.16);
   --paper-off: #4a443b;
+  --paper-land: #24211d;
+  --paper-road: #3b362f;
+  --paper-park: #26301f;
   --paper-tint: 42%;
   --paper-tint-on: #14120f;
   --paper-acc: 45%;
@@ -5850,6 +5857,14 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   border-radius: var(--radius-full);
   pointer-events: none;
   z-index: var(--z-sticky);
+}
+/* a spot they are out at keeps its green ring; the gold one stands round it */
+.mv2-pin--popup [data-mv2='pin-moment-ring'] {
+  inset: calc((var(--pin-size) - var(--pin-live-ring)) / 2 - var(--pin-ring-w));
+}
+[data-mv2='cp-by'] [data-mv2='moment-ring'] {
+  margin: 0;
+  border-radius: var(--radius-full);
 }
 
 /* ── 4o. Contributor profile page (app/contributor-profile.tsx): the one page behind every "View full profile" ── */

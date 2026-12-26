@@ -193,7 +193,7 @@ function Shell({ type, id, item, plate, meta, live, chips, actions, parts, photo
     h(Hero.Hero, {
       back: onBack ? { label: Str.back, onClick: onBack } : null, plate, live, chips, title: item.title || item.name, meta,
       by: name ? {
-        word: Str.by, name, src: org && org.profilePhoto, fit: org && window.UI.logoFit(org.kind), label: Str.openOwner(name),
+        word: Str.by, name, src: org && org.profilePhoto, fit: org && window.UI.logoFit(org.kind), label: Str.openOwner(name), ring: !!org && org.hasMoment === true,
         onClick: org ? () => go('profile', { id: org.id }) : undefined,
       } : null,
       tiles: h(window.ListingActions.Tiles, { actions }),

@@ -8,7 +8,8 @@
 //    identitiesOf(app)   the person first, then what they own, then what they help with. Only real seats (team_memberships, store.tsx)
 //    kindsOf(who, has)   what this one may share. The database decides again: a Moment is its owner's, a post and an update an editor's too
 //    Switch              "You're here as", drawn only when there is somebody else to be
-//    ShareBox            one box; the kind decides where it goes. Every kind is a real way to share that existed before this page
+//    ShareBox            one line that opens; the kind decides where it goes. Every kind is a real way to share that existed before this page
+//    NoteSheet           what is up now, opened: where it shows, and what can still be done with it
 //    Hero                the picture, the plate and the name of an organisation (the person's own is in connect-me.tsx: theirs can be changed)
 //    HeroTools           what stands on either picture: the crown, back to the map (a phone has no rail), and the settings
 //    About               a few words about whoever is chosen, right under the switch: the same block for a person and an organisation
@@ -16,7 +17,7 @@
 //                        (founder, 2026-12-26). Everything else is in its portal
 //
 //  Two rules keep the voices apart:
-//    1. A draft belongs to one identity. It crosses to the person only when they press "Share it as yourself instead".
+//    1. A draft belongs to one identity. It crosses to the person only when they press "or post as yourself".
 //    2. Nothing is sent as an organisation until the store acts for that same one (app.activeContributorId), so a slow change of
 //       organisation can never publish under the wrong name.
 //
@@ -32,8 +33,8 @@ interface Identity { id: string; role: Role; name: string; short: string; photo:
 interface Listing { id: string; name?: string; profilePhoto?: string; coverPhoto?: string; category?: string; bio?: string; slug?: string; kind?: string; location?: string; noFixedLocation?: boolean; verified?: boolean }
 interface Seat { id: string; role: Role; contributor: Listing }
 interface EventRow { id: string; title?: string; startsAt?: string; date?: string; status?: string; location?: string; coverPhoto?: string }
-interface PlaceRow { id: string; name?: string; address?: string; status?: string }
-interface Note { id: string; body: string; created_at: string; image_url?: string }
+interface PlaceRow { id: string; name?: string; address?: string; status?: string; organizerId?: string | null; lat?: number | null; lng?: number | null; category?: string }
+interface Note { id: string; body: string; created_at: string; image_url?: string; news_post_id?: string | null }
 interface Member { id: string; role: string; status: string; member: MemberName | MemberName[] | null }
 interface PopUp { id: string; endsAt: string; hidden: boolean; asked: boolean }
 interface MemberName { full_name?: string; avatar_url?: string }
@@ -56,8 +57,11 @@ interface App {
   openCreate: (kind: string, record?: Listing | null, preset?: { asMe?: boolean; words?: string; view?: string; letsStarter?: string }) => void;
   noteUpdate: (eventId: string, words: string) => void;
   myDetails: { ready: boolean };
+  myProfileMeta?: { handle?: string } | null;
+  newsPosts?: { contributorId?: string; body?: string }[];
+  shareLink: (to: { page: string; params: Record<string, string> }) => void;
   leaveTeam: (id: string) => Promise<boolean>;
-  createNewsPost: (form: { title: string; body: string; photos: { file: File; alt: string }[] }, done: (ok: boolean) => void) => void;
+  createNewsPost: (form: { title: string; body: string; image?: string; photos?: { file: File; alt: string }[] }, done: (ok: boolean) => void) => void;
 }
 /** What somebody has begun to share: kept while the app is open, one for each identity. */
 interface Draft { kind: Kind | ''; text: string; title: string; alt: string; photo: File | null; place: PlaceRow | null; event: string; gather: string }
@@ -67,7 +71,7 @@ const EMPTY: Draft = { kind: '', text: '', title: '', alt: '', photo: null, plac
 const TITLE_MAX = 200;      // news_posts.title
 const POST_MAX = 5000;      // news_posts.body
 const LEFT_FROM = 40;       // the count of characters left appears near the end only
-const FOUND = 5;            // places offered at a time
+const FOUND = 3;            // places offered at a time
 const SOON = 6;             // events on the row under "What's next"
 const SHORT = 13;           // letters of a name that fit under a face, three across on a phone
 const PHOTOS = 'image/jpeg,image/png,image/webp';
@@ -153,57 +157,137 @@ function Switch({ list, who, me, onPick }: { list: Identity[]; who: Identity; me
 
 // ── sharing ───────────────────────────────────────────────────────
 
-/** A photo to send, and its words. Nothing is uploaded before the whole thing is sent. */
-function PhotoPart({ draft, set, described, busy, why, onPicking, onProblem }: { draft: Draft; set: (patch: Partial<Draft>) => void; described: boolean; busy: boolean; why: React.ReactNode; onPicking: (on: boolean) => void; onProblem: (words: string) => void }) {
-  const W = T();
-  const file = useRef<HTMLInputElement>(null);
+/** A picture that is chosen but not sent, as something an <img> can show. */
+function useThumb(photo: File | null): string {
   const [thumb, setThumb] = useState('');
   useEffect(() => {
-    if (!draft.photo || !URL.createObjectURL) { setThumb(''); return undefined; }
-    const url = URL.createObjectURL(draft.photo);
+    if (!photo || !URL.createObjectURL) { setThumb(''); return undefined; }
+    const url = URL.createObjectURL(photo);
     setThumb(url);
     return () => URL.revokeObjectURL(url);
-  }, [draft.photo]);
-  const choose = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const picked = e.target.files && e.target.files[0];
-    e.target.value = '';
-    if (!picked) return;
-    onPicking(true);                                    // nothing goes out without the photo that is on its way
-    const f = await window.CCPhoto.shrink(picked);      // a phone's photo, small enough to send, before its size is judged
-    onPicking(false);
-    const bad = window.CCPlacePosts.photoProblem(f);
-    onProblem(bad);
-    if (!bad) set({ photo: f });
-  };
-  return h(React.Fragment, null,
-    h('input', { ref: file, type: 'file', accept: PHOTOS, hidden: true, 'aria-label': W.photo, onChange: choose }),
-    draft.photo ? h('div', { className: 'me-share-photo' },
-      thumb ? h('img', { src: thumb, alt: '' }) : null,
-      described ? h('label', null, h('span', null, W.photoAlt), h('input', { type: 'text', 'data-gap': 'alt', maxLength: window.EventUpdates.ALT_MAX, value: draft.alt, onChange: (e: React.ChangeEvent<HTMLInputElement>) => set({ alt: e.target.value }) })) : null) : null,
-    h('div', { className: 'me-share-line' }, why, h('button', { type: 'button', className: 'me-share-photo-do', disabled: busy, 'aria-label': draft.photo ? W.photoOff : W.photo, title: draft.photo ? W.photoOff : W.photo, onClick: () => { if (draft.photo) set({ photo: null, alt: '' }); else if (file.current) file.current.click(); } },
-      h(Glyph, { name: draft.photo ? 'X' : 'Camera', size: 20 }))));
+  }, [photo]);
+  return thumb;
 }
 
-/** Which place this is about: typed, then pressed. Only places people can open are offered. */
-function PlacePart({ places, picked, onPick }: { places: PlaceRow[]; picked: PlaceRow | null; onPick: (p: PlaceRow | null) => void }) {
+interface Pin { key: string; icon: string }
+/** Where an organisation stands on the map: a place of its own, else where it is out today. A Moment rings every one of them. */
+function usePin(app: App, who: Identity): Pin | null {
+  const out: { id: string } | null = window.PopUps ? window.PopUps.useRunning(who.role === 'me' ? '' : who.id) : null;
+  if (who.role === 'me') return null;
+  const place = (app.places || []).find((p) => p.organizerId === who.id && Number.isFinite(p.lat) && Number.isFinite(p.lng) && (p.status || 'published') === 'published');
+  if (!place) return out ? { key: 'contributor:' + who.id, icon: 'Store' } : null;
+  const as = Object.assign({}, place, { type: 'place' });
+  const tile = window.MapV2Explore && window.MapV2Explore.tileFor(as);
+  const cat = window.DATA.getItemCategory(as);
+  return { key: 'place:' + place.id, icon: (tile && tile.icon) || (cat && cat.icon) || 'MapPin' };
+}
+
+/** A drawn bit of map with the organisation's ringed pin on it. The streets are a drawing; the pin, its colour and its name are theirs. */
+function OnMap({ who, pin }: { who: Identity; pin: Pin }) {
+  return h('span', { className: 'me-onmap', 'aria-hidden': 'true' },
+    h('svg', { viewBox: '0 0 320 120', preserveAspectRatio: 'xMidYMid slice' },
+      h('path', { 'data-park': '', d: 'M212-6h130v58l-96 22z' }),
+      h('path', { d: 'M-10 92 118 66 340 104M76-10 118 66 96 140M212-10 246 74 232 140', strokeWidth: 11 }),
+      h('path', { d: 'M-10 30 90 18M160 88 182 138M270 80 330 58', strokeWidth: 6 })),
+    h('span', null, h('span', { className: 'me-onmap-pin' }, h(Glyph, { name: pin.icon, size: 19 })), h('b', null, who.short)));
+}
+
+const Said = ({ words }: { words: string }) => (words.trim() ? h('small', null, words.trim()) : h('i'));
+
+/** Which place this is about, looked for inside the example: typed, then pressed. Only places people can open are offered. */
+function PlacePart({ places, picked, words, onPick }: { places: PlaceRow[]; picked: PlaceRow | null; words: string; onPick: (p: PlaceRow | null) => void }) {
   const W = T();
   const [q, setQ] = useState('');
-  if (picked) return h('div', { className: 'me-share-picked' }, h(Glyph, { name: 'MapPin', size: 18 }), h('b', null, picked.name), h('button', { type: 'button', className: 'me-link', onClick: () => onPick(null) }, W.change));
-  const words = q.trim().toLowerCase();
-  const found = words ? places.filter((p) => ((p.name || '') + ' ' + (p.address || '')).toLowerCase().indexOf(words) !== -1).slice(0, FOUND) : [];
+  if (picked) {
+    return h('div', { className: 'me-example-line' }, h('span', { className: 'me-example-icon', 'aria-hidden': 'true' }, h(Glyph, { name: 'MapPin', size: 22 })),
+      h('span', null, h('b', null, picked.name), h(Said, { words })),
+      h('button', { type: 'button', className: 'me-example-off', 'aria-label': W.otherPlace, onClick: () => { setQ(''); onPick(null); } }, h(Glyph, { name: 'X', size: 18 })));
+  }
+  const look = q.trim().toLowerCase();
+  const found = look ? places.filter((p) => ((p.name || '') + ' ' + (p.address || '')).toLowerCase().indexOf(look) !== -1).slice(0, FOUND) : [];
   return h('div', { className: 'me-share-place' },
-    h('label', null, h('span', null, W.whichPlace), h('input', { type: 'search', value: q, autoComplete: 'off', placeholder: W.placeHint, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setQ(e.target.value) })),
-    found.length ? h('ul', null, found.map((p) => h('li', { key: p.id }, h('button', { type: 'button', 'data-place': p.id, onClick: () => onPick(p) }, h('b', null, p.name), p.address ? h('small', null, p.address) : null)))) : null,
-    words && !found.length ? h('p', { role: 'status' }, W.noPlace) : null);
+    h('label', null, h(Glyph, { name: 'Search', size: 18 }), h('input', {
+      type: 'text', enterKeyHint: 'search', value: q, autoComplete: 'off', 'aria-label': W.whichPlace, placeholder: W.placeHint,
+      onChange: (e: React.ChangeEvent<HTMLInputElement>) => setQ(e.target.value),
+      // Enter looks, it does not send: with one answer left it is that one
+      onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter') { e.preventDefault(); if (found.length === 1) onPick(found[0]); } },
+    })),
+    found.length ? h('ul', null, found.map((p) => h('li', { key: p.id }, h('button', { type: 'button', 'data-place': p.id, onClick: () => onPick(p) }, h('b', null, p.name), p.address ? h('small', null, p.address) : null))))
+      : h('p', { role: 'status' }, look ? W.noPlace : W.placeHow));
 }
 
-/** The notes this identity has up now, each with a way to take it down. */
-function UpNow({ who, app, version, onUp }: { who: Identity; app: App; version: number; onUp: (id: string, up: boolean) => void }) {
+const EXAMPLE: Partial<Record<Kind, string>> = { gather: 'Users', event: 'CalendarDays', post: 'Newspaper' };
+/**
+ * What the chosen kind will look like once it is out (founder, 2026-12-26). It is drawn from what is already chosen and typed;
+ * what is still missing is a grey line, never a made-up example. A Moment of somebody with a pin shows the pin wearing the ring.
+ */
+function Example({ who, kind, words, title, icon, photo, pin, event }: { who: Identity; kind: Kind; words: string; title: string; icon: string; photo: string; pin: Pin | null; event?: EventRow }) {
+  const ring = kind === 'note' || kind === 'moment';
+  const day = kind === 'update' && event ? window.MapV2Time.dateParts(event.startsAt || event.date || '') : null;
+  const shot = photo ? h('img', { src: photo, alt: '', draggable: false }) : null;
+  if (kind === 'moment' && pin) {
+    return h(React.Fragment, null, h(OnMap, { who, pin }), shot,
+      h('span', { className: 'me-example-line', 'data-small': '' }, h('span', { className: 'me-ringed' }, h(Face, { who, size: 26 })), h('span', null, h(Said, { words }))));
+  }
+  const head = ring ? who.short : title;
+  return h(React.Fragment, null, shot, h('span', { className: 'me-example-line' },
+    ring ? h('span', { className: 'me-ringed' }, h(Face, { who, size: 42 }))
+      : day ? h('span', { className: 'me-example-day' }, h('b', null, day.day), h('small', null, day.month))
+        : h('span', { className: 'me-example-icon' }, h(Glyph, { name: icon || EXAMPLE[kind] || 'CalendarDays', size: 22 })),
+    h('span', null, head ? h('b', null, head) : h('i', { 'data-short': '' }), h(Said, { words }))));
+}
+
+const PULL = 72;            // px the example follows a finger, at most
+const TURN = 32;            // px that make it the next one
+const STILL = 10;           // px a finger may move and still be a press
+/** Left or right on the example and the button under it brings the next way to share. A swipe that ends on a button does not press it. */
+function useSwipe(onTurn: (by: number) => void) {
+  const from = useRef<number | null>(null);
+  const swiped = useRef(false);
+  const settle = useRef(0);
+  const [dx, setDx] = useState(0);
+  useEffect(() => () => window.clearTimeout(settle.current), []);
+  const turn = (by: number) => {
+    onTurn(by);
+    setDx(by * PULL);                                       // the new one comes in from the side it was called from
+    window.clearTimeout(settle.current);
+    settle.current = window.setTimeout(() => setDx(0), 24);
+  };
+  const end = (e: React.PointerEvent, counts: boolean) => {
+    if (from.current === null) return;
+    const by = e.clientX - from.current;
+    from.current = null;
+    setDx(0);
+    if (counts && Math.abs(by) > TURN) turn(by < 0 ? 1 : -1);
+  };
+  const hold = {
+    onPointerDown: (e: React.PointerEvent) => {
+      swiped.current = false;
+      if (e.pointerType === 'mouse' && /^(INPUT|TEXTAREA)$/.test((e.target as HTMLElement).tagName)) return;      // a mouse there selects words
+      from.current = e.clientX;
+    },
+    onPointerMove: (e: React.PointerEvent) => {
+      if (from.current === null) return;
+      const by = e.clientX - from.current;
+      if (Math.abs(by) > STILL) swiped.current = true;
+      if (swiped.current) setDx(Math.max(-PULL, Math.min(PULL, by)));
+    },
+    onPointerUp: (e: React.PointerEvent) => end(e, true),
+    onPointerLeave: (e: React.PointerEvent) => end(e, true),
+    onPointerCancel: (e: React.PointerEvent) => end(e, false),
+    onClickCapture: (e: React.MouseEvent) => { if (!swiped.current) return; swiped.current = false; e.preventDefault(); e.stopPropagation(); },
+    'data-moving': dx ? '' : undefined,
+    style: { '--dx': dx + 'px' } as React.CSSProperties,
+  };
+  return { hold, turn };
+}
+
+/** What this identity has up now, on a card that looks out from under the box. A press opens it, with everything that can be done with it. */
+function UpNow({ who, app, version, onUp, onSee }: { who: Identity; app: App; version: number; onUp: (id: string, up: boolean) => void; onSee: (n: Note) => void }) {
   const W = T();
   const sb = window.CC_SUPABASE;
   const mine = app.realUser ? app.realUser.id : '';
   const [notes, setNotes] = useState<Note[]>([]);
-  const [busy, setBusy] = useState('');
   const voice = who.role === 'me' ? mine : { contributorId: who.id };
   const load = useCallback(() => {
     if (!sb || !mine) return Promise.resolve();
@@ -212,43 +296,69 @@ function UpNow({ who, app, version, onUp }: { who: Identity; app: App; version: 
   useEffect(() => { load(); }, [load, version]);
   useEffect(() => { onUp(who.id, notes.length > 0); }, [who.id, notes.length]);   // eslint-disable-line react-hooks/exhaustive-deps
   if (!notes.length) return null;
-  const takeDown = async (n: Note) => {
-    setBusy(n.id);
-    try { await window.CCMoments.takeDown(sb, n.id); app.toast(W.tookDown, 'gold'); forgetPage(who); await load(); } catch (e) { app.toast(W.failed, 'red'); }
-    setBusy('');
-  };
-  return h('div', { className: 'me-up' }, h('h3', null, W.upNow), h('ul', null, notes.map((n) => h('li', { key: n.id, 'data-note': n.id },
-    h('p', null, n.body), h('small', null, window.MapV2Time.postedAgo(n.created_at, Date.now())),
-    h('button', { type: 'button', className: 'me-link', disabled: busy === n.id, 'aria-label': W.takeDownOne(n.body.slice(0, 40)), onClick: () => takeDown(n) }, W.takeDown)))));
+  return h('section', { className: 'me-up', 'aria-label': W.upNow }, notes.map((n) => h('button', { key: n.id, type: 'button', 'data-note': n.id, 'aria-haspopup': 'dialog', 'aria-label': W.seeUp(n.body), onClick: () => onSee(n) },
+    h('i', { 'aria-hidden': 'true' }), h('b', null, W.upNow), h('small', null, n.body), h(Glyph, { name: 'ChevronRight', size: 18 }))));
 }
 // the map keeps an organisation's page for a few minutes: what was just shared on it should be there when they look
 const forgetPage = (who: Identity) => { if (who.slug && window.MapV2Sheet) window.MapV2Sheet.forgetDetail(who.slug); };
 
-const limitOf = (kind: Kind) => (kind === 'note' || kind === 'moment' ? window.CCMoments.MAX_CHARS : kind === 'place' ? window.CCPlacePosts.BODY_MAX : kind === 'update' ? window.EventUpdates.UPDATE_MAX : POST_MAX);
-
-const GLIMPSE: Partial<Record<Kind, string>> = { gather: 'Users', event: 'CalendarDays', place: 'MapPin', post: 'Newspaper', update: 'Megaphone' };
-/**
- * What the chosen kind will look like once it is out, small, over the words (founder's note, 2026-12-26). It is drawn from what is
- * already chosen and typed; what is still missing is a grey line, never a made-up example.
- */
-function Glimpse({ who, kind, words, title, icon }: { who: Identity; kind: Kind; words: string; title: string; icon: string }) {
-  const ring = kind === 'note' || kind === 'moment';
-  const head = ring ? who.short : title;
-  const said = words.trim();
-  return h('span', { className: 'me-glimpse', 'aria-hidden': 'true', 'data-shape': ring ? 'ring' : kind },
-    ring ? h('span', { className: 'me-glimpse-face', 'data-up': '' }, h(Face, { who, size: 40 }))
-      : h('span', { className: 'me-glimpse-icon' }, h(Glyph, { name: icon || GLIMPSE[kind] || 'Star', size: 20 })),
-    h('span', null, head ? h('b', null, head) : h('i', { 'data-short': '' }), said ? h('small', null, said) : h('i')));
+/** One note or Moment that is up, on a sheet over Me: how it looks, where it shows, and what can still be done with it. */
+function NoteSheet({ app, who, note, onBack, onGone }: { app: App; who: Identity; note: Note; onBack: () => void; onGone: () => void }) {
+  const W = T();
+  const isMe = who.role === 'me';
+  const pin = usePin(app, who);
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const handle = (app.myProfileMeta && app.myProfileMeta.handle) || '';
+  const page: Record<string, string> | null = !isMe ? { id: who.id } : handle ? { handle } : null;       // without an @name a person has no page to send
+  const image = window.UI.safeUrl(note.image_url);
+  const kept = !!note.news_post_id || (app.newsPosts || []).some((p) => p.contributorId === who.id && (p.body || '').trim() === note.body.trim());
+  const keep = () => {
+    if (busy) return;
+    setBusy(true);
+    app.createNewsPost({ title: window.CCMoments.titleOf(note.body), body: note.body, image: note.image_url || undefined }, (ok) => { setBusy(false); if (ok) forgetPage(who); });
+  };
+  const down = async () => {
+    setBusy(true);
+    try { await window.CCMoments.takeDown(window.CC_SUPABASE, note.id); } catch (e) { app.toast(W.failed, 'red'); setBusy(false); return; }
+    app.toast(W.tookDown, 'gold');
+    forgetPage(who);
+    onGone();
+  };
+  const act = (id: string, icon: string, title: string, sub: string, onClick: () => void) => h('button', { type: 'button', 'data-note-do': id, disabled: busy, onClick },
+    h('span', { className: 'me-note-icon', 'aria-hidden': 'true' }, h(Glyph, { name: icon, size: 20 })), h('span', null, h('b', null, title), h('small', null, sub)), h(Glyph, { name: 'ChevronRight', size: 18 }));
+  return h(window.MePerson.Panel, { title: isMe ? W.yourNote : W.yourMoment, small: true, tone: who.colour, onBack },
+    h('div', { className: 'me-note-card' }, pin ? h(OnMap, { who, pin }) : null, image ? h('img', { src: image, alt: '' }) : null,
+      h('div', null, h('span', { className: 'me-ringed' }, h(Face, { who, size: 42 })),
+        h('div', null, h('p', null, h('b', null, who.short), h('small', null, window.MapV2Time.postedAgo(note.created_at, Date.now()))), h('p', { 'data-note-words': '' }, note.body)))),
+    h('div', { className: 'me-note-acts' },
+      page ? act('page', 'User', W.seePage, W.seePageWhy, () => app.go('profile', isMe ? page : Object.assign({ part: 'socials' }, page))) : null,
+      pin ? act('map', 'MapPin', W.seeMap, W.seeMapWhy, () => window.ExploreNear.showOnMap(app, pin.key, { page: 'profile', params: {} })) : null,
+      page ? act('share', 'Share2', W.shareIt, W.shareItWhy, () => { app.shareLink({ page: 'profile', params: page }); }) : null,
+      !isMe && !kept && app.activeContributorId === who.id ? act('keep', 'PenSquare', W.keepIt, W.keepItWhy, keep) : null),
+    asking ? h('div', { className: 'me-note-ask', role: 'group', 'aria-label': W.takeDown }, h('p', null, W.takeDownAsk),
+      h('div', null, h('button', { type: 'button', disabled: busy, onClick: () => setAsking(false) }, W.takeDownNo), h('button', { type: 'button', 'data-yes': '', disabled: busy, onClick: down }, W.takeDownYes)))
+      : h('button', { type: 'button', className: 'me-note-down', 'data-note-do': 'down', disabled: busy, onClick: () => setAsking(true) }, W.takeDown));
 }
 
-function ShareBox({ app, who, me, drafts, setDrafts, onSelf, onUp }: { onUp: (id: string, up: boolean) => void; app: App; who: Identity; me: Identity; drafts: Record<string, Draft>; setDrafts: (next: (was: Record<string, Draft>) => Record<string, Draft>) => void; onSelf: () => void }) {
+const limitOf = (kind: Kind) => (kind === 'note' || kind === 'moment' ? window.CCMoments.MAX_CHARS : kind === 'place' ? window.CCPlacePosts.BODY_MAX : kind === 'update' ? window.EventUpdates.UPDATE_MAX : POST_MAX);
+
+/**
+ * One line until it is pressed or has something in it. Then the example of what goes out opens under the words, the button stands
+ * right under it, and the arrows (or a swipe) change what it will be. The words stay where they are typed.
+ */
+function ShareBox({ app, who, me, up, version, drafts, setDrafts, onSelf, onUp, onSee }: { app: App; who: Identity; me: Identity; up: boolean; version: number; drafts: Record<string, Draft>; setDrafts: (next: (was: Record<string, Draft>) => Record<string, Draft>) => void; onSelf: () => void; onUp: (id: string, up: boolean) => void; onSee: (n: Note) => void }) {
   const W = T();
+  const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
   const [picking, setPicking] = useState(false);
   const [note, setNote] = useState('');
   const [sent, setSent] = useState(0);
   const form = useRef<HTMLFormElement>(null);
+  const file = useRef<HTMLInputElement>(null);
+  const area = useRef<HTMLTextAreaElement>(null);
   const isMe = who.role === 'me';
+  const pin = usePin(app, who);
   const ready = isMe || (app.activeContributorId === who.id && !app.assistMode);
   const split = window.CCPortal.splitEvents(isMe || !ready ? [] : app.ownEvents, Date.now());
   const events: EventRow[] = split.upcoming.concat(split.past);
@@ -256,8 +366,22 @@ function ShareBox({ app, who, me, drafts, setDrafts, onSelf, onUp }: { onUp: (id
   const draft = drafts[who.id] || EMPTY;
   const kind = kinds.indexOf(draft.kind as Kind) !== -1 ? draft.kind as Kind : kinds[0];
   const set = (patch: Partial<Draft>) => { setNote(''); setDrafts((was) => Object.assign({}, was, { [who.id]: Object.assign({}, was[who.id] || EMPTY, patch) })); };
+  const next = (by: number) => kinds[(kinds.indexOf(kind) + by + kinds.length) % kinds.length];
+  const { hold, turn } = useSwipe((by) => { if (!busy) set({ kind: next(by) }); });
+  const planned = kind === 'event' || kind === 'gather';                       // the form that opens next asks for the rest
+  const pictured = !planned && !(kind === 'post' && who.role !== 'owner');     // a post's photos are its owner's to add (migration 219)
+  const photo = pictured ? draft.photo : null;
+  const thumb = useThumb(photo);
+  const open = touched || !!(draft.text || draft.title || draft.photo || draft.place || draft.gather);
+  // a browser that cannot size the box to its words is helped along
+  useEffect(() => {
+    const el = area.current;
+    if (!el || !window.CSS || !window.CSS.supports || window.CSS.supports('field-sizing', 'content')) return;
+    el.style.height = 'auto';
+    el.style.height = el.scrollHeight + 'px';
+  }, [draft.text, open]);
 
-  const self = h('button', { type: 'button', className: 'me-link me-share-self', 'data-share': 'self', onClick: () => {
+  const self = (className: string) => h('button', { type: 'button', className, 'data-share': 'self', onClick: () => {
     // the words come along, unless the person had begun something of their own
     const mine = drafts[ME] || EMPTY;
     if (draft.text.trim() && !mine.text.trim()) setDrafts((was) => Object.assign({}, was, { [ME]: Object.assign({}, EMPTY, { text: draft.text, photo: draft.photo }), [who.id]: EMPTY }));
@@ -265,30 +389,39 @@ function ShareBox({ app, who, me, drafts, setDrafts, onSelf, onUp }: { onUp: (id
   } }, W.asSelf);
 
   if (!isMe && app.assistMode) return null;      // an admin helping somebody does not speak for them
-  if (!kinds.length) return h('section', { className: 'me-share', 'aria-label': W.share }, h('p', null, W.looking(who.name)), self);
+  if (!kinds.length) return h('section', { className: 'me-share', 'aria-label': W.share }, h('p', null, W.looking(who.name)), self('me-link me-share-self'));
 
   const long = kind === 'note' || kind === 'moment' ? window.CCMoments.size(draft.text) : draft.text.length;
   const left = limitOf(kind) - long;
-  const planned = kind === 'event' || kind === 'gather';                                // the form that opens next asks for the rest
-  const pictured = !planned && !(kind === 'post' && who.role !== 'owner');     // a post's photos are its owner's to add (migration 219)
   const described = kind === 'post' || kind === 'place' || kind === 'update';          // a note has no place for a photo's words
-  const photo = pictured ? draft.photo : null;
   const event = events.find((e) => e.id === draft.event) || events[0];
   const places: PlaceRow[] = (app.places || []).filter((p) => UUID.test(p.id) && p.name && (p.status || 'published') === 'published');
   const starters = window.LETS.STARTERS;
   const starter = starters.find((s) => s.id === draft.gather);
   // what is still to be filled in, in the order it stands: pressing the button goes to the first of them
   const gaps = [
-    [!planned && (!draft.text.trim() || left < 0), 'textarea'], [kind === 'post' && !draft.title.trim(), "[data-gap='title']"], [kind === 'gather' && !starters.some((s) => s.id === draft.gather), '[data-starter]'],
-    [kind === 'place' && !draft.place, '.me-share-place input'], [!!photo && described && !draft.alt.trim(), "[data-gap='alt']"],
+    [!planned && (!draft.text.trim() || left < 0), 'textarea'], [kind === 'post' && !draft.title.trim(), "[data-gap='title']"], [kind === 'gather' && !starter, '[data-starter]'],
+    [!!photo && described && !draft.alt.trim(), "[data-gap='alt']"], [kind === 'place' && !draft.place, '.me-share-place input'],
   ].filter((g) => g[0]).map((g) => String(g[1]));
   const full = !gaps.length;
 
+  const choose = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const picked = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!picked) return;
+    setPicking(true);                                   // nothing goes out without the photo that is on its way
+    const f = await window.CCPhoto.shrink(picked);      // a phone's photo, small enough to send, before its size is judged
+    setPicking(false);
+    const bad = window.CCPlacePosts.photoProblem(f);
+    if (bad) { setTouched(true); setNote(bad); } else set({ photo: f });
+  };
   const finish = (words: string) => {
     if (words) app.toast(words, 'gold');
     setDrafts((was) => Object.assign({}, was, { [who.id]: Object.assign({}, EMPTY, { kind }) }));
+    setTouched(false);
     setSent((n) => n + 1);
     forgetPage(who);
+    if (form.current) form.current.focus({ preventScroll: true });      // the button that was pressed is gone
   };
   const send = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -323,24 +456,39 @@ function ShareBox({ app, who, me, drafts, setDrafts, onSelf, onUp }: { onUp: (id
     setBusy(false);
   };
 
-  const why = h('p', { id: 'me-share-why', className: 'me-share-why' }, kind === 'event' && !isMe ? W.whyNewEvent : kind === 'post' && who.role !== 'owner' ? W.whyPostFor(who.short) : W.why[kind]);
-  const pills = (label: string, list: React.ReactNode[]) => h('div', { className: 'me-share-kinds me-hs', 'data-hscroll': '', role: 'group', 'aria-label': label }, list);
-  return h('form', { ref: form, noValidate: true, className: 'me-share', 'aria-label': W.share, 'data-share-as': who.id, onSubmit: send },
-    h('label', { className: 'me-share-words' }, h('span', null, isMe ? W.askMe(who.short) : W.askOrg(who.short)),
-      h(Glimpse, { who, kind, words: draft.text, title: kind === 'post' ? draft.title : kind === 'place' ? (draft.place && draft.place.name) || '' : kind === 'update' && event ? event.title || '' : kind === 'gather' ? starter ? starter.label : '' : '', icon: starter ? starter.icon : '' }),
-      h('textarea', { rows: 2, value: draft.text, placeholder: isMe ? W.hintMe : W.hintOrg, 'aria-describedby': 'me-share-why', onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => set({ text: e.target.value }) })),
-    pills(W.whatKind, kinds.map((k) => h('button', { key: k, type: 'button', 'data-kind': k, 'aria-pressed': k === kind, disabled: busy, onClick: () => set({ kind: k }) }, k === 'event' && !isMe ? W.newEventKind : W.kinds[k]))),
-    kind === 'gather' ? pills(W.whichGather, starters.map((s) => h('button', { key: s.id, type: 'button', 'data-starter': s.id, 'aria-pressed': s.id === draft.gather, onClick: () => set({ gather: s.id }) }, s.label))) : null,
-    kind === 'post' ? h('label', { className: 'me-share-field' }, h('span', null, W.title), h('input', { type: 'text', 'data-gap': 'title', value: draft.title, maxLength: TITLE_MAX, onChange: (e: React.ChangeEvent<HTMLInputElement>) => set({ title: e.target.value }) })) : null,
-    kind === 'place' ? h(PlacePart, { places, picked: draft.place, onPick: (place) => set({ place }) }) : null,
-    kind === 'update' && event ? h('label', { className: 'me-share-field' }, h('span', null, W.whichEvent),
-      h('select', { value: event.id, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => set({ event: e.target.value }) }, events.map((e) => h('option', { key: e.id, value: e.id }, [e.title, e.startsAt ? window.MapV2Time.dateLine(e.startsAt) : ''].filter(Boolean).join(', '))))) : null,
-    pictured ? h(PhotoPart, { draft, set, described, busy: busy || picking, why, onPicking: setPicking, onProblem: setNote }) : why,
-    left <= LEFT_FROM && !planned ? h('p', { className: 'me-share-left', 'data-over': left < 0 ? '' : undefined, 'aria-live': 'polite' }, left < 0 ? W.over(-left) : W.left(left)) : null,
-    note ? h('p', { role: 'alert', className: 'me-share-note' }, note) : null,
-    h('button', { type: 'submit', className: 'me-share-send', disabled: busy || picking || !ready, 'aria-disabled': full ? undefined : true }, h(Face, { who, size: 28 }), h('span', null, busy ? W.sending : W.send[kind](who.short))),
-    isMe ? null : self,
-    kinds.indexOf('note') !== -1 || kinds.indexOf('moment') !== -1 ? h(UpNow, { who, app, version: sent, onUp }) : null);
+  const asks = isMe ? W.askMe(who.short) : W.askOrg(who.short);
+  const why = kind === 'moment' && pin ? W.whyPin : kind === 'post' && who.role !== 'owner' ? W.whyPostFor(who.short)
+    : kind === 'place' && draft.place ? (window.CCPlacePosts.looksAfter(app, draft.place.organizerId) ? W.whyPlaceMine : W.whyPlace(draft.place.name || '')) : W.why[kind];
+  const camera = pictured ? h('button', { type: 'button', className: 'me-share-photo-do', disabled: busy || picking, 'aria-label': draft.photo ? W.photoOff : W.photo, title: draft.photo ? W.photoOff : W.photo,
+    onClick: () => { if (draft.photo) set({ photo: null, alt: '' }); else if (file.current) file.current.click(); } }, h(Glyph, { name: draft.photo ? 'X' : 'Camera', size: 20 })) : null;
+  const arrow = (by: number) => h('button', { type: 'button', className: 'me-share-turn', 'data-turn': by < 0 ? 'back' : 'on', disabled: busy, 'aria-label': W.turnTo(W.kinds[next(by)]), onClick: () => turn(by) }, h(Glyph, { name: by < 0 ? 'ChevronLeft' : 'ChevronRight', size: 18 }));
+  const titled = kind === 'post' ? draft.title.trim() : kind === 'update' && event ? event.title || '' : kind === 'gather' && starter ? starter.label : '';
+  return h('div', { className: 'me-share-set' },
+    h('form', { ref: form, noValidate: true, tabIndex: -1, className: 'me-share', 'aria-label': W.share, 'data-share-as': who.id, 'data-kind-now': kind, 'data-open': open ? '' : undefined, onSubmit: send },
+      h('input', { ref: file, type: 'file', accept: PHOTOS, hidden: true, 'aria-label': W.photo, onChange: choose }),
+      h('div', { className: 'me-share-top' }, h('span', { className: 'me-ringed', 'data-off': up ? undefined : '' }, h(Face, { who, size: 42 })),
+        h('div', { className: 'me-share-words' }, open ? h('small', { 'aria-hidden': 'true' }, asks) : null,
+          h('textarea', { ref: area, rows: 1, value: draft.text, 'aria-label': asks, placeholder: !open ? asks : isMe ? W.hintMe : W.hintOrg, 'aria-describedby': open ? 'me-share-why' : undefined,
+            onFocus: () => setTouched(true), onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => set({ text: e.target.value }) })),
+        open ? null : camera),
+      open && kind === 'post' ? h('input', { type: 'text', className: 'me-share-field', 'data-gap': 'title', 'aria-label': W.title, placeholder: W.titleHint, value: draft.title, maxLength: TITLE_MAX, onChange: (e: React.ChangeEvent<HTMLInputElement>) => set({ title: e.target.value }) }) : null,
+      open && kind === 'gather' ? h('div', { className: 'me-share-lets me-hs', 'data-hscroll': '', role: 'group', 'aria-label': W.whichGather }, starters.map((s) => h('button', { key: s.id, type: 'button', 'data-starter': s.id, 'aria-label': s.label, 'aria-pressed': s.id === draft.gather, onClick: () => set({ gather: s.id }) }, s.label.replace(/^let['\u2019]s\s+/i, '')))) : null,
+      open && kind === 'update' && event && events.length > 1 ? h('select', { className: 'me-share-field', 'aria-label': W.whichEvent, value: event.id, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => set({ event: e.target.value }) },
+        events.map((e) => h('option', { key: e.id, value: e.id }, [e.title, e.startsAt ? window.MapV2Time.dateLine(e.startsAt) : ''].filter(Boolean).join(W.comma)))) : null,
+      open && photo && described ? h('input', { type: 'text', className: 'me-share-field', 'data-gap': 'alt', 'aria-label': W.photoAlt, placeholder: W.photoAlt, maxLength: window.EventUpdates.ALT_MAX, value: draft.alt, onChange: (e: React.ChangeEvent<HTMLInputElement>) => set({ alt: e.target.value }) }) : null,
+      open ? h('div', { className: 'me-share-more' }, h('div', null, h('hr'),
+        h('div', { className: 'me-share-act' }, arrow(-1),
+          h('div', Object.assign({ className: 'me-example', 'data-shape': kind, 'aria-hidden': kind === 'place' ? undefined : true }, hold),
+            kind === 'place' ? h(React.Fragment, null, thumb ? h('img', { src: thumb, alt: '', draggable: false }) : null, h(PlacePart, { places, picked: draft.place, words: draft.text, onPick: (place) => set({ place }) }))
+              : h(Example, { who, kind, words: draft.text, title: titled, icon: starter && kind === 'gather' ? starter.icon : '', photo: thumb, pin, event })),
+          arrow(1),
+          h('div', Object.assign({ className: 'me-share-go' }, hold),
+            h('button', { type: 'submit', className: 'me-share-send', disabled: busy || picking || !ready, 'aria-disabled': full ? undefined : true }, busy ? W.sending : W.send[kind]), camera)),
+        left <= LEFT_FROM && !planned ? h('p', { className: 'me-share-left', 'data-over': left < 0 ? '' : undefined, 'aria-live': 'polite' }, left < 0 ? W.over(-left) : W.left(left)) : null,
+        note ? h('p', { role: 'alert', className: 'me-share-note' }, note) : null,
+        h('p', { id: 'me-share-why', className: 'me-share-why', 'aria-live': 'polite' }, why))) : null,
+      open && !isMe ? self('me-share-self') : null),
+    kinds.indexOf('note') !== -1 || kinds.indexOf('moment') !== -1 ? h(UpNow, { who, app, version: sent + version, onUp, onSee }) : null);
 }
 
 // ── an organisation's corner ──────────────────────────────────────
@@ -499,5 +647,5 @@ function Organisation({ app, who, onSelf }: { app: App; who: Identity; onSelf: (
     h('div', null, quiet));
 }
 
-export const MeIdentity = { ME, identitiesOf, kindsOf, Switch, ShareBox, Hero, HeroTools, About, AboutUs, Organisation, Row, Part, Spot, Dates, Pic };
+export const MeIdentity = { ME, identitiesOf, kindsOf, Switch, ShareBox, NoteSheet, Hero, HeroTools, About, AboutUs, Organisation, Row, Part, Spot, Dates, Pic };
 window.MeIdentity = MeIdentity;

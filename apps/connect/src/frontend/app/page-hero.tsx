@@ -56,8 +56,8 @@ function Plate({ logo, plate, ring, live }: { logo: any; plate: any; ring: any; 
 }
 
 /** Who runs it: their small picture and name. With no onClick (nobody in the directory) it is plain text. */
-function By({ word, name, src, fit, label, onClick, owner }: { word?: any; name?: any; src?: any; fit?: any; label?: any; onClick?: any; owner?: any }) {
-  const inside = [h(window.UI.Avatar, { key: 'a', src: src || '', name, size: 24, rounded: 'full', fit }), h('span', { key: 'n' }, word + ' ', h('b', null, name))];
+function By({ word, name, src, fit, label, onClick, owner, ring }: { word?: any; name?: any; src?: any; fit?: any; label?: any; onClick?: any; owner?: any; ring?: boolean }) {
+  const inside = [h(window.MapV2Switch.Ring, { key: 'a', on: ring === true }, h(window.UI.Avatar, { src: src || '', name, size: 24, rounded: 'full', fit })), h('span', { key: 'n' }, word + ' ', h('b', null, name))];
   return onClick
     ? h('button', { type: 'button', 'data-mv2': 'cp-by', 'data-link': '', 'data-owner': owner, 'aria-label': label, onClick }, inside)
     : h('p', { 'data-mv2': 'cp-by' }, inside);
@@ -68,7 +68,7 @@ function By({ word, name, src, fit, label, onClick, owner }: { word?: any; name?
  * back      { label, onClick } or null
  * logo      { src, name, fit }
  * plate     { icon } or { day, month } instead of a logo
- * by        { word, name, src, fit, label, onClick, owner } or null: who runs it
+ * by        { word, name, src, fit, label, onClick, owner, ring } or null: who runs it; ring: they have an unread Moment
  * onTitle   (pull-up) a tap on the name; titleRef: the heading, for focus
  * ring      true: the gold ring of a live Moment
  * live      { text, icon } or null: a green ring round the logo broken by the icon, and the text as the live line

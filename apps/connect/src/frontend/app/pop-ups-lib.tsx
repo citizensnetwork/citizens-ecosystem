@@ -54,7 +54,7 @@ function marker(contributor, popUp) {
   return {
     id: contributor.id, type: 'contributor', title: contributor.name, category: contributor.category, kind: contributor.kind,
     profilePhoto: contributor.profilePhoto || '', coverPhoto: contributor.coverPhoto || '', lat: popUp.lat, lng: popUp.lng,
-    ownerId: contributor.id, ownerName: '', createdAt: contributor.createdAt, location: popUp.spot, popUp,
+    ownerId: contributor.id, ownerName: '', createdAt: contributor.createdAt, location: popUp.spot, hasMoment: contributor.hasMoment === true, popUp,
   };
 }
 

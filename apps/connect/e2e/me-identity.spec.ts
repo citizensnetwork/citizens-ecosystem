@@ -46,6 +46,7 @@ async function open(page: Page, seats: { org: Row; role: string }[] = [{ org: KE
       if (name === "moments") notes = [saved, ...notes];
       return r.fulfill({ status: 201, json: saved, headers: FAKE_PROJECT_CORS });
     }
+    if (req.method() === "DELETE" && name === "moments") notes = notes.filter((n) => n.id !== (new URL(req.url()).searchParams.get("id") ?? "").replace("eq.", ""));
     return r.fulfill({ json: answer(r, new URL(req.url())), headers: FAKE_PROJECT_CORS });
   });
   const mine = (url: URL, key: string) => (url.searchParams.get(key) ?? "").replace("eq.", "");
@@ -61,8 +62,28 @@ async function open(page: Page, seats: { org: Row; role: string }[] = [{ org: KE
 }
 const as = (page: Page, id: string) => page.locator(`[data-as='${id}']`);
 const box = (page: Page) => page.locator("[data-share-as]");
-const kinds = (page: Page) => box(page).locator("[data-kind]").evaluateAll((l) => l.map((b) => (b as HTMLElement).dataset.kind));
 const words = (page: Page) => box(page).locator("textarea");
+/** One line until it is pressed (founder's drawing, 2026-12-26). */
+const openBox = async (page: Page) => { await words(page).focus(); await expect(box(page)).toHaveAttribute("data-open", ""); };
+const kindNow = (page: Page) => box(page).getAttribute("data-kind-now");
+const turn = (page: Page, way: "on" | "back" = "on") => box(page).locator(`[data-turn='${way}']`).click();
+/** Every way to share, by going once round with the arrow. */
+async function kinds(page: Page) {
+  await openBox(page);
+  const all = [await kindNow(page)];
+  for (let i = 0; i < 8; i++) {
+    await turn(page);
+    const k = await kindNow(page);
+    if (k === all[0]) return all;
+    all.push(k);
+  }
+  return all;
+}
+async function choose(page: Page, kind: string) {
+  await openBox(page);
+  for (let i = 0; i < 4 && (await kindNow(page)) !== kind; i++) await turn(page);
+  await expect(box(page)).toHaveAttribute("data-kind-now", kind);
+}
 const send = (page: Page) => box(page).locator("button[type='submit']");
 
 test("Me opens as the person, whatever they run, and a note is theirs", async ({ page }) => {
@@ -72,25 +93,31 @@ test("Me opens as the person, whatever they run, and a note is theirs", async ({
   await expect(as(page, HOPE.id)).toContainText("On the team");
   // the switch, then About me, then the box to share from (founder, 2026-12-26)
   expect(await page.locator(".me-as, .me-about, .me-share").evaluateAll((l) => l.map((e) => e.classList[0]))).toEqual(["me-as", "me-about", "me-share"]);
+  // one line with the question in it, and the camera; nothing else until it is pressed (founder, 2026-12-26)
+  await expect(words(page)).toHaveAttribute("placeholder", "What\u2019s happening, Ann?");
+  await expect(box(page).getByRole("button")).toHaveCount(1);
+  await expect(box(page).getByRole("button", { name: "Add a photo" })).toBeVisible();
+  await expect(send(page)).toHaveCount(0);
   expect(await kinds(page)).toEqual(["note", "gather", "event", "place"]);
-  await expect(send(page)).toHaveText(/Share as Ann$/);
+  await expect(send(page)).toHaveText("Share note");
   // with no words yet it does not send, and a press goes to what is missing
   await expect(send(page)).toHaveAttribute("aria-disabled", "true");
   await send(page).dispatchEvent("click");
   await expect(words(page)).toBeFocused();
   expect(world.wrote).toEqual([]);
-  // the example over the words is their own words, and grey while there are none (founder, 2026-12-26)
-  await expect(page.locator(".me-glimpse b")).toHaveText("Ann");   // the initials in the picture are not part of the name
-  await expect(page.locator(".me-glimpse i")).toHaveCount(1);
+  // the example is their own words, and grey while there are none (founder, 2026-12-26)
+  await expect(page.locator(".me-example b")).toHaveText("Ann");   // the initials in the picture are not part of the name
+  await expect(page.locator(".me-example i")).toHaveCount(1);
   await expect(page.locator(".me-hero-plate[data-up]")).toHaveCount(0);
   await words(page).fill("First rain of the summer");
-  await expect(page.locator(".me-glimpse small")).toHaveText("First rain of the summer");
-  await expect(page.locator(".me-glimpse i")).toHaveCount(0);
+  await expect(page.locator(".me-example small")).toHaveText("First rain of the summer");
+  await expect(page.locator(".me-example i")).toHaveCount(0);
   await send(page).click();
   await expect(page.locator(".me-hero-plate[data-up]")).toHaveCount(1);   // the gold ring, for as long as the note is up
   await expect(page.locator("[data-note]")).toContainText("First rain of the summer");
   expect(world.wrote).toEqual([{ table: "moments", row: { author_id: ANN.id, body: "First rain of the summer", image_url: null } }]);
   await expect(words(page)).toHaveValue("");
+  await expect(box(page)).not.toHaveAttribute("data-open");       // one line again
 });
 
 test("one press speaks for the organisation, under its name only", async ({ page }) => {
@@ -105,12 +132,13 @@ test("one press speaks for the organisation, under its name only", async ({ page
   await expect(words(page)).toHaveValue("");                 // what she wrote as herself stays hers
   await expect.poll(() => kinds(page)).toEqual(["moment", "post", "update", "event"]);
   await words(page).fill("The kettle is on");
-  await expect(send(page)).toHaveText(/Share as Copper Kettle$/);
+  await expect(send(page)).toHaveText("Share moment");
   await send(page).click();
   await expect(page.locator("[data-note]")).toContainText("The kettle is on");
   expect(world.wrote).toEqual([{ table: "moments", row: { contributor_id: KETTLE.id, body: "The kettle is on", image_url: null } }]);
 
-  await box(page).locator("[data-kind='update']").click();
+  await choose(page, "update");
+  await expect(page.locator(".me-example b").last()).toHaveText(EVENT.title);
   await words(page).fill("We moved to the shade");
   await send(page).click();
   await expect.poll(() => world.updates).toEqual([{ path: `/api/events/${EVENT.id}/updates`, as: KETTLE.id, body: { body: "We moved to the shade" } }]);
@@ -120,7 +148,7 @@ test("one press speaks for the organisation, under its name only", async ({ page
   await expect(page.locator("[data-note]")).toHaveCount(0);   // the organisation's Moment is not hers
 });
 
-test("'Share it as yourself instead' takes the words along, and nothing goes out on the way", async ({ page }) => {
+test("'or post as yourself' takes the words along, and nothing goes out on the way", async ({ page }) => {
   const world = await open(page);
   await as(page, KETTLE.id).click();
   await words(page).fill("I love this place");
@@ -156,15 +184,20 @@ test("a viewer is told they can look, and is offered no way to speak for it", as
   await expect(page.locator(".me-share textarea")).toHaveCount(0);
   await expect(page.locator(".me-org").getByText("New event")).toHaveCount(0);
   await page.locator("[data-share='self']").click();
-  await expect(send(page)).toHaveText(/Share as Ann$/);
+  await openBox(page);
+  await expect(send(page)).toHaveText("Share note");
 });
 
 test("a few words on a place wait for its owner", async ({ page }) => {
   const world = await open(page);
-  await box(page).locator("[data-kind='place']").click();
+  await choose(page, "place");
   await words(page).fill("So quiet in the mornings");
-  await box(page).getByLabel("Which place?").fill("still");
+  const find = box(page).getByLabel("Which place?");
+  await find.fill("nowhere");
+  await expect(page.locator(".me-example [role='status']")).toHaveText("No place here has that name.");
+  await find.fill("still");
   await page.locator(`[data-place='${PLACE.id}']`).click();
+  await expect(page.locator("#me-share-why")).toHaveText("Up once Stillwater garden says yes");
   await send(page).click();
   await expect.poll(() => world.wrote).toEqual([{ table: "place_posts", row: { place_id: PLACE.id, author_id: ANN.id, body: "So quiet in the mornings" } }]);
 });
@@ -174,7 +207,7 @@ test("what the person plans is theirs, even with an organisation on screen a mom
   await as(page, KETTLE.id).click();
   await expect(page.locator(".me-org")).toContainText(EVENT.title);
   await as(page, "me").click();
-  await box(page).locator("[data-kind='event']").click();
+  await choose(page, "event");
   await words(page).fill("Bring a blanket.");
   await send(page).click();
   const start = page.getByRole("dialog");
@@ -248,7 +281,8 @@ test("a photo straight from a phone's camera goes up with the words", async ({ p
     return blob.size;
   });
   expect(bytes).toBeGreaterThan(5 * 1024 * 1024);              // over what a photo may be, as it leaves the camera
-  await expect(box(page).locator(".me-share-photo img")).toBeVisible();
+  await expect(box(page).locator(".me-example > img")).toBeVisible();
+  await expect(box(page).getByRole("button", { name: "Take the photo off" })).toBeVisible();
   await send(page).click();
   await expect.poll(() => world.wrote.length).toBe(1);
   expect(world.wrote[0]).toEqual({ table: "moments", row: { author_id: ANN.id, body: "Look at this sky", image_url: "https://photos.example/one.jpg" } });
@@ -258,7 +292,7 @@ test("a photo straight from a phone's camera goes up with the words", async ({ p
 
 test("a gathering opens as the Let's it was started from, with the words in it", async ({ page }) => {
   await open(page);
-  await box(page).locator("[data-kind='gather']").click();
+  await choose(page, "gather");
   await words(page).fill("Bring a mug.");
   await expect(send(page)).toHaveAttribute("aria-disabled", "true");   // which one is not chosen yet
   await box(page).locator("[data-starter]").first().click();
@@ -270,7 +304,47 @@ test("a gathering opens as the Let's it was started from, with the words in it",
 test("somebody who runs nothing sees no switch, only the box", async ({ page }) => {
   await open(page, []);
   await expect(page.locator(".me-as")).toHaveCount(0);
-  await expect(send(page)).toHaveText(/Share as Ann$/);
+  await openBox(page);
+  await expect(send(page)).toHaveText("Share note");
+});
+
+test("a swipe across the button brings the next way to share, and never presses it", async ({ page }) => {
+  const world = await open(page);
+  await openBox(page);
+  await words(page).fill("Not yet");
+  await page.waitForTimeout(400);                                   // it has finished opening
+  const b = (await send(page).boundingBox())!;
+  const y = b.y + b.height / 2;
+  const swipe = async (from: number, to: number) => { await page.mouse.move(from, y); await page.mouse.down(); await page.mouse.move((from + to) / 2, y, { steps: 3 }); await page.mouse.move(to, y, { steps: 3 }); await page.mouse.up(); };
+  await swipe(b.x + 130, b.x + 40);
+  await expect(box(page)).toHaveAttribute("data-kind-now", "gather");
+  await page.waitForTimeout(300);
+  await swipe(b.x + 40, b.x + 130);
+  await expect(box(page)).toHaveAttribute("data-kind-now", "note");
+  await expect(words(page)).toHaveValue("Not yet");
+  expect(world.wrote).toEqual([]);
+});
+
+test("what is up now opens with everything that can be done with it", async ({ page }) => {
+  const world = await open(page);
+  await as(page, KETTLE.id).click();
+  await expect(words(page)).toHaveAttribute("placeholder", /Copper Kettle/);
+  await words(page).fill("Cinnamon buns till ten");
+  await send(page).click();
+  await page.locator("[data-note]").click();
+  const sheet = page.getByRole("dialog", { name: "Your moment" });
+  await expect(sheet).toContainText("Cinnamon buns till ten");
+  await expect(sheet.locator("[data-note-do]")).toHaveText([/^See it on your page/, /^Share/, /^Keep it as a post/, "Take it down"]);      // no place of its own, so no map
+  await sheet.locator("[data-note-do='keep']").click();
+  await expect.poll(() => world.wrote.map((w) => w.table)).toEqual(["moments", "news_posts"]);
+  expect(world.wrote[1].row).toMatchObject({ contributor_id: KETTLE.id, title: "Cinnamon buns till ten", body: "Cinnamon buns till ten" });
+  await expect(sheet.locator("[data-note-do='keep']")).toHaveCount(0);   // it is one now
+  await sheet.locator("[data-note-do='down']").click();
+  await sheet.getByRole("button", { name: "Keep it", exact: true }).click();
+  await sheet.locator("[data-note-do='down']").click();
+  await sheet.getByRole("button", { name: "Yes, take it down" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator("[data-note]")).toHaveCount(0);
 });
 
 for (const dark of [false, true]) {
@@ -297,7 +371,9 @@ for (const dark of [false, true]) {
         }
         await page.screenshot({ path: info.outputPath(`${name}-${who}.png`) });
         await page.locator(".connect-scroll").evaluate((e) => { e.scrollTop = 620; });
-        await page.waitForTimeout(100);
+        await openBox(page);
+        await page.waitForTimeout(400);
+        expect(await page.locator(".connect-scroll").evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
         await page.screenshot({ path: info.outputPath(`${name}-${who}-2.png`) });
       }
     }

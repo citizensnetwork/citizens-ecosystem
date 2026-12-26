@@ -14,7 +14,7 @@
 //  Earlier notes: an ended note stays readable by its author (and an admin) only, until cleanup removes it a week after it ended, so
 //  the owner's "Earlier notes" list is that window and nothing more. There is no public history and no other place a note is kept.
 //
-//  Public surface: window.CCMoments = { MAX_CHARS, MAX_LIVE, KEEP_DAYS, SEEN_KEY, clean, size, check, live, ended,
+//  Public surface: window.CCMoments = { MAX_CHARS, MAX_LIVE, KEEP_DAYS, SEEN_KEY, titleOf, clean, size, check, live, ended,
 //    listMine, listEarlier, post, takeDown, listViewed, markViewed, guestSeenIds, markGuestSeen,
 //    hasUnread, hasUnreadListing, liveIdsFor, liveIdsForListing,
 //    refreshLive, markContributorSeen, markListingSeen, onChange }.
@@ -38,6 +38,14 @@ function clean(text) {
 }
 /** Characters the way the database counts them (a code point, so an emoji is one). */
 function size(text: string) { return Array.from(String(text == null ? '' : text)).length; }
+/** The first line of a note, short enough for a title, cut between two words. */
+const TITLE = 60;
+function titleOf(words: string) {
+  const line = words.trim().split('\n')[0].trim();
+  if (line.length <= TITLE) return line;
+  const cut = line.slice(0, TITLE);
+  return cut.slice(0, cut.lastIndexOf(' ') > 0 ? cut.lastIndexOf(' ') : TITLE) + '\u2026';
+}
 /** 'ok' | 'empty' | 'too_long' for what the person typed, after cleaning. */
 function check(text) {
   const n = size(clean(text));
@@ -62,7 +70,7 @@ function ended(list, nowMs: number, days?: any) {
 }
 
 // Whose note is it? A person's own (`who` is their id) or an organisation's ({ contributorId }): exactly one of the two columns is set.
-const whose = (who) => (who && typeof who === 'object' ? ['contributor_id', who.contributorId] : ['author_id', who]);
+const whose = (who: string | { contributorId: string }): [string, string] => (typeof who === 'string' || !who ? ['author_id', who as string] : ['contributor_id', who.contributorId]);
 
 /** One person's, or one organisation's, own live notes, newest first. Throws when the read fails. */
 async function listMine(sb, who, nowIso?: any) {
@@ -88,12 +96,16 @@ async function listEarlier(sb, who, nowIso?: any) {
  * (nothing was sent) | { status: 'limit' } (5 are already live) | { status: 'not_allowed' } (RLS denied — usually signed out).
  * Throws on any other failure. The expiry is the database's: it sets it, the caller never can. newsPostId: the post it is about.
  */
-async function post(sb, who, text, imageUrl, newsPostId?: string) {
+async function post(sb, who: string | { contributorId: string }, text, imageUrl, newsPostId?: string) {
   const verdict = check(text);
   if (verdict !== 'ok') return { status: verdict };
   const image = typeof imageUrl === 'string' && imageUrl && imageUrl.length <= MAX_URL ? imageUrl : null;
   const { data, error } = await sb.from(TABLE).insert(Object.assign({ [whose(who)[0]]: whose(who)[1], body: clean(text), image_url: image }, newsPostId ? { news_post_id: newsPostId } : null)).select(COLS).single();
-  if (!error) return { status: 'posted', moment: data };
+  if (!error) {
+    // the rings are on at once here, before the public list (cached for a minute) has it
+    if (data && whose(who)[0] === 'contributor_id') { liveRows = [{ id: data.id, contributor_id: whose(who)[1] }].concat(liveRows); notify(); }
+    return { status: 'posted', moment: data };
+  }
   if (error.code === 'P0001' && String(error.message || '').indexOf('moments_limit') !== -1) return { status: 'limit' };
   if (error.code === '42501') return { status: 'not_allowed' };
   throw error;
@@ -103,6 +115,8 @@ async function post(sb, who, text, imageUrl, newsPostId?: string) {
 async function takeDown(sb, id) {
   const { error } = await sb.from(TABLE).delete().eq('id', id);
   if (error) throw error;
+  const kept = liveRows.filter((m) => m && m.id !== id);
+  if (kept.length !== liveRows.length) { liveRows = kept; notify(); }
 }
 
 /**
@@ -155,7 +169,8 @@ function markGuestSeen(ids) {
 // liveRows: [{ id, contributor_id, about_place_id?, about_event_id? }] from GET /api/v1/moments/live
 // seenIds: private Set (signed-in moment_views ∪ guest localStorage)
 // Default: unread → Contributor avatar. When about_* is set (mig 220), unread → that pin only.
-let liveRows = [];
+interface LiveRow { id: string; contributor_id: string; about_place_id?: string | null; about_event_id?: string | null }
+let liveRows: LiveRow[] = [];
 let seenIds = new Set();
 const listeners = [];
 
@@ -265,7 +280,7 @@ async function markListingSeen(listingId, opts) {
 }
 
 export const CCMoments = {
-  MAX_CHARS, MAX_LIVE, KEEP_DAYS, SEEN_KEY,
+  MAX_CHARS, MAX_LIVE, KEEP_DAYS, SEEN_KEY, titleOf,
   clean, size, check, live, ended, listMine, listEarlier, post, takeDown,
   listViewed, markViewed, guestSeenIds, markGuestSeen,
   hasUnread, hasUnreadListing, liveIdsFor, liveIdsForListing,
