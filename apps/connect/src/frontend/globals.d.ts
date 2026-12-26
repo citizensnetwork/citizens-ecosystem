@@ -153,6 +153,8 @@ declare global {
     MapV2Switch: typeof import('./app/map-v2-switch').MapV2Switch;
     // map-v2-time.tsx
     MapV2Time: typeof import('./app/map-v2-time').MapV2Time;
+    // quiet-corner.tsx
+    QuietCorner: typeof import('./app/quiet-corner').QuietCorner;
     // messages.tsx
     CCMessages: typeof import('./app/messages').CCMessages;
     MessagesPage: typeof import('./app/messages').MessagesPage;

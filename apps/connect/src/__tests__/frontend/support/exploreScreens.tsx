@@ -44,7 +44,7 @@ export function appStub(over: Any = {}): AppStub {
 }
 
 const files = ["data.tsx", "map-v2-strings.tsx", "map-v2-lib.tsx", "map-v2-time.tsx", "location-lib.tsx", "map-v2-nearby.tsx", "map-v2-card.tsx", "map-v2-row.tsx", "map-v2-gallery.tsx", "map-v2-news.tsx", "map-v2-sheet.tsx", "portal-lib.tsx", "listing-details.tsx", "engagement.tsx", "event-updates.tsx", "pull-up.tsx", "map-v2-switch.tsx", "map-v2-explore.tsx", "services-lib.tsx",
-  "explore-lib.tsx", "explore-kit.tsx", "explore-sheets.tsx", "connect-explore.tsx", "explore-near.tsx"];
+  "quiet-corner.tsx", "explore-lib.tsx", "explore-kit.tsx", "explore-sheets.tsx", "connect-explore.tsx", "explore-near.tsx"];
 export const w = window as unknown as Record<string, unknown>;
 let app: AppStub;
 export const setApp = (a: AppStub) => { app = a; };
@@ -65,6 +65,7 @@ export function loadExplore() {
   w.Icon = function Icon({ name }: { name: string }) { return React.createElement("svg", { "data-icon": name }); };
   w.useApp = () => app;
   w.useBackGuard = () => {};
+  w.useKept = function useKept(_key: string, start: unknown) { const [v, set] = React.useState(start); return [v, set, () => set(start)]; };
   w.ConnectChrome = { useArea: () => "Pretoria", useWide: () => false, Icon: ({ kind }: { kind: string }) => React.createElement("svg", { "data-kind": kind }) };
   w.ListingPages = { DEMO_OWNER_ID: "demo", isDemo: (i: Any) => i.organizerId === "demo" };
   w.ContactConnect = { useConnect: () => ({ connect: vi.fn(), dialog: null }) };

@@ -197,18 +197,11 @@ describe("the founder's notes of 26 December 2026", () => {
     expect(within(sheet()!).getByRole("button", { name: /Olive Cafe/ })).toBeTruthy();
     fireEvent.click(within(sheet()!).getByRole("button", { name: "Close" }));
     fireEvent.click(screen.getByRole("button", { name: /^Suggest something/ }));
-    const send = () => within(sheet()!).getByRole("button", { name: "Send" });
-    fireEvent.change(within(sheet()!).getByRole("textbox", { name: "Your idea" }), { target: { value: "Short" } });
-    fireEvent.click(send());
-    expect(app.toast).toHaveBeenCalledWith("Tell us a little more", "gold");
-    fireEvent.change(within(sheet()!).getByRole("textbox", { name: "Your idea" }), { target: { value: "A swimming club in Hatfield" } });
-    answers["/api/suggestions"] = false;
-    await act(async () => { fireEvent.click(send()); });
-    expect(app.toast).toHaveBeenCalledWith("Not sent. Try again.", "red");
-    expect(sheet()).not.toBeNull();                    // what was written stays
+    expect(within(sheet()!).getByRole("heading", { name: "Suggest something" })).toBeTruthy();
+    fireEvent.change(within(sheet()!).getByRole("textbox"), { target: { value: "A swimming club in Hatfield" } });
     answers["/api/suggestions"] = { id: null };
-    await act(async () => { fireEvent.click(send()); });
-    expect(asked[asked.length - 1]).toEqual({ path: "/api/suggestions", body: { title: "A swimming club in Hatfield", body: "A swimming club in Hatfield", page_url: expect.stringMatching(/^https?:/) } });
+    await act(async () => { fireEvent.click(within(sheet()!).getByRole("button", { name: "Send it" })); });
+    expect(asked[asked.length - 1]).toMatchObject({ path: "/api/suggestions", body: { body: "A swimming club in Hatfield" } });
     expect(sheet()).toBeNull();
   });
 });

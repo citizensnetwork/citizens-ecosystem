@@ -20,6 +20,7 @@ const { useState, useEffect, useMemo, useCallback } = React;
 const L = window.ExploreLib;
 const K = window.ExploreKit;
 const W = L.W;
+const Q = window.MapV2Strings.quietCorner;
 
 /** What Explore asks of the app's store (store.tsx). */
 export interface App {
@@ -172,26 +173,6 @@ function MessageBody({ x, to, done }: { x: Explore; to: To; done: () => void }) 
   return h(React.Fragment, null, h(K.Field, { label: W.msg.label, hint: W.msg.hint, value: text, type: setText }), h(K.Send, { who, list, pick: setAs, go, busy }));
 }
 
-/** A few words to the team. They land in the admin's Suggestions, from somebody signed in or not. */
-const LEAST = 10;       // the shortest the server takes
-function SuggestBody({ app, done }: { app: App; done: () => void }) {
-  const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
-  const go = async () => {
-    const said = text.trim();
-    if (said.length < LEAST) { app.toast(W.quiet.short, 'gold'); return; }
-    setBusy(true);
-    let ok = false;
-    try {
-      const r = await window.authedFetch('/api/suggestions', { method: 'POST', body: JSON.stringify({ title: said.slice(0, 80), body: said, page_url: window.location.origin + window.location.pathname }) });
-      ok = !!r && r.ok;
-    } catch { ok = false; }
-    setBusy(false);
-    if (ok) { app.toast(W.quiet.sent, 'gold'); done(); } else app.toast(W.quiet.failed, 'red');
-  };
-  return h(React.Fragment, null, h(K.Field, { label: W.quiet.label, hint: W.quiet.hint, value: text, type: setText, long: true }), h(K.Btn, { words: W.quiet.send, go, disabled: busy }));
-}
-
 // ── what a listing says and can do ──────────────────────────────────
 export interface Doors { open: (key: string) => void; page: (r: Row) => void; toMap: (r: Row) => void; onMap: boolean; connect: (id: string) => void }
 function actsOf(x: Explore, r: Row, d: Doors): Act[] {
@@ -302,9 +283,9 @@ function useSheets(x: Explore, page: PageDoors) {
     }
     if (k === 'saved') {
       const kept = L.nearest(x.all.filter((r) => (r.type === 'place' ? app.savedPlaces : r.type === 'contributor' ? app.savedContributors : new Set<string>()).has(r.id)));
-      return { title: W.quiet.saved, why: W.quiet.savedWhy, body: kept.length ? h(K.Lines, { rows: kept.map(line) }) : h(K.Note, null, W.quiet.nothing) };
+      return { title: Q.saved, why: Q.savedWhy, body: kept.length ? h(K.Lines, { rows: kept.map(line) }) : h(K.Note, null, W.savedNone) };
     }
-    if (k === 'suggest') return { title: W.quiet.suggest, why: W.quiet.suggestWhy, body: h(SuggestBody, { app, done: close }) };
+    if (k === 'suggest') return { title: Q.suggest, body: h(window.QuietCorner.Suggest, { app, onDone: close }) };
     if (k === 'artists') {
       return { title: W.topics.artists, why: W.artistsWhy, body: h(K.Lines, { rows: L.artistItems(x.rows, app.newsPosts, x.now).map(({ row, post }) => (post
         ? { key: post.id, pic: window.UI.safeUrl(post.image) || undefined, face: { name: row.title, photo: row.photo, colour: K.colourOf(row) }, title: post.title || '', sub: W.postBy(row.title, postDay(post)), go: () => open('post:' + post.id) }

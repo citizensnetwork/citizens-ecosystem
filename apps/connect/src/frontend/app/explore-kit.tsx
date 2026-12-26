@@ -45,7 +45,6 @@ const IC = {
   run: 'M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0ZM20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0ZM16 17h4M4 13h4',
   palette: 'M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2zM13 6.5a.5.5 0 1 0 1 0a.5.5 0 1 0-1 0M17 10.5a.5.5 0 1 0 1 0a.5.5 0 1 0-1 0M8 7.5a.5.5 0 1 0 1 0a.5.5 0 1 0-1 0M6 12.5a.5.5 0 1 0 1 0a.5.5 0 1 0-1 0',
   pulse: 'M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7ZM3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27',
-  idea: 'M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5M9 18h6M10 22h4',
   hands: 'M19.414 14.414C21 12.828 22 11.5 22 9.5a5.5 5.5 0 0 0-9.591-3.676.6.6 0 0 1-.818.001A5.5 5.5 0 0 0 2 9.5c0 2.3 1.5 4 3 5.5l5.535 5.362a2 2 0 0 0 2.879.052 2.12 2.12 0 0 0-.004-3 2.124 2.124 0 1 0 3-3 2.124 2.124 0 0 0 3.004 0 2 2 0 0 0 0-2.828l-1.881-1.882a2.41 2.41 0 0 0-3.409 0l-1.71 1.71a2 2 0 0 1-2.828 0 2 2 0 0 1 0-2.828l2.823-2.762',
   flower: 'M9 8a3 3 0 1 1 6 0 3 3 0 1 1-6 0M12 11v11M12 22c4.2 0 7-1.667 7-5-4.2 0-7 1.667-7 5ZM12 22c-4.2 0-7-1.667-7-5 4.2 0 7 1.667 7 5Z',
   speaker: 'M6 2h12a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM12 6h.01M8 14a4 4 0 1 0 8 0a4 4 0 1 0-8 0M12 14h.01',
@@ -198,8 +197,8 @@ function Find({ label, hint, value, type, big }: { label: string; hint: string; 
   return h('label', { className: big ? 'ex-search' : 'ex-find' }, h(Ico, { n: 'search', s: big ? 22 : 18 }),
     h('input', { type: 'search', 'aria-label': label, placeholder: hint, value, enterKeyHint: 'search', autoComplete: 'off', onChange: (e: { target: { value: string } }) => type(e.target.value) }));
 }
-function Field({ label, hint, value, type, long }: { label: string; hint: string; value: string; type: (v: string) => void; long?: boolean }) {
-  return h('label', { className: 'ex-field' }, label, h(long ? 'textarea' : 'input', { type: long ? undefined : 'text', rows: long ? 3 : undefined, placeholder: hint, value, maxLength: 2000, onChange: (e: { target: { value: string } }) => type(e.target.value) }));
+function Field({ label, hint, value, type }: { label: string; hint: string; value: string; type: (v: string) => void }) {
+  return h('label', { className: 'ex-field' }, label, h('input', { type: 'text', placeholder: hint, value, maxLength: 2000, onChange: (e: { target: { value: string } }) => type(e.target.value) }));
 }
 /** Who a message goes out as: yourself always; an organisation of yours when it may write to them. */
 export interface Sender { id: string; name: string; full: string; role: string; photo: string; person: boolean; colour: string }

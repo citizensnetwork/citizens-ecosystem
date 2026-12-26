@@ -594,8 +594,7 @@ export const MapV2Strings = {
     topics: { artists: 'Artists', biz: 'Business', fresh: 'New here' },
     artistsWhy: 'From artists on Connect', postBy: (n: string, when: string) => n + (when ? '. ' + when : ''), freshWhy: (city: string) => 'Joined this week, near ' + city, freshWide: 'Joined this week',
     biz: { kinds: 'What kind', all: 'Businesses', find: 'Find a business', none: 'No business here fits that yet.', see: (n: number) => (n === 1 ? 'See the business' : 'See all ' + n + ' businesses'), seeWhere: (t: string, n: number) => 'See ' + (n === 1 ? '' : 'all ' + n + ' in ') + t, findWhere: (t: string) => 'Find in ' + t, noneWhere: 'Nothing here fits that yet.', title: 'Businesses', why: 'Nearest first', whyAZ: 'From A to Z', hint: 'Plumber, books, Hatfield', kind: 'Kind' },
-    // the end of the page, as in Me (founder, 2026-12-26). A suggestion goes to the team's own inbox (/api/suggestions)
-    quiet: { title: 'The quiet corner', saved: 'Saved', savedWhy: 'Places and people you kept', nothing: 'Nothing saved yet', suggest: 'Suggest something', suggestWhy: 'Something missing? Tell us', label: 'Your idea', hint: 'A place, an event, or something for the app', send: 'Send', sent: 'Thanks, we have it', short: 'Tell us a little more', failed: 'Not sent. Try again.' },
+    savedNone: 'Nothing saved yet',
     act: { connect: 'Connect', connected: 'Connected', follow: 'Follow', following: 'Following', save: 'Save', saved: 'Saved', consider: 'Consider', considering: 'Considering', map: 'Show on map', directions: 'Directions', share: 'Share' },
     message: 'Message', full: 'Full page', runs: 'Runs this', own: 'From their own page', here: 'Coming up here', helpers: 'Helpers welcome',
     msg: { to: (n: string) => 'Message ' + n, about: (t: string) => 'About ' + t, why: 'They answer in your messages', label: 'Your message', hint: 'Hello! I wanted to ask\u2026', send: (n: string) => 'Send as ' + n, as: 'Send as', other: 'Send as someone else', you: 'Just you', run: 'You run it', sent: 'Sent', signIn: 'Sign in to send a message.', signInGo: 'Sign in', empty: 'Write a few words first.', failed: 'Not sent. Try again.' },
@@ -843,6 +842,27 @@ export const MapV2Strings = {
   // The Contributor portal (portal.tsx): every word of its five sections and their pull-ups
   // the portal and admin screens, while their script is on its way (later.tsx)
   later: { waiting: 'Opening', failed: 'This did not load. Check your connection.', retry: 'Try again' },
+
+  // the foot of Me, and of any page that ends the same way (quiet-corner.tsx)
+  quietCorner: {
+    title: 'The quiet corner',
+    settings: 'Settings and privacy',
+    settingsWhy: 'Notifications, map, dark look',
+    saved: 'Saved',
+    savedWhy: 'Places and people you kept',
+    suggest: 'Suggest something',
+    hint: 'What would you love to see here?',
+    more: 'Tell us a little more',
+    send: 'Send it',
+    sending: 'Sending\u2026',
+    thanks: 'Thanks. We have it.',
+    enough: 'That\u2019s plenty for today. Try again tomorrow.',
+    failed: 'That did not go through. Try again.',
+    inbox: 'Suggestions',
+    someone: 'Somebody',
+    done: 'Done',
+    notNow: 'Not now',
+  },
 
   portal: {
     label: 'Your portal',

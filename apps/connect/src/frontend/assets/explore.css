@@ -12,7 +12,7 @@
 .ex small{font-size:var(--cn-fs-13);line-height:18px;color:var(--ex-t2)}
 .ex p{margin:0}
 .ex svg{display:block;flex:none}
-.ex :is(button,a,input):focus-visible{outline:2px solid var(--accent-ink);outline-offset:3px}
+.ex :is(button,a,input,textarea):focus-visible{outline:2px solid var(--accent-ink);outline-offset:3px}
 .ex label:focus-within:has(input:focus-visible){outline:2px solid var(--accent-ink);outline-offset:3px}
 .ex label:has(input) input:focus-visible{outline:0}
 .ex .ex-field input:focus-visible{outline:2px solid var(--accent-ink);outline-offset:3px}
@@ -112,7 +112,6 @@
 .ex .ex-pair>*{flex:1;min-height:54px}
 .ex label.ex-field{display:flex;flex-direction:column;gap:8px;margin:0;font-size:inherit;font-weight:600}
 .ex .ex-field :is(input,textarea){width:100%;height:54px;margin:0;padding:0 18px;border:1px solid var(--ex-line);border-radius:18px;background:var(--ex-s1);color:inherit;font:400 var(--cn-fs-16)/22px var(--font-body)}
-.ex .ex-field textarea{height:auto;min-height:104px;padding:14px 18px;resize:vertical}
 .ex-send{display:flex;flex-direction:column;gap:10px}
 .ex-send-menu{display:flex;flex-direction:column;padding:6px;border-radius:26px;background:var(--ex-s1);box-shadow:0 8px 24px color-mix(in srgb,var(--ex-shade) 14%,transparent)}
 .ex .ex-send-menu>button{display:flex;align-items:center;gap:14px;min-height:60px;padding:6px 14px 6px 8px;border-radius:20px}
@@ -136,7 +135,17 @@
 .ex-own [data-mv2='pull-fact']>svg:last-child:not(:first-child){margin:0}
 .ex-own [data-mv2='pull-fact-text'] small{font-size:var(--cn-fs-13);line-height:18px}
 .ex .ex-own [data-mv2='profile-row-title']{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 10px;padding:0;font:600 var(--fs-4)/28px var(--font-display);letter-spacing:normal}
-.ex [data-card='quiet'] .ex-ln{min-height:62px;padding:8px 0}
+/* the quiet corner and its form (quiet-corner.tsx), the same measures as at the foot of Me */
+.ex .quiet-corner{--ex-acc0:var(--ex-person);--ex-tint:color-mix(in srgb,var(--ex-acc0) var(--ex-tint-n),var(--ex-tint-to));--ex-acc:color-mix(in srgb,var(--ex-acc0) var(--ex-acc-n),var(--ex-white));display:flex;flex-direction:column;min-width:0;margin-top:34px}
+.ex .quiet-corner h2{margin:0 0 4px;font:600 var(--fs-4)/28px var(--font-display);letter-spacing:normal;color:var(--ex-t1)}
+.ex .quiet-corner .me-row{display:flex;align-items:center;gap:14px;width:100%;min-height:60px;padding:8px 0;border-bottom:1px solid var(--ex-line);color:var(--ex-t1);text-align:left}
+.ex .quiet-corner>.me-row:last-child{border-bottom:0}
+.ex .quiet-corner .me-row>span:nth-child(2){display:flex;flex-direction:column;gap:2px;flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.ex .quiet-corner .me-row-icon{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:50%;background:var(--ex-tint);color:var(--ex-acc)}
+.ex .quiet-suggest{display:flex;flex-direction:column;gap:16px}
+.ex .quiet-suggest textarea{width:100%;min-height:120px;margin:0;padding:14px 18px;border:1px solid var(--ex-line);border-radius:18px;background:var(--ex-s1);color:var(--ex-t1);font:400 var(--cn-fs-16)/24px var(--font-body);resize:none}
+.ex .quiet-suggest [role='alert']{color:var(--error);font-weight:600}
+.ex .quiet-suggest .me-spot-do{display:flex;align-items:center;justify-content:center;width:100%;min-height:54px;padding:6px 22px;border-radius:99px;background:var(--ex-gold);color:var(--ex-ink);font-weight:600;text-align:center}
 
 /* ── the page ── */
 .ex-page{position:absolute;inset:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;background:var(--ex-s0);touch-action:pan-y}
