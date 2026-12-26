@@ -457,7 +457,7 @@ function Page({ space }: { space?: string }) {
   const { Switch: As, ShareBox, Hero, Organisation } = window.MeIdentity;
   const between = app.authed ? h(React.Fragment, null,
     h(As, { list: who, who: now, me, onPick: pick }),
-    now === me ? h(window.MePerson.AboutMe, { app, onEdit: () => setEdit(true) }) : null,
+    now === me ? h(window.MePerson.AboutMe, { app, onEdit: () => setEdit(true) }) : h(window.MeIdentity.AboutUs, { app, who: now }),
     h(ShareBox, { key: now.id, app, who: now, me, drafts, setDrafts, onUp, onSelf: () => setAs(me.id) })) : null;
   const sheet = sheets[panel];
   // what is behind an open sheet is out of reach until it is closed

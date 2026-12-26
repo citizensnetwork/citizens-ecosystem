@@ -11,7 +11,9 @@
 //    ShareBox            one box; the kind decides where it goes. Every kind is a real way to share that existed before this page
 //    Hero                the picture, the plate and the name of an organisation (the person's own is in connect-me.tsx: theirs can be changed)
 //    HeroTools           what stands on either picture: the crown, back to the map (a phone has no rail), and the settings
-//    Organisation        what an organisation, or the team of one, finds under the box. Everything else is in its portal
+//    About               a few words about whoever is chosen, right under the switch: the same block for a person and an organisation
+//    Organisation        what an organisation, or the team of one, finds under the box, in the order a person's own page has it
+//                        (founder, 2026-12-26). Everything else is in its portal
 //
 //  Two rules keep the voices apart:
 //    1. A draft belongs to one identity. It crosses to the person only when they press "Share it as yourself instead".
@@ -393,6 +395,18 @@ function Part({ title, why, act, tight, onAct, children }: { title: string; why?
     h('div', { className: 'me-part-head' }, h('div', null, h('h2', null, title), why ? h('p', null, why) : null), act ? h('button', { type: 'button', className: 'me-link', onClick: onAct }, act) : null), children);
 }
 
+/** What is written about whoever is chosen, in their own words, right under the switch. `act`: only for whoever may change it. */
+function About({ title, words, act, onAct, children }: { title: string; words?: string | null; act?: string; onAct?: () => void; children?: React.ReactNode }) {
+  const said = (words || '').trim().replace(/^["\u201c]+|["\u201d]+$/g, '');
+  return h('div', { className: 'me-about' }, h(Part, { title, tight: true, act, onAct },
+    h('p', { 'data-me': 'bio', 'data-empty': said ? undefined : '' }, said ? T().saidOf(said) : T().noWords), children));
+}
+function AboutUs({ app, who }: { app: App; who: Identity }) {
+  // the form opens on the organisation the store acts for, so it waits until that is this one
+  const mayChange = (who.role === 'owner' || who.role === 'editor') && app.activeContributorId === who.id;
+  return h(About, { title: T().aboutUs, words: who.bio, act: mayChange ? T().change : '', onAct: () => app.openCreate('contributor', app.activeContributor, { view: 'page' }) });
+}
+
 const nameOf = (m: Member): MemberName => (Array.isArray(m.member) ? m.member[0] : m.member) || {};
 function Team({ who, onInvite }: { who: Identity; onInvite?: () => void }) {
   const W = T();
@@ -458,33 +472,32 @@ function Organisation({ app, who, onSelf }: { app: App; who: Identity; onSelf: (
   if (!here) return null;                          // the store is still changing over: nothing of the last one may show under this name
   const isOwner = who.role === 'owner';
   const tab = (id: string) => () => app.go('dashboard', { tab: id });
-  const portal = () => app.go('dashboard');
-  const editPage = () => app.openCreate('contributor', app.activeContributor, { view: 'page' });
   const helpers = isOwner && app.realUser ? (app.volunteerApps || []).filter((v) => v.status === 'pending').length : 0;
   const waiting = posts.waiting.length || helpers ? h(Part, { title: W.waiting(who.short) },
     helpers ? h(Row, { icon: 'HandHeart', title: W.helpers, sub: W.helpersWhy, count: helpers, onClick: tab('volunteers') }) : null,
     posts.waiting.length ? h(Row, { icon: 'MapPin', title: W.placePosts, sub: W.placePostsWhy, count: posts.waiting.length, onClick: tab('today') }) : null) : null;
+  // the last thing on the page, as on a person's own: the way to the portal, and off the team
+  const quiet = h('section', { className: 'quiet-corner' }, h('h2', null, window.MapV2Strings.quietCorner.title),
+    h(Row, { icon: 'LayoutDashboard', title: W.portal, sub: W.portalWhy, onClick: () => app.go('dashboard'), hook: { 'data-door': 'portal' } }),
+    !isOwner && app.myDetails.ready && !app.assistMode ? h(Leave, { app, who, onSelf }) : null);
   if (!isOwner) {
-    const editor = who.role === 'editor';
-    const leave = app.myDetails.ready && !app.assistMode;
-    return h('div', { className: 'me-org', 'data-org': who.id },
-      h(Spot, { title: W.canDo, text: W.can[who.role === 'viewer' ? 'viewer' : 'editor'].join(' '), act: editor ? W.openPage : W.portal, onAct: editor ? editPage : portal, hook: { 'data-door': editor ? 'page' : 'portal' } }),
-      waiting,
-      editor ? h(Team, { who }) : null,
-      editor || leave ? h('section', { className: 'quiet-corner' }, h('h2', null, window.MapV2Strings.quietCorner.title),
-        editor ? h(Row, { icon: 'LayoutDashboard', title: W.portal, sub: W.portalWhy, onClick: portal, hook: { 'data-door': 'portal' } }) : null,
-        leave ? h(Leave, { app, who, onSelf }) : null) : null);
+    return h('div', { className: 'me-person me-org', 'data-org': who.id },
+      h('div', null,
+        h(Spot, { title: W.canDo, text: W.can[who.role === 'viewer' ? 'viewer' : 'editor'].join(' ') }),
+        waiting,
+        who.role === 'editor' ? h(Team, { who }) : null),
+      h('div', null, quiet));
   }
   const next: EventRow[] = window.CCPortal.splitEvents(app.ownEvents, Date.now()).upcoming.slice(0, SOON);
-  return h('div', { className: 'me-org', 'data-org': who.id },
-    waiting,
-    window.PopUps ? h(OutToday, { app, who, onOpen: tab('catch-us-here') }) : null,
-    h(Part, { title: W.next, act: W.newEvent, onAct: () => app.openCreate('event') },
-      next.length ? h(Dates, { events: next, onOpen: (id) => app.go('event', { id }) }) : h('p', null, W.nothingNext)),
-    h(Team, { who, onInvite: tab('team') }),
-    h(Part, { title: W.known, act: W.change, onAct: editPage }, h('p', { className: who.bio ? 'me-quote' : '' }, who.bio || W.noBio)),
-    h(Spot, { title: W.portalRest, text: W.portalWhy, act: W.portal, onAct: portal, hook: { 'data-door': 'portal' } }));
+  return h('div', { className: 'me-person me-org', 'data-org': who.id },
+    h('div', null,
+      waiting,
+      window.PopUps ? h(OutToday, { app, who, onOpen: tab('catch-us-here') }) : null,
+      h(Part, { title: W.comingUp, act: W.newEvent, onAct: () => app.openCreate('event') },
+        next.length ? h(Dates, { events: next, onOpen: (id) => app.go('event', { id }) }) : h('p', null, W.nothingNext)),
+      h(Team, { who, onInvite: tab('team') })),
+    h('div', null, quiet));
 }
 
-export const MeIdentity = { ME, identitiesOf, kindsOf, Switch, ShareBox, Hero, HeroTools, Organisation, Row, Part, Spot, Dates, Pic };
+export const MeIdentity = { ME, identitiesOf, kindsOf, Switch, ShareBox, Hero, HeroTools, About, AboutUs, Organisation, Row, Part, Spot, Dates, Pic };
 window.MeIdentity = MeIdentity;

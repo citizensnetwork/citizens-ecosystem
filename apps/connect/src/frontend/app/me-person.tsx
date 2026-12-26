@@ -232,12 +232,10 @@ const Links = ({ of }: { of: { website?: string | null; instagram?: string | nul
 function AboutMe({ app, onEdit }: { app: App; onEdit: () => void }) {
   const T = W();
   const meta = app.myProfileMeta || {};
-  const bio = app.user && app.user.bio;
   const video = window.UI.safeUrl(meta.profileVideoUrl);
-  return h('div', { className: 'me-about' }, h(window.MeIdentity.Part, { title: T.aboutMe, tight: true, act: T.change, onAct: onEdit },
-    h('p', { 'data-me': 'bio', 'data-empty': bio ? undefined : '' }, bio ? T.saidOf(bio.trim().replace(/^["\u201c]+|["\u201d]+$/g, '')) : T.noWords),
+  return h(window.MeIdentity.About, { title: T.aboutMe, words: app.user && app.user.bio, act: T.change, onAct: onEdit },
     h(Links, { of: app.myDetails }),
-    video ? h('video', { className: 'me-video', 'data-me': 'intro-video-view', 'aria-label': T.intro, src: video, controls: true, playsInline: true, preload: 'metadata' }) : null));
+    video ? h('video', { className: 'me-video', 'data-me': 'intro-video-view', 'aria-label': T.intro, src: video, controls: true, playsInline: true, preload: 'metadata' }) : null);
 }
 
 function CanHelp({ app, onOpen }: { app: App; onOpen: () => void }) {

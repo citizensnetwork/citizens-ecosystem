@@ -63,6 +63,7 @@ export function loadExplore() {
   w.WORLD = citizensWorld;
   w.UI = { safeUrl: (u: unknown) => (typeof u === "string" && u.startsWith("https://") ? u : ""), initials: (n: string) => n.split(" ").map((x) => x[0]).join("").slice(0, 2) };
   w.Icon = function Icon({ name }: { name: string }) { return React.createElement("svg", { "data-icon": name }); };
+  w.CrownMark = function CrownMark({ size }: { size: number }) { return React.createElement("img", { src: "/assets/citizens-crown.png", alt: "", width: size }); };
   w.useApp = () => app;
   w.useBackGuard = () => {};
   w.useKept = function useKept(_key: string, start: unknown) { const [v, set] = React.useState(start); return [v, set, () => set(start)]; };

@@ -98,7 +98,9 @@ test("one press speaks for the organisation, under its name only", async ({ page
   await words(page).fill("Only for my friends");
   await as(page, KETTLE.id).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(KETTLE.full_name);
-  await expect(page.locator(".me-about")).toHaveCount(0);     // About me is hers alone
+  // what it says about itself stands where About me stood (founder, 2026-12-26)
+  await expect(page.locator(".me-about")).toContainText("About us");
+  await expect(page.locator(".me-about")).not.toContainText("About me");
   await expect(page.locator(".me-as > p")).toHaveText("You’re speaking for Copper Kettle Coffee");
   await expect(words(page)).toHaveValue("");                 // what she wrote as herself stays hers
   await expect.poll(() => kinds(page)).toEqual(["moment", "post", "update", "event"]);
@@ -147,6 +149,9 @@ test("an editor posts for the organisation; a Moment and a post's photos are its
 test("a viewer is told they can look, and is offered no way to speak for it", async ({ page }) => {
   await open(page);
   await as(page, CHOIR.id).click();
+  await expect(page.locator(".me-about")).toContainText("About us");
+  await expect(page.locator(".me-about button")).toHaveCount(0);
+  await expect(page.locator("[data-door='portal']")).toBeVisible();
   await expect(page.locator(".me-share")).toContainText("but not post for it");
   await expect(page.locator(".me-share textarea")).toHaveCount(0);
   await expect(page.locator(".me-org").getByText("New event")).toHaveCount(0);
@@ -203,7 +208,10 @@ test("the organisation's corner: what is next, its team, and one door to the por
   const corner = page.locator(".me-org");
   await expect(corner).toContainText(EVENT.title);
   await expect(corner).toContainText("Jess Botha");
-  await expect(corner).toContainText(KETTLE.bio);
+  // the same order as her own page: the switch, a few words about it, the box, then what comes up, who is on it, the quiet corner
+  expect(await page.locator(".me-as, .me-about, .me-share").evaluateAll((l) => l.map((e) => e.classList[0]))).toEqual(["me-as", "me-about", "me-share"]);
+  await expect(page.locator(".me-about [data-me='bio']")).toHaveText(`\u201c${KETTLE.bio}\u201d`);
+  await expect(corner.locator("h2")).toHaveText(["Waiting for Copper Kettle", "Coming up", "The team", "The quiet corner"]);
   await page.locator("[data-door='portal']").click();
   await expect(page.locator("[data-screen='dashboard']").getByRole("heading", { name: KETTLE.full_name }).first()).toBeVisible();
   await page.goBack();

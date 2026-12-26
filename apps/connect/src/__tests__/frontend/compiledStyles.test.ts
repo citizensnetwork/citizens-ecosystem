@@ -15,7 +15,7 @@
  */
 import { describe, it, expect, beforeAll } from "vitest";
 import { createRequire } from "node:module";
-import { existsSync, readFileSync } from "node:fs";
+import { readdirSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const APP = process.cwd();
@@ -62,6 +62,13 @@ describe("index.html: no Play CDN, no Google Fonts, the compiled sheet last in <
     // the same crown file (and cache key) and the same size as LoadingSplash's h(CrownMark, { size: 72 })
     expect(auth).toContain(`/assets/citizens-crown.png?v=${boot?.[2]}`);
     expect(auth).toMatch(/function LoadingSplash\(\)[\s\S]{0,600}h\(CrownMark, \{ size: 72 \}\)/);
+  });
+
+  it("draws the crown from its own file on every screen, never again by hand (founder, 2026-12-26)", () => {
+    const dir = join(APP, "src/frontend/app");
+    const redrawn = readdirSync(dir).filter((f) => /0 0 240 130/.test(readFileSync(join(dir, f), "utf8")));
+    expect(redrawn).toEqual([]);
+    expect(readFileSync(join(dir, "connect-explore.tsx"), "utf8")).toContain("window.CrownMark");
   });
 });
 
