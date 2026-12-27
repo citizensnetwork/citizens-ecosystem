@@ -113,9 +113,9 @@ describe("closing", () => {
     crown.remove();
   });
 
-  it("is what every crown opens: the phone's, the rail's, Me's and Explore's", () => {
+  it("is what every crown opens: the phone's and the rail's; no page has a crown of its own (founder, 2026-12-27)", () => {
     const uses = (file: string) => read("src/frontend/app/" + file).split("window.CrownBlock.open(").length - 1;
-    expect([uses("shell.tsx"), uses("me-identity.tsx"), uses("connect-explore.tsx")]).toEqual([2, 1, 1]);
+    expect([uses("shell.tsx"), uses("me-identity.tsx"), uses("connect-explore.tsx"), uses("connect-me.tsx")]).toEqual([2, 0, 0, 0]);
     expect(read("src/frontend/app/shell.tsx")).toContain("window.CrownBlock.Host");
   });
 });

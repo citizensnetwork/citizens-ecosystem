@@ -68,7 +68,9 @@ describe("index.html: no Play CDN, no Google Fonts, the compiled sheet last in <
     const dir = join(APP, "src/frontend/app");
     const redrawn = readdirSync(dir).filter((f) => /0 0 240 130/.test(readFileSync(join(dir, f), "utf8")));
     expect(redrawn).toEqual([]);
-    expect(readFileSync(join(dir, "connect-explore.tsx"), "utf8")).toContain("window.CrownMark");
+    // only the sign-in screen and the shell draw it: a page that draws its own puts it a little off (Me and Explore did; founder, 2026-12-27)
+    const draws = readdirSync(dir).filter((f) => /\bCrownMark, \{/.test(readFileSync(join(dir, f), "utf8")));
+    expect(draws.sort()).toEqual(["auth.tsx", "connect-chrome.tsx", "shell.tsx"]);
   });
 });
 

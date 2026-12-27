@@ -368,8 +368,8 @@ function PhoneChrome() {
     onClickCapture: (e) => { if (!swiped.current) return; swiped.current = false; e.preventDefault(); e.stopPropagation(); },
   };
   return React.createElement(React.Fragment, null,
-    // Me carries the crown on its own picture (me-identity.tsx, HeroTools)
-    isOwnMe(nav) ? null : React.createElement('div', { className: 'cn-phone-crown', 'data-words': onMap ? undefined : '' },
+    // the one crown of every screen: no page draws its own, so it never moves between them (founder, 2026-12-27)
+    React.createElement('div', { className: 'cn-phone-crown', 'data-words': onMap ? undefined : '' },
       React.createElement('button', {
         type: 'button', className: 'cn-phone-crown-btn', 'aria-label': window.MapV2Strings.crown.open, 'aria-haspopup': 'dialog',
         onClick: () => window.CrownBlock.open(() => crownHome(app, onMap)),
@@ -402,7 +402,7 @@ function Shell() {
   return React.createElement('div', {
     className: 'connect-app', 'data-rail': onMap ? 'closed' : 'open', 'data-phone': wide ? undefined : '',
     'data-page': nav && nav.page ? nav.page : 'home',
-    // Explore and Me float over the map (MapStage), and Do and the pages that open from it start their colour at the top edge: no crown band, the screen runs edge to edge
+    // Explore and Me float over the map (MapStage), and Do and the pages that open from it start their colour at the top edge: no crown band, the screen runs edge to edge under the crown
     'data-over': nav && (nav.page === 'explore' || DO_PAGES.indexOf(nav.page) !== -1 || isOwnMe(nav)) ? '' : undefined,
     'data-placed': PLACED.indexOf(nav && nav.page) !== -1 && !ofSomeone(nav) ? '' : undefined,
     'data-flow': FLOWS.indexOf(nav && nav.page) !== -1 ? '' : undefined,

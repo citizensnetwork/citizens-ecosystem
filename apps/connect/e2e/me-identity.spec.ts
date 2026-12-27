@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { FAKE_PROJECT, FAKE_PROJECT_CORS, mockAppShell, signInToFakeProject } from "./support/fake-project";
+import { clearOfCrown, crownOf } from "./support/crown";
 
 // ════════════════════════════════════════════════════════════════════
 //  Me: who you are here as, and the box you share from (founder, 2026-12-26). One person who runs one organisation, edits a second
@@ -366,13 +367,13 @@ for (const dark of [false, true]) {
         await page.waitForTimeout(350);
         expect(await page.locator(".connect-scroll").evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
         await page.locator(".connect-scroll").evaluate((e) => { e.scrollTop = 0; });
-        // on a phone the picture reaches the top and both sides, and the crown and Settings sit on it (founder's drawing, 2026-12-26)
+        // on a phone the picture reaches the top and both sides, and the crown and Settings stand over it, on one line (founder, 2026-12-26 and 2026-12-27)
         if (width < 768) {
-          const crown = (await page.locator("[data-me='crown']").boundingBox())!;
+          const crown = (await page.locator(".cn-phone-crown").boundingBox())!;
           const gear = (await page.locator("[data-me='gear']").boundingBox())!;
           const picture = (await page.locator(".me-hero > :first-child").boundingBox())!;
           const scroller = (await page.locator(".connect-scroll").boundingBox())!;
-          await expect(page.locator(".cn-phone-crown")).toHaveCount(0);
+          await expect(page.locator("img[src*='citizens-crown']").filter({ visible: true })).toHaveCount(1);
           expect([Math.round(picture.x), Math.round(picture.y), Math.round(picture.width)]).toEqual([0, 0, width]);
           expect(Math.round(crown.y)).toBe(Math.round(gear.y));
           expect(crown.y + crown.height).toBeLessThan(picture.y + picture.height);
@@ -385,6 +386,30 @@ for (const dark of [false, true]) {
         expect(await page.locator(".connect-scroll").evaluate((e) => e.scrollWidth <= e.clientWidth + 1)).toBe(true);
         await page.screenshot({ path: info.outputPath(`${name}-${who}-2.png`) });
       }
+    }
+  });
+}
+
+for (const dark of [false, true]) {
+  test(`signed in, the crown is the map's own on Me, for an organisation too, and on Explore and Do, ${dark ? "dark" : "light"} (founder, 2026-12-27)`, async ({ page }, info) => {
+    await open(page, undefined, dark);
+    const look = dark ? "dark" : "light";
+    const seen = async (name: string) => { await page.waitForTimeout(450); await info.attach(`crown-${look}-${name}`, { body: await page.screenshot(), contentType: "image/png" }); return crownOf(page); };
+    const mine = await seen("me");
+    await clearOfCrown(page, "[data-me='gear']");
+    await as(page, KETTLE.id).click();
+    await expect(page.locator(".me-hero[data-org]")).toBeVisible();
+    expect(await seen("organisation")).toEqual(mine);
+    // a sheet over Me has the whole screen: the crown steps aside with the nav
+    await page.locator("[data-me='gear']").click();
+    await expect(page.locator(".me-sheet")).toBeVisible();
+    await expect(page.locator(".cn-phone-crown")).toBeHidden();
+    await page.locator("[data-me='back']").click();
+    await expect(page.locator(".cn-phone-crown")).toBeVisible();
+    for (const [path, ready] of [["/explore", "[data-screen='explore'] .ex-h1"], ["/do", "[data-mv2='do-words'] h1"], ["/", "[data-screen='discover']"]] as const) {
+      await page.goto(path);
+      await expect(page.locator(ready).first()).toBeVisible({ timeout: 20_000 });
+      expect(await seen(path.slice(1) || "map"), path).toEqual(mine);
     }
   });
 }

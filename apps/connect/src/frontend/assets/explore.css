@@ -183,7 +183,7 @@
 .ex-in{position:relative;isolation:isolate;display:flex;flex-direction:column;gap:14px;max-width:var(--ex-max);margin:0 auto;padding:calc(18px + env(safe-area-inset-top)) 20px calc(140px + env(safe-area-inset-bottom))}
 .ex-glow{position:absolute;z-index:-1;left:0;right:0;top:0;height:620px;overflow:hidden;pointer-events:none;-webkit-mask-image:linear-gradient(var(--cn-black) 40%,transparent);mask-image:linear-gradient(var(--cn-black) 40%,transparent)}
 .ex-glow img{position:absolute;left:-15%;top:-10%;width:130%;height:120%;max-width:none;object-fit:cover;filter:blur(44px) saturate(1.35) brightness(1.3);opacity:.26}
-.ex-top{display:flex;justify-content:space-between;align-items:center}
+.ex-top{display:flex;justify-content:flex-end;align-items:center}
 .ex .ex-h1{margin:6px 0 0;font:600 var(--cn-fs-28)/34px var(--font-display);letter-spacing:normal;text-wrap:balance}
 .ex-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 12px}
 .ex-card{grid-column:1/-1;min-width:0;color:var(--ex-t1)}
@@ -223,8 +223,7 @@
 @keyframes ex-in{from{transform:scale(.94)}}
 }
 
-/* The page carries the crown and the drawing's own fade, so the shell's floating crown and the nav's band leave both to it. */
-.connect-app[data-page='explore'] .cn-phone-crown{display:none}
+/* The page carries the drawing's own fade, so the nav's band leaves it to the page. The crown is the shell's, as on every screen. */
 .connect-app[data-page='explore'] [data-mv2='explore-dock']::before,[data-mv2='explore-host']:is([data-mode='low'],[data-mode='up']) [data-mv2='explore-dock']::before{display:none}
 body:has(.ex-backto) .cn-phone-crown{visibility:hidden}
 
@@ -312,7 +311,8 @@ body:has(.ex-backto) .cn-phone-crown{visibility:hidden}
 /* ── the parts on the page, a size smaller, so more of it shows as it opens (founder, 2026-12-27: "Zoomed out is great") ──
    The map's pull-up and listing use the same parts at the size above, which he approved there. */
 .ex-page .ex-hs{gap:10px;margin:0 -20px;padding:3px 20px;scroll-padding:0 20px}
-.ex-page .ex-top .ex-rd{width:44px;height:44px}
+/* on a phone the city stands on the crown's line (connect-shell.css, .cn-phone-crown) */
+@media(max-width:767px){.ex-page .ex-in{padding-top:max(var(--space-3),env(safe-area-inset-top,0px))}.ex-page .ex-top{height:var(--hit);padding-left:calc(var(--phone-crown-reach) - 20px)}.ex-page .ex-top>.ex-pill{flex:0 1 auto;min-width:0}.ex-page .ex-top>.ex-pill>span{overflow:hidden;text-overflow:ellipsis}}
 .ex-page .ex-pill{min-height:44px;padding:0 15px}
 .ex-page .ex-head:not([data-tight]){margin-top:18px}
 .ex-page .ex-h2{font-size:var(--cn-fs-20);line-height:26px}

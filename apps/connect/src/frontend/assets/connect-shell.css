@@ -1462,7 +1462,7 @@
 [data-mv2='home'] [data-mv2='home-filters-arrow'][data-dir='prev']{left:var(--space-2)}
 /* A phone has no rail (founder, 2026-11-25). The crown floats top-left on every screen (home and reset), with the
    Citizens · Connect words beside it off the map; the floating nav (Me, Explore, Map, Do) stands where the crown stood. */
-.connect-app{--phone-crown-z:45;--phone-dock-clear:calc(var(--xp-dock-h) + var(--nav-lift) + var(--space-4) * 2 + env(safe-area-inset-bottom,0px));--phone-crown-clear:calc(max(var(--space-3),env(safe-area-inset-top,0px)) + var(--hit) + var(--space-3));--phone-word-ink:var(--cn-ink)}
+.connect-app{--phone-crown-z:45;--phone-dock-clear:calc(var(--xp-dock-h) + var(--nav-lift) + var(--space-4) * 2 + env(safe-area-inset-bottom,0px));--phone-crown-clear:calc(max(var(--space-3),env(safe-area-inset-top,0px)) + var(--hit) + var(--space-3));--phone-crown-reach:142px;--phone-word-ink:var(--cn-ink)}   /* reach: how far in the crown and its words come, and a little air */
 [data-theme='dark'] .connect-app{--phone-word-ink:var(--cn-cream)}
 @media(max-width:767px){
   [data-mv2='explore-nav'] .inline-icon svg{width:22px;height:22px}
@@ -1481,9 +1481,8 @@
   .connect-app[data-phone]:not([data-placed]):not([data-flow]):not([data-page='home']):not([data-over]) .connect-app-main:has(#main-scroll){padding-bottom:0}
   .connect-app[data-phone]:not([data-placed]):not([data-flow]):not([data-page='home']):not([data-over]) .connect-app-main #main-scroll{padding-bottom:var(--phone-dock-clear)}
   /* Off the map the crown has a band of its own (founder, 2026-11-25): the screen, and everything that scrolls in it,
-     starts below the crown, with the same space under the crown as above it. Nothing slides beneath it. Explore and Me
-     are the exception: they run edge to edge. Explore keeps clear of the crown itself, and Me carries the crown on its own
-     picture (founder's drawing, 2026-12-26). */
+     starts below the crown, with the same space under the crown as above it. Nothing slides beneath it. Explore, Me and Do
+     are the exception: they run edge to edge under the same crown, and keep what they open with clear of it (founder, 2026-12-27). */
   .connect-app[data-phone]:not([data-page='home']):not([data-over]) .connect-app-main{padding-top:var(--phone-crown-clear)}
   /* The open map search starts after the crown, its middle level with the crown's. */
   [data-mv2='home'] [data-mv2='home-bar']{padding-left:calc(var(--space-3) + var(--hit) + var(--space-2))}
@@ -1544,7 +1543,9 @@
 .me-hero>.cn-cover:disabled{cursor:wait}
 .me-hero>.cn-cover img,.me-hero-pic img{display:block;width:100%;height:100%;object-fit:cover}
 .me-hero .is-uploading{opacity:.7}
-.me-hero-tools{position:absolute;inset:max(20px,calc(env(safe-area-inset-top,0px) + 8px)) 20px auto;display:flex;justify-content:space-between}
+.me-hero-tools{position:absolute;inset:max(20px,calc(env(safe-area-inset-top,0px) + 8px)) 20px auto;display:flex;justify-content:flex-end}
+/* on a phone it stands on the crown's line, as far from its side as the crown is from the other */
+@media(max-width:767px){.me-hero-tools{inset:max(var(--space-3),env(safe-area-inset-top,0px)) var(--space-3) auto}.me-hero-tools .me-round{width:var(--hit);height:var(--hit)}}
 .me-round{display:grid;place-items:center;flex:none;width:48px;height:48px;padding:0;border:0;border-radius:50%;background:color-mix(in srgb,var(--surface-1) 92%,transparent)}
 .connect-placed .connect-frame .me-round{color:var(--text-1)}
 .me-hero-plate{position:relative;display:grid;place-items:center;width:116px;height:116px;border-radius:50%;background:var(--surface-0)}
@@ -1836,9 +1837,9 @@ section.me-share .me-share-self{align-self:center}
 .me-do[data-lead]{background:var(--accent);border-color:var(--accent)}
 .connect-placed .connect-frame .me-do[data-lead]{color:var(--accent-contrast)}
 
-/* the sheets over it. A sheet over Me reaches the foot of the screen, so the nav under it steps aside until it is closed.
+/* the sheets over it. A sheet over Me reaches the foot of the screen, so the nav under it and the crown step aside until it is closed.
    Settings opened from somewhere else is a screen of its own: the nav stands there as on every screen, over the sheet. */
-.connect-app:has(.me-scroll~.me-sheet) .cn-phone-dock{visibility:hidden}
+.connect-app:has(.me-scroll~.me-sheet) :is(.cn-phone-dock,.cn-phone-crown){visibility:hidden}
 .me-sheet{position:absolute;inset:0;z-index:70;display:flex;flex-direction:column;justify-content:flex-end}
 .me-sheet-dim{position:absolute;inset:0;background:var(--paper-dim);animation:me-dim var(--dur-base) var(--ease-enter)}
 .me-sheet-box{position:relative;display:flex;flex-direction:column;max-height:90%;border-radius:var(--radius-4xl) var(--radius-4xl) 0 0;background:var(--surface-0);overflow:hidden;animation:me-up var(--dur-slow) var(--ease-enter)}

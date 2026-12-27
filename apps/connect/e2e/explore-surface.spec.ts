@@ -44,7 +44,7 @@ test.describe("on a phone", () => {
     const y = box.y + box.height / 2;
     await swipe(cdp, { x: box.x + box.width - 6, y }, 0, { dx: -140, ms: 260, steps: 10 });
     await expect(explore(page)).toBeVisible();
-    await expect(explore(page).locator(".ex-top .ex-rd img[src*='citizens-crown']")).toBeVisible();   // the real crown (founder, 2026-12-26)
+    await expect(page.locator(".cn-phone-crown")).toBeVisible();   // the one crown, as on every screen (founder, 2026-12-27)
     await expect(page).toHaveURL(/\/explore$/);
     await expect(explore(page).getByRole("heading", { level: 1 })).toHaveText("What are you looking for?");
 

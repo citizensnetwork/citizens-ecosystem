@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { mockMapNetwork, openMap, makeSeed, FIXED_NOW, PIN_CHOSEN } from "./support/map-v2";
 import { touchSession, swipe, flickTouch } from "./support/touch";
+import { clearOfCrown, crownOf } from "./support/crown";
 
 // The map home: the crown, the Search button where the account button was, the phone's nav and the rail, the pin mix, and
 // Explore's pull-up (founder's drawing, approved 2026-12-26): at rest (the nav alone), low (its name and the kinds) and up.
@@ -149,10 +150,9 @@ test.describe("the map home on a phone", () => {
     await open(page);
     await dock(page).locator("[data-nav='me']").click();
     await expect(page.locator(".me-page")).toBeVisible();
-    // off the map: the same nav, and the crown on Me's own picture (founder's drawing, 2026-12-26)
+    // off the map: the same nav and the same crown (founder, 2026-12-27)
     await expect(page.locator(".cn-phone-dock [data-nav='me']")).toHaveAttribute("aria-current", "page");
-    await expect(topCrown(page)).toHaveCount(0);
-    await page.locator("[data-me='crown']").click();
+    await topCrown(page).click();
     await page.getByRole("dialog").getByRole("button", { name: "Connect, back to the map" }).click();
     await expect(page.locator('[data-screen="discover"]')).toBeVisible();
     await expect(sheet(page)).toHaveAttribute("data-level", "rest");
@@ -190,6 +190,32 @@ test.describe("the map home on a phone", () => {
       if (screen === "settings") await nav.locator("[data-nav='map']").click({ trial: true });
     }
   });
+
+  for (const width of [390, 320]) {
+    test(`the crown is the same one, in the same spot, on the map, Me, Explore and Do, for a guest at ${width} (founder, 2026-12-27)`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await open(page);
+      const map = await crownOf(page);
+      const go = (screen: string) => page.evaluate((p) => (window as unknown as { __cc: { go: (p: string, q: object) => void } }).__cc.go(p, {}), screen);
+      for (const [screen, beside] of [["profile", "[data-me='gear']"], ["explore", "[data-city]"], ["do", "[data-mv2='do-words'] h1"]] as const) {
+        await go(screen);
+        await expect(page.locator(`.connect-app[data-page='${screen}']`)).toBeVisible();
+        await expect(page.locator(beside).first()).toBeVisible();
+        expect(await crownOf(page), screen).toEqual(map);
+        await page.waitForTimeout(450);   // the page has slid in
+        expect(await crownOf(page), screen).toEqual(map);
+        await clearOfCrown(page, beside);
+        await topCrown(page).click();
+        await page.getByRole("dialog").getByRole("button", { name: "Connect, back to the map" }).click();
+        await expect(page.locator('[data-screen="discover"]')).toBeVisible();
+      }
+      // it stays while the page under it scrolls
+      await go("profile");
+      await expect(page.locator(".me-page")).toBeVisible();
+      await page.locator(".connect-scroll").evaluate((e) => { e.scrollTop = 200; });
+      expect(await crownOf(page)).toEqual(map);
+    });
+  }
 
   test("Do is a page of the nav, and stays the lit one on the pages that open from it", async ({ page }) => {
     await open(page);
@@ -293,11 +319,10 @@ test.describe("Me on a phone (founder, 2026-11-25)", () => {
     await expect(page.locator(".me-page")).toBeVisible();
     const fits = await page.locator(".connect-scroll").evaluate((e) => e.scrollWidth <= e.clientWidth + 1);
     expect(fits).toBe(true);
-    // the picture reaches the top and both sides, and the crown sits on it and goes with it when the page scrolls
-    // (founder's drawing, 2026-12-26)
+    // the picture reaches the top and both sides, under the crown (founder, 2026-12-26 and 2026-12-27)
     const coverBox = async () => (await page.locator(".me-page .cn-cover").boundingBox())!;
     await expect.poll(async () => { const c = await coverBox(); return [Math.round(c.x), Math.round(c.y), Math.round(c.width)]; }).toEqual([0, 0, 390]);   // once Me has slid in
-    const crownBox = (await page.locator("[data-me='crown']").boundingBox())!;
+    const crownBox = (await topCrown(page).boundingBox())!;
     const cover = await coverBox();
     expect(crownBox.y + crownBox.height).toBeLessThan(cover.y + cover.height);
     await page.locator(".me-part").filter({ hasText: "Coming up" }).getByRole("button", { name: "Calendar" }).click();

@@ -103,8 +103,8 @@ describe("map sheet tabbed block (issue 217)", () => {
     expect(sheet).toContain("tabIndex: 0");
     expect(sheet).toContain("scrollTop += d");
     expect(sheet).not.toContain("role: 'separator'");
-    expect(lib).toContain("/assets/map-v2.css?v=20261227q");
+    expect(lib).toContain("/assets/map-v2.css?v=20261227r");
     expect(html).toContain("app/map-v2-sheet.tsx?v=20261227i");
-    expect(html).toContain("app/map-v2-lib.tsx?v=20261227q");
+    expect(html).toContain("app/map-v2-lib.tsx?v=20261227r");
   });
 });
