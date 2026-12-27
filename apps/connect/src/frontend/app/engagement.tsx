@@ -2,7 +2,7 @@
 //  Citizens Connect — Reactions and comments (migrations 214 and 226)
 //  ------------------------------------------------------------------
 //  One row of five fixed reactions and one comment thread, under a news post
-//  and under an event's "What to bring" list. An event's updates draw their
+//  and under an event's "What to bring" list; the thread alone is also the talk in a Let's room (lets-room.tsx, migration 231). An event's updates draw their
 //  own (event-updates.tsx) on the same tables, with the helpers from here.
 //  The database is the wall:
 //  Row Level Security decides who may read and write (a person acts only as
@@ -10,14 +10,14 @@
 //  and paints. Comments are plain text, React escapes them, and an author
 //  shows by first name only.
 //
-//  Public surface: window.CCEngagement = { Engagement, EMOJI, isTarget, applyReaction, saveReaction, canDelete, BODY_MAX }.
+//  Public surface: window.CCEngagement = { Engagement, Comments, EMOJI, isTarget, applyReaction, saveReaction, canDelete, BODY_MAX }.
 //  Text: MapV2Strings.sheet.engage. Styles: assets/map-v2.css (tokens only).
 // ════════════════════════════════════════════════════════════════════
 const h = React.createElement;
 const { useState, useEffect, useCallback } = React;
 
 const EMOJI = ['🙏', '❤️', '🎉', '🙌', '🔥'];
-const TYPES = ['news_post', 'event_bring', 'event_update'];
+const TYPES = ['news_post', 'event_bring', 'event_update', 'lets_week'];
 const BODY_MAX = 500;
 const PAGE = 50;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -113,7 +113,8 @@ function Reactions({ type, id, app }: { type: any; id: any; app: any }) {
     note ? h('p', { 'data-engage': 'note', role: 'status' }, note) : null);
 }
 
-function Comments({ type, id, ownerId, app }: { type: any; id: any; ownerId: any; app: any }) {
+/** `gate`: what stands where the words are written while this person may not write yet. `refresh`: another number reads the comments again. */
+function Comments({ type, id, ownerId, app, gate, refresh }: { type: any; id: any; ownerId: any; app: any; gate?: React.ReactNode; refresh?: number }) {
   const sb = window.CC_SUPABASE;
   const me = app.realUser && app.realUser.id;
   const isAdmin = !!app.isAdmin;
@@ -135,7 +136,7 @@ function Comments({ type, id, ownerId, app }: { type: any; id: any; ownerId: any
       setRows((r) => r || []);
     }
   }, [type, id]);
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); }, [load, refresh]);
 
   const T = S();
   const clean = text.trim();
@@ -171,7 +172,7 @@ function Comments({ type, id, ownerId, app }: { type: any; id: any; ownerId: any
   const Report = window.CCReport && window.CCReport.Action;
   return h('div', { 'data-engage': 'comments' },
     h('h3', { 'data-engage': 'comments-title' }, T.comments, list.length ? h('span', null, ' · ' + T.commentCount(list.length)) : null),
-    me
+    gate || (me
       ? h('form', { 'data-engage': 'compose', onSubmit: submit },
         h('textarea', {
           'aria-label': T.compose, placeholder: T.compose, value: text, rows: 2, maxLength: BODY_MAX,
@@ -180,7 +181,7 @@ function Comments({ type, id, ownerId, app }: { type: any; id: any; ownerId: any
         h('div', { 'data-engage': 'compose-foot' },
           h('span', { 'data-engage': 'left', 'aria-live': 'off' }, text.length > BODY_MAX - 100 ? T.left(BODY_MAX - text.length) : ''),
           h('button', { type: 'submit', 'data-engage': 'post', disabled: busy || !clean }, busy ? T.posting : T.post)))
-      : h('button', { type: 'button', 'data-engage': 'sign-in', onClick: () => { if (app.showSignIn) app.showSignIn(); } }, T.signInToComment),
+      : h('button', { type: 'button', 'data-engage': 'sign-in', onClick: () => { if (app.showSignIn) app.showSignIn(); } }, T.signInToComment)),
     note ? h('p', { 'data-engage': 'note', role: 'status' }, note) : null,
     failed ? h('p', { 'data-engage': 'note' }, T.loadError) : null,
     rows && !list.length && !failed ? h('p', { 'data-engage': 'none' }, T.none) : null,
@@ -207,5 +208,5 @@ function Engagement({ type, id, ownerId }: { type: string; id: any; ownerId: any
     h(Comments, { type, id, ownerId, app }));
 }
 
-export const CCEngagement = { Engagement, EMOJI, isTarget, applyReaction, saveReaction, canDelete, BODY_MAX };
+export const CCEngagement = { Engagement, Comments, EMOJI, isTarget, applyReaction, saveReaction, canDelete, BODY_MAX };
 window.CCEngagement = CCEngagement;

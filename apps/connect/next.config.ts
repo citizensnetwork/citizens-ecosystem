@@ -198,6 +198,7 @@ const nextConfig: NextConfig = {
       toApp("/messages/:id"),
       toApp("/dashboard/:tab"),
       toApp("/admin/:tab"),
+      toApp("/lets/:slug"),
       toApp("/e/:id"),
       toApp("/e/:id/updates/:update"),
       toApp("/p/:id"),

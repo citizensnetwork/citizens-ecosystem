@@ -10,7 +10,7 @@
 //    /                      map (home)         /map → /  (alias)
 //    /explore               Explore, pulled in over the map   /discover → /explore (alias; the old list is gone)
 //    /do                    Do: the sentence, and everything there is to do
-//    /lets                  Let's gatherings (opens from Do)
+//    /lets[/<activity>]     this week's Let's (opens from Do) [one of them: its room]
 //    /community             Kingdom Projects (opens from Do)
 //    /e/<uuid>              event              /p/<uuid>   place
 //    /e/<uuid>/updates/<uuid>  the event, opened at one of its updates
@@ -147,6 +147,12 @@ function navFromPath(pathname: string, search: string) {
     return fallback();
   }
 
+  // One of the week's Let's, by the name of its activity (lets_activities.slug).
+  if (head === 'lets' && seg.length === 2) {
+    const slug = seg[1].toLowerCase();
+    return SLUG_RE.test(slug) ? resolved({ page: 'lets', params: { slug } }, '/lets/' + slug, trimmed || slug !== seg[1]) : fallback();
+  }
+
   if (seg.length === 1 && PAGE_BY_SEGMENT[head]) {
     return resolved({ page: PAGE_BY_SEGMENT[head], params: {} }, STATIC_PATHS[PAGE_BY_SEGMENT[head]], trimmed);
   }
@@ -203,6 +209,7 @@ function pathFor(nav, ctx) {
     case 'dashboard': return tabbed('dashboard', '/dashboard', DASHBOARD_TABS, p.tab).canonical;
     case 'admin': return tabbed('admin', '/admin', ADMIN_TABS, p.tab).canonical;
     case 'messages': return isUuid(p.convId) ? '/messages/' + p.convId.toLowerCase() : '/messages';
+    case 'lets': return isSlug(p.slug) ? '/lets/' + p.slug : '/lets';
     case 'event': return isUuid(p.id) ? '/e/' + p.id.toLowerCase() + (isUuid(p.update) ? '/updates/' + p.update.toLowerCase() : '') : null;
     case 'place': return isUuid(p.id) ? '/p/' + p.id.toLowerCase() : null;
     case 'intake-upgrade': {

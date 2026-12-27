@@ -26,6 +26,7 @@ export interface Store {
   realUser: { id: string } | null;
   events: unknown[];
   contributors: { id: string; name: string }[];
+  citizenFriends: { id: string; name: string; profilePhoto: string; handle: string }[];
   ideas: Need[];
   connected: Set<string>;
   nav: { page: string; params: Record<string, string> };
@@ -33,6 +34,7 @@ export interface Store {
   toast: (words: string, tone?: string) => void;
   go: (page: string, params?: Record<string, string>) => void;
   openCreate: (kind: string, id?: string | null, preset?: ReturnType<typeof window.LETS.presetOf>) => void;
+  writeMessage: (to: { id: string; name: string; photo: string; isOrg: boolean }, text: string, as: string) => Promise<boolean>;
   shareLink: (to: { page: string; params: Record<string, string> }) => void;
   toggleConnect: (eventId: string) => void;
   toggleIdeaVote: (id: string) => void;
@@ -98,8 +100,8 @@ function Line({ icon, picture, title, sub, onClick, hook }: { icon?: string; pic
     h('span', { 'data-mv2': 'do-text' }, h('b', null, title), sub ? h('small', null, sub) : null));
 }
 const TABBABLE = 'button:not([disabled]),input:not([disabled])';
-/** The card that comes up from the foot: its title, a round close button, and what it holds. */
-function Sheet({ title, why, onClose, children }: { title: string; why?: string; onClose: () => void; children?: React.ReactNode }) {
+/** The card that comes up from the foot (`side`: in from the right, the whole height): its title, a round close button, and what it holds. */
+function Sheet({ title, why, side, onClose, children }: { title: string; why?: string; side?: boolean; onClose: () => void; children?: React.ReactNode }) {
   const card = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const close = useRef(onClose);
@@ -119,7 +121,7 @@ function Sheet({ title, why, onClose, children }: { title: string; why?: string;
     document.addEventListener('keydown', onKey);
     return () => { document.removeEventListener('keydown', onKey); if (from && from.isConnected) from.focus({ preventScroll: true }); };
   }, []);
-  return ReactDOM.createPortal(h('div', { 'data-mv2': 'do-scrim', 'data-overlay': '', onClick: (e: React.MouseEvent<HTMLDivElement>) => { if (e.target === e.currentTarget) onClose(); } },
+  return ReactDOM.createPortal(h('div', { 'data-mv2': 'do-scrim', 'data-overlay': '', 'data-side': side ? '' : undefined, onClick: (e: React.MouseEvent<HTMLDivElement>) => { if (e.target === e.currentTarget) onClose(); } },
     h('div', { ref: card, 'data-mv2': 'do-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': id },
       h('div', { 'data-mv2': 'do-sheet-bar' },
         h('div', null, h('h2', { id, ref: heading, tabIndex: -1 }, title), why ? h('p', null, why) : null),

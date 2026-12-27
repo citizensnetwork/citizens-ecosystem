@@ -4,6 +4,7 @@
 //  ------------------------------------------------------------------
 //    the sentence            Let's pray / this Saturday / in Hatfield. A press on a word changes it; the button opens the new event
 //                            (create.tsx) with the name, the kind, the day and the spot the sentence already said
+//    This week's Let's      the activities Connect encourages this week, each with "I'm in"; a press opens its room (lets-room.tsx)
 //    Already happening       public upcoming Let's gatherings (the same published-and-public rule as the map). Not drawn when there are none
 //    the blocks              what Do holds, each with how it works: Let's (lets.tsx), Kingdom Projects (projects.tsx), and under
 //                            "Planning something bigger" an event of any kind and the people who offer help with one (services.tsx).
@@ -18,6 +19,7 @@ import type { Block, Store } from './do-kit';
 const h = React.createElement;
 const { useState, useMemo } = React;
 const K = window.DoKit;
+const R = window.LetsRooms;
 const S = () => window.MapV2Strings.lets;
 const useApp = (): Store => window.useApp();
 const NEAR_AREA_KM = 6;      // a suburb's middle this close is the suburb they are in
@@ -59,8 +61,7 @@ function Sentence({ here }: { here: Spot | null }) {
       slots.map((slot) => h('button', {
         key: slot, type: 'button', 'data-slot': slot, 'aria-haspopup': 'dialog', 'aria-label': W.change(wordOf(slot)), onClick: () => setOpen(slot),
       }, wordOf(slot)))),
-    h('p', null, W.press),
-    h('button', { type: 'button', 'data-mv2': 'do-go', onClick: start }, W.go),
+    h('div', { 'data-mv2': 'do-say-foot' }, h('button', { type: 'button', 'data-mv2': 'do-go', onClick: start }, W.go), h('p', null, W.press)),
     open ? h(K.Sheet, { title: W.ask[open], onClose: () => setOpen('') },
       h('div', { 'data-mv2': 'do-chips', role: 'group', 'aria-label': W.choose }, words[open].map((x) => h('button', {
         key: x.id, type: 'button', 'data-mv2': 'do-pill', 'data-choice': x.id, 'aria-pressed': x.id === now[open] ? 'true' : 'false',
@@ -69,6 +70,16 @@ function Sentence({ here }: { here: Spot | null }) {
 }
 
 // ── what is on, what there is to do, and who looks for people ─────
+
+function ThisWeek() {
+  const app = useApp();
+  const W = S();
+  const week = R.useRooms();
+  const rooms = week.rooms.filter((r) => r.activity.source === 'connect');
+  if (!rooms.length) return null;
+  return h('section', { 'aria-labelledby': 'do-week', 'data-mv2': 'do-part', 'data-part': 'week' },
+    h(K.Head, { id: 'do-week', title: W.week, sub: W.weekSub, link: W.viewAll, onLink: () => app.go('lets') }), h(R.Rows, { rooms, week, label: W.week }));
+}
 
 function Happening({ here }: { here: Spot | null }) {
   const app = useApp();
@@ -122,7 +133,7 @@ function Page() {
   return h('div', { 'data-screen': 'do', 'data-mv2': 'do' },
     h('div', { 'data-mv2': 'do-scroll', id: 'main-scroll' },
       h(Sentence, { here }),
-      h('div', { 'data-mv2': 'do-under' }, h(Happening, { here }), h(Together, { suggest }), h(Needs, { suggest }), h(Bigger, { here }))),
+      h('div', { 'data-mv2': 'do-under' }, h(ThisWeek), h(Happening, { here }), h(Together, { suggest }), h(Needs, { suggest }), h(Bigger, { here }))),
     asking ? h(K.Suggest, { onClose: () => setAsking(false) }) : null);
 }
 

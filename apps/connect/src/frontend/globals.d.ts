@@ -104,7 +104,10 @@ declare global {
     DoKit: typeof import('./app/do-kit').DoKit;
     DoPage: typeof import('./app/do').Page;
     CommunityPage: typeof import('./app/projects').Page;
+    // lets-room.tsx
+    LetsRooms: typeof import('./app/lets-room').LetsRooms;
     // lets.tsx
+    LetsKindSheet: typeof import('./app/lets').KindSheet;
     LetsPage: typeof import('./app/lets').Page;
     // lets-lib.tsx
     LETS: typeof import('./app/lets-lib').LETS;

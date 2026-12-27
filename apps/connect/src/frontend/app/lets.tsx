@@ -1,29 +1,30 @@
 // ════════════════════════════════════════════════════════════════════
-//  Citizens Connect — Let's (/lets): small plans anyone can start (founder, 2026-12-27)
+//  Citizens Connect — Let's (/lets): a few things to do together, every week (founder, 2026-12-27)
 //  ------------------------------------------------------------------
-//    what it is      in a few words, how it works, and what is good to know before the first one
-//    Start one       the eight that are always there (window.LETS). Each opens to say what it is, how to do it, which ones are on,
-//                    and starts a new event with its name, kind, day and spot filled in
-//    Every week      weekly ones, once each at their next date, with who is going and "I'm in"
-//    Coming up       the ones that happen once
+//    what it is          in a few words, how it works, and what is good to know
+//    This week           the activities Connect encourages this week; they take turns (lets_activities, migration 231)
+//    From the community  the ones people made, and a plus to start your own
+//    More ideas          Connect's others. Each opens to say what it is and how to do it, and starts a gathering with everything filled in
+//    Near you            real, public, upcoming gatherings of any of them (GET /api/v1/events?lets=1), weekly ones once at their next date
 //
-//  Gatherings are real, public and upcoming (GET /api/v1/events?lets=1). Pieces: do-kit.tsx. Styles: connect-shell.css, "Do".
+//  /lets/<slug> is one of them: its room (lets-room.tsx). Pieces: do-kit.tsx. Styles: connect-shell.css, "Do". Text: MapV2Strings.lets.
 // ════════════════════════════════════════════════════════════════════
 import type { Store, Gathering } from './do-kit';
+import type { Activity } from './lets-room';
 
 const h = React.createElement;
 const { useState } = React;
 const K = window.DoKit;
+const R = window.LetsRooms;
 const S = () => window.MapV2Strings.lets;
 const useApp = (): Store => window.useApp();
-type Kind = keyof ReturnType<typeof S>['what'];
 
-function KindSheet({ kind, on, onClose }: { kind: Kind; on: Gathering[]; onClose: () => void }) {
+/** What an activity is, how to do it well, which gatherings are up, and a way to start one: name, kind, day and spot filled in. */
+function KindSheet({ activity, on, onClose }: { activity: Activity; on: Gathering[]; onClose: () => void }) {
   const app = useApp();
   const W = S();
   const L = window.LETS;
   const { city } = K.useAreas();
-  const words = W.kinds[kind];
   const whens = L.whenChoices(new Date());
   const where = L.whereChoices(city, [], null)[0];
   const start = (id: string) => {
@@ -31,29 +32,31 @@ function KindSheet({ kind, on, onClose }: { kind: Kind; on: Gathering[]; onClose
     const when = whens.find((c) => c.id === id);
     if (!when) return;
     onClose();
-    app.openCreate('event', null, L.presetOf(kind, W.named(W.what[kind], where.area ? W.inArea(where.area.name) : W.where[where.id]), when, where));
+    app.openCreate('event', null, L.presetOf(activity.slug, W.named(activity.words, where.area ? W.inArea(where.area.name) : W.where[where.id]), when, where));
   };
-  return h(K.Sheet, { title: W.kindTitle(W.what[kind]), why: words.line, onClose },
+  return h(K.Sheet, { title: W.kindTitle(activity.words), why: activity.line, onClose },
     h('div', { 'data-mv2': 'do-form' },
-      h(K.Steps, { list: words.steps }),
+      activity.steps.length ? h(K.Steps, { list: activity.steps }) : null,
       on.length ? h('div', { 'data-mv2': 'do-lines' }, on.map((e) => h(K.Line, { key: e.id, hook: e.id, icon: 'CalendarDays', title: e.title, sub: W.at(window.MapV2Time.dateLine(e.startsAt || e.date)), onClick: () => { onClose(); app.go('event', { id: e.id }); } }))) : null,
       h('button', { type: 'button', 'data-mv2': 'do-gold', onClick: () => start(whens[0].id) }, W.startOn(W.when[whens[0].id])),
       h('button', { type: 'button', 'data-mv2': 'do-link', 'data-centre': '', onClick: () => start('weekly') }, W.startWeekly)));
 }
 
-function Page() {
+function Overview({ gatherings }: { gatherings: ReturnType<typeof K.useGatherings> }) {
+  const app = useApp();
   const W = S();
   const P = W.page;
   const L = window.LETS;
   const here = K.useHere();
-  const { list, failed, again } = K.useGatherings();
-  const [kind, setKind] = useState<Kind | ''>('');
+  const week = R.useRooms();
+  const [idea, setIdea] = useState<Activity | null>(null);
+  const [own, setOwn] = useState(false);
+  const { list, failed, again } = gatherings;
   const once = L.oncePerSeries(list);
-  const weekly = once.filter((e) => e.weekly);
-  const others = once.filter((e) => !e.weekly);
-  const group = (id: string, title: string, sub: string, rows: Gathering[]) => (rows.length ? h('section', { 'aria-labelledby': id, 'data-mv2': 'do-part', 'data-part': id },
-    h(K.Head, { id, title, sub }), h('ul', { 'data-mv2': 'do-cards' }, rows.map((e) => h(K.GatheringCard, { key: e.id, e, here })))) : null);
-  const kinds = Object.keys(W.what) as Kind[];
+  const from = (source: string) => week.rooms.filter((r) => r.activity.source === source);
+  const connect = from('connect');
+  const part = (id: string, title: string, sub: string, ...inside: React.ReactNode[]) => h('section', { key: id, 'aria-labelledby': 'lets-' + id, 'data-mv2': 'do-part', 'data-part': id },
+    h(K.Head, { id: 'lets-' + id, title, sub }), ...inside);
   return h('div', { 'data-screen': 'lets', 'data-mv2': 'do' },
     h('div', { 'data-mv2': 'do-scroll', id: 'main-scroll' },
       h(K.Hero, { colour: 'clay', icon: 'PartyPopper', title: W.title, text: P.text, verse: P.verse, from: P.from }),
@@ -61,20 +64,28 @@ function Page() {
         h('section', { 'aria-labelledby': 'lets-how', 'data-mv2': 'do-part', 'data-part': 'how' },
           h(K.Head, { id: 'lets-how', title: W.how }), h(K.Steps, { list: P.steps }),
           h(K.More, { title: W.goodToKnow }, h('ul', null, P.know.concat(P.cap(L.LETS_CAP)).map((words) => h('li', { key: words }, words))))),
-        h('section', { 'aria-labelledby': 'lets-start', 'data-mv2': 'do-part', 'data-part': 'start' },
-          h(K.Head, { id: 'lets-start', title: P.start, sub: P.startSub }),
-          h('div', { 'data-mv2': 'do-kinds' }, kinds.map((id) => {
-            const starter = L.starterById(id);
-            const n = once.filter((e) => e.letsStarter === id).length;
-            return h('button', { key: id, type: 'button', 'data-mv2': 'do-kind', 'data-kind': id, 'aria-haspopup': 'dialog', onClick: () => setKind(id) },
-              h('span', { 'data-mv2': 'do-ico' }, h(K.Glyph, { name: starter ? starter.icon : '', size: 20 })), h('b', null, W.what[id]), n ? h('small', null, P.on(n)) : null);
-          }))),
-        group('lets-weekly', P.weekly, P.weeklySub, weekly),
-        group('lets-once', P.once, P.onceSub, others),
-        failed ? h('section', { 'data-mv2': 'do-part' }, h('p', { role: 'alert', 'data-mv2': 'do-note' }, W.error), h('button', { type: 'button', 'data-mv2': 'do-link', 'data-centre': '', onClick: again }, W.retry))
-          : once.length ? null : h('section', { 'aria-labelledby': 'lets-none', 'data-mv2': 'do-part', 'data-part': 'none' }, h(K.Head, { id: 'lets-none', title: P.none, sub: P.noneSub })))),
-    kind ? h(KindSheet, { kind, on: once.filter((e) => e.letsStarter === kind), onClose: () => setKind('') }) : null);
+        week.state === 'error' ? part('week', P.week, P.weekSub, h('p', { role: 'alert', 'data-mv2': 'do-note' }, W.room.failed), h('button', { type: 'button', 'data-mv2': 'do-link', 'data-centre': '', onClick: week.again }, W.retry))
+          : week.state === 'ready' ? h(React.Fragment, null,
+            connect.length ? part('week', P.week, P.weekSub, h(R.Rows, { rooms: connect, week, label: P.week })) : null,
+            part('community', P.community, P.communitySub, h(R.Rows, { rooms: from('community'), week, label: P.community, add: () => { if (app.authed) setOwn(true); else app.showSignIn(); } })),
+            week.others.length ? part('ideas', P.ideas, P.ideasSub, h('div', { 'data-mv2': 'do-kinds' }, week.others.map((a) => {
+              const n = once.filter((e) => e.letsStarter === a.slug).length;
+              return h('button', { key: a.slug, type: 'button', 'data-mv2': 'do-kind', 'data-kind': a.slug, 'aria-haspopup': 'dialog', onClick: () => setIdea(a) },
+                h('span', { 'data-mv2': 'do-ico' }, h(K.Glyph, { name: a.icon, size: 20 })), h('b', null, a.words), n ? h('small', null, P.on(n)) : null);
+            }))) : null) : null,
+        failed ? part('near', P.near, P.nearSub, h('p', { role: 'alert', 'data-mv2': 'do-note' }, W.error), h('button', { type: 'button', 'data-mv2': 'do-link', 'data-centre': '', onClick: again }, W.retry))
+          : once.length ? part('near', P.near, P.nearSub, h('ul', { 'data-mv2': 'do-cards' }, once.map((e) => h(K.GatheringCard, { key: e.id, e, here })))) : null)),
+    idea ? h(KindSheet, { activity: idea, on: once.filter((e) => e.letsStarter === idea.slug), onClose: () => setIdea(null) }) : null,
+    own ? h(R.StartOwn, { onClose: () => setOwn(false), onMade: week.again }) : null);
 }
 
+function Page() {
+  const app = useApp();
+  const gatherings = K.useGatherings();
+  const slug = app.nav.page === 'lets' ? app.nav.params.slug || '' : '';
+  return slug ? h(R.Room, { key: slug, slug, gatherings: gatherings.list }) : h(Overview, { gatherings });
+}
+
+window.LetsKindSheet = KindSheet;
 window.LetsPage = Page;
-export { Page };
+export { Page, KindSheet };
