@@ -39,16 +39,11 @@ function activityRow(a) {
 function CoverPhotoManager({ photos }: { photos: any }) {
   const { addCoverPhoto, deleteCoverPhoto, updateCoverPhotoCaption } = window.useApp();
   const list = photos || [];
-  const [uploading, setUploading] = useState(false);
   const [captions, setCaptions] = useState(() => list.map((p) => p.caption || ''));
   useEffect(() => setCaptions(list.map((p) => p.caption || '')), [photos]);
-  const onFile = (e) => {
-    const file = e.target.files && e.target.files[0];
-    e.target.value = '';
-    if (!file) return;
-    setUploading(true);
-    addCoverPhoto(file, '', () => setUploading(false));
-  };
+  const { toast } = window.useApp();
+  const cover = window.MePhoto.usePhoto({ shape: 'cover', square: true, toast, save: (file: File) => new Promise<boolean>((done) => addCoverPhoto(file, '', done)) });
+  const uploading = cover.busy;
   return h('div', { className: 'space-y-2' },
     h('div', { className: 'flex gap-2.5 overflow-x-auto pb-1 -mx-1 px-1' },
       list.map((p, i) => h('div', { key: p.url + i, className: 'shrink-0 w-32' },
@@ -62,11 +57,11 @@ function CoverPhotoManager({ photos }: { photos: any }) {
           onBlur: (e: React.FocusEvent<HTMLInputElement>) => { if (e.target.value !== (p.caption || '')) updateCoverPhotoCaption(i, e.target.value); },
           className: 'mt-1 w-full',
         }))),
-      list.length < 5 && h('label', { className: cx('shrink-0 w-32 h-20 rounded-xl border-2 border-dashed border-border flex flex-col items-center justify-center gap-1 cursor-pointer hover:border-gold/40 transition-colors', uploading && 'opacity-60 pointer-events-none') },
-        h('input', { type: 'file', accept: 'image/*', className: 'hidden', onChange: onFile, disabled: uploading }),
+      list.length < 5 && h('button', { type: 'button', disabled: uploading, onClick: cover.open, className: cx('shrink-0 w-32 h-20 rounded-xl border-2 border-dashed border-border flex flex-col items-center justify-center gap-1 cursor-pointer hover:border-gold/40 transition-colors', uploading && 'opacity-60 pointer-events-none') },
         uploading
           ? h('span', { className: 'w-5 h-5 rounded-full border-2 border-gold border-t-transparent spin' })
           : h(F, null, h(Icon, { name: 'ImagePlus', size: 16, className: 'text-gold-dark' }), h('span', { className: 'text-xs font-bold text-muted-foreground' }, 'Add photo')))),
+    cover.picker, cover.sheet ? h(window.MePhoto.Over, null, cover.sheet) : null,
     h('p', { className: 'text-xs text-muted-foreground' }, 'The first photo is your public cover image. Up to 5.'));
 }
 

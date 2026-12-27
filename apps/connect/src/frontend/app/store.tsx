@@ -154,6 +154,7 @@ async function uploadImage(file, opts) {
     const fd = new FormData();
     fd.append('file', file);
     if (opts.caption) fd.append('caption', opts.caption);
+    if (opts.first) fd.append('first', '1');
     // NB: do NOT set Content-Type — the browser adds the multipart boundary itself.
     const res = await fetch(base + '/api/contributor/cover-photos', {
       method: 'POST', headers: { Authorization: 'Bearer ' + token, ...actingHeader() }, body: fd,
@@ -2059,7 +2060,22 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
     const patch = { coverPhotos: photos, coverPhoto: (photos[0] && photos[0].url) || '' };
     setMyContributor((prev) => (prev ? { ...prev, ...patch } : prev));
     setContributors((prev) => prev.map((c) => (c.id === activeContributorId ? { ...c, ...patch } : c)));
+    setOwnListings((prev) => prev.map((c) => (c.id === activeContributorId ? { ...c, ...patch } : c)));
   }, [activeContributorId]);
+
+  /** A new picture in place of the first one, which is the cover people see. The others stay as they are. */
+  const changeCoverPhoto = useCallback((file, done) => {
+    (async () => {
+      try {
+        applyCoverPhotos(await uploadImage(file, { scope: 'contributor-cover', first: true }));
+        toast(window.MapV2Strings.me.face.keptCover, 'green');
+        done(true);
+      } catch (e) {
+        toast((e && e.message) || window.MapV2Strings.me.face.failed, 'red');
+        done(false);
+      }
+    })();
+  }, [toast, applyCoverPhotos]);
 
   const addCoverPhoto = useCallback((file, caption, done) => {
     const finish = (ok: boolean) => { if (done) done(ok); };
@@ -3590,7 +3606,8 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
         // A blank name leaves full_name alone: an email-code sign-up has none
         // yet, and the readable stand-in the UI shows (displayNameFor) must
         // never be saved by accident.
-        const patch: Record<string, any> = { bio: fields.bio };
+        const patch: Record<string, any> = {};
+        if (fields.bio !== undefined) patch.bio = fields.bio;
         if (fields.name) patch.full_name = fields.name;
         // Handle claim (mig 107 / Slice A step 3): lowercase a-z0-9_, 3–30.
         // Blank clears; invalid shape is refused client-side before the write.
@@ -3618,10 +3635,10 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
           }
           throw error;
         }
-        setRealUser((prev) => (prev ? { ...prev, ...(fields.name ? { name: fields.name, nameIsFallback: false } : {}) } : prev));
+        if (fields.name) setRealUser((prev) => (prev ? { ...prev, name: fields.name, nameIsFallback: false } : prev));
         setMyProfileMeta((prev) => ({
           ...(prev || {}),
-          bio: fields.bio,
+          ...(fields.bio !== undefined ? { bio: fields.bio } : {}),
           ...(Object.prototype.hasOwnProperty.call(fields, 'handle')
             ? { handle: patch.handle || '' }
             : {}),
@@ -3993,7 +4010,7 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
     pendingListing, clearPendingListing, snoozePendingListing, askAboutListing,
     createKind, createEditing, createPreset, openCreate, closeCreate, updateAvatar, updateCover, updateProfileVideo, clearProfileVideo,
     updateEvent, setEventStatus, updatePlace, setPlaceStatus,
-    updateContributorProfile, addCoverPhoto, deleteCoverPhoto, updateCoverPhotoCaption,
+    updateContributorProfile, addCoverPhoto, changeCoverPhoto, deleteCoverPhoto, updateCoverPhotoCaption,
     newsPosts, createNewsPost, updateNewsPost, deleteNewsPost,
     adminStats, myProfileMeta, saveProfile, setDiscoverable, saveNotificationPref,
     creationStyle, setCreationStyle, bubbleStyle, setBubbleStyle,

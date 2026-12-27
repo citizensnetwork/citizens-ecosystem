@@ -388,3 +388,28 @@ for (const dark of [false, true]) {
     }
   });
 }
+
+test("a press on their picture asks for the Moment or the picture, and only whoever may change a logo is offered it (founder, 2026-12-27)", async ({ page }) => {
+  await open(page);
+  await expect(page.locator(".me-avatar")).toHaveAccessibleName("Change your profile photo");
+  await words(page).fill("First rain of the summer");
+  await send(page).click();
+  await expect(page.locator(".me-avatar")).toHaveAccessibleName("Your moment or picture");
+  await page.locator(".me-avatar").click();
+  const sheet = page.getByRole("dialog");
+  await expect(sheet.locator("[data-face-do='moment']")).toContainText("First rain of the summer");
+  await expect(sheet.locator("[data-face-do='photo']")).toBeVisible();
+  await sheet.locator("[data-face-do='moment']").click();
+  await expect(page.getByRole("dialog").locator("[data-note-do='down']")).toBeVisible();
+  await page.locator("[data-me='back']").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // an organisation: its owner changes both, an editor the logo, a viewer nothing
+  await as(page, KETTLE.id).click();
+  await expect(page.locator(".me-hero > button.cn-cover")).toHaveAccessibleName("Add a cover photo");
+  await expect(page.locator(".me-hero-face")).toHaveAccessibleName("Change the logo");
+  await as(page, HOPE.id).click();
+  await expect(page.locator(".me-hero-face")).toHaveAccessibleName("Change the logo");
+  await expect(page.locator(".me-hero > button.cn-cover")).toHaveCount(0);
+  await as(page, CHOIR.id).click();
+  await expect(page.locator(".me-hero-face")).toHaveCount(0);
+});

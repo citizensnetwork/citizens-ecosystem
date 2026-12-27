@@ -182,13 +182,9 @@ function usePin(app: App, who: Identity): Pin | null {
   return { key: 'place:' + place.id, icon: (tile && tile.icon) || (cat && cat.icon) || 'MapPin' };
 }
 
-/** A drawn bit of map with the organisation's ringed pin on it. The streets are a drawing; the pin, its colour and its name are theirs. */
+/** The organisation's own pin wearing the ring, on plain ground: no made-up streets (founder, 2026-12-27). */
 function OnMap({ who, pin }: { who: Identity; pin: Pin }) {
   return h('span', { className: 'me-onmap', 'aria-hidden': 'true' },
-    h('svg', { viewBox: '0 0 320 120', preserveAspectRatio: 'xMidYMid slice' },
-      h('path', { 'data-park': '', d: 'M212-6h130v58l-96 22z' }),
-      h('path', { d: 'M-10 92 118 66 340 104M76-10 118 66 96 140M212-10 246 74 232 140', strokeWidth: 11 }),
-      h('path', { d: 'M-10 30 90 18M160 88 182 138M270 80 330 58', strokeWidth: 6 })),
     h('span', null, h('span', { className: 'me-onmap-pin' }, h(Glyph, { name: pin.icon, size: 19 })), h('b', null, who.short)));
 }
 
@@ -283,7 +279,7 @@ function useSwipe(onTurn: (by: number) => void) {
 }
 
 /** What this identity has up now, on a card that looks out from under the box. A press opens it, with everything that can be done with it. */
-function UpNow({ who, app, version, onUp, onSee }: { who: Identity; app: App; version: number; onUp: (id: string, up: boolean) => void; onSee: (n: Note) => void }) {
+function UpNow({ who, app, version, onUp, onSee }: { who: Identity; app: App; version: number; onUp: (id: string, notes: Note[]) => void; onSee: (n: Note) => void }) {
   const W = T();
   const sb = window.CC_SUPABASE;
   const mine = app.realUser ? app.realUser.id : '';
@@ -294,7 +290,7 @@ function UpNow({ who, app, version, onUp, onSee }: { who: Identity; app: App; ve
     return window.CCMoments.listMine(sb, voice).then((rows: Note[]) => setNotes(window.CCMoments.live(rows, Date.now()))).catch(() => {});
   }, [who.id, mine]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [load, version]);
-  useEffect(() => { onUp(who.id, notes.length > 0); }, [who.id, notes.length]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { onUp(who.id, notes); }, [who.id, notes]);   // eslint-disable-line react-hooks/exhaustive-deps
   if (!notes.length) return null;
   return h('section', { className: 'me-up', 'aria-label': W.upNow }, notes.map((n) => h('button', { key: n.id, type: 'button', 'data-note': n.id, 'aria-haspopup': 'dialog', 'aria-label': W.seeUp(n.body), onClick: () => onSee(n) },
     h('i', { 'aria-hidden': 'true' }), h('b', null, W.upNow), h('small', null, n.body), h(Glyph, { name: 'ChevronRight', size: 18 }))));
@@ -347,7 +343,7 @@ const limitOf = (kind: Kind) => (kind === 'note' || kind === 'moment' ? window.C
  * One line until it is pressed or has something in it. Then the example of what goes out opens under the words, the button stands
  * right under it, and the arrows (or a swipe) change what it will be. The words stay where they are typed.
  */
-function ShareBox({ app, who, me, up, version, drafts, setDrafts, onSelf, onUp, onSee }: { app: App; who: Identity; me: Identity; up: boolean; version: number; drafts: Record<string, Draft>; setDrafts: (next: (was: Record<string, Draft>) => Record<string, Draft>) => void; onSelf: () => void; onUp: (id: string, up: boolean) => void; onSee: (n: Note) => void }) {
+function ShareBox({ app, who, me, up, version, drafts, setDrafts, onSelf, onUp, onSee }: { app: App; who: Identity; me: Identity; up: boolean; version: number; drafts: Record<string, Draft>; setDrafts: (next: (was: Record<string, Draft>) => Record<string, Draft>) => void; onSelf: () => void; onUp: (id: string, notes: Note[]) => void; onSee: (n: Note) => void }) {
   const W = T();
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -502,15 +498,19 @@ function HeroTools({ app, onSettings }: { app: { go: App['go'] }; onSettings: ()
     h('button', { type: 'button', className: 'me-round', 'data-me': 'gear', 'aria-label': W.set.title, onClick: onSettings }, h(Glyph, { name: 'Settings', size: 20 })));
 }
 
-function Hero({ app, who, up, onSettings }: { app: App; who: Identity; up: boolean; onSettings: () => void }) {
+interface Press { press: () => void; busy: boolean }
+/** `face`, `cover`: what a press on either picture does, or nothing for whoever may not. */
+function Hero({ app, who, up, face, cover: wide, mayChange, onSettings }: { app: App; who: Identity; up: boolean; face: Press | null; cover: Press | null; mayChange: boolean; onSettings: () => void }) {
   const W = T();
   const cover = window.UI.safeUrl(who.cover);
   const kind = window.MapV2Strings.pin.kind[who.kind] || '';
   const what = kind && who.area ? W.ofIn(kind, who.area) : kind || who.area;
   return h('header', { className: 'me-hero', 'data-org': '', style: { '--who': who.colour } as React.CSSProperties },
-    h('div', { className: 'me-hero-pic', 'aria-hidden': 'true' }, cover ? h('img', { src: cover, alt: '' }) : null),
+    wide ? h('button', { type: 'button', className: 'cn-cover' + (wide.busy ? ' is-uploading' : ''), 'aria-label': cover ? W.face.changeCover : W.face.addCover, 'aria-busy': wide.busy ? 'true' : undefined, disabled: wide.busy, onClick: wide.press }, cover ? h('img', { src: cover, alt: '' }) : null)
+      : h('div', { className: 'me-hero-pic', 'aria-hidden': 'true' }, cover ? h('img', { src: cover, alt: '' }) : null),
     h(HeroTools, { app, onSettings }),
-    h('div', { className: 'me-hero-plate', 'data-up': up ? '' : undefined }, h(Face, { who, size: 104 })),
+    h('div', { className: 'me-hero-plate', 'data-up': up ? '' : undefined },
+      face ? h('button', { type: 'button', className: 'me-hero-face' + (face.busy ? ' is-uploading' : ''), 'aria-label': up ? W.face.theirs(who.name) : mayChange ? W.face.changeLogo : W.face.seeOf(who.name), 'aria-haspopup': up || !mayChange ? 'dialog' : undefined, disabled: face.busy, onClick: face.press }, h(Face, { who, size: 104 })) : h(Face, { who, size: 104 })),
     h('h1', null, who.name),
     h('p', null, who.role === 'editor' || who.role === 'viewer' ? W.youAre[who.role] : [what, who.verified ? W.verified : ''].filter(Boolean).join(W.comma)));
 }

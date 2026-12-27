@@ -46,12 +46,13 @@ function Button({ part, icon, iconFill, label, onClick, primary, round, pressed,
 }
 
 /** logo: { src, name, fit, size } | plate: { icon } | { day, month }. The colour of an icon or a date is --cat-c, from data-cat around it. */
-function Plate({ logo, plate, ring, live }: { logo: any; plate: any; ring: any; live: any }) {
+function Plate({ logo, plate, ring, live, onFace }: { logo: any; plate: any; ring: any; live: any; onFace?: { label: string; onClick: () => void } | null }) {
   const face = plate && plate.icon ? h('span', { 'data-mv2': 'cp-plate', 'data-kind': 'icon' }, Glyph({ name: plate.icon, size: 36 }))
     : plate && plate.day ? h('span', { 'data-mv2': 'cp-plate', 'data-kind': 'day' }, h('b', null, plate.day), h('span', null, plate.month))
     : h(window.MapV2Switch.Ring, { on: ring === true },
       h(window.UI.Avatar, { src: logo.src, name: logo.name, size: logo.size || 88, rounded: 'xl', fit: logo.fit }));
-  return h('div', { 'data-mv2': 'cp-logo', 'data-live': live ? '' : undefined, 'aria-hidden': plate ? 'true' : undefined }, face,
+  return h('div', { 'data-mv2': 'cp-logo', 'data-live': live ? '' : undefined, 'aria-hidden': plate ? 'true' : undefined },
+    onFace ? h('button', { type: 'button', 'data-mv2': 'cp-face', 'aria-haspopup': 'dialog', 'aria-label': onFace.label, onClick: onFace.onClick }, face) : face,
     live && live.icon ? h('span', { 'data-mv2': 'cp-logo-live', 'aria-hidden': 'true' }, Glyph({ name: live.icon, size: 18 })) : null);
 }
 
@@ -71,6 +72,7 @@ function By({ word, name, src, fit, label, onClick, owner, ring }: { word?: any;
  * by        { word, name, src, fit, label, onClick, owner, ring } or null: who runs it; ring: they have an unread Moment
  * onTitle   (pull-up) a tap on the name; titleRef: the heading, for focus
  * ring      true: the gold ring of a live Moment
+ * onFace    { label, onClick } or null: a press on the logo (me-photo.tsx, FaceSheet)
  * live      { text, icon } or null: a green ring round the logo broken by the icon, and the text as the live line
  * title, verified ({ label, why } or null), note (a line under the name)
  * meta      [{ id, text, part }]     kind, category, area
@@ -104,7 +106,7 @@ function Hero(props) {
   return h(React.Fragment, null,
     back ? h('button', { type: 'button', 'data-mv2': 'cp-back', 'aria-label': back.label, onClick: back.onClick }, Glyph({ name: 'ArrowLeft', size: 18 })) : null,
     h('header', { 'data-mv2': 'cp-hero' },
-      h(Plate, { logo, plate, ring, live })),
+      h(Plate, { logo, plate, ring, live, onFace: props.onFace })),
     h('div', { 'data-mv2': 'cp-head' },
       h('div', { 'data-mv2': 'cp-title' }, h('h1', null, title), tick),
       note || null,

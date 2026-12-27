@@ -87,17 +87,23 @@ function useWait(onWait?: OnWait) {
 }
 
 /** While photos are on their way, what holds this stays open: closed before they are in, they would be lost (founder, 2026-12-26). */
-function Photos({ list, onChange, most, scope, first, onWait }: { list: string[]; onChange: (list: string[]) => void; most: number; scope: string; first?: boolean; onWait?: OnWait }) {
+/** `place`: the one picture is put in place in its frame before it is sent (me-photo.tsx). */
+function Photos({ list, onChange, most, scope, first, place, onWait }: { list: string[]; onChange: (list: string[]) => void; most: number; scope: string; first?: boolean; place?: 'face' | 'logo'; onWait?: OnWait }) {
   const W = T().photos;
   const app = window.useApp();
   const pick = useRef(null);
   const [at, setAt] = useState<[number, number] | null>(null);      // the one being sent, and how many there are
-  const busy = !!at;
   const now = useRef(list);         // one taken out while the next is on its way stays out
   now.current = list;
   const here = useRef(true);
   const wait = useWait(onWait);
   useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
+  const one = window.MePhoto.usePhoto({ shape: place || 'face', square: true, toast: app.toast, save: async (file: File) => {
+    wait(true);
+    try { const url = await window.uploadImage(file, { scope }); if (here.current) onChange([url]); } finally { wait(false); }
+    return true;
+  } });
+  const busy = !!at || one.busy;
   const add = async (e) => {
     const files = Array.from(e.target.files || []);
     e.target.value = '';
@@ -127,9 +133,10 @@ function Photos({ list, onChange, most, scope, first, onWait }: { list: string[]
         list.length > 1 ? h('button', { type: 'button', 'data-mv2': 'portal-round', 'aria-label': W.earlier(i + 1), disabled: !i, onClick: () => onChange(L.moved(list, i, -1)) }, Glyph({ name: 'ChevronLeft', size: 18 })) : null,
         list.length > 1 ? h('button', { type: 'button', 'data-mv2': 'portal-round', 'aria-label': W.later(i + 1), disabled: i === list.length - 1, onClick: () => onChange(L.moved(list, i, 1)) }, Glyph({ name: 'ChevronRight', size: 18 })) : null,
         h('button', { type: 'button', 'data-mv2': 'portal-round', 'aria-label': W.remove(i + 1), onClick: () => onChange(list.filter((u) => u !== url)) }, Glyph({ name: 'X', size: 18 })))))) : null,
-    list.length < most ? h('button', { type: 'button', 'data-mv2': 'cp-action', disabled: busy, onClick: () => pick.current.click() }, Glyph({ name: 'ImagePlus', size: 16 }), h('span', { 'aria-live': 'polite' }, at ? W.adding(at[0], at[1]) : W.add))
+    list.length < most ? h('button', { type: 'button', 'data-mv2': 'cp-action', disabled: busy, onClick: () => (place ? one.open() : pick.current.click()) }, Glyph({ name: 'ImagePlus', size: 16 }), h('span', { 'aria-live': 'polite' }, at ? W.adding(at[0], at[1]) : W.add))
       : h('small', null, W.full(most)),
-    h('input', { ref: pick, type: 'file', accept: 'image/*', multiple: true, hidden: true, 'data-photo-input': '', onChange: add }));
+    place ? one.picker : h('input', { ref: pick, type: 'file', accept: 'image/*', multiple: true, hidden: true, 'data-photo-input': '', onChange: add }),
+    one.sheet ? h(window.MePhoto.Over, null, one.sheet) : null);
 }
 
 function PhotosEdit({ f, set, type, ctx, onWait }) {
@@ -137,7 +144,7 @@ function PhotosEdit({ f, set, type, ctx, onWait }) {
   const W = F();
   return h('div', { 'data-mv2': 'portal-stack' },
     h('div', { 'data-mv2': 'portal-group' }, h('h3', { 'data-mv2': 'cp-h' }, W.logo),
-      h(Photos, { most: 1, scope: 'event-cover', list: f.profilePhoto ? [f.profilePhoto] : [], onChange: (list) => set({ profilePhoto: list[0] || '' }), onWait })),
+      h(Photos, { most: 1, place: window.UI.logoFit(ctx.item.kind) === 'contain' ? 'logo' : 'face', scope: 'event-cover', list: f.profilePhoto ? [f.profilePhoto] : [], onChange: (list) => set({ profilePhoto: list[0] || '' }), onWait })),
     ctx.isOwner ? h('div', { 'data-mv2': 'portal-group' }, h('h3', { 'data-mv2': 'cp-h' }, W.covers), h('small', null, W.coversWhy),
       h(Plate, null, h(window.PortalTools.CoverPhotoManager, { photos: ctx.item.coverPhotos }))) : null,
     h('div', { 'data-mv2': 'portal-group' }, h('h3', { 'data-mv2': 'cp-h' }, W.gallery),

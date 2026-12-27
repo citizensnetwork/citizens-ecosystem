@@ -279,6 +279,7 @@ function Page({ id }: { id: any }) {
   const { contributors, events, places, newsPosts, createNewsPost, followedOrgs, toggleFollow, go, startConversationWith } = app;
   const Str = S();
   const Parts = window.ProfileParts;
+  const [face, setFace] = useState(false);                                     // what the logo opens (me-photo.tsx)
   const [atmo, setAtmo] = useState(app.nav?.params?.part || 'profile');      // a link inside the app can name the part it is about
   const [reading, setReading] = useState(null);
   const [composing, setComposing] = useState(false);
@@ -325,16 +326,16 @@ function Page({ id }: { id: any }) {
     accounts: stripItems.length,
   });
   const active = atmos.indexOf(atmo) !== -1 ? atmo : 'profile';
-  // Opening Socials with live notes marks them read for this viewer (quiets the avatar ring).
-  useEffect(() => {
-    if (app.preview || active !== 'socials' || !moments.length || !c || !window.CCMoments || !window.CCMoments.markContributorSeen) return undefined;
+  // Reading live notes, under Socials or from the logo, marks them read for this viewer (quiets the avatar ring).
+  const read = () => {
+    if (app.preview || !moments.length || !c || !window.CCMoments || !window.CCMoments.markContributorSeen) return;
     window.CCMoments.markContributorSeen(c.id, {
       ids: moments.map((m) => m && m.id).filter(Boolean),
       sb: window.CC_SUPABASE,
       viewerId: app.realUser && app.realUser.id,
     });
-    return undefined;
-  }, [active, moments.length, c && c.id, app.realUser && app.realUser.id]);
+  };
+  useEffect(() => { if (active === 'socials') read(); }, [active, moments.length, c && c.id, app.realUser && app.realUser.id]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!c) return app.entityStatus('profile', id) === 'loading' ? h(Parts.Loading) : h(window.UI.Empty, { icon: 'UserX', title: window.WORLD.term('partner', 'One') + ' not found' });
 
@@ -465,6 +466,7 @@ function Page({ id }: { id: any }) {
           back: { label: Str.back, onClick: app.goBack },
           logo: { src: c.profilePhoto, name: c.name, fit: window.UI.logoFit(c.kind) },
           ring: c.hasMoment === true,
+          onFace: !app.preview && (moments.length || window.UI.safeUrl(c.profilePhoto)) ? { label: window.MapV2Strings.me.face[moments.length ? 'theirs' : 'seeOf'](c.name), onClick: () => setFace(true) } : null,
           live: popUp ? { icon: 'Store', text: window.MapV2Strings.popUp.hereUntil(window.CCPopUps.clock(popUp.endsAt)) } : null,
           title: c.name, verified: { label: Str.verified, why: Str.verifiedWhy },
           meta: [{ id: 'kind', text: kindWord }, { id: 'cat', text: cat ? cat.name : '' }, { id: 'area', text: area }],
@@ -492,7 +494,8 @@ function Page({ id }: { id: any }) {
           post: cNews.find((n) => n.id === reading.id), sourceName: c.name,
           strings: window.MapV2Strings.sheet.news, returnFocus: reading.from, onClose: () => setReading(null),
         }), document.body),
-        window.CCReport && h('div', { 'data-mv2': 'cp-report' }, h(window.CCReport.Action, { targetType: 'user', targetId: c.id, ownerId: c.id })))));
+        window.CCReport && h('div', { 'data-mv2': 'cp-report' }, h(window.CCReport.Action, { targetType: 'user', targetId: c.id, ownerId: c.id })))),
+    face ? h(window.MePhoto.Over, null, h(window.MePhoto.FaceSheet, { name: c.name, photo: c.profilePhoto, square: true, moments, ownerId: c.id, onSeen: read, onBack: () => setFace(false) })) : null);
 }
 
 export const ContributorProfile = { Page, Contact, useDetail, Section, EventTile, SocialLogos, SocialStrip, httpsUrl, socialLinks, socialGalleryFrom, servicesFrom, areaOf, badgesFor, atmospheresFor, serveFrom };

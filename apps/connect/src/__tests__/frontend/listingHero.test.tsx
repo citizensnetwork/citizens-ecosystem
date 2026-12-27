@@ -305,10 +305,9 @@ describe("a Citizen's page, on the same top", () => {
     expect(app.toggleFollow).toHaveBeenCalledWith("u9", "Grace Walker");
   });
 
-  it("leads its owner to Me, and offers no link while the page is private", async () => {
+  it("is only what others see: nothing on it is changed here, and no link is offered while it is private", async () => {
     await open({ is_self: true, discoverable: false });
-    fireEvent.click(screen.getByRole("button", { name: "Edit your profile" }));
-    expect(app.go).toHaveBeenCalledWith("profile", {});
+    expect(screen.queryByRole("button", { name: /Edit/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Share" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Message" })).toBeNull();
   });

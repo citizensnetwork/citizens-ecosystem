@@ -18,8 +18,9 @@ const Loading = () => h('div', { role: 'status', 'aria-label': 'Loading', classN
 // Public citizen profile at /u/<handle>. Own Me hub stays ConnectMe (/me).
 function CitizenProfilePage({ handle }: { handle: any }) {
   const app = window.useApp();
-  const { go, startConversationWith, shareLink, realUser, followedOrgs, toggleFollow } = app;
-  const [state, setState] = useState({ status: 'loading', person: null });
+  const { startConversationWith, shareLink, realUser, followedOrgs, toggleFollow } = app;
+  const [state, setState] = useState<{ status: string; person: any }>({ status: 'loading', person: null });
+  const [face, setFace] = useState(false);
   useEffect(() => {
     if (!handle || !(window.CC_ROUTES && window.CC_ROUTES.isHandle && window.CC_ROUTES.isHandle(handle))) {
       setState({ status: 'missing', person: null });
@@ -58,6 +59,7 @@ function CitizenProfilePage({ handle }: { handle: any }) {
   const p = state.person;
   const name = p.full_name || window.WORLD.term('user', 'One');
   const photo = p.avatar_url || '';
+  const cover = window.UI.safeUrl(p.cover_url);
   const isSelf = !!(p.is_self || (realUser && realUser.id === p.id));
   const now = Date.now();
   const moments = window.CCMoments ? window.CCMoments.live(p.moments || [], now) : [];
@@ -69,14 +71,15 @@ function CitizenProfilePage({ handle }: { handle: any }) {
   return h('div', { className: 'flex-1 flex flex-col min-h-0', 'data-screen': 'profile', 'data-citizen': handle, 'data-mv2': 'cp-screen' },
     h(Scroll, null,
       h('article', { 'data-mv2': 'cp', 'data-lp': 'page' },
-        // a Citizen has no cover of their own: the colours of their picture stand behind the page
-        h(Hero.Backdrop, { layers: [{ src: photo }], soft: true }),
+        // with no cover, the colours of their picture stand behind the page
+        h(Hero.Backdrop, { layers: [{ src: cover || photo }], soft: !cover }),
         h(Hero.Hero, {
-          back: { label: Str.back, onClick: app.goBack }, logo: { src: photo, name }, ring: moments.length > 0, title: name, words: p.bio,
+          back: { label: Str.back, onClick: app.goBack }, logo: { src: photo, name }, ring: moments.length > 0, title: name,
+          onFace: moments.length || window.UI.safeUrl(photo) ? { label: window.MapV2Strings.me.face[moments.length ? 'theirs' : 'seeOf'](name), onClick: () => setFace(true) } : null, words: p.bio,
           meta: [{ id: 'kind', text: window.WORLD.t('screen.role.user') }, { id: 'handle', text: '@' + (p.handle || handle) }].concat(d.home_area ? [{ id: 'area', text: d.home_area }] : []),
           actions: [
-            isSelf ? h(Hero.Button, { key: 'edit', primary: true, icon: 'Pencil', label: Str.edit, onClick: () => go('profile', {}) })
-              : h(Hero.Button, { key: 'message', primary: true, icon: 'MessageCircle', label: Str.message, onClick: () => startConversationWith(name, photo, false, p.id) }),
+            // what they change about themself is on Me
+            isSelf ? null : h(Hero.Button, { key: 'message', primary: true, icon: 'MessageCircle', label: Str.message, onClick: () => startConversationWith(name, photo, false, p.id) }),
             // two people who follow each other are friends
             isSelf ? null : h(Hero.Button, { key: 'follow', icon: following ? 'Check' : 'UserPlus', pressed: following, label: following ? Str.following : Str.follow, onClick: () => toggleFollow(p.id, name) }),
             p.discoverable === false ? null : h(Hero.Button, { key: 'share', round: true, icon: 'Share2', label: Str.share, onClick: () => shareLink({ page: 'profile', params: { handle: p.handle || handle } }) }),   // a private page has no link to hand on
@@ -90,7 +93,8 @@ function CitizenProfilePage({ handle }: { handle: any }) {
           moments.length ? h('section', { 'data-lp': 'section', 'data-citizen': 'moments', 'aria-label': Str.today },
             h('h2', { 'data-lp': 'h' }, Str.today),
             h(window.MapV2Sheet.Moments, { moments, ownerId: p.id, now })) : null),
-        window.CCReport && !isSelf ? h('div', { 'data-lp': 'report' }, h(window.CCReport.Action, { targetType: 'user', targetId: p.id, ownerId: p.id })) : null)));
+        window.CCReport && !isSelf ? h('div', { 'data-lp': 'report' }, h(window.CCReport.Action, { targetType: 'user', targetId: p.id, ownerId: p.id })) : null)),
+    face ? h(window.MePhoto.Over, null, h(window.MePhoto.FaceSheet, { name, photo, moments, ownerId: p.id, onBack: () => setFace(false) })) : null);
 }
 
 // ── Contributor ──

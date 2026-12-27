@@ -48,7 +48,7 @@ export async function GET(
 
   const { data: profile, error } = await supabase
     .from("profiles")
-    .select("id, full_name, avatar_url, bio, handle, discoverable, profile_video_url")
+    .select("id, full_name, avatar_url, cover_photo_urls, bio, handle, discoverable, profile_video_url")
     .eq("handle", handle)
     .is("deleted_at", null)
     .maybeSingle();
@@ -82,6 +82,8 @@ export async function GET(
     console.error("[api/citizens/handle] moments", momentsError);
   }
 
+  const covers = profile.cover_photo_urls as { url?: unknown }[] | null;
+  const cover = Array.isArray(covers) && typeof covers[0]?.url === "string" ? covers[0].url : null;
   const video =
     typeof profile.profile_video_url === "string" && profile.profile_video_url
       ? profile.profile_video_url
@@ -92,6 +94,7 @@ export async function GET(
       id: profile.id,
       full_name: profile.full_name,
       avatar_url: profile.avatar_url,
+      cover_url: cover,
       bio: profile.bio,
       handle: profile.handle,
       discoverable: profile.discoverable,

@@ -135,16 +135,16 @@ test("what you look for is kept, and brings up what is really listed", async ({ 
 test("the boxes behind Change are kept, tidied, and refused when they cannot be right", async ({ page }) => {
   const w = await open(page);
   await part(page, "About me").getByRole("button", { name: "Change" }).click();
-  const form = page.locator(".personal-edit");
+  const form = page.locator("[data-about]");
   await form.getByLabel("Home area").fill("Hatfield");
   await form.getByLabel("Website").fill("annbaker.example");
   await form.getByLabel("Instagram").fill("https://instagram.com/ann.b/");
   await form.getByLabel("WhatsApp").fill("call me");
-  await form.getByRole("button", { name: "Save" }).click();
+  await form.getByRole("button", { name: "Save", exact: true }).click();
   await expect(form.getByRole("alert")).toHaveText("That WhatsApp number does not look right.");
   expect(w.saved).toEqual([]);
   await form.getByLabel("WhatsApp").fill("082 123 4567");
-  await form.getByRole("button", { name: "Save" }).click();
+  await form.getByRole("button", { name: "Save", exact: true }).click();
   await expect(form).toHaveCount(0);
   expect(w.saved[0]).toMatchObject({ profile_id: ANN.id, home_area: "Hatfield", website_url: "https://annbaker.example", instagram_handle: "ann.b", whatsapp_number: "+27821234567" });
   await expect(page.locator("[data-me='links'] a")).toHaveText(["annbaker.example", "@ann.b", "+27821234567"]);
@@ -246,9 +246,9 @@ test("before migration 230 nothing is offered that could not be kept", async ({ 
   await open(page, { live: false, seat: true });
   await expect(page.locator(".me-person h2")).toHaveText(["Waiting for you", "Coming up", "Your people", "Offering services?", "The quiet corner"]);
   await part(page, "About me").getByRole("button", { name: "Change" }).click();
-  await expect(page.locator(".personal-edit").getByLabel("Display name")).toBeVisible();
-  await expect(page.locator(".personal-edit").getByLabel("WhatsApp")).toHaveCount(0);
-  await page.locator(".personal-edit").getByRole("button", { name: "Close" }).click();
+  await expect(page.locator("[data-about]").getByLabel("Name", { exact: true })).toBeVisible();
+  await expect(page.locator("[data-about]").getByLabel("WhatsApp")).toHaveCount(0);
+  await page.locator("[data-me='back']").click();
   await page.locator("[data-space='settings']").click();
   await page.locator("[data-group='privacy']").click();
   await expect(page.locator("[data-setting='message-from']")).toHaveCount(0);
@@ -257,6 +257,116 @@ test("before migration 230 nothing is offered that could not be kept", async ({ 
   await page.locator(`[data-as='${HOPE.id}']`).click();
   await expect(page.locator("[data-door='portal']")).toBeVisible();
   await expect(page.locator("[data-door='leave']")).toHaveCount(0);
+});
+
+// ── a picture put in place, and the @name (founder, 2026-12-27) ──
+
+/** A real picture, wider or taller than its frame, as a phone would give it. */
+const picture = async (page: Page, width: number, height: number) => ({ name: "pic.png", mimeType: "image/png", buffer: Buffer.from(await page.evaluate(([w, h]) => {
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const pen = c.getContext("2d")!;
+  pen.fillStyle = "#345"; pen.fillRect(0, 0, w, h); pen.fillStyle = "#fc3"; pen.fillRect(w / 2 - 40, h / 2 - 40, 80, 80);
+  return c.toDataURL("image/png").split(",")[1];
+}, [width, height]), "base64") });
+const drag = async (page: Page, dx: number, dy: number, during?: () => Promise<void>) => {
+  const b = (await page.locator(".me-place").boundingBox())!;
+  const [x, y] = [b.x + b.width / 2, b.y + 60];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + dx / 2, y + dy / 2, { steps: 4 });
+  await page.mouse.move(x + dx, y + dy, { steps: 4 });
+  if (during) await during();
+  await page.mouse.up();
+};
+/** How far the picture's middle is from the frame's. */
+const off = (page: Page) => page.evaluate(() => {
+  const mid = (s: string) => { const r = document.querySelector(s)!.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+  const [a, b] = [mid(".me-place-pic img"), mid(".me-place-hole")];
+  return [Math.round(a[0] - b[0]), Math.round(a[1] - b[1])];
+});
+
+test("a new cover is put in place in Me's own frame, settles on the centre, and is sent only on Save", async ({ page }) => {
+  await open(page);
+  const sent: { type: string; size: number }[] = [];
+  await page.route(/\/api\/cover$/, (r: Route) => { const body = r.request().postDataBuffer(); sent.push({ type: /Content-Type: (image\/\w+)/.exec(body?.toString("latin1") ?? "")?.[1] ?? "", size: body?.length ?? 0 }); return r.fulfill({ json: { cover_url: "https://xyiajtrvhlxaeplsiajj.supabase.co/storage/v1/object/public/event-images/e2e-cover.jpg", cover_photo_urls: [] } }); });
+  const cover = (await page.locator(".me-hero > .cn-cover").boundingBox())!;
+  await page.locator("[data-photo-pick='cover']").setInputFiles(await picture(page, 900, 1200));
+  await expect(page.locator(".me-place-pic img")).toBeVisible();
+  await expect(page.locator(".me-sheet-box")).toBeVisible();
+  await page.waitForTimeout(500);                                         // the sheet has come up
+  const frame = (await page.locator(".me-place").boundingBox())!;
+  expect([Math.round(frame.width), Math.round(frame.height)]).toEqual([Math.round(cover.width), Math.round(cover.height)]);
+  expect(await off(page)).toEqual([0, 0]);
+  await drag(page, 0, 60);
+  expect(await off(page)).toEqual([0, 60]);
+  await shot(page, "place-cover");
+  await drag(page, 0, -56, async () => { await expect(page.locator("[data-line='level']")).toBeVisible(); await shot(page, "place-cover-snap"); });
+  expect(await off(page)).toEqual([0, 0]);                                // 4 px away is close enough
+  // closer in it goes sideways too, and the arrow keys do the same
+  await page.getByRole("slider", { name: "Zoom" }).fill("2");
+  await drag(page, 50, 0);
+  expect(await off(page)).toEqual([50, 0]);
+  await page.locator(".me-place").press("ArrowLeft");
+  expect(await off(page)).toEqual([38, 0]);
+  await page.locator("[data-place='cancel']").click();
+  await expect(page.locator(".me-place")).toHaveCount(0);
+  expect(sent).toEqual([]);
+  // the page behind never moved: a drag here is not Me's own swipe
+  await expect(page).toHaveURL(/\/me$/);
+  await page.locator("[data-photo-pick='cover']").setInputFiles(await picture(page, 900, 1200));
+  await page.locator("[data-place='save']").click();
+  await expect(page.locator(".me-place")).toHaveCount(0);
+  expect(sent).toHaveLength(1);
+  expect(sent[0].type).toBe("image/jpeg");
+  await expect(page.locator(".me-hero > .cn-cover img")).toHaveAttribute("src", /e2e-cover/);
+});
+
+test("the @name opens a small box that knows what is free", async ({ page }) => {
+  const w = await open(page);
+  const kept: Row[] = [];
+  let mine = "ann_b";
+  await page.route((url) => url.origin === FAKE_PROJECT && url.pathname === "/rest/v1/profiles", (r: Route) => {
+    const url = new URL(r.request().url());
+    if (r.request().method() === "PATCH") { const row = r.request().postDataJSON() as Row; kept.push(row); mine = String(row.handle); return r.fulfill({ status: 204, headers: FAKE_PROJECT_CORS }); }
+    if (url.searchParams.get("select") === "handle") return r.fulfill({ json: (url.searchParams.get("handle") ?? "").includes("annbaker") ? [{ handle: "annbaker" }] : [], headers: FAKE_PROJECT_CORS });
+    if ((url.searchParams.get("select") ?? "").includes("discoverable")) return r.fulfill({ json: { bio: "Teacher by day, guitar by night.", handle: mine, discoverable: true, profile_video_url: null }, headers: FAKE_PROJECT_CORS });
+    return r.fallback();
+  });
+  await page.locator(".me-handle").click();
+  await expect(page).toHaveURL(/\/me$/);                                   // it stays on Me
+  const box = page.locator("[data-username]");
+  await expect(box.locator("[data-says]")).toHaveText("This is yours");
+  await box.getByRole("textbox").fill("annbaker");
+  await expect(box.locator("[data-says]")).toHaveText("Somebody has that one");
+  await expect(box.getByRole("button", { name: "Save" })).toBeDisabled();
+  await shot(page, "username-taken");
+  await box.locator("[data-ideas] button").first().click();
+  await expect(box.locator("[data-says]")).toHaveText("It\u2019s free");
+  await expect(box.locator("[data-old]")).toContainText("@ann_b");
+  const next = await box.getByRole("textbox").inputValue();
+  await box.getByRole("button", { name: "Save" }).click();
+  await expect(box).toHaveCount(0);
+  expect(kept).toEqual([{ handle: next }]);
+  await expect(page.locator(".me-handle")).toHaveText("@" + next);
+  expect(w.saved).toEqual([]);
+});
+
+test("a press on somebody's picture asks for the Moment or the picture", async ({ page }) => {
+  const photo = "https://xyiajtrvhlxaeplsiajj.supabase.co/storage/v1/object/public/event-images/e2e-face.png";
+  await page.route(photo, async (r: Route) => r.fulfill({ contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64") }));
+  await page.route("**/api/citizens/thabo_m", (r: Route) => r.fulfill({ json: { data: { id: THABO.id, full_name: "Thabo M", avatar_url: photo, cover_url: null, bio: "", handle: "thabo_m", discoverable: true, profile_video_url: null, details: null, is_self: false, moments: [{ id: "a0000000-0000-4000-8000-000000000001", body: "Braai at six", image_url: null, created_at: day(0), expires_at: day(1) }] } } }));
+  await open(page, { path: "/u/thabo_m" });
+  await page.getByRole("button", { name: "Moment or picture of Thabo M" }).click();
+  await expect(over(page).locator("[data-face-do]")).toHaveCount(2);
+  await shot(page, "face-ask");
+  await over(page).locator("[data-face-do='moment']").click();
+  await expect(over(page)).toContainText("Braai at six");
+  await over(page).getByRole("button", { name: "Back" }).click();
+  await over(page).locator("[data-face-do='photo']").click();
+  await expect(over(page).getByRole("img", { name: "The picture of Thabo M" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await over(page).getByRole("button", { name: "Close" }).click();
+  await expect(over(page)).toHaveCount(0);
 });
 
 test("somebody's page shows what they gave, and can be followed", async ({ page }) => {

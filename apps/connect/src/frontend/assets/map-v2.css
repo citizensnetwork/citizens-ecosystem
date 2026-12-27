@@ -126,9 +126,6 @@
   --paper-shade: rgba(54, 48, 25, 0.1);
   --paper-shade-2: rgba(54, 48, 25, 0.14);
   --paper-off: #c9c2b2;  /* a switch that is off */
-  --paper-land: #eae5d8;  /* a drawn bit of map: the ground, a road, a park */
-  --paper-road: #ffffff;
-  --paper-park: #d3dfc4;
   /* a card that takes a colour of its own: this much of the colour, over this; and the colour itself as an icon */
   --paper-tint: 13%;
   --paper-tint-on: #fbf9f5;
@@ -502,9 +499,6 @@
   --paper-ink-2: #b9ae9a;
   --paper-line: rgba(247, 244, 238, 0.16);
   --paper-off: #4a443b;
-  --paper-land: #24211d;
-  --paper-road: #3b362f;
-  --paper-park: #26301f;
   --paper-tint: 42%;
   --paper-tint-on: #14120f;
   --paper-acc: 45%;
@@ -5946,6 +5940,14 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   border-radius: var(--radius-lg);
   background: var(--logo-bg);
   box-shadow: var(--elev-2);
+}
+[data-mv2='cp-face'] {
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-lg);
+  background: none;
+  cursor: pointer;
 }
 [data-mv2='cp-logo'] [data-mv2='moment-ring'] {
   margin: 0;
