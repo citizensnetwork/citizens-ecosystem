@@ -237,6 +237,19 @@ body:has(.ex-backto) .cn-phone-crown{visibility:hidden}
 .ex-splash img{width:100%;height:100%;object-fit:cover;filter:blur(34px) saturate(1.15) brightness(1.1);transform:scale(1.3);opacity:.36}
 .ex-sheet-top{position:relative;flex:none;display:flex;align-items:flex-start;gap:12px;padding:26px 20px 12px 24px}
 .ex-sheet-top>img{flex:none;width:60px;height:60px;border-radius:20px;border:3px solid var(--ex-s1);object-fit:cover;box-shadow:0 6px 18px color-mix(in srgb,var(--ex-shade) 20%,transparent)}
+.ex-portrait{flex:none;display:block;--p:60px;--p-r:20px;--p-b:3px;--p-ring:var(--accent-ink)}
+.ex-portrait[data-size='small']{--p:32px;--p-r:11px;--p-b:2px;--p-ring:var(--ex-gold)}
+.ex-portrait[data-size='large']{--p:148px;--p-r:46px;--p-b:5px}
+.ex-portrait>span{position:relative;display:flex;align-items:center;justify-content:center;width:var(--p);height:var(--p);border:var(--p-b) solid var(--ex-s1);border-radius:var(--p-r);overflow:hidden;background:var(--who,var(--ex-s2));color:var(--ex-white);font-weight:600;box-shadow:0 6px 18px color-mix(in srgb,var(--ex-shade) 20%,transparent)}
+.ex-portrait[data-ring]>span{box-shadow:0 0 0 3px var(--p-ring)}
+.ex-portrait[data-ring][data-size='small']>span{box-shadow:0 0 0 2px var(--p-ring)}
+.ex-portrait[data-ring='seen']{--p-ring:var(--moment-seen)}
+.ex-portrait img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:var(--logo-bg)}
+.ex-portrait[data-whole] img{object-fit:contain}
+.ex .ex-portrait-go{flex:none;border-radius:20px}
+.ex-ring{display:block;border-radius:99px}
+.ex-ring[data-ring]{box-shadow:0 0 0 3px var(--ex-s0),0 0 0 6px var(--accent-ink)}
+.ex-ring[data-ring='seen']{box-shadow:0 0 0 3px var(--ex-s0),0 0 0 6px var(--moment-seen)}
 .ex-sheet-top>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
 .ex .ex-sheet-top h2{margin:0;font:600 var(--cn-fs-24)/30px var(--font-display);letter-spacing:normal;overflow-wrap:anywhere}
 .ex-sheet-top p{color:var(--ex-t2)}
@@ -276,7 +289,10 @@ body:has(.ex-backto) .cn-phone-crown{visibility:hidden}
 .ex-ncard-veil{position:absolute;inset:40% 0 0;background:linear-gradient(transparent,color-mix(in srgb,var(--ex-ink) 58%,transparent) 48%,color-mix(in srgb,var(--ex-ink) 84%,transparent))}
 .ex-ncard-words{position:absolute;left:14px;right:14px;bottom:13px;display:flex;flex-direction:column;gap:3px;font-size:var(--cn-fs-13);line-height:18px}
 .ex-ncard-words b{font:600 var(--cn-fs-16)/20px var(--font-display);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-.ex-ncard-words span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ex .ex-ncard-name{display:flex;align-items:center;gap:9px;overflow:visible;white-space:normal}
+.ex-ncard-face{position:relative;flex:none;}
+.ex-ncard-face::after{content:'';position:absolute;inset:-8px}
+.ex-ncard-words>span:not(.ex-ncard-name),.ex-ncard-when>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ex-ncard-when{display:flex;align-items:center;gap:6px;font-weight:600}
 .ex-ncard-when svg{color:var(--ex-gold)}
 .ex-ncard-stat i{flex:none;width:8px;height:8px;border-radius:9px;background:var(--ex-white)}
@@ -302,3 +318,30 @@ body:has(.ex-backto) .cn-phone-crown{visibility:hidden}
 @media (prefers-reduced-motion:reduce){
 .ex-near,.ex-near[data-level],.ex :is(.ex-tile,.ex-btn,.ex-btn2,.ex-pill){transition:none}
 }
+
+/* ── a Moment over everything (moment-view.tsx; founder, 2026-12-27) ── */
+.mo{position:fixed;inset:0;z-index:var(--z-viewer);display:flex;align-items:center;justify-content:center;padding:calc(20px + env(safe-area-inset-top)) 18px calc(20px + env(safe-area-inset-bottom))}
+.ex .mo-dim{position:absolute;inset:0;width:100%;height:100%;background:color-mix(in srgb,var(--ex-ink) 46%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.2);backdrop-filter:blur(18px) saturate(1.2);cursor:default;animation:ex-fade var(--dur-base) ease-out}
+.mo-card{position:relative;display:flex;flex-direction:column;gap:16px;width:min(100%,420px);max-height:100%;padding:18px;border-radius:34px;overflow:hidden auto;background:var(--ex-s0);color:var(--ex-t1);box-shadow:0 24px 70px color-mix(in srgb,var(--ex-shade) 34%,transparent);animation:mo-in var(--dur-slow) var(--ease-enter)}
+@keyframes mo-in{from{opacity:0;transform:scale(.94) translateY(14px)}}
+.mo-card>*{flex:none}
+.mo-top{display:flex;align-items:center;gap:13px;min-height:48px;padding:2px 0 0 4px}
+.mo-top .ex-portrait{--p:42px;--p-r:14px;--p-ring:var(--accent-ink)}
+.mo-top .ex-portrait[data-ring='seen']{--p-ring:var(--moment-seen)}
+.mo-top>b{flex:1;font:600 var(--ex-fs-17)/24px var(--font-display);overflow-wrap:anywhere}
+.mo-pic{display:block;width:100%;max-height:58vh;object-fit:cover;border-radius:22px;background:var(--ex-s2)}
+.mo-body{display:flex;flex-direction:column;gap:14px;animation:ex-fade var(--dur-base) ease-out}
+.ex .mo-words{padding:0 6px;font-size:var(--ex-fs-17);line-height:26px;white-space:pre-line;overflow-wrap:anywhere}
+.ex .mo-words[data-alone]{display:flex;align-items:center;justify-content:center;min-height:220px;padding:30px 24px;border-radius:22px;background:var(--ex-tint);font:600 var(--cn-fs-24)/32px var(--font-display);text-align:center;text-wrap:balance}
+.mo-foot{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 14px;min-height:44px;padding:0 6px;color:var(--ex-t2)}
+.mo-steps{display:flex;align-items:center;gap:10px}
+.ex .mo-steps .ex-rd{width:44px;height:44px}
+.ex .mo-steps .ex-rd:disabled{opacity:.35;cursor:default}
+.mo-none{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;min-height:180px;padding:20px;text-align:center;color:var(--ex-t2)}
+.mo-photo{border-radius:24px;overflow:hidden;background:var(--ex-s2)}
+.mo-photo>img{display:block;width:100%;max-height:66vh;object-fit:cover}
+.mo-photo[data-whole]>img{object-fit:contain;background:var(--logo-bg)}
+.mo-ask{display:flex;flex-direction:column;align-items:center;gap:20px;padding:6px 4px 4px}
+.ex .mo-ask>p{font:600 var(--cn-fs-20)/28px var(--font-display)}
+.mo-ask>.ex-pair{align-self:stretch}
+@media (prefers-reduced-motion:reduce){.mo-card,.mo-body,.ex .mo-dim{animation:none}}

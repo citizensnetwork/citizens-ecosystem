@@ -160,9 +160,9 @@ function Body({ x, r, s, onMap, onFull, alone }: BodyProps) {
 function Preview({ type, item }: { type: Kind; item: EventIn & PlaceIn & PersonIn }) {
   const x = window.ExploreSheets.useExplore(null);
   const s = window.ExploreSheets.useSheets(x, { onMap: true });
-  const r = L.rowFor(type, item, x.now);
+  const r = L.rowFor(type, item, x.now, x.app.contributors);
   if (!r) return null;
-  return h('div', { className: 'ex ex-pin', 'data-listing': r.key }, h(K.Splash, { photo: r.photo }), h(K.Top, { id: 'preview-name', title: r.title, why: L.about(r, null, ''), photo: r.photo, stacked: false, onBack: () => {} }),
+  return h('div', { className: 'ex ex-pin', 'data-listing': r.key }, h(K.Splash, { photo: r.photo }), h(K.Top, { id: 'preview-name', title: r.title, why: L.about(r, null, ''), of: r, still: true, stacked: false, onBack: () => {} }),
     h('div', { className: 'ex-pin-in' }, h(Body, { x, r, s, onMap: true, alone: true })));
 }
 

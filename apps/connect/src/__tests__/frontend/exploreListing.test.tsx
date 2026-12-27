@@ -70,6 +70,20 @@ describe("a pin's cards", () => {
     expect(run.querySelector(".ex-ncard-stat")).toBeNull();
   });
 
+  it("carry the profile picture of whoever runs it beside the name, and the ring of their Moment on it (founder, 2026-12-27)", async () => {
+    const logo = "https://pics.test/hillside.png";
+    const people = contributors.map((c) => (c.id === "c-church" ? { ...c, profilePhoto: logo } : c));
+    start({ contributors: people, events: [{ ...events[0], moment: "new" }, events[1]] });
+    await peek([events[0], places[0]], { raised: false });
+    const [ringed, plain] = $$("[data-mv2='pinpeek'] .ex-ncard");
+    expect(ringed.querySelector(".ex-ncard-face img")!.getAttribute("src")).toBe(logo);
+    expect(ringed.querySelector(".ex-portrait")!.getAttribute("data-ring")).toBe("new");
+    expect(plain.querySelector(".ex-ncard-face")).toBeNull();       // no picture is made up
+    fireEvent.click(ringed.querySelector(".ex-ncard-face")!);
+    expect((w.MomentView as { face: ReturnType<typeof vi.fn> }).face).toHaveBeenCalledWith("event", "e-today", "c-church");
+    expect(calls.onRaise).not.toHaveBeenCalled();                    // the picture opens the Moment, not the listing
+  });
+
   it("wear the gold calendar only where something is coming up", async () => {
     const quiet = { ...places[0], id: "p-quiet", name: "Quiet Books", organizerId: "c-church" };
     start({ places: [places[0], quiet], events: [{ ...events[0], placeId: "p-cafe" }] });
@@ -93,6 +107,25 @@ describe("a pin's cards", () => {
 });
 
 describe("a listing in the panel of a pin", () => {
+  it("has a profile picture beside its name that opens: whoever runs it, else its own photo, else the icon of what it is", async () => {
+    const logo = "https://pics.test/hillside.png";
+    start({ contributors: contributors.map((c) => (c.id === "c-church" ? { ...c, profilePhoto: logo } : c)) });
+    await peek([events[0]]);
+    expect($(".ex-sheet-top .ex-portrait img")!.getAttribute("src")).toBe(logo);
+    fireEvent.click(screen.getByRole("button", { name: "See the picture of Hillside Church" }));
+    expect((w.MomentView as { face: ReturnType<typeof vi.fn> }).face).toHaveBeenCalledWith("event", "e-today", "c-church");
+    cleanup();
+    start();
+    await peek([places[0]]);                                         // its Contributor has none
+    expect($(".ex-sheet-top .ex-portrait img")!.getAttribute("src")).toBe(places[0].coverPhoto);
+    cleanup();
+    start({ places: [{ ...places[0], coverPhoto: "" }] });
+    await peek([places[0]]);
+    expect($(".ex-sheet-top .ex-portrait img")).toBeNull();
+    expect($(".ex-sheet-top .ex-portrait svg")).not.toBeNull();
+    expect($(".ex-portrait-go")).toBeNull();                         // nothing to open
+  });
+
   it("has the top of a sheet: its name takes the focus, and the way out closes it all, or goes back to the listing it came from", async () => {
     await peek([places[0]]);
     const name = screen.getByRole("heading", { level: 2, name: "Olive Cafe" });

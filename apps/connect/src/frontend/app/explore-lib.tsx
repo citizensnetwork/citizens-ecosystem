@@ -16,7 +16,8 @@
 
 export type Kind = 'event' | 'place' | 'contributor';
 export interface Point { lat: number; lng: number }
-interface Listed { id: string; category?: string; status?: string; visibility?: string; coverPhoto?: string; website?: string; createdAt?: string; lat?: number | null; lng?: number | null; organizerId?: string | null; organizerName?: string; volunteeringEnabled?: boolean }
+type Ring = import('./moments-lib').Ring;
+interface Listed { moment?: Ring; kind?: string | null; id: string; category?: string; status?: string; visibility?: string; coverPhoto?: string; website?: string; createdAt?: string; lat?: number | null; lng?: number | null; organizerId?: string | null; organizerName?: string; volunteeringEnabled?: boolean }
 export interface EventIn extends Listed { coHostIds?: string[]; title?: string; startsAt?: string; endsAt?: string; location?: string; seriesId?: string; placeId?: string }
 export interface PlaceIn extends Listed { name?: string; address?: string; openHours?: string }
 export interface PersonIn extends Listed { name?: string; kind?: string | null; profilePhoto?: string; location?: string; noFixedLocation?: boolean; openToCollaborate?: boolean; slug?: string | null; bio?: string }
@@ -29,6 +30,8 @@ export interface Row {
   key: string; id: string; type: Kind; title: string; what: string; kindWord: string; cat: string; group: string; where: string; address: string;
   start: number; end: number; hours: string; photo: string; ownerId: string; ownerName: string; site: string; helps: boolean; born: number;
   series: string; placeId: string; online: boolean; roams: boolean; collab: boolean; lat: number; lng: number; pinned: boolean; km: number; out: { until: number } | null; blob: string;
+  pic: string; whole: boolean;   // the profile picture of whoever runs it, and whether all of it is to be seen (a logo)
+  moment: Ring;                  // the ring round that picture
   soon: boolean;                 // something is coming up there: an event at this place, or one this Contributor runs or runs with somebody
 }
 /** Where distances are measured from. `mine`: the person's own location, so "away" is true. */
@@ -84,6 +87,7 @@ export function rowsOf(src: Sources, popUps: PopUpIn[], now: number, from: From 
   const safe = (u?: string): string => (u ? window.UI.safeUrl(u) || '' : '');
   const people = src.contributors || [];
   const names = new Map(people.map((c) => [c.id, c.name || '']));
+  const who = new Map(people.map((c) => [c.id, c]));
   const out: Row[] = [];
   const add = (type: Kind, x: Listed, more: Partial<Row> & { title: string; address: string }) => {
     const pinned = isNum(x.lat) && isNum(x.lng);
@@ -92,7 +96,9 @@ export function rowsOf(src: Sources, popUps: PopUpIn[], now: number, from: From 
     const cat = x.category || '';
     const found = D.getItemCategory({ category: cat, type }) as { name?: string } | null;
     const what = cat && found && found.name ? found.name : '';
+    const runs = type === 'contributor' ? x as PersonIn : who.get(x.organizerId || '');
     const row: Row = {
+      pic: safe(runs && runs.profilePhoto), whole: !!runs && window.UI.logoFit(runs.kind) === 'contain', moment: x.moment || '',
       key: type + ':' + x.id, id: x.id, type, what: type === 'event' ? '' : what, kindWord: what, cat, group: groupOf(cat), where: areaName(more.address),
       start: 0, end: 0, hours: '', photo: safe(x.coverPhoto), ownerId: x.organizerId || '', ownerName: names.get(x.organizerId || '') || x.organizerName || '',
       site: x.website || '', helps: !!x.volunteeringEnabled, born: ms(x.createdAt), series: '', placeId: '', online: false, roams: false, collab: false,
@@ -123,8 +129,9 @@ export function rowsOf(src: Sources, popUps: PopUpIn[], now: number, from: From 
 }
 
 /** One listing as a row, whatever state it is in: what its owner is making or has put away is drawn like any other. */
-export function rowFor(type: Kind, item: EventIn & PlaceIn & PersonIn, now: number): Row | null {
-  return rowsOf(type === 'event' ? { events: [item] } : type === 'place' ? { places: [item] } : { contributors: [item] }, [], now, null, true)[0] || null;
+export function rowFor(type: Kind, item: EventIn & PlaceIn & PersonIn, now: number, people?: PersonIn[]): Row | null {
+  const contributors = (people || []).filter((c) => c.id === item.organizerId);
+  return rowsOf(type === 'event' ? { events: [item], contributors } : type === 'place' ? { places: [item], contributors } : { contributors: [item] }, [], now, null, true)[0] || null;
 }
 
 /** Nearest first, then by name. What has no spot comes last. */

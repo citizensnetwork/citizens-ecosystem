@@ -154,8 +154,8 @@ function EntityCard({ item, myLoc }) {
   // its own round badge, and a square logo stretched into a banner looks
   // like a mistake.
   const bandH = photo ? 'h-32 sm:h-36' : 'h-14';
-  // Owner avatar: unread Moment gold ring outside overflow-hidden so the stroke is not clipped.
-  const ownerUnread = (isContributor ? item.hasMoment : (org && org.hasMoment)) === true;
+  // Owner avatar: the ring of a Moment stands outside overflow-hidden so the stroke is not clipped.
+  const ownerRing = item.moment || '';
   const ownerFace = (logo || orgName)
     ? h('div', { className: 'rounded-full ring-2 ring-white shadow-md overflow-hidden bg-white' },
       h(Avatar, { src: logo, name: orgName, size: 36, rounded: 'full', fit: logoFit(logoKind) }))
@@ -166,7 +166,7 @@ function EntityCard({ item, myLoc }) {
       }, h(Icon, { name: bandIcon, size: 17 }));
   const Ring = window.MapV2Switch && window.MapV2Switch.Ring;
   const ownerBadge = h('div', { className: 'absolute -bottom-4 left-3' },
-    Ring ? h(Ring, { on: ownerUnread }, ownerFace) : ownerFace);
+    Ring ? h(Ring, { on: ownerRing }, ownerFace) : ownerFace);
   const band = h('div', {
     className: cx('relative shrink-0', bandH),
     style: photo ? undefined : { background: `linear-gradient(110deg, ${hex}2e, ${hex}10 62%, ${hex}24)` },

@@ -43,7 +43,7 @@ function Peek({ items, index, raised, hidden, focusCard, stacked, view, onIndex,
     if (row) return row;
     const list = (m.type === 'event' ? x.app.events : m.type === 'place' ? x.app.places : x.app.contributors) as { id: string }[];
     const item = list.find((o) => o.id === m.id);
-    return item ? L.rowFor(m.type as Kind, item as EventIn & PlaceIn & PersonIn, x.now) : null;
+    return item ? L.rowFor(m.type as Kind, item as EventIn & PlaceIn & PersonIn, x.now, x.app.contributors) : null;
   };
   const r = raised && current ? rowOf(current) : null;
   const head = useRef<HTMLHeadingElement>(null);
@@ -61,7 +61,7 @@ function Peek({ items, index, raised, hidden, focusCard, stacked, view, onIndex,
         return row ? h(K.NearCard, { row, stat: L.stat(row, x.now), sub: K.cardSub(row, mine), on: chosen, go: tap }) : h('button', { type: 'button', className: 'ex-ncard', onClick: tap }, m.title || '');
       },
       splash: r ? h(K.Splash, { key, photo: r.photo }) : null,
-      head: r ? h(K.Top, { id: name, title: r.title, why: L.about(r, x.from, x.middle), photo: r.photo, stacked, onBack: stacked ? onBack : onClose, own: { 'data-mv2': stacked ? 'pinpeek-back' : 'pinpeek-close' }, head }) : null,
+      head: r ? h(K.Top, { id: name, title: r.title, why: L.about(r, x.from, x.middle), of: r, stacked, onBack: stacked ? onBack : onClose, own: { 'data-mv2': stacked ? 'pinpeek-back' : 'pinpeek-close' }, head }) : null,
       details: r ? (onFull) => h('div', { className: 'ex-pin-in', 'data-listing': r.key, onFocus: K.seen }, h(window.ExploreListing.Body, { key, x, r, s, onMap: true, onFull })) : undefined,
     }), s.node);
 }

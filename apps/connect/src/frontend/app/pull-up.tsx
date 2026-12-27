@@ -231,7 +231,7 @@ function useOwn(id: string, type: string) {
  */
 function More({ id, type, says: said, ways, onPick, onPage, onFull }: { id: string; type: string; says: string[]; ways: boolean; onPick: (id: string, type: string) => void; onPage: (part?: string) => void; onFull?: () => void }) {
   const { app, item, stored, popUp, who, data, display, waiting } = useOwn(id, type);
-  const { events, places, newsPosts, preview, realUser } = app;
+  const { events, places, newsPosts, preview } = app;
   const Sheet = window.MapV2Sheet;
   const Str = S();
   const contributor = type === 'contributor';
@@ -243,15 +243,7 @@ function More({ id, type, says: said, ways, onPick, onPage, onFull }: { id: stri
   const photos = useMemo(() => window.MapV2Gallery.photosOf(item, contributor ? data : null), [item, contributor, data]);
   const socials = useMemo(() => (data ? Sheet.socialsFor(data.socials.filter((a: Account) => Sheet.videos.exploreItems(a).length), display, 'pull_up') : []), [data, display]);
   const moments: { id?: string }[] = contributor && data && window.CCMoments ? window.CCMoments.live(data.moments, now) : [];
-  const me = realUser ? realUser.id : '';
   useEffect(() => { if (item && window.CCTaps && !preview) window.CCTaps.opened(type, id); }, [type, id, !!item]);
-  // Its notes for today are on screen here, so they count as read (the gold ring goes quiet).
-  useEffect(() => {
-    if (!stored || !window.CCMoments || preview) return;
-    const by = { sb: window.CC_SUPABASE, viewerId: me || null };
-    if (!contributor) window.CCMoments.markListingSeen(id, by);
-    else if (moments.length) window.CCMoments.markContributorSeen(id, { ids: moments.map((m) => m.id).filter(Boolean), ...by });
-  }, [id, contributor, !!stored, moments.length, me]);
   if (!item) return null;
   const words = contributor ? item.bio : item.description;
   const way = ways && window.CCLocation ? window.CCLocation.directionsFor(item).url : '';

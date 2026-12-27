@@ -89,6 +89,14 @@ function Face({ name, photo, size, font, colour, corner }: { name: string; photo
 /** The small gold calendar beside whatever has an event coming up (founder, 2026-12-27). Never without one: `Row.soon`. */
 const Soon = ({ s = 16 }: { s?: number }) => h('span', { className: 'ex-soon', role: 'img', 'aria-label': W.soon }, h(Ico, { n: 'cal', s, w: 2.2 }));
 
+/** The profile picture beside a name, with the ring of a Moment round it. With no picture anywhere: the icon of what it is, never a stand-in photo. */
+function Portrait({ name, photo, whole, ring, size, icon, colour }: { name: string; photo: string; whole?: boolean; ring?: Row['moment']; size: 'small' | 'title' | 'large'; icon?: IconName; colour?: string }) {
+  return h('span', { className: 'ex-portrait', 'data-size': size, 'data-whole': whole ? '' : undefined, 'data-ring': ring || undefined, style: colour ? style({ '--who': colour }) : undefined },
+    h('span', null, photo ? null : icon ? h(Ico, { n: icon, s: 26 }) : window.UI.initials(name), h(Pic, { src: photo, eager: true })));
+}
+/** The picture of a listing: whoever runs it, else its own photo. */
+const portraitOf = (r: Row, size: 'small' | 'title') => ({ name: r.ownerName || r.title, photo: r.pic || r.photo, whole: r.whole && !!r.pic, ring: r.moment, size, icon: iconOf(r), colour: colourOf(r) });
+
 // ── words between the parts ─────────────────────────────────────────
 /** `dates`: what follows are events, so its name wears the gold calendar. */
 function Head({ title, sub, link, go, tight, dates }: { title: string; sub?: string; link?: string; go?: () => void; tight?: boolean; dates?: boolean }) {
@@ -141,7 +149,7 @@ function Dates({ rows, open }: { rows: Row[]; open: (r: Row) => void }) {
 }
 function Faces({ rows, open }: { rows: Row[]; open: (r: Row) => void }) {
   return h('div', { className: 'ex-hs ex-faces' }, rows.map((r) => h('button', { key: r.key, type: 'button', className: 'ex-who', onClick: () => open(r) },
-    h(Face, { name: r.title, photo: r.photo, size: 68, font: '--cn-fs-20', colour: 'var(--grp-serve)' }),
+    h('span', { className: 'ex-ring', 'data-ring': r.moment || undefined }, h(Face, { name: r.title, photo: r.photo, size: 68, font: '--cn-fs-20', colour: 'var(--grp-serve)' })),
     h('span', null, h('b', null, r.title), r.what ? h('small', null, r.what) : null), r.soon ? h(Soon, null) : null)));
 }
 export interface Chip { id: string; label: string; on?: boolean; go: () => void }
@@ -259,7 +267,7 @@ const cardSub = (r: Row, mine?: boolean) => [r.what || (r.type === 'contributor'
 function AsCard({ type, item }: { type: Kind; item: Parameters<typeof import('./explore-lib').rowFor>[1] }) {
   const L = window.ExploreLib;
   const now = Date.now();
-  const row = L.rowFor(type, item, now);
+  const row = L.rowFor(type, item, now, window.useApp().contributors);
   return row ? h('div', { className: 'ex' }, h(NearCard, { row, stat: L.stat(row, now), sub: cardSub(row), go: () => {} })) : null;
 }
 /**
@@ -271,12 +279,15 @@ function AsCard({ type, item }: { type: Kind; item: Parameters<typeof import('./
 function NearCard({ row, stat, sub, on, go }: { row: Row; stat: Stat | null; sub: string; on?: boolean; go: () => void }) {
   const day = stat && stat.day ? window.MapV2Time.dateParts(stat.day) : null;
   const time = stat && (stat.now ? stat.text : window.MapV2Time.clockTime(row.start));
+  // A short way for a finger: the picture opens the Moment from the card. By keyboard it is the pin pressed again, or the picture in the listing
+  const face = row.pic || row.moment ? h('span', { className: 'ex-ncard-face', onClick: row.moment ? (e: { stopPropagation: () => void }) => { e.stopPropagation(); window.MomentView.face(row.type, row.id, row.ownerId); } : undefined },
+    h(Portrait, portraitOf(row, 'small')), row.moment ? h('span', { 'data-mv2': 'sr' }, W.moment.ring[row.moment]) : null) : null;
   return h('button', { type: 'button', className: 'ex-ncard', 'data-near': row.key, 'aria-pressed': on, onClick: go, style: style({ '--who': colourOf(row) }) },
     row.photo ? h(Pic, { src: row.photo, className: 'ex-fill' }) : h('span', { className: 'ex-ncard-none' }, h(Ico, { n: iconOf(row), s: 40, w: 1.6 })), h('span', { className: 'ex-ncard-veil' }),
     day ? h('span', { className: 'ex-ncard-day' }, h('b', null, day.day), ' ', day.month)
       : stat ? h('span', { className: 'ex-ncard-stat', 'data-tone': stat.tone }, h('i'), h('span', null, stat.text)) : null,
     row.soon ? h('span', { className: 'ex-ncard-soon', role: 'img', 'aria-label': W.soon }, h(Ico, { n: 'cal', s: 16, w: 2.2 })) : null,
-    h('span', { className: 'ex-ncard-words' }, h('b', null, row.title),
+    h('span', { className: 'ex-ncard-words' }, h('span', { className: 'ex-ncard-name' }, face, h('b', null, row.title)),
       day ? h('span', { className: 'ex-ncard-when' }, h(Ico, { n: 'cal', s: 15, w: 2.2 }), h('span', null, [time, row.where].filter(Boolean).join(', '))) : h('span', null, sub)),
     on ? h('span', { 'data-mv2': 'sr' }, W.near.again) : null);
 }
@@ -290,13 +301,17 @@ const Levels = ({ n, back }: { n: number; back: () => void }) => h(React.Fragmen
 /** The colours of its picture, behind its top. */
 const Splash = ({ photo }: { photo?: string }) => (photo ? h('div', { className: 'ex-splash', 'aria-hidden': 'true' }, h(Pic, { src: photo, eager: true })) : null);
 /** The top of a sheet: picture, name, a line under it, and the way out. `own`: attributes for that button; `head`: the name, for whoever moves the focus there. */
-function Top({ id, title, why, photo, stacked, onBack, own, head }: { id: string; title: string; why?: ReactNode; photo?: string; stacked: boolean; onBack: () => void; own?: Record<string, string>; head?: RefObject<HTMLHeadingElement> }) {
-  return h('div', { className: 'ex-sheet-top' }, photo ? h(Pic, { src: photo, eager: true }) : null,
+/** `of`: the listing it is about, whose profile picture stands beside the name and opens (moment-view.tsx); `still`: it only shows. */
+function Top({ id, title, why, photo, of, still, stacked, onBack, own, head }: { id: string; title: string; why?: ReactNode; photo?: string; of?: Row; still?: boolean; stacked: boolean; onBack: () => void; own?: Record<string, string>; head?: RefObject<HTMLHeadingElement> }) {
+  const face = of ? h(Portrait, portraitOf(of, 'title')) : null;
+  const opens = of && !still && (of.moment || of.pic || of.photo);
+  return h('div', { className: 'ex-sheet-top' }, of && opens ? h('button', { type: 'button', className: 'ex-portrait-go', 'aria-haspopup': 'dialog', 'aria-label': W.moment.press(of.ownerName || of.title, of.moment), onClick: () => window.MomentView.face(of.type, of.id, of.ownerId) }, face)
+    : face || (photo ? h(Pic, { src: photo, eager: true }) : null),
     h('div', null, h('h2', { id, ref: head, tabIndex: head ? -1 : undefined }, title), why ? h('p', null, why) : null),
     h('button', { type: 'button', className: 'ex-rd', 'data-quiet': '', 'data-back': '', 'aria-label': stacked ? W.back : W.close, onClick: onBack, ...own }, h(Ico, { n: stacked ? 'back' : 'x' })));
 }
 /** A sheet from the foot of the screen. */
-function Sheet({ id, title, why, photo, stacked, onBack, onClose, children }: { id: string; title: string; why?: ReactNode; photo?: string; stacked: boolean; onBack: () => void; onClose: () => void; children?: ReactNode }) {
+function Sheet({ id, title, why, photo, of, stacked, onBack, onClose, children }: { id: string; title: string; why?: ReactNode; photo?: string; of?: Row; stacked: boolean; onBack: () => void; onClose: () => void; children?: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const name = useId();
   useEffect(() => {
@@ -317,11 +332,11 @@ function Sheet({ id, title, why, photo, stacked, onBack, onClose, children }: { 
   return ReactDOM.createPortal(h('div', { className: 'ex ex-over', ref: box },
     h('button', { type: 'button', className: 'ex-dim', 'aria-label': W.close, tabIndex: -1, onClick: onClose }),
     h('div', { className: 'ex-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': name, 'data-sheet': id },
-      h(Splash, { photo }), h(Top, { id: name, title, why, photo, stacked, onBack }),
+      h(Splash, { photo }), h(Top, { id: name, title, why, photo, of, stacked, onBack }),
       h('div', { className: 'ex-sheet-in', onFocus: seen }, children))), document.body);
 }
 
 export const ExploreKit = {
-  IC, Ico, Pic, seen, Face, Head, Soon, Note, Btn, Lines, lineOf, Dates, Faces, Pills, Spot, Pops, Days, Media, Sites, Cols, Acts, Find, Field, Send, Card, Cover, Open, Bubbles, NearCard, cardSub, AsCard, Splash, Top, Levels, Sheet, colourOf, iconOf,
+  IC, Ico, Pic, seen, Face, Head, Soon, Note, Btn, Lines, lineOf, Dates, Faces, Pills, Spot, Pops, Days, Media, Sites, Cols, Acts, Find, Field, Send, Card, Cover, Open, Bubbles, NearCard, Portrait, cardSub, AsCard, Splash, Top, Levels, Sheet, colourOf, iconOf,
 };
 window.ExploreKit = ExploreKit;

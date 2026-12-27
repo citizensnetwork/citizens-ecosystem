@@ -796,7 +796,7 @@ function PortalPage() {
         h(Hero.Backdrop, { layers, active: to.section }),
         h(Hero.Hero, {
           back: { label: T.back, onClick: app.goBack },
-          logo: { src: c.profilePhoto, name: c.name, fit: window.UI.logoFit(c.kind) }, ring: c.hasMoment === true,
+          logo: { src: c.profilePhoto, name: c.name, fit: window.UI.logoFit(c.kind) }, ring: c.moment,
           live: pops.popUp && !pops.popUp.hidden ? { icon: 'Store', text: window.MapV2Strings.popUp.hereUntil(window.CCPopUps.clock(pops.popUp.endsAt)) } : null,
           title: c.name, verified: { label: Str.verified, why: Str.verifiedWhy }, note,
           meta: [{ id: 'kind', text: window.MapV2Strings.pin.kind[c.kind] || '' }, { id: 'cat', text: cat ? cat.name : '' }, { id: 'area', text: c.noFixedLocation ? Str.online : window.ContributorProfile.areaOf(c.location) }],

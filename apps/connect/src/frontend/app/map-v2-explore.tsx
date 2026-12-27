@@ -419,8 +419,8 @@ function PinCarousel(props: CarouselProps) {
       fromHandle: onBar && !e.target.closest("[data-mv2='pinpeek-head']"), onlyDown: false, baseY: baseY, H: H, lastY: baseY,
     };
     // Handle/bar: capture immediately so a drag off the bar still gets moves (founder follow-finger).
-    // Cards wait for a clear vertical before capture (sideways swipe keeps the row).
-    if (onBar && e.currentTarget && e.currentTarget.setPointerCapture) {
+    // Cards wait for a clear vertical before capture (sideways swipe keeps the row), and so does the profile picture: captured, its press is lost.
+    if (onBar && !e.target.closest("[data-mv2='pinpeek-head'] button") && e.currentTarget && e.currentTarget.setPointerCapture) {
       try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* optional */ }
     }
   };

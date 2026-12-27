@@ -29,12 +29,11 @@ type Api = {
   markViewed: (sb: unknown, viewerId: string, ids: string | string[]) => Promise<void>;
   guestSeenIds: () => Set<string>;
   markGuestSeen: (ids: string | string[]) => Set<string>;
-  hasUnread: (contributorId: string) => boolean;
-  hasUnreadListing: (listingId: string) => boolean;
-  liveIdsFor: (contributorId: string) => string[];
-  liveIdsForListing: (listingId: string) => string[];
-  markContributorSeen: (contributorId: string, opts?: { ids?: string[]; sb?: unknown; viewerId?: string }) => Promise<void>;
-  markListingSeen: (listingId: string, opts?: { ids?: string[]; sb?: unknown; viewerId?: string }) => Promise<void>;
+  ringOf: (listingId: string, contributorId: string) => string;
+  idsOf: (listingId: string, contributorId: string) => string[];
+  markSeen: (ids: string[], opts: { sb?: unknown; viewerId?: string }) => Promise<void>;
+  read: (ids: string[], opts: { sb?: unknown; slug?: string }) => Promise<Moment[]>;
+  drop: (ids: string[]) => void;
   refreshLive: (opts?: { baseUrl?: string; sb?: unknown; viewerId?: string }) => Promise<{ id: string; contributor_id: string; about_place_id?: string | null; about_event_id?: string | null }[]>;
   onChange: (fn: () => void) => () => void;
 };
@@ -45,11 +44,11 @@ beforeAll(() => {
 
 /** A stand-in for the supabase-js query builder that records every call and answers with what the test says. */
 function fake(answer: { data?: unknown; error?: Err } = {}) {
-  const calls: { table?: string; op?: string; payload?: unknown; select?: string; eq: [string, unknown][]; gt: [string, unknown][]; lte: [string, unknown][]; limit?: number; order?: [string, unknown]; upsertOpts?: unknown }[] = [];
+  const calls: { table?: string; op?: string; payload?: unknown; select?: string; eq: [string, unknown][]; in: [string, unknown][]; gt: [string, unknown][]; lte: [string, unknown][]; limit?: number; order?: [string, unknown]; upsertOpts?: unknown }[] = [];
   const result = () => ({ data: answer.data ?? null, error: answer.error ?? null });
   const sb = {
     from(table: string) {
-      const call: (typeof calls)[number] = { table, eq: [], gt: [], lte: [] };
+      const call: (typeof calls)[number] = { table, eq: [], in: [], gt: [], lte: [] };
       calls.push(call);
       const chain: Record<string, unknown> = {
         select(cols: string) { call.select = cols; if (!call.op) call.op = "select"; return chain; },
@@ -57,6 +56,7 @@ function fake(answer: { data?: unknown; error?: Err } = {}) {
         upsert(row: unknown, opts?: unknown) { call.op = "upsert"; call.payload = row; call.upsertOpts = opts; return chain; },
         delete() { call.op = "delete"; return chain; },
         eq(col: string, val: unknown) { call.eq.push([col, val]); return chain; },
+        in(col: string, val: unknown) { call.in.push([col, val]); return chain; },
         gt(col: string, val: unknown) { call.gt.push([col, val]); return chain; },
         lte(col: string, val: unknown) { call.lte.push([col, val]); return chain; },
         limit(n: number) { call.limit = n; return chain; },
@@ -196,10 +196,10 @@ describe("the rings in this app", () => {
     const off = M.onChange(() => { told += 1; });
     const row = { id: "fresh", body: "Hi", image_url: null, created_at: "", expires_at: "" };
     await M.post(fake({ data: row }).sb, { contributorId: "c-new" }, "Hi");
-    expect(M.liveIdsFor("c-new")).toEqual(["fresh"]);
-    expect(M.hasUnread("c-new")).toBe(true);
+    expect(M.idsOf("c-new", "c-new")).toEqual(["fresh"]);
+    expect(M.ringOf("c-new", "c-new")).toBe("new");
     await M.takeDown(fake({}).sb, "fresh");
-    expect(M.hasUnread("c-new")).toBe(false);
+    expect(M.ringOf("c-new", "c-new")).toBe("");
     expect(told).toBe(2);
     // a person's own note rings no listing
     await M.post(fake({ data: { ...row, id: "mine" } }).sb, "user-1", "Hi");
@@ -287,56 +287,62 @@ describe("seen state (unread avatar ring, mig 219)", () => {
     expect([...M.guestSeenIds()].sort()).toEqual(["g1", "g2"]);
   });
 
-  it("hasUnread is true only for live Moment ids not yet seen; markContributorSeen quiets them", async () => {
+  /** What /api/v1/moments/live answers. */
+  const up = async (moments: unknown[]) => {
     try { localStorage.removeItem(M.SEEN_KEY); } catch { /* */ }
-    const origFetch = globalThis.fetch;
-    globalThis.fetch = (async () => ({
-      ok: true,
-      json: async () => ({ data: { moments: [
-        { id: "m-a", contributor_id: "c1" },
-        { id: "m-b", contributor_id: "c2" },
-      ] } }),
-    })) as unknown as typeof fetch;
-    try {
-      await M.refreshLive({ baseUrl: "" });
-      expect(M.hasUnread("c1")).toBe(true);
-      expect(M.hasUnread("c2")).toBe(true);
-      expect(M.hasUnread("c-none")).toBe(false);
-      expect(M.liveIdsFor("c1")).toEqual(["m-a"]);
-      await M.markContributorSeen("c1", { ids: ["m-a"] });
-      expect(M.hasUnread("c1")).toBe(false);
-      expect(M.hasUnread("c2")).toBe(true);
-      expect(M.guestSeenIds().has("m-a")).toBe(true);
-    } finally {
-      globalThis.fetch = origFetch;
-    }
+    const was = globalThis.fetch;
+    globalThis.fetch = (async () => ({ ok: true, json: async () => ({ data: { moments } }) })) as unknown as typeof fetch;
+    try { await M.refreshLive({ baseUrl: "" }); } finally { globalThis.fetch = was; }
+  };
+
+  it("the ring is gold while something is unseen, grey once all of it was seen, and stays seen on this device (founder, 2026-12-27)", async () => {
+    await up([{ id: "m-a", contributor_id: "c1" }, { id: "m-b", contributor_id: "c1" }, { id: "m-c", contributor_id: "c2" }]);
+    expect([M.ringOf("c1", "c1"), M.ringOf("c2", "c2"), M.ringOf("c-none", "c-none"), M.ringOf("", "")]).toEqual(["new", "new", "", ""]);
+    await M.markSeen(["m-a"], {});
+    expect(M.ringOf("c1", "c1")).toBe("new");                 // one of the two is still unseen
+    await M.markSeen(["m-b"], {});
+    expect([M.ringOf("c1", "c1"), M.ringOf("c2", "c2")]).toEqual(["seen", "new"]);
+    expect([...M.guestSeenIds()].sort()).toEqual(["m-a", "m-b"]);
   });
 
-  it("about_place_id / about_event_id narrow unread to the listing pin (mig 220)", async () => {
-    try { localStorage.removeItem(M.SEEN_KEY); } catch { /* */ }
-    const origFetch = globalThis.fetch;
-    globalThis.fetch = (async () => ({
-      ok: true,
-      json: async () => ({ data: { moments: [
-        { id: "m-avatar", contributor_id: "c1", about_place_id: null, about_event_id: null },
-        { id: "m-place", contributor_id: "c1", about_place_id: "place-9", about_event_id: null },
-        { id: "m-event", contributor_id: "c2", about_place_id: null, about_event_id: "event-3" },
-      ] } }),
-    })) as unknown as typeof fetch;
+  it("a place and an event wear what is about them and what their Contributor said about nothing in particular (mig 220)", async () => {
+    await up([
+      { id: "m-any", contributor_id: "c1", about_place_id: null, about_event_id: null },
+      { id: "m-place", contributor_id: "c1", about_place_id: "place-9", about_event_id: null },
+      { id: "m-event", contributor_id: "c2", about_place_id: null, about_event_id: "event-3" },
+    ]);
+    expect(M.idsOf("place-9", "c1").sort()).toEqual(["m-any", "m-place"]);
+    expect(M.idsOf("place-8", "c1")).toEqual(["m-any"]);       // the one about place 9 stays with place 9
+    expect(M.idsOf("c1", "c1")).toEqual(["m-any"]);
+    expect([M.ringOf("event-3", "c2"), M.ringOf("event-4", "c2"), M.ringOf("c2", "c2")]).toEqual(["new", "", ""]);
+  });
+
+  it("what was seen is kept with the account when signed in, once", async () => {
+    await up([{ id: "m-a", contributor_id: "c1" }]);
+    const { sb, calls } = fake();
+    await M.markSeen(["m-a"], { sb, viewerId: "viewer-1" });
+    await M.markSeen(["m-a"], { sb, viewerId: "viewer-1" });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ table: "moment_views", op: "upsert", payload: [{ viewer_id: "viewer-1", moment_id: "m-a" }] });
+  });
+
+  it("reads what is still up, and lets go of the ring of what is not", async () => {
+    await up([{ id: "m-a", contributor_id: "c1" }, { id: "m-gone", contributor_id: "c3" }]);
+    const row = { id: "m-a", body: "Hi", image_url: null, created_at: iso(Date.now() - 1000), expires_at: iso(Date.now() + 60_000) };
+    const { sb, calls } = fake({ data: [row] });
+    expect((await M.read(["m-a", "m-gone"], { sb })).map((m) => m.id)).toEqual(["m-a"]);
+    expect(calls[0]).toMatchObject({ table: "moments", op: "select", in: [["id", ["m-a", "m-gone"]]] });
+    expect([M.ringOf("c1", "c1"), M.ringOf("c3", "c3")]).toEqual(["new", ""]);
+  });
+
+  it("with no table to read, its Contributor's page has the words; with neither it says so", async () => {
+    const was = globalThis.fetch;
+    const row = { id: "m-a", body: "Hi", image_url: null, created_at: iso(Date.now()), expires_at: iso(Date.now() + 60_000) };
+    globalThis.fetch = (async (url: string) => ({ ok: url === "/api/v1/contributors/one", status: 404, json: async () => ({ data: { moments: [row, { ...row, id: "other" }] } }) })) as unknown as typeof fetch;
     try {
-      await M.refreshLive({ baseUrl: "" });
-      // Avatar ring ignores narrowed Moments.
-      expect(M.hasUnread("c1")).toBe(true); // m-avatar only
-      expect(M.hasUnread("c2")).toBe(false); // only narrowed
-      expect(M.hasUnreadListing("place-9")).toBe(true);
-      expect(M.hasUnreadListing("event-3")).toBe(true);
-      expect(M.hasUnreadListing("other")).toBe(false);
-      expect(M.liveIdsForListing("place-9")).toEqual(["m-place"]);
-      await M.markListingSeen("place-9");
-      expect(M.hasUnreadListing("place-9")).toBe(false);
-      expect(M.hasUnread("c1")).toBe(true); // avatar Moment still unread
-    } finally {
-      globalThis.fetch = origFetch;
-    }
+      expect((await M.read(["m-a"], { slug: "one" })).map((m) => m.id)).toEqual(["m-a"]);
+      await expect(M.read(["m-a"], { slug: "two" })).rejects.toThrow();
+      await expect(M.read(["m-a"], {})).rejects.toThrow();
+    } finally { globalThis.fetch = was; }
   });
 });

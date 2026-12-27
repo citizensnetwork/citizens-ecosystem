@@ -288,7 +288,7 @@ function popUpBody(root, m, deps, glyphInner) {
 }
 
 /**
- * The gold ring of an unread Moment. It is part of the pin's body, drawn on the same centre as the circle it goes round, so it grows, shrinks
+ * The ring of a Moment, gold until it was seen and grey after. It is part of the pin's body, drawn on the same centre as the circle it goes round, so it grows, shrinks
  * and fades with the icon; a dot wears its own ring (map-v2.css). [the box it is drawn on, its radius], in the pin's own pixels.
  */
 const MOMENT_RING = { place: [36, 17], event: [48, 26], popUp: [56, 30] };
@@ -340,8 +340,8 @@ function build(m, deps) {
   }
 
   // An unread Moment of whoever runs this place or stands at this spot, or one about this listing (mig 220): quiet gold outline, no pulse.
-  if (m.hasMoment === true && (m.type === 'place' || m.type === 'event' || m.popUp)) {
-    root.setAttribute('data-moment-unread', '');
+  if (m.moment && (m.type === 'place' || m.type === 'event' || m.popUp)) {
+    root.setAttribute(m.moment === 'seen' ? 'data-moment-seen' : 'data-moment-unread', '');
     const at = root.querySelector('[data-mv2="body"]');
     if (at) at.insertBefore(momentRing(m), at.firstChild);
   }

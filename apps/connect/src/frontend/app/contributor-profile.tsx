@@ -279,7 +279,6 @@ function Page({ id }: { id: any }) {
   const { contributors, events, places, newsPosts, createNewsPost, followedOrgs, toggleFollow, go, startConversationWith } = app;
   const Str = S();
   const Parts = window.ProfileParts;
-  const [face, setFace] = useState(false);                                     // what the logo opens (me-photo.tsx)
   const [atmo, setAtmo] = useState(app.nav?.params?.part || 'profile');      // a link inside the app can name the part it is about
   const [reading, setReading] = useState(null);
   const [composing, setComposing] = useState(false);
@@ -326,11 +325,10 @@ function Page({ id }: { id: any }) {
     accounts: stripItems.length,
   });
   const active = atmos.indexOf(atmo) !== -1 ? atmo : 'profile';
-  // Reading live notes, under Socials or from the logo, marks them read for this viewer (quiets the avatar ring).
+  // Reading live notes, under Socials, marks them read for this viewer (quiets the avatar ring).
   const read = () => {
-    if (app.preview || !moments.length || !c || !window.CCMoments || !window.CCMoments.markContributorSeen) return;
-    window.CCMoments.markContributorSeen(c.id, {
-      ids: moments.map((m) => m && m.id).filter(Boolean),
+    if (app.preview || !moments.length || !c || !window.CCMoments) return;
+    window.CCMoments.markSeen(moments.map((m) => m.id), {
       sb: window.CC_SUPABASE,
       viewerId: app.realUser && app.realUser.id,
     });
@@ -465,8 +463,8 @@ function Page({ id }: { id: any }) {
         h(window.PageHero.Hero, {
           back: { label: Str.back, onClick: app.goBack },
           logo: { src: c.profilePhoto, name: c.name, fit: window.UI.logoFit(c.kind) },
-          ring: c.hasMoment === true,
-          onFace: !app.preview && (moments.length || window.UI.safeUrl(c.profilePhoto)) ? { label: window.MapV2Strings.me.face[moments.length ? 'theirs' : 'seeOf'](c.name), onClick: () => setFace(true) } : null,
+          ring: c.moment,
+          onFace: !app.preview && (c.moment || window.UI.safeUrl(c.profilePhoto)) ? { label: window.MapV2Strings.ex.moment.press(c.name, c.moment || ''), onClick: () => window.MomentView.face('contributor', c.id, c.id) } : null,
           live: popUp ? { icon: 'Store', text: window.MapV2Strings.popUp.hereUntil(window.CCPopUps.clock(popUp.endsAt)) } : null,
           title: c.name, verified: { label: Str.verified, why: Str.verifiedWhy },
           meta: [{ id: 'kind', text: kindWord }, { id: 'cat', text: cat ? cat.name : '' }, { id: 'area', text: area }],
@@ -494,8 +492,7 @@ function Page({ id }: { id: any }) {
           post: cNews.find((n) => n.id === reading.id), sourceName: c.name,
           strings: window.MapV2Strings.sheet.news, returnFocus: reading.from, onClose: () => setReading(null),
         }), document.body),
-        window.CCReport && h('div', { 'data-mv2': 'cp-report' }, h(window.CCReport.Action, { targetType: 'user', targetId: c.id, ownerId: c.id })))),
-    face ? h(window.MePhoto.Over, null, h(window.MePhoto.FaceSheet, { name: c.name, photo: c.profilePhoto, square: true, moments, ownerId: c.id, onSeen: read, onBack: () => setFace(false) })) : null);
+        window.CCReport && h('div', { 'data-mv2': 'cp-report' }, h(window.CCReport.Action, { targetType: 'user', targetId: c.id, ownerId: c.id })))));
 }
 
 export const ContributorProfile = { Page, Contact, useDetail, Section, EventTile, SocialLogos, SocialStrip, httpsUrl, socialLinks, socialGalleryFrom, servicesFrom, areaOf, badgesFor, atmospheresFor, serveFrom };

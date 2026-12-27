@@ -62,7 +62,9 @@ export const setWide = (wide: boolean) => { (w.ConnectChrome as Any).useWide = (
 
 export function loadExplore() {
   w.WORLD = citizensWorld;
-  w.UI = { safeUrl: (u: unknown) => (typeof u === "string" && u.startsWith("https://") ? u : ""), initials: (n: string) => n.split(" ").map((x) => x[0]).join("").slice(0, 2) };
+  w.UI = { safeUrl: (u: unknown) => (typeof u === "string" && u.startsWith("https://") ? u : ""), initials: (n: string) => n.split(" ").map((x) => x[0]).join("").slice(0, 2), logoFit: (kind?: string) => (kind === "individual" ? "cover" : "contain") };
+  w.CCMoments = { ringOf: () => "", idsOf: () => [], live: () => [] };
+  w.MomentView = { face: vi.fn(), open: vi.fn() };
   w.Icon = function Icon({ name }: { name: string }) { return React.createElement("svg", { "data-icon": name }); };
   w.CrownMark = function CrownMark({ size }: { size: number }) { return React.createElement("img", { src: "/assets/citizens-crown.png", alt: "", width: size }); };
   w.useApp = () => app;

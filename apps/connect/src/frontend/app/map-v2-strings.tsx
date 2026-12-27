@@ -115,7 +115,6 @@ export const MapV2Strings = {
       website: 'Website',
       email: 'Email',
       location: 'Location',
-      momentRing: 'Unread note today',
       momentLive: 'Moment live',
       today: 'Today',
       online: 'Online',
@@ -574,6 +573,24 @@ export const MapV2Strings = {
   // Explore and its pull-up (founder's drawing, approved 2026-12-26): the drawing's own words. Read by explore-lib and what draws from it.
   ex: {
     soon: 'Events coming up',
+    // a Moment over everything, and the picture that opens it (moment-view.tsx)
+    moment: {
+      ring: { new: 'New moment', seen: 'Moment, seen' },
+      press: (name: string, ring: string) => (ring === 'new' ? 'See the moment from ' : ring ? 'Moment or picture of ' : 'See the picture of ') + name,
+      of: (name: string) => 'Moment from ' + name,
+      picture: (name: string) => 'The picture of ' + name,
+      ask: 'Moment or picture?',
+      see: 'Moment',
+      photo: 'Picture',
+      close: 'Close',
+      loading: 'One moment\u2026',
+      over: 'This moment is over.',
+      failed: 'That didn\u2019t load.',
+      again: 'Try again',
+      before: 'The one before',
+      after: 'The next one',
+      step: (n: number, all: number) => n + ' of ' + all,
+    },
     title: 'What are you looking for?',
     crown: 'Citizens Connect, back to the map',
     search: 'Search everything in Connect', searchHint: 'A place to be quiet',

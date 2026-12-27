@@ -166,6 +166,8 @@ declare global {
     // me-settings.tsx
     MeSettings: typeof import('./app/me-settings').MeSettings;
     MePhoto: typeof import('./app/me-photo').MePhoto;
+    // moment-view.tsx
+    MomentView: typeof import('./app/moment-view').MomentView;
     MeEdit: typeof import('./app/me-edit').MeEdit;
     MePlace: typeof import('./app/me-edit').MePlace;
     MeUsername: typeof import('./app/me-edit').MeUsername;

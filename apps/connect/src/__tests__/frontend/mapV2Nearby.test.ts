@@ -232,7 +232,7 @@ describe("nearbyPeople: Contributors nearby under Me > Friends keep to the nearb
 
   it("ties go by name then id, never by followers or activity, and at most the cap", () => {
     const people = [
-      person("b", 0.01, { name: "Same", followerCount: 900, hasMoment: true }),
+      person("b", 0.01, { name: "Same", followerCount: 900 }),
       person("a", 0.01, { name: "Same", followerCount: 0 }),
       person("c", 0.01, { name: "Alpha" }),
     ];

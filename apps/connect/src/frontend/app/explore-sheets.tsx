@@ -277,14 +277,14 @@ function useSheets(x: Explore, page: PageDoors) {
   const write = (r: Row) => (app.realUser || !window.CC_AUTH ? open('msg:' + r.key) : app.toast(W.msg.signIn, 'gold', { label: W.msg.signInGo, onClick: app.showSignIn }));
   const sheets = { open, only, close, back, top, line, write, doors, fb, setFb, where, setWhere, node: null as ReactNode };
 
-  interface View { title: string; why?: ReactNode; photo?: string; body: ReactNode }
+  interface View { title: string; why?: ReactNode; of?: Row; photo?: string; body: ReactNode }
   const view = (): View | null => {
     const [k, ...rest] = top.split(':');
     const a = rest.join(':');
     if (k === 'l') {
       const r = x.find(a);
       if (!r) return null;
-      return { title: r.title, why: L.about(r, x.from, x.middle), photo: r.photo, body: h(window.ExploreListing.Body, { key: r.key, x, r, s: sheets, onMap }) };
+      return { title: r.title, why: L.about(r, x.from, x.middle), photo: r.photo, of: r, body: h(window.ExploreListing.Body, { key: r.key, x, r, s: sheets, onMap }) };
     }
     if (k === 'msg') {
       const r = x.find(a);
@@ -359,7 +359,7 @@ function useSheets(x: Explore, page: PageDoors) {
   const v = top ? view() : null;
   const gone = !!top && !v;
   useEffect(() => { if (gone) back(); }, [gone, back]);       // what it was about is no longer listed
-  sheets.node = h(React.Fragment, null, h(K.Levels, { n: stack.length, back }), v ? h(K.Sheet, { id: top, title: v.title, why: v.why, photo: v.photo, stacked: stack.length > 1, onBack: back, onClose: close, children: v.body }) : null, question.dialog);
+  sheets.node = h(React.Fragment, null, h(K.Levels, { n: stack.length, back }), v ? h(K.Sheet, { id: top, title: v.title, why: v.why, photo: v.photo, of: v.of, stacked: stack.length > 1, onBack: back, onClose: close, children: v.body }) : null, question.dialog);
   return sheets;
 }
 

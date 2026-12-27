@@ -103,13 +103,11 @@ function HomePage({ under }: { under?: boolean } = {}) {
   // the public feeds have answered (or failed): until then nothing says that nothing was found
   const feedsLoaded = app.feedsSettled ? !!(app.feedsSettled.events && app.feedsSettled.places) : true;
   const now = Date.now();
-  // One Moment rings its Contributor's picture and every place of theirs on the map (founder, 2026-12-26).
-  const ringed = new Set(contributors.filter((c: { hasMoment?: boolean }) => c.hasMoment === true).map((c: { id: string }) => c.id));
   const markers = [
     // A finished event is history, not a place to turn up: it leaves the map
     // (it stays on its organiser's profile and dashboard, under "Past events").
-    ...events.filter((e) => !window.DATA.isPastEvent(e, now)).filter(matches).map((e) => ({ id: e.id, type: 'event', title: e.title, category: e.category, lat: e.lat, lng: e.lng, mapX: e.mapX, mapY: e.mapY, isLive: e.isLive, isBusy: e.isBusy, broadcast: e.broadcast, coverPhoto: e.coverPhoto, startsAt: e.startsAt, endsAt: e.endsAt, createdAt: e.createdAt, location: e.location, address: e.address, ownerId: e.organizerId || null, hasMoment: e.hasMoment === true, ownerName: ownerName(e.organizerId, e.organizerName) })),
-    ...places.filter(matches).map((p) => ({ id: p.id, type: 'place', title: p.name, category: p.category, volunteering: !!p.volunteeringEnabled, lat: p.lat, lng: p.lng, mapX: p.mapX, mapY: p.mapY, broadcast: p.broadcast, coverPhoto: p.coverPhoto, openHours: p.openHours, createdAt: p.createdAt, location: p.location, address: p.address, ownerId: p.organizerId || null, hasMoment: p.hasMoment === true || ringed.has(p.organizerId), ownerName: ownerName(p.organizerId, p.organizerName) })),
+    ...events.filter((e) => !window.DATA.isPastEvent(e, now)).filter(matches).map((e) => ({ id: e.id, type: 'event', title: e.title, category: e.category, lat: e.lat, lng: e.lng, mapX: e.mapX, mapY: e.mapY, isLive: e.isLive, isBusy: e.isBusy, broadcast: e.broadcast, coverPhoto: e.coverPhoto, startsAt: e.startsAt, endsAt: e.endsAt, createdAt: e.createdAt, location: e.location, address: e.address, ownerId: e.organizerId || null, moment: e.moment || '', ownerName: ownerName(e.organizerId, e.organizerName) })),
+    ...places.filter(matches).map((p) => ({ id: p.id, type: 'place', title: p.name, category: p.category, volunteering: !!p.volunteeringEnabled, lat: p.lat, lng: p.lng, mapX: p.mapX, mapY: p.mapY, broadcast: p.broadcast, coverPhoto: p.coverPhoto, openHours: p.openHours, createdAt: p.createdAt, location: p.location, address: p.address, ownerId: p.organizerId || null, moment: p.moment || '', ownerName: ownerName(p.organizerId, p.organizerName) })),
     ...popUps.map((p) => { const c = contributors.find((x) => x.id === p.contributorId); return c ? window.CCPopUps.marker(c, p) : null; }).filter(Boolean).filter(matches),
   ];
   // What decides which pin keeps its name label when two collide, and who heads a "+N" group:
@@ -176,6 +174,8 @@ function HomePage({ under }: { under?: boolean } = {}) {
     const { raised = !!(cur && cur.raised), near = false, zoom } = opts || {};       // a pin pressed beside an open listing opens as that one did
     setSheet(null); choose(id);
     const at = cur ? cur.ids.indexOf(id) : -1;
+    // its card is up already: pressed again, its Moment opens, seen or not (founder, 2026-12-27). With no Moment it does what it did
+    if (cur && at !== -1 && at === cur.index && m.moment) { window.MomentView.open(m.type, id); return; }
     if (cur && at !== -1) {
       setPeek(Object.assign({}, cur, { index: at, focusCard: byKey ? cur.focusCard + 1 : cur.focusCard }));
       revealChosen(id, zoom);

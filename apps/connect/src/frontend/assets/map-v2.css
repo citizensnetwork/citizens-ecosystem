@@ -407,6 +407,7 @@
   --ex-s2: #efeae0;                         /* a quiet round button, every second date */
   --ex-pill: #ffffff;                       /* a pill inside a card */
   --ex-line: rgba(10, 9, 8, 0.13);
+  --moment-seen: #8b8b8b;                   /* the ring of a Moment that was seen */
   --ex-gild: #836100;                       /* a round icon in an open section */
   --ex-tint-n: 13%;                         /* how much of a colour is in its tint... */
   --ex-tint-to: #fbf9f5;                    /* ...and what the rest is */
@@ -526,6 +527,7 @@
   --ex-s2: #2b2620;
   --ex-pill: #1c1916;
   --ex-line: rgba(247, 244, 238, 0.16);
+  --moment-seen: #a3a3a3;
   --ex-gild: #dcc78f;
   --ex-tint-n: 42%;
   --ex-tint-to: #14120f;
@@ -5006,6 +5008,9 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   border: var(--focus-w) solid var(--accent-ink);
   border-radius: var(--radius-lg);
 }
+[data-mv2='moment-ring'][data-seen] {
+  border-color: var(--moment-seen);
+}
 /* Mig 220: unread Moment narrowed to a Place/Event: a quiet gold outline on the pin (no pulse). It stands in the pin's body, on the centre
    of the circle it goes round, so it follows every size the icon takes (founder, 2026-12-27). */
 [data-mv2='pin-moment-ring'] {
@@ -5020,6 +5025,10 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   stroke: var(--accent-ink);
   stroke-width: var(--focus-w);
 }
+/* once it was seen the ring stays, in grey (founder, 2026-12-27) */
+.mv2-pin[data-moment-seen] [data-mv2='pin-moment-ring'] circle {
+  stroke: var(--moment-seen);
+}
 /* an event's icon, and the photo it turns over to, stand a little above its point */
 .mv2-pin--icon:not(.is-noicon) [data-mv2='pin-moment-ring'] {
   top: auto;
@@ -5032,6 +5041,9 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 /* closed to a dot, the ring is the dot's: a gap, then the gold */
 .mv2-pin[data-moment-unread]::after {
   box-shadow: 0 0 0 var(--edge-hair) var(--pin-border), 0 0 0 calc(var(--edge-hair) + var(--focus-w)) var(--accent-ink);
+}
+.mv2-pin[data-moment-seen]::after {
+  box-shadow: 0 0 0 var(--edge-hair) var(--pin-border), 0 0 0 calc(var(--edge-hair) + var(--focus-w)) var(--moment-seen);
 }
 [data-mv2='cp-by'] [data-mv2='moment-ring'] {
   margin: 0;
