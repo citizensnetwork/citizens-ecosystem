@@ -60,6 +60,12 @@ const openCreate = vi.fn();
 const go = vi.fn();
 const toggleIdeaVote = vi.fn();
 const submitIdea = vi.fn();
+const toggleConnect = vi.fn();
+const toast = vi.fn();
+const scheduleKingdomProject = vi.fn();
+const confirmIdea = vi.fn();
+/** who is going to a gathering, by its id: what people_attending_event would answer */
+const going: Record<string, { id: string; name: string; photo: string }[]> = {};
 
 beforeAll(() => {
   const w = window as unknown as Record<string, unknown>;
@@ -77,8 +83,18 @@ beforeAll(() => {
   w.CCServices = {
     Finder: () => React.createElement("div", { role: "dialog", "aria-label": "Finder" }),
   };
-  w.UI = { SmartImage: ({ src }: { src: string }) => React.createElement("img", { src, alt: "" }) };
-  ["data.tsx", "location-lib.tsx", "kept-lib.tsx", "lets-lib.tsx", "map-v2-strings.tsx", "map-v2-time.tsx", "lets.tsx"].forEach(load);
+  w.UI = {
+    SmartImage: ({ src }: { src: string }) => React.createElement("img", { src, alt: "" }),
+    Avatar: ({ name }: { name: string }) => React.createElement("i", { "data-avatar": name }),
+  };
+  w.CCPeopleAttending = {
+    loadPeople: async (_sb: unknown, id: string) => ({
+      ok: true,
+      people: going[id] || [],
+      hasMore: false,
+    }),
+  };
+  ["data.tsx", "location-lib.tsx", "kept-lib.tsx", "lets-lib.tsx", "map-v2-strings.tsx", "map-v2-time.tsx", "do-kit.tsx", "do.tsx", "lets.tsx", "projects.tsx"].forEach(load);
   L = w.LETS as LetsApi;
 });
 
@@ -89,6 +105,9 @@ afterEach(() => {
   go.mockClear();
   toggleIdeaVote.mockClear();
   submitIdea.mockClear();
+  [toggleConnect, toast, scheduleKingdomProject, confirmIdea].forEach((f) => f.mockClear());
+  Object.keys(going).forEach((id) => delete going[id]);
+  window.localStorage.clear();
   (window as unknown as { useKept: { clear: () => void } }).useKept.clear();
   vi.unstubAllGlobals();
 });
@@ -97,6 +116,16 @@ function app(extra: Record<string, unknown> = {}) {
   (window as unknown as Record<string, unknown>).useApp = () => ({
     authed: true,
     events: [],
+    isAdmin: false,
+    realUser: null,
+    contributors: [],
+    connected: new Set(),
+    nav: { page: "do", params: {} },
+    toggleConnect,
+    toast,
+    scheduleKingdomProject,
+    confirmIdea,
+    shareLink: vi.fn(),
     ideas: [],
     toggleIdeaVote,
     submitIdea,
@@ -301,7 +330,7 @@ describe("the sentence's choices", () => {
 });
 
 describe("the page", () => {
-  const show = () => render(React.createElement((window as unknown as { LetsPage: React.ComponentType }).LetsPage));
+  const show = () => render(React.createElement((window as unknown as { DoPage: React.ComponentType }).DoPage));
   const feed = (data: unknown[]) => vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ data }) }));
   const slot = (name: string) => document.querySelector(`[data-slot='${name}']`)!;
   const need = {
@@ -391,8 +420,8 @@ describe("the page", () => {
     expect(screen.queryByText("Sunday service")).toBeNull();
     fireEvent.click(line);
     expect(go).toHaveBeenLastCalledWith("event", { id });
-    fireEvent.click(screen.getByRole("button", { name: "All events" }));
-    expect(go).toHaveBeenLastCalledWith("explore");
+    fireEvent.click(screen.getAllByRole("button", { name: "View all" })[0]);
+    expect(go).toHaveBeenLastCalledWith("lets");
   });
 
   it("draws no gatherings section without gatherings, and says so with a retry when the feed fails", async () => {
@@ -459,9 +488,32 @@ describe("the page", () => {
     app();
     show();
     fireEvent.click(screen.getByRole("button", { name: /Post your own event/ }));
+    expect(openCreate).not.toHaveBeenCalled(); // it explains itself first
+    fireEvent.click(screen.getByRole("button", { name: "Make the event" }));
     expect(openCreate).toHaveBeenCalledWith("event");
     fireEvent.click(screen.getByRole("button", { name: /Gather helping hands/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Find help" }));
     expect(screen.getByRole("dialog", { name: "Finder" })).toBeTruthy();
+    await screen.findByText("in Pretoria");
+  });
+
+  it("explains each thing there is to do in a block that opens, one at a time, with a way in", async () => {
+    feed([]);
+    app();
+    show();
+    const top = (name: RegExp) => screen.getByRole("button", { name });
+    expect(top(/^Let\u2019sSmall/)).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(top(/^Let\u2019sSmall/));
+    expect(top(/^Let\u2019sSmall/)).toHaveAttribute("aria-expanded", "true");
+    expect(document.querySelectorAll("[data-block='lets'] ol li")).toHaveLength(3);
+    fireEvent.click(screen.getByRole("button", { name: "See what\u2019s on" }));
+    expect(go).toHaveBeenLastCalledWith("lets");
+    fireEvent.click(top(/^Kingdom Projects/));
+    expect(top(/^Let\u2019sSmall/)).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(screen.getByRole("button", { name: "See the projects" }));
+    expect(go).toHaveBeenLastCalledWith("community");
+    fireEvent.click(screen.getByRole("button", { name: "Say what\u2019s needed" }));
+    expect(screen.getByRole("dialog")).toHaveTextContent("What is needed?");
     await screen.findByText("in Pretoria");
   });
 
@@ -475,13 +527,104 @@ describe("the page", () => {
     expect(build.indexOf("'lets-lib.tsx'")).toBeGreaterThan(build.indexOf("'data.tsx'"));
     expect(build.indexOf("'lets.tsx'")).toBeLessThan(build.indexOf("'shell.tsx'"));
     // Let's… and Kingdom Projects are one place, Do: a page of the nav, not a menu (founder's drawing, 2026-12-26)
-    expect(shell).toContain("DO_PAGES = ['lets', 'community']");
+    expect(shell).toContain("DO_PAGES = ['do', 'lets', 'community']");
     expect(shell).not.toContain("role: 'menu'");
+    expect(shell).toContain("case 'do'");
     expect(shell).toContain("case 'lets'");
+    for (const list of [html.replace(/src="app\//g, "'"), build]) {
+      const at = ["pages.tsx", "do-kit.tsx", "do.tsx", "lets.tsx", "projects.tsx", "shell.tsx"].map((f) => list.indexOf("'" + f));
+      expect(at).toEqual([...at].sort((a, b) => a - b));
+      expect(at[0]).toBeGreaterThan(-1);
+    }
     expect(shell).toContain("case 'community'");
     const profiles = read("src/frontend/app/listing-pages.tsx");
     expect(profiles).toContain("targetType: type, targetId: item.id");
     expect(profiles).not.toContain("letsStarter");
+  });
+});
+
+describe("the Let\u2019s page", () => {
+  const show = () => render(React.createElement((window as unknown as { LetsPage: React.ComponentType }).LetsPage));
+  const feed = (data: unknown[]) => vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ data }) }));
+  const days = (n: number) => new Date(Date.now() + n * 86400000).toISOString();
+  const row = (n: number, extra: Record<string, unknown> = {}) => ({
+    id: `${n}${n}${n}${n}${n}${n}${n}${n}-1111-4111-8111-111111111111`,
+    title: `Gathering ${n}`,
+    lets_starter: "pray",
+    category: "worship-prayer",
+    date: days(n),
+    location: "Church Square, Pretoria",
+    ...extra,
+  });
+  const weekly = {
+    is_recurring: true,
+    recurring_pattern: { series: "s1", frequency: "weekly", count: 2 },
+  };
+
+  it("lists a weekly one once at its next date, apart from the ones that happen once, with who made it and who is going", async () => {
+    const [a, b, c] = [row(1, { ...weekly, contributor_id: "c1" }), row(8, weekly), row(3, { community_contributor: true })];
+    going[a.id] = [
+      { id: "p1", name: "Grace", photo: "" },
+      { id: "p2", name: "Thabo", photo: "" },
+      { id: "p3", name: "Lindi", photo: "" },
+    ];
+    feed([a, b, c]);
+    app({
+      contributors: [{ id: "c1", name: "A church" }],
+      connected: new Set([c.id]),
+      realUser: { id: "me" },
+    });
+    show();
+    const every = await screen.findByRole("region", { name: "Every week" });
+    expect(every.querySelectorAll("[data-gathering]")).toHaveLength(1);
+    expect(every).toHaveTextContent("Gathering 1");
+    expect(every).toHaveTextContent("By A church");
+    await vi.waitFor(() => expect(every).toHaveTextContent("Grace, Thabo and 1 more are going"));
+    const once = screen.getByRole("region", { name: "Coming up" });
+    expect(once).toHaveTextContent("Community-made");
+    await vi.waitFor(() => expect(once).toHaveTextContent("You\u2019re going"));
+    fireEvent.click(screen.getByRole("button", { name: "I\u2019m in" }));
+    expect(toggleConnect).toHaveBeenCalledWith(a.id);
+    expect(screen.queryByText("Nothing planned yet")).toBeNull();
+  });
+
+  it("has a tile and its own steps for every starter, and starts one with everything filled in", async () => {
+    feed([]);
+    app();
+    show();
+    expect(await screen.findByText("Nothing planned yet")).toBeTruthy();
+    const words = (
+      window as unknown as {
+        MapV2Strings: { lets: { kinds: Record<string, { steps: string[] }> } };
+      }
+    ).MapV2Strings.lets.kinds;
+    expect([...document.querySelectorAll("[data-kind]")].map((e) => e.getAttribute("data-kind")).sort()).toEqual(Object.keys(words).sort());
+    expect(Object.keys(words).sort()).toEqual(L.STARTERS.map((s) => s.id).sort());
+    fireEvent.click(document.querySelector("[data-kind='coffee']")!);
+    expect(screen.getByRole("dialog")).toHaveTextContent(words.coffee.steps[0]);
+    await vi.waitFor(() => {
+      if (!screen.queryByRole("dialog")) fireEvent.click(document.querySelector("[data-kind='coffee']")!);
+      openCreate.mockClear();
+      fireEvent.click(screen.getByRole("button", { name: "Make it weekly" }));
+      expect(openCreate).toHaveBeenCalledWith(
+        "event",
+        null,
+        expect.objectContaining({
+          letsStarter: "coffee",
+          title: "Let\u2019s have coffee in Pretoria",
+          every: "week",
+        }),
+      );
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("says the number a personal account can start, from the rule itself", async () => {
+    feed([]);
+    app();
+    show();
+    expect(screen.getByText(`A personal account can start ${L.LETS_CAP} in 30 days.`)).toBeTruthy();
+    await screen.findByText("Nothing planned yet");
   });
 });
 
@@ -492,7 +635,7 @@ function loadFrontendData(): { EVENT_CATEGORIES: { id: string }[] } {
 describe("styles use tokens", () => {
   it("keeps the sentence's gold and its dark words the same in both looks, from the accent tokens", () => {
     const css = read("src/frontend/assets/connect-shell.css");
-    const block = css.slice(css.indexOf("/* ── Do (app/lets.tsx"), css.indexOf("/* ── end of Do ── */"));
+    const block = css.slice(css.indexOf("/* ── Do (app/do.tsx"), css.indexOf("/* ── end of Do ── */"));
     const say = block.slice(block.indexOf("[data-mv2='do-say'] {"), block.indexOf("[data-mv2='do-words'] {"));
     expect(say).toContain("linear-gradient(var(--accent) calc(100% - 110px), transparent)");
     expect(say).toContain("color: var(--accent-contrast);");

@@ -138,7 +138,8 @@ for (const look of ["dark", "light"] as const) {
         community: "Kingdom Projects",
         apply: "Become a Contributor",
         settings: "Settings",
-        lets: /Let.s/,
+        do: /Let.s/,
+        lets: "Let’s",
       };
       for (const [to, title] of Object.entries(screens)) {
         await go(page, to);

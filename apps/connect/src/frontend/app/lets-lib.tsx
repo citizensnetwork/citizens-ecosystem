@@ -98,7 +98,23 @@ function fromApiRow(r) {
     coverPhoto: r.image_url || '',
     lat: typeof r.latitude === 'number' ? r.latitude : null,
     lng: typeof r.longitude === 'number' ? r.longitude : null,
+    seriesId: seriesOf(r),
+    weekly: !!seriesOf(r) && r.recurring_pattern.frequency === 'weekly',
+    contributorId: r.contributor_id || '',
+    community: r.community_contributor === true,
   };
+}
+/** The dates of one gathering made together carry the same id (events.recurring_pattern, migration 098). */
+const seriesOf = (r): string => (r.is_recurring && r.recurring_pattern && typeof r.recurring_pattern.series === 'string' ? r.recurring_pattern.series : '');
+/** One row for all the dates of a gathering: its next one. `rows` come soonest first. */
+function oncePerSeries<T extends { seriesId?: string }>(rows: T[]): T[] {
+  const seen = new Set<string>();
+  return rows.filter((e) => {
+    if (!e.seriesId) return true;
+    if (seen.has(e.seriesId)) return false;
+    seen.add(e.seriesId);
+    return true;
+  });
 }
 
 function bySoonest(a, b) {
@@ -208,6 +224,6 @@ export const LETS = {
   fromApiRow: fromApiRow,
   mergeActivities: mergeActivities,
   letsFeedPath: letsFeedPath,
-  whenChoices, whereChoices, areaAt, presetOf, tierFor, goalRanges,
+  oncePerSeries, whenChoices, whereChoices, areaAt, presetOf, tierFor, goalRanges,
 };
 window.LETS = LETS;

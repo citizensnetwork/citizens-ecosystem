@@ -11,7 +11,13 @@ test.describe("phone hierarchy", () => {
       await page.setViewportSize({ width, height: 800 });
       await mockMapNetwork(page);
       await openMap(page, "/", 1);
-      await page.evaluate(() => (window as unknown as { __cc: { go: (p: string) => void } }).__cc.go("community"));
+      const go = (to: string) => page.evaluate((p) => (window as unknown as { __cc: { go: (p: string) => void } }).__cc.go(p), to);
+      // Kingdom Projects has the large title of the pages that open from Do (2026-12-27)
+      await go("community");
+      const large = page.locator("[data-mv2='do-hero'] h1");
+      await expect(large).toHaveText("Kingdom Projects");
+      expect(await large.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+      await go("notifications");
       const header = page.locator("[data-cc='page-header']").first();
       await expect(header).toBeVisible();
       const cut = await header.locator("h2").evaluate((el) => getComputedStyle(el).textOverflow === "ellipsis" && el.scrollWidth > el.clientWidth);

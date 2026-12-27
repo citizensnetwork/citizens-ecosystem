@@ -101,7 +101,7 @@ for (const { id, width, height, touch } of profiles) {
 
       const nav = page.getByRole("navigation", { name: "Connect", exact: true });
       await nav.getByRole("button", { name: "Do", exact: true }).click();
-      const doPage = page.locator("[data-screen='lets']");
+      const doPage = page.locator("[data-screen='do']");
       await expect(doPage.getByRole("button", { name: "Put it on the map", exact: true })).toBeVisible();
       await screenshot("08-do");
       await doPage.getByRole("button", { name: /See what became of others/ }).click();

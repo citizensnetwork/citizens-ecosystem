@@ -66,7 +66,7 @@ function takeShown(): Shown | null {
   } catch { return null; }
 }
 
-const NAV: { id: string; kind: string; page?: string }[] = [{ id: 'me', kind: 'Me', page: 'profile' }, { id: 'map', kind: 'Map' }, { id: 'do', kind: 'Do', page: 'lets' }, { id: 'explore', kind: 'Explore', page: 'explore' }];
+const NAV: { id: string; kind: string; page?: string }[] = [{ id: 'me', kind: 'Me', page: 'profile' }, { id: 'map', kind: 'Map' }, { id: 'do', kind: 'Do', page: 'do' }, { id: 'explore', kind: 'Explore', page: 'explore' }];
 
 function Panel(props: Props) {
   const { apiRef, onMode, onShown, onSelect, onGo, peek, hidden } = props;

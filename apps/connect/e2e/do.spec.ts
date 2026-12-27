@@ -77,7 +77,7 @@ async function openDo(page: Page) {
       body: '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" fill="#7a5aa0"/></svg>',
     }),
   );
-  await page.goto("/lets");
+  await page.goto("/do");
   await expect(page.locator("[data-slot='where']")).toHaveText("in Pretoria", { timeout: 20_000 });
   await expect(page.locator("[data-need]")).toBeVisible();
   await expect(page.locator("[data-part='happening'] [data-mv2='do-line']")).toBeVisible();
@@ -91,6 +91,29 @@ const style = (page: Page, sel: string, prop: string) =>
     .evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), prop);
 
 for (const look of ["light", "dark"] as const) {
+  test(`the pages that open from Do read well in the ${look} look, with their own parts drawn`, async ({ page }) => {
+    await setLook(page, look);
+    await openDo(page);
+    for (const id of ["lets", "event"]) {
+      await page.locator(`[data-block='${id}'] [data-mv2='do-block-top']`).click();
+      await expect(page.locator(`[data-block='${id}'] ol li`)).toHaveCount(3);
+    }
+    await expect.poll(() => scanTheme(page), { timeout: 6_000 }).toEqual([]);
+    await page.setViewportSize({ width: 390, height: 2300 });
+    await test.info().attach(`do-${look}-blocks`, { body: await page.screenshot(), contentType: "image/png" });
+    for (const [to, shows] of [["lets", "[data-gathering]"], ["community", "[data-need]"]] as const) {
+      await page.goto("/" + to);
+      await expect(page.locator(shows).first()).toBeVisible({ timeout: 20_000 });
+      await page.locator("[data-mv2='do-more'] summary").first().click();
+      await expect.poll(() => scanTheme(page), { timeout: 6_000 }).toEqual([]);
+      await test.info().attach(`${to}-${look}`, { body: await page.screenshot(), contentType: "image/png" });
+    }
+    await page.goto("/lets");
+    await page.locator("[data-kind='pray']").click();
+    await expect(page.getByRole("dialog").getByRole("button", { name: "Make it weekly" })).toBeVisible();
+    await expect.poll(() => scanTheme(page), { timeout: 6_000 }).toEqual([]);
+  });
+
   test(`Do has the drawing's measures and colours (${look})`, async ({ page }) => {
     await setLook(page, look);
     await openDo(page);

@@ -435,6 +435,7 @@ function adaptEvent(r) {
     tags: [],
     // One event of several made together (createEvent, addDates): the others carry the same id. '' for an event of its own.
     seriesId: (r.is_recurring && r.recurring_pattern && typeof r.recurring_pattern.series === 'string') ? r.recurring_pattern.series : '',
+    weekly: !!(r.is_recurring && r.recurring_pattern && r.recurring_pattern.frequency === 'weekly'),
     createdAt: r.created_at || '',
     // Issue #313. Empty unless the row carries a known Let's starter.
     letsStarter: (window.LETS && window.LETS.starterById(r.lets_starter)) ? r.lets_starter : '',

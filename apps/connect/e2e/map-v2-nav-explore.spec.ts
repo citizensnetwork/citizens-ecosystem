@@ -181,7 +181,7 @@ test.describe("the map home on a phone", () => {
     await dock(page).locator("[data-nav='explore']").click();
     await expect(sheet(page)).toHaveAttribute("data-level", "up");
     await same("Explore's pull-up");
-    for (const [screen, params] of [["explore", {}], ["profile", {}], ["lets", {}], ["community", {}], ["settings", {}], ["home", {}]] as const) {
+    for (const [screen, params] of [["explore", {}], ["profile", {}], ["do", {}], ["lets", {}], ["community", {}], ["settings", {}], ["home", {}]] as const) {
       await page.evaluate(([p, q]) => (window as unknown as { __cc: { go: (p: string, q: object) => void } }).__cc.go(p, q), [screen, params] as const);
       await expect(page.locator(`.connect-app[data-page='${screen}']`)).toBeVisible();
       await same(screen);
@@ -190,13 +190,16 @@ test.describe("the map home on a phone", () => {
     }
   });
 
-  test("Do is a page of the nav, and stays the lit one on Kingdom Projects", async ({ page }) => {
+  test("Do is a page of the nav, and stays the lit one on the pages that open from it", async ({ page }) => {
     await open(page);
     await dock(page).locator("[data-nav='do']").click();
-    await expect(page.locator('[data-screen="lets"]')).toBeVisible();
+    await expect(page.locator('[data-screen="do"]')).toBeVisible();
     await expect(page.locator(".cn-phone-dock [data-nav='do']")).toHaveAttribute("aria-current", "page");
     await page.getByRole("button", { name: /See what became of others/ }).click();
     await expect(page.locator('[data-screen="community"]')).toBeVisible();
+    await expect(page.locator(".cn-phone-dock [data-nav='do']")).toHaveAttribute("aria-current", "page");
+    await page.evaluate(() => (window as unknown as { __cc: { go: (p: string) => void } }).__cc.go("lets"));
+    await expect(page.locator('[data-screen="lets"]')).toBeVisible();
     await expect(page.locator(".cn-phone-dock [data-nav='do']")).toHaveAttribute("aria-current", "page");
   });
 });

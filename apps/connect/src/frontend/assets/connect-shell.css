@@ -369,9 +369,9 @@
 [data-theme='dark'] .cn-rail-btn small,[data-theme='dark'] .cn-rail-label,[data-theme='dark'] .cn-rail-brand b{color:var(--cn-cream)}
 [data-theme='dark'] .cn-rail-btn.on{background:color-mix(in srgb,var(--cn-gold) 18%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--cn-gold) 40%,transparent)}
 
-/* ── Do (app/lets.tsx; the founder's drawing "Do: one sentence to start something", 2026-12-26) ─────────────
+/* ── Do (app/do.tsx, do-kit.tsx, lets.tsx, projects.tsx; the founder's drawing "Do: one sentence to start something", 2026-12-26) ──
    A gold sentence that fades into the page, then plain sections: a heading, lines with a round icon or a picture, and a card for every
-   need that looks for people. The gold and its words are the same in both looks; everything under them follows light and dark (tokens: map-v2.css). */
+   need that looks for people. The blocks and the pages that open from them carry a colour of their own (--block, 2026-12-27). The gold and its words are the same in both looks; everything under them follows light and dark (tokens: map-v2.css). */
 [data-mv2='do'] {
   flex: 1 1 auto;
   min-height: 0;
@@ -642,6 +642,356 @@
   color: var(--paper-0);
 }
 
+/* the blocks: what there is to do. Two to a row; the pressed one takes the row and says how it works */
+[data-colour='clay'] { --block: var(--cat-culture); }
+[data-colour='green'] { --block: var(--cat-serve); }
+[data-colour='violet'] { --block: var(--cat-worship); }
+[data-colour='blue'] { --block: var(--cat-learn); }
+[data-mv2='do-blocks'] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+[data-mv2='do-block'] {
+  border-radius: var(--radius-2xl);
+  background:
+    radial-gradient(90px 90px at calc(100% - 10px) 4px, color-mix(in srgb, var(--block) 34%, transparent) 98%, transparent),
+    color-mix(in srgb, var(--block) var(--do-wash), var(--paper-1));
+  overflow: hidden;
+}
+[data-mv2='do-block'][data-open],
+[data-mv2='do-block']:nth-child(odd):has(+ [data-open]),
+[data-mv2='do-block'][data-open]:nth-child(odd) + [data-mv2='do-block'] {
+  grid-column: 1 / -1;      /* no hole beside the open one */
+}
+[data-mv2='do-block-top'] {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  width: 100%;
+  padding: 20px;
+  border: 0;
+  background: none;
+  color: var(--paper-ink);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+[data-mv2='do-block-top'] b {
+  font-family: var(--font-display);
+  font-size: var(--fs-3);
+  line-height: var(--lh-3);
+}
+[data-mv2='do'] small {
+  font-size: var(--cn-fs-13);
+  line-height: 18px;
+  font-weight: var(--fw-regular);
+}
+[data-mv2='do-block-icon'] {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  margin-bottom: 22px;
+  border-radius: 20px;
+  background: var(--block);
+  color: var(--paper-0);
+  transform: rotate(-9deg);
+  transition: transform var(--dur-slow) var(--ease-enter);
+}
+[data-mv2='do-block']:nth-child(even) [data-mv2='do-block-icon'] {
+  transform: rotate(7deg);
+}
+[data-mv2='do-block-top']:is(:hover, :active) [data-mv2='do-block-icon'],
+[data-mv2='do-block'][data-open] [data-mv2='do-block-icon'] {
+  transform: rotate(0) scale(1.08);
+}
+[data-mv2='do-block-turn'] {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  color: var(--paper-ink);
+  transition: transform var(--dur-base) var(--ease-enter);
+}
+[data-mv2='do-block'][data-open] [data-mv2='do-block-turn'] {
+  transform: rotate(45deg);
+}
+[data-mv2='do-block-more']:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 2px 20px 22px;
+  animation: do-unfolds var(--dur-base) var(--ease-enter);
+}
+@keyframes do-unfolds {
+  from { opacity: 0; transform: translateY(-8px); }
+}
+[data-mv2='do-block-ways'] {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* how it works, in steps; and what is folded away under it */
+[data-mv2='do-steps'] {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+[data-mv2='do-steps'] li {
+  display: flex;
+  gap: var(--space-3);
+  counter-increment: step;
+}
+[data-mv2='do-steps'] li::before {
+  content: counter(step);
+  flex: none;
+  width: 26px;
+  height: 26px;
+  margin-top: -2px;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-size: var(--cn-fs-13);
+  line-height: 26px;
+  font-weight: var(--fw-semibold);
+  text-align: center;
+}
+[data-mv2='do-more'] {
+  border-bottom: 1px solid var(--paper-line);
+}
+[data-mv2='do-more'] summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 54px;
+  font-weight: var(--fw-semibold);
+  list-style: none;
+  cursor: pointer;
+}
+[data-mv2='do-more'] summary::-webkit-details-marker {
+  display: none;
+}
+[data-mv2='do-more'] summary svg {
+  transition: transform var(--dur-base) var(--ease-enter);
+}
+[data-mv2='do-more'][open] summary svg {
+  transform: rotate(180deg);
+}
+[data-mv2='do-more'] > div {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 2px 0 20px;
+}
+[data-mv2='do-more'] ul {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0 0 0 18px;
+  list-style: disc;
+}
+
+/* the top of a page that opens from Do */
+[data-mv2='do-hero'] {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: 32px max(var(--space-6), calc((100% - 640px) / 2)) 40px;
+  background: linear-gradient(color-mix(in srgb, var(--block) calc(var(--do-wash) + 12%), var(--paper-0)) 55%, transparent);
+  overflow: hidden;
+}
+.connect-app[data-phone] [data-mv2='do-hero'] {
+  padding-top: calc(var(--phone-crown-clear) + var(--space-2));
+}
+[data-mv2='do-hero'] > * {
+  position: relative;
+}
+[data-mv2='do-hero'] > [data-mv2='do-hero-glyph'] {
+  position: absolute;
+  top: 34px;
+  right: -26px;
+  color: var(--block);
+  opacity: 0.3;
+  transform: rotate(-14deg);
+  pointer-events: none;
+}
+[data-mv2='do-hero'] h1 {
+  font-family: var(--font-display);
+  font-size: var(--do-say-fs);
+  line-height: 46px;
+  font-weight: var(--fw-semibold);
+  overflow-wrap: anywhere;
+}
+[data-mv2='do-hero'] > p {
+  max-width: 34ch;
+  font-size: var(--cn-fs-16);
+  line-height: 24px;
+}
+[data-mv2='do-hero'] blockquote {
+  max-width: 40ch;
+  margin: 0;
+  padding-left: 14px;
+  border-left: 3px solid var(--block);
+}
+[data-mv2='do-hero'] cite {
+  font-size: var(--cn-fs-13);
+  font-style: normal;
+  color: var(--paper-ink-2);
+}
+[data-mv2='do-back'] {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--space-1);
+  min-height: var(--hit);
+  margin-left: -4px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--paper-ink);
+}
+
+/* the eight that are always there */
+[data-mv2='do-kinds'] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+[data-mv2='do-kind'] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: var(--space-3);
+  min-height: 72px;
+  padding: 12px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--paper-1);
+  color: var(--paper-ink);
+  text-align: left;
+}
+[data-mv2='do-kind'] [data-mv2='do-ico'] {
+  grid-row: 1 / span 2;
+  transform: rotate(-6deg);
+}
+[data-mv2='do-kind']:nth-child(even) [data-mv2='do-ico'] {
+  transform: rotate(6deg);
+}
+[data-mv2='do-kind'] b:last-child {
+  grid-row: 1 / span 2;
+}
+[data-mv2='do-kind'] small {
+  color: var(--paper-ink-2);
+}
+
+/* a Let's: its line, what kind of one it is, who is going */
+[data-mv2='do-cards'] {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+[data-mv2='do-card'] {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 8px 18px 18px;
+  border-radius: var(--radius-2xl);
+  background: var(--paper-1);
+}
+[data-mv2='do-card'] [data-mv2='do-line'] {
+  border-bottom: 0;
+}
+[data-mv2='do-tags'] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+[data-mv2='do-tags']:empty {
+  display: none;
+}
+[data-mv2='do-tags'] span {
+  padding: 2px 10px;
+  border-radius: var(--radius-full);
+  background: var(--paper-2);
+  font-size: var(--cn-fs-13);
+  line-height: 20px;
+}
+[data-mv2='do-going'] {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  overflow-wrap: anywhere;
+}
+[data-mv2='do-faces'] {
+  flex: none;
+  display: flex;
+}
+[data-mv2='do-faces'] > * + * {
+  margin-left: -10px;
+}
+[data-mv2='do-going-in'] {
+  min-height: var(--hit);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--paper-ink-2);
+  text-align: left;
+}
+[data-mv2='do-need-foot'] > :first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+[data-mv2='do-need-foot'] > [data-mv2='do-pill']:only-child {
+  flex: none;
+  margin-left: auto;
+}
+[data-mv2='do-round'][data-small] {
+  width: 46px;
+  height: 46px;
+}
+
+/* what is coming: said to be coming, and the one thing that works about it is being counted */
+[data-mv2='do-next'] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: 34px;
+  padding: 26px 22px;
+  border: 2px dashed var(--paper-line);
+  border-radius: var(--radius-2xl);
+}
+[data-mv2='do-next'] h2 {
+  font-size: var(--fs-4);
+  line-height: var(--lh-4);
+}
+[data-mv2='do-next'] :is(p, small) {
+  color: var(--paper-ink-2);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-mv2='do-block-icon'],
+  [data-mv2='do-block-turn'],
+  [data-mv2='do-more'] summary svg {
+    transition: none;
+  }
+  [data-mv2='do-block-more']:not([hidden]) {
+    animation: none;
+  }
+}
+
 /* what a word, or "Suggest one", opens */
 [data-mv2='do-scrim'] {
   position: fixed;
@@ -713,7 +1063,7 @@
   gap: var(--space-2);
   font-weight: var(--fw-semibold);
 }
-[data-mv2='do-field'] input {
+[data-mv2='do-field'] :is(input, textarea) {
   width: 100%;
   height: 54px;
   padding: 0 18px;
@@ -724,7 +1074,13 @@
   font-size: var(--cn-fs-16);
   font-weight: var(--fw-regular);
 }
-[data-mv2='do-field'] input::placeholder {
+[data-mv2='do-field'] textarea {
+  height: auto;
+  padding: 14px 18px;
+  line-height: 24px;
+  resize: vertical;
+}
+[data-mv2='do-field'] :is(input, textarea)::placeholder {
   color: var(--paper-ink-2);
   opacity: 1;
 }

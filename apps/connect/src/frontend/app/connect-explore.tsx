@@ -195,7 +195,7 @@ function Page() {
   // The end of the page, the very same quiet corner as Me's (founder, 2026-12-26): what somebody kept, and a word to the team.
   const quiet = h(K.Open, { key: 'quiet', id: 'quiet' }, h(window.QuietCorner.Corner, { onSaved: () => s.open('saved'), onSuggest: () => s.open('suggest') }));
   const cards = !rows.length ? [
-    x.loaded ? h(K.Open, { key: 'empty', id: 'empty' }, h(K.Spot, { title: x.city ? W.empty(x.city) : W.emptyAll, text: W.emptyWhy, words: W.emptyGo, quiet: true, go: () => app.go('lets') })) : null,
+    x.loaded ? h(K.Open, { key: 'empty', id: 'empty' }, h(K.Spot, { title: x.city ? W.empty(x.city) : W.emptyAll, text: W.emptyWhy, words: W.emptyGo, quiet: true, go: () => app.go('do') })) : null,
     family,
     quiet,
   ] : [

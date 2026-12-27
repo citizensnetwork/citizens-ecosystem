@@ -4,6 +4,7 @@
  * claims are checked against migration 132 as well as rendered.
  */
 import React from "react";
+import ReactDOM from "react-dom";
 import { describe, it, expect, beforeAll, afterEach, vi } from "vitest";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { readFileSync } from "node:fs";
@@ -12,130 +13,174 @@ import { citizensWorld } from "./support/loadFrontend";
 import { browserJs } from "./support/browserJs";
 
 const read = (rel: string) => readFileSync(join(process.cwd(), rel), "utf8");
-const load = (file: string) => new Function("window", "React", "document", browserJs(read("src/frontend/app/" + file)))(window, React, document);
+const load = (file: string) => new Function("window", "React", "ReactDOM", "document", browserJs(read("src/frontend/app/" + file)))(window, React, ReactDOM, document);
 const h = React.createElement;
 
-type Props = Record<string, unknown> & { children?: React.ReactNode };
 const submitIdea = vi.fn();
+const toggleIdeaVote = vi.fn();
+const confirmIdea = vi.fn();
+const scheduleKingdomProject = vi.fn();
+const go = vi.fn();
+const toast = vi.fn();
 let Page: React.ComponentType;
 
-function app(ideas: unknown[] = []) {
+function app(ideas: unknown[] = [], extra: Record<string, unknown> = {}) {
   (window as unknown as Record<string, unknown>).useApp = () => ({
+    authed: true,
+    isAdmin: false,
+    realUser: null,
+    events: [],
+    contributors: [],
+    connected: new Set(),
+    nav: { page: "community", params: {} },
     ideas,
     submitIdea,
-    toggleIdeaVote: vi.fn(),
-    confirmIdea: vi.fn(),
-    scheduleKingdomProject: vi.fn(),
-    realUser: null,
-    isAdmin: false,
-    go: vi.fn(),
+    toggleIdeaVote,
+    confirmIdea,
+    scheduleKingdomProject,
+    go,
+    toast,
+    showSignIn: vi.fn(),
+    shareLink: vi.fn(),
+    ...extra,
   });
 }
+const need = (id: string, extra: Record<string, unknown> = {}) => ({
+  id,
+  title: "Need " + id,
+  description: "What it looks like",
+  category: "",
+  votes: 2,
+  threshold: 20,
+  status: "voting",
+  votedByMe: false,
+  tierLabel: "Small Volunteer",
+  authorName: "Grace",
+  projectLeadId: null,
+  associatedEventId: null,
+  ...extra,
+});
 
 beforeAll(() => {
   const w = window as unknown as Record<string, unknown>;
-  w.Icon = function Icon({ name }: { name: string }) {
-    return h("svg", { "data-icon": name });
-  };
-  w.AccountButton = function AccountButton() {
-    return null;
-  };
-  w.DATA = { getCategory: () => null, EVENT_CATEGORIES: [{ id: "service", short: "Service", hex: "#000000", icon: "Heart" }] };
-  w.UI = {
-    cx: (...parts: unknown[]) => parts.filter(Boolean).join(" "),
-    Avatar: function Avatar() {
-      return null;
-    },
-    Button: function Button({ children, onClick, disabled }: Props) {
-      return h("button", { onClick, disabled }, children);
-    },
-    Field: function Field({ label, children }: Props) {
-      return h("label", null, h("span", null, label as string), children);
-    },
-    Input: function Input(p: Props) {
-      return h("input", p);
-    },
-    Textarea: function Textarea(p: Props) {
-      return h("textarea", p);
-    },
-    Toggle: function Toggle() {
-      return null;
-    },
-    Segmented: function Segmented({ options, value, onChange }: { options: { value: string; label: string }[]; value: string; onChange: (v: string) => void }) {
-      return h("div", null, options.map((o) => h("button", { key: o.value, "aria-pressed": o.value === value, onClick: () => onChange(o.value) }, o.label)));
-    },
-    MediaPicker: function MediaPicker() {
-      return null;
-    },
-    Empty: function Empty({ title, sub }: { title: string; sub?: string }) {
-      return h("div", null, h("p", null, title), sub ? h("p", null, sub) : null);
-    },
-    inputCls: "",
-  };
-  load("pages.tsx");
+  w.WORLD = citizensWorld;
+  w.Icon = ({ name }: { name: string }) => h("svg", { "data-icon": name });
+  w.useBackGuard = () => {};
+  w.UI = { SmartImage: () => null, Avatar: () => null };
+  ["data.tsx", "kept-lib.tsx", "lets-lib.tsx", "map-v2-strings.tsx", "map-v2-time.tsx", "do-kit.tsx", "projects.tsx"].forEach(load);
   Page = w.CommunityPage as React.ComponentType;
 });
 
 afterEach(() => {
   cleanup();
-  submitIdea.mockClear();
+  [submitIdea, toggleIdeaVote, confirmIdea, scheduleKingdomProject, go, toast].forEach((f) => f.mockClear());
+  window.localStorage.clear();
+  vi.unstubAllGlobals();
 });
 
-const explainer = (container: HTMLElement) => container.querySelector("[data-kp-explainer]");
+const part = (name: string) => screen.getByRole("region", { name });
 
-describe("the Kingdom Projects screen speaks of a need", () => {
-  it("keeps its proper name and offers to suggest a need (not to 'post an idea')", () => {
+describe("the Kingdom Projects page speaks of a need", () => {
+  it("keeps its proper name, says how a need becomes a project, and offers to suggest one", () => {
     app();
     render(h(Page));
-    expect(screen.getByRole("heading", { name: "Kingdom Projects" })).toBeTruthy();
-    expect(screen.getByText("Suggest a need. Rally people. Launch it together.")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Kingdom Projects" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Suggest a need" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /post idea/i })).toBeNull();
+    const how = part("How it works");
+    expect(how.querySelectorAll("ol li")).toHaveLength(4);
+    expect(how).toHaveTextContent("Whoever suggested it leads it, and picks the first day.");
+    expect(how).toHaveTextContent("Everyone who joined is told, and is down to go.");
+    for (const t of citizensWorld.configuration.ideas?.tiers ?? []) expect(how).toHaveTextContent(t.label);
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(go).toHaveBeenCalledWith("do");
   });
 
-  it("explains how a need becomes a Kingdom Project, on the voting tab only", () => {
-    app();
-    const { container } = render(h(Page));
-    const text = explainer(container)?.textContent ?? "";
-    expect(text).toContain("See a need in your community? Suggest it and let others rally around it.");
-    expect(text).toContain("People vote to collaborate until the goal is reached. Larger ideas are reviewed by an admin first.");
-    expect(text).toContain("It becomes a Kingdom Project and everyone who voted is told. Whoever suggested it leads it");
-    expect(text).toContain("the voters are connected");
-    expect(text).toContain("Voting polls also appear on the Discover map.");
-
-    fireEvent.click(screen.getByRole("button", { name: "In Process" }));
-    expect(explainer(container)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Confirmed" }));
-    expect(explainer(container)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Voting Now" }));
-    expect(explainer(container)).not.toBeNull();
-  });
-
-  it("invites the first need when the board is empty", () => {
+  it("says so when nothing is open and nothing has reached its goal, and draws no empty Done", () => {
     app();
     render(h(Page));
-    expect(screen.getByText("Nothing here yet")).toBeTruthy();
-    expect(screen.getByText("Be the first — suggest a need in your community.")).toBeTruthy();
+    expect(part("Open polls")).toHaveTextContent("None open right now. Suggest the first.");
+    expect(part("Current projects")).toHaveTextContent("Nothing has reached its goal yet.");
+    expect(screen.queryByRole("region", { name: "Done" })).toBeNull();
   });
 
-  it("opens a composer that asks for the need, and sends it only once there is a title and a description", () => {
+  it("lists open polls closest to their goal first, and counts people in", () => {
+    app([need("a"), need("b", { votes: 15 }), need("c", { status: "inProcess" })]);
+    render(h(Page));
+    expect([...part("Open polls").querySelectorAll("h3")].map((e) => e.textContent)).toEqual(["Need b", "Need a"]);
+    fireEvent.click(screen.getAllByRole("button", { name: "Count me in" })[0]);
+    expect(toggleIdeaVote).toHaveBeenCalledWith("b");
+  });
+
+  it("lets its lead alone set the first day, and shows everyone else where it stands", () => {
+    app(
+      [
+        need("mine", { status: "inProcess", projectLeadId: "me" }),
+        need("theirs", { status: "inProcess", projectLeadId: "x" }),
+        need("set", { status: "inProcess", associatedEventId: "e1" }),
+      ],
+      { realUser: { id: "me" } },
+    );
+    render(h(Page));
+    expect(screen.getAllByRole("button", { name: "Set the first day" })).toHaveLength(1);
+    expect(screen.getByText("Its lead still has to pick a day.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Mark as done" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "See the first day" }));
+    expect(go).toHaveBeenCalledWith("event", { id: "e1" });
+    fireEvent.change(screen.getByLabelText("Day"), { target: { value: "2199-01-05" } });
+    fireEvent.change(screen.getByLabelText("Time"), { target: { value: "09:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Set the first day" }));
+    expect(scheduleKingdomProject.mock.calls[0].slice(0, 4)).toEqual(["mine", new Date("2199-01-05T09:00").toISOString(), null, null]);
+  });
+
+  it("lets an admin mark a current project done", () => {
+    app([need("c", { status: "inProcess" }), need("d", { status: "confirmed" })], { isAdmin: true });
+    render(h(Page));
+    fireEvent.click(screen.getByRole("button", { name: "Mark as done" }));
+    expect(confirmIdea).toHaveBeenCalledWith("c");
+    expect(part("Done")).toHaveTextContent("Need d");
+  });
+
+  it("takes a longer story and a kind with a need, and leaves both out when they are empty", () => {
     app();
     render(h(Page));
     fireEvent.click(screen.getByRole("button", { name: "Suggest a need" }));
-    const send = screen.getByRole("button", { name: "Suggest this need" }) as HTMLButtonElement;
-    expect(send.disabled).toBe(true);
-    fireEvent.change(screen.getByPlaceholderText("What should we build together?"), { target: { value: "A clean-up of the park" } });
-    fireEvent.change(screen.getByPlaceholderText("Describe the need, the vision, and what collaboration looks like…"), {
-      target: { value: "The park behind the clinic is full of litter and people avoid it." },
-    });
-    expect((screen.getByRole("button", { name: "Suggest this need" }) as HTMLButtonElement).disabled).toBe(false);
-    fireEvent.click(screen.getByRole("button", { name: "Suggest this need" }));
-    expect(submitIdea).toHaveBeenCalledTimes(1);
-    expect(submitIdea.mock.calls[0]?.[0]).toMatchObject({
+    fireEvent.change(screen.getByLabelText("What is needed?"), { target: { value: "A clean-up of the park" } });
+    fireEvent.change(screen.getByLabelText("How many people would it take?"), { target: { value: "20" } });
+    fireEvent.change(screen.getByLabelText("What would it look like?"), { target: { value: "The park behind the clinic is full of litter." } });
+    fireEvent.click(screen.getByRole("button", { name: "Suggest it" }));
+    expect(submitIdea.mock.calls[0][0]).toMatchObject({
       title: "A clean-up of the park",
-      description: "The park behind the clinic is full of litter and people avoid it.",
-      tier: "community",
+      description: "The park behind the clinic is full of litter.",
+      category: "",
+      voteThreshold: 20,
     });
+  });
+});
+
+describe("Impact, which is still coming", () => {
+  const press = () => fireEvent.click(screen.getByRole("button", { name: "I\u2019d be interested" }));
+  it("counts one tap per device, and sends nothing about who it was", async () => {
+    const fetch = vi.fn().mockResolvedValue({ ok: true });
+    vi.stubGlobal("fetch", fetch);
+    app();
+    render(h(Page));
+    press();
+    expect(await screen.findByRole("button", { name: "Thanks, you\u2019re counted" })).toBeDisabled();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch.mock.calls[0][0]).toMatch(/\/api\/app-interest$/);
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ app: "impact", kind: "want" });
+    cleanup();
+    render(h(Page));
+    expect(screen.getByRole("button", { name: "Thanks, you\u2019re counted" })).toBeDisabled();
+  });
+
+  it("never says it counted a tap that did not arrive", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false }));
+    app();
+    render(h(Page));
+    press();
+    await vi.waitFor(() => expect(toast).toHaveBeenCalledWith("That didn\u2019t go through. Try again.", "red"));
+    expect(screen.getByRole("button", { name: "I\u2019d be interested" })).toBeEnabled();
   });
 });
 
@@ -156,7 +201,7 @@ describe("what the explainer says is what the database does", () => {
 
   it("has the tiers the hub's explanation quotes (a small volunteer group up to 20 votes, a provincial vision of 10,000)", () => {
     // The screen reads its ladder from the world (engine step E7 part 2).
-    expect(read("src/frontend/app/pages.tsx")).toContain("W.configuration.ideas ? W.configuration.ideas.tiers : []");
+    expect(read("src/frontend/app/projects.tsx")).toContain("window.WORLD.configuration.ideas");
     const tiers = citizensWorld.configuration.ideas?.tiers ?? [];
     expect(tiers).toContainEqual({ id: "small_volunteer", label: "Small Volunteer", min: 1, max: 20, fixed: false });
     expect(tiers).toContainEqual({ id: "provincial_vision", label: "Provincial Vision", min: 10000, max: 10000, fixed: true });
@@ -165,7 +210,7 @@ describe("what the explainer says is what the database does", () => {
   });
 
   it("says 'need' in the toasts too, and nowhere says 'Post Idea' any more", () => {
-    const pages = read("src/frontend/app/pages.tsx");
+    const pages = read("src/frontend/app/projects.tsx") + read("src/frontend/app/map-v2-strings.tsx");
     const store = read("src/frontend/app/store.tsx");
     expect(pages).not.toMatch(/Post Idea|Post an Impact Idea/);
     expect(store).toContain("toast('Need suggested! 💡', 'green');");

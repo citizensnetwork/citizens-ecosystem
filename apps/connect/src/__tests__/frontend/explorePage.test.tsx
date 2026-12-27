@@ -49,7 +49,7 @@ describe("the page", () => {
     await page();
     expect(screen.getByText("Nothing is listed near Pretoria yet")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "List something" }));
-    expect(app.go).toHaveBeenCalledWith("lets");
+    expect(app.go).toHaveBeenCalledWith("do");
     expect(screen.getByRole("link", { name: /Wear/ }).getAttribute("href")).toBe("https://219.co.za/citizens/wear");
   });
 

@@ -45,6 +45,8 @@ describe("the strings file", () => {
     const all: { path: string; text: string }[] = [];
     collect(S, "", all);
     for (const s of all) {
+      // a verse is quoted as it stands (Let’s and Kingdom Projects, 2026-12-27)
+      if (/\.verse$/.test(s.path)) continue;
       expect(s.text.trim().split(/\s+/).length, `${s.path}: ${s.text}`).toBeLessThanOrEqual(12);
       // sentence case: no capitalised word after the first word of a sentence.
       // A capital after . ! ? starts the next sentence (the report copy is two sentences).
@@ -71,7 +73,7 @@ describe("no component carries a string of its own", () => {
   // user-visible text. Icon names (Navigation, Share2, ChevronUp) have no space, so they pass.
   const drawing = /^M\d[\d\s.,a-zA-Z-]*$/;   // the path of an icon (explore-kit.tsx)
   const looksLikeText = (lit: string) => !drawing.test(lit) && /^[A-Z][^\n]*\s[^\n]*[a-z]/.test(lit);
-  for (const file of ["map-v2-sheet.tsx", "map-v2-gallery.tsx", "map-v2-pins.tsx", "map-v2-time.tsx", "map-v2-nearby.tsx", "map-v2-row.tsx", "map-v2-news.tsx", "map-v2-card.tsx", "map-v2-explore.tsx", "explore-lib.tsx", "explore-kit.tsx", "explore-sheets.tsx", "explore-near.tsx", "map-v2-switch.tsx", "contributor-profile.tsx", "map-v2-nav.tsx", "me-identity.tsx", "me-person.tsx", "me-settings.tsx", "serving-areas.tsx", "page-hero.tsx", "portal-lib.tsx", "portal-kit.tsx", "portal-items.tsx", "portal.tsx", "studio-lib.tsx", "studio.tsx", "create.tsx", "lets.tsx", "pop-ups-lib.tsx", "pop-ups.tsx", "taps.tsx"]) {
+  for (const file of ["map-v2-sheet.tsx", "map-v2-gallery.tsx", "map-v2-pins.tsx", "map-v2-time.tsx", "map-v2-nearby.tsx", "map-v2-row.tsx", "map-v2-news.tsx", "map-v2-card.tsx", "map-v2-explore.tsx", "explore-lib.tsx", "explore-kit.tsx", "explore-sheets.tsx", "explore-near.tsx", "map-v2-switch.tsx", "contributor-profile.tsx", "map-v2-nav.tsx", "me-identity.tsx", "me-person.tsx", "me-settings.tsx", "serving-areas.tsx", "page-hero.tsx", "portal-lib.tsx", "portal-kit.tsx", "portal-items.tsx", "portal.tsx", "studio-lib.tsx", "studio.tsx", "create.tsx", "do-kit.tsx", "do.tsx", "lets.tsx", "projects.tsx", "pop-ups-lib.tsx", "pop-ups.tsx", "taps.tsx"]) {
     it(`${file} has no hard-coded label`, () => {
       const src = readFileSync(join(APP, file), "utf8")
         .replace(/\/\*[\s\S]*?\*\//g, "")

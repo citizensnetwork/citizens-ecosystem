@@ -26,7 +26,7 @@ const ITEMS = [
   { id: 'profile', icon: 'User' },
 ];
 // Screens that now live under Profile's menu light up Profile.
-const UNDER_PROFILE = ['messages', 'notifications', 'lets', 'community', 'settings', 'dashboard', 'admin'];
+const UNDER_PROFILE = ['messages', 'notifications', 'do', 'lets', 'community', 'settings', 'dashboard', 'admin'];
 
 /** Which item a screen belongs to: 'home' | 'explore' | 'map' | 'profile', or '' (an event or place page). */
 function currentOf(nav) {

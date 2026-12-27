@@ -422,6 +422,7 @@
   /* Do (assets/connect-shell.css, "Do"), on the drawings' paper above */
   --do-tint: color-mix(in srgb, var(--cn-gold-ink) 13%, var(--paper-0));
   --do-acc: var(--cn-gold-ink);
+  --do-wash: 24%;                           /* how much of its own colour a block of Do carries */
   --do-fs: 15px;
   --do-say-fs: 40px;
   --live-ring-w: 3px;                       /* "here now": the ring round a picture */
@@ -533,6 +534,7 @@
   --cat-audiences: #dc9cbb;
   --cat-business: #b5c27f;
   --do-tint: color-mix(in srgb, var(--cn-gold-ink) 42%, #14120f);
+  --do-wash: 20%;
   --do-acc: color-mix(in srgb, var(--cn-gold-ink) 45%, var(--cn-white));
   --glass-bg: rgba(26, 23, 20, 0.84);
   --explore-bg: rgba(26, 23, 20, 0.96);

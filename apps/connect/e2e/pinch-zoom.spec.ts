@@ -53,8 +53,8 @@ async function openPlainPage(page: Page, native = false) {
     });
   }
   await mockMapNetwork(page, seed0());
-  await page.goto("/lets");
-  await page.waitForSelector('[data-screen="lets"]', { timeout: 20_000 });
+  await page.goto("/do");
+  await page.waitForSelector('[data-screen="do"]', { timeout: 20_000 });
 }
 
 /** Spread two fingers apart on the page, the way a person zooms in. */

@@ -100,6 +100,10 @@ declare global {
     useKept: typeof import('./app/kept-lib').useKept;
     // later.tsx
     CCLater: typeof import('./app/later').CCLater;
+    // do-kit.tsx, do.tsx, projects.tsx
+    DoKit: typeof import('./app/do-kit').DoKit;
+    DoPage: typeof import('./app/do').Page;
+    CommunityPage: typeof import('./app/projects').Page;
     // lets.tsx
     LetsPage: typeof import('./app/lets').Page;
     // lets-lib.tsx
@@ -180,7 +184,6 @@ declare global {
     // page-hero.tsx
     PageHero: typeof import('./app/page-hero').PageHero;
     // pages.tsx
-    CommunityPage: typeof import('./app/pages').CommunityPage;
     NotificationsPage: typeof import('./app/pages').NotificationsPage;
     // pending-application.tsx
     PendingApplicationPage: typeof import('./app/pending-application').PendingApplicationPage;

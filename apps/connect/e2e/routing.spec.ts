@@ -141,7 +141,8 @@ test.describe("Every public screen has its own URL and survives a reload", () =>
   const routes: [string, string, string][] = [
     ["/", "discover", "the map"],
     ["/explore", "explore", "Explore"],
-    ["/lets", "lets", "Do"],
+    ["/do", "do", "Do"],
+    ["/lets", "lets", "Let’s"],
     ["/community", "community", "Kingdom Projects"],
     [`/e/${EVENT_ID}`, "event", "an event"],
     [`/p/${PLACE_ID}`, "place", "a place"],
@@ -162,15 +163,15 @@ test.describe("Every public screen has its own URL and survives a reload", () =>
 
   test("Do's sentence starts a new event with its words, the event shows on Do, and Kingdom Projects is one tap away", async ({ page }) => {
     await openDemo(page);
-    await page.goto("/lets");
-    const screen = page.locator('[data-screen="lets"]');
+    await page.goto("/do");
+    const screen = page.locator('[data-screen="do"]');
     await expect(screen).toBeVisible({ timeout: 15_000 });
     await expect(screen.getByText("Already happening")).toHaveCount(0);
     await screen.getByRole("button", { name: /See what became of others/ }).click();
     await expect(page.locator('[data-screen="community"]')).toBeVisible();
     expect(path(page)).toBe("/community");
 
-    await page.goto("/lets");
+    await page.goto("/do");
     await screen.locator("[data-slot='what']").click();
     await page.getByRole("dialog").getByRole("button", { name: "worship" }).click();
     await screen.locator("[data-slot='where']").click();
@@ -186,22 +187,51 @@ test.describe("Every public screen has its own URL and survives a reload", () =>
     await page.locator("[data-studio='event']").getByRole("button", { name: "Put it on the map" }).click();
     await page.getByRole("button", { name: "Put it on the map now" }).click();
     await page.getByRole("button", { name: "Done" }).click();
-    await expect(screen.locator("[data-part='happening'] [data-mv2='do-line']")).toContainText("worship in a park");
+    // it lands on Let's, where the new one now stands, and Do shows it too
+    await expect(page.locator('[data-screen="lets"] [data-gathering]')).toContainText("worship in a park");
     expect(path(page)).toBe("/lets");
+    await page.locator("[data-mv2='do-back']").click();
+    await expect(screen.locator("[data-part='happening'] [data-gathering]")).toContainText("worship in a park");
+    expect(path(page)).toBe("/do");
+  });
+
+  test("a block on Do opens to say how it works, and leads to its page", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openDemo(page);
+    await page.goto("/do");
+    const screen = page.locator('[data-screen="do"]');
+    for (const [id, way, to] of [["lets", "See what\u2019s on", "/lets"], ["projects", "See the projects", "/community"]] as const) {
+      const block = screen.locator(`[data-block='${id}']`);
+      const small = (await block.boundingBox({ timeout: 15_000 }))!;
+      await block.locator("[data-mv2='do-block-top']").click();
+      await expect(block.locator("ol li")).toHaveCount(3);
+      expect((await block.boundingBox())!.width).toBeGreaterThan(small.width * 1.5);
+      expect(await screen.locator("#main-scroll").evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+      await block.getByRole("button", { name: way }).click();
+      await expect.poll(() => path(page)).toBe(to);
+      const hero = page.locator("[data-mv2='do-hero']");
+      await expect(hero.getByRole("heading", { level: 1 })).toBeVisible();
+      const crown = (await page.locator(".cn-phone-crown").boundingBox())!;
+      expect((await page.locator("[data-mv2='do-back']").boundingBox())!.y).toBeGreaterThanOrEqual(crown.y + crown.height);
+      expect(await page.locator("#main-scroll").evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+      await page.locator("[data-mv2='do-back']").click();
+      await expect(screen).toBeVisible();
+      await block.locator("[data-mv2='do-block-top']").click(); // it was kept open; fold it away
+    }
   });
 
   test("Do on a phone: the sentence starts clear of the crown, nothing runs off the side, and the last line clears the nav", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await openDemo(page);
-    await page.goto("/lets");
-    const screen = page.locator('[data-screen="lets"]');
+    await page.goto("/do");
+    const screen = page.locator('[data-screen="do"]');
     await expect(screen.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 15_000 });
     const box = async (sel: string) => (await page.locator(sel).last().boundingBox())!;
     const crown = await box(".cn-phone-crown");
     expect((await box("[data-mv2='do-words'] h1")).y).toBeGreaterThanOrEqual(crown.y + crown.height);
     expect((await box("[data-mv2='do-say']")).y).toBe(0);
     await screen.locator("#main-scroll").evaluate((el) => { el.scrollTop = el.scrollHeight; });
-    const last = await box("[data-mv2='do-line']");
+    const last = await box("[data-mv2='do-block']");
     expect(last.y + last.height).toBeLessThanOrEqual((await box(".cn-phone-dock [data-nav='do']")).y);
     expect(await screen.locator("#main-scroll").evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
   });
@@ -993,7 +1023,7 @@ test.describe("Sharing a link", () => {
 
 test.describe("The server serves exactly the route table", () => {
   test("every route returns the app shell with <base href>, and unknown paths keep Next's 404", async ({ request }) => {
-    for (const p of ["/", "/discover", "/map", "/lets", "/community", "/me", "/messages", `/messages/${EVENT_ID}`, "/notifications", "/settings", "/apply", "/onboarding", "/dashboard", "/dashboard/events", "/admin", "/admin/listings", "/admin/contributors", "/admin/citizens", `/e/${EVENT_ID}`, `/p/${PLACE_ID}`, `/c/${SLUG}`, "/u/grace_walker"]) {
+    for (const p of ["/", "/discover", "/map", "/do", "/lets", "/community", "/me", "/messages", `/messages/${EVENT_ID}`, "/notifications", "/settings", "/apply", "/onboarding", "/dashboard", "/dashboard/events", "/admin", "/admin/listings", "/admin/contributors", "/admin/citizens", `/e/${EVENT_ID}`, `/p/${PLACE_ID}`, `/c/${SLUG}`, "/u/grace_walker"]) {
       const res = await request.get(p);
       expect(res.status(), p).toBe(200);
       expect(await res.text(), p).toContain('<base href="/"');

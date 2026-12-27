@@ -43,6 +43,7 @@ describe("pathFor ↔ navFromPath: every row of the route table", () => {
   const rows: [Nav, string][] = [
     [nav("home"), "/"],
     [nav("explore"), "/explore"],
+    [nav("do"), "/do"],
     [nav("lets"), "/lets"],
     [nav("community"), "/community"],
     [nav("messages"), "/messages"],
@@ -233,7 +234,7 @@ describe("malformed or unknown paths fall back to the map (ok=false, so the app 
 
 describe("accessFor: the URL never grants access, it only says what the screen needs", () => {
   it("public screens", () => {
-    for (const n of [nav("home"), nav("explore"), nav("lets"), nav("community"), nav("event", { id: ID }), nav("place", { id: ID }), nav("profile", { id: ID }), nav("profile", { slug: "x" }), nav("profile", { handle: "grace_walker" })]) {
+    for (const n of [nav("home"), nav("explore"), nav("do"), nav("lets"), nav("community"), nav("event", { id: ID }), nav("place", { id: ID }), nav("profile", { id: ID }), nav("profile", { slug: "x" }), nav("profile", { handle: "grace_walker" })]) {
       expect(R.accessFor(n), n.page).toBe("public");
     }
   });
@@ -315,6 +316,7 @@ describe("titleFor", () => {
   it("names the screen in the tab and history", () => {
     expect(R.titleFor(nav("home"))).toBe("Citizens Connect");
     expect(R.titleFor(nav("explore"))).toBe("Explore · Citizens Connect");
+    expect(R.titleFor(nav("do"))).toBe("Do · Citizens Connect");
     expect(R.titleFor(nav("lets"))).toBe("Let's… · Citizens Connect");
     expect(R.titleFor(nav("community"))).toBe("Kingdom Projects · Citizens Connect");
     expect(R.titleFor(nav("dashboard", { tab: "events" }))).toBe("Dashboard · Citizens Connect");
@@ -385,7 +387,7 @@ describe("intake upgrade confirm link", () => {
 describe("PREFIXES: the server rewrites exactly these top-level paths, no more", () => {
   it("lists every first path segment the table owns", () => {
     expect([...R.PREFIXES].sort()).toEqual(
-      ["admin", "apply", "c", "community", "dashboard", "discover", "e", "explore", "lets", "map", "me", "messages", "notifications", "onboarding", "p", "settings", "u", "upgrade"].sort(),
+      ["admin", "apply", "c", "community", "dashboard", "discover", "do", "e", "explore", "lets", "map", "me", "messages", "notifications", "onboarding", "p", "settings", "u", "upgrade"].sort(),
     );
   });
   it("never claims a path the server owns", () => {

@@ -48,9 +48,9 @@ function ProfilePanel({ onClose, anchor, extras }: { onClose: Fn; anchor: string
   const links: { p: string; label: string; icon: string; count?: number }[] = [{ p: 'profile', label: 'View Profile', icon: 'User' }];
   if (extras) {
     const menu = (window.MapV2Strings && window.MapV2Strings.nav && window.MapV2Strings.nav.menu) || ({} as any);
-    const wanted = Array.isArray(extras) ? extras : ['lets', 'messages', 'notifications'];
+    const wanted = Array.isArray(extras) ? extras : ['do', 'messages', 'notifications'];
     [
-      { p: 'lets', label: menu.lets, icon: 'Users' },
+      { p: 'do', label: menu.do, icon: 'Users' },
       { p: 'messages', label: menu.messages, icon: 'MessageCircle', count: unreadMsgs },
       { p: 'notifications', label: menu.alerts, icon: 'Bell', count: unreadNotifs },
     ].forEach((l) => { if (wanted.indexOf(l.p) !== -1) links.push(l); });
@@ -211,6 +211,7 @@ function CurrentPage() {
   switch (p) {
     case 'home': return React.createElement(MapStage, { wide });
     case 'explore': return React.createElement(MapStage, { over: 'explore', wide });
+    case 'do': return React.createElement(window.DoPage);
     case 'lets': return React.createElement(window.LetsPage);
     case 'community': return React.createElement(window.CommunityPage);
     case 'messages': return React.createElement(window.MessagesPage);
@@ -258,7 +259,7 @@ function AssistBanner() {
 // One rail. The crown stays at the top; the words beside it hide when the rail
 // is closed. Me, Map, Do, Explore (founder, 2026-12-09 — matches the map pill).
 // Do is a page of its own (founder's drawing, 2026-12-26); Kingdom Projects opens from it.
-const DO_PAGES = ['lets', 'community'];
+const DO_PAGES = ['do', 'lets', 'community'];
 function AppRail() {
   const app = window.useApp();
   const nav = app.nav || { page: 'home', params: {} };
@@ -274,7 +275,7 @@ function AppRail() {
   };
   const goItem = (id) => {
     if (id === 'map') { goMap(); return; }
-    if (id === 'do') { app.go('lets'); return; }
+    if (id === 'do') { app.go('do'); return; }
     if (id === 'explore') { app.go('explore'); return; }
     if (id === 'me') { app.go('profile', {}); return; }
   };
@@ -334,7 +335,7 @@ function PhoneChrome() {
       : (DO_PAGES.indexOf(page) !== -1 ? 'do' : ''));
   const X = window.ConnectExplore;
   const goItem = (id: string) => {
-    if (id === 'do') { app.go('lets'); return; }
+    if (id === 'do') { app.go('do'); return; }
     if (id === 'map') { app.go('home', {}); return; }
     if (id === 'explore') {
       try { sessionStorage.setItem('cc_explore_raise', '1'); } catch (e) { /* private mode */ }
@@ -397,8 +398,8 @@ function Shell() {
   return React.createElement('div', {
     className: 'connect-app', 'data-rail': onMap ? 'closed' : 'open', 'data-phone': wide ? undefined : '',
     'data-page': nav && nav.page ? nav.page : 'home',
-    // Explore and Me float over the map (MapStage), and Do's gold starts at the top edge: no crown band, the screen runs edge to edge
-    'data-over': nav && (nav.page === 'explore' || nav.page === 'lets' || isOwnMe(nav)) ? '' : undefined,
+    // Explore and Me float over the map (MapStage), and Do and the pages that open from it start their colour at the top edge: no crown band, the screen runs edge to edge
+    'data-over': nav && (nav.page === 'explore' || DO_PAGES.indexOf(nav.page) !== -1 || isOwnMe(nav)) ? '' : undefined,
     'data-placed': PLACED.indexOf(nav && nav.page) !== -1 && !ofSomeone(nav) ? '' : undefined,
     'data-flow': FLOWS.indexOf(nav && nav.page) !== -1 ? '' : undefined,
   },
