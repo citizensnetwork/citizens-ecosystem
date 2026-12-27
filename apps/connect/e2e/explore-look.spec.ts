@@ -1,7 +1,7 @@
 import { test, expect, type Page, type TestInfo } from "@playwright/test";
 import { mockMapNetwork, openMap, openExploreAll, makeCoverageSeed, withCoverFixtures, routeCoverFixtures, mapSettled, FIXED_NOW, PIN_LISTING } from "./support/map-v2";
 
-// Explore and its pull-up against the founder's drawing (approved 2026-12-26): the drawing's own measurements, read from the running
+// Explore and its pull-up against the founder's drawing (approved 2026-12-26; the page a size smaller, his ask of 2026-12-27): the drawing's own measurements, read from the running
 // page at the drawing's size, in light and in dark. Each state is also kept as a picture in the report, to lay beside the drawing.
 
 type Seed = Parameters<typeof mockMapNetwork>[1];
@@ -70,13 +70,17 @@ for (const scheme of ["light", "dark"] as const) {
       await page.waitForTimeout(700);
       await keep(page, info, "page");
       await numbers(page, `${scheme}-page`, PAGE);
-      expect(await style(page, ".ex-h1", ["font-size", "line-height", "font-weight"])).toEqual(["38px", "44px", "600"]);
-      expect(await style(page, ".ex-search", ["height", "font-size"])).toEqual(["62px", "17px"]);
+      expect(await style(page, ".ex-h1", ["font-size", "line-height", "font-weight"])).toEqual(["28px", "34px", "600"]);
+      expect(await style(page, ".ex-search", ["height", "font-size"])).toEqual(["52px", "16px"]);
       expect((await style(page, ".ex-page", ["background-color"]))[0]).toBe(scheme === "light" ? "rgb(251, 249, 245)" : "rgb(13, 12, 11)");
       // every list that scrolls sideways starts at its first one
       expect(await screen.locator(".ex-hs").evaluateAll((all) => all.filter((e) => e.scrollLeft > 1).map((e) => e.className))).toEqual([]);
       const left = await screen.locator(".ex-h1").evaluate((e) => Math.round(e.getBoundingClientRect().left));
-      expect(left).toBe(24);
+      expect(left).toBe(20);
+      // smaller than on the map, so more shows as it opens (founder, 2026-12-27): the bubbles are in view without a scroll
+      expect(await style(page, ".ex-page .ex-pop", ["width", "height"])).toEqual(["218px", "248px"]);
+      const bubble = (await screen.locator("[data-bubble]").first().boundingBox())!;
+      expect(bubble.y + bubble.height).toBeLessThan((await page.locator("[data-mv2='explore-dock']").boundingBox())!.y);
 
       // the whole length, a screen at a time
       const tall = await screen.evaluate((e) => e.scrollHeight);

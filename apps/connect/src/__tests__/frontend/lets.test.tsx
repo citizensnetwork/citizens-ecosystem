@@ -6,7 +6,7 @@
 import React from "react";
 import ReactDOM from "react-dom";
 import { describe, it, expect, beforeAll, afterEach, vi } from "vitest";
-import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { render, screen, fireEvent, cleanup, within } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { browserJs } from "./support/browserJs";
@@ -128,7 +128,7 @@ beforeAll(() => {
       hasMore: false,
     }),
   };
-  ["data.tsx", "location-lib.tsx", "kept-lib.tsx", "lets-lib.tsx", "map-v2-strings.tsx", "map-v2-time.tsx", "do-kit.tsx", "lets-room.tsx", "do.tsx", "lets.tsx", "projects.tsx"].forEach(load);
+  ["data.tsx", "location-lib.tsx", "kept-lib.tsx", "lets-lib.tsx", "map-v2-strings.tsx", "map-v2-time.tsx", "dialog.tsx", "do-kit.tsx", "lets-room.tsx", "do.tsx", "lets.tsx", "projects.tsx"].forEach(load);
   L = w.LETS as LetsApi;
 });
 
@@ -379,26 +379,31 @@ describe("the page", () => {
     status: "voting",
     votedByMe: false,
   };
-  it("opens the new event with what the sentence says, and asks a guest to sign in", async () => {
+  it("asks a guest to sign in before an event", async () => {
     feed([]);
     app({ authed: false });
     show();
     fireEvent.click(screen.getByRole("button", { name: "Put it on the map" }));
     expect(showSignIn).toHaveBeenCalledTimes(1);
     expect(openCreate).not.toHaveBeenCalled();
-    cleanup();
+    await screen.findByText("in Pretoria");
+  });
 
+  it("opens the new event with what the sentence says", async () => {
+    feed([]);
     app();
     show();
     await screen.findByText("in Pretoria");
+    const choose = (name: string) => fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name }));
+    const go = document.querySelector("[data-mv2='do-go']")!;
     fireEvent.click(slot("what"));
-    fireEvent.click(screen.getByRole("button", { name: "have coffee" }));
+    choose("have coffee");
     expect(screen.queryByRole("dialog")).toBeNull();
     fireEvent.click(slot("where"));
-    fireEvent.click(screen.getByRole("button", { name: "in North Side" }));
+    choose("in North Side");
     fireEvent.click(slot("when"));
-    fireEvent.click(screen.getByRole("button", { name: "every week" }));
-    fireEvent.click(screen.getByRole("button", { name: "Put it on the map" }));
+    choose("every week");
+    fireEvent.click(go);
     expect(openCreate).toHaveBeenCalledWith("event", null, {
       letsStarter: "coffee",
       title: "Let\u2019s have coffee in North Side",
@@ -562,17 +567,17 @@ describe("the page", () => {
     expect(html.indexOf('src="app/lets-lib.tsx')).toBeLessThan(html.indexOf('src="app/store.tsx'));
     expect(html.indexOf('src="app/lets.tsx')).toBeLessThan(html.indexOf('src="app/shell.tsx'));
     expect(build.indexOf("'lets-lib.tsx'")).toBeGreaterThan(build.indexOf("'data.tsx'"));
-    expect(build.indexOf("'lets.tsx'")).toBeLessThan(build.indexOf("'shell.tsx'"));
+    // the pages are a script of their own, fetched past the landing (app/later.tsx)
+    expect(build).toContain("do: ['do-kit.tsx', 'lets-room.tsx', 'do.tsx', 'lets.tsx', 'projects.tsx']");
+    expect(shell).toContain("window.CCLater.load('do')");
     // Let's… and Kingdom Projects are one place, Do: a page of the nav, not a menu (founder's drawing, 2026-12-26)
     expect(shell).toContain("DO_PAGES = ['do', 'lets', 'community']");
     expect(shell).not.toContain("role: 'menu'");
     expect(shell).toContain("case 'do'");
     expect(shell).toContain("case 'lets'");
-    for (const list of [html.replace(/src="app\//g, "'"), build]) {
-      const at = ["pages.tsx", "do-kit.tsx", "lets-room.tsx", "do.tsx", "lets.tsx", "projects.tsx", "shell.tsx"].map((f) => list.indexOf("'" + f));
-      expect(at).toEqual([...at].sort((a, b) => a - b));
-      expect(at[0]).toBeGreaterThan(-1);
-    }
+    const at = ["pages.tsx", "do-kit.tsx", "lets-room.tsx", "do.tsx", "lets.tsx", "projects.tsx", "shell.tsx"].map((f) => html.indexOf('src="app/' + f));
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+    expect(at[0]).toBeGreaterThan(-1);
     expect(shell).toContain("case 'community'");
     const profiles = read("src/frontend/app/listing-pages.tsx");
     expect(profiles).toContain("targetType: type, targetId: item.id");

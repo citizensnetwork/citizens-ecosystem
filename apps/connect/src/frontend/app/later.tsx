@@ -3,40 +3,44 @@
 //
 //  The portal, the admin screens and the application for a listing are for the few who have one or ask for one, and their code was read and parsed before every
 //  visitor's first button (the budget: e2e/cold-entry.spec.ts). The build puts them in a script of their own
-//  (`laterFiles` in scripts/build-frontend.js) and names it on the app's own script tag as data-later.
+//  (`laterFiles` in scripts/build-frontend.js) and names it on the app's own script tag as data-later. Do and its pages are a group of their
+//  own (`laterGroups`, data-later-do): everybody may open them, nobody needs them for the first button.
 //
-//    window.CCLater.load()            fetches it once; a failed fetch may be asked for again
-//    window.CCLater.Page({ name, props })    window[name] with those props, and a waiting line until it is here
+//    window.CCLater.load(group)       fetches it once; a failed fetch may be asked for again. No group: the first script
+//    window.CCLater.Page({ name, group, props })    window[name] with those props, and a waiting line until it is here
 //
 //  Without the attribute (the page run from source) every file is already on the page, so there is nothing to fetch.
 // ════════════════════════════════════════════════════════════════════
 const h = React.createElement;
 const { useState, useEffect } = React;
-let asked = null;
+const asked = new Map<string, Promise<void>>();
 
-function load() {
-  if (asked) return asked;
-  const tag = document.querySelector<HTMLElement>('script[data-later]');
+function load(group?: 'do'): Promise<void> {
+  const attr = group ? 'data-later-' + group : 'data-later';
+  const before = asked.get(attr);
+  if (before) return before;
+  const tag = document.querySelector('script[' + attr + ']');
   if (!tag) return Promise.resolve();
-  asked = new Promise<void>((done, failed) => {
+  const fetching = new Promise<void>((done, failed) => {
     const script = document.createElement('script');
-    script.src = tag.dataset.later;
+    script.src = tag.getAttribute(attr);
     script.onload = () => done();
-    script.onerror = () => { script.remove(); asked = null; failed(new Error('later: not loaded')); };
+    script.onerror = () => { script.remove(); asked.delete(attr); failed(new Error('later: not loaded')); };
     document.head.appendChild(script);
   });
-  return asked;
+  asked.set(attr, fetching);
+  return fetching;
 }
 
 /** over: it opens on top of what is there, so its waiting line does too. */
-function Page({ name, props, over }: { name: string; props?: any; over?: boolean }) {
+function Page({ name, group, props, over }: { name: string; group?: 'do'; props?: any; over?: boolean }) {
   const [state, setState] = useState(window[name] ? 'here' : 'waiting');
   useEffect(() => {
     if (state !== 'waiting') return undefined;
     let on = true;
-    load().then(() => on && setState(window[name] ? 'here' : 'failed'), () => on && setState('failed'));
+    load(group).then(() => on && setState(window[name] ? 'here' : 'failed'), () => on && setState('failed'));
     return () => { on = false; };
-  }, [state, name]);
+  }, [state, name, group]);
   if (state === 'here') return h(window[name], props);
   const T = window.MapV2Strings.later;
   return h('div', { 'data-mv2': 'later', 'data-state': state, 'data-over': over ? '' : undefined, role: 'status' },

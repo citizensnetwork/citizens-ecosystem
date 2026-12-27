@@ -4,17 +4,17 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadFrontend } from "./support/loadFrontend";
 
-type Later = { load: () => Promise<void> };
+type Later = { load: (group?: string) => Promise<void> };
 const build = readFileSync(join(process.cwd(), "scripts/build-frontend.js"), "utf8");
 const list = (key: string) => [...new RegExp(`${key}: \\[([^\\]]*)\\]`).exec(build)![1].matchAll(/'([\w-]+\.tsx)'/g)].map((m) => m[1]);
 
 afterEach(() => { document.head.innerHTML = ""; });
 
 describe("the later script", () => {
-  it("every file the page lists is in exactly one of the two scripts", () => {
+  it("every file the page lists is in exactly one of the scripts", () => {
     const html = readFileSync(join(process.cwd(), "src/frontend/index.html"), "utf8");
     const page = [...html.matchAll(/src="app\/([\w-]+\.tsx)\?v=/g)].map((m) => m[1]);
-    const built = [...list("appFileOrder"), ...list("laterFiles")];
+    const built = [...list("appFileOrder"), ...list("laterFiles"), ...list("do")];
     expect(new Set(built).size).toBe(built.length);
     expect([...built].sort()).toEqual([...page].sort());
   });
@@ -32,5 +32,14 @@ describe("the later script", () => {
     const second = L.load();
     scripts()[0].dispatchEvent(new Event("load"));
     await expect(second).resolves.toBeUndefined();
+  });
+  it("fetches Do's pages from a script of their own", async () => {
+    const L = loadFrontend("later.tsx", {}, document).CCLater as Later;
+    document.head.innerHTML = '<script type="text/plain" data-later="app/later.0123456789.js" data-later-do="app/later-do.0123456789.js"></script>';
+    const got = L.load("do");
+    const scripts = [...document.head.querySelectorAll<HTMLScriptElement>("script[src]")];
+    expect(scripts.map((s) => s.getAttribute("src"))).toEqual(["app/later-do.0123456789.js"]);
+    scripts[0].dispatchEvent(new Event("load"));
+    await expect(got).resolves.toBeUndefined();
   });
 });

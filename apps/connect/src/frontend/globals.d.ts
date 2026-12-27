@@ -249,6 +249,7 @@ declare global {
     uploadImage: typeof import('./app/store').uploadImage;
     useApp: typeof import('./app/store').useApp;
     useBackGuard: typeof import('./app/store').useBackGuard;
+    useDialog: typeof import('./app/dialog').useDialog;
     viewCentre: typeof import('./app/store').viewCentre;
     // studio.tsx
     Studio: typeof import('./app/studio').StudioApi;

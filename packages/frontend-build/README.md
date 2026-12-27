@@ -36,7 +36,9 @@ What one `buildFrontend()` call does for an app:
    as `vendor/react.<hash>.js` where the page's one `<script src="vendor/react.js">` stands.
 9. Optional `laterFiles` (Connect: its portal and admin screens): `app/*.jsx` files compiled into
    a second bundle, `app/later.<hash>.js`, that no tag loads. Its address stands as `data-later`
-   on the app bundle's own tag; the host app fetches it when one of those screens opens.
+   on the app bundle's own tag; the host app fetches it when one of those screens opens. Optional
+   `laterGroups` (`{ do: ["do.tsx"] }`) makes one more such bundle for each named group,
+   `app/later-do.<hash>.js`, named by `data-later-do`.
 
 ## Usage (a host app's `scripts/build-frontend.js`)
 

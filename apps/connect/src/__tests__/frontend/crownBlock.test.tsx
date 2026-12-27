@@ -25,7 +25,7 @@ beforeAll(async () => {
   };
   w.UI = { Avatar: ({ name }: { name: string }) => React.createElement("i", { "data-avatar": name }) };
   w.useBackGuard = () => {};
-  ["map-v2-strings.tsx", "kept-lib.tsx", "do-kit.tsx", "crown-block.tsx"].forEach(load);
+  ["map-v2-strings.tsx", "kept-lib.tsx", "dialog.tsx", "crown-block.tsx"].forEach(load);
   block = w.CrownBlock as Api;
 });
 afterEach(() => {

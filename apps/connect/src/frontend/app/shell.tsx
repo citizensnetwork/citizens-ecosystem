@@ -211,9 +211,9 @@ function CurrentPage() {
   switch (p) {
     case 'home': return React.createElement(MapStage, { wide });
     case 'explore': return React.createElement(MapStage, { over: 'explore', wide });
-    case 'do': return React.createElement(window.DoPage);
-    case 'lets': return React.createElement(window.LetsPage);
-    case 'community': return React.createElement(window.CommunityPage);
+    case 'do': return React.createElement(window.CCLater.Page, { key: 'do', name: 'DoPage', group: 'do' });
+    case 'lets': return React.createElement(window.CCLater.Page, { key: 'lets', name: 'LetsPage', group: 'do' });
+    case 'community': return React.createElement(window.CCLater.Page, { key: 'community', name: 'CommunityPage', group: 'do' });
     case 'messages': return React.createElement(window.MessagesPage);
     case 'notifications': return React.createElement(window.NotificationsPage);
     // Without a listing of their own there is no portal to draw: whoever arrives by its address is sent on (store.tsx, settleRoute).
@@ -391,6 +391,9 @@ function Shell() {
   // whoever looks after a listing gets the portal's script ahead of the tap that opens it (later.tsx); a visitor never does
   const looksAfter = !!(authed && (isContributor || listingRole));
   useEffect(() => { if (looksAfter) window.CCLater.load().catch(() => {}); }, [looksAfter]);
+  // past the landing, Do's script comes along behind the first screen, so its button opens at once
+  const inside = !!(authed || guestMode);
+  useEffect(() => { if (inside) window.CCLater.load('do').catch(() => {}); }, [inside]);
   const wide = window.ConnectChrome && window.ConnectChrome.useWide ? window.ConnectChrome.useWide() : true;
   const onMap = nav && nav.page === 'home';
   // Signed out: the landing — but while a probable session is still resolving,

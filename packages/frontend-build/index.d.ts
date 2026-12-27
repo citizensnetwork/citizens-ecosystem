@@ -112,6 +112,11 @@ export interface BuildFrontendOptions {
    */
   laterFiles?: string[];
   /**
+   * The same for screens that belong together, by a lower-case name: `{ do: ["do.tsx"] }` is compiled into
+   * `app/later-do.<hash>.js`, named by the tag's `data-later-do`. A file stands in one list only. Default: {}.
+   */
+  laterGroups?: Record<string, string[]>;
+  /**
    * Stylesheets the host generated (Connect's compiled Tailwind). Each is written as
    * `<dir>/<name>.<hash>.css` and replaces its own placeholder `<link href="<href>">` in
    * index.html, which must appear exactly once. `href` is relative and lower-case
@@ -139,6 +144,8 @@ export interface BuildFrontendResult {
   bundleFile: string;
   /** Content-hashed bundle of `laterFiles`, "" without any (lives in dest/app/). */
   laterFile: string;
+  /** Each `laterGroups` name → its content-hashed bundle (lives in dest/app/). */
+  laterGroupFiles: Record<string, string>;
   /** Content-hashed auth client filename (lives in dest/). */
   authClientFile: string;
   /** Content-hashed Capacitor bridge filename (lives in dest/). */
@@ -228,6 +235,8 @@ export declare function rewriteIndexHtml(
     bundleFile: string;
     /** Set: its address becomes `data-later` on the app bundle's tag. */
     laterFile?: string;
+    /** `laterGroups` name → its hashed bundle; each address becomes `data-later-<name>` on the same tag. */
+    laterGroupFiles?: Record<string, string>;
     authClientFile: string;
     capacitorBridgeFile: string;
     /** `browserBundles` entry → hashed filename; each replaces its own tag (exactly one). */

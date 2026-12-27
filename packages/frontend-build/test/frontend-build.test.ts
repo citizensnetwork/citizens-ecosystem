@@ -245,6 +245,44 @@ describe('laterFiles (screens only some people need)', () => {
     );
   });
 
+  it('makes a bundle of its own for each named group', () => {
+    const app = path.join(rootDir, 'public', 'app');
+    fs.mkdirSync(app, { recursive: true });
+    fs.writeFileSync(path.join(app, 'later-do.cccccccccc.js'), 'stale');
+    const result = buildFrontend(
+      makeOptions(rootDir, { appFileOrder: ['one.jsx'], laterGroups: { do: ['two.jsx'] } }),
+    );
+    expect(result.laterFile).toBe('');
+    const file = result.laterGroupFiles.do ?? '';
+    expect(file).toMatch(/^later-do\.[0-9a-f]{10}\.js$/);
+    expect(fs.readFileSync(path.join(app, file), 'utf8')).toContain('FIXTURE_TWO');
+    expect(fs.readFileSync(path.join(app, result.bundleFile), 'utf8')).not.toContain('FIXTURE_TWO');
+    expect(fs.existsSync(path.join(app, 'later-do.cccccccccc.js'))).toBe(false);
+    expect(fs.readFileSync(path.join(result.dest, 'index.html'), 'utf8')).toContain(
+      `<script src="app/${result.bundleFile}" data-later-do="app/${file}"></script>`,
+    );
+  });
+
+  it('refuses a group with a wrong name, without files, or with a file another list has', () => {
+    const one = { appFileOrder: ['one.jsx'] };
+    const wrong: Record<string, string[]>[] = [
+      { Do: ['two.jsx'] },
+      { do: [] },
+      { do: ['one.jsx'] },
+      { a: ['two.jsx'], b: ['two.jsx'] },
+    ];
+    for (const laterGroups of wrong) {
+      expect(() => buildFrontend(makeOptions(rootDir, { ...one, laterGroups }))).toThrow(
+        /laterGroups/,
+      );
+    }
+    expect(() =>
+      buildFrontend(
+        makeOptions(rootDir, { ...one, laterFiles: ['two.jsx'], laterGroups: { do: ['two.jsx'] } }),
+      ),
+    ).toThrow(/laterGroups/);
+  });
+
   it('refuses a file that is already in the app bundle, or listed twice', () => {
     for (const laterFiles of [['one.jsx'], ['x.jsx', 'x.jsx'], ['']]) {
       expect(() => buildFrontend(makeOptions(rootDir, { laterFiles }))).toThrow(/laterFiles/);

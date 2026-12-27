@@ -19,7 +19,7 @@ const ME = { id: "11111111-1111-4111-8111-111111111111", email: "owner@example.t
 
 beforeAll(() => {
   Object.assign(w, { matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }), scrollTo() {} });
-  for (const file of [...names("appFileOrder"), ...names("laterFiles")]) {
+  for (const file of [...names("appFileOrder"), ...names("laterFiles"), ...names("do")]) {
     if (file === "app.tsx") continue;      // the page itself
     new Function("window", "React", "ReactDOM", "document", browserJs(readFileSync(join(root, file), "utf8")))(window, React, ReactDOM, document);
   }

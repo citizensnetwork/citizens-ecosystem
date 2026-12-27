@@ -67,7 +67,7 @@ beforeAll(() => {
   w.Icon = ({ name }: { name: string }) => h("svg", { "data-icon": name });
   w.useBackGuard = () => {};
   w.UI = { SmartImage: () => null, Avatar: () => null };
-  ["data.tsx", "kept-lib.tsx", "lets-lib.tsx", "map-v2-strings.tsx", "map-v2-time.tsx", "do-kit.tsx", "projects.tsx"].forEach(load);
+  ["data.tsx", "kept-lib.tsx", "lets-lib.tsx", "map-v2-strings.tsx", "map-v2-time.tsx", "dialog.tsx", "do-kit.tsx", "projects.tsx"].forEach(load);
   Page = w.CommunityPage as React.ComponentType;
 });
 

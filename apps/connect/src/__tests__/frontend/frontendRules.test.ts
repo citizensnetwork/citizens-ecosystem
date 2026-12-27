@@ -22,7 +22,7 @@ describe("every screen is a typed file", () => {
     const build = read("scripts/build-frontend.js");
     const list = (name: string) => [...build.slice(build.indexOf(`${name}: [`), build.indexOf("]", build.indexOf(`${name}: [`))).matchAll(/'([\w-]+\.tsx)'/g)].map((m) => m[1]);
     const first = list("appFileOrder");
-    const later = list("laterFiles");
+    const later = [...list("laterFiles"), ...list("do")];
     expect([...first, ...later].sort()).toEqual(files);
     const page = [...read("src/frontend/index.html").matchAll(/src="app\/([\w-]+\.tsx)/g)].map((m) => m[1]);
     expect([...page].sort()).toEqual(files);

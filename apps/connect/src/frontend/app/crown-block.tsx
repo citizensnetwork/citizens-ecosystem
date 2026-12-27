@@ -53,7 +53,7 @@ function Block({ home, onClose }: { home: () => void; onClose: () => void }) {
   const W = S();
   const card = useRef<HTMLDivElement>(null);
   const first = useRef<HTMLButtonElement>(null);
-  window.DoKit.useDialog(card, first, onClose);
+  window.useDialog(card, first, onClose);
   const { here } = window.CITIZENS;
   const after = (then: () => void) => () => { onClose(); then(); };
   const tile = (a: CitizensApp) => [

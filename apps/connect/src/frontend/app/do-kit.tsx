@@ -99,32 +99,12 @@ function Line({ icon, picture, title, sub, onClick, hook }: { icon?: string; pic
     picture ? h('span', { 'data-mv2': 'do-pic', 'aria-hidden': 'true' }, picture) : h('span', { 'data-mv2': 'do-ico' }, h(Glyph, { name: icon || '', size: 20 })),
     h('span', { 'data-mv2': 'do-text' }, h('b', null, title), sub ? h('small', null, sub) : null));
 }
-const TABBABLE = 'a[href],button:not([disabled]),input:not([disabled])';
-/** A dialog of our own: focus goes in and stays in, Escape and Back close it, and focus goes back to where it came from. */
-function useDialog(card: React.RefObject<HTMLElement | null>, start: React.RefObject<HTMLElement | null>, onClose: () => void) {
-  const close = useRef(onClose);
-  close.current = onClose;
-  window.useBackGuard(true, onClose);
-  useEffect(() => {
-    const from = document.activeElement as HTMLElement | null;
-    if (start.current) start.current.focus({ preventScroll: true });
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { e.preventDefault(); close.current(); return; }
-      if (e.key !== 'Tab' || !card.current) return;
-      const all = Array.from(card.current.querySelectorAll<HTMLElement>(TABBABLE));
-      const at = all.indexOf(document.activeElement as HTMLElement);
-      if (all.length && (e.shiftKey ? at <= 0 : at === all.length - 1 || at === -1)) { e.preventDefault(); all[e.shiftKey ? all.length - 1 : 0].focus(); }
-    };
-    document.addEventListener('keydown', onKey);
-    return () => { document.removeEventListener('keydown', onKey); if (from && from.isConnected) from.focus({ preventScroll: true }); };
-  }, []);
-}
 /** The card that comes up from the foot (`side`: in from the right, the whole height): its title, a round close button, and what it holds. */
 function Sheet({ title, why, side, onClose, children }: { title: string; why?: string; side?: boolean; onClose: () => void; children?: React.ReactNode }) {
   const card = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const id = React.useId();
-  useDialog(card, heading, onClose);
+  window.useDialog(card, heading, onClose);
   return ReactDOM.createPortal(h('div', { 'data-mv2': 'do-scrim', 'data-overlay': '', 'data-side': side ? '' : undefined, onClick: (e: React.MouseEvent<HTMLDivElement>) => { if (e.target === e.currentTarget) onClose(); } },
     h('div', { ref: card, 'data-mv2': 'do-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': id },
       h('div', { 'data-mv2': 'do-sheet-bar' },
@@ -322,5 +302,5 @@ async function noteInterest(app: string): Promise<boolean> {
   return true;
 }
 
-export const DoKit = { useHere, useAreas, useGatherings, Glyph, Head, Line, Sheet, Hero, Steps, More, Blocks, GatheringCard, NeedCard, Suggest, wanted, noteInterest, useDialog };
+export const DoKit = { useHere, useAreas, useGatherings, Glyph, Head, Line, Sheet, Hero, Steps, More, Blocks, GatheringCard, NeedCard, Suggest, wanted, noteInterest };
 window.DoKit = DoKit;

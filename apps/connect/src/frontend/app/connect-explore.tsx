@@ -237,7 +237,7 @@ function Page() {
   const swipes = swipeHandlers(press, (dir: string) => { if (dir === 'right' && !s.top) slideAway(root.current, 'right', () => app.go('home', {})); }, SWIPE_IGNORE);
   return h(React.Fragment, null,
     h('div', { ref: root, className: 'ex ex-page', 'data-screen': 'explore', onFocus: K.seen, ...swipes },
-      h('div', { className: 'ex-in', 'data-asking': asking ? '' : undefined },
+      h('div', { className: 'ex-in' },
         rows.length && glow ? h('div', { className: 'ex-glow', 'aria-hidden': 'true' }, h(K.Pic, { src: glow, eager: true })) : null,
         h('div', { className: 'ex-top' }, h('button', { type: 'button', className: 'ex-rd', 'data-quiet': '', 'aria-label': window.MapV2Strings.crown.open, 'aria-haspopup': 'dialog', onClick: () => window.CrownBlock.open(() => app.go('home', {})) }, h(window.CrownMark, { size: 28 })),
           h('button', { type: 'button', className: 'ex-pill', 'data-city': x.city, onClick: () => s.open('city') }, h(K.Ico, { n: 'pin', s: 18 }), x.city || W.allSA)),
