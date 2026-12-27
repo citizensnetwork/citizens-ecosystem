@@ -1,9 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
-import { mockMapNetwork, openMap, makeSeed, FIXED_NOW, mapSettled } from "./support/map-v2";
+import { mockMapNetwork, openMap, makeSeed, FIXED_NOW, mapSettled, PIN_CHOSEN, PIN_LISTING } from "./support/map-v2";
 
 // ════════════════════════════════════════════════════════════════════
-//  "Opening hours" (founder, 2026-12-16): the lowered pin pull-up has a row under the card of a place that has hours; the raised
-//  pull-up lists the hours themselves.
+//  Opening hours on a pin: its card says whether the place is open now, as Explore's does, and the raised pull-up says when.
 // ════════════════════════════════════════════════════════════════════
 
 type Seed = Parameters<typeof mockMapNetwork>[1];
@@ -22,16 +21,13 @@ async function openMapWithHours(page: Page) {
 }
 
 test.describe("opening hours on the pin pull-up (phone)", () => {
-  test("the pin pull-up: lowered it is a row under the card, raised it lists the hours", async ({ page }) => {
+  test("the pin pull-up: the card says whether it is open, raised it lists the hours", async ({ page }) => {
     await openMapWithHours(page);
     await expect(peek(page)).toBeVisible();
-    const hoursRow = page.locator("[data-mv2='pinpeek-hours']");
-    await expect(hoursRow).toBeVisible();
-    await expect(hoursRow).toContainText("Opening hours");
-    await expect(peek(page).locator("[data-mv2='xcard-hours']")).toHaveCount(0);
-    await hoursRow.click();
+    await expect(page.locator(`${PIN_CHOSEN} .ex-ncard-stat`)).toContainText(/open|close/i);
+    await page.locator(PIN_CHOSEN).click();
     await expect(peek(page)).toHaveAttribute("data-raised", "");
-    await expect(hoursRow).toHaveCount(0);
+    await expect(page.locator(PIN_LISTING).locator("[data-line='hours']")).toBeVisible();
     await expect(peek(page).getByText("Mon-Fri 08:00-17:00").first()).toBeVisible();
   });
 });

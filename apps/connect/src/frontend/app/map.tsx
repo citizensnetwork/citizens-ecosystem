@@ -273,6 +273,13 @@ function liftOffset(el) {
 // as before (its callers pass its resting cover, --pp-peek, as footPx).
 function nearPanel(el) {
   const home = (el.closest && el.closest("[data-mv2='home']")) || el;
+  // the cards of a pin, and the listing they open, stand where Explore's pull-up stands
+  const pin = home.querySelector && home.querySelector("[data-mv2='pinpeek']:not([hidden])");
+  if (pin) {
+    if (!(pin.offsetWidth > 0) || pin.offsetWidth >= home.clientWidth * 0.9) return null;
+    const at = pin.getBoundingClientRect();
+    return { top: at.top, right: at.right, beside: true };
+  }
   const xp = home.querySelector && home.querySelector("[data-mv2='explore']");
   const host = xp && xp.parentElement;
   if (!host || host.hidden || typeof window === 'undefined' || !window.getComputedStyle) return null;
@@ -292,8 +299,9 @@ function footCover(el, footPx) {
   if (!(bottom > 0)) {
     const peek = home.querySelector && home.querySelector("[data-mv2='pinpeek']:not([hidden])");
     const near = nearPanel(el);
+    if (near && near.beside) return 0;
     if (peek) bottom = Math.max(0, box.bottom - peek.getBoundingClientRect().top);
-    else if (near && !near.beside) bottom = Math.max(0, box.bottom - near.top);
+    else if (near) bottom = Math.max(0, box.bottom - near.top);
   }
   return bottom;
 }
@@ -670,7 +678,7 @@ function StylizedMap({ markers, filterCategory, selectedId, litId, apiRef, few, 
       const S = window.MapV2Strings, P = window.MapV2Pins;
       const catLabel = cat ? cat.name : ((m.type === 'contributor' && S.pin.kind[m.kind]) || S.pin.type[m.type] || '');
       const label = P.ariaLabelFor(m, catLabel, S.pin);
-      const sig = [m.type, m.title, m.category, m.kind, m.profilePhoto, m.coverPhoto, !!m.isLive, !!m.isBusy, !!m.hasMoment, !!m.popUp,
+      const sig = [m.type, m.title, m.category, m.kind, m.profilePhoto, m.coverPhoto, !!m.isLive, !!m.isBusy, m.moment || '', !!m.popUp,
         m.broadcast ? m.broadcast.message + '|' + m.broadcast.bubbleId : '', catLabel].join('');
       // Category colour, as on main. Ideas stay on the brand gold.
       const fill = m.type === 'idea' ? '#F2BD22' : (cat ? cat.hex : '#F2BD22');

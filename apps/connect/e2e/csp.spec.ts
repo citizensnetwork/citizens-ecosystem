@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { mockAppShell } from "./support/fake-project";
-import { mockMapNetwork, mockContributorDetail, openMap, openListing, smallSeed, FIXED_NOW, type MapSeed } from "./support/map-v2";
+import { mockMapNetwork, mockContributorDetail, openMap, openListing, smallSeed, FIXED_NOW, type MapSeed, PIN_LISTING } from "./support/map-v2";
 
 // ════════════════════════════════════════════════════════════════════
 //  The strict CSP (QA fix plan PR F3, 2026-11-25): scripts and stylesheets from this origin only, no inline script, no
@@ -60,7 +60,7 @@ test.describe("no screen breaks the strict CSP (enforced since 2026-12-02)", () 
     await openMap(page, "/", 3);
     for (const id of [seed.places[0].id, seed.events[0].id, seed.contributors[0].id]) {
       await openListing(page, id);
-      await expect(page.locator("[data-mv2='sheet']")).toBeVisible();
+      await expect(page.locator(PIN_LISTING)).toBeVisible();
     }
     expect(await violations(page), "on the map").toEqual([]);
     for (const [path, screen] of [

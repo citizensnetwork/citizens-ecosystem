@@ -120,6 +120,32 @@ test.describe("the globe on a phone (real touch)", () => {
     await expect(globe(page)).toBeVisible();
   });
 
+  for (const scheme of ["light", "dark"] as const) test(`the globe is bare gold and three quarters of the zoom button's tile, which stays its tap area, with nothing behind it, and its count reads (${scheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await openAtPretoria(page, { [PTA]: TWO });
+    await expect(globe(page)).toHaveCount(1);
+    const seen = await page.evaluate(() => {
+      const at = (s: string) => document.querySelector(s)!;
+      const bare = (s: string) => { const c = getComputedStyle(at(s)); return [c.backgroundColor, c.backgroundImage, c.boxShadow]; };
+      const line = at("[data-mv2='globe-line']"), count = getComputedStyle(at("[data-mv2='globe-count']"));
+      const accent = document.createElement("i"); accent.style.color = "var(--accent)"; at("[data-mv2='globe']").appendChild(accent);
+      const gold = getComputedStyle(accent).color; accent.remove();
+      return { host: bare("[data-mv2='globe-host']"), button: bare("[data-mv2='globe']"), lines: getComputedStyle(line).fill, gold, count: [count.color, count.backgroundColor] };
+    });
+    const none = ["rgba(0, 0, 0, 0)", "none", "none"];
+    expect(seen.host).toEqual(none);
+    expect(seen.button).toEqual(none);
+    expect(seen.lines).toBe(seen.gold);
+    const light = (c: string) => { const [r, g, b] = c.match(/[\d.]+/g)!.map((n) => { const v = +n / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const [a, b] = seen.count.map(light).sort((x, y) => y - x);
+    expect((a + 0.05) / (b + 0.05)).toBeGreaterThanOrEqual(4.5);
+    const mark = (await page.locator("[data-mv2='globe-mark']").boundingBox())!, tile = (await page.locator(".maplibregl-ctrl-zoom-in").boundingBox())!;
+    // smaller than its tile ("a bit too large", founder, 2026-12-27); the finger still gets all of it
+    expect(mark.width).toBeCloseTo(tile.width * 0.75, 0);
+    expect(mark.height).toBeCloseTo(tile.height * 0.75, 0);
+    expect((await globe(page).boundingBox())!.width).toBeGreaterThanOrEqual(tile.width - 0.5);
+  });
+
   test("a real tap on the globe opens the list; a real tap on Close ends it; Back ends it too and stays in the app", async ({ page }) => {
     await openAtPretoria(page, { [PTA]: TWO });
     await expect(globe(page)).toHaveCount(1);
@@ -213,6 +239,45 @@ test.describe("the globe on a phone (real touch)", () => {
     await page.waitForTimeout(700);
     expect(servingRequests(api)).toHaveLength(3);
     await expect(globe(page)).toHaveCount(0);
+  });
+
+  test("moving to another area never blinks: the same button stays up until the answer is in", async ({ page }) => {
+    const there = { main: [listing({ id: U(30), name: "Centurion Cell", presence: "online", served: { id: CEN, name: "Centurion", level: "place" } })], also_served_by: [] };
+    const { api, extra } = installOnlineApi({ [PTA]: TWO, [CEN]: there });
+    await mockMapNetwork(page, seed0(), async (p) => {
+      await extra(p);
+      await p.route(`**/api/v1/serving?area=${CEN}`, async (route: Route) => { await new Promise((r) => setTimeout(r, 900)); await route.fallback(); });
+    });
+    await openMap(page, "/?map=v2", 1);
+    await jump(page, PRETORIA.lng, PRETORIA.lat, 11);
+    await expect(globe(page)).toHaveCount(1);
+    await globe(page).evaluate((e) => {
+      const w = window as unknown as { __gone: number; __first: Element }; w.__gone = 0; w.__first = e;
+      new MutationObserver(() => { if (!e.isConnected) w.__gone += 1; }).observe(document.body, { childList: true, subtree: true });
+    });
+    await jump(page, 28.1894, -25.8603, 11);
+    await expect(globe(page)).toHaveAttribute("aria-label", "Online in this area: loading");
+    await expect(globe(page).locator("[data-mv2='globe-count']")).toHaveCSS("opacity", "0");
+    await expect(globe(page)).toHaveAttribute("aria-label", "Online in this area: 1 listing");
+    await expect(globe(page).locator("[data-mv2='globe-count']")).toHaveCSS("opacity", "1");
+    expect(await page.evaluate(() => { const w = window as unknown as { __gone: number; __first: Element }; return [w.__gone, document.querySelector("[data-mv2='globe']") === w.__first]; })).toEqual([0, true]);
+    expect(servingRequests(api)).toHaveLength(2);
+  });
+
+  test("the areas fail to load once: the globe comes at the next settle, not only after a reopen", async ({ page }) => {
+    const { extra } = installOnlineApi({ [PTA]: TWO });
+    let fail = true;
+    await mockMapNetwork(page, seed0(), async (p) => {
+      await extra(p);
+      await p.route("**/api/v1/service-areas**", (route: Route) => (fail ? route.abort() : route.fallback()));
+    });
+    await openMap(page, "/?map=v2", 1);
+    await jump(page, PRETORIA.lng, PRETORIA.lat, 11);
+    await page.waitForTimeout(900);
+    await expect(globe(page)).toHaveCount(0);
+    fail = false;
+    await jump(page, PRETORIA.lng + 0.001, PRETORIA.lat, 11);
+    await expect(globe(page)).toHaveCount(1);
   });
 
   test("no coordinate is ever sent: the list is asked for by area id only", async ({ page }) => {

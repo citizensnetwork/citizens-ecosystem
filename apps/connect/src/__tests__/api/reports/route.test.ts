@@ -118,6 +118,13 @@ describe("POST /api/reports", () => {
     expect(res.status).toBe(201);
   });
 
+  it.each(["lets_activity", "lets_poll"])("accepts a report about a %s (migration 231)", async (target_type) => {
+    mockClient.auth.getUser.mockResolvedValueOnce({ data: { user: { id: USER_ID } }, error: null });
+    mockClient._chain._result.data = { id: NEW_REPORT_ID };
+    const res = await POST(makeReq({ target_type, target_id: VALID_TARGET, reason: "spam" }));
+    expect(res.status).toBe(201);
+  });
+
   it("returns 409 on duplicate open report", async () => {
     mockClient.auth.getUser.mockResolvedValueOnce({ data: { user: { id: USER_ID } }, error: null });
     mockClient._chain._result.data = null;

@@ -61,6 +61,8 @@
   --elev-1: 0 1px 3px rgba(10, 9, 8, 0.16);
   --elev-2: 0 8px 28px rgba(10, 9, 8, 0.22);
   --pin-shadow: drop-shadow(0 3px 5px rgba(10, 9, 8, 0.32));
+  --globe-edge: rgba(10, 9, 8, 0.72);
+  --globe-shadow: drop-shadow(0 2px 2px rgba(10, 9, 8, 0.35));
   --pin-lift: 0 3px 6px rgba(10, 9, 8, 0.3);
   --pin-icon-shade: rgba(10, 9, 8, 0.5);
   --live: #d32f2f;
@@ -275,19 +277,9 @@
   --explore-body-min: 160px;                /* the least the panel holds, so the category list always has room */
   --ctrl-btn: 36px;                         /* the map's own zoom and locate buttons */
   --crown: 52px;                            /* the home button: a glass circle on a 1px gold ring */
-  --xp-apps-h: 36px;                        /* the app hero's tab row at the head of the strip (it took the 24 px lead's place) */
   --safe-bottom: env(safe-area-inset-bottom, 0px); /* the home-indicator inset; one name so a test can stand in for a notched phone */
   --edge-hair: 2px;                         /* the hairline of air between a foot card and the screen edge (never clipped, never flush) */
-  --card-foot: 8px;                         /* the air under a card row at the screen foot: the hairline + 6 px (founder, 2026-12-23) */
-  --pp-glow-h: 160px;                       /* the listing's colour over the raised carousel's top bar */
   --pp-foot: 13px;                          /* the pin carousel sits 5 px higher still (founder, 2026-12-23) */
-  --xcard-ico: 24px;                        /* a preview card's top row: the category glyph and the Details button share this box */
-  --xp-focus-head: 124px;                   /* Where to… panel: grab area + back/close bar + tabs, above the cards */
-  --xp-focus: calc(var(--xp-focus-head) + var(--space-1) + var(--pp-square) + var(--card-foot)); /* head + the whole square card + its foot */
-  --xp-focus-head-phone: 108px;             /* the same on a phone: the handle band is 8 px (the back / close row already closes it) */
-  --xp-focus-details: 420px;                /* the same, with a Where to… card's quick details under the row */
-  --xp-card-w: 168px;                       /* unified with map-icon square preview */
-  --xp-card-img: 96px;                      /* upper band inside the square (title sits over the lower edge) */
   --z-xp-layer: 1;                          /* inside the Explore host: the panel, a row's arrows */
   --z-xp-crown: 2;                          /* the crown and the sticky nav, above the panel */
   --z-xp-rail: 3;                           /* the desktop nav, above both */
@@ -298,9 +290,6 @@
   --grp-learn: #245fba;
   --grp-audiences: #b33272;
   --grp-business: #687d20;
-  --xp-max: 720px;                          /* the desktop Explore sheet */
-  --xp-tile-size: 84px;                     /* a Where to… tile */
-  --xp-tile-size-phone: 72px;               /* ...on a phone: still two thumbs wide (>= --hit), 12 px less foot */
   --cp-max: 720px;                          /* the full Contributor profile page: reading width */
   --cp-bg-h: 72vh;                          /* its backdrop photo, fading out from the top to about the middle of the page */
   --lp-circle: 40px;                        /* a circular social button */
@@ -310,37 +299,27 @@
   --cp-plate-ico: 46%;                      /* a place's category icon on its plate */
   --hero-tile-h: 60px;                      /* one of the four equal buttons (4t) */
   --pp-rest: 66dvh;                         /* the raised pull-up at rest: a third of the map stays in view above it */
-  --pull-air: 76px;                         /* the photo in the clear, above the listing's plate */
   --pull-photo-h: 248px;                    /* the photo behind the listing's top */
-  --pull-plate: 72px;                       /* the plate in the pull-up */
   --citizen-video-h: 256px;                 /* a Citizen's intro video */
   --pull-shot: 132px;                       /* a photo in the pull-up's row */
   --cp-tick: 22px;                          /* the verified tick inside its circle */
   --cp-tile-w: 152px;                       /* an event tile on the profile */
   --cp-tile-h: 96px;
-  --xp-arrow-h: 20px;                       /* a phone's pull-up arrow row under the Where to… tiles */
-  /* a phone's lowered Where to… strip: handle band + the app tabs + tiles + the arrow row (the safe-area inset is added where it is used) */
-  --xp-strip-phone: calc(var(--space-2) + var(--space-1) + var(--space-1) + var(--xp-apps-h) + var(--space-1) + var(--space-1) + var(--xp-tile-size-phone) + var(--xp-arrow-h));
   --xp-dock-h: 64px;                        /* the sticky nav the crown becomes */
   --nav-lift: 20px;                         /* a phone's nav stands this far above the foot on every screen: the room the map's gold arrow needs */
   /* lowered strip hugs the cards (handle + square); foot dock sits outside the peek, not as empty band under cards */
-  --pp-card-w: 168px;                       /* unified square preview width */
-  --pp-card-img: 96px;                      /* image band inside the square */
-  --pp-card-body: 72px;                     /* title / meta over the lower glass */
-  --pp-glass-w: 340px;                      /* legacy horizontal glass width (raised neighbours) */
-  --pp-glass-img: 72px;
-  --pp-square: 168px;                       /* map-icon / Where-to / nav-panel square preview */
-  --pp-hours-h: 32px;                       /* opening-hours peek under the card (only when present) */
+  --pp-card-w: 196px;                       /* a pin's card is the card of Explore's pull-up; a little smaller than drawn (founder, 2026-12-27) */
+  --pp-card-h: 188px;
+  --pp-ring: 6px;                           /* the room its gold ring needs above and under it */
   --pp-arrow-fade: 48px;                    /* sideways nav: tapered fade width (no bordered pill) */
-  /* Hug the square cards flush to the screen foot (founder mockup, 2026-12-13): handle + square + tiny pad. */
-  --pp-peek: calc(var(--hit) + var(--space-1) + var(--pp-square) + var(--pp-foot) + var(--safe-bottom));
+  /* The cards close to the screen foot (founder mockup, 2026-12-13): handle, card, a tiny pad. */
+  --pp-peek: calc(var(--hit) + var(--pp-ring) + var(--pp-card-h) + var(--pp-ring) + var(--pp-foot) + var(--safe-bottom));
   --xp-sheet: transparent;                  /* Explore: map is the panel (feathered blur, no filled sheet) */
   --map-feather-blur: 20px;                 /* map softens under Explore / lowered peek content */
   --xp-tile: rgba(236, 238, 240, 0.72);     /* frosted grey glass: tiles and tabs, including the selected one */
   --xp-tile-line: rgba(39, 42, 37, 0.1);
   --xp-tile-on: rgba(255, 255, 255, 0.94);  /* the selected tab: a more opaque grey plate, ink text, no gold */
   --xp-tile-ink: #272a25;
-  --xp-muted: #6d7067;
 
   /* ── Theme bases (founder, 2026-12-08): cream light / charcoal dark; gold splash; category resonance ── */
   --theme-base: #f7f6f1;                    /* cream — also the light-map fade colour */
@@ -349,8 +328,6 @@
   --sheet-splash-bright: 1.45;              /* lifts a dark photo so the colour reads bright, not grey */
   --sheet-splash-veil: 40%;                 /* the base over the colour: dark words keep their contrast */
   --theme-line: rgba(255, 255, 255, 0.55);  /* thin frosted rim (glassmorphism edge catch) */
-  --glass-card: rgba(247, 246, 241, 0.28);  /* isolated preview / row cards */
-  --glass-card-blur: 18px;
 
   /* ── The shared look (founder, 2026-11-26): the middle ground between Me and the Explore design ──
      One card corner and one inner corner for every panel, card and preview; floating things are a little see-through
@@ -365,7 +342,6 @@
   --float-line: rgba(39, 42, 37, 0.11);     /* kept for outdoor light, where a shadow alone washes out */
   --float-glint: rgba(255, 255, 255, 0.75); /* the top highlight line of a floating thing */
   --float-shadow: 0 8px 24px rgba(54, 48, 25, 0.1);
-  --wash: 18%;                              /* category colour wash into a selected glass card */
   --veil-rgb: 255 253 247;                  /* Explore's veil over the map, as an rgb triple */
   --veil-left: 0.03;                        /* the veil tapers from the left edge ... */
   --veil-right: 0.8;                        /* ... to the right edge, the side Explore is pulled in from */
@@ -424,7 +400,7 @@
   --do-acc: var(--cn-gold-ink);
   --do-wash: 24%;                           /* how much of its own colour a block of Do carries */
   --do-fs: 15px;
-  --do-say-fs: 40px;
+  --do-say-fs: 32px;
   --live-ring-w: 3px;                       /* "here now": the ring round a picture */
   --live-ring-gap: 2.5px;
   --live-stall: 34px;                       /* ...and the stall that breaks it */
@@ -439,6 +415,7 @@
   --ex-s2: #efeae0;                         /* a quiet round button, every second date */
   --ex-pill: #ffffff;                       /* a pill inside a card */
   --ex-line: rgba(10, 9, 8, 0.13);
+  --moment-seen: #8b8b8b;                   /* the ring of a Moment that was seen */
   --ex-gild: #836100;                       /* a round icon in an open section */
   --ex-tint-n: 13%;                         /* how much of a colour is in its tint... */
   --ex-tint-to: #fbf9f5;                    /* ...and what the rest is */
@@ -465,8 +442,6 @@
   --ex-sheet-max: 560px;
   --ex-near-w: 480px;                       /* the pull-up on a wide screen... */
   --ex-near-left: 40px;                     /* ...in from the map's edge */
-  --ex-rail: 64px;                          /* the rail beside the map, shut... */
-  --ex-rail-open: 220px;                    /* ...and open */
   --z-ex-near: 1;                           /* inside the map's Explore host: the pull-up and its fade, under the nav */
   --z-ex-back: 46;                          /* "Back to Explore" over the map */
   --z-ex-sheet: 130;                        /* over the nav */
@@ -524,6 +499,8 @@
   --elev-1: 0 1px 3px rgba(0, 0, 0, 0.5);
   --elev-2: 0 8px 28px rgba(0, 0, 0, 0.6);
   --pin-shadow: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.6));
+  --globe-edge: rgba(0, 0, 0, 0.72);
+  --globe-shadow: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.6));
   --pin-lift: 0 3px 6px rgba(0, 0, 0, 0.6);
   --live: #ff5252;
 
@@ -547,18 +524,15 @@
   --xp-tile-line: rgba(247, 246, 241, 0.14);
   --xp-tile-on: rgba(90, 93, 98, 0.92);
   --xp-tile-ink: #f7f6f1;
-  --xp-muted: #a9a89c;
   --theme-base: #1b1c18;                    /* charcoal */
   --sheet-splash-veil: 66%;                 /* a little more veil in the dark: light words over bright photos */
   --sheet-splash-bright: 1;
   --theme-line: rgba(247, 246, 241, 0.28);  /* thin frosted rim on dark glass */
-  --glass-card: rgba(27, 28, 24, 0.42);
   --float-bg: rgba(27, 28, 24, 0.34);
   --float-solid: rgba(34, 31, 27, 0.58);
   --float-line: rgba(247, 246, 241, 0.14);
   --float-glint: rgba(255, 255, 255, 0.06);
   --float-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-  --wash: 22%;
   --veil-rgb: 12 11 10;
   --pt-track: #4a443b;
   --ex-s0: #0d0c0b;
@@ -566,6 +540,7 @@
   --ex-s2: #2b2620;
   --ex-pill: #1c1916;
   --ex-line: rgba(247, 244, 238, 0.16);
+  --moment-seen: #a3a3a3;
   --ex-gild: #dcc78f;
   --ex-tint-n: 42%;
   --ex-tint-to: #14120f;
@@ -2646,52 +2621,80 @@ a[data-mv2='card2'],
   height: var(--ctrl-btn);
 }
 /* ── 4h. Online in this area (app/map-v2-online.tsx, issue #259): the globe button and its list ──
-   The button lives in a MapLibre control group, so it sits with zoom and locate and shares their look and their --hit size. One
+   The button lives in a MapLibre control group, so it sits with zoom and locate. It is a bare gold globe, three quarters
+   of their tiles, with no tile of its own (founder, 2026-12-27); the whole tile's place still takes the finger: a fine dark edge and a small shadow keep it clear on any map. One
    200 ms fade on first appearance (the duration token is 0 under reduced motion); nothing loops. */
+.maplibregl-ctrl-group[data-mv2='globe-host']:not(:empty) {
+  background: none;
+  box-shadow: none;
+}
 /* MapLibre's own `.maplibregl-ctrl-group button { display: block }` outranks a bare attribute selector, which left the
-   globe sitting on the text baseline, off centre (founder, 2026-12-20). The class is repeated here so the flex centring wins,
-   and the icon is a block so no baseline gap is added under it. */
+   globe sitting on the text baseline, off centre (founder, 2026-12-20). The class is repeated here so this wins. */
 .maplibregl-ctrl-group button[data-mv2='globe'],
 [data-mv2='globe'] {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--accent-ink);
+  background: none;
+  border-radius: var(--radius-full);
   animation: mv2-globe-in var(--dur-base) var(--ease-enter) both;
 }
-[data-mv2='globe'] > svg {
+/* the finger gets more than the eye sees, without reaching the button below */
+[data-mv2='globe']::after {
+  content: '';
+  position: absolute;
+  inset: calc(var(--space-1) * -1);
+}
+[data-mv2='globe-mark'] {
   display: block;
   flex: none;
+  width: 75%;
+  height: 75%;
+  filter: var(--globe-shadow);
+}
+[data-mv2='globe-edge'] {
+  fill: none;
+  stroke: var(--globe-edge);
+  stroke-width: 14;
+}
+[data-mv2='globe-line'] {
+  fill: var(--accent);
 }
 @keyframes mv2-globe-in {
   from {
     opacity: 0;
   }
 }
-[data-mv2='globe'][aria-expanded='true'] {
-  background: var(--accent);
-  color: var(--accent-contrast);
+[data-mv2='globe'][aria-expanded='true'] [data-mv2='globe-mark'] {
+  filter: drop-shadow(0 0 var(--space-2) var(--accent));
 }
 [data-mv2='globe']:focus-visible {
   outline: var(--focus-w) solid var(--focus-ring);
-  outline-offset: calc(var(--focus-offset) * -1);
+  outline-offset: var(--focus-offset);
 }
+/* the count, in the text colour so it stands apart from the gold, on the globe's shoulder */
 [data-mv2='globe-count'] {
   position: absolute;
-  top: var(--space-1);
-  right: var(--space-1);
+  top: calc(var(--space-1) * -1);
+  right: 0;
   box-sizing: border-box;
-  min-width: var(--space-5);
-  height: var(--space-5);
+  min-width: var(--space-4);
+  height: var(--space-4);
   padding: 0 var(--space-1);
   border-radius: var(--radius-full);
-  background: var(--accent);
-  color: var(--accent-contrast);
+  background: var(--text-1);
+  color: var(--surface-1);
   font-size: var(--fs-1);
-  line-height: var(--space-5);
+  line-height: var(--space-4);
   font-weight: var(--fw-semibold);
   text-align: center;
+  transition: opacity var(--dur-fast) var(--ease-enter);
+}
+/* another area is being asked: its number is not known, so the old one leaves unless the answer is quicker than a blink */
+[data-mv2='globe'][data-waiting] [data-mv2='globe-count'] {
+  opacity: 0;
+  transition-delay: var(--dur-fast);
 }
 [data-mv2='online-sheet'] {
   position: absolute;
@@ -2789,8 +2792,11 @@ a[data-mv2='card2'],
   text-align: center;
 }
 @media (hover: hover) {
-  [data-mv2='globe']:hover {
-    background: var(--surface-2);
+  .maplibregl-ctrl-group button[data-mv2='globe']:not(:disabled):hover {
+    background: none;
+  }
+  [data-mv2='globe']:hover [data-mv2='globe-mark'] {
+    filter: drop-shadow(0 0 var(--space-2) var(--accent));
   }
 }
 
@@ -3276,23 +3282,7 @@ button[data-mv2='quiet-main'] {
 [data-mv2='cat']:active {
   transform: scale(0.98);
 }
-[data-mv2='explore-empty'] {
-  margin: 0;
-  padding: var(--space-3) 0;
-  font-size: var(--fs-2);
-  line-height: var(--lh-2);
-  color: var(--text-2);
-}
-[data-mv2='explore-card'] > [data-mv2='card2'] {
-  flex: 1 1 auto;
-  min-width: 0;
-  border-top: var(--select-w) solid var(--cat-c, var(--divider));
-}
-/* the home panel's cards (founder, 2026-10-30): narrower, a flatter picture and tighter padding, so more of the map shows */
-[data-mv2='explore-card'][data-selected] > [data-mv2='card2'] {
-  border-color: var(--accent-ink);
-  box-shadow: 0 0 0 var(--select-w) var(--accent-ink);
-}
+
 /* the chip's outline in the group colour: 4m (shared with the clean map's sheet) */
 [data-mv2='card-media'][data-tile] {
   display: flex;
@@ -3300,46 +3290,7 @@ button[data-mv2='quiet-main'] {
   justify-content: center;
   color: var(--cat-c, var(--text-2));
 }
-/* One height for the panel, whatever it holds: a new ranking refills the same cards (a pan, a pill), so every card keeps
-   two title lines and one line each for the chip and the distance, and the row's mouse arrows sit in the header line
-   beside "See all" instead of adding a line. Nothing above the map moves when the cards change (layout shift). */
-[data-mv2='explore-card'] [data-mv2='row-title'] {
-  min-height: calc(var(--lh-2) * 2);
-}
-/* the distance line is there before the map knows where it is (chip, two title lines, distance, and their gaps) */
-[data-mv2='explore-card'] [data-mv2='card-copy'] {
-  min-height: calc(var(--lh-1) * 2 + var(--lh-2) * 2 + var(--space-2) * 2);
-}
-[data-mv2='explore-card'] [data-mv2='card-chip'] {
-  max-width: 100%;
-  overflow: hidden;
-  white-space: nowrap;
-}
-[data-mv2='explore-card'] [data-mv2='card-chip-label'] {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-[data-mv2='explore-card'] [data-mv2='card-meta'] {
-  flex-wrap: nowrap;
-  overflow: hidden;
-  white-space: nowrap;
-}
-/* What the next tap does ("Tap again to open"), in words, over the picture's corner: it takes no space, so choosing a
-   pin or a card never resizes the panel */
-[data-mv2='explore-badge'] {
-  position: absolute;
-  top: calc(var(--space-3) + var(--space-2));
-  left: calc(var(--space-3) + var(--space-2));
-  z-index: var(--z-sticky);
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-full);
-  background: var(--accent);
-  color: var(--accent-contrast);
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  font-weight: var(--fw-semibold);
-  pointer-events: none;
-}
+
 
 /* ── 4l. The folding nav (app/map-v2-nav.tsx, issue #210) ──────────────
    Folded: one round frosted button with a gold ring, bottom centre, showing where you are. Open: a frosted bar of
@@ -3487,13 +3438,7 @@ button[data-mv2='quiet-main'] {
   }
 }
 /* ── 4n. The pull-up's header and a sheet panel's way in ── */
-[data-mv2='xhead'] {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: 0 0 var(--space-3);
-  font-family: var(--font-body);
-}
+
 /* C41: "Open to collaborate". Gold fill with the contrast label (never white on gold).
    Words carry the meaning; the icon is decorative. Not a control, so it does not take a hit target. */
 [data-mv2='collab-chip'] {
@@ -3513,12 +3458,7 @@ button[data-mv2='quiet-main'] {
 [data-mv2='collab-chip'] svg {
   flex: none;
 }
-[data-mv2='explore-card'] [data-mv2='card-chip'] {
-  align-self: flex-start;
-  padding: 0 var(--space-2);
-  border: 1px solid var(--cat-c, var(--divider));
-  border-radius: var(--radius-full);
-}
+
 [data-mv2='panel'][data-enter='next'] {
   animation: mv2-panel-next var(--dur-base) var(--ease-enter) both;
 }
@@ -3588,167 +3528,7 @@ button[data-mv2='quiet-main'] {
   pointer-events: none;
   transform: translateY(-50%);
 }
-[data-mv2='where-block'] {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding-top: var(--space-1);
-}
-[data-mv2='where-lead'] {
-  margin: 0;
-  padding: var(--space-1) var(--space-5) 0;
-  font-family: var(--font-body);
-  font-size: var(--fs-3);
-  line-height: var(--lh-3);
-  font-weight: var(--fw-semibold);
-  letter-spacing: -0.01em;
-  color: var(--text-1);
-}
-[data-mv2='explore-scroll'] {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow: hidden;
-  scrollbar-width: none;
-}
-[data-mv2='xsec-h'] small {
-  font-family: var(--font-body);
-  font-size: var(--fs-1);
-  color: var(--xp-muted);
-}
-[data-mv2='xsec-h'] small {
-  min-width: 0;
-  text-align: right;
-}
-/* "All types" and "Close": plain words to tap (founder, 2026-11-17), with a full-size target around them */
-[data-mv2='explore-tiles'] {
-  display: flex;
-  gap: var(--space-3);
-  overflow-x: auto;
-  padding: var(--space-1) var(--space-5) var(--space-3);
-  scrollbar-width: none;
-}
-[data-mv2='explore-tile'] {
-  flex: 0 0 auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-1);
-  width: var(--xp-tile-size);
-  height: var(--xp-tile-size);
-  padding: 0;
-  border: 1px solid var(--xp-tile-line);
-  border-radius: var(--radius-lg);
-  background: var(--xp-tile);
-  color: var(--text-1);
-  font-family: var(--font-body);
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  font-weight: var(--fw-semibold);
-  white-space: nowrap;
-  cursor: pointer;
-}
-[data-mv2='explore-tiles'][data-tabs] {
-  align-items: center;
-  gap: var(--space-2);
-  padding-bottom: var(--space-2);
-}
-[data-mv2='explore-tiles'][data-tabs] [data-mv2='explore-tile'] {
-  flex-direction: row;
-  width: auto;
-  min-width: var(--hit);
-  height: var(--hit);
-  padding: 0 var(--space-3);
-  border-radius: var(--radius-full);
-}
-[data-mv2='explore-tiles'][data-tabs] [data-mv2='explore-tile']:has(svg) {
-  padding-left: var(--space-2);
-}
-[data-mv2='explore-tile'][aria-selected='true'] {
-  background: var(--xp-tile-on);
-  color: var(--xp-tile-ink);
-  border-color: var(--text-1);
-}
-[data-mv2='explore-tile'] svg {
-  width: var(--space-6);
-  height: var(--space-6);
-}
-[data-mv2='explore-tiles'][data-tabs] [data-mv2='explore-tile'] svg {
-  width: var(--icon-sm);
-  height: var(--icon-sm);
-}
-[data-mv2='explore-empty'] {
-  margin: 0;
-  padding: var(--space-2) var(--space-5) var(--space-4);
-  font-size: var(--fs-2);
-  color: var(--xp-muted);
-}
-/* Focus chrome: subtle Back / Close on the corners (no "Live and nearby" / "Close" labels). */
-[data-mv2='xfocus-chrome'] {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: var(--hit);
-  padding: 0 var(--space-2);
-}
-/* Floating Back / Close only — no circular plate (founder, 2026-12-09). */
-[data-mv2='xfocus-back'],
-[data-mv2='xfocus-close'] {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--hit);
-  height: var(--hit);
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  -webkit-appearance: none;
-  appearance: none;
-  color: var(--text-2);
-  cursor: pointer;
-  opacity: 0.9;
-}
-[data-mv2='xfocus-back']:hover,
-[data-mv2='xfocus-close']:hover,
-[data-mv2='xfocus-back']:focus-visible,
-[data-mv2='xfocus-close']:focus-visible {
-  opacity: 1;
-  color: var(--text-1);
-  outline: var(--focus-w) solid var(--focus-ring);
-  outline-offset: var(--focus-offset);
-}
-/* the focus: tabs and the cards. Its height is the panel's (--xp-focus). */
-[data-mv2='xsec-h'] {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-5) var(--space-2);
-}
-[data-mv2='xsec-h'] h3 {
-  flex: none;
-  margin: 0;
-  font-family: var(--font-body);
-  font-size: var(--fs-3);
-  line-height: var(--lh-3);
-  font-weight: var(--fw-semibold);
-  letter-spacing: -0.01em;
-}
-/* a row's title takes the row over (its focus): it reads as the title it is, with a chevron-free plain button */
-[data-mv2='xsec-go'] {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
+
 [data-mv2='xrow'] {
   display: flex;
   align-items: stretch;
@@ -3758,277 +3538,7 @@ button[data-mv2='quiet-main'] {
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
 }
-/* Unified square preview cards (map-icon / Where-to / nav-panel): image inside bounds, title over lower glass. */
-[data-mv2='xcard'] {
-  position: relative;
-  flex: 0 0 auto;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: flex-end;
-  width: var(--pp-square);
-  height: var(--pp-square);
-  min-height: var(--pp-square);
-  padding: 0;
-  border: 1px solid var(--theme-line);
-  border-radius: var(--radius-card);
-  background:
-    linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--glass-card) 88%, transparent) 42%, var(--glass-card) 100%),
-    linear-gradient(160deg, color-mix(in srgb, var(--card-pin, var(--accent)) var(--wash), transparent) 0%, transparent 55%),
-    color-mix(in srgb, var(--glass-card) 72%, transparent);
-  color: var(--text-1);
-  font-family: var(--font-body);
-  text-align: left;
-  overflow: hidden;
-  scroll-snap-align: start;
-  -webkit-backdrop-filter: blur(var(--glass-card-blur));
-  backdrop-filter: blur(var(--glass-card-blur));
-  box-shadow: inset 0 1px var(--float-glint), var(--float-shadow);
-  cursor: pointer;
-}
-/* A focus row brings the chosen card to the middle (founder, 2026-11-25), so every card, the first and last too,
-   can sit there: half a row of room at each end, and cards snap by their middles. */
-[data-mv2='xfocus'] [data-mv2='xrow'] {
-  padding-bottom: var(--card-foot);
-  padding-inline: calc(50% - var(--pp-square) / 2);
-  scroll-padding-inline: calc(50% - var(--pp-square) / 2);
-}
-[data-mv2='xfocus'] [data-mv2='xcard'] {
-  scroll-snap-align: center;
-  transition: transform var(--dur-fast) var(--ease-enter);
-}
-/* With a card chosen in a focus row (Where to…, an app's tab), its neighbours shrink a little too, like the pin carousel's. */
-[data-mv2='xfocus'] [data-mv2='xrow']:has([data-mv2='xcard'][data-selected]) [data-mv2='xcard']:not([data-selected]) {
-  transform: scale(0.94);
-}
-/* Gold splash + category resonance on the chosen card (founder, 2026-12-08).
-   Bottom layer is a solid colour-mix so getComputedStyle.backgroundColor differs from plain glass. */
-[data-mv2='xcard'][data-selected] {
-  outline: var(--focus-w) solid var(--accent);
-  outline-offset: calc(var(--space-1) * -1);
-  border-color: color-mix(in srgb, var(--card-pin, var(--accent)) 55%, var(--theme-line));
-  background:
-    radial-gradient(120% 80% at 0% 0%, color-mix(in srgb, var(--accent) 28%, transparent), transparent 55%),
-    linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--glass-card) 90%, transparent) 40%, var(--glass-card) 100%),
-    linear-gradient(160deg, color-mix(in srgb, var(--card-pin, var(--accent)) 28%, transparent) 0%, transparent 60%),
-    color-mix(in srgb, var(--card-pin, var(--accent)) 22%, var(--glass-card));
-}
-/* The cover photo is the whole card's backdrop (founder, 2026-12-16): it fills the square, shows above the title and fades
-   out behind the text block, which sits on the card's lowest edge. Only a listing with a photo draws this layer. */
-[data-mv2='xcard-img'] {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  border-radius: var(--radius-card);
-  overflow: hidden;
-  pointer-events: none;
-}
-[data-mv2='xcard-img'] img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  -webkit-mask-image: linear-gradient(180deg, black 0%, black 22%, transparent 62%);
-  mask-image: linear-gradient(180deg, black 0%, black 22%, transparent 62%);
-}
-/* Top row: the category glyph (left), the distance (middle), the Details button (right). The glyph and the button share
-   one box (--xcard-ico); the middle column is the rest, so the distance is centred whether or not the button shows. */
-[data-mv2='xcard-head'] {
-  position: absolute;
-  top: var(--space-2);
-  left: var(--space-2);
-  right: var(--space-2);
-  z-index: var(--z-sticky);
-  display: grid;
-  grid-template-columns: var(--xcard-ico) minmax(0, 1fr) var(--xcard-ico);
-  align-items: center;
-  column-gap: var(--space-2);
-  min-height: var(--xcard-ico);
-  pointer-events: none;
-}
-[data-mv2='xcard-glyph'] {
-  grid-column: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--xcard-ico);
-  height: var(--xcard-ico);
-  color: var(--card-pin, var(--text-2));
-}
-[data-mv2='xcard-glyph'] svg,
-[data-mv2='xcard-glyph'] .inline-icon {
-  width: var(--icon-sm);
-  height: var(--icon-sm);
-}
-[data-mv2='xcard-dist'] {
-  grid-column: 2;
-  justify-self: center;
-  max-width: 100%;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  color: var(--text-2);
-  font-family: var(--font-body);
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  font-weight: var(--fw-semibold);
-}
-/* A photo sits behind the row: give its three parts a quiet glass plate so they stay readable on any picture. */
-[data-mv2='xcard'][data-has-img] [data-mv2='xcard-glyph'] {
-  border-radius: var(--radius-full);
-  background: var(--glass-bg);
-}
-[data-mv2='xcard'][data-has-img] [data-mv2='xcard-dist'] {
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-full);
-  background: var(--glass-bg);
-  color: var(--text-1);
-}
-/* Details button: the same box as the glyph, a gold ring and an arrow. The card is the button; this only says what the
-   next tap does, so it takes no pointer. */
-[data-mv2='xcard-cue'] {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  grid-column: 3;
-  width: var(--xcard-ico);
-  height: var(--xcard-ico);
-  padding: 0;
-  border: 1px solid var(--accent);
-  border-radius: var(--radius-full);
-  background: color-mix(in srgb, var(--theme-base) 45%, transparent);
-  color: var(--accent-ink);
-  pointer-events: none;
-}
-[data-mv2='xcard-cue'] svg {
-  display: block;
-  width: var(--icon-sm);
-  height: var(--icon-sm);
-}
-[data-mv2='xcard-live'],
-[data-mv2='xcard-hours'] {
-  position: absolute;
-  top: calc(var(--space-2) + var(--xcard-ico) + var(--space-1));
-  left: var(--space-2);
-  z-index: var(--z-sticky);
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-full);
-  background: var(--glass-bg);
-  color: var(--text-1);
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  font-weight: var(--fw-semibold);
-}
-[data-mv2='xcard-hours'] svg {
-  flex: 0 0 auto;
-  color: var(--accent-ink);
-}
-[data-mv2='xcard-live'] i {
-  width: var(--space-2);
-  height: var(--space-2);
-  border-radius: var(--radius-full);
-  background: var(--live);
-}
-[data-mv2='xcard-body'] {
-  position: relative;
-  z-index: var(--z-sticky);
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  gap: var(--space-1);
-  flex: 0 1 auto;
-  min-height: 0;
-  min-width: 0;
-  padding: var(--space-2) var(--space-3) var(--space-3);
-  background: transparent;
-  font-family: var(--font-body);
-}
-/* Over a photo the text block keeps a cream / charcoal scrim that rises from the lowest edge, so every line reads. */
-[data-mv2='xcard'][data-has-img] [data-mv2='xcard-body']::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    180deg,
-    transparent 0%,
-    color-mix(in srgb, var(--theme-base) 78%, transparent) 34%,
-    color-mix(in srgb, var(--theme-base) 90%, transparent) 100%
-  );
-}
-/* The text lines are positioned so they paint above the scrim (which comes first in the body). */
-[data-mv2='xcard-body'] > * {
-  position: relative;
-}
-[data-mv2='xcard-top'] {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-}
-[data-mv2='xcard'][data-kind='event'] {
-  border-color: color-mix(in srgb, var(--cat-c, var(--xp-tile-line)) 35%, var(--xp-tile-line));
-}
-[data-mv2='xcard-body'] b {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  font-family: var(--font-body);
-  font-size: var(--fs-2);
-  font-weight: var(--fw-semibold);
-  line-height: var(--lh-2);
-}
-/* Where to…: the chosen card's quick details under the row (founder, 2026-11-25) */
-[data-mv2='xcard-by'] {
-  display: block;
-  padding-left: var(--space-3);
-  color: var(--xp-muted);
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  font-weight: var(--fw-regular);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-[data-mv2='xcard-body'] small,
-[data-mv2='xcard-chip'],
-[data-mv2='xcard-meta'] {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-family: var(--font-body);
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  font-weight: var(--fw-regular);
-  color: var(--xp-muted);
-}
-[data-mv2='xcard-chip'] {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  max-width: 100%;
-}
-[data-mv2='xcard-chip'] > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-/* gold pin / calendar under the category, with street·building·suburb or the event date */
-[data-mv2='xcard-meta'] {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  max-width: 100%;
-  color: var(--text-2);
-}
-[data-mv2='xcard-meta'] svg {
-  flex: none;
-  width: var(--icon-sm);
-  height: var(--icon-sm);
-  color: var(--accent);
-}
+
 /* the nav's swipe zone exists on a phone only (the fade bar, below) */
 [data-mv2='nav-swipe'] {
   display: none;
@@ -4161,16 +3671,6 @@ button[data-mv2='quiet-main'] {
     mask-image: linear-gradient(to top, black calc(var(--fade-bar-mask) + var(--nav-over) / 2), transparent 100%);
     bottom: calc((var(--safe-bottom) + var(--space-1) + var(--nav-lift) + var(--nav-over)) * -1);
   }
-  /* The phone's own sizes: smaller tiles, a handle band of 8 px, the arrow row inside the strip. */
-  [data-mv2='home'] {
-    --xp-tile-size: var(--xp-tile-size-phone);
-    --xp-focus-head: var(--xp-focus-head-phone);
-    --xp-focus: calc(var(--xp-focus-head-phone) + var(--space-1) + var(--pp-square) + var(--card-foot));
-  }
-  /* the tiles keep the arrow row clear below them, so the next row never peeks into it */
-  [data-mv2='where-block'] [data-mv2='explore-tiles'] {
-    padding-bottom: calc(var(--xp-arrow-h) + var(--safe-bottom));
-  }
   [data-mv2='home']:has([data-mv2='pinpeek']:not([hidden])) [data-mv2='explore-dock'][data-ride] {
     visibility: hidden;
     pointer-events: none;
@@ -4246,65 +3746,15 @@ button[data-mv2='quiet-main'] {
   width: calc(var(--space-5) * 1.15);
   height: calc(var(--space-5) * 1.15);
 }
-[data-mv2='explore-tile']:focus-visible,
-[data-mv2='xsec-go']:focus-visible,
-[data-mv2='xcard']:focus-visible,
 [data-mv2='explore-nav']:focus-visible,
 [data-mv2='xarrow']:focus-visible,
-[data-mv2='explore-more']:focus-visible,
 [data-mv2='filter-row']:focus-visible,
 [data-mv2='filter-chip-x']:focus-visible,
 [data-mv2='home-find']:focus-visible {
   outline: var(--focus-w) solid var(--focus-ring);
   outline-offset: var(--focus-offset);
 }
-/* "Explore more": only drawn where the nav is hidden (inside the raised pin pull-up). One quiet line, a touch target tall. */
-[data-mv2='explore-more'] {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  width: 100%;
-  min-height: var(--hit);
-  margin: 0;
-  padding: 0 var(--space-5);
-  border: 0;
-  background: none;
-  color: var(--accent-ink);
-  cursor: pointer;
-}
-[data-mv2='explore-more'] svg {
-  width: var(--icon-sm);
-  height: var(--icon-sm);
-}
-[data-mv2='explore-more'] small {
-  color: var(--accent-ink);
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  font-weight: var(--fw-semibold);
-}
-/* a category row is drawn once it nears the panel's visible part; this holds its exact height until then */
-[data-mv2='xrow-hold'] {
-  height: calc(var(--pp-square) + var(--space-1) + var(--space-3));
-  display: flex;
-  gap: var(--space-2);
-  overflow: hidden;
-}
-/* the outlines of the cards a held row will draw, quiet, so its heading never sits over an empty block */
-[data-mv2='xrow-ghost'] {
-  flex: 0 0 auto;
-  width: var(--pp-square);
-  height: var(--pp-square);
-  border: 1px dashed var(--theme-line);
-  border-radius: var(--radius-card);
-  opacity: 0.55;
-}
-/* Where to… while the feeds arrive: the tiles' own boxes, quiet, so the strip keeps its height and nothing flashes in */
-[data-mv2='explore-tile'][data-skeleton] {
-  border-style: dashed;
-  opacity: 0.55;
-  pointer-events: none;
-}
+
 [data-mv2='xrow-wrap'] {
   position: relative;
 }
@@ -4557,15 +4007,12 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 /* ── Pack 09. The map home's levels (founder, 2026-11-18; app/home.tsx, app/map-v2-explore.tsx PinCarousel) ──────
    Level 2, a pin tapped: the pin carousel rests at the foot (--pp-peek), its cards the Explore row's own, the chosen one
    in the middle; the crown rides on its top edge. Level 3, the chosen card tapped again: the same box rises (transform
-   only, like the Explore panel) with a sticky bar (Back, Close) and the card's details below the cards. */
+   only) and the listing takes the cards' place, as Explore's sheet draws it (explore.css; founder, 2026-12-27). */
 [data-mv2='home'] {
   /* raised: it stops below the top bar's buttons, so a slice of map and the Search button stay in view */
   --pp-full: calc(100% - var(--hit) - var(--space-7) - env(safe-area-inset-top, 0px));
 }
-/* Opening-hours strip under the card: grow the lowered peek only when that row exists. */
-[data-mv2='home']:has([data-mv2='pinpeek-hours']) {
-  --pp-peek: calc(var(--hit) + var(--space-1) + var(--pp-square) + var(--pp-hours-h) + var(--pp-foot) + var(--safe-bottom));
-}
+
 [data-mv2='pinpeek'] {
   position: absolute;
   left: 0;
@@ -4579,7 +4026,7 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   height: var(--pp-full);
   margin: 0;
   padding: 0 0 calc(var(--safe-bottom) + var(--pp-foot));
-  /* Lowered: map stays visible; glass lives on the card. Raised keeps a soft sheet. */
+  /* Lowered: the map stays visible around the cards. Raised it is a sheet. */
   border: 0;
   border-radius: var(--radius-card) var(--radius-card) 0 0;
   background: transparent;
@@ -4637,9 +4084,6 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   animation: mv2-pp-in var(--dur-base) var(--ease-enter) both,
     mv2-pp-tug var(--pp-tug-dur) var(--ease-enter) var(--pp-tug-delay) var(--pp-tug-cycles);
 }
-[data-mv2='home']:not([data-narrow]) [data-mv2='pinpeek'][data-hint]:not([data-raised]) {
-  animation: mv2-pp-tug var(--pp-tug-dur) var(--ease-enter) var(--pp-tug-delay) var(--pp-tug-cycles);
-}
 @media (prefers-reduced-motion: reduce) {
   [data-mv2='pinpeek'][data-hint] {
     animation: none;
@@ -4648,14 +4092,10 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 [data-mv2='pinpeek'][hidden] {
   display: none;
 }
+/* Raised: a sheet, the very same as Explore's (how it looks is in explore.css, beside .ex-sheet) */
 [data-mv2='pinpeek'][data-raised] {
-  /* Same map-as-panel language as Explore / lowered peek — one panel type, not a second sheet. */
-  background: transparent;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  border: 0;
-  box-shadow: none;
-  /* Section itself does not scroll — pinpeek-body does (bar stays fixed). */
+  padding-bottom: 0;
+  /* the section itself does not scroll, pinpeek-body does: the handle and the listing's top stay */
   overflow: hidden;
   touch-action: auto;
   transform: translateY(0);
@@ -4669,35 +4109,15 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   --pp-ta-row: pan-x;
   transform: translateY(max(0px, calc(100% - var(--pp-rest))));
 }
-[data-mv2='pinpeek'][data-raised][data-rest]:not([data-drag]) [data-mv2='pinpeek-body'] {
-  flex: 0 0 auto;
-  height: calc(min(100%, var(--pp-rest)) - var(--hit));
+/* what of the panel is below the screen at rest: it takes that room, so the body is only as tall as what shows */
+[data-mv2='pinpeek-rest'] {
+  display: none;
 }
-[data-mv2='pinpeek'][data-raised]::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 0;
-  pointer-events: none;
+[data-mv2='pinpeek'][data-raised][data-rest]:not([data-drag]) [data-mv2='pinpeek-rest'] {
   display: block;
-  height: 100%;
-  background: linear-gradient(
-    180deg,
-    transparent 0%,
-    color-mix(in srgb, var(--theme-base) 18%, transparent) 12%,
-    color-mix(in srgb, var(--theme-base) 55%, transparent) 42%,
-    color-mix(in srgb, var(--theme-base) 78%, transparent) 100%
-  );
-  /* The raised details scroll over the map: the same frosted blur as Explore and the lowered peek, not a bare tint
-     (a bare tint let pins and labels show through the scrolled content). */
-  -webkit-backdrop-filter: blur(var(--map-feather-blur));
-  backdrop-filter: blur(var(--map-feather-blur));
-  -webkit-mask-image: linear-gradient(180deg, transparent 0%, black 10%, black 100%);
-  mask-image: linear-gradient(180deg, transparent 0%, black 10%, black 100%);
+  flex: 0 0 max(0px, calc(100% - var(--pp-rest)));
 }
-/* Raised: only the details (cover + rest) — hide the neighbour preview cards. */
+/* Raised: the listing stands where the cards stood. */
 [data-mv2='pinpeek'][data-raised] [data-mv2='xrow-wrap'][data-peek] {
   display: none;
 }
@@ -4731,24 +4151,17 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 [data-mv2='pinpeek'][data-raised] [data-mv2='pinpeek-body'] *::after {
   touch-action: var(--pp-ta);
 }
-[data-mv2='pinpeek'][data-raised] [data-mv2='pinpeek-body'] [data-mv2='xrow'],
-[data-mv2='pinpeek'][data-raised] [data-mv2='pinpeek-body'] [data-mv2='xrow'] *,
+[data-mv2='pinpeek'][data-raised] [data-mv2='pinpeek-body'] .ex-hs,
+[data-mv2='pinpeek'][data-raised] [data-mv2='pinpeek-body'] .ex-hs *,
 [data-mv2='pinpeek'][data-raised] [data-mv2='pinpeek-body'] [data-mv2='hrow'] [data-layout='row'],
 [data-mv2='pinpeek'][data-raised] [data-mv2='pinpeek-body'] [data-mv2='hrow'] [data-layout='row'] * {
   touch-action: var(--pp-ta-row);
 }
+/* a wide screen: it stands where Explore's pull-up stands, beside the middle of the map */
 [data-mv2='home']:not([data-narrow]) [data-mv2='pinpeek'] {
-  left: 50%;
+  left: var(--ex-near-left);
   right: auto;
-  width: min(var(--xp-max), calc(100% - var(--space-8)));
-  transform: translateX(-50%) translateY(calc(100% - var(--pp-peek)));
-  animation: none;
-}
-[data-mv2='home']:not([data-narrow]) [data-mv2='pinpeek'][data-raised] {
-  transform: translateX(-50%);
-}
-[data-mv2='home']:not([data-narrow]) [data-mv2='pinpeek'][data-raised][data-rest] {
-  transform: translateX(-50%) translateY(max(0px, calc(100% - var(--pp-rest))));
+  width: min(var(--ex-near-w), 52%);
 }
 [data-mv2='pinpeek'] > [data-mv2='pinpeek-bar'] {
   position: relative;
@@ -4789,15 +4202,9 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   box-shadow: none;
   border-radius: 0;
 }
-[data-mv2='pinpeek'][data-raised] [data-mv2='pinpeek-bar'] {
-  padding-left: var(--space-1);
-  background: transparent;
-  border-bottom: 0;
-}
-[data-mv2='pinpeek-back'],
-[data-mv2='pinpeek-close'] {
+[data-mv2='pinpeek-bar'] > [data-mv2='pinpeek-close'] {
   pointer-events: auto;
-  /* above the centred handle (rail+1) so X / Back stay clickable */
+  /* above the centred handle (rail+1) so X stays clickable */
   z-index: calc(var(--z-xp-rail) + 2);
 }
 [data-mv2='pinpeek-bar'] [data-mv2='handle'] {
@@ -4849,8 +4256,7 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   z-index: calc(var(--z-controls) + 4);
   pointer-events: none;
 }
-[data-mv2='pinpeek-back'],
-[data-mv2='pinpeek-close'] {
+[data-mv2='pinpeek-bar'] > [data-mv2='pinpeek-close'] {
   flex: none;
   display: inline-flex;
   align-items: center;
@@ -4871,8 +4277,7 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   font-weight: var(--fw-semibold);
   cursor: pointer;
 }
-[data-mv2='pinpeek-back']:focus-visible,
-[data-mv2='pinpeek-close']:focus-visible,
+[data-mv2='pinpeek-bar'] > [data-mv2='pinpeek-close']:focus-visible,
 [data-mv2='xrow-wrap'][data-peek] [data-mv2='xarrow']:focus-visible {
   outline: var(--focus-w) solid var(--focus-ring);
   outline-offset: var(--focus-offset);
@@ -4884,70 +4289,31 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 }
 [data-mv2='xrow'][data-row='peek'] {
   position: relative;
-  padding-inline: calc(50% - var(--pp-square) / 2);
-  padding-bottom: 0;
-  scroll-padding-inline: calc(50% - var(--pp-square) / 2);
+  padding: var(--pp-ring) calc(50% - var(--pp-card-w) / 2);
+  scroll-padding-inline: calc(50% - var(--pp-card-w) / 2);
   touch-action: pan-x;
 }
-/* Raised: a little air under the (hidden) preview row before details. */
-[data-mv2='pinpeek'][data-raised] [data-mv2='xrow'][data-row='peek'] {
-  padding-bottom: var(--space-2);
-}
-[data-mv2='xrow'][data-row='peek'] [data-mv2='xcard'] {
+[data-mv2='xrow'][data-row='peek'] > .ex-ncard {
+  flex: none;
   scroll-snap-align: center;
 }
-/* category colour ring (not gold) on the chosen preview card */
-[data-mv2='xrow'][data-row='peek'] [data-mv2='xcard'][data-selected] {
-  outline-color: var(--cat-c, var(--accent));
+/* The chosen card reads a little larger than its neighbours (founder, 2026-12-23): they shrink, it keeps its full size, so nothing
+   grows past the row's edge and the snap still lands on the middle card. */
+[data-mv2='xrow'][data-row='peek'] > .ex-ncard:not([aria-pressed='true']) {
+  transform: scale(0.94);
 }
-/* Lowered neighbours soften; selected square stays full. */
-/* The chosen card reads a little larger than its neighbours (founder, 2026-12-23): they shrink, it keeps its full size,
-   so nothing grows past the row's edge and the snap still lands on the middle card. */
-[data-mv2='pinpeek']:not([data-raised]) [data-mv2='xrow'][data-row='peek'] [data-mv2='xcard']:not([data-selected]) {
-  opacity: 0.55;
-  transform: scale(0.88);
-}
-/* Opening-hours peek under the carousel (hint of what’s below; less than a full row). */
-[data-mv2='pinpeek-hours'] {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  width: var(--pp-square);
-  max-width: calc(100% - var(--space-8));
-  min-height: var(--pp-hours-h);
-  margin: 0 auto;
-  padding: 0 var(--space-3);
-  border: 0;
-  border-top: 1px solid var(--theme-line);
-  border-radius: 0 0 var(--radius-inner) var(--radius-inner);
-  background: color-mix(in srgb, var(--glass-card) 80%, transparent);
-  -webkit-backdrop-filter: blur(var(--glass-card-blur));
-  backdrop-filter: blur(var(--glass-card-blur));
-  color: var(--text-2);
-  font-family: var(--font-body);
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  font-weight: var(--fw-semibold);
-  cursor: pointer;
-}
-[data-mv2='pinpeek-hours'] > span:last-child {
-  margin-left: auto;
-  color: var(--text-2);
-}
-[data-mv2='pinpeek'][data-raised] [data-mv2='pinpeek-hours'] {
-  display: none;
-}
+
 /* Sideways peek nav: tapered theme fade (no bordered pill) — chevron sits in the fade. */
 [data-mv2='xrow-wrap'][data-peek] [data-mv2='xarrow'] {
   position: absolute;
   top: 0;
-  bottom: var(--space-2);
+  bottom: 0;
   z-index: var(--z-xp-layer);
   display: flex;
   align-items: center;
   justify-content: center;
   width: var(--pp-arrow-fade);
-  min-height: var(--pp-square);
+  height: auto;
   padding: 0;
   border: 0;
   border-radius: 0;
@@ -4987,34 +4353,33 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 }
 [data-mv2='pinpeek-details'] {
   flex: none;
-  padding: 0 var(--space-4) var(--space-6);
-  /* no hairline above the title — founder, 2026-11-22 */
-  border-top: 0;
 }
-/* "Connecting the Kingdom" interrupted hairline between profile and nested Explore */
+/* "Connecting the Kingdom": the line between a listing and what else there is around it, in gold (founder, 2026-12-27) */
 [data-mv2='slogan-rule'] {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  margin: var(--space-5) 0 var(--space-4);
-  color: var(--text-2);
-  font-family: var(--font-body);
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
+  gap: var(--space-4);
+  margin: var(--space-7) 0;
+  color: var(--accent-ink);
+  font-family: var(--font-display);
+  font-size: var(--fs-3);
+  line-height: var(--lh-3);
   font-weight: var(--fw-semibold);
-  letter-spacing: 0.04em;
   text-transform: none;
 }
 [data-mv2='slogan-rule-line'] {
   flex: 1 1 auto;
-  height: 1px;
-  background: var(--divider);
+  height: var(--focus-w);
+  border-radius: var(--radius-full);
+  background: linear-gradient(to right, transparent, var(--accent));
+}
+[data-mv2='slogan-rule-line']:last-child {
+  background: linear-gradient(to left, transparent, var(--accent));
 }
 [data-mv2='slogan-rule-text'] {
   flex: none;
-  max-width: 70%;
+  max-width: 80%;
   text-align: center;
-  white-space: nowrap;
 }
 [data-mv2='sheet-foot'] {
   display: flex;
@@ -5143,131 +4508,7 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   opacity: 0.35;
   pointer-events: none;
 }
-[data-mv2='peek-explore'] {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  padding-bottom: var(--space-4);
-  font-family: var(--font-body);
-}
-[data-mv2='peek-explore'] [data-mv2='explore-tiles'] {
-  padding-inline: 0;
-}
-[data-mv2='peek-explore'] [data-mv2='xsec-h'] h3,
-[data-mv2='peek-explore'] [data-mv2='xsec-go'] {
-  font-family: var(--font-body);
-  font-size: var(--fs-3);
-  line-height: var(--lh-3);
-  font-weight: var(--fw-semibold);
-}
-/* Colour behind a listing opened in the pull-up (founder, 2026-12-23). The listing's photo, blurred and brightened into
-   a wash of its colours, under a veil of --theme-base (--sheet-splash-veil) so the words keep their contrast in both
-   looks; with no photo, the category's colour. It runs the full width of the pull-up (past the details' --space-4 side
-   padding; the body clips it) from the sheet's top down to the "Connecting the Kingdom" rule (the app measures that
-   height into the element's style; with no rule, the whole sheet), fading out over its last part (founder, 2026-12-23:
-   "all the background splashed with colour till the Connecting the Kingdom separator", "more bright"). It is the sheet's
-   own bottom layer (the sheet isolates, so --z-under stays inside it) and never takes a tap. A filter on the photo
-   itself, not a backdrop-filter: it does not depend on the map under it, so it is not redrawn while the map pans. */
-[data-mv2='sheet-splash'] {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: calc(var(--space-4) * -1);
-  right: calc(var(--space-4) * -1);
-  z-index: var(--z-under);
-  overflow: hidden;
-  pointer-events: none;
-  contain: paint;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black var(--space-8), black 80%, transparent 100%);
-  mask-image: linear-gradient(to bottom, transparent 0%, black var(--space-8), black 80%, transparent 100%);
-}
-[data-mv2='sheet-splash'] img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center top;
-  filter: blur(var(--sheet-splash-blur)) saturate(var(--sheet-splash-sat)) brightness(var(--sheet-splash-bright));
-  transform: scale(1.2);
-}
-/* The same colour carries on above the cover, into the raised pin carousel's top bar, fading in from the bar's top
-   (founder, 2026-12-23: "seep into the area above the cover photo and not stop dead on that top line"). The sheet hands
-   its photo and colour up as --peek-glow and --peek-glow-c (pull-up.tsx, Splash), because the scrolling body clips
-   the splash. This glow is the carousel's own layer, under the bar and the body (their --z-sticky), --pp-glow-h tall
-   from the carousel's top: it fades in over the bar and out below it, where the splash, itself fading in at its top,
-   takes over, so there is no line. Both start at the top of the photo. */
-[data-mv2='pinpeek'][data-raised][data-glow]::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: calc(var(--space-6) * -1);
-  right: calc(var(--space-6) * -1);
-  height: var(--pp-glow-h);
-  z-index: 0;
-  pointer-events: none;
-  background:
-    linear-gradient(
-      color-mix(in srgb, var(--theme-base) var(--sheet-splash-veil), transparent),
-      color-mix(in srgb, var(--theme-base) var(--sheet-splash-veil), transparent)
-    ),
-    var(--peek-glow, none) center top / cover no-repeat,
-    var(--peek-glow-c, var(--accent));
-  filter: blur(var(--sheet-splash-blur)) saturate(var(--sheet-splash-sat)) brightness(var(--sheet-splash-bright));
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 40%, black 70%, transparent 100%);
-  mask-image: linear-gradient(to bottom, transparent 0%, black 40%, black 70%, transparent 100%);
-}
-/* no photo: the category's colour (gold when there is none) */
-[data-mv2='sheet-splash']:not([data-photo]) {
-  background: var(--cat-c, var(--accent));
-}
-[data-mv2='sheet-splash']::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: color-mix(in srgb, var(--theme-base) var(--sheet-splash-veil), transparent);
-}
-[data-mv2='sheet-splash'][data-fallback] {
-  --cat-c: var(--accent);
-}
-/* the listing sheet, inline: no box, no motion, no scroller of its own (the raised carousel scrolls) */
-[data-mv2='sheet'][data-inline] {
-  isolation: isolate;
-  position: relative;
-  left: auto;
-  right: auto;
-  bottom: auto;
-  z-index: auto;
-  height: auto;
-  max-width: none;
-  margin-inline: 0;
-  border-radius: 0;
-  background: transparent;
-  box-shadow: none;
-  transform: none;
-  animation: none;
-  touch-action: pan-y;
-}
-/* Inline lives inside pinpeek-body (the vertical scroller). Override the sheet default of
-   none (and never pan-down). Same touch model as a full listing sheet: content pan-y,
-   rows pan-x pan-y so vertical pans chain to pinpeek-body. */
-[data-mv2='sheet'][data-inline] [data-mv2='scroller'],
-[data-mv2='sheet'][data-inline] [data-mv2='scroller'][data-top] {
-  overflow: visible;
-  padding-inline: 0;
-  --mv2-ta: var(--pp-ta);
-  --mv2-ta-row: var(--pp-ta-row);
-}
-[data-mv2='sheet'][data-inline] [data-mv2='scroller'],
-[data-mv2='sheet'][data-inline] [data-mv2='scroller'] * {
-  touch-action: var(--mv2-ta, pan-y);
-}
-[data-mv2='sheet'][data-inline] [data-mv2='scroller'] [data-mv2='hrow'] [data-layout='row'],
-[data-mv2='sheet'][data-inline] [data-mv2='scroller'] [data-mv2='hrow'] [data-layout='row'] *,
-[data-mv2='sheet'][data-inline] [data-mv2='scroller'] [data-mv2='xrow'],
-[data-mv2='sheet'][data-inline] [data-mv2='scroller'] [data-mv2='xrow'] * {
-  touch-action: var(--mv2-ta-row, pan-x pan-y);
-}
+
 /* the map's corner, credit and controls clear the lowered carousel */
 [data-mv2='home'][data-crown]:has([data-mv2='pinpeek']:not([hidden])) {
   --explore-h: var(--pp-peek);
@@ -5471,45 +4712,7 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 [data-mv2='pinpeek'] [data-mv2='drawer-mark'] {
   display: none;
 }
-[data-mv2='where-lead'] {
-  letter-spacing: -0.03em;
-}
-[data-mv2='explore-tile'] {
-  border-color: var(--float-line);
-  border-radius: var(--radius-inner);
-  background: var(--float-solid);
-  box-shadow: inset 0 1px var(--float-glint);
-}
-[data-mv2='explore-tile'] svg {
-  color: var(--accent-ink);
-}
-[data-mv2='explore-tiles'][data-tabs] [data-mv2='explore-tile'] {
-  border-radius: var(--radius-full);
-}
-[data-mv2='xcard'] {
-  border-color: var(--theme-line);
-  border-radius: var(--radius-card);
-  overflow: hidden;
-  background:
-    linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--glass-card) 88%, transparent) 42%, var(--glass-card) 100%),
-    linear-gradient(160deg, color-mix(in srgb, var(--card-pin, var(--accent)) var(--wash), transparent) 0%, transparent 55%),
-    linear-gradient(180deg, color-mix(in srgb, var(--float-glint) 40%, transparent) 0%, transparent 36%),
-    color-mix(in srgb, var(--glass-card) 72%, transparent);
-  -webkit-backdrop-filter: blur(var(--glass-card-blur)) saturate(1.1);
-  backdrop-filter: blur(var(--glass-card-blur)) saturate(1.1);
-  box-shadow: inset 0 1px var(--float-glint), var(--float-shadow);
-}
-/* gold splash + category wash on the chosen glass card */
-[data-mv2='xcard'][data-selected] {
-  outline: var(--focus-w) solid var(--accent);
-  outline-offset: calc(var(--space-1) * -1);
-  border-color: color-mix(in srgb, var(--card-pin, var(--accent)) 55%, var(--theme-line));
-  background:
-    radial-gradient(120% 80% at 0% 0%, color-mix(in srgb, var(--accent) 28%, transparent), transparent 55%),
-    linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--glass-card) 90%, transparent) 40%, var(--glass-card) 100%),
-    linear-gradient(160deg, color-mix(in srgb, var(--card-pin, var(--accent)) 28%, transparent) 0%, transparent 60%),
-    color-mix(in srgb, var(--card-pin, var(--accent)) 22%, var(--glass-card));
-}
+
 
 [data-mv2='pinpeek'] [data-mv2='card-media'] {
   border-radius: var(--radius-card);
@@ -5585,21 +4788,42 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   border: var(--focus-w) solid var(--accent-ink);
   border-radius: var(--radius-lg);
 }
-/* Mig 220: unread Moment narrowed to a Place/Event — quiet gold outline on the pin (no pulse). */
-.mv2-pin[data-moment-unread] {
-  position: relative;
+[data-mv2='moment-ring'][data-seen] {
+  border-color: var(--moment-seen);
 }
-.mv2-pin [data-mv2='pin-moment-ring'] {
+/* Mig 220: unread Moment narrowed to a Place/Event: a quiet gold outline on the pin (no pulse). It stands in the pin's body, on the centre
+   of the circle it goes round, so it follows every size the icon takes (founder, 2026-12-27). */
+[data-mv2='pin-moment-ring'] {
   position: absolute;
-  inset: calc(var(--pin-ring-w) * -1);
-  border: var(--focus-w) solid var(--accent-ink);
-  border-radius: var(--radius-full);
+  left: 0;
+  top: 0;
+  overflow: visible;
   pointer-events: none;
-  z-index: var(--z-sticky);
 }
-/* a spot they are out at keeps its green ring; the gold one stands round it */
+[data-mv2='pin-moment-ring'] circle {
+  fill: none;
+  stroke: var(--accent-ink);
+  stroke-width: var(--focus-w);
+}
+/* once it was seen the ring stays, in grey (founder, 2026-12-27) */
+.mv2-pin[data-moment-seen] [data-mv2='pin-moment-ring'] circle {
+  stroke: var(--moment-seen);
+}
+/* an event's icon, and the photo it turns over to, stand a little above its point */
+.mv2-pin--icon:not(.is-noicon) [data-mv2='pin-moment-ring'] {
+  top: auto;
+  bottom: var(--pin-icon-lift);
+}
 .mv2-pin--popup [data-mv2='pin-moment-ring'] {
-  inset: calc((var(--pin-size) - var(--pin-live-ring)) / 2 - var(--pin-ring-w));
+  left: calc((var(--pin-size) - var(--pin-live-ring)) / 2);
+  top: calc((var(--pin-size) - var(--pin-live-ring)) / 2);
+}
+/* closed to a dot, the ring is the dot's: a gap, then the gold */
+.mv2-pin[data-moment-unread]::after {
+  box-shadow: 0 0 0 var(--edge-hair) var(--pin-border), 0 0 0 calc(var(--edge-hair) + var(--focus-w)) var(--accent-ink);
+}
+.mv2-pin[data-moment-seen]::after {
+  box-shadow: 0 0 0 var(--edge-hair) var(--pin-border), 0 0 0 calc(var(--edge-hair) + var(--focus-w)) var(--moment-seen);
 }
 [data-mv2='cp-by'] [data-mv2='moment-ring'] {
   margin: 0;
@@ -6945,82 +6169,6 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   color: var(--accent-ink);
 }
 
-/* the pull-up: the photo stands clear above the plate, then fades behind the words. It starts where the bar's glow ends (4k), so
-   there is no line between them. */
-[data-mv2='pull-photo'] {
-  position: absolute;
-  top: 0;
-  left: calc(var(--space-4) * -1);
-  right: calc(var(--space-4) * -1);
-  z-index: var(--z-under);
-  height: var(--pull-photo-h);
-  overflow: hidden;
-  pointer-events: none;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, black var(--space-6), black 60%, transparent 100%);
-  mask-image: linear-gradient(to bottom, transparent 0, black var(--space-6), black 60%, transparent 100%);
-}
-[data-mv2='pull-photo'] img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-[data-mv2='pull-photo']::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(to bottom,
-    transparent 0,
-    color-mix(in srgb, var(--theme-base) 6%, transparent) var(--space-8),
-    color-mix(in srgb, var(--theme-base) 72%, transparent) var(--pull-air),
-    color-mix(in srgb, var(--theme-base) 88%, transparent) 60%,
-    var(--theme-base) 100%);
-}
-[data-mv2='sheet'][data-inline] [data-mv2='xhead'] {
-  padding: var(--pull-air) 0 var(--space-3);
-}
-[data-mv2='cp-pull'] {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  --cp-logo: var(--pull-plate);
-}
-[data-mv2='cp-pull-line'] {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-}
-[data-mv2='cp-pull-line'] > [data-mv2='cp-logo'] {
-  flex: none;
-}
-[data-mv2='cp-pull-text'] {
-  flex: 1 1 auto;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  min-width: 0;
-}
-[data-mv2='cp-pull'] [data-mv2='cp-title'] {
-  max-width: 100%;
-}
-[data-mv2='cp-pull'] [data-mv2='cp-meta'] {
-  color: var(--text-1);
-}
-[data-mv2='cp-pull'] [data-mv2='name'] {
-  font-family: var(--font-body);
-}
-[data-mv2='name-link'] {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  overflow-wrap: anywhere;
-  cursor: pointer;
-}
-[data-mv2='sheet'][data-inline] [data-mv2='scroller'] > [data-mv2='collab-chip'] {
-  margin: 0 0 var(--space-3);
-}
 [data-mv2='pull-words'] {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -7082,15 +6230,7 @@ a[data-mv2='pull-fact'] {
 [data-mv2='pull-fact-text'] [data-status='closed'] {
   color: var(--closed);
 }
-[data-mv2='sheet'][data-inline] [data-mv2='profile-row-title'] {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: 0;
-  font-size: var(--fs-2);
-  line-height: var(--lh-2);
-}
+
 [data-mv2='profile-row-title'] small {
   flex: none;
   color: var(--text-2);
@@ -7119,7 +6259,6 @@ a[data-mv2='pull-fact'] {
 [data-mv2='cp-by']:focus-visible,
 [data-mv2='hero-tile']:focus-visible,
 [data-mv2='la-row']:focus-visible,
-[data-mv2='name-link']:focus-visible,
 [data-mv2='pull-fact']:focus-visible {
   outline: var(--focus-w) solid var(--focus-ring);
   outline-offset: var(--focus-offset);
@@ -8219,18 +7358,7 @@ button[data-mv2='portal-row']:not(:disabled) {
   display: grid;
   place-items: center;
 }
-[data-mv2='studio-stage'] [data-mv2='sheet'][data-inline] {
-  position: relative;
-  inset: auto;
-  height: auto;
-  min-height: 100%;
-  border-radius: 0;
-  box-shadow: none;
-  animation: none;
-}
-[data-mv2='studio-stage'] [data-mv2='sheet'][data-inline] [data-mv2='scroller'] {
-  overflow: visible;
-}
+
 [data-mv2='studio-card'] {
   display: flex;
   justify-content: center;
@@ -8239,7 +7367,7 @@ button[data-mv2='portal-row']:not(:disabled) {
 [data-mv2='studio-stage'][data-change] {
   cursor: pointer;
 }
-[data-mv2='studio-stage'][data-change] :is([data-mv2='pull-words'], [data-mv2='pull-fact'], [data-mv2='profile-row'], [data-lp='desc'], [data-lp='fact'], [data-lp='bring'], [data-mv2='cp-bio'], [data-mv2='cp-section']) {
+[data-mv2='studio-stage'][data-change] :is(.ex-acts, .ex-sheet-top h2, [data-line='when'], [data-line='hours'], [data-mv2='pull-words'], [data-mv2='pull-fact'], [data-mv2='profile-row'], [data-lp='desc'], [data-lp='fact'], [data-lp='bring'], [data-mv2='cp-bio'], [data-mv2='cp-section']) {
   outline: 1px dashed var(--accent-ink);
   outline-offset: var(--space-1);
   border-radius: var(--radius-sm);
@@ -8397,12 +7525,7 @@ button[data-mv2='portal-row']:not(:disabled) {
   margin: 0;
   overflow-wrap: anywhere;
 }
-[data-mv2='xcard-live'][data-here] {
-  color: var(--ok);
-}
-[data-mv2='xcard-live'][data-here] i {
-  background: var(--ok);
-}
+
 
 /* ...and on the map: the Contributor's own picture in a thin live ring, broken by the stall, over a soft shadow */
 .mv2-pin--popup {

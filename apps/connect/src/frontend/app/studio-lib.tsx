@@ -235,24 +235,25 @@ const PARTS = {
 };
 // What each part looks like on the pages of Connect. The first that holds the pressed element wins, so the narrow ones stand first.
 const SEEN_AS = [
-  ['buttons', "[data-mv2='hero-tiles'], [data-mv2='cp-actions']"],
-  ['when', "[data-fact='when'], [data-section='dates'], [data-mv2='cp-plate'][data-kind='day']"],
+  ['buttons', "[data-mv2='hero-tiles'], [data-mv2='cp-actions'], .ex-acts"],
+  ['when', "[data-line='when'], .ex-ncard[data-near^='event:'] .ex-ncard-stat, [data-fact='when'], [data-section='dates'], [data-mv2='cp-plate'][data-kind='day']"],
   ['where', "[data-fact='where'], [data-mv2='cp-area']"],
-  ['hours', "[data-fact='hours'], [data-lp='open']"],
+  ['hours', "[data-line='hours'], .ex-ncard[data-near^='place:'] .ex-ncard-stat, [data-fact='hours'], [data-lp='open']"],
   ['bring', "[data-fact='bring'], [data-section='bring']"],
   ['cost', "[data-fact='cost']"],
   ['booking', "[data-fact='booking']"],
   ['know', "[data-fact='know'], [data-section='know']"],
   ['words', "[data-mv2='pull-words'], [data-lp='desc'], [data-fact='purpose'], [data-mv2='cp-bio'], [data-mv2='card-excerpt']"],
   ['reach', "[data-lp='circles'], [data-mv2='cp-logos'], [data-section='contact']"],
-  ['photos', "[data-row-kind='gallery'], [data-section='gallery'], [data-mv2='cp-logo'], [data-mv2='card-media'], [data-mv2='cp-hero']"],
+  ['photos', "[data-row-kind='gallery'], [data-section='gallery'], [data-mv2='cp-logo'], [data-mv2='card-media'], [data-mv2='cp-hero'], .ex-sheet-top img"],
   ['guests', "[data-fact='who'], [data-fact='room'], [data-lp='serve'], [data-section='serve'], [data-tab='people']"],
   ['cohosts', "[data-section='hosts']"],
   ['about', "[data-section='about']"],
   ['services', "[data-section='services']"],
-  ['kind', "[data-mv2='cp-cat'], [data-mv2='card-chip'], [data-mv2='card-group']"],
-  ['name', "[data-mv2='cp-title'], [data-mv2='row-title']"],
+  ['kind', "[data-mv2='cp-cat'], [data-mv2='card-chip'], [data-mv2='card-group'], .ex-sheet-top p, .ex-ncard-words > span"],
+  ['name', "[data-mv2='cp-title'], [data-mv2='row-title'], .ex-sheet-top h2, .ex-ncard-words b"],
   ['rows', "[data-row-kind]"],
+  ['photos', '.ex-ncard'],
 ];
 const allParts = SEEN_AS.map((s) => s[1]).join(', ');
 /** The part of a page that holds this element, '' for none, or for one this kind of listing cannot change. */

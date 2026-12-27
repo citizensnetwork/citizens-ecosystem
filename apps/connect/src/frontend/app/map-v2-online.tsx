@@ -220,11 +220,23 @@ function useMap() {
   return map;
 }
 
+/** How many an answer holds: the ones who chose the area, and the ones whose reach covers it. */
+const countOf = (data: { main: unknown[]; also: unknown[] } | null) => (data ? data.main.length + data.also.length : 0);
+
+/** The globe itself: bare gold lines, no tile behind them, with a fine dark edge so they read on the pale map too. The founder's pick of
+ *  five (2026-12-27): "globe-bold" of Phosphor Icons, (c) 2023 Phosphor Icons, MIT licence. */
+const GLOBE = 'M128,20A108,108,0,1,0,236,128,108.12,108.12,0,0,0,128,20Zm0,187a113.4,113.4,0,0,1-20.39-35h40.82a116.94,116.94,0,0,1-10,20.77A108.61,108.61,0,0,1,128,207Zm-26.49-59a135.42,135.42,0,0,1,0-40h53a135.42,135.42,0,0,1,0,40ZM44,128a83.49,83.49,0,0,1,2.43-20H77.25a160.63,160.63,0,0,0,0,40H46.43A83.49,83.49,0,0,1,44,128Zm84-79a113.4,113.4,0,0,1,20.39,35H107.59a116.94,116.94,0,0,1,10-20.77A108.61,108.61,0,0,1,128,49Zm50.73,59h30.82a83.52,83.52,0,0,1,0,40H178.75a160.63,160.63,0,0,0,0-40Zm20.77-24H173.71a140.82,140.82,0,0,0-15.5-34.36A84.51,84.51,0,0,1,199.52,84ZM97.79,49.64A140.82,140.82,0,0,0,82.29,84H56.48A84.51,84.51,0,0,1,97.79,49.64ZM56.48,172H82.29a140.82,140.82,0,0,0,15.5,34.36A84.51,84.51,0,0,1,56.48,172Zm101.73,34.36A140.82,140.82,0,0,0,173.71,172h25.81A84.51,84.51,0,0,1,158.21,206.36Z';
+function Mark() {
+  return h('svg', { viewBox: '12 12 232 232', 'data-mv2': 'globe-mark', 'aria-hidden': 'true', focusable: 'false' },
+    h('path', { d: GLOBE, 'data-mv2': 'globe-edge' }), h('path', { d: GLOBE, 'data-mv2': 'globe-line' }));
+}
+
 /** Props: onOpenProfile (contributorId) => void. Renders nothing unless the globe is on and something is online here. */
 function Globe({ onOpenProfile }: { onOpenProfile: Fn }) {
   const on = globeOn();
   const map = useMap();
-  const [view, setView] = useState({ areaId: null, status: 'idle', data: null });
+  // `held`: how many the last answer had. It keeps the globe up while the next area's answer is on its way (founder, 2026-12-27)
+  const [view, setView] = useState({ areaId: null, status: 'idle', data: null, held: 0 });
   const [open, setOpen] = useState(false);
   const [host, setHost] = useState(null);
   const index = useRef(null);                       // the loaded area index (provinces, cities and towns, suburbs as met)
@@ -237,10 +249,18 @@ function Globe({ onOpenProfile }: { onOpenProfile: Fn }) {
     if (!on || !map) return undefined;
     let alive = true;
     const C = Sv();
+    // the areas, once; asked again only when the map settles or the signal is back, one read at a time, never while offline
+    let asking: Promise<void> | null = null;
+    const loadIndex = () => {
+      if (index.current || navigator.onLine === false) return Promise.resolve();
+      if (!asking) asking = C.fetchAreas('').then((r) => { asking = null; if (r.ok && r.areas.length) index.current = C.buildIndex(r.areas); });
+      return asking;
+    };
     const w = createWatcher({
       getView: () => { const c = map.getCenter(); return c ? { lat: c.lat, lng: c.lng, zoom: map.getZoom() } : null; },
       // the suburbs of the city in view load once, only when the zoom is close enough for a suburb to count
       prepare: async (v) => {
+        await loadIndex();
         if (!index.current || v.zoom < C.AREA_ZOOM.suburb) return;
         const place = C.resolveLevel(index.current, 'place', v.lat, v.lng);
         if (!place || askedKids.current[place]) return;
@@ -250,21 +270,18 @@ function Globe({ onOpenProfile }: { onOpenProfile: Fn }) {
       },
       resolve: (v) => (index.current ? C.areaInView(index.current, v.lat, v.lng, v.zoom) : null),
       load: (areaId) => C.fetchServing(areaId),
-      onState: (s) => { if (alive) setView(s); },
+      onState: (s) => { if (alive) setView((was) => ({ ...s, held: s.status === 'loading' ? was.held : countOf(s.data) })); },
     });
     watcher.current = w;
     const onSettle = () => w.settle();
-    C.fetchAreas('').then((r) => {
-      if (!alive || !r.ok || !r.areas.length) return;
-      index.current = C.buildIndex(r.areas);
-      w.settle();
-    });
+    loadIndex().then(() => { if (alive && index.current) w.settle(); });
     map.on('moveend', onSettle);
-    return () => { alive = false; map.off('moveend', onSettle); w.dispose(); watcher.current = null; };
+    window.addEventListener('online', onSettle);
+    return () => { alive = false; map.off('moveend', onSettle); window.removeEventListener('online', onSettle); w.dispose(); watcher.current = null; };
   }, [on, map]);
 
-  const data = view.data;
-  const total = data ? data.main.length + data.also.length : 0;
+  const waiting = view.status === 'loading' && !view.data;   // another area: its number is not known yet
+  const total = waiting ? view.held : countOf(view.data);
   const visible = on && (total > 0 || open);
 
   // the button's home among the controls (added only while there is something to show, so no empty gap is ever left)
@@ -283,9 +300,9 @@ function Globe({ onOpenProfile }: { onOpenProfile: Fn }) {
   if (!on) return null;
   const Str = S();
   const button = host && h('button', {
-    type: 'button', ref: btn, 'data-mv2': 'globe', 'aria-label': Str.button(total), 'aria-haspopup': 'dialog', 'aria-expanded': open,
+    type: 'button', ref: btn, 'data-mv2': 'globe', 'aria-label': waiting ? Str.buttonWaiting : Str.button(total), 'data-waiting': waiting ? '' : undefined, 'aria-haspopup': 'dialog', 'aria-expanded': open,
     onClick: () => setOpen((o) => !o),
-  }, h(window.Icon, { name: 'Globe', size: 22 }), h('span', { 'data-mv2': 'globe-count', 'aria-hidden': 'true' }, total));
+  }, h(Mark), h('span', { 'data-mv2': 'globe-count', 'aria-hidden': 'true' }, total));
   return h(React.Fragment, null,
     host && window.ReactDOM && window.ReactDOM.createPortal(button, host),
     open && h(OnlineSheet, { state: view, onClose: close, onPick: pick, onRetry: retry }));

@@ -175,7 +175,7 @@ describe("the page", () => {
     id: "c1", slug: "fellowship", name: "Fixture Fellowship", kind: "ministry", category: "churches-ministries",
     profilePhoto: "", coverPhoto: "", bio: "We gather every Sunday.", website: "https://fellowship.example", contactEmail: "hello@fellowship.example",
     location: "1 Main St, Pretoria", lat: -25.75, lng: 28.19, noFixedLocation: false, openToCollaborate: true,
-    followerCount: 0, socials: { instagram: "@fellowship" }, gallery: [], collaborators: [], members: [], createdAt: "2024-03-01T00:00:00Z", hasMoment: false,
+    followerCount: 0, socials: { instagram: "@fellowship" }, gallery: [], collaborators: [], members: [], createdAt: "2024-03-01T00:00:00Z",
   };
   let n = 0;
   const mountPage = async (over: Record<string, unknown> = {}, detail: Record<string, unknown> = {}) => {
@@ -227,13 +227,13 @@ describe("the page", () => {
 
   it("draws a ring and the Today notes only for a live Moment", async () => {
     const live = { id: "m1", body: "Open air service tonight", created_at: new Date().toISOString(), expires_at: new Date(Date.now() + 3600_000).toISOString(), image_url: null };
-    // Ring is unread-state (hasMoment on the contributor), not merely "a Moment row exists".
-    const on = await mountPage({ hasMoment: true }, { moments: [live] });
+    // Ring is unread-state (moment on the contributor), not merely "a Moment row exists".
+    const on = await mountPage({ moment: "new" }, { moments: [live] });
     expect(on.container.querySelector("[data-mv2='cp-logo'] [data-mv2='moment-ring']")).not.toBeNull();
     await act(async () => { (on.container.querySelector("#cp-tab-socials") as HTMLElement).click(); });
     expect(within(on.container.querySelector("[data-section='today']") as HTMLElement).getByText("Open air service tonight")).toBeTruthy();
     cleanup();
-    const off = await mountPage({ hasMoment: false }, { moments: [] });
+    const off = await mountPage({ moment: "" }, { moments: [] });
     expect(off.container.querySelector("[data-mv2='moment-ring']")).toBeNull();
     expect(off.container.querySelector("[data-section='today']")).toBeNull();
   });

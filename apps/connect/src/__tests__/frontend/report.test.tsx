@@ -381,7 +381,7 @@ describe("where the button is wired", () => {
     expect(html.indexOf("app/report.tsx")).toBeLessThan(html.indexOf("app/auth.tsx"));
     expect(build.indexOf("'ui.tsx'")).toBeLessThan(build.indexOf("'report.tsx'"));
     expect(build.indexOf("'report.tsx'")).toBeLessThan(build.indexOf("'auth.tsx'"));
-    expect(html).toContain("app/report.tsx?v=20261224h");
+    expect(html).toContain("app/report.tsx?v=20261227p");
     // its stylesheet is joined into the page's one compiled stylesheet, in its old place (QA plan PR F3)
     expect(read("scripts/frontend-styles.js")).toContain("'assets/report.css'");
     expect(html).not.toContain('href="assets/report.css');
@@ -393,8 +393,7 @@ describe("where the button is wired", () => {
     expect(sheet).toContain("variant: 'sheet'");
     expect(sheet).toContain("variant: 'moment'");
     expect(sheet).toContain("targetType: 'moment'");
-    const pull = read("src/frontend/app/pull-up.tsx");
-    expect(pull).toContain("variant: 'sheet', targetType: contributor ? 'user' : type");
+    expect(read("src/frontend/app/explore-listing.tsx")).toContain("variant: 'sheet', targetType: r.type === 'contributor' ? 'user' : r.type");
     expect(read("src/frontend/app/listing-pages.tsx")).toContain("h(window.CCReport.Action, { targetType: type, targetId: item.id, ownerId: item.organizerId })");
     const profiles = read("src/frontend/app/profiles.tsx");
     expect(profiles).toContain("targetType: 'user'");

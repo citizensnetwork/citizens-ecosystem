@@ -118,9 +118,7 @@ function Made({ kind, id, form, app, isOwner, dates, onDone }: { kind: any; id: 
   return h(Pull, { title: pinned || !app.realUser ? W.title : W.titleNoPin, why: pinned || !app.realUser ? '' : W.noPin, onClose: onDone, guarded: false,
     foot: h(window.PageHero.Button, { primary: true, label: T().done, onClick: onDone }) },
   h('div', { 'data-mv2': 'portal-stack' },
-    h('div', { 'data-mv2': 'studio-card', 'data-preview': '', inert: '' }, window.MapV2Explore.cardFor({
-      m: { id: item.id, type: kind, title: item.title || item.name, category: item.category, kind: window.MapV2Strings.pin.type[kind] }, rec: item, idPrefix: 'made', onOpen: () => {},
-    })),
+    h('div', { 'data-mv2': 'studio-card', 'data-preview': '', inert: '' }, h(window.ExploreKit.AsCard, { type: kind, item })),
     dates > 1 ? h('p', null, W.dates(dates)) : null,
     h('div', { 'data-mv2': 'portal-list' },
       h(Row, { icon: 'Pencil', title: W.see, onClick: () => app.openCreate(kind, item) }),

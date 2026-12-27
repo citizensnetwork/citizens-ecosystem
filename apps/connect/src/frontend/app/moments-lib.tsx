@@ -8,7 +8,7 @@
 //  Public READ comes with GET /api/v1/contributors/<slug> -> data.moments and GET /api/citizens/<handle> -> data.moments.
 //
 //  Attention test (tracker Q4, D19 superseded 2026-12-17): no countdown, no public view count, no notification, no urgency ranking.
-//  Unread gold ring lives on the Contributor avatar only (Explore / profile / card). Seen state is private:
+//  The ring round a profile picture and a pin is gold while something is unseen and grey after (founder, 2026-12-27). Seen state is private:
 //    signed-in → moment_views (RLS own-rows-only, mig 219); guests → device-local storage (SEEN_KEY).
 //
 //  Earlier notes: an ended note stays readable by its author (and an admin) only, until cleanup removes it a week after it ended, so
@@ -16,8 +16,7 @@
 //
 //  Public surface: window.CCMoments = { MAX_CHARS, MAX_LIVE, KEEP_DAYS, SEEN_KEY, titleOf, clean, size, check, live, ended,
 //    listMine, listEarlier, post, takeDown, listViewed, markViewed, guestSeenIds, markGuestSeen,
-//    hasUnread, hasUnreadListing, liveIdsFor, liveIdsForListing,
-//    refreshLive, markContributorSeen, markListingSeen, onChange }.
+//    ringOf, idsOf, isSeen, read, drop, markSeen, refreshLive, onChange }.
 // ════════════════════════════════════════════════════════════════════
 const TABLE = 'moments';
 const VIEWS = 'moment_views';
@@ -168,10 +167,9 @@ function markGuestSeen(ids) {
 // ── Live + unread (avatar / listing pin ring) ────────────────────
 // liveRows: [{ id, contributor_id, about_place_id?, about_event_id? }] from GET /api/v1/moments/live
 // seenIds: private Set (signed-in moment_views ∪ guest localStorage)
-// Default: unread → Contributor avatar. When about_* is set (mig 220), unread → that pin only.
 interface LiveRow { id: string; contributor_id: string; about_place_id?: string | null; about_event_id?: string | null }
 let liveRows: LiveRow[] = [];
-let seenIds = new Set();
+let seenIds = new Set<unknown>();
 const listeners = [];
 
 function notify() { for (let i = 0; i < listeners.length; i++) { try { listeners[i](); } catch (e) { /* */ } } }
@@ -188,35 +186,49 @@ function isNarrowed(m) {
   return !!(m && (m.about_place_id || m.about_event_id));
 }
 
-/** Unread live Moment for this Contributor that is NOT narrowed to a listing. */
-function hasUnread(contributorId) {
-  if (!contributorId) return false;
-  for (let i = 0; i < liveRows.length; i++) {
-    const m = liveRows[i];
-    if (m && m.contributor_id === contributorId && !isNarrowed(m) && !seenIds.has(m.id)) return true;
+/** A ring round a picture or a pin: gold while something is unseen, grey once all of it was seen, none when nothing is up (founder, 2026-12-27). */
+export type Ring = 'new' | 'seen' | '';
+const ringOfRows = (rows: LiveRow[]): Ring => (rows.some((m) => !seenIds.has(m.id)) ? 'new' : rows.length ? 'seen' : '');
+const rowsOfContributor = (id: string) => liveRows.filter((m) => !!id && m.contributor_id === id && !isNarrowed(m));
+const rowsAbout = (id: string) => liveRows.filter((m) => !!id && (m.about_place_id === id || m.about_event_id === id));
+/** What a listing has to show: what is about it, and what its Contributor said about nothing in particular. For a Contributor both ids are theirs. */
+const idsOf = (listingId: string, contributorId: string): string[] => [...new Set(rowsAbout(listingId).concat(rowsOfContributor(contributorId)).map((m) => m.id))];
+const ringOf = (listingId: string, contributorId: string): Ring => ringOfRows(rowsAbout(listingId).concat(rowsOfContributor(contributorId)));
+const isSeen = (id: string) => seenIds.has(id);
+
+interface MomentRow { id: string; body: string; image_url: string | null; created_at: string; expires_at: string }
+/** The words and pictures of these live Moments, newest first: from the table (anybody may read what is live), else from its Contributor's page. Throws when neither answers. */
+async function read(ids: string[], opts: { sb?: typeof window.CC_SUPABASE | null; slug?: string }): Promise<MomentRow[]> {
+  if (!ids.length) return [];
+  if (opts.sb) {
+    const { data, error } = await opts.sb.from(TABLE).select(COLS).in('id', ids).gt('expires_at', new Date().toISOString());
+    if (!error) {
+      const rows: MomentRow[] = live(data, Date.now());
+      drop(ids.filter((id) => !rows.some((m) => m.id === id)));      // it has ended, or was taken down
+      return rows;
+    }
   }
-  return false;
+  if (!opts.slug) throw new Error('no page to read');
+  const base = (window.__CC_ENV && window.__CC_ENV.API_BASE_URL) || '';
+  const res = await fetch(base + '/api/v1/contributors/' + encodeURIComponent(opts.slug));
+  if (!res.ok) throw new Error('http ' + res.status);
+  const json = await res.json();
+  const rows: MomentRow[] = (json && json.data && json.data.moments) || [];
+  return live(rows.filter((m) => ids.indexOf(m.id) !== -1), Date.now());
 }
-
-/** Unread live Moment narrowed to this Place or Event id. */
-function hasUnreadListing(listingId) {
-  if (!listingId) return false;
-  for (let i = 0; i < liveRows.length; i++) {
-    const m = liveRows[i];
-    if (!m || seenIds.has(m.id)) continue;
-    if (m.about_place_id === listingId || m.about_event_id === listingId) return true;
-  }
-  return false;
+/** They have ended or were taken down: nothing wears a ring for them any more. */
+function drop(ids: string[]) {
+  const kept = liveRows.filter((m) => ids.indexOf(m.id) === -1);
+  if (kept.length !== liveRows.length) { liveRows = kept; notify(); }
 }
-
-function liveIdsFor(contributorId) {
-  return liveRows.filter((m) => m && m.contributor_id === contributorId).map((m) => m.id);
-}
-
-function liveIdsForListing(listingId) {
-  return liveRows
-    .filter((m) => m && (m.about_place_id === listingId || m.about_event_id === listingId))
-    .map((m) => m.id);
+/** These were on this person's screen: kept with their account when signed in, and on this device. */
+async function markSeen(ids: string[], opts: { sb?: typeof window.CC_SUPABASE | null; viewerId?: string }) {
+  const fresh = ids.filter((id) => id && !seenIds.has(id));
+  if (!fresh.length) return;
+  markGuestSeen(fresh);
+  fresh.forEach((id) => seenIds.add(id));
+  notify();
+  if (opts.sb && opts.viewerId) await markViewed(opts.sb, opts.viewerId, fresh).catch(() => {});      // this device remembers it either way
 }
 
 /** Merge guest + optional signed-in views, then fetch /api/v1/moments/live. */
@@ -248,42 +260,10 @@ async function refreshLive(opts) {
   return liveRows;
 }
 
-/**
- * Mark this Contributor's live Moments as read for this viewer.
- * Prefer opts.ids (Moment ids on the screen); else every live id we know for contributorId.
- */
-async function markContributorSeen(contributorId, opts) {
-  opts = opts || {};
-  const fromOpts = Array.isArray(opts.ids) ? opts.ids.filter((id) => typeof id === 'string' && id) : [];
-  const ids = fromOpts.length ? fromOpts : liveIdsFor(contributorId);
-  if (!ids.length) return;
-  if (opts.sb && opts.viewerId) {
-    try { await markViewed(opts.sb, opts.viewerId, ids); } catch (e) { /* guest fallback below */ }
-  }
-  markGuestSeen(ids);
-  for (let i = 0; i < ids.length; i++) seenIds.add(ids[i]);
-  notify();
-}
-
-/** Mark live Moments narrowed to this Place/Event as read. */
-async function markListingSeen(listingId, opts) {
-  opts = opts || {};
-  const fromOpts = Array.isArray(opts.ids) ? opts.ids.filter((id) => typeof id === 'string' && id) : [];
-  const ids = fromOpts.length ? fromOpts : liveIdsForListing(listingId);
-  if (!ids.length) return;
-  if (opts.sb && opts.viewerId) {
-    try { await markViewed(opts.sb, opts.viewerId, ids); } catch (e) { /* guest fallback below */ }
-  }
-  markGuestSeen(ids);
-  for (let i = 0; i < ids.length; i++) seenIds.add(ids[i]);
-  notify();
-}
-
 export const CCMoments = {
   MAX_CHARS, MAX_LIVE, KEEP_DAYS, SEEN_KEY, titleOf,
   clean, size, check, live, ended, listMine, listEarlier, post, takeDown,
   listViewed, markViewed, guestSeenIds, markGuestSeen,
-  hasUnread, hasUnreadListing, liveIdsFor, liveIdsForListing,
-  refreshLive, markContributorSeen, markListingSeen, onChange,
+  ringOf, idsOf, isSeen, read, drop, markSeen, refreshLive, onChange,
 };
 window.CCMoments = CCMoments;

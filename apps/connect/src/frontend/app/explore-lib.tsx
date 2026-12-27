@@ -16,8 +16,9 @@
 
 export type Kind = 'event' | 'place' | 'contributor';
 export interface Point { lat: number; lng: number }
-interface Listed { id: string; category?: string; status?: string; visibility?: string; coverPhoto?: string; website?: string; createdAt?: string; lat?: number | null; lng?: number | null; organizerId?: string | null; organizerName?: string; volunteeringEnabled?: boolean }
-export interface EventIn extends Listed { title?: string; startsAt?: string; endsAt?: string; location?: string; seriesId?: string; placeId?: string }
+type Ring = import('./moments-lib').Ring;
+interface Listed { moment?: Ring; kind?: string | null; id: string; category?: string; status?: string; visibility?: string; coverPhoto?: string; website?: string; createdAt?: string; lat?: number | null; lng?: number | null; organizerId?: string | null; organizerName?: string; volunteeringEnabled?: boolean }
+export interface EventIn extends Listed { coHostIds?: string[]; title?: string; startsAt?: string; endsAt?: string; location?: string; seriesId?: string; placeId?: string }
 export interface PlaceIn extends Listed { name?: string; address?: string; openHours?: string }
 export interface PersonIn extends Listed { name?: string; kind?: string | null; profilePhoto?: string; location?: string; noFixedLocation?: boolean; openToCollaborate?: boolean; slug?: string | null; bio?: string }
 export interface PostIn { id: string; contributorId: string; title?: string; body?: string; image?: string; date?: string; createdAt?: string }
@@ -29,10 +30,13 @@ export interface Row {
   key: string; id: string; type: Kind; title: string; what: string; kindWord: string; cat: string; group: string; where: string; address: string;
   start: number; end: number; hours: string; photo: string; ownerId: string; ownerName: string; site: string; helps: boolean; born: number;
   series: string; placeId: string; online: boolean; roams: boolean; collab: boolean; lat: number; lng: number; pinned: boolean; km: number; out: { until: number } | null; blob: string;
+  pic: string; whole: boolean;   // the profile picture of whoever runs it, and whether all of it is to be seen (a logo)
+  moment: Ring;                  // the ring round that picture
+  soon: boolean;                 // something is coming up there: an event at this place, or one this Contributor runs or runs with somebody
 }
 /** Where distances are measured from. `mine`: the person's own location, so "away" is true. */
 export interface From { lat: number; lng: number; mine: boolean }
-export interface Stat { text: string; now: boolean; tone: 'today' | 'open' | 'plain' }
+export interface Stat { text: string; now: boolean; tone: 'today' | 'open' | 'plain'; day?: number }   // `day`: an event's day, and today while it is on
 
 const HOUR = 3600000;
 const DAY = 24 * HOUR;
@@ -73,13 +77,17 @@ export const kmText = (km: number) => (km < 0.1 ? '0.1' : km < 10 ? String(Numbe
 
 const ONLINE = /\b(?:online|zoom|live ?stream|google meet|microsoft teams)\b/i;
 
-/** Every listing the app holds, in one shape. A finished, cancelled or private event is not something to turn up to. */
-export function rowsOf(src: Sources, popUps: PopUpIn[], now: number, from: From | null): Row[] {
+/**
+ * Every listing the app holds, in one shape. A finished, cancelled or private event is not something to turn up to, and what has no name
+ * is not listed; `any` keeps those too (a card of a listing its owner is still making).
+ */
+export function rowsOf(src: Sources, popUps: PopUpIn[], now: number, from: From | null, any?: boolean): Row[] {
   const D = window.DATA;
   const groupOf = (category?: string): string => window.MapV2Explore.groupOf({ category });
   const safe = (u?: string): string => (u ? window.UI.safeUrl(u) || '' : '');
   const people = src.contributors || [];
   const names = new Map(people.map((c) => [c.id, c.name || '']));
+  const who = new Map(people.map((c) => [c.id, c]));
   const out: Row[] = [];
   const add = (type: Kind, x: Listed, more: Partial<Row> & { title: string; address: string }) => {
     const pinned = isNum(x.lat) && isNum(x.lng);
@@ -88,31 +96,42 @@ export function rowsOf(src: Sources, popUps: PopUpIn[], now: number, from: From 
     const cat = x.category || '';
     const found = D.getItemCategory({ category: cat, type }) as { name?: string } | null;
     const what = cat && found && found.name ? found.name : '';
+    const runs = type === 'contributor' ? x as PersonIn : who.get(x.organizerId || '');
     const row: Row = {
+      pic: safe(runs && runs.profilePhoto), whole: !!runs && window.UI.logoFit(runs.kind) === 'contain', moment: x.moment || '',
       key: type + ':' + x.id, id: x.id, type, what: type === 'event' ? '' : what, kindWord: what, cat, group: groupOf(cat), where: areaName(more.address),
       start: 0, end: 0, hours: '', photo: safe(x.coverPhoto), ownerId: x.organizerId || '', ownerName: names.get(x.organizerId || '') || x.organizerName || '',
       site: x.website || '', helps: !!x.volunteeringEnabled, born: ms(x.createdAt), series: '', placeId: '', online: false, roams: false, collab: false,
-      lat, lng, pinned, km: from && pinned ? window.MapV2Nearby.metersBetween(from, { lat, lng }) / 1000 : NaN, out: null, blob: '', ...more,
+      lat, lng, pinned, km: from && pinned ? window.MapV2Nearby.metersBetween(from, { lat, lng }) / 1000 : NaN, out: null, blob: '', soon: false, ...more,
     };
     row.blob = fold([row.title, what, row.address, row.ownerName, type === 'contributor' ? row.what : W.word[type], row.hours].join(' '));
     out.push(row);
   };
   (src.events || []).forEach((e) => {
-    if (e.status === 'cancelled' || (e.visibility && e.visibility !== 'public') || D.isPastEvent(e, now)) return;
+    if (!any && (e.status === 'cancelled' || (e.visibility && e.visibility !== 'public') || D.isPastEvent(e, now))) return;
     const at = e.location || '';
     add('event', e, { title: e.title || '', address: at, start: ms(e.startsAt), end: ms(e.endsAt), series: e.seriesId || '', placeId: e.placeId || '', online: ONLINE.test(at) });
   });
-  (src.places || []).forEach((p) => { if (p.name) add('place', p, { title: p.name, address: p.address || '', hours: p.openHours || '' }); });
+  (src.places || []).forEach((p) => { if (p.name || any) add('place', p, { title: p.name || '', address: p.address || '', hours: p.openHours || '' }); });
   people.forEach((c) => {
-    if (!c.name) return;
+    if (!c.name && !any) return;
     const at = popUps.find((p) => p.contributorId === c.id && ms(p.endsAt) > now) || null;
     const seen: Listed = at ? { ...c, lat: at.lat, lng: at.lng } : c;
     add('contributor', { ...seen, coverPhoto: c.coverPhoto || c.profilePhoto }, {
-      title: c.name, address: (at && at.spot) || c.location || '', roams: !!c.noFixedLocation, collab: !!c.openToCollaborate, out: at ? { until: ms(at.endsAt) } : null,
+      title: c.name || '', address: (at && at.spot) || c.location || '', roams: !!c.noFixedLocation, collab: !!c.openToCollaborate, out: at ? { until: ms(at.endsAt) } : null,
       ...(c.category ? {} : { what: kindWord(c.kind) }), ...(c.kind === 'business' && !groupOf(c.category) ? { group: 'business' } : {}),
     });
   });
+  const on = new Set(out.filter((r) => r.type === 'event').map((r) => r.id));
+  const hosts = new Set((src.events || []).filter((e) => on.has(e.id)).flatMap((e) => ['place:' + e.placeId].concat([e.organizerId || ''].concat(e.coHostIds || []).map((id) => 'contributor:' + id))));
+  out.forEach((r) => { r.soon = hosts.has(r.key); });
   return out;
+}
+
+/** One listing as a row, whatever state it is in: what its owner is making or has put away is drawn like any other. */
+export function rowFor(type: Kind, item: EventIn & PlaceIn & PersonIn, now: number, people?: PersonIn[]): Row | null {
+  const contributors = (people || []).filter((c) => c.id === item.organizerId);
+  return rowsOf(type === 'event' ? { events: [item], contributors } : type === 'place' ? { places: [item], contributors } : { contributors: [item] }, [], now, null, true)[0] || null;
 }
 
 /** Nearest first, then by name. What has no spot comes last. */
@@ -145,9 +164,10 @@ export function stat(r: Row, now: number): Stat | null {
   if (r.type === 'event') {
     if (!r.start) return null;
     const days = Math.round((dayStart(r.start) - dayStart(now)) / DAY);
-    if (r.start <= now) return { text: r.end ? S.onNow(clock(r.end)) : S.today(clock(r.start)), now: true, tone: 'today' };
-    if (days === 0) return { text: S.today(clock(r.start)), now: true, tone: 'today' };
-    return { text: days === 1 ? S.tomorrow(clock(r.start)) : whenLine(r.start), now: false, tone: 'plain' };
+    const day = Math.max(r.start, now);
+    if (r.start <= now) return { text: r.end ? S.onNow(clock(r.end)) : S.today(clock(r.start)), now: true, tone: 'today', day };
+    if (days === 0) return { text: S.today(clock(r.start)), now: true, tone: 'today', day };
+    return { text: days === 1 ? S.tomorrow(clock(r.start)) : whenLine(r.start), now: false, tone: 'plain', day };
   }
   if (r.hours) {
     const o = T().openState(r.hours, now, S);
@@ -310,6 +330,27 @@ export const laterThisWeek = (rows: Row[], now: number, km: number) => {
   return soonest(once(rows.filter((r) => r.type === 'event' && r.start >= next && r.start < next + 6 * DAY && !(r.km > km))));
 };
 
+// ── below a listing (founder, 2026-12-27) ───────────────────────────
+export const BELOW = 8;                // cards in one of its sideways rows
+const NEWS_DAYS = 30;                  // what an organisation posted counts as news this long
+/** Listings around a spot, as far as a city goes. One without a spot of its own is not left out: it says nothing about where it is. */
+export const around = (rows: Row[], spot: Point | null, km: number) => (spot ? rows.filter((r) => !r.pinned || window.MapV2Nearby.metersBetween(spot, r) <= km * 1000) : rows);
+/** More of the same kind: its own category first, then the rest of that group, each nearest first. Its other dates, its own events and whoever runs it are not "more". */
+export function like(r: Row, rows: Row[]) {
+  const own = (o: Row) => o.key === r.key || (!!r.series && o.series === r.series) || o.key === 'contributor:' + r.ownerId || (r.type !== 'event' && (o.placeId === r.id || o.ownerId === r.id));
+  const list = nearest(once(rows).filter((o) => !own(o)));
+  const same = r.cat ? list.filter((o) => o.cat === r.cat) : [];
+  return same.concat(r.group ? list.filter((o) => o.group === r.group && same.indexOf(o) === -1) : []);
+}
+/** What is on next, soonest first. What is on at the listing itself is said above it. */
+export const comingUp = (r: Row, rows: Row[]) => soonest(once(rows).filter((o) => o.type === 'event' && o.start > 0 && o.key !== r.key && !(r.series && o.series === r.series) && !(r.type !== 'event' && (o.placeId === r.id || o.ownerId === r.id))));
+/** What the organisations among `rows` posted this month, newest first. A Contributor's own posts are already on their pull-up. */
+export function newsFrom(r: Row, rows: Row[], posts: PostIn[], now: number) {
+  const here = new Set(rows.filter((o) => o.type === 'contributor' && o.key !== r.key).map((o) => o.id));
+  const at = (p: PostIn) => ms(p.createdAt || p.date);
+  return posts.filter((p) => here.has(p.contributorId) && !!p.title && now - at(p) < NEWS_DAYS * DAY).sort((a, b) => at(b) - at(a));
+}
+
 // ── search ──────────────────────────────────────────────────────────
 const SMALL = ['the', 'for', 'and', 'with', 'near', 'place', 'somewhere', 'something'];
 export const wordsOf = (q: string) => fold(q).split(/[^a-z0-9]+/).filter((w) => w.length > 2 && SMALL.indexOf(w) === -1).map((w) => (w.length > 3 ? w.replace(/s$/, '') : w));
@@ -374,7 +415,7 @@ export function readKept(): Kept {
 export function writeKept(k: Kept) { try { window.localStorage.setItem(KEY, JSON.stringify(k)); } catch { /* private mode: it holds for this visit */ } }
 
 export const ExploreLib = {
-  W, areaName, siteOf, kmText, rowsOf, nearest, soonest, once, whenLine, stat, under, about, daysOf, fair, artistItems, monthOf, dayIn, isBusiness, isArtist, findIn, WHERE_TO, whereTo, newHere, meetsAgain, learning, sites,
+  W, areaName, siteOf, kmText, rowsOf, rowFor, BELOW, around, like, comingUp, newsFrom, nearest, soonest, once, whenLine, stat, under, about, daysOf, fair, artistItems, monthOf, dayIn, isBusiness, isArtist, findIn, WHERE_TO, whereTo, newHere, meetsAgain, learning, sites,
   ROOMS, REASONS, reasonOf, reasonRows, roomPics, KINDS, NEAR_CARDS, nearKinds, laterThisWeek, wordsOf, hits, searchRows, WHENS, FARS, NO_EYE, lookOuts, readKept, writeKept,
 };
 window.ExploreLib = ExploreLib;

@@ -1,7 +1,7 @@
 // ════════════════════════════════════════════════════════════════════
 //  Citizens Connect — a profile picture: what a press on it opens, and the way a new one comes in (founder, 2026-12-27)
 //  ------------------------------------------------------------------
-//  FaceSheet    "Moment or picture?" when a Moment is up, else the picture by itself. The same on Me and on everybody's page
+//  FaceSheet    "Moment or picture?" when a Moment is up, else the picture by itself. On Me and on a person's page (an organisation's: moment-view.tsx)
 //  usePhoto     choose a file, put it in place in the frame it will have (MePlace, me-edit.tsx), then save. Nothing is sent before Save
 //  Over         puts a sheet over a screen that has none of its own (a public page, the portal), in Me's look
 //
@@ -25,14 +25,13 @@ function Over({ children }: { children?: React.ReactNode }) {
 
 /**
  * `moments`: what is up right now. `onMoment`: their own, opened with everything that can be done with it. `onChange`: only for whoever may change the picture.
- * `onSeen`: the Moment was looked at. `square`: an organisation's logo.
+ * `square`: an organisation's logo.
  */
-function FaceSheet({ name, photo, square, tone, moments, ownerId, onMoment, onChange, onSeen, onBack }: { name: string; photo: string; square?: boolean; tone?: string; moments: Moment[]; ownerId: string; onMoment?: (m: Moment) => void; onChange?: () => void; onSeen?: () => void; onBack: () => void }) {
+function FaceSheet({ name, photo, square, tone, moments, ownerId, onMoment, onChange, onBack }: { name: string; photo: string; square?: boolean; tone?: string; moments: Moment[]; ownerId: string; onMoment?: (m: Moment) => void; onChange?: () => void; onBack: () => void }) {
   const W = T();
   const src = window.UI.safeUrl(photo);
   const both = moments.length > 0 && !!(src || onChange);
   const [view, setView] = useState<'ask' | 'moment' | 'photo'>(both ? 'ask' : moments.length ? 'moment' : 'photo');
-  useEffect(() => { if (view === 'moment' && onSeen) onSeen(); }, [view]);   // eslint-disable-line react-hooks/exhaustive-deps
   const inner = both && view !== 'ask';
   const panel = { title: view === 'moment' ? W.moment : name, small: true, tone, inner, onBack: inner ? () => setView('ask') : onBack };
   const face = (ringed: boolean) => h('span', { className: 'me-ringed', 'data-off': ringed ? undefined : '', 'data-square': square ? '' : undefined }, h(window.MeIdentity.Pic, { photo, name, size: 46, colour: tone }));

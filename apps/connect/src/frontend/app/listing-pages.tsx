@@ -174,13 +174,15 @@ function hostOf(item, contributors) {
  * `plate`, `live`, `note`: see PageHero.Hero. `start`: the part it opens at; `onPart`: a ref that is given the way to open one. A page in the pop-up closes (onClose), any other goes back (onBack).
  */
 function Shell({ type, id, item, plate, meta, live, chips, actions, parts, photos, onBack, onClose, start, onPart }: { type: string; id: any; item: any; plate: any; meta: any; live: any; chips?: any; actions: any; parts: any; photos: any; onBack: any; onClose?: any; start?: any; onPart?: any }) {
-  const { go, contributors } = window.useApp();
+  const { go, contributors, preview } = window.useApp();
   const [at, setAt] = useState(start || '');
   useEffect(() => { if (start) setAt(start); }, [start]);
   if (onPart) onPart.current = setAt;
   const Str = L();
   const Hero = window.PageHero;
   const { org, name } = hostOf(item, contributors);
+  // a place wears the picture of whoever runs it (founder, 2026-12-27); an event keeps its day there, and that picture beside "By"
+  const logo = type === 'place' && org && org.profilePhoto ? { src: org.profilePhoto, name, fit: window.UI.logoFit(org.kind) } : null;
   const active = parts.some((p) => p.id === at) ? at : parts[0].id;
   const cat = window.DATA.getCategory(item.category);
   // Each part has a picture of its own while there are enough; the cover stands behind the rest.
@@ -191,9 +193,10 @@ function Shell({ type, id, item, plate, meta, live, chips, actions, parts, photo
     h(Hero.Backdrop, { layers, active }),
     onClose ? h('button', { type: 'button', 'data-lp': 'close', 'aria-label': Str.close, onClick: onClose }, h(window.Icon, { name: 'X', size: 18 })) : null,
     h(Hero.Hero, {
-      back: onBack ? { label: Str.back, onClick: onBack } : null, plate, live, chips, title: item.title || item.name, meta,
+      back: onBack ? { label: Str.back, onClick: onBack } : null, plate: logo ? null : plate, logo, ring: logo ? item.moment : '', live,
+      onFace: logo && !preview ? { label: window.MapV2Strings.ex.moment.press(name, item.moment || ''), onClick: () => window.MomentView.face(type as 'place' | 'event', id, item.organizerId || '') } : null, chips, title: item.title || item.name, meta,
       by: name ? {
-        word: Str.by, name, src: org && org.profilePhoto, fit: org && window.UI.logoFit(org.kind), label: Str.openOwner(name), ring: !!org && org.hasMoment === true,
+        word: Str.by, name, src: org && org.profilePhoto, fit: org && window.UI.logoFit(org.kind), label: Str.openOwner(name), ring: logo ? '' : item.moment,
         onClick: org ? () => go('profile', { id: org.id }) : undefined,
       } : null,
       tiles: h(window.ListingActions.Tiles, { actions }),

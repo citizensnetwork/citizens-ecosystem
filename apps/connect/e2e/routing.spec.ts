@@ -1,5 +1,5 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
-import { openListing } from "./support/map-v2";
+import { openListing, PIN_LISTING } from "./support/map-v2";
 import {
   FAKE_PROJECT,
   FAKE_PROJECT_CORS,
@@ -200,7 +200,7 @@ test.describe("Every public screen has its own URL and survives a reload", () =>
     await openDemo(page);
     await page.goto("/do");
     const screen = page.locator('[data-screen="do"]');
-    for (const [id, way, to] of [["lets", "See what\u2019s on", "/lets"], ["projects", "See the projects", "/community"]] as const) {
+    for (const [id, way, to] of [["lets", "See this week", "/lets"], ["projects", "See the projects", "/community"]] as const) {
       const block = screen.locator(`[data-block='${id}']`);
       const small = (await block.boundingBox({ timeout: 15_000 }))!;
       await block.locator("[data-mv2='do-block-top']").click();
@@ -428,10 +428,10 @@ test.describe("Browser Back and Forward", () => {
     await page.goto("/");
     await expect(page.locator('[data-cc-pin="event"]')).toHaveCount(1, { timeout: 15_000 });
     await openEventCard(page);
-    await expect(page.locator("[data-mv2='sheet'][data-listing^='event:']")).toBeVisible();
+    await expect(page.locator(`${PIN_LISTING}[data-listing^='event:']`)).toBeVisible();
 
     await page.goBack();
-    await expect(page.locator("[data-mv2='sheet'][data-listing^='event:']")).toBeHidden();
+    await expect(page.locator(`${PIN_LISTING}[data-listing^='event:']`)).toBeHidden();
     await expect.poll(() => screen(page)).toBe("discover");
     expect(path(page)).toBe("/");
     // Raised pinpeek has two levels: one more Back closes the cards, then leave Connect
@@ -536,20 +536,20 @@ test.describe("Back is built from taps only (Chrome's history-manipulation inter
 
     // tap a card: raised pinpeek pushes two guards (cards + raised) while the tap's user activation is live
     await openListing(page, EVENT_ID);
-    await expect(page.locator("[data-mv2='sheet'][data-listing^='event:']")).toBeVisible();
+    await expect(page.locator(`${PIN_LISTING}[data-listing^='event:']`)).toBeVisible();
     await expect.poll(async () => (await pushes(page)).length).toBe(2);
     expect((await pushes(page))[0]).toMatchObject({ active: true, guard: true });
     expect((await pushes(page))[1]).toMatchObject({ active: true, guard: true });
 
-    // "See full page" clears the peek (guards drop) and moves on: no extra push
-    await page.locator("[data-mv2='view-full']").click();
+    // "Full page" clears the peek (guards drop) and moves on: no extra push
+    await page.locator(PIN_LISTING).getByRole("button", { name: "Full page", exact: true }).click();
     await expect(page.locator('[data-screen="event"]')).toBeVisible();
     expect(path(page)).toBe(`/e/${EVENT_ID}`);
 
     // one Back = the map again with the card closed; a second leaves Connect
     await page.goBack();
     await expect.poll(() => screen(page)).toBe("discover");
-    await expect(page.locator("[data-mv2='sheet'][data-listing^='event:']")).toBeHidden();
+    await expect(page.locator(`${PIN_LISTING}[data-listing^='event:']`)).toBeHidden();
     await expect(page.locator("[data-mv2='pinpeek']")).toHaveCount(0);
     expect(path(page)).toBe("/");
     await page.goBack();
@@ -585,9 +585,9 @@ test.describe("Back is built from taps only (Chrome's history-manipulation inter
     await expect(page.locator('[data-cc-pin="event"]')).toHaveCount(1, { timeout: 15_000 });
 
     await openListing(page, EVENT_ID);
-    await expect(page.locator("[data-mv2='sheet'][data-listing^='event:']")).toBeVisible();
-    await page.getByRole("button", { name: "Close details" }).click();
-    await expect(page.locator("[data-mv2='sheet'][data-listing^='event:']")).toBeHidden();
+    await expect(page.locator(`${PIN_LISTING}[data-listing^='event:']`)).toBeVisible();
+    await page.locator("[data-mv2='pinpeek-close']").click();
+    await expect(page.locator(`${PIN_LISTING}[data-listing^='event:']`)).toBeHidden();
     // the card's own entry is taken back off the stack (async), so one Back leaves
     await page.waitForTimeout(300);
     await page.goBack();
@@ -619,12 +619,12 @@ test.describe("Back is built from taps only (Chrome's history-manipulation inter
     await page.goto("/manifest.json");
     await page.goto("/");
     await expect(page.locator('[data-cc-pin="event"]')).toHaveCount(1, { timeout: 15_000 });
-    const card = page.locator("[data-mv2='sheet'][data-listing^='event:']");
+    const card = page.locator(`${PIN_LISTING}[data-listing^='event:']`);
     const peek = page.locator("[data-mv2='pinpeek']");
 
     await openListing(page, EVENT_ID);
     await expect(card).toBeVisible();
-    await page.getByRole("button", { name: "Close details" }).click(); // closed by its button
+    await page.locator("[data-mv2='pinpeek-close']").click(); // closed by its button
     await expect(card).toBeHidden();
     await expect(peek).toHaveCount(0);
     await page.waitForTimeout(300);
@@ -651,7 +651,7 @@ test.describe("Back is built from taps only (Chrome's history-manipulation inter
     await page.goto("/manifest.json");
     await page.goto("/");
     await expect(page.locator('[data-cc-pin="event"]')).toHaveCount(1, { timeout: 15_000 });
-    const card = page.locator("[data-mv2='sheet'][data-listing^='event:']");
+    const card = page.locator(`${PIN_LISTING}[data-listing^='event:']`);
     const sheet = page.getByRole("heading", { name: "A new event" });
 
     await openListing(page, EVENT_ID);
@@ -660,7 +660,7 @@ test.describe("Back is built from taps only (Chrome's history-manipulation inter
     await expect(sheet).toBeVisible();
 
     // the LOWER overlay (the card) closes first, so its history entry is left under the sheet's
-    await page.getByRole("button", { name: "Close details" }).evaluate((el: HTMLElement) => el.click());
+    await page.locator("[data-mv2='pinpeek-close']").evaluate((el: HTMLElement) => el.click());
     await expect(card).toBeHidden();
     await expect(sheet).toBeVisible();
 
@@ -678,7 +678,7 @@ test.describe("Back is built from taps only (Chrome's history-manipulation inter
     await openDemo(page);
     await page.goto("/");
     await expect(page.locator('[data-cc-pin="event"]')).toHaveCount(1, { timeout: 15_000 });
-    const card = page.locator("[data-mv2='sheet'][data-listing^='event:']");
+    const card = page.locator(`${PIN_LISTING}[data-listing^='event:']`);
     await openEventCard(page);
     await expect(card).toBeVisible();
     await page.goBack();
@@ -982,9 +982,9 @@ test.describe("The Capacitor hardware Back button", () => {
     // an open overlay is dismissed before the screen changes (raised pinpeek = two levels)
     await go(page, "home");
     await openEventCard(page);
-    await expect(page.locator("[data-mv2='sheet'][data-listing^='event:']")).toBeVisible();
+    await expect(page.locator(`${PIN_LISTING}[data-listing^='event:']`)).toBeVisible();
     await back();
-    await expect(page.locator("[data-mv2='sheet'][data-listing^='event:']")).toBeHidden();
+    await expect(page.locator(`${PIN_LISTING}[data-listing^='event:']`)).toBeHidden();
     expect(await exited()).toBe(false);
     await back();
     await expect(page.locator("[data-mv2='pinpeek']")).toHaveCount(0);

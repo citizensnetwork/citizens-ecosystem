@@ -70,11 +70,39 @@ function RoomCard({ x, s, room, pic, why, pick, shrink }: { x: Explore; s: Sheet
     on.services === 'kinds' ? h(K.Lines, { rows: x.services.map((g): Line => ({ key: g.id, icon: g.icon, title: g.name, sub: W.seeWho, go: () => s.open('svc:' + g.id) })) }) : null,
     on.services === 'people' ? h(React.Fragment, null, h(K.Head, { title: W.people }), h(K.Lines, { rows: x.services.flatMap((g) => g.list).slice(0, FEW).map((p): Line => ({
       key: p.id, face: { name: p.name, photo: p.photo, colour: 'var(--ex-build)' }, title: p.name, sub: [p.headline, p.areaName].filter(Boolean).join(', '), go: () => s.open('svc:' + (x.services.find((g) => g.list.indexOf(p) !== -1) || x.services[0]).id) })) })) : null,
-    events.length ? h(React.Fragment, null, h(K.Head, { title: W.goTo }), h(K.Dates, { rows: events, open })) : null,
+    events.length ? h(React.Fragment, null, h(K.Head, { title: W.goTo, dates: true }), h(K.Dates, { rows: events, open })) : null,
     rest.length ? h(React.Fragment, null, h(K.Head, { title: room.id === 'rest' ? W.sit : W.meet }), h(K.Lines, { rows: rest.slice(0, FEW).map(s.line) })) : null,
     watch.length ? h(React.Fragment, null, h(K.Head, { title: W.watch }), h(K.Media, { list: watch })) : null,
     on.services ? null : h(K.Spot, { title: W.missing, text: W.missingWhy, words: looking ? W.lookingFor : W.lookFor, quiet: looking,
       go: () => { x.keep({ look: looking ? x.kept.look.filter((o) => o !== on.id) : x.kept.look.concat(on.id) }); x.app.toast(looking ? W.dropped : W.added, 'gold'); } }));
+}
+
+/** "What do you need?" as bubbles, what somebody is looking for first. `opened` rooms are cards now, so they are not bubbles. */
+function roomBubbles(x: Explore, opened: RoomId[], open: (id: RoomId) => void) {
+  const L = window.ExploreLib;
+  const W = L.W;
+  const pics = L.roomPics(x.rows, x.all, x.now);
+  const wanted = (r: Room) => r.reasons.some((o) => x.kept.look.indexOf(o.id) !== -1);
+  const rooms = L.ROOMS.filter((r) => x.kept.off.indexOf(r.id) === -1 && window.ExploreSheets.reasonsIn(x, r).length > 0);
+  const list = rooms.filter(wanted).concat(rooms.filter((r) => !wanted(r))).filter((r) => opened.indexOf(r.id) === -1)
+    .map((r): Bubble => ({ id: r.id, label: r.title, say: W.openRoom(r.title, r.sub), pic: pics[r.id], icon: r.icon as IconName, colour: ROOM_COLOUR[r.id], go: () => open(r.id) }));
+  return { rooms, pics, list };
+}
+
+/** Businesses and the other places people go out to: what kind, a field to find one, and all of them sideways, nearest first. */
+function Outings({ x, s, shrink }: { x: Explore; s: Sheets; shrink?: () => void }) {
+  const L = window.ExploreLib;
+  const K = window.ExploreKit;
+  const W = L.W;
+  const about = window.ExploreSheets;
+  const out = about.outings(x, s.where);
+  const found = L.findIn(out.rows, s.fb);
+  const name = out.id ? about.whereName(out.id) : '';
+  return h(K.Card, { id: 'biz', title: W.topics.biz, icon: 'store', gold: true, shrink },
+    h(K.Pills, { label: W.biz.kinds, list: out.pills.map((p) => ({ id: p || 'all', label: p ? about.whereName(p) : W.biz.all, on: out.id === p, go: () => { s.setWhere(p); s.setFb(''); } })) }),
+    h(K.Find, { label: name ? W.biz.findWhere(name) : W.biz.find, hint: name ? W.biz.findWhere(name) : W.biz.find, value: s.fb, type: s.setFb }),
+    found.length ? h(K.Cols, { key: out.id + '|' + s.fb, rows: found, sub: (r) => (r.type === 'event' ? L.under(r, x.now) : [r.what, Number.isFinite(r.km) ? W.km(L.kmText(r.km)) : r.where].filter(Boolean).join(', ')), open: (r) => s.open('l:' + r.key) }) : h(K.Note, null, name ? W.biz.noneWhere : W.biz.none),
+    h(K.Btn, { words: name ? W.biz.seeWhere(name, out.rows.length) : W.biz.see(out.rows.length), quiet: true, go: () => s.open('biz') }));
 }
 
 /** What answers the words in the search field, kind by kind. Nothing found: Explore can keep looking. */
@@ -154,24 +182,13 @@ function Page() {
       return h(K.Card, { key: t, id: t, title: W.topics.fresh, icon: 'pin', wash: 'color-mix(in srgb, var(--grp-serve) 15%, transparent)', shrink: shrink(t) },
         h(K.Faces, { rows: fresh, open }), h(K.Note, null, x.city ? W.freshWhy(x.city) : W.freshWide));
     }
-    const out = about.outings(x, s.where);
-    const found = L.findIn(out.rows, s.fb);
-    const name = out.id ? about.whereName(out.id) : '';
-    return h(K.Card, { key: t, id: t, title: W.topics.biz, icon: 'store', gold: true, shrink: shrink(t) },
-      h(K.Pills, { label: W.biz.kinds, list: out.pills.map((p) => ({ id: p || 'all', label: p ? about.whereName(p) : W.biz.all, on: out.id === p, go: () => { s.setWhere(p); s.setFb(''); } })) }),
-      h(K.Find, { label: name ? W.biz.findWhere(name) : W.biz.find, hint: name ? W.biz.findWhere(name) : W.biz.find, value: s.fb, type: s.setFb }),
-      found.length ? h(K.Cols, { key: out.id + '|' + s.fb, rows: found, sub: (r) => (r.type === 'event' ? L.under(r, now) : [r.what, Number.isFinite(r.km) ? W.km(L.kmText(r.km)) : r.where].filter(Boolean).join(', ')), open }) : h(K.Note, null, name ? W.biz.noneWhere : W.biz.none),
-      h(K.Btn, { words: name ? W.biz.seeWhere(name, out.rows.length) : W.biz.see(out.rows.length), quiet: true, go: () => s.open('biz') }));
+    return h(Outings, { key: t, x, s, shrink: shrink(t) });
   };
   const live = (t: TopicId) => count[t] > 0 && !off(t);
   const home = (t: TopicId) => (live(t) && at.home.indexOf(t) !== -1 ? topic(t) : null);
 
   // ── the bubbles ──
-  const pics = L.roomPics(rows, x.all, now);
-  const wanted = (r: Room) => r.reasons.some((o) => kept.look.indexOf(o.id) !== -1);
-  const rooms = L.ROOMS.filter((r) => !off(r.id) && window.ExploreSheets.reasonsIn(x, r).length > 0);
-  const needs = rooms.filter(wanted).concat(rooms.filter((r) => !wanted(r))).filter((r) => at.rooms.indexOf(r.id) === -1)
-    .map((r): Bubble => ({ id: r.id, label: r.title, say: W.openRoom(r.title, r.sub), pic: pics[r.id], icon: r.icon as IconName, colour: ROOM_COLOUR[r.id], go: () => set({ rooms: [r.id].concat(at.rooms.filter((o) => o !== r.id)) }) }));
+  const { rooms, pics, list: needs } = roomBubbles(x, at.rooms, (id) => set({ rooms: [id].concat(at.rooms.filter((o) => o !== id)) }));
   const more = TOPICS.filter((t) => live(t) && at.home.indexOf(t) === -1 && at.up.indexOf(t) === -1)
     .map((t): Bubble => ({ id: t, label: W.topics[t], say: W.openTopic(W.topics[t], count[t]), n: count[t], icon: TOPIC[t].icon, colour: TOPIC[t].colour, go: () => set({ up: [t].concat(at.up) }) }));
 
@@ -203,7 +220,7 @@ function Page() {
       : h(K.Spot, { title: W.tell, text: W.tellWhy, words: W.tellGo, quiet: true, go: () => s.open('eye') })),
     needs.length ? h(K.Bubbles, { key: 'needs', id: 'needs', title: W.need, list: needs }) : null,
     at.rooms.map((id) => rooms.find((r) => r.id === id)).map((r) => (r ? h(RoomCard, { key: r.id, x, s, room: r, pic: pics[r.id] || '', why: at.why[r.id] || '', pick: (id) => set({ why: { ...at.why, [r.id]: id } }), shrink: () => set({ rooms: at.rooms.filter((o) => o !== r.id) }) }) : null)),
-    chosen ? h(K.Open, { key: 'days', id: 'days', days: true }, h(K.Head, { title: W.on, link: W.allDates, go: () => s.open('cal') }), h(K.Days, { days, on: chosen.at, pick: (d) => set({ day: d }) }),
+    chosen ? h(K.Open, { key: 'days', id: 'days', days: true }, h(K.Head, { title: W.on, dates: true, link: W.allDates, go: () => s.open('cal') }), h(K.Days, { days, on: chosen.at, pick: (d) => set({ day: d }) }),
       h(K.Lines, { rows: chosen.rows.map((r) => ({ ...K.lineOf(r, L.under(r, now, true), () => open(r)), time: window.MapV2Time.clockTime(r.start) || '' })) })) : null,
     home('artists'),
     x.watch.length ? h(K.Open, { key: 'watch', id: 'watch' }, h(K.Head, { title: W.watch, sub: W.watchWhy }), h(K.Media, { list: x.watch.slice(0, 12) })) : null,
@@ -385,5 +402,5 @@ function MapSnapshot() {
   return src ? h('img', { 'data-mv2': 'map-snap', src, alt: '', 'aria-hidden': 'true', decoding: 'async' }) : null;
 }
 
-export const ConnectExplore = { Page, EdgeHandle, edgeArrowsOn, navNext, swipeDir, MapSnapshot, swipeOf, swipeHandlers, slideAway, SWIPE_IGNORE, fairTurn };
+export const ConnectExplore = { Page, RoomCard, roomBubbles, Outings, EdgeHandle, edgeArrowsOn, navNext, swipeDir, MapSnapshot, swipeOf, swipeHandlers, slideAway, SWIPE_IGNORE, fairTurn };
 window.ConnectExplore = ConnectExplore;

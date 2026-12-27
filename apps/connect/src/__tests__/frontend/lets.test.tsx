@@ -64,6 +64,37 @@ const toggleConnect = vi.fn();
 const toast = vi.fn();
 const scheduleKingdomProject = vi.fn();
 const confirmIdea = vi.fn();
+/** this week's rooms, as migration 231 would answer: each table's rows, and every write that was asked for */
+type Row = Record<string, unknown>;
+const db: { tables: Record<string, Row[]>; writes: [string, string, unknown][]; error: { code: string } | null } = { tables: {}, writes: [], error: null };
+const table = (name: string) => {
+  let single = false;
+  const chain: Record<string, unknown> = {};
+  for (const step of ["select", "eq", "gt", "in", "order", "limit"]) chain[step] = () => chain;
+  for (const write of ["insert", "update", "delete"])
+    chain[write] = (row?: unknown) => {
+      db.writes.push([name, write, row]);
+      return chain;
+    };
+  chain.single = () => {
+    single = true;
+    return chain;
+  };
+  chain.then = (done: (v: unknown) => unknown) => {
+    const rows = db.tables[name] || [];
+    return Promise.resolve(db.error ? { data: null, error: db.error } : { data: single ? rows[0] : rows, error: null }).then(done);
+  };
+  return chain;
+};
+const activity = (slug: string, extra: Row = {}) => ({ id: "a-" + slug, slug, source: "connect", words: slug, line: `What ${slug} is`, steps: ["First", "Then"], meet: null, category: "worship-prayer", icon: "Users", status: "open", created_by: null, author_name: null, ...extra });
+const PRAY = activity("pray");
+const SOUP = activity("soup-drive", { words: "do a soup drive" });
+const BIKES = activity("bikes-1", { words: "fix bikes", source: "community", created_by: "someone", author_name: "Thabo" });
+const room = (a: Row, coming: number) => ({ id: "w-" + a.slug, coming_count: coming, closes_at: "2999-01-01T22:00:00Z", activity: a });
+const thisWeek = () => {
+  db.tables = { lets_weeks: [room(SOUP, 1240), room(BIKES, 3), room(PRAY, 0)], lets_activities: [PRAY, SOUP, activity("coffee", { words: "have coffee" })], lets_answers: [], lets_polls: [], lets_poll_votes: [] };
+};
+
 /** who is going to a gathering, by its id: what people_attending_event would answer */
 const going: Record<string, { id: string; name: string; photo: string }[]> = {};
 
@@ -78,7 +109,10 @@ beforeAll(() => {
   };
   w.WORLD = citizensWorld;
   w.useBackGuard = () => {};
-  w.ConnectChrome = { useArea: () => "" };
+  Element.prototype.scrollIntoView = () => {};
+  w.ConnectChrome = { useArea: () => "", useWide: () => true };
+  w.CC_SUPABASE = { from: table, rpc: async () => ({ data: [{ id: "p1", display_name: "Grace", avatar_url: null, handle: "grace" }], error: null }) };
+  w.CCEngagement = { Comments: ({ gate, id }: { gate: React.ReactNode; id: string }) => React.createElement("div", { "data-comments": id }, gate) };
   w.CCServing = { fetchAreas: async (q: string) => ({ areas: q ? [NORTH, SOUTH] : [CITY] }) };
   w.CCServices = {
     Finder: () => React.createElement("div", { role: "dialog", "aria-label": "Finder" }),
@@ -94,7 +128,7 @@ beforeAll(() => {
       hasMore: false,
     }),
   };
-  ["data.tsx", "location-lib.tsx", "kept-lib.tsx", "lets-lib.tsx", "map-v2-strings.tsx", "map-v2-time.tsx", "do-kit.tsx", "do.tsx", "lets.tsx", "projects.tsx"].forEach(load);
+  ["data.tsx", "location-lib.tsx", "kept-lib.tsx", "lets-lib.tsx", "map-v2-strings.tsx", "map-v2-time.tsx", "do-kit.tsx", "lets-room.tsx", "do.tsx", "lets.tsx", "projects.tsx"].forEach(load);
   L = w.LETS as LetsApi;
 });
 
@@ -107,6 +141,7 @@ afterEach(() => {
   submitIdea.mockClear();
   [toggleConnect, toast, scheduleKingdomProject, confirmIdea].forEach((f) => f.mockClear());
   Object.keys(going).forEach((id) => delete going[id]);
+  Object.assign(db, { tables: {}, writes: [], error: null });
   window.localStorage.clear();
   (window as unknown as { useKept: { clear: () => void } }).useKept.clear();
   vi.unstubAllGlobals();
@@ -166,8 +201,9 @@ describe("the citizen cap", () => {
     expect(L.communityInsertBlocked({ role: "citizen", letsStarter: "coffee", recentLets: 4 })).toBe(true);
   });
 
-  it("does not treat an unknown marker as a Let's event, and does not cap a contributor", () => {
-    expect(blocked({ letsStarter: "spam" })).toBe(true);
+  it("counts a community activity as a Let's, not a marker that can't be one, and does not cap a contributor", () => {
+    expect(blocked({ letsStarter: "fix-bikes-1a2b3c4d" })).toBe(false);
+    expect(blocked({ letsStarter: "Not a slug" })).toBe(true);
     expect(blocked({ letsStarter: "" })).toBe(true);
     expect(
       L.communityInsertBlocked({
@@ -235,7 +271,7 @@ describe("the list", () => {
     expect(rows.map((r) => r.id)).toEqual(["soon"]);
   });
 
-  it("reads a feed row only when the starter is known", () => {
+  it("reads a feed row only when it belongs to a Let's", () => {
     expect(
       L.fromApiRow({
         id: "a",
@@ -245,7 +281,8 @@ describe("the list", () => {
         category: "worship-prayer",
       })?.letsStarter,
     ).toBe("pray");
-    expect(L.fromApiRow({ id: "b", lets_starter: "nope" })).toBeNull();
+    expect(L.fromApiRow({ id: "b", lets_starter: "" })).toBeNull();
+    expect(L.fromApiRow({ id: "b", lets_starter: "<b>" })).toBeNull();
     expect(L.fromApiRow(null)).toBeNull();
   });
 
@@ -502,14 +539,14 @@ describe("the page", () => {
     app();
     show();
     const top = (name: RegExp) => screen.getByRole("button", { name });
-    expect(top(/^Let\u2019sSmall/)).toHaveAttribute("aria-expanded", "false");
-    fireEvent.click(top(/^Let\u2019sSmall/));
-    expect(top(/^Let\u2019sSmall/)).toHaveAttribute("aria-expanded", "true");
+    expect(top(/^Let\u2019sNew/)).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(top(/^Let\u2019sNew/));
+    expect(top(/^Let\u2019sNew/)).toHaveAttribute("aria-expanded", "true");
     expect(document.querySelectorAll("[data-block='lets'] ol li")).toHaveLength(3);
-    fireEvent.click(screen.getByRole("button", { name: "See what\u2019s on" }));
+    fireEvent.click(screen.getByRole("button", { name: "See this week" }));
     expect(go).toHaveBeenLastCalledWith("lets");
     fireEvent.click(top(/^Kingdom Projects/));
-    expect(top(/^Let\u2019sSmall/)).toHaveAttribute("aria-expanded", "false");
+    expect(top(/^Let\u2019sNew/)).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(screen.getByRole("button", { name: "See the projects" }));
     expect(go).toHaveBeenLastCalledWith("community");
     fireEvent.click(screen.getByRole("button", { name: "Say what\u2019s needed" }));
@@ -532,7 +569,7 @@ describe("the page", () => {
     expect(shell).toContain("case 'do'");
     expect(shell).toContain("case 'lets'");
     for (const list of [html.replace(/src="app\//g, "'"), build]) {
-      const at = ["pages.tsx", "do-kit.tsx", "do.tsx", "lets.tsx", "projects.tsx", "shell.tsx"].map((f) => list.indexOf("'" + f));
+      const at = ["pages.tsx", "do-kit.tsx", "lets-room.tsx", "do.tsx", "lets.tsx", "projects.tsx", "shell.tsx"].map((f) => list.indexOf("'" + f));
       expect(at).toEqual([...at].sort((a, b) => a - b));
       expect(at[0]).toBeGreaterThan(-1);
     }
@@ -561,7 +598,7 @@ describe("the Let\u2019s page", () => {
     recurring_pattern: { series: "s1", frequency: "weekly", count: 2 },
   };
 
-  it("lists a weekly one once at its next date, apart from the ones that happen once, with who made it and who is going", async () => {
+  it("lists a weekly one once at its next date, with who made it and who is going", async () => {
     const [a, b, c] = [row(1, { ...weekly, contributor_id: "c1" }), row(8, weekly), row(3, { community_contributor: true })];
     going[a.id] = [
       { id: "p1", name: "Grace", photo: "" },
@@ -575,56 +612,169 @@ describe("the Let\u2019s page", () => {
       realUser: { id: "me" },
     });
     show();
-    const every = await screen.findByRole("region", { name: "Every week" });
-    expect(every.querySelectorAll("[data-gathering]")).toHaveLength(1);
-    expect(every).toHaveTextContent("Gathering 1");
-    expect(every).toHaveTextContent("By A church");
-    await vi.waitFor(() => expect(every).toHaveTextContent("Grace, Thabo and 1 more are going"));
-    const once = screen.getByRole("region", { name: "Coming up" });
-    expect(once).toHaveTextContent("Community-made");
-    await vi.waitFor(() => expect(once).toHaveTextContent("You\u2019re going"));
+    const near = await screen.findByRole("region", { name: "On the map" });
+    expect([...near.querySelectorAll("[data-gathering]")].map((e) => e.getAttribute("data-gathering"))).toEqual([a.id, c.id]);
+    expect(near).toHaveTextContent("By A church");
+    expect(near).toHaveTextContent("Community-made");
+    await vi.waitFor(() => expect(near).toHaveTextContent("Grace, Thabo and 1 more are going"));
+    await vi.waitFor(() => expect(near).toHaveTextContent("You\u2019re going"));
     fireEvent.click(screen.getByRole("button", { name: "I\u2019m in" }));
     expect(toggleConnect).toHaveBeenCalledWith(a.id);
-    expect(screen.queryByText("Nothing planned yet")).toBeNull();
   });
 
-  it("has a tile and its own steps for every starter, and starts one with everything filled in", async () => {
+  it("lists Connect's for this week, the community's with a plus under the last, and the others as ideas", async () => {
     feed([]);
-    app();
+    thisWeek();
+    app({ realUser: { id: "me" } });
     show();
-    expect(await screen.findByText("Nothing planned yet")).toBeTruthy();
-    const words = (
-      window as unknown as {
-        MapV2Strings: { lets: { kinds: Record<string, { steps: string[] }> } };
-      }
-    ).MapV2Strings.lets.kinds;
-    expect([...document.querySelectorAll("[data-kind]")].map((e) => e.getAttribute("data-kind")).sort()).toEqual(Object.keys(words).sort());
-    expect(Object.keys(words).sort()).toEqual(L.STARTERS.map((s) => s.id).sort());
-    fireEvent.click(document.querySelector("[data-kind='coffee']")!);
-    expect(screen.getByRole("dialog")).toHaveTextContent(words.coffee.steps[0]);
+    const rows = async (name: string) => [...(await screen.findByRole("list", { name })).querySelectorAll("[data-room]")].map((e) => e.getAttribute("data-room"));
+    expect(await rows("This week")).toEqual(["soup-drive", "pray"]);
+    expect(await rows("From the community")).toEqual(["bikes-1", "new"]);
+    expect([...document.querySelectorAll("[data-kind]")].map((e) => e.getAttribute("data-kind"))).toEqual(["coffee"]);
+    expect(screen.getByText("Be the first in")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /fix bikes.*By Thabo, 3 in/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /^do a soup drive/ }));
+    expect(go).toHaveBeenLastCalledWith("lets", { slug: "soup-drive" });
+  });
+
+  it("opens an idea with its steps, and starts one with everything filled in", async () => {
+    feed([]);
+    thisWeek();
+    app({ realUser: { id: "me" } });
+    show();
     await vi.waitFor(() => {
       if (!screen.queryByRole("dialog")) fireEvent.click(document.querySelector("[data-kind='coffee']")!);
+      expect(screen.getByRole("dialog")).toHaveTextContent("First");
       openCreate.mockClear();
       fireEvent.click(screen.getByRole("button", { name: "Make it weekly" }));
-      expect(openCreate).toHaveBeenCalledWith(
-        "event",
-        null,
-        expect.objectContaining({
-          letsStarter: "coffee",
-          title: "Let\u2019s have coffee in Pretoria",
-          every: "week",
-        }),
-      );
+      expect(openCreate).toHaveBeenCalledWith("event", null, expect.objectContaining({ letsStarter: "coffee", title: "Let\u2019s have coffee in Pretoria", every: "week" }));
     });
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("says the number a personal account can start, from the rule itself", async () => {
+  it("saves \u201cI\u2019m in\u201d and moves the count, puts it back when that fails, and asks a guest to sign in", async () => {
     feed([]);
+    thisWeek();
+    app({ realUser: { id: "me" } });
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: /^I\u2019m in: .*pray/ }));
+    expect(await screen.findByRole("button", { name: /^You\u2019re in: .*pray/ })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("1 in")).toBeTruthy();
+    expect(db.writes).toEqual([["lets_answers", "insert", { week_id: "w-pray", user_id: "me", coming: true }]]);
+    db.error = { code: "42501" };
+    fireEvent.click(screen.getByRole("button", { name: /^I\u2019m in: .*soup/ }));
+    await vi.waitFor(() => expect(toast).toHaveBeenCalledWith("That didn\u2019t save. Try again.", "red"));
+    expect(screen.getByRole("button", { name: /^I\u2019m in: .*soup/ })).toHaveAttribute("aria-pressed", "false");
+    cleanup();
+    Object.assign(db, { error: null, writes: [] });
+    app({ authed: false });
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: /^I\u2019m in: .*pray/ }));
+    expect(showSignIn).toHaveBeenCalled();
+    expect(db.writes).toEqual([]);
+  });
+
+  it("starts a community one from the plus, once it has words, a line and a kind", async () => {
+    feed([]);
+    thisWeek();
+    app({ realUser: { id: "me" } });
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: /^Start your own/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Start it" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("What will you do?");
+    fireEvent.change(screen.getByLabelText("Let\u2019s\u2026"), { target: { value: " Let\u2019s paint  a school " } });
+    fireEvent.change(screen.getByLabelText("What is it, in one line?"), { target: { value: "Bring a brush" } });
+    fireEvent.click(screen.getByRole("button", { name: "Start it" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Choose what kind it is.");
+    expect(db.writes).toEqual([]);
+    const kind = screen.getByRole("group", { name: "What kind?" }).querySelector("button")!;
+    fireEvent.click(kind);
+    db.tables.lets_activities = [{ slug: "paint-a-school-1a2b3c4d" }];
+    fireEvent.click(screen.getByRole("button", { name: "Start it" }));
+    await vi.waitFor(() => expect(go).toHaveBeenLastCalledWith("lets", { slug: "paint-a-school-1a2b3c4d" }));
+    expect(db.writes[0]).toMatchObject(["lets_activities", "insert", { words: "paint a school", line: "Bring a brush", meet: null, created_by: "me" }]);
+  });
+
+  it("says the number a personal account can host, from the rule itself, and a week that can't be read", async () => {
+    feed([]);
+    db.error = { code: "42P01" };
     app();
     show();
-    expect(screen.getByText(`A personal account can start ${L.LETS_CAP} in 30 days.`)).toBeTruthy();
-    await screen.findByText("Nothing planned yet");
+    expect(screen.getByText(`A personal account can host ${L.LETS_CAP} in 30 days.`)).toBeTruthy();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load this week.");
+  });
+});
+
+describe("a week\u2019s room", () => {
+  const show = () => render(React.createElement((window as unknown as { LetsPage: React.ComponentType }).LetsPage));
+  const open = (slug: string, extra: Row = {}) => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ data: [] }) }));
+    app({ nav: { page: "lets", params: { slug } }, realUser: { id: "me" }, citizenFriends: [], ...extra });
+    show();
+  };
+  const poll = { id: "q1", created_by: "someone", author_name: "Thabo", question: "Where do we meet?", options: ["The park", "The hall"], tally: [3, 1] };
+
+  it("has who is in, share, invite, comments and polls, and opens the chat once you are in", async () => {
+    thisWeek();
+    open("soup-drive");
+    expect(await screen.findByRole("heading", { level: 1 })).toHaveTextContent("Let\u2019s do a soup drive");
+    expect(document.querySelector("[data-comments]")).toHaveTextContent("Press \u201cI\u2019m in\u201d to join the chat.");
+    fireEvent.click(screen.getByRole("button", { name: "Not this time" }));
+    await vi.waitFor(() => expect(db.writes.at(-1)).toEqual(["lets_answers", "insert", { week_id: "w-soup-drive", user_id: "me", coming: false }]));
+    fireEvent.click(screen.getByRole("button", { name: "I\u2019m in" }));
+    await vi.waitFor(() => expect(db.writes.at(-1)).toEqual(["lets_answers", "update", { coming: true }]));
+    expect(document.querySelector("[data-comments]")).toHaveTextContent("");
+    fireEvent.click(screen.getByRole("button", { name: /^1\s241 in$/ }));
+    expect(await screen.findByRole("dialog")).toHaveTextContent("Grace");
+  });
+
+  it("asks for \u201cI\u2019m in\u201d before a vote or a new poll, then takes both", async () => {
+    thisWeek();
+    db.tables.lets_polls = [poll];
+    open("pray");
+    fireEvent.click(await screen.findByRole("button", { name: /Where do we meet\?.*4 votes/ }));
+    fireEvent.click(screen.getByRole("button", { name: /The hall/ }));
+    expect(toast).toHaveBeenCalledWith("Press \u201cI\u2019m in\u201d first.", "gold");
+    expect(db.writes).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "I\u2019m in" }));
+    await vi.waitFor(() => expect(screen.getByRole("button", { name: "I\u2019m in" })).toHaveAttribute("aria-pressed", "true"));
+    fireEvent.click(screen.getByRole("button", { name: /The hall/ }));
+    await vi.waitFor(() => expect(db.writes.at(-1)).toEqual(["lets_poll_votes", "insert", { poll_id: "q1", user_id: "me", choice: 2 }]));
+    fireEvent.click(screen.getByRole("button", { name: "Ask something" }));
+    fireEvent.change(screen.getByLabelText("What do you want to ask?"), { target: { value: "What day is best?" } });
+    fireEvent.change(screen.getByLabelText("Answer 1"), { target: { value: "Friday" } });
+    fireEvent.change(screen.getByLabelText("Answer 2"), { target: { value: "friday" } });
+    fireEvent.click(screen.getByRole("button", { name: "Ask it" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Two answers are the same.");
+    fireEvent.change(screen.getByLabelText("Answer 2"), { target: { value: "Saturday" } });
+    fireEvent.click(screen.getByRole("button", { name: "Ask it" }));
+    await vi.waitFor(() => expect(db.writes.at(-1)).toEqual(["lets_polls", "insert", { week_id: "w-pray", created_by: "me", question: "What day is best?", options: ["Friday", "Saturday"] }]));
+  });
+
+  it("invites a friend with a message that has the way in, and shares the same address", async () => {
+    thisWeek();
+    const writeMessage = vi.fn().mockResolvedValue(true);
+    const shareLink = vi.fn();
+    (window as unknown as { CC_ROUTES: unknown }).CC_ROUTES = { publicUrl: (p: string) => "https://connect.example" + p };
+    open("pray", { writeMessage, shareLink, citizenFriends: [{ id: "f1", name: "Lindi", profilePhoto: "" }] });
+    fireEvent.click(await screen.findByRole("button", { name: "Invite" }));
+    fireEvent.click(screen.getByRole("button", { name: "Invite Lindi" }));
+    await vi.waitFor(() => expect(screen.getByText("Invited")).toBeTruthy());
+    expect(writeMessage.mock.calls[0][0]).toMatchObject({ id: "f1" });
+    expect(writeMessage.mock.calls[0][1]).toContain("https://connect.example/lets/pray");
+    fireEvent.click(screen.getByRole("button", { name: "Share the link" }));
+    expect(shareLink).toHaveBeenCalledWith({ page: "lets", params: { slug: "pray" } });
+  });
+
+  it("lets the maker close theirs, and says when one is over", async () => {
+    thisWeek();
+    open("bikes-1", { realUser: { id: "someone" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Close this one" }));
+    await vi.waitFor(() => expect(go).toHaveBeenLastCalledWith("lets"));
+    expect(db.writes.at(-1)).toEqual(["lets_activities", "update", { status: "closed" }]);
+    cleanup();
+    open("gone");
+    expect(await screen.findByText("This one is over")).toBeTruthy();
   });
 });
 
@@ -637,7 +787,7 @@ describe("styles use tokens", () => {
     const css = read("src/frontend/assets/connect-shell.css");
     const block = css.slice(css.indexOf("/* ── Do (app/do.tsx"), css.indexOf("/* ── end of Do ── */"));
     const say = block.slice(block.indexOf("[data-mv2='do-say'] {"), block.indexOf("[data-mv2='do-words'] {"));
-    expect(say).toContain("linear-gradient(var(--accent) calc(100% - 110px), transparent)");
+    expect(say).toContain("linear-gradient(var(--accent) calc(100% - 80px), transparent)");
     expect(say).toContain("color: var(--accent-contrast);");
     expect(block).not.toContain("[data-theme=");
   });

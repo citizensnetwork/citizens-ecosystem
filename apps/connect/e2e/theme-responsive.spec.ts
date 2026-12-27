@@ -49,7 +49,7 @@ for (const look of ["dark", "light"] as const) {
       await top().getByRole("button", { name: "See your event" }).click();
       const studio = page.locator("[data-studio='event']");
       for (const view of ["Full page", "Card", "On the map"]) {
-        await studio.getByRole("button", { name: view, exact: true }).click();
+        await studio.getByLabel("How it looks").getByRole("button", { name: view, exact: true }).click();
         await seen(`studio ${view}`);
       }
       const parts = await studio.locator("[data-part]").evaluateAll((l) => l.map((x) => (x as HTMLElement).dataset.part ?? ""));

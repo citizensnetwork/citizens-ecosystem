@@ -12,7 +12,7 @@
 //  What is shown is decided in explore-lib, how it looks in explore-kit. Words: MapV2Strings.ex. Public surface: window.ExploreSheets.
 // ════════════════════════════════════════════════════════════════════
 import type { ReactNode } from 'react';
-import type { WhereId, Row, From, Kept, Eye, Sources, PopUpIn, PostIn, EventIn, PersonIn, TopicId, RoomId, Room, Reason } from './explore-lib';
+import type { WhereId, Row, Point, From, Kept, Eye, Sources, PopUpIn, PostIn, EventIn, PersonIn, TopicId, RoomId, Room, Reason } from './explore-lib';
 import type { Watch, Line, Act, Chip, Sender, IconName } from './explore-kit';
 
 const h = React.createElement;
@@ -82,8 +82,11 @@ function useExtra() {
 const PLATFORM: Record<string, string> = { youtube: 'YouTube', instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok' };
 const one = <V,>(v: V | V[] | null): V | null => (Array.isArray(v) ? v[0] || null : v);
 
-/** `at`: measure from here instead (the pull-up: the person, or the middle of the map they look at). */
-function useExplore(at?: From | null): Explore {
+/**
+ * `at`: measure from here instead (the pull-up: the person, or the middle of the map they look at). `spot`: what is around this listing,
+ * wherever the chosen city is (the pull-up of a pin).
+ */
+function useExplore(at?: From | null, spot?: Point | null): Explore {
   const app = window.useApp() as unknown as App;
   const popUps = window.PopUps.useLive() as PopUpIn[];
   const area = window.ConnectChrome.useArea();
@@ -108,7 +111,8 @@ function useExplore(at?: From | null): Explore {
 
   const { events, places, contributors } = app;
   const all = useMemo(() => L.rowsOf({ events, places, contributors }, popUps, now, from), [events, places, contributors, popUps, now, from]);
-  const rows = useMemo(() => (city ? all.filter((r) => Loc.cityScope(r, city, Loc.CITY_RADIUS_KM) !== 'out') : all), [all, city, Loc]);
+  const centre = spot || city;
+  const rows = useMemo(() => L.around(all, centre, Loc.CITY_RADIUS_KM), [all, centre, Loc]);
   const byKey = useMemo(() => new Map(all.map((r) => [r.key, r])), [all]);
   const find = useCallback((key: string) => byKey.get(key) || null, [byKey]);
   const cities = useMemo(() => Loc.CITIES.filter((c) => c.name === name || all.some((r) => r.pinned && Loc.haversineKm(r, c) <= Loc.CITY_RADIUS_KM)).map((c) => c.name), [Loc, all, name]);
@@ -122,9 +126,9 @@ function useExplore(at?: From | null): Explore {
   }).filter((x): x is Watch => !!x), [more.posts, rows]);
   const services = useMemo<Group[]>(() => {
     const S = window.CCServicesLib;
-    const near = (s: Service) => !city || typeof s.lat !== 'number' || Loc.cityScope(s, city, Loc.CITY_RADIUS_KM) !== 'out';
+    const near = (s: Service) => !centre || typeof s.lat !== 'number' || Loc.cityScope(s, centre, Loc.CITY_RADIUS_KM) !== 'out';
     return S.CATEGORIES.map((c) => ({ id: c.id, name: c.name, icon: SERVICE_ICON[c.id] || 'list', list: S.rank(more.services.filter((s) => near(s) && c.niches.some((n) => n.id === s.nicheId) && !window.DATA.isMine(app, s.providerId)), from) as Service[] })).filter((c) => c.list.length);
-  }, [more.services, city, from, Loc, app]);
+  }, [more.services, centre, from, Loc, app]);
 
   const keep = useCallback((k: Partial<Kept>) => setKept((was) => { const next = { ...was, ...k }; L.writeKept(next); return next; }), []);
   const setCity = useCallback((next: string) => {
@@ -174,7 +178,7 @@ function MessageBody({ x, to, done }: { x: Explore; to: To; done: () => void }) 
 }
 
 // ── what a listing says and can do ──────────────────────────────────
-export interface Doors { open: (key: string) => void; page: (r: Row) => void; toMap: (r: Row) => void; onMap: boolean; connect: (id: string) => void }
+export interface Doors { open: (key: string) => void; page: (r: Row, part?: string) => void; toMap: (r: Row) => void; onMap: boolean; connect: (id: string) => void }
 function actsOf(x: Explore, r: Row, d: Doors): Act[] {
   const { app } = x;
   const mine = r.type === 'contributor' && window.DATA.isMine(app, r.id);
@@ -204,11 +208,11 @@ function spotOf(x: Explore, r: Row): Row | null {
   return r.type === 'contributor' ? L.nearest(x.all.filter((p) => p.type === 'place' && p.ownerId === r.id && p.pinned))[0] || null : null;
 }
 function factsOf(x: Explore, r: Row, d: Doors): Line[] {
-  const s = L.stat(r, x.now);
+  const s = r.out ? null : L.stat(r, x.now);       // somebody who is out has a card that says so (pop-ups.tsx, SpotCard)
   const out: Line[] = [];
   const when = r.type === 'event' && r.start ? L.whenLine(r.start) : '';
   if (s) {
-    out.push({ key: 'when', icon: r.type === 'event' ? 'cal' : 'clock', title: s.text, sub: r.type === 'event' ? (when !== s.text ? when : '') : r.out ? r.where : r.hours && r.hours !== s.text ? r.hours : W.own,
+    out.push({ key: r.type === 'event' ? 'when' : 'hours', icon: r.type === 'event' ? 'cal' : 'clock', title: s.text, gold: r.type === 'event', sub: r.type === 'event' ? (when !== s.text ? when : '') : r.hours && r.hours !== s.text ? r.hours : W.own,
       go: () => (r.type === 'event' ? d.open('cal') : d.page(r)) });
   }
   if (r.ownerId === window.ListingPages.DEMO_OWNER_ID) {
@@ -219,22 +223,45 @@ function factsOf(x: Explore, r: Row, d: Doors): Line[] {
   if (host) out.push({ key: 'host', face: { name: host.title, photo: host.photo, colour: K.colourOf(host) }, title: host.title, sub: W.runs, go: () => d.open('l:' + host.key) });
   return out;
 }
-/** What is coming up at a place, or from a Contributor. */
-const hostedBy = (x: Explore, r: Row) => (r.type === 'event' ? [] : L.soonest(L.once(x.all.filter((e) => e.type === 'event' && (r.type === 'place' ? e.placeId === r.id : e.ownerId === r.id)))));
+/** What is coming up at a place, or from a Contributor, the events they run with somebody else too. */
+function hostedBy(x: Explore, r: Row) {
+  if (r.type === 'event') return [];
+  const C = window.CCCohosts;
+  const ran = new Set(r.type === 'contributor' && C ? x.app.events.filter((e) => C.isHostOf(e, r.id)).map((e) => e.id) : []);
+  return L.soonest(L.once(x.all.filter((e) => e.type === 'event' && (r.type === 'place' ? e.placeId === r.id : e.ownerId === r.id || ran.has(e.id)))));
+}
+/** A Contributor's event, with whoever else runs it. */
+function withHosts(x: Explore, r: Row, e: Row, line: Line): Line {
+  const ev = r.type === 'contributor' ? x.app.events.find((o) => o.id === e.id) as EventIn & { coHostIds?: string[] } | undefined : undefined;
+  const names = ev ? [e.ownerId].concat(ev.coHostIds || []).filter((id, i, all) => id && id !== r.id && all.indexOf(id) === i).map((id) => { const c = x.find('contributor:' + id); return c ? c.title : ''; }).filter(Boolean).join(', ') : '';
+  return names ? { ...line, sub: [line.sub, window.MapV2Strings.sheet.withHosts(names)].filter(Boolean).join(', ') } : line;
+}
+/** What an organisation posted, as a line. */
+function postLine(x: Explore, p: PostIn, go: () => void): Line {
+  const by = x.find('contributor:' + p.contributorId);
+  return { key: p.id, pic: window.UI.safeUrl(p.image) || undefined, face: by ? { name: by.title, photo: by.photo, colour: K.colourOf(by) } : undefined, title: p.title || '', sub: W.postBy(by ? by.title : '', postDay(p)), go };
+}
 
 // ── the stack ───────────────────────────────────────────────────────
-export interface PageDoors { room?: (id: RoomId, reason?: string) => void; topics?: { id: TopicId; icon: IconName }[]; onMap?: boolean; showOnMap?: (r: Row) => void; onEmpty?: () => void }
+/** `listing`: a listing opens there instead of in a sheet (the map's own pull-up). */
+export interface PageDoors { room?: (id: RoomId, reason?: string) => void; topics?: { id: TopicId; icon: IconName }[]; onMap?: boolean; showOnMap?: (r: Row) => void; listing?: (r: Row) => void }
+export type Sheets = ReturnType<typeof useSheets>;
 function useSheets(x: Explore, page: PageDoors) {
   const [stack, setStack] = useState<string[]>([]);
   const [fb, setFb] = useState('');            // the business somebody looks for: the same words in the block and in the list
   const [where, setWhere] = useState<WhereId | ''>('');       // ...and where to: '' is every business
   const [eye, setEye] = useState<Eye | null>(null);
   const question = window.ContactConnect.useConnect();
-  const open = useCallback((key: string) => setStack((s) => s.concat(key)), []);
+  const listing = page.listing;
+  const find = x.find;
+  const open = useCallback((key: string) => {
+    const r = listing && key.indexOf('l:') === 0 ? find(key.slice(2)) : null;
+    if (listing && r) { setStack([]); listing(r); return; }
+    setStack((s) => s.concat(key));
+  }, [listing, find]);
   const only = useCallback((key: string) => setStack(key ? [key] : []), []);
   const close = useCallback(() => { setStack([]); setEye(null); }, []);
   const back = useCallback(() => setStack((s) => s.slice(0, -1)), []);
-  window.useBackGuard(stack.length > 0, back);
   const top = stack[stack.length - 1] || '';
   const { app } = x;
   const onMap = !!page.onMap;
@@ -247,23 +274,17 @@ function useSheets(x: Explore, page: PageDoors) {
   const sw = (id: string) => ({ on: x.kept.off.indexOf(id) === -1, go: () => x.keep({ off: x.kept.off.indexOf(id) === -1 ? x.kept.off.concat(id) : x.kept.off.filter((o) => o !== id) }) });
   const look = (id: string) => x.keep({ look: x.kept.look.indexOf(id) === -1 ? x.kept.look.concat(id) : x.kept.look.filter((o) => o !== id) });
 
-  interface View { title: string; why?: ReactNode; photo?: string; body: ReactNode }
+  const write = (r: Row) => (app.realUser || !window.CC_AUTH ? open('msg:' + r.key) : app.toast(W.msg.signIn, 'gold', { label: W.msg.signInGo, onClick: app.showSignIn }));
+  const sheets = { open, only, close, back, top, line, write, doors, fb, setFb, where, setWhere, node: null as ReactNode };
+
+  interface View { title: string; why?: ReactNode; of?: Row; photo?: string; body: ReactNode }
   const view = (): View | null => {
     const [k, ...rest] = top.split(':');
     const a = rest.join(':');
     if (k === 'l') {
       const r = x.find(a);
       if (!r) return null;
-      const to = runs(x, r);
-      const here = hostedBy(x, r);
-      const facts = factsOf(x, r, doors);
-      const write = () => (app.realUser || !window.CC_AUTH ? open('msg:' + a) : app.toast(W.msg.signIn, 'gold', { label: W.msg.signInGo, onClick: app.showSignIn }));
-      return { title: r.title, why: L.about(r, x.from, x.middle), photo: r.photo, body: h(React.Fragment, null,
-        h(K.Acts, { list: actsOf(x, r, doors) }), facts.length ? h(K.Lines, { rows: facts }) : null,
-        to ? h('div', { className: 'ex-pair' }, h(K.Btn, { words: W.message, go: write }), h('button', { type: 'button', className: 'ex-pill', onClick: () => full(r) }, W.full)) : h(K.Btn, { words: W.full, go: () => full(r) }),
-        here.length ? h(React.Fragment, null, h(K.Head, { title: W.here }), h(K.Lines, { rows: here.map(line) })) : null,
-        h(window.ListingPullUp.More, { key: r.key, id: r.id, type: r.type, says: ['when', 'next'].concat(L.stat(r, x.now) ? 'hours' : []), ways: onMap,
-          onPick: (id, type) => open('l:' + type + ':' + id), onPage: (part) => full(r, part) })) };
+      return { title: r.title, why: L.about(r, x.from, x.middle), photo: r.photo, of: r, body: h(window.ExploreListing.Body, { key: r.key, x, r, s: sheets, onMap }) };
     }
     if (k === 'msg') {
       const r = x.find(a);
@@ -288,7 +309,7 @@ function useSheets(x: Explore, page: PageDoors) {
     if (k === 'suggest') return { title: Q.suggest, body: h(window.QuietCorner.Suggest, { app, onDone: close }) };
     if (k === 'artists') {
       return { title: W.topics.artists, why: W.artistsWhy, body: h(K.Lines, { rows: L.artistItems(x.rows, app.newsPosts, x.now).map(({ row, post }) => (post
-        ? { key: post.id, pic: window.UI.safeUrl(post.image) || undefined, face: { name: row.title, photo: row.photo, colour: K.colourOf(row) }, title: post.title || '', sub: W.postBy(row.title, postDay(post)), go: () => open('post:' + post.id) }
+        ? postLine(x, post, () => open('post:' + post.id))
         : line(row))) }) };
     }
     if (k === 'post') {
@@ -338,8 +359,8 @@ function useSheets(x: Explore, page: PageDoors) {
   const v = top ? view() : null;
   const gone = !!top && !v;
   useEffect(() => { if (gone) back(); }, [gone, back]);       // what it was about is no longer listed
-  const node = h(React.Fragment, null, v ? h(K.Sheet, { id: top, title: v.title, why: v.why, photo: v.photo, stacked: stack.length > 1, onMap: onMap && top.indexOf('l:') === 0, onBack: back, onClose: close, children: v.body }) : null, question.dialog);
-  return { open, only, close, back, top, node, line, fb, setFb, where, setWhere };
+  sheets.node = h(React.Fragment, null, h(K.Levels, { n: stack.length, back }), v ? h(K.Sheet, { id: top, title: v.title, why: v.why, photo: v.photo, of: v.of, stacked: stack.length > 1, onBack: back, onClose: close, children: v.body }) : null, question.dialog);
+  return sheets;
 }
 
 const postDay = (p: PostIn) => { const at = Date.parse(p.createdAt || p.date || ''); return Number.isFinite(at) ? window.MapV2Time.dateLine(at).split(' \u00b7 ')[0] : ''; };
@@ -368,5 +389,5 @@ function Calendar({ x, line }: { x: Explore; line: (r: Row) => Line }) {
   mine.length ? h(K.Lines, { rows: mine.map(line) }) : null);
 }
 
-export const ExploreSheets = { useExplore, useSheets, reasonsIn, watchFor, businesses, outings, whereName, spotOf, runs, sendersFor, hostedBy };
+export const ExploreSheets = { useExplore, useSheets, reasonsIn, watchFor, businesses, outings, whereName, spotOf, runs, sendersFor, hostedBy, withHosts, postLine, actsOf, factsOf };
 window.ExploreSheets = ExploreSheets;

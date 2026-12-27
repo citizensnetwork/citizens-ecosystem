@@ -1,6 +1,6 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
 import { FAKE_PROJECT, FAKE_PROJECT_CORS, mockAppShell, signInToFakeProject, type FakeUser } from "./support/fake-project";
-import { smallSeed, FIXED_NOW, type MapSeed, openListing, rememberSeed } from "./support/map-v2";
+import { smallSeed, FIXED_NOW, type MapSeed, openListing, rememberSeed, PIN_LISTING, PIN_NAME } from "./support/map-v2";
 import { goTo } from "./support/app-hooks";
 
 // ════════════════════════════════════════════════════════════════════
@@ -138,19 +138,14 @@ async function openMapSignedIn(page: Page, min = 5) {
   await expect(page.locator('[data-screen="discover"]')).toBeVisible({ timeout: 20_000 });
   await page.waitForFunction((n) => !!(window as unknown as { __ccMap?: unknown }).__ccMap && document.querySelectorAll(".maplibregl-marker").length >= n, min, { timeout: 20_000 });
 }
-const sheet = (page: Page) => page.locator("[data-mv2='sheet']");
+const sheet = (page: Page) => page.locator(PIN_LISTING);
 async function pick(page: Page, id: string, lng: number, lat: number) {
   await page.evaluate(([lo, la]) => (window as unknown as { __ccMap: MapHook }).__ccMap.jumpTo({ center: [lo, la], zoom: 15.5 }, { originalEvent: {} }), [lng, lat]);
   await openListing(page, id);
   await expect(sheet(page)).toBeVisible();
 }
-const connectBtn = (page: Page) => page.locator("[data-mv2='hero-tile'][data-action='connect']");
-// Save stands under More, which stays open while it is switched on and off
-const saveBtn = (page: Page) => page.locator("[data-mv2='la-dialog'] [data-action='save']");
-const openMore = async (page: Page) => {
-  await page.locator("[data-mv2='hero-tile'][data-action='more']").click();
-  await expect(page.locator("[data-mv2='la-dialog']")).toBeVisible();
-};
+const connectBtn = (page: Page) => sheet(page).locator("[data-act='follow']");
+const saveBtn = (page: Page) => sheet(page).locator("[data-act='save']");
 
 const CITIZEN: FakeUser = { id: "77777777-7777-4777-8777-777777777777", email: "citizen@signedin.example", fullName: "Test Citizen" };
 const CITIZEN_PROFILE = { role: "citizen", contributor_status: "not_applied" };
@@ -162,7 +157,6 @@ test.describe("Save, signed in", () => {
     await openMapSignedIn(page);
     const c = seed.contributors[0];
     await pick(page, c.id, c.physical_longitude, c.physical_latitude);
-    await openMore(page);
     await expect(saveBtn(page)).toHaveText("Save");
     await saveBtn(page).click();
     await expect(saveBtn(page)).toHaveText("Saved");
@@ -174,7 +168,6 @@ test.describe("Save, signed in", () => {
     await page.waitForFunction(() => document.querySelectorAll(".maplibregl-marker").length >= 5);
     expect(db.log).toContain(`GET saved_items user=${CITIZEN.id}`);
     await pick(page, c.id, c.physical_longitude, c.physical_latitude);
-    await openMore(page);
     await expect(saveBtn(page)).toHaveText("Saved");
 
     await saveBtn(page).click();
@@ -189,7 +182,6 @@ test.describe("Save, signed in", () => {
     await openMapSignedIn(page);
     const p = seed.places[0];
     await pick(page, p.id, p.longitude, p.latitude);
-    await openMore(page);
     await saveBtn(page).click();
     await expect(saveBtn(page)).toHaveText("Saved");
     await expect.poll(() => db.saved).toEqual([{ user_id: CITIZEN.id, place_id: p.id }]);
@@ -202,7 +194,6 @@ test.describe("Save, signed in", () => {
     await openMapSignedIn(page);
     const c = seed.contributors[0];
     await pick(page, c.id, c.physical_longitude, c.physical_latitude);
-    await openMore(page);
     await saveBtn(page).click();
     await expect(page.getByText("You can save up to 500 listings. Remove one to save another.")).toBeVisible();
     await expect(saveBtn(page)).toHaveText("Save");
@@ -216,7 +207,6 @@ test.describe("Save, signed in", () => {
     await openMapSignedIn(page);
     const c = seed.contributors[0];
     await pick(page, c.id, c.physical_longitude, c.physical_latitude);
-    await openMore(page);
     await saveBtn(page).click();
     await expect(page.getByText("Could not save — please try again.")).toBeVisible();
     await expect(saveBtn(page)).toHaveText("Save");
@@ -250,16 +240,13 @@ test.describe("Save, signed in", () => {
     await openAs(page, { id: me.id, email: "owner@signedin.example", fullName: me.full_name }, { role: "contributor", contributor_status: "approved" }, db, seed);
     await openMapSignedIn(page);
     await pick(page, me.id, me.physical_longitude, me.physical_latitude);
-    await expect(sheet(page)).toContainText(me.full_name);
+    await expect(page.locator(PIN_NAME)).toHaveText(me.full_name);
     await expect(connectBtn(page)).toHaveCount(0);
-    await openMore(page);
     await expect(saveBtn(page)).toHaveCount(0);
-    await page.keyboard.press("Escape");
     const other = seed.contributors[1];
     await pick(page, other.id, other.physical_longitude, other.physical_latitude);
-    await expect(sheet(page)).toContainText(other.full_name);
+    await expect(page.locator(PIN_NAME)).toHaveText(other.full_name);
     await expect(connectBtn(page)).toHaveCount(1);
-    await openMore(page);
     await expect(saveBtn(page)).toHaveCount(1);
   });
 });

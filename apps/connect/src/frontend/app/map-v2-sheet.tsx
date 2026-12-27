@@ -630,14 +630,9 @@ function MapV2Sheet({ id, type, onClose, onOccupy, nearby, onPick }: { id: any; 
     const view = item && isContributor && shownTab.current === 'today' ? [item.id, moments.length, viewerId].join('|') : '';
     if (view === seenFor.current) return;
     seenFor.current = view;
-    if (!view || !moments.length || !window.CCMoments || !window.CCMoments.markContributorSeen) return;
-    window.CCMoments.markContributorSeen(item.id, { ids: moments.map((m) => m && m.id).filter(Boolean), sb: window.CC_SUPABASE, viewerId });
+    if (!view || !moments.length || !window.CCMoments) return;
+    window.CCMoments.markSeen(moments.map((m) => m.id), { sb: window.CC_SUPABASE, viewerId });
   });
-  // Opening a Place/Event sheet marks Moments narrowed to that listing (mig 220).
-  useEffect(() => {
-    if (isContributor || !item || !window.CCMoments || !window.CCMoments.markListingSeen) return;
-    window.CCMoments.markListingSeen(item.id, { sb: window.CC_SUPABASE, viewerId: realUser && realUser.id });
-  }, [isContributor, item && item.id, realUser && realUser.id]);
   if (!item) return null;
 
   // ── what to show ────────────────────────────────────────────────
@@ -948,7 +943,7 @@ function MapV2Sheet({ id, type, onClose, onOccupy, nearby, onPick }: { id: any; 
       }, h('span', { 'data-mv2': 'handle-bar', 'aria-hidden': 'true' })),
       h('div', { 'data-mv2': 'head', 'data-map-sheet-header': '' },
         (window.MapV2Switch && window.MapV2Switch.Ring && !popUp
-          ? h(window.MapV2Switch.Ring, { on: isContributor && item.hasMoment === true },
+          ? h(window.MapV2Switch.Ring, { on: isContributor ? item.moment : '' },
             h(Avatar, { src: avatarSrc, name: avatarName, hex, size: peek ? 'peek' : 'half', glyph: h(Icon, { name: (cat && cat.icon) || 'MapPin', size: peek ? 18 : 24 }) }))
           : h(Avatar, { src: avatarSrc, name: avatarName, hex, size: peek ? 'peek' : 'half', glyph: h(Icon, { name: (cat && cat.icon) || 'MapPin', size: peek ? 18 : 24 }) })),
         h('div', { 'data-mv2': 'titles' },

@@ -115,7 +115,6 @@ export const MapV2Strings = {
       website: 'Website',
       email: 'Email',
       location: 'Location',
-      momentRing: 'Unread note today',
       momentLive: 'Moment live',
       today: 'Today',
       online: 'Online',
@@ -429,6 +428,7 @@ export const MapV2Strings = {
     alsoReaching: 'Also reaching this area',
     // the globe button on the map (one labelled button, then the list)
     button: (n) => 'Online in this area: ' + n + (n === 1 ? ' listing' : ' listings'),
+    buttonWaiting: 'Online in this area: loading',
     // under the sheet title: honest about what the list is (C21: never "on the map")
     subtitle: (area) => 'Online or no fixed place · ' + area,
     count: (n) => n + (n === 1 ? ' listing' : ' listings'),
@@ -641,7 +641,7 @@ export const MapV2Strings = {
       page: {
         text: 'A few things to do together, every week.',
         verse: 'Let us consider how to provoke one another to love and good works.', from: 'Hebrews 10:24',
-        steps: ['Every Monday, Connect picks a few things to do.', 'Say you\u2019re in. Each one has its own room to chat and vote.', 'Meet up, or host one near you. You can start your own too.'],
+        steps: ['Every Monday, Connect picks a few things to do.', 'Say you\u2019re in, then chat and vote in its room.', 'Meet up, or host one near you. Or start your own.'],
         know: ['Meet somewhere public, above all the first time.', 'Every week starts fresh, with a new room.', 'Something not right? Open it and report it.'],
         cap: (most: number) => 'A personal account can host ' + most + ' in 30 days.',
         week: 'This week', weekSub: 'Picked by Connect. New ones every Monday',
@@ -690,7 +690,7 @@ export const MapV2Strings = {
         wrongWords: 'What will you do?', wrongLine: 'Say what it is in one line.', wrongKind: 'Choose what kind it is.', wrongMeet: 'Say where and when, or leave it out.',
         ownLimit: 'You already have enough going. Close one first.',
         notSaved: 'That didn\u2019t save. Try again.',
-        loading: 'One moment\u2026', failed: 'Could not load this week.', gone: 'This one is over', goneWhy: 'There\u2019s always something new on Mondays.', see: 'See this week',
+        loading: 'One moment\u2026', failed: 'Could not load this week.', gone: 'This one is over', goneWhy: 'There\u2019s something new every Monday.', see: 'See this week',
       },
       // the Kingdom Projects page (projects.tsx); its name and first line are the world's own (screen.ideas.*)
       projects: {
@@ -715,6 +715,25 @@ export const MapV2Strings = {
 
   // Explore and its pull-up (founder's drawing, approved 2026-12-26): the drawing's own words. Read by explore-lib and what draws from it.
   ex: {
+    soon: 'Events coming up',
+    // a Moment over everything, and the picture that opens it (moment-view.tsx)
+    moment: {
+      ring: { new: 'New moment', seen: 'Moment, seen' },
+      press: (name: string, ring: string) => (ring === 'new' ? 'See the moment from ' : ring ? 'Moment or picture of ' : 'See the picture of ') + name,
+      of: (name: string) => 'Moment from ' + name,
+      picture: (name: string) => 'The picture of ' + name,
+      ask: 'Moment or picture?',
+      see: 'Moment',
+      photo: 'Picture',
+      close: 'Close',
+      loading: 'One moment\u2026',
+      over: 'This moment is over.',
+      failed: 'That didn\u2019t load.',
+      again: 'Try again',
+      before: 'The one before',
+      after: 'The next one',
+      step: (n: number, all: number) => n + ' of ' + all,
+    },
     title: 'What are you looking for?',
     crown: 'Citizens Connect, back to the map',
     search: 'Search everything in Connect', searchHint: 'A place to be quiet',
@@ -748,6 +767,8 @@ export const MapV2Strings = {
     plans: (n: number) => (n === 1 ? '1 plan left this month' : n + ' plans left this month'), planned: (d: string) => d + ', you have a plan',
     svcWhy: 'Nearest first, just message them', weekdays: ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'],
     close: 'Close', back: 'Back', backTo: 'Back to Explore',
+    // under a listing (founder, 2026-12-27: his nine lists, in his order; the others use the words above)
+    below: { like: 'More like this', next: 'Coming up', news: 'Updates from organisations', online: 'Online organisations', lets: 'Let\u2019s and community projects', votes: (n: number) => (n === 1 ? '1 vote' : n + ' votes') },
     near: { title: 'Near you', all: 'All of Explore', open: 'Open the whole Explore page', show: 'Show what is near', lower: 'Lower this and see the map', kinds: 'What kind', nothing: 'Nothing is listed near here yet', now: (n: number) => n + ' open or on today', within: (n: number, km: number) => n + ' within ' + km + ' km', here: (n: number) => n + ' around here', again: ', press again to open', later: 'Later this week' },
     kinds: { now: 'Now', eat: 'Eat and coffee', worship: 'Worship', serve: 'Serve', learn: 'Learn', meet: 'Meet', biz: 'Business' },
     word: { event: 'Event', place: 'Place', ministry: 'Ministry', organization: 'Organisation', business: 'Business', individual: 'Artist or individual' },
@@ -820,20 +841,10 @@ export const MapV2Strings = {
     // the pin carousel (founder, 2026-11-18): a pin's card and its neighbours at the foot of the map
     peek: {
       label: 'Nearby on the map',
-      detailsBadge: 'Open details',
-      detailsCue: 'Open details',
-      hoursPeek: 'Opening hours', // row under the card; tap raises the same panel
-      // compact distance on the preview card (no "away")
-      dist: {
-        under: '< 100 m',
-        metres: (n) => n + ' m',
-        km: (n) => n + ' km',
-      },
       prev: 'Previous',
       next: 'Next',
       back: 'Back',
       close: 'Close details',
-      raise: 'Show details',
       lower: 'Back to cards',
       details: (name) => 'Details · ' + name,
     },
@@ -844,7 +855,6 @@ export const MapV2Strings = {
       bond: 'Bond', run: 'Run', learn: 'Learn', serve: 'Serve', heal: 'Heal', create: 'Create', shop: 'Shop', ideas: 'Projects',
     },
     lower: 'Show more map',
-    raise: 'Raise panel',
     under: 'Under 100 m away',
     metres: (n) => n + ' m away',
     km: (n) => n + ' km away',
@@ -856,32 +866,9 @@ export const MapV2Strings = {
     empty: 'Nothing here. Move the map or change the filter.',
     // Pack 08: the home sheet. Tiles and tabs stay frosted grey; gold is only the crown's ring.
     panel: {
-      where: 'Where to…',
-      whereLead: 'Where Christians…',
       brandMark: 'Citizens Connect',
-      peek: 'Where to…',
-      around: 'Near & now',
-      aroundHint: 'Live and nearby',
-      weekend: 'This weekend',
-      weekendHint: 'Sat & Sun',
-      online: 'Online',
-      onlineHint: 'Join from anywhere',
-      fresh: 'New on Connect',
-      freshHint: 'Added this month',
-      more: 'More nearby',
-      moreHint: 'Closest of every kind',
-      seeAll: 'Explore more',
-      allTypes: 'All types',
-      closeRow: 'Close',
-      rows: 'Rows',
       scrollLeft: 'Scroll left',
       scrollRight: 'Scroll right',
-      // the handle
-      lower: 'Lower panel',
-      emptyTile: (word) => 'Nothing for ' + word + ' nearby.',
-      emptyRow: 'Nothing in this row yet.',
-      matches: (n, kind) => n + ' ' + kind,
-      kind: { event: 'events', place: 'places', contributor: 'contributors', idea: 'ideas' },
       dock: 'Connect',
       nav: { me: 'Me', map: 'Map', central: 'Central', do: 'Do', explore: 'Explore' },
     },
@@ -916,6 +903,8 @@ export const MapV2Strings = {
       moment: 'moment',
       place_post: 'post',
       event_update: 'update',
+      lets_activity: 'Let\u2019s',
+      lets_poll: 'poll',
     },
     details: 'Tell us more (optional, 1000 max)',
     counter: (n) => n + '/1000',
@@ -934,7 +923,6 @@ export const MapV2Strings = {
     invite: 'Out and about? Show people where you are.',
     putOn: 'Put us on the map',
     hereUntil: (time) => 'Here now until ' + time,
-    hereNow: 'Here now',
     seeOnMap: 'See it on the map',
     moved: 'We moved',
     switchOff: 'Switch off',

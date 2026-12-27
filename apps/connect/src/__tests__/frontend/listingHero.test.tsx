@@ -1,6 +1,6 @@
 /**
- * The shared top of a listing: the pull-up (`src/frontend/app/pull-up.tsx`), its four buttons (`listing-actions.tsx`) and the Place
- * and Event pages (`listing-pages.tsx`), drawn with the real modules around them. Founder, 2026-12-23: places show everything,
+ * A listing's own page (`src/frontend/app/listing-pages.tsx`) and the four buttons under its name (`listing-actions.tsx`), drawn with
+ * the real modules around them. The listing in a pull-up or a sheet is exploreListing.test.tsx. Founder, 2026-12-23: places show everything,
  * events only their gallery, and the Contributor's own choice (contributor_display, migration 225) decides from there.
  */
 import React from "react";
@@ -92,105 +92,14 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const q = (sel: string) => document.querySelector<HTMLElement>(sel);
 const all = (sel: string) => [...document.querySelectorAll<HTMLElement>(sel)];
 const tiles = () => all("[data-mv2='hero-tile']").map((t) => t.dataset.action);
-const rows = () => all("[data-row-kind]").map((r) => r.dataset.rowKind);
-async function pull(type: string, id: string, props: Any = {}) {
-  const onPick = vi.fn();
-  const onClose = vi.fn();
-  await act(async () => { render(React.createElement(w.ListingPullUp.PullUp, { id, type, view: null, onPick, onClose, ...props })); });
-  return { onPick, onClose };
-}
-
-describe("the pull-up", () => {
-  it("shows a place's every row, and its owner under its name", async () => {
-    const { onPick } = await pull("place", "p1");
-    expect(q("[data-mv2='name']")!.textContent).toBe("Hope Hall");
-    expect(q("[data-mv2='cp-plate']")!.dataset.kind).toBe("icon");
-    expect(rows()).toEqual(["gallery", "events", "posts"]);
-    expect(q("[data-fact='where']")!.textContent).toContain("12 Park Street");
-    fireEvent.click(q("[data-owner='c1']")!);
-    expect(onPick).toHaveBeenCalledWith("c1", "contributor");
-  });
-
-  it("shows an event's gallery and nothing else of its rows, with its day on the plate", async () => {
-    await pull("event", "e1");
-    expect(rows()).toEqual(["gallery"]);
-    expect(q("[data-mv2='cp-plate']")!.dataset.kind).toBe("day");
-    expect(all("[data-mv2='pull-fact']").map((f) => f.dataset.fact)).toEqual(["when", "where", "who"]);
-  });
-
-  it("names what to bring among an event's rows, and leads to the full list", async () => {
-    app.events = [{ ...event, bringItems: ["A Bible", "Water", "A chair", "A hat", "Sunscreen"] }, later];
-    const { onClose } = await pull("event", "e1");
-    expect(all("[data-mv2='pull-fact']").map((f) => f.dataset.fact)).toEqual(["when", "where", "bring", "who"]);
-    expect(q("[data-fact='bring'] b")!.textContent).toBe("What to bring");
-    expect(q("[data-fact='bring'] small")!.textContent).toBe("A Bible, Water, A chair and 2 more");
-    fireEvent.click(q("[data-fact='bring']")!);
-    expect(app.go).toHaveBeenCalledWith("event", { id: "e1" });
-    expect(onClose).toHaveBeenCalled();
-  });
-
-  it("shows no count to someone the database does not let count", async () => {
-    app.events = [{ ...event, connectCount: null, considerCount: null }, later];
-    await pull("event", "e1");
-    expect(q("[data-fact='who']")).toBeNull();
-    expect(document.body.textContent).not.toMatch(/\d+ (connected|considering)/);
-  });
-
-  it("follows the Contributor's own choice of rows", async () => {
-    detail.display = { ...defaults(), event: surface(["events"], ["website"]), place: surface([], []) };
-    await pull("event", "e1");
-    expect(rows()).toEqual(["events"]);
-  });
-
-  it("shows a Contributor with the same top: logo, next event, their place, and at most two connected accounts", async () => {
-    const account = (n: string) => ({ title: n, url: "https://example.org/" + n, verified: false, items: [{ id: n, kind: "post", title: n + " one", url: "https://example.org/" + n + "/1", thumbnail: null }] });
-    detail.social = { youtube: account("yt"), instagram: account("ig"), facebook: account("fb") };
-    const { onPick } = await pull("contributor", "c1");
-    expect(q("[data-mv2='cp-plate']")).toBeNull();
-    expect(q("[data-mv2='cp-logo'] [data-avatar]")).not.toBeNull();
-    expect(rows()).toEqual(["gallery", "events", "posts", "youtube", "instagram"]);
-    expect(q("[data-mv2='collab-chip']")).not.toBeNull();
-    fireEvent.click(q("[data-fact='next']")!);
-    expect(onPick).toHaveBeenLastCalledWith("e1", "event");
-    fireEvent.click(q("[data-fact='place']")!);
-    expect(onPick).toHaveBeenLastCalledWith("p1", "place");
-  });
-
-  it("opens the full page from the name and from the foot, then closes", async () => {
-    const { onClose } = await pull("place", "p1");
-    fireEvent.click(q("[data-mv2='name-link']")!);
-    expect(app.go).toHaveBeenCalledWith("place", { id: "p1" });
-    fireEvent.click(q("[data-mv2='view-full']")!);
-    expect(app.go).toHaveBeenCalledTimes(2);
-    expect(onClose).toHaveBeenCalledTimes(2);
-  });
-
-  it("opens a photo over everything", async () => {
-    await pull("place", "p1");
-    expect(all("[data-mv2='shot']")).toHaveLength(2);
-    await act(async () => { fireEvent.click(all("[data-mv2='shot']")[1]); });
-    expect(q("[data-mv2='viewer'] img")!.getAttribute("src")).toBe(pic("p2"));
-  });
-
-  it("still stands when the owner's page cannot be read, and when nobody in the directory runs it", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline"); }));
-    await pull("place", "p1");
-    expect(tiles()).toHaveLength(4);
-    expect(all("[data-skeleton]")).toHaveLength(0);
-    cleanup();
-    app.contributors = [];
-    await pull("event", "e1");
-    expect(q("[data-owner]")).toBeNull();
-    expect(tiles()[0]).toBe("connect");
-  });
-});
+const page = async (name: string, id: string) => { await act(async () => { render(React.createElement(w.ListingPages[name], { id })); }); };
 
 describe("the four buttons", () => {
   it("are Connect, the two chosen ones that have something behind them, and More with all the others", async () => {
-    await pull("place", "p1");
+    await page("PlacePage", "p1");
     expect(tiles()).toEqual(["connect", "directions", "contact", "more"]);
     fireEvent.click(q("[data-action='more']")!);
-    expect(all("[data-mv2='la-row']").map((r) => r.dataset.action)).toEqual(["full", "message", "website", "save", "share"]);
+    expect(all("[data-mv2='la-row']").map((r) => r.dataset.action)).toEqual(["message", "website", "save", "share"]);
     const site = q("[data-mv2='la-row'][data-action='website']")!;
     expect(site.getAttribute("href")).toBe("https://hope.example.org/");
     expect(site.getAttribute("rel")).toBe("noopener noreferrer");
@@ -198,21 +107,22 @@ describe("the four buttons", () => {
 
   it("follow the Contributor's order", async () => {
     detail.display = { ...defaults(), event: surface(["gallery"], ["volunteer", "message"]) };
-    await pull("event", "e1");
+    app.contributors = [{ ...owner, slug: "hope-order" }, other];         // a page keeps what it has read of an owner
+    await page("EventPage", "e1");
     expect(tiles()).toEqual(["connect", "volunteer", "message", "more"]);
     fireEvent.click(q("[data-action='volunteer']")!);
-    expect(app.applyToVolunteer).toHaveBeenCalledWith("event", "e1", "hope-centre");
+    expect(app.applyToVolunteer).toHaveBeenCalledWith("event", "e1", "hope-order");
   });
 
   it("hold two empty places while the choice is on its way, so nothing jumps", async () => {
     vi.stubGlobal("fetch", vi.fn(() => new Promise(() => {})));
-    await pull("place", "p1");
+    app.contributors = [{ ...owner, slug: "hope-slow" }, other];
+    await page("PlacePage", "p1");
     expect(all("[data-mv2='hero-tile'][data-skeleton]")).toHaveLength(2);
-    expect(rows()).toEqual(["gallery"]);
   });
 
   it("list the ways to reach a place, and give focus back when that closes", async () => {
-    await pull("place", "p1");
+    await page("PlacePage", "p1");
     const contact = q("[data-action='contact']")!;
     await act(async () => { fireEvent.click(contact); });
     expect(all("[data-mv2='la-row']").map((r) => r.getAttribute("href"))).toEqual(expect.arrayContaining(["tel:+27125550100", "mailto:hi@hope.example.org"]));
@@ -220,18 +130,10 @@ describe("the four buttons", () => {
     expect(q("[data-mv2='la-dialog']")).toBeNull();
     expect(document.activeElement).toBe(contact);
   });
-
-  it("never offer a message to yourself, or Connect on your own page", async () => {
-    app.realUser = { id: "c1" };
-    await pull("contributor", "c1");
-    expect(tiles()).not.toContain("connect");
-    expect(tiles()).not.toContain("message");
-  });
 });
 
 describe("the full pages", () => {
   const tabs = () => all("[role='tab']").map((t) => t.dataset.tab);
-  const page = async (name: string, id: string) => { await act(async () => { render(React.createElement(w.ListingPages[name], { id })); }); };
 
   it("draw a place in parts, leaving out a part with nothing in it", async () => {
     await page("PlacePage", "p1");

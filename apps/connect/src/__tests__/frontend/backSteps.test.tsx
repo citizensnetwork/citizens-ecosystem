@@ -35,7 +35,16 @@ function Screens() {
     page === "dashboard" ? h(w.DashboardPage) : page === "event" ? h(w.ListingPages.EventPage, { id: params.id }) : page === "apply" ? h(w.ApplyPage) : h("p", null, page),
     app.createKind ? h(w.CreateFlow, { key: app.createKind + ((app.createEditing && app.createEditing.id) || ""), kind: app.createKind, editing: app.createEditing }) : null);
 }
-const settle = () => act(async () => { await new Promise((r) => setTimeout(r, 40)); });      // the history moves a moment after it is asked to
+/** The history moves a moment after it is asked to, later still on a busy machine: wait until it and the screen have stood still. */
+const settle = async () => {
+  const now = () => `${JSON.stringify(window.history.state)} ${document.body.innerHTML.length}`;
+  let was = "";
+  for (let still = 0, i = 0; still < 4 && i < 200; i += 1) {
+    await act(async () => { await new Promise((r) => setTimeout(r, 15)); });
+    still = now() === was ? still + 1 : 0;
+    was = now();
+  }
+};
 const press = async (node: Element | null) => { expect(node).not.toBeNull(); fireEvent.click(node!); await settle(); };
 const go = async (page: string, params?: Any) => { act(() => { app.go(page, params); }); await settle(); };
 const dialogs = () => [...document.querySelectorAll<HTMLElement>("[role='dialog']")];
@@ -49,7 +58,11 @@ const depth = () => window.history.state.idx as number;
 describe.each(["the browser's Back", "the Android button"])("%s", (kind) => {
   let android: () => void;
   const exit = vi.fn();
-  const back = async () => { if (kind === "the Android button") act(() => android()); else window.history.back(); await settle(); };
+  const back = async () => {
+    if (kind === "the Android button") act(() => android());
+    else await act(() => new Promise<void>((moved) => { window.addEventListener("popstate", () => moved(), { once: true }); window.history.back(); }));
+    await settle();
+  };
 
   beforeEach(async () => {
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 503, json: async () => ({}) })));

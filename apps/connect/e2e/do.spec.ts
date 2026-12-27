@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { FAKE_PROJECT, mockAppShell, signInToFakeProject } from "./support/fake-project";
+import { FAKE_PROJECT, FAKE_PROJECT_CORS, mockAppShell, signInToFakeProject } from "./support/fake-project";
 import { scanTheme, setLook } from "./support/theme-scan";
 
 // ════════════════════════════════════════════════════════════════════
@@ -12,6 +12,22 @@ import { scanTheme, setLook } from "./support/theme-scan";
 const DAY = 86_400_000;
 const GATHERING = "d0000001-1111-4111-8111-000000000001";
 const NEED = "d0000002-1111-4111-8111-000000000002";
+const ROOM = "d0000006-1111-4111-8111-000000000006";
+const activity = (slug: string, words: string, extra = {}) => ({
+  id: "d0000007-1111-4111-8111-00000000000" + words.length,
+  slug,
+  source: "connect",
+  words,
+  line: "Fixture line about " + words,
+  steps: ["Pick a spot.", "Bring a friend."],
+  meet: null,
+  category: "worship-prayer",
+  icon: "HeartHandshake",
+  status: "open",
+  created_by: null,
+  author_name: null,
+  ...extra,
+});
 const area = (id: string, name: string, level: string, parent: string | null) => ({
   id,
   name,
@@ -52,6 +68,20 @@ async function openDo(page: Page) {
           ]
         : [],
   });
+  // this week's Let's, and one room's poll (migration 231)
+  const pray = activity("pray", "pray");
+  const rooms = [
+    { id: ROOM, coming_count: 12, closes_at: "2999-01-01T22:00:00Z", activity: pray },
+    { id: ROOM.replace(/6$/, "8"), coming_count: 3, closes_at: "2999-01-01T22:00:00Z", activity: activity("fix-bikes-1a2b3c4d", "fix bikes for kids", { source: "community", author_name: "Fixture" }) },
+  ];
+  const poll = { id: ROOM.replace(/6$/, "9"), created_by: NEED, author_name: "Fixture", question: "Where do we meet?", options: ["The park", "The hall"], tally: [3, 1] };
+  const answers: unknown[] = [];
+  for (const [table, rows] of [["lets_weeks", rooms], ["lets_activities", [pray, activity("coffee", "have coffee")]], ["lets_answers", answers], ["lets_polls", [poll]], ["lets_poll_votes", []]] as const)
+    await page.route(`${FAKE_PROJECT}/rest/v1/${table}**`, (route: Route) => {
+      const asks = route.request().method();
+      if (asks === "OPTIONS") return route.fallback();
+      return asks === "GET" ? route.fulfill({ json: rows, headers: FAKE_PROJECT_CORS }) : route.fulfill({ status: 201, body: "", headers: FAKE_PROJECT_CORS });
+    });
   const gathering = {
     id: GATHERING,
     title: "Fixture carols on the lawn",
@@ -109,7 +139,7 @@ for (const look of ["light", "dark"] as const) {
       await test.info().attach(`${to}-${look}`, { body: await page.screenshot(), contentType: "image/png" });
     }
     await page.goto("/lets");
-    await page.locator("[data-kind='pray']").click();
+    await page.locator("[data-kind='coffee']").click();
     await expect(page.getByRole("dialog").getByRole("button", { name: "Make it weekly" })).toBeVisible();
     await expect.poll(() => scanTheme(page), { timeout: 6_000 }).toEqual([]);
   });
@@ -120,12 +150,12 @@ for (const look of ["light", "dark"] as const) {
     const ink = look === "light" ? "rgb(10, 9, 8)" : "rgb(247, 244, 238)";
     const card = look === "light" ? "rgb(255, 255, 255)" : "rgb(28, 25, 22)";
     // the sentence: the same gold and the same dark words in both looks
-    expect(await style(page, "[data-mv2='do-words'] h1", "font-size")).toBe("40px");
+    expect(await style(page, "[data-mv2='do-words'] h1", "font-size")).toBe("32px"); // smaller than the drawing: "can we make it more compact?" (founder, 2026-12-27)
     expect(await style(page, "[data-slot='what']", "color")).toBe("rgb(10, 9, 8)");
-    expect(await style(page, "[data-slot='what']", "border-bottom-width")).toBe("4px");
     const words = await box(page, "[data-slot='what']");
-    expect(words.x).toBe(24);
-    expect(words.height).toBe(56);
+    expect((await box(page, "[data-mv2='do-words'] h1")).x).toBe(24);
+    expect(words.height).toBeGreaterThanOrEqual(44);
+    expect((await box(page, "[data-mv2='do-say']")).height).toBeLessThan(330);
     expect((await box(page, "[data-mv2='do-go']")).height).toBe(54);
     // the sections under it
     expect(await style(page, "[data-mv2='do-head'] h2", "font-size")).toBe("22px");
@@ -174,11 +204,43 @@ test("a need suggested on Do is sent with its one line, its number and the goal 
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
+for (const look of ["light", "dark"] as const) {
+  test(`a week's room: in, comments and polls, with the polls sliding in from the side on a phone (${look})`, async ({ page }) => {
+    await setLook(page, look);
+    await openDo(page);
+    await page.locator("[data-part='week'] [data-room='pray'] [data-mv2='room-open']").click();
+    await expect(page).toHaveURL(/\/lets\/pray$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Let\u2019s pray");
+    await expect(page.getByText("Press \u201cI\u2019m in\u201d to join the chat.")).toBeVisible();
+    const saved = page.waitForRequest((r) => r.method() === "POST" && new URL(r.url()).pathname.endsWith("/lets_answers"));
+    await page.getByRole("button", { name: "I\u2019m in", exact: true }).click();
+    expect((await saved).postDataJSON()).toMatchObject({ week_id: ROOM, coming: true });
+    await expect(page.getByRole("button", { name: "13 in" })).toBeVisible();
+    await expect(page.locator("[data-engage='compose'] textarea")).toBeVisible();
+    await expect.poll(() => scanTheme(page), { timeout: 6_000 }).toEqual([]);
+    await test.info().attach(`room-${look}`, { body: await page.screenshot(), contentType: "image/png" });
+    await page.getByRole("button", { name: "Polls" }).click();
+    const side = page.getByRole("dialog");
+    await side.getByRole("button", { name: /Where do we meet/ }).click();
+    await expect(side.getByRole("button", { name: /The park/ })).toBeVisible();
+    await expect.poll(async () => { const b = (await side.boundingBox())!; return Math.round(b.x + b.width); }).toBe(390);
+    expect((await side.boundingBox())!.x).toBeGreaterThan(0);
+    const ends = await side.locator("[data-mv2='room-rows'] > li").evaluateAll((all) => all.map((li) => li.textContent));
+    expect(ends.at(-1)).toContain("Ask something");
+    await expect.poll(() => scanTheme(page), { timeout: 6_000 }).toEqual([]);
+    await test.info().attach(`room-${look}-polls`, { body: await page.screenshot(), contentType: "image/png" });
+    await page.keyboard.press("Escape");
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await expect(page.getByRole("complementary", { name: "Polls" })).toBeVisible();
+    await test.info().attach(`room-${look}-wide`, { body: await page.screenshot(), contentType: "image/png" });
+  });
+}
+
 test("on a wide window the gold runs full width and the words keep a reading column", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await openDo(page);
   const [say, go] = [await box(page, "[data-mv2='do-say']"), await box(page, "[data-mv2='do-go']")];
   expect(go.width).toBeLessThanOrEqual(640);
-  expect(Math.abs(go.x + go.width / 2 - (say.x + say.width / 2))).toBeLessThan(10);
+  expect(go.x).toBeCloseTo(say.x + (say.width - 640) / 2, -1); // it starts where the reading column does
   await test.info().attach("do-wide", { body: await page.screenshot(), contentType: "image/png" });
 });

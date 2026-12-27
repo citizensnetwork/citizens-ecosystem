@@ -7,8 +7,8 @@
 //
 //  Words: MapV2Strings.ex. Styles: assets/explore.css. Icons: the drawing's own line paths. Public surface: window.ExploreKit.
 // ════════════════════════════════════════════════════════════════════
-import type { ReactNode, CSSProperties } from 'react';
-import type { Row, Stat } from './explore-lib';
+import type { ReactNode, CSSProperties, RefObject } from 'react';
+import type { Row, Stat, Kind } from './explore-lib';
 
 const h = React.createElement;
 const { useState, useRef, useEffect, useId } = React;
@@ -86,10 +86,22 @@ function Face({ name, photo, size, font, colour, corner }: { name: string; photo
     photo ? h(Pic, { src: photo }) : window.UI.initials(name));
 }
 
+/** The small gold calendar beside whatever has an event coming up (founder, 2026-12-27). Never without one: `Row.soon`. */
+const Soon = ({ s = 16 }: { s?: number }) => h('span', { className: 'ex-soon', role: 'img', 'aria-label': W.soon }, h(Ico, { n: 'cal', s, w: 2.2 }));
+
+/** The profile picture beside a name, with the ring of a Moment round it. With no picture anywhere: the icon of what it is, never a stand-in photo. */
+function Portrait({ name, photo, whole, ring, size, icon, colour }: { name: string; photo: string; whole?: boolean; ring?: Row['moment']; size: 'small' | 'title' | 'large'; icon?: IconName; colour?: string }) {
+  return h('span', { className: 'ex-portrait', 'data-size': size, 'data-whole': whole ? '' : undefined, 'data-ring': ring || undefined, style: colour ? style({ '--who': colour }) : undefined },
+    h('span', null, photo ? null : icon ? h(Ico, { n: icon, s: 26 }) : window.UI.initials(name), h(Pic, { src: photo, eager: true })));
+}
+/** The picture of a listing: whoever runs it, else its own photo. */
+const portraitOf = (r: Row, size: 'small' | 'title') => ({ name: r.ownerName || r.title, photo: r.pic || r.photo, whole: r.whole && !!r.pic, ring: r.moment, size, icon: iconOf(r), colour: colourOf(r) });
+
 // ── words between the parts ─────────────────────────────────────────
-function Head({ title, sub, link, go, tight }: { title: string; sub?: string; link?: string; go?: () => void; tight?: boolean }) {
+/** `dates`: what follows are events, so its name wears the gold calendar. */
+function Head({ title, sub, link, go, tight, dates }: { title: string; sub?: string; link?: string; go?: () => void; tight?: boolean; dates?: boolean }) {
   return h('div', { className: 'ex-head', 'data-tight': tight ? '' : undefined },
-    h('div', null, h('h2', { className: 'ex-h2' }, title), sub ? h('p', { className: 'ex-note' }, sub) : null),
+    h('div', null, h('h2', { className: 'ex-h2' }, dates ? h('span', { className: 'ex-soon', 'aria-hidden': 'true' }, h(Ico, { n: 'cal', s: 20 })) : null, title), sub ? h('p', { className: 'ex-note' }, sub) : null),
     link ? h('button', { type: 'button', className: 'ex-link', onClick: go }, link) : null);
 }
 const Note = ({ children }: { children?: ReactNode }) => h('p', { className: 'ex-note' }, children);
@@ -99,26 +111,28 @@ const Btn = ({ words, go, quiet, disabled }: { words: string; go: () => void; qu
 export interface Line {
   key: string; title: string; sub?: string; time?: string; pic?: string; icon?: IconName; face?: { name: string; photo?: string; colour?: string };
   tag?: string; on?: boolean; go?: () => void; href?: string;
+  soon?: boolean;                 // it has an event coming up
+  gold?: boolean;                 // its icon stands for an event
 }
 const inLine = (l: Line) => [
   l.time ? h('span', { key: 't', className: 'ex-ln-time' }, l.time) : null,
   l.pic ? h(Pic, { key: 'p', src: l.pic, className: 'ex-ln-pic' }) : null,
-  l.icon && !l.pic ? h('span', { key: 'i', className: 'ex-ln-icon' }, h(Ico, { n: l.icon })) : null,
+  l.icon && !l.pic ? h('span', { key: 'i', className: 'ex-ln-icon', 'data-gold': l.gold ? '' : undefined }, h(Ico, { n: l.icon })) : null,
   l.face && !l.pic ? h(Face, Object.assign({ key: 'f', size: 48, font: '--ex-fs-15' }, l.face)) : null,
-  h('span', { key: 'w', className: 'ex-t' }, h('b', null, l.title), l.sub ? h('small', null, l.sub) : null),
+  h('span', { key: 'w', className: 'ex-t' }, h('b', null, l.title, l.soon ? h(Soon, null) : null), l.sub ? h('small', null, l.sub) : null),
   l.tag ? h('span', { key: 'g', className: 'ex-tag' }, l.tag) : null,
   l.on === undefined ? null : h('span', { key: 's', className: 'ex-sw', 'aria-hidden': 'true' }, h('i')),
 ];
 function Lines({ rows }: { rows: Line[] }) {
   return h('div', { className: 'ex-lines' }, rows.map((l) => (l.href
     ? h('a', { key: l.key, className: 'ex-ln', href: l.href, target: '_blank', rel: 'noopener noreferrer' }, inLine(l))
-    : l.go ? h('button', { key: l.key, type: 'button', className: 'ex-ln', role: l.on === undefined ? undefined : 'switch', 'aria-checked': l.on, onClick: l.go }, inLine(l))
-      : h('div', { key: l.key, className: 'ex-ln' }, inLine(l)))));
+    : l.go ? h('button', { key: l.key, type: 'button', className: 'ex-ln', 'data-line': l.key, role: l.on === undefined ? undefined : 'switch', 'aria-checked': l.on, onClick: l.go }, inLine(l))
+      : h('div', { key: l.key, className: 'ex-ln', 'data-line': l.key }, inLine(l)))));
 }
 /** A listing as a line: its picture, or its logo, or the icon of what it is. */
 function lineOf(r: Row, sub: string, go: () => void, time?: string): Line {
   const face = r.type === 'contributor' || r.group === 'business';
-  return { key: r.key, title: r.title, sub, time, go, pic: r.photo && r.type !== 'contributor' ? r.photo : undefined,
+  return { key: r.key, title: r.title, sub, time, go, soon: r.soon, gold: r.type === 'event', pic: r.photo && r.type !== 'contributor' ? r.photo : undefined,
     face: face ? { name: r.title, photo: r.photo, colour: colourOf(r) } : undefined, icon: face ? undefined : iconOf(r) };
 }
 
@@ -135,8 +149,8 @@ function Dates({ rows, open }: { rows: Row[]; open: (r: Row) => void }) {
 }
 function Faces({ rows, open }: { rows: Row[]; open: (r: Row) => void }) {
   return h('div', { className: 'ex-hs ex-faces' }, rows.map((r) => h('button', { key: r.key, type: 'button', className: 'ex-who', onClick: () => open(r) },
-    h(Face, { name: r.title, photo: r.photo, size: 68, font: '--cn-fs-20', colour: 'var(--grp-serve)' }),
-    h('span', null, h('b', null, r.title), r.what ? h('small', null, r.what) : null))));
+    h('span', { className: 'ex-ring', 'data-ring': r.moment || undefined }, h(Face, { name: r.title, photo: r.photo, size: 68, font: '--cn-fs-20', colour: 'var(--grp-serve)' })),
+    h('span', null, h('b', null, r.title), r.what ? h('small', null, r.what) : null), r.soon ? h(Soon, null) : null)));
 }
 export interface Chip { id: string; label: string; on?: boolean; go: () => void }
 function Pills({ label, list, wrap }: { label: string; list: Chip[]; wrap?: boolean }) {
@@ -185,12 +199,16 @@ function Cols({ rows, sub, open }: { rows: Row[]; sub: (r: Row) => string; open:
 }
 
 // ── things to press and fill in ─────────────────────────────────────
-export interface Act { id: string; label: string; icon: IconName; on?: boolean; go?: () => void; href?: string }
+/** `glyph`: an icon of the app's own set, for a button the drawing has no picture of. */
+export interface Act { id: string; label: string; icon?: IconName; glyph?: string; on?: boolean; go?: (from: HTMLElement) => void; href?: string; dialog?: boolean; wait?: boolean }
+/** Four stand side by side; with more, the row goes on sideways and the fifth shows its edge. */
 function Acts({ list }: { list: Act[] }) {
-  return h('div', { className: 'ex-acts' }, list.map((a) => {
-    const inner = [h(Ico, { key: 'i', n: a.icon, s: 22 }), h('span', { key: 'w' }, a.label)];
+  return h('div', { className: list.length > 4 ? 'ex-hs ex-acts' : 'ex-acts', 'data-many': list.length > 4 ? '' : undefined }, list.map((a) => {
+    const inner = [a.icon ? h(Ico, { key: 'i', n: a.icon }) : h(window.Icon, { key: 'i', name: a.glyph, size: 20 }), h('span', { key: 'w' }, a.label)];
+    // which buttons its Contributor chose is still on its way: its place is held, so nothing moves under a finger
+    if (a.wait) return h('span', { key: a.id, className: 'ex-tile', 'data-wait': '', 'aria-hidden': 'true' });
     return a.href ? h('a', { key: a.id, className: 'ex-tile', 'data-act': a.id, href: a.href, target: '_blank', rel: 'noopener noreferrer' }, inner)
-      : h('button', { key: a.id, type: 'button', className: 'ex-tile', 'data-act': a.id, 'aria-pressed': a.on, onClick: a.go }, inner);
+      : h('button', { key: a.id, type: 'button', className: 'ex-tile', 'data-act': a.id, 'aria-pressed': a.on, 'aria-haspopup': a.dialog ? 'dialog' : undefined, onClick: (e: { currentTarget: HTMLElement }) => { if (a.go) a.go(e.currentTarget); } }, inner);
   }));
 }
 function Find({ label, hint, value, type, big }: { label: string; hint: string; value: string; type: (v: string) => void; big?: boolean }) {
@@ -215,12 +233,12 @@ function Send({ who, list, pick, go, busy }: { who: Sender; list: Sender[]; pick
 }
 
 // ── cards on the page ───────────────────────────────────────────────
-interface CardProps { id: string; title: string; shrink: () => void; children?: ReactNode; icon?: IconName; photo?: string; colour?: string; wash?: string; gold?: boolean }
-/** A bubble that has been opened: its name on top, a minus that makes it a bubble again. */
+interface CardProps { id: string; title: string; shrink?: () => void; children?: ReactNode; icon?: IconName; photo?: string; colour?: string; wash?: string; gold?: boolean }
+/** A bubble that has been opened: its name on top, a minus that makes it a bubble again. Without `shrink` it is simply a card. */
 function Card({ id, title, shrink, children, icon, photo, wash, gold }: CardProps) {
   return h('section', { className: 'ex-card ex-std', 'data-card': id, 'data-gold': gold ? '' : undefined, 'aria-label': title, style: style({ '--ex-wash': gold ? undefined : wash }) },
     h('div', null, h('div', { className: 'ex-std-top' }, photo ? h(Pic, { src: photo }) : icon ? h(Ico, { n: icon, s: 22 }) : null, h('h2', null, title),
-      h('button', { type: 'button', className: 'ex-rd ex-minus', 'aria-label': W.bubble(title), onClick: shrink }, h(Ico, { n: 'minus', s: 18 }))), children));
+      shrink ? h('button', { type: 'button', className: 'ex-rd ex-minus', 'aria-label': W.bubble(title), onClick: shrink }, h(Ico, { n: 'minus', s: 18 })) : null), children));
 }
 function Cover({ id, title, head, sub, pic, open, shrink, half }: { id: string; title: string; head: string; sub: string; pic: string; open: () => void; shrink: () => void; half?: boolean }) {
   return h('section', { className: 'ex-card', 'data-card': id, 'data-half': half ? '' : undefined, 'aria-label': title }, h('div', { className: 'ex-cover' },
@@ -243,45 +261,82 @@ function BubblePic({ pic, icon, n }: { pic?: string; icon: IconName; n?: number 
   return h('span', null, h(Ico, { n: icon, s: 28 }), n ? h('span', { className: 'ex-n' }, n) : null);
 }
 
-// ── the pull-up's card ──────────────────────────────────────────────
-function NearCard({ row, stat, sub, on, go }: { row: Row; stat: Stat | null; sub: string; on: boolean; go: () => void }) {
-  const say = [row.title, stat ? stat.text : ''].filter(Boolean).join(', ') + (on ? W.near.again : '');
-  return h('button', { type: 'button', className: 'ex-ncard', 'data-near': row.key, 'aria-label': say, 'aria-pressed': on, onClick: go, style: style({ '--who': colourOf(row) }) },
-    h(Pic, { src: row.photo, className: 'ex-fill' }), h('span', { className: 'ex-ncard-veil' }),
-    stat ? h('span', { className: 'ex-ncard-stat', 'data-tone': stat.tone }, h('i'), stat.text) : null,
-    h('span', { className: 'ex-ncard-words' }, h('b', null, row.title), h('span', null, sub)));
+// ── the card of a listing: in Explore's pull-up, under the map's pins, and wherever else one is shown (founder, 2026-12-27) ──
+const cardSub = (r: Row, mine?: boolean) => [r.what || (r.type === 'contributor' ? r.kindWord : W.word[r.type]), mine && Number.isFinite(r.km) ? W.km(window.ExploreLib.kmText(r.km)) : r.where].filter(Boolean).join(', ');
+/** A listing the way the map and Explore show it, for its owner to look at. Nothing in it can be pressed. */
+function AsCard({ type, item }: { type: Kind; item: Parameters<typeof import('./explore-lib').rowFor>[1] }) {
+  const L = window.ExploreLib;
+  const now = Date.now();
+  const row = L.rowFor(type, item, now, window.useApp().contributors);
+  return row ? h('div', { className: 'ex' }, h(NearCard, { row, stat: L.stat(row, now), sub: cardSub(row), go: () => {} })) : null;
+}
+/**
+ * The picture first, and the fewest words that say what it is (founder, 2026-12-27): an event wears its day in gold, then its time and its area;
+ * a place says whether it is open, and wears the gold calendar while something is coming up there.
+ * What it shows is what is heard: there is no second name to keep in step.
+ * `on`: whether it is the chosen one; left out where a card only opens.
+ */
+function NearCard({ row, stat, sub, on, go }: { row: Row; stat: Stat | null; sub: string; on?: boolean; go: () => void }) {
+  const day = stat && stat.day ? window.MapV2Time.dateParts(stat.day) : null;
+  const time = stat && (stat.now ? stat.text : window.MapV2Time.clockTime(row.start));
+  // A short way for a finger: the picture opens the Moment from the card. By keyboard it is the pin pressed again, or the picture in the listing
+  const face = row.pic || row.moment ? h('span', { className: 'ex-ncard-face', onClick: row.moment ? (e: { stopPropagation: () => void }) => { e.stopPropagation(); window.MomentView.face(row.type, row.id, row.ownerId); } : undefined },
+    h(Portrait, portraitOf(row, 'small')), row.moment ? h('span', { 'data-mv2': 'sr' }, W.moment.ring[row.moment]) : null) : null;
+  return h('button', { type: 'button', className: 'ex-ncard', 'data-near': row.key, 'aria-pressed': on, onClick: go, style: style({ '--who': colourOf(row) }) },
+    row.photo ? h(Pic, { src: row.photo, className: 'ex-fill' }) : h('span', { className: 'ex-ncard-none' }, h(Ico, { n: iconOf(row), s: 40, w: 1.6 })), h('span', { className: 'ex-ncard-veil' }),
+    day ? h('span', { className: 'ex-ncard-day' }, h('b', null, day.day), ' ', day.month)
+      : stat ? h('span', { className: 'ex-ncard-stat', 'data-tone': stat.tone }, h('i'), h('span', null, stat.text)) : null,
+    row.soon ? h('span', { className: 'ex-ncard-soon', role: 'img', 'aria-label': W.soon }, h(Ico, { n: 'cal', s: 16, w: 2.2 })) : null,
+    h('span', { className: 'ex-ncard-words' }, h('span', { className: 'ex-ncard-name' }, face, h('b', null, row.title)),
+      day ? h('span', { className: 'ex-ncard-when' }, h(Ico, { n: 'cal', s: 15, w: 2.2 }), h('span', null, [time, row.where].filter(Boolean).join(', '))) : h('span', null, sub)),
+    on ? h('span', { 'data-mv2': 'sr' }, W.near.again) : null);
 }
 
+// ── one Back, one level ─────────────────────────────────────────────
+function Level({ back }: { back: () => void }) { window.useBackGuard(true, back); return null; }
+/** `n` things open over each other: each is one step of the phone's and the browser's Back. */
+const Levels = ({ n, back }: { n: number; back: () => void }) => h(React.Fragment, null, Array.from({ length: n }, (_, i) => h(Level, { key: i, back })));
+
 // ── a sheet ─────────────────────────────────────────────────────────
-/** A sheet from the foot of the screen. `onMap`: a listing over the live map, so the map stays in view and in reach. */
-function Sheet({ id, title, why, photo, stacked, onMap, onBack, onClose, children }: { id: string; title: string; why?: ReactNode; photo?: string; stacked: boolean; onMap?: boolean; onBack: () => void; onClose: () => void; children?: ReactNode }) {
+/** The colours of its picture, behind its top. */
+const Splash = ({ photo }: { photo?: string }) => (photo ? h('div', { className: 'ex-splash', 'aria-hidden': 'true' }, h(Pic, { src: photo, eager: true })) : null);
+/** The top of a sheet: picture, name, a line under it, and the way out. `own`: attributes for that button; `head`: the name, for whoever moves the focus there. */
+/** `of`: the listing it is about, whose profile picture stands beside the name and opens (moment-view.tsx); `still`: it only shows. */
+function Top({ id, title, why, photo, of, still, stacked, onBack, own, head }: { id: string; title: string; why?: ReactNode; photo?: string; of?: Row; still?: boolean; stacked: boolean; onBack: () => void; own?: Record<string, string>; head?: RefObject<HTMLHeadingElement> }) {
+  const face = of ? h(Portrait, portraitOf(of, 'title')) : null;
+  const opens = of && !still && (of.moment || of.pic || of.photo);
+  return h('div', { className: 'ex-sheet-top' }, of && opens ? h('button', { type: 'button', className: 'ex-portrait-go', 'aria-haspopup': 'dialog', 'aria-label': W.moment.press(of.ownerName || of.title, of.moment), onClick: () => window.MomentView.face(of.type, of.id, of.ownerId) }, face)
+    : face || (photo ? h(Pic, { src: photo, eager: true }) : null),
+    h('div', null, h('h2', { id, ref: head, tabIndex: head ? -1 : undefined }, title), why ? h('p', null, why) : null),
+    h('button', { type: 'button', className: 'ex-rd', 'data-quiet': '', 'data-back': '', 'aria-label': stacked ? W.back : W.close, onClick: onBack, ...own }, h(Ico, { n: stacked ? 'back' : 'x' })));
+}
+/** A sheet from the foot of the screen. */
+function Sheet({ id, title, why, photo, of, stacked, onBack, onClose, children }: { id: string; title: string; why?: ReactNode; photo?: string; of?: Row; stacked: boolean; onBack: () => void; onClose: () => void; children?: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const name = useId();
   useEffect(() => {
     const at = box.current;
     if (!at) return undefined;
     const from = document.activeElement;
-    const free = onMap ? null : window.MapV2.lockBehind();
-    const loose = onMap ? null : window.MapV2.trapFocus(at);
+    const free = window.MapV2.lockBehind();
+    const loose = window.MapV2.trapFocus(at);
     const first = at.querySelector<HTMLElement>('[data-back]');
-    if (first && !onMap) first.focus({ preventScroll: true });
-    return () => { if (loose) loose(); if (free) free(); if (!onMap && from instanceof HTMLElement && from.isConnected) from.focus({ preventScroll: true }); };
-  }, [id, onMap]);
+    if (first) first.focus({ preventScroll: true });
+    return () => { loose(); free(); if (from instanceof HTMLElement && from.isConnected) from.focus({ preventScroll: true }); };
+  }, [id]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); onBack(); } };
     document.addEventListener('keydown', key);
     return () => document.removeEventListener('keydown', key);
   }, [onBack]);
-  return ReactDOM.createPortal(h('div', { className: 'ex ex-over', 'data-map': onMap ? '' : undefined, ref: box },
-    onMap ? null : h('button', { type: 'button', className: 'ex-dim', 'aria-label': W.close, tabIndex: -1, onClick: onClose }),
-    h('div', { className: 'ex-sheet', role: 'dialog', 'aria-modal': onMap ? undefined : 'true', 'aria-labelledby': name, 'data-sheet': id },
-      photo ? h('div', { className: 'ex-splash', 'aria-hidden': 'true' }, h(Pic, { src: photo, eager: true })) : null,
-      h('div', { className: 'ex-sheet-top' }, photo ? h(Pic, { src: photo, eager: true }) : null, h('div', null, h('h2', { id: name }, title), why ? h('p', null, why) : null),
-        h('button', { type: 'button', className: 'ex-rd', 'data-quiet': '', 'data-back': '', 'aria-label': stacked ? W.back : W.close, onClick: onBack }, h(Ico, { n: stacked ? 'back' : 'x' }))),
+  return ReactDOM.createPortal(h('div', { className: 'ex ex-over', ref: box },
+    h('button', { type: 'button', className: 'ex-dim', 'aria-label': W.close, tabIndex: -1, onClick: onClose }),
+    h('div', { className: 'ex-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': name, 'data-sheet': id },
+      h(Splash, { photo }), h(Top, { id: name, title, why, photo, of, stacked, onBack }),
       h('div', { className: 'ex-sheet-in', onFocus: seen }, children))), document.body);
 }
 
 export const ExploreKit = {
-  IC, Ico, Pic, seen, Face, Head, Note, Btn, Lines, lineOf, Dates, Faces, Pills, Spot, Pops, Days, Media, Sites, Cols, Acts, Find, Field, Send, Card, Cover, Open, Bubbles, NearCard, Sheet, colourOf, iconOf,
+  IC, Ico, Pic, seen, Face, Head, Soon, Note, Btn, Lines, lineOf, Dates, Faces, Pills, Spot, Pops, Days, Media, Sites, Cols, Acts, Find, Field, Send, Card, Cover, Open, Bubbles, NearCard, Portrait, cardSub, AsCard, Splash, Top, Levels, Sheet, colourOf, iconOf,
 };
 window.ExploreKit = ExploreKit;

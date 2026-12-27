@@ -1,13 +1,11 @@
 import { test, expect, type Page } from "@playwright/test";
-import {
-  mockMapNetwork,
+import { mockMapNetwork,
   mockContributorDetail,
   openMap,
   openListing,
   smallSeed,
   FIXED_NOW,
-  type MapSeed,
-} from "./support/map-v2";
+  type MapSeed, PIN_LISTING } from "./support/map-v2";
 
 // ════════════════════════════════════════════════════════════════════
 //  The icon set is trimmed (QA fix plan PR F2, 2026-11-25): the page loads only the lucide icons the source names
@@ -50,7 +48,7 @@ test.describe("every icon a screen draws is in the trimmed lucide set", () => {
     // openListing goes through the open Explore panel, so it draws Explore's cards and icons on the way
     for (const id of [seed.places[0].id, seed.events[0].id, seed.contributors[0].id]) {
       await openListing(page, id);
-      await expect(page.locator("[data-mv2='sheet']")).toBeVisible();
+      await expect(page.locator(PIN_LISTING)).toBeVisible();
     }
     expect(await missing(page), "icons missing on the map").toEqual([]);
 
