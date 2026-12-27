@@ -383,6 +383,9 @@ const fmtDateLabel = (iso) => {
   if (sameDay(d, new Date(Date.now() - 86400000))) return 'Yesterday';
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 };
+// A listing may arrive before the live Moments or after them: either way it wears its ring at once.
+const ringAt = (id: string, contributorId: string): import('./moments-lib').Ring => (window.CCMoments ? window.CCMoments.ringOf(id, contributorId) : '');
+
 function adaptEvent(r) {
   const dt = r.date ? new Date(r.date) : null;
   const endDt = r.end_time ? new Date(r.end_time) : null;
@@ -413,8 +416,8 @@ function adaptEvent(r) {
     isLive: !!(validDt && validEnd && validDt <= now && now <= validEnd),
     // Not known until the organiser's own read fills them (window.DATA.eventCounts); null is "not counted", never 0.
     isBusy: false, connectCount: null, considerCount: null,
-    // Unread Moment narrowed to this Event (mig 220); default false until refreshLive.
-    hasMoment: false,
+    // The ring of a live Moment about it, or of its Contributor's (CCMoments.ringOf).
+    moment: ringAt(r.id, r.contributor_id || r.created_by || ''),
     volunteeringEnabled: !!r.volunteer_openings,
     // Where it happens, what it is for, what to bring (migration 212; empty until it is applied)
     ...window.EventExtras.fromRow(r),
@@ -506,8 +509,8 @@ function adaptContributor(r) {
     openToCollaborate: r.open_to_collaborate === true,
     // The public bucket the API sends (0 under 100): UI.followerBucket shows it from 100 and never a low number.
     followerCount: Number(r.followers) > 0 ? Number(r.followers) : 0,
-    // Unread live Moment for this viewer (gold avatar ring). Seeded from list has_moment; refined by CCMoments.refreshLive.
-    hasMoment: r.has_moment === true,
+    // The ring of a live Moment: 'new', 'seen' or none. CCMoments knows once it has asked what is up and what this person has seen.
+    moment: ringAt(r.id, r.id),
     dominantNiche: '',
     socials,
     gallery: r.gallery_urls || [],
@@ -581,8 +584,8 @@ function adaptPlace(r) {
     volunteeringEnabled: !!r.volunteer_openings,
     followerCount: 0,
     verified: !!r.verified,
-    // Unread Moment narrowed to this Place (mig 220); default false until refreshLive.
-    hasMoment: false,
+    // The ring of a live Moment about it, or of its Contributor's (CCMoments.ringOf).
+    moment: ringAt(r.id, r.contributor_id || r.created_by || ''),
     // No event↔place FK exists (events carry free-text location + created_by,
     // not a place_id), so we cannot honestly list "events at this place" yet.
     associatedEventIds: [],
@@ -3414,24 +3417,13 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
     const M = window.CCMoments;
     if (!M || !M.refreshLive) return undefined;
     let alive = true;
-    // whoever runs it sees the ring for as long as the Moment is up; everybody else until they have read it
-    const own = (realUser && realUser.ownListingIds) || [];
     const apply = () => {
       if (!alive) return;
-      setContributors((prev) => prev.map((c) => {
-        const next = M.hasUnread(c.id) || (own.indexOf(c.id) !== -1 && M.liveIdsFor(c.id).length > 0);
-        return c.hasMoment === next ? c : Object.assign({}, c, { hasMoment: next });
-      }));
-      if (M.hasUnreadListing) {
-        setPlaces((prev) => prev.map((p) => {
-          const next = M.hasUnreadListing(p.id);
-          return p.hasMoment === next ? p : Object.assign({}, p, { hasMoment: next });
-        }));
-        setEvents((prev) => prev.map((e) => {
-          const next = M.hasUnreadListing(e.id);
-          return e.hasMoment === next ? e : Object.assign({}, e, { hasMoment: next });
-        }));
-      }
+      setContributors((prev) => prev.map((c) => { const next = M.ringOf(c.id, c.id); return c.moment === next ? c : Object.assign({}, c, { moment: next }); }));
+      // a place and an event wear their own, and their Contributor's
+      const own = (prev) => prev.map((o) => { const next = M.ringOf(o.id, o.organizerId || ''); return o.moment === next ? o : Object.assign({}, o, { moment: next }); });
+      setPlaces(own);
+      setEvents(own);
     };
     const run = () => {
       const viewerId = realUser && realUser.id;

@@ -99,7 +99,7 @@ describe("the page", () => {
 });
 
 describe("a listing's sheet", () => {
-  const openCafe = async () => { await page(); fireEvent.change(screen.getByRole("searchbox", { name: "Search everything in Connect" }), { target: { value: "olive" } }); fireEvent.click(screen.getAllByRole("button", { name: /Olive Cafe/ })[0]); };
+  const openCafe = async () => { await page(); fireEvent.change(screen.getByRole("searchbox", { name: "Search everything in Connect" }), { target: { value: "olive" } }); await act(async () => { fireEvent.click(screen.getAllByRole("button", { name: /Olive Cafe/ })[0]); }); for (let i = 0; i < 5; i++) await act(async () => { await Promise.resolve(); }); };
 
   it("on the page the way there is Show on map, never Directions (founder, 2026-12-26)", async () => {
     await openCafe();
@@ -208,14 +208,14 @@ describe("the founder's notes of 26 December 2026", () => {
 
 describe("the pull-up over the map", () => {
   const PTA = { lat: -25.7479, lng: 28.2293 };
-  const api = { view: () => ({ centre: PTA, user: null }), onView: () => () => {}, frame: vi.fn(), revealSelected: vi.fn(), survey: vi.fn() };
-  const calls = { onMode: vi.fn(), onShown: vi.fn(), onSelect: vi.fn(), onGo: vi.fn(), onLevelReset: vi.fn() };
+  const api = { view: () => ({ centre: PTA, user: null }), onView: () => () => {}, frame: vi.fn(), revealSelected: vi.fn() };
+  const calls = { onMode: vi.fn(), onShown: vi.fn(), onSelect: vi.fn(), onOpen: vi.fn(), onGo: vi.fn(), onLevelReset: vi.fn() };
   const markers = [...places.map((p) => ({ id: p.id, type: "place" })), ...events.filter((e) => e.status === "published").map((e) => ({ id: e.id, type: "event" }))];
-  const props = { hidden: false, markers, apiRef: { current: api }, peek: false, level: 0, restSignal: 0, stripSignal: 0, pin: null, ...calls };
+  const props = { hidden: false, markers, apiRef: { current: api }, peek: false, level: 0, restSignal: 0, stripSignal: 0, ...calls };
   const Panel = () => (w.ExploreNear as { Panel: React.ComponentType<Any> }).Panel;
   const level = () => document.querySelector(".ex-near")!.getAttribute("data-level");
   const nav = (id: string) => document.querySelector(`[data-mv2='explore-nav'][data-nav='${id}']`) as HTMLElement;
-  beforeEach(() => { w.__ccMap = {}; Object.values(calls).forEach((f) => f.mockClear()); [api.frame, api.revealSelected, api.survey].forEach((f) => f.mockClear()); });
+  beforeEach(() => { w.__ccMap = {}; Object.values(calls).forEach((f) => f.mockClear()); [api.frame, api.revealSelected].forEach((f) => f.mockClear()); });
 
   it("rests on the nav; Explore raises it, Map puts it away, and Explore again opens the whole page", async () => {
     await act(async () => { render(React.createElement(Panel(), props)); });
@@ -236,7 +236,7 @@ describe("the pull-up over the map", () => {
     expect([...document.querySelectorAll("button[data-kind]")].map((k) => k.textContent)).toEqual(["Now", "Eat and coffee", "Worship", "Meet", "Business", "Run"]);
     expect(screen.getByText("2 open or on today")).toBeTruthy();
     expect(calls.onShown).toHaveBeenLastCalledWith(["place:p-cafe", "event:e-today"]);
-    expect(calls.onSelect).toHaveBeenLastCalledWith("p-cafe", "place");
+    expect(calls.onSelect).toHaveBeenLastCalledWith("p-cafe");
     expect(api.frame).toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Meet" }));
     expect(calls.onShown).toHaveBeenLastCalledWith(["event:e-run1"]);
@@ -261,20 +261,30 @@ describe("the pull-up over the map", () => {
     expect(document.querySelector(".ex-ncard")!.textContent).toMatch(/1 km/);
   });
 
-  it("a card chooses its pin, and pressed again opens the listing with Directions", async () => {
+  it("a card chooses its pin, and pressed again opens the listing in the panel of a pin", async () => {
     await act(async () => { render(React.createElement(Panel(), props)); });
     fireEvent.click(nav("explore"));
     const card = () => [...document.querySelectorAll<HTMLElement>(".ex-ncard")][1];
     expect(card().getAttribute("aria-pressed")).toBe("false");
     fireEvent.click(card());
     expect(card().getAttribute("aria-pressed")).toBe("true");
-    expect(sheet()).toBeNull();
+    expect(calls.onOpen).not.toHaveBeenCalled();
     fireEvent.click(card());
-    const s = within(sheet()!);
-    expect(s.getByRole("heading", { name: "Carols in the park" })).toBeTruthy();
-    expect(s.getByRole("link", { name: "Directions" }).getAttribute("href")).toMatch(/^https:\/\//);
-    expect(s.queryByText("Show on map")).toBeNull();
-    expect(calls.onMode).toHaveBeenLastCalledWith("sheet");
+    expect(calls.onOpen).toHaveBeenLastCalledWith("e-today", "event", undefined);
+    expect(sheet()).toBeNull();                               // one panel over the map, never a sheet beside it (founder, 2026-12-27)
+  });
+
+  it("steps aside while a listing is open, and is there again as it was once that closes", async () => {
+    let view: ReturnType<typeof render>;
+    await act(async () => { view = render(React.createElement(Panel(), props)); });
+    fireEvent.click(nav("explore"));
+    fireEvent.click(screen.getByRole("button", { name: "Meet" }));
+    await act(async () => { view.rerender(React.createElement(Panel(), { ...props, peek: true })); });
+    expect(level()).toBe("rest");
+    expect(calls.onShown).toHaveBeenLastCalledWith(null);     // every pin is there to swipe through
+    await act(async () => { view.rerender(React.createElement(Panel(), props)); });
+    expect(level()).toBe("up");
+    expect(calls.onShown).toHaveBeenLastCalledWith(["event:e-run1"]);
   });
 
   it("tucks down to its name and the kinds, so the map can be seen", async () => {
@@ -289,8 +299,7 @@ describe("the pull-up over the map", () => {
   it("shows a listing another screen asked for, with the way back to it", async () => {
     window.sessionStorage.setItem("cc_ex_show", JSON.stringify({ key: "event:e-today", back: { page: "event", params: { id: "e-today" } } }));
     await act(async () => { render(React.createElement(Panel(), props)); });
-    expect(within(sheet()!).getByRole("heading", { name: "Carols in the park" })).toBeTruthy();
-    expect(api.survey).toHaveBeenCalled();
+    expect(calls.onOpen).toHaveBeenCalledWith("e-today", "event", 14);     // close enough to see where it is
     expect(window.sessionStorage.getItem("cc_ex_show")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Back" , hidden: true }));
     expect(calls.onGo).toHaveBeenCalledWith("event", { id: "e-today" });

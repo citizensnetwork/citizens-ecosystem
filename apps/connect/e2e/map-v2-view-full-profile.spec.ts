@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { smallSeed, mockMapNetwork, mockContributorDetail, openMap, openListing, FIXED_NOW, type MapSeed } from "./support/map-v2";
+import { smallSeed, mockMapNetwork, mockContributorDetail, openMap, openListing, FIXED_NOW, type MapSeed, PIN_LISTING } from "./support/map-v2";
 
 // ════════════════════════════════════════════════════════════════════
 //  "See full page" in the pull-up of a selected pin (founder spec, 2026-12-17): a Contributor opens their page; a Place opens its own full page
@@ -20,14 +20,14 @@ async function openWith(page: import("@playwright/test").Page, seed: MapSeed) {
   await openMap(page, "/?map=v2", 5);
 }
 
-test.describe("See full page", () => {
+test.describe("Full page", () => {
   for (const kind of ["place", "event"] as const) {
     test(`a ${kind} run by a Contributor opens its own page, with a link to the Contributor`, async ({ page }) => {
       const seed = seedOwned();
       await openWith(page, seed);
       const target = (kind === "place" ? seed.places : seed.events)[0] as { id: string };
       await openListing(page, target.id);
-      await page.locator("[data-mv2='view-full']").click();
+      await page.locator(PIN_LISTING).getByRole("button", { name: "Full page", exact: true }).click();
       await expect(page).toHaveURL(new RegExp(kind === "place" ? "/p/" : "/e/"));
       const screen = page.locator(`[data-screen='${kind}']`);
       await expect(screen).toBeVisible();
@@ -43,7 +43,7 @@ test.describe("See full page", () => {
     await openWith(page, seed);
     const c = seed.contributors[0] as { id: string; contributor_slug: string };
     await openListing(page, c.id);
-    await page.locator("[data-mv2='view-full']").click();
+    await page.locator(PIN_LISTING).getByRole("button", { name: "Full page", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/c/${c.contributor_slug}$`));
     await expect(page.locator("[data-screen='profile']")).toBeVisible();
   });
@@ -53,7 +53,7 @@ test.describe("See full page", () => {
     (seed.places as { created_by: string | null }[])[0].created_by = "99999999-9999-4999-8999-999999999999";
     await openWith(page, seed);
     await openListing(page, (seed.places[0] as { id: string }).id);
-    await page.locator("[data-mv2='view-full']").click();
+    await page.locator(PIN_LISTING).getByRole("button", { name: "Full page", exact: true }).click();
     await expect(page.locator("[data-screen='place']")).toBeVisible();
     await expect(page).toHaveURL(/\/p\//);
     await expect(page.locator("[data-screen='place'] [data-mv2='cp-by'][data-link]")).toHaveCount(0);

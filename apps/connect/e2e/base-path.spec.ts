@@ -1,5 +1,5 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
-import { openListing } from "./support/map-v2";
+import { openListing, PIN_LISTING } from "./support/map-v2";
 import {
   FAKE_PROJECT,
   FAKE_PROJECT_CORS,
@@ -371,10 +371,10 @@ test.describe("In-app navigation, Back and Forward never leave the prefix", () =
     await page.goto(`${BASE}/`);
     await expect(page.locator('[data-cc-pin="event"]')).toHaveCount(1, { timeout: 15_000 });
     await openListing(page, EVENT_ID);
-    await expect(page.locator("[data-mv2='sheet'][data-listing^='event:']")).toBeVisible();
+    await expect(page.locator(`${PIN_LISTING}[data-listing^='event:']`)).toBeVisible();
 
     await page.goBack();
-    await expect(page.locator("[data-mv2='sheet'][data-listing^='event:']")).toBeHidden();
+    await expect(page.locator(`${PIN_LISTING}[data-listing^='event:']`)).toBeHidden();
     await expect.poll(() => screen(page)).toBe("discover");
     expect(underBase(path(page))).toBe(true);
   });

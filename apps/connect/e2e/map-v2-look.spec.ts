@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { mockMapNetwork, mockContributorDetail, openMap, smallSeed, FIXED_NOW, type MapSeed, openListing } from "./support/map-v2";
+import { mockMapNetwork, mockContributorDetail, openMap, smallSeed, FIXED_NOW, type MapSeed, openListing, PIN_LISTING, PIN_NAME } from "./support/map-v2";
 
 // ════════════════════════════════════════════════════════════════════
 //  The map look (tracker P1-12; founder, D1 as revised 2026-10-12): it
@@ -95,16 +95,20 @@ test.describe("P1-12 the map look follows the phone", () => {
     const pin = page.locator(`.maplibregl-marker[data-cc-id="${ev.id}"]`);
     await expect(pin.locator("[data-mv2='label-text']")).toHaveCSS("color", "rgb(247, 244, 238)"); // --pin-label (dark)
     await openListing(page, ev.id);
-    // 2nd tap opens the raised pinpeek (map-as-panel: transparent shell + feather, founder 2026-12-08)
+    // the second tap raises the panel, on the very surface of Explore's own sheets (founder, 2026-12-27)
     const peek = page.locator("[data-mv2='pinpeek']");
     await expect(peek).toHaveAttribute("data-raised", "");
-    const bg = await peek.evaluate((el) => getComputedStyle(el).backgroundColor);
-    const mapAsPanel = bg === "rgba(0, 0, 0, 0)" || bg === "transparent" || /^rgba\(\s*0,\s*0,\s*0,\s*0\s*\)$/.test(bg);
-    expect(mapAsPanel, `unexpected pinpeek bg (want transparent map-as-panel): ${bg}`).toBe(true);
-    const sheet = page.locator("[data-mv2='sheet']");
-    await expect(sheet.locator("[data-mv2='name']")).toHaveCSS("color", "rgb(247, 246, 241)"); // --text-1 (dark, connect-shell.css)
+    const [bg, surface] = await peek.evaluate((el) => {
+      const probe = el.appendChild(document.createElement("i"));
+      probe.style.background = "var(--ex-s0)";
+      const want = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return [getComputedStyle(el).backgroundColor, want];
+    });
+    expect(bg).toBe(surface);
+    const sheet = page.locator(PIN_LISTING);
+    await expect(page.locator(PIN_NAME)).toHaveCSS("color", "rgb(247, 246, 241)"); // --text-1 (dark, connect-shell.css)
     await expect(pin.locator("[data-mv2='logo-wrap']")).toHaveCSS("background-color", "rgb(255, 255, 255)");
-    // the gold action keeps its near-black label
-    await expect(sheet.locator("[data-mv2='hero-tile'][data-primary]")).toHaveCSS("color", "rgb(10, 9, 8)");
+    await expect(sheet.locator("[data-act='share']")).toBeVisible();
   });
 });

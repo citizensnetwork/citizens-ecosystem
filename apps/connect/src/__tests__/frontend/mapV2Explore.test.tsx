@@ -1,10 +1,10 @@
 /**
- * Map v2 (issue #210): the category groups, the map's rows of cards and the pin carousel
+ * Map v2 (issue #210): the category groups and the pin carousel
  * (`src/frontend/app/map-v2-explore.tsx`) and the folding nav (`src/frontend/app/map-v2-nav.tsx`). Explore's pull-up is its own file
  * since 2026-12-26: exploreNear.test.tsx.
  *
  * jsdom has no layout, so what is pinned here is the logic and the markup: every category belongs to one group,
- * the row's order and cap (the selected listing always kept), the folding nav's items, targets, inactivity fold, Escape
+ * the order of a pin's cards, the folding nav's items, targets, inactivity fold, Escape
  * and the unread dot, and the stylesheet and wiring contract. Real touch, scrolling and the map are in e2e/map-v2-nav-explore.spec.ts.
  */
 import React from "react";
@@ -15,18 +15,14 @@ import { join } from "node:path";
 import { browserJs } from "./support/browserJs";
 
 type Marker = { id: string; type: string; title: string; category?: string; volunteering?: boolean; lat?: number; lng?: number; kind?: string; ownerName?: string };
-type Ranked = { m: Marker; meters: number };
 type ExploreApi = {
   GROUPS: string[];
   GROUP_OF: Record<string, string>;
   groupOf: (m: unknown) => string;
   TILES: { id: string; icon: string; word: string; categories: string[]; ideas?: boolean; volunteerPlaces?: boolean }[];
   NO_TILE: string[];
-  tileOf: (id: string | null) => { id: string; word: string; categories: string[] } | null;
   tileMatches: (id: string, m: unknown) => boolean;
   tileFor: (m: unknown) => { id: string } | null;
-  rank: (origin: { lat: number; lng: number } | null, markers: Marker[], selectedId: string | null, cap?: number, maxMeters?: number) => Ranked[];
-  nearbyLimit: (origin: { lat: number; lng: number } | null, user: { lat: number; lng: number } | null, km: number) => number;
 };
 type NavLib = {
   IDLE_MS: number;
@@ -158,8 +154,9 @@ describe("Where to… is an activity language: one config of tiles mapped onto e
   });
 
   it("puts Gather on conferences only, Worship on church services only, and family listings on Bond", () => {
-    expect(X.tileOf("gather")!.categories).toEqual(["conferences-summits"]);
-    expect(X.tileOf("worship")!.categories).toEqual(["church-services"]);
+    const cats = (id: string) => X.TILES.find((t) => t.id === id)!.categories;
+    expect(cats("gather")).toEqual(["conferences-summits"]);
+    expect(cats("worship")).toEqual(["church-services"]);
     expect(X.tileFor(mk("conf", 1, { type: "event", category: "conferences-summits" }))!.id).toBe("gather");
     expect(X.tileFor(mk("svc", 1, { type: "event", category: "church-services" }))!.id).toBe("worship");
     expect(X.tileFor(mk("fam", 1, { type: "event", category: "marriage-family" }))!.id).toBe("bond");
@@ -193,8 +190,6 @@ describe("Where to… is an activity language: one config of tiles mapped onto e
     expect(X.tileMatches("nope", cafe)).toBe(false);
     expect(X.tileMatches("coffee", null)).toBe(false);
     expect(X.tileMatches("coffee", { category: "constructor" })).toBe(false);
-    expect(X.tileOf("coffee")!.categories).toEqual(["hospitality-cafes"]);
-    expect(X.tileOf("nope")).toBeNull();
   });
 
   it("reads each label from the strings file: one short word per tile", () => {
@@ -204,46 +199,6 @@ describe("Where to… is an activity language: one config of tiles mapped onto e
       expect(t.word, t.id).toMatch(/^[A-Z][a-z]+$/);
     }
     expect(tiles().heal).toBe("Heal");
-  });
-});
-
-describe("the Explore row's order", () => {
-  it("is nearest first, ideas and listings without a position left out", () => {
-    const rows = X.rank(ORIGIN, [mk("far", 9), mk("near", 1), mk("idea", 0.1, { type: "idea" }), { id: "nowhere", type: "place", title: "Nowhere" }, mk("mid", 4)], null);
-    expect(rows.map((r) => r.m.id)).toEqual(["near", "mid", "far"]);
-    expect(rows[0].meters).toBeGreaterThan(900);
-    expect(rows[0].meters).toBeLessThan(1100);
-  });
-
-  it("is capped, and adds the selected listing at the end when it is further than the cap (nothing else moves)", () => {
-    const many = Array.from({ length: 30 }, (_, i) => mk("n" + i, i + 1));
-    expect(X.rank(ORIGIN, many, null).length).toBe(20);
-    const rows = X.rank(ORIGIN, many, "n29", 5);
-    expect(rows.map((r) => r.m.id)).toEqual(["n0", "n1", "n2", "n3", "n4", "n29"]);
-  });
-
-  it("keeps to the nearby radius when given one, with the selected listing still added at the end (founder, 2026-12-21)", () => {
-    const pool = [mk("here", 2), mk("edge", 49), mk("travel", 300), mk("far", 60)];
-    expect(X.rank(ORIGIN, pool, null, 12, 50000).map((r) => r.m.id)).toEqual(["here", "edge"]);
-    expect(X.rank(ORIGIN, pool, "travel", 12, 50000).map((r) => r.m.id)).toEqual(["here", "edge", "travel"]);
-    // no limit: everything, nearest first, as before
-    expect(X.rank(ORIGIN, pool, null, 12).map((r) => r.m.id)).toEqual(["here", "edge", "far", "travel"]);
-    // nothing in reach: an empty row, never a far one in its place
-    expect(X.rank(ORIGIN, [mk("travel", 300)], null, 12, 50000)).toEqual([]);
-  });
-
-  it("limits only rows measured from where the person is, not from the middle of the map", () => {
-    const user = { lat: ORIGIN.lat, lng: ORIGIN.lng };
-    expect(X.nearbyLimit(user, user, 50)).toBe(50000);
-    expect(X.nearbyLimit({ ...user }, user, 25)).toBe(25000);
-    expect(X.nearbyLimit({ lat: -29, lng: 25 }, user, 50)).toBe(Infinity);
-    expect(X.nearbyLimit({ lat: -29, lng: 25 }, null, 50)).toBe(Infinity);
-    expect(X.nearbyLimit(null, user, 50)).toBe(Infinity);
-  });
-
-  it("falls back to name order when there is no origin yet", () => {
-    const rows = X.rank(null, [mk("b", 1, { title: "Beta" }), mk("a", 2, { title: "Alpha" })], null);
-    expect(rows.map((r) => r.m.title)).toEqual(["Alpha", "Beta"]);
   });
 });
 
@@ -389,11 +344,6 @@ describe("the stylesheet and the wiring", () => {
     expect(css).toMatch(/--ctrl-btn: 36px;/);
   });
 
-  it("keeps every Explore card one height, distance line or not (a refill never shifts the map's controls)", () => {
-    expect(css).toMatch(/\[data-mv2='explore-card'\] \[data-mv2='row-title'\] \{\s*min-height: calc\(var\(--lh-2\) \* 2\);/);
-    expect(css).toMatch(/\[data-mv2='explore-card'\] \[data-mv2='card-copy'\] \{\s*min-height: calc\(var\(--lh-1\) \* 2 \+ var\(--lh-2\) \* 2 \+ var\(--space-2\) \* 2\);/);
-  });
-
   it("animates the nav from the duration tokens only (reduced motion makes it instant)", () => {
     expect(css).toMatch(/\[data-mv2='nav-bar'\] \{[^}]*animation: mv2-nav-in var\(--dur-base\)/);
     expect(css).toMatch(/\[data-mv2='nav-dim'\] \{[^}]*animation: mv2-fade-in var\(--dur-base\)/);
@@ -402,14 +352,14 @@ describe("the stylesheet and the wiring", () => {
   it("registers both modules after the sheet and before the home screen, in the page and in the build", () => {
     const html = read("src/frontend/index.html");
     const build = read("scripts/build-frontend.js");
-    for (const [f, v] of [["map-v2-explore.tsx", "20261224h"], ["map-v2-nav.tsx", "20261224c"]]) {
+    for (const [f, v] of [["map-v2-explore.tsx", "20261227i"], ["map-v2-nav.tsx", "20261224c"]]) {
       expect(html).toContain(`src="app/${f}?v=${v}"`);
       expect(html.indexOf("app/map-v2-sheet.tsx")).toBeLessThan(html.indexOf("app/" + f));
       expect(html.indexOf("app/" + f)).toBeLessThan(html.indexOf("app/home.tsx"));
       expect(build.indexOf("'map-v2-sheet.tsx'")).toBeLessThan(build.indexOf(`'${f}'`));
       expect(build.indexOf(`'${f}'`)).toBeLessThan(build.indexOf("'home.tsx'"));
     }
-    expect(read("src/frontend/app/map-v2-lib.tsx")).toContain("/assets/map-v2.css?v=20261227e");
+    expect(read("src/frontend/app/map-v2-lib.tsx")).toContain("/assets/map-v2.css?v=20261227j");
     const sheetCss = read("src/frontend/assets/map-v2.css");
     // raised: body scrolls; every child restates pan-y (overflow ends the chain)
     expect(sheetCss).toMatch(
@@ -421,16 +371,10 @@ describe("the stylesheet and the wiring", () => {
     // open, the panel's own values: the body pans down, rows both ways. At rest a vertical swipe belongs to the panel.
     expect(sheetCss).toMatch(/\[data-mv2='pinpeek'\]\[data-raised\] \{[^}]*--pp-ta: pan-y;\s*--pp-ta-row: pan-x pan-y;/);
     expect(sheetCss).toMatch(/\[data-mv2='pinpeek'\]\[data-raised\]\[data-rest\] \{[^}]*--pp-ta: pan-x;\s*--pp-ta-row: pan-x;[^}]*var\(--pp-rest\)/);
-    // rows use pan-x pan-y (same as a full sheet): pan-x alone ∩ body's pan-y = none and kills vertical swipe
+    // rows use pan-x pan-y: pan-x alone ∩ body's pan-y = none and kills vertical swipe
     expect(sheetCss).toMatch(
-      /\[data-mv2='sheet'\]\[data-inline\] \[data-mv2='scroller'\],\s*\[data-mv2='sheet'\]\[data-inline\] \[data-mv2='scroller'\]\[data-top\] \{[\s\S]*?--mv2-ta-row: var\(--pp-ta-row\);/,
+      /\[data-mv2='pinpeek'\]\[data-raised\] \[data-mv2='pinpeek-body'\] \.ex-hs,[\s\S]*?touch-action: var\(--pp-ta-row\);/,
     );
-    expect(sheetCss).toMatch(
-      /\[data-mv2='pinpeek'\]\[data-raised\] \[data-mv2='pinpeek-body'\] \[data-mv2='xrow'\][\s\S]*?touch-action: var\(--pp-ta-row\);/,
-    );
-    const home = read("src/frontend/app/home.tsx");
-    expect(home).toContain("X.tileMatches(tile, m)");
-    expect(home).toContain("onSeeAll: () => app.go('explore')");
     // the old floating plus button is gone for good (founder, 2026-12-23): it glowed behind the nav on every other screen
     expect(read("src/frontend/app/shell.tsx")).not.toMatch(/CreateFab|SHOW_CREATE_ON_MAP/);
   });
@@ -462,19 +406,6 @@ describe("the map home's levels (founder, 2026-11-18): the pin carousel and the 
     mk("i", 0.5, { type: "idea", title: "An idea" }),
   ];
 
-  it("prefers building, then street, then suburb for place meta; event date only", () => {
-    const api = Y() as PeekApi & {
-      placeWhereLine: (a?: string, l?: string) => string;
-      eventDateLine: (m: Marker, rec?: Record<string, unknown>) => string;
-    };
-    expect(api.placeWhereLine("Brooklyn Mall, Fehrsen Street, Brooklyn, Pretoria")).toBe("Brooklyn Mall");
-    expect(api.placeWhereLine("587 Rooihuiskraal Road, Garsfontein, Pretoria")).toBe("587 Rooihuiskraal Road");
-    expect(api.placeWhereLine("Garsfontein, Pretoria")).toBe("Garsfontein");
-    expect(api.placeWhereLine("Hatfield")).toBe("Hatfield");
-    expect(api.eventDateLine({ id: "e1", type: "event", title: "Gathering", startsAt: "2026-11-22T09:00:00Z" } as Marker))
-      .toMatch(/22\s+Nov\s+2026/);
-  });
-
   it("orders the carousel with the tapped pin centred among nearest neighbours (left/right), ideas never", () => {
     const b = pins.find((m) => m.id === "b")!;
     // nearest alternate right then left: b, then c (right), a (left), d (right) → [a, b, c, d]
@@ -494,42 +425,39 @@ describe("the map home's levels (founder, 2026-11-18): the pin carousel and the 
   });
 
   function carousel(props: Record<string, unknown> = {}) {
-    const calls = { onIndex: vi.fn(), onRaise: vi.fn(), onDive: vi.fn(), onBack: vi.fn(), onClose: vi.fn() };
+    const calls = { onIndex: vi.fn(), onRaise: vi.fn(), onBack: vi.fn(), onClose: vi.fn() };
     const items = [pins[0], pins[2], pins[1]];
-    const r = render(React.createElement(Y().PinCarousel, {
-      items, index: 0, raised: false, origin: ORIGIN, distWords: S.explore, sources: { places: [], events: [], contributors: [] },
-      details: (m: Marker) => React.createElement("p", { "data-testid": "details" }, "About " + m.title),
-      ...calls, ...props,
-    }));
+    const r = render(React.createElement(Y().PinCarousel, { items, index: 0, raised: false, ...look(String((items[(props.index as number) || 0]).title)), ...calls, ...props }));
     return { calls, items, ...r };
   }
-  const cardsIn = () => [...document.querySelectorAll<HTMLElement>("[data-mv2='pinpeek'] [data-mv2='xcard']")];
+  /** What explore-pin.tsx hands it: a card for each pin, and the chosen listing's top and the rest of it. */
+  const look = (about: string) => ({
+    card: (m: Marker, on: boolean, tap: () => void) => React.createElement("button", { type: "button", "data-near": m.id, "aria-pressed": on, onClick: tap }, m.title),
+    head: React.createElement("h2", null, about),
+    details: () => React.createElement("p", { "data-testid": "details" }, "About " + about),
+  });
+  const cardsIn = () => [...document.querySelectorAll<HTMLElement>("[data-mv2='pinpeek'] [data-near]")];
 
-  it("draws the Explore row's own cards, the chosen one with a details cue, and no counter", () => {
+  it("draws a card for every pin around the one that was pressed, in their order, and no counter", () => {
     carousel();
     expect(document.querySelector("[data-mv2='pinpeek-body']")).toBeTruthy();
     const cards = cardsIn();
-    expect(cards.map((c) => c.getAttribute("data-explore-id"))).toEqual(["a", "c", "b"]);
-    expect(cards[0].hasAttribute("data-selected")).toBe(true);
-    expect(cards[0].getAttribute("aria-current")).toBe("true");
-    expect(cards[0].querySelector("[data-mv2='xcard-cue']")).toBeTruthy();
-    expect(cards[0].textContent).toContain((PK().detailsCue || PK().detailsBadge) as string);
-    expect(cards[1].hasAttribute("data-selected")).toBe(false);
+    expect(cards.map((c) => c.getAttribute("data-near"))).toEqual(["a", "c", "b"]);
+    expect(cards.map((c) => c.getAttribute("aria-pressed"))).toEqual(["true", "false", "false"]);
     expect(screen.getByRole("status").textContent).toContain("Alpha");
     expect(screen.getByRole("status").textContent).not.toMatch(/\d+\s*(of|\/)\s*\d+/);
     // wrap: both arrows stay available at either end
     expect(screen.getByRole("button", { name: PK().prev as string })).toBeTruthy();
     expect(screen.getByRole("button", { name: PK().next as string })).toBeTruthy();
-    // lowered: no details, no Back
+    // lowered: nothing of the listing yet
     expect(screen.queryByTestId("details")).toBeNull();
-    expect(screen.queryByRole("button", { name: PK().back as string })).toBeNull();
+    expect(screen.queryByRole("heading")).toBeNull();
   });
 
   it("an arrow or a neighbour's tap chooses that card; the chosen card's tap raises the panel; arrows wrap", () => {
     const { calls, rerender, items } = carousel({ index: 1 });
     const base = {
-      items, raised: false, origin: ORIGIN, distWords: S.explore, sources: { places: [], events: [], contributors: [] },
-      details: (m: Marker) => React.createElement("p", { "data-testid": "details" }, "About " + m.title),
+      items, raised: false, ...look("Charlie"),
       ...calls,
     };
     fireEvent.click(screen.getByRole("button", { name: PK().next as string }));
@@ -555,28 +483,26 @@ describe("the map home's levels (founder, 2026-11-18): the pin carousel and the 
     expect(calls.onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("raised: the chosen card's details sit below the cards, with Back and Close in the bar; Escape steps back", () => {
+  it("raised: the listing's top stands still over the rest of it, the cards step aside, and Escape steps back", () => {
     const { calls } = carousel({ index: 1, raised: true });
     expect(document.querySelector("[data-mv2='pinpeek']")!.hasAttribute("data-raised")).toBe(true);
     expect(screen.getByTestId("details").textContent).toBe("About Charlie");
     expect(screen.getByRole("region", { name: PK().details("Charlie") })).toBeTruthy();
-    // the details come after the cards
-    const row = document.querySelector("[data-row='peek']")!;
-    expect(row.compareDocumentPosition(screen.getByTestId("details")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // the chosen card no longer shows the details cue: it already opened
-    expect(cardsIn()[1].querySelector("[data-mv2='xcard-cue']")).toBeNull();
+    // its top is not part of what scrolls
+    expect(document.querySelector("[data-mv2='pinpeek-head']")!.textContent).toBe("Charlie");
+    expect(document.querySelector("[data-mv2='pinpeek-body']")!.contains(screen.getByRole("heading", { name: "Charlie" }))).toBe(false);
+    // the way out is in that top (explore-pin.tsx): the bar is only the handle
+    expect(document.querySelectorAll("[data-mv2='pinpeek-bar'] button").length).toBe(1);
     fireEvent.click(cardsIn()[1]);
     expect(calls.onRaise).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: PK().back as string }));
-    expect(calls.onBack).toHaveBeenCalledTimes(1);
     fireEvent.keyDown(document, { key: "Escape" });
-    expect(calls.onBack).toHaveBeenCalledTimes(2);
+    expect(calls.onBack).toHaveBeenCalledTimes(1);
   });
 
   it("back down from the details with the keyboard: focus returns to the card they were opened from", () => {
     const details = () => React.createElement("button", { type: "button" }, "In the details");
     const { calls, rerender } = carousel({ index: 1, raised: true, details });
-    const lowered = { items: pins, index: 1, ...calls, details, sources: {} };
+    const lowered = { items: pins, index: 1, ...look("Bravo"), ...calls, details };
     screen.getByRole("button", { name: "In the details" }).focus();
     rerender(React.createElement(Y().PinCarousel, lowered));
     expect(document.activeElement).toBe(cardsIn()[1]);
@@ -587,16 +513,16 @@ describe("the map home's levels (founder, 2026-11-18): the pin carousel and the 
     expect(document.activeElement).toBe(document.body);
   });
 
-  it("leaves Escape to a full sheet open over it (hidden), and gives focus back when it closes with focus inside", () => {
+  it("leaves Escape to a sheet open over it, and gives focus back when it closes with focus inside", () => {
     const returnFocus = vi.fn();
     const { calls, rerender, unmount } = carousel({ hidden: true, returnFocus });
     fireEvent.keyDown(document, { key: "Escape" });
+    rerender(React.createElement(Y().PinCarousel, { items: [pins[0]], index: 0, ...look("Alpha"), ...calls, returnFocus, covered: true }));
+    fireEvent.keyDown(document, { key: "Escape" });
     expect(calls.onBack).not.toHaveBeenCalled();
-    rerender(React.createElement(Y().PinCarousel, {
-      items: [pins[0]], index: 0, ...calls, returnFocus, sources: {}, focusCard: 1,
-    }));
+    rerender(React.createElement(Y().PinCarousel, { items: [pins[0]], index: 0, ...look("Alpha"), ...calls, returnFocus, focusCard: 1 }));
     // a pin chosen from the keyboard: focus goes into the cards
-    expect(document.activeElement && document.activeElement.getAttribute("data-explore-id")).toBe("a");
+    expect(document.activeElement && document.activeElement.getAttribute("data-near")).toBe("a");
     unmount();
     expect(returnFocus).toHaveBeenCalledTimes(1);
     expect(returnFocus).toHaveBeenCalledWith("a");
@@ -673,26 +599,19 @@ describe("the map home's levels (founder, 2026-11-18): the pin carousel and the 
   it("raised: a tap on the chosen card stays on the same panel (no dive / alternate sheet)", () => {
     const { calls, unmount } = carousel({ raised: true });
     fireEvent.click(cardsIn()[0]);
-    expect(calls.onDive).not.toHaveBeenCalled();
     expect(calls.onRaise).not.toHaveBeenCalled();
     unmount();
   });
 
-  it("wires the levels into the map screen: one history entry per level, the chips row, and the inline details", () => {
+  it("wires the levels into the map screen: one history entry per level, the chips row, and the listing", () => {
     const home = read("src/frontend/app/home.tsx");
     expect(home).toContain("useBackGuard(searchOpen,");
     expect(home).toContain("useBackGuard(!!peek, closePeek)");
     expect(home).toContain("useBackGuard(!!(peek && peek.raised), lowerPeek)");
-    expect(home).toContain("React.createElement(X.PinCarousel");
-    expect(home).toContain("React.createElement(window.ListingPullUp.PullUp, {");
-    expect(home).toContain("useBackGuard(!!(peek && peek.from), lowerPeek)");
+    expect(home).toContain("React.createElement(window.ExplorePin.Peek, {");
+    // a listing opened inside another is one more level, however deep somebody goes (founder, 2026-12-27)
+    expect(home).toContain("React.createElement(window.ExploreKit.Levels, { n: within, back: lowerPeek })");
     expect(home).toContain("'aria-label': XS.chipsLabel");
-    expect(home).toContain("centreOnScreen");
-    expect(home).not.toContain("zoomCloser");
-    expect(home).toContain("lift: false");
-    expect(home).toMatch(/if \(zNow <= TOWN_ZOOM\) return;/);
-    expect(home).not.toMatch(/survey\([^)]*band:\s*true/);
-    expect(read("src/frontend/app/map.tsx")).toContain("centreOnScreen(id)");
     const css = read("src/frontend/assets/map-v2.css");
     // the chips: one row that scrolls sideways (no column), and the carousel moves by transform only
     expect(css).toMatch(/\[data-mv2='home-filters-wrap'\]/);
@@ -713,32 +632,5 @@ describe("the map home's levels (founder, 2026-11-18): the pin carousel and the 
     const store = read("src/frontend/app/store.tsx");
     // closing several levels at once takes all their entries off in ONE step
     expect(store).toContain("window.history.go(-k)");
-  });
-});
-
-describe("Where to… and the category carousels draw only what the pool holds (founder, 2026-12-16)", () => {
-  const markers = [mk("one", 1, { type: "place", title: "First church" }), mk("two", 3, { title: "Second café", category: "hospitality-cafes", type: "place" }), mk("three", 6, { title: "Third", type: "event", category: "care-recovery" })];
-
-  it("orders the rows from one constant: Near & now, Weekend, 3 categories, New on Connect, 3, Online, 3, More nearby, the rest", () => {
-    const api = X as unknown as { PANEL_ORDER: (string | number)[]; orderRows: (cats: string[]) => string[] };
-    expect(api.PANEL_ORDER).toEqual(["around", "weekend", 3, "fresh", 3, "online", 3, "more", "rest"]);
-    const cats = Array.from({ length: 12 }, (_, i) => "cat-" + i);
-    expect(api.orderRows(cats)).toEqual([
-      "around", "weekend", "cat-0", "cat-1", "cat-2", "fresh", "cat-3", "cat-4", "cat-5", "online", "cat-6", "cat-7", "cat-8", "more",
-      "cat-9", "cat-10", "cat-11",
-    ]);
-    expect(api.orderRows(["cat-a"])).toEqual(["around", "weekend", "cat-a", "fresh", "online", "more"]);
-    expect(api.orderRows([])).toEqual(["around", "weekend", "fresh", "online", "more"]);
-  });
-
-  it("counts a category once per listing and never counts an empty one", () => {
-    const api = X as unknown as { tileCounts: (pool: Marker[]) => Record<string, number> };
-    const c = api.tileCounts(markers);
-    expect(c.coffee).toBe(1);
-    expect(c.church).toBe(1);
-    expect(c.heal).toBe(1);
-    expect(c.pray).toBe(0);
-    expect(c.social).toBe(0);
-    expect(Object.values(c).reduce((a, b) => a + b, 0)).toBe(3);
   });
 });

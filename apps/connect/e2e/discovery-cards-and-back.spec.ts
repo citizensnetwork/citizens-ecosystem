@@ -1,5 +1,5 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
-import { openExploreAll, openListing, openMe } from "./support/map-v2";
+import { openExploreAll, openListing, openMe, PIN_LISTING, PIN_NAME } from "./support/map-v2";
 
 declare global {
   interface Window {
@@ -245,13 +245,13 @@ test.describe("One card, both surfaces", () => {
 
     // Open the pin's pull-up.
     await openListing(page, (await page.locator('.maplibregl-marker:has([data-cc-pin="event"])').first().getAttribute("data-cc-id"))!);
-    const panel = page.locator("[data-mv2='sheet'][data-listing^='event:']");
+    const panel = page.locator(`${PIN_LISTING}[data-listing^='event:']`);
     await expect(panel).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator("[data-mv2='view-full']")).toBeVisible();
-    await expect(page.locator("[data-map-sheet-header]")).toContainText("Hatfield Sunday Celebration");
+    await expect(page.locator(PIN_LISTING).getByRole("button", { name: "Full page", exact: true })).toBeVisible();
+    await expect(page.locator(PIN_NAME)).toContainText("Hatfield Sunday Celebration");
 
-    // "See full page" opens the event's own page (the same one a card opens).
-    await page.locator("[data-mv2='view-full']").click();
+    // "Full page" opens the event's own page (the same one a card opens).
+    await page.locator(PIN_LISTING).getByRole("button", { name: "Full page", exact: true }).click();
     await expect(page.locator('[data-screen="event"]')).toBeVisible({ timeout: 10_000 });
     await page.getByRole("tab", { name: "Socials" }).click();
     // The full profile lists every handle, with its brand mark. The chip shows
@@ -279,16 +279,16 @@ test.describe("Every pin opens the same small card", () => {
     await expect(page.locator('[data-cc-pin="contributor"]')).toHaveCount(0);
 
     await openListing(page, (await page.locator('.maplibregl-marker:has([data-cc-pin="place"])').first().getAttribute("data-cc-id"))!);
-    const sheet = page.locator("[data-mv2='sheet']");
+    const sheet = page.locator(PIN_LISTING);
     await expect(sheet).toBeVisible({ timeout: 10_000 });
     await expect(page.locator('[data-screen="discover"]')).toBeVisible();
     await expect(page.locator('[data-screen="place"]')).toHaveCount(0);
 
-    await expect(page.locator("[data-map-sheet-header]")).toContainText("Brooklyn Anchor Campus");
-    await expect(sheet.getByRole("button", { name: "Open Anchor Community Church" })).toBeVisible();
-    await expect(page.locator("[data-mv2='view-full']")).toBeVisible();
+    await expect(page.locator(PIN_NAME)).toContainText("Brooklyn Anchor Campus");
+    await expect(sheet.locator("[data-line='host']").filter({ hasText: "Anchor Community Church" })).toBeVisible();
+    await expect(page.locator(PIN_LISTING).getByRole("button", { name: "Full page", exact: true })).toBeVisible();
 
-    await page.locator("[data-mv2='view-full']").click();
+    await page.locator(PIN_LISTING).getByRole("button", { name: "Full page", exact: true }).click();
     await expect(page.locator('[data-screen="place"]')).toBeVisible({ timeout: 10_000 });
     await expect(page.getByRole("heading", { name: "Brooklyn Anchor Campus" })).toBeVisible();
   });

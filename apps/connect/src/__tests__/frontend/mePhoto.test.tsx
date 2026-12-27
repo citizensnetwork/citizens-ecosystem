@@ -150,12 +150,9 @@ describe("a press on somebody's picture", () => {
   const show = (more: Any) => render(React.createElement(w.MePhoto.FaceSheet, { ...base, ...more }));
 
   it("asks for the Moment or the picture while one is up, and each can be gone back from", () => {
-    const seen = vi.fn();
-    show({ moments: [moment], onSeen: seen });
-    expect(seen).not.toHaveBeenCalled();
+    show({ moments: [moment] });
     fireEvent.click(q("[data-face-do='moment']")!);
     expect(q("[data-face='moment']")!.textContent).toContain("First rain");
-    expect(seen).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "Back" }));
     fireEvent.click(q("[data-face-do='photo']")!);
     expect(q("[data-face='photo'] img")!.getAttribute("src")).toBe(base.photo);

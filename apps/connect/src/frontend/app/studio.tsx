@@ -43,17 +43,12 @@ function Preview({ type, item, display, children }: { type: any; item: any; disp
   return h(window.AppContext.Provider, { value }, children);
 }
 function Shown({ type, item, view }: { type: any; item: any; view: any }) {
-  if (view === 'card') {
-    return h('div', { 'data-mv2': 'studio-card' }, window.MapV2Explore.cardFor({
-      m: { id: item.id, type, title: item.title || item.name, category: item.category, kind: type === 'contributor' ? window.MapV2Strings.pin.kind[item.kind] : window.MapV2Strings.pin.type[type] },
-      rec: type === 'contributor' ? { coverPhoto: item.profilePhoto || item.coverPhoto } : item, idPrefix: 'studio-card', onOpen: nothing,
-    }));
-  }
+  if (view === 'card') return h('div', { 'data-mv2': 'studio-card' }, h(window.ExploreKit.AsCard, { type, item }));
   if (view === 'page') {
     if (type === 'contributor') return h(window.ContributorProfile.Page, { id: item.id });
     return type === 'event' ? h(window.ListingPages.EventBody, { id: item.id, ev: item }) : h(window.ListingPages.PlaceBody, { id: item.id, pl: item });
   }
-  return h('div', { 'data-mv2': 'studio-pull' }, h(window.ListingPullUp.PullUp, { id: item.id, type, view: null, onPick: nothing, onClose: nothing }));
+  return h('div', { 'data-mv2': 'studio-pull' }, h(window.ExploreListing.Preview, { type, item }));
 }
 // what still works inside a preview: turning its pages, scrolling a row, opening a fold
 const FREE = "[role='tab'], summary, [data-mv2='hrow'] [data-dir]";

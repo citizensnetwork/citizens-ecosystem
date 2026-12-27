@@ -1,6 +1,6 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
 import { FAKE_PROJECT, FAKE_PROJECT_CORS, mockAppShell, signInToFakeProject } from "./support/fake-project";
-import { mockMapNetwork, mockContributorDetail, openMap, openListing, smallSeed, FIXED_NOW, type MapSeed } from "./support/map-v2";
+import { mockMapNetwork, mockContributorDetail, openMap, openListing, smallSeed, FIXED_NOW, type MapSeed, PIN_LISTING } from "./support/map-v2";
 
 // Founder, 2026-12-24 (migration 226): an event's Updates, as a strip after "What to bring" in the pull-up that opens a frame with its own
 // scroll, and first in the Socials part of the full page. The database (RLS) is the wall; this proves the screen: reading, reacting,
@@ -95,7 +95,7 @@ test("the pull-up: a strip right after what to bring, and a frame that scrolls o
   await openMap(page, "/?map=v2", 5);
   await openListing(page, event.id);
 
-  const sheet = page.locator("[data-mv2='sheet']");
+  const sheet = page.locator(PIN_LISTING);
   const strip = sheet.locator("[data-updates='strip']");
   await expect(strip).toContainText("Parking is behind the hall.");
   const facts = await sheet.locator("[data-fact]").evaluateAll((els) => els.map((e) => e.getAttribute("data-fact")));

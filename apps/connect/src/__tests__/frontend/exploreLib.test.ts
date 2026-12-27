@@ -5,12 +5,12 @@
 import { describe, it, expect, beforeAll, beforeEach } from "vitest";
 import { loadExplore, NOW, events, places, contributors, w } from "./support/exploreScreens";
 
-type Row = { id: string; where: string; pinned: boolean };
+type Row = { id: string; where: string; pinned: boolean; start: number };
 type Reason = { id: string };
 type Kept = { look: string[]; eye: Record<string, unknown>; off: string[] };
 type Lib = {
   rowsOf: (src: unknown, popUps: unknown[], now: number, from: unknown) => Row[]; once: (r: Row[]) => Row[]; areaName: (a: string) => string;
-  stat: (r: Row, now: number) => { text: string } | null; about: (r: Row, from: unknown, city: string) => string; daysOf: (r: Row[], now: number) => { rows: Row[] }[];
+  stat: (r: Row, now: number) => { text: string; day?: number } | null; about: (r: Row, from: unknown, city: string) => string; daysOf: (r: Row[], now: number) => { rows: Row[] }[];
   whereTo: (r: Row[]) => { id: string; rows: Row[] }[]; nearKinds: (r: Row[], now: number, km: number) => { id: string; rows: Row[] }[]; ROOMS: { id: string }[]; reasonOf: (id: string) => { reason: Reason } | null;
   reasonRows: (o: Reason, r: Row[], all: Row[], now: number) => Row[]; meetsAgain: (r: Row[]) => Row[]; newHere: (r: Row[], now: number) => Row[];
   sites: (r: Row[], day: number) => { site: unknown }[]; siteOf: (u: string) => unknown; searchRows: (r: Row[], q: string) => Row[]; NO_EYE: Record<string, unknown>;
@@ -61,6 +61,13 @@ describe("one short, true line", () => {
     expect(L.stat(of("e-run1"), NOW)!.text).toBe("Mon 28 Dec, 10:00");
     expect(L.stat(of("p-cafe"), NOW)).toMatchObject({ text: "Open until 16:00", now: true });
   });
+  it("an event carries its day, and today's while it is on", () => {
+    const e = of("e-today");
+    expect(L.stat(e, NOW)!.day).toBe(e.start);
+    expect(L.stat(e, NOW + 6 * 3600000)!.day).toBe(NOW + 6 * 3600000);
+    expect(L.stat(of("p-cafe"), NOW)!.day).toBeUndefined();
+  });
+
   it("is nothing when nothing is known, and a distance says how it was measured", () => {
     expect(L.stat(of("c-church"), NOW)).toBeNull();
     expect(L.about(of("p-cafe"), FROM, "Pretoria")).toMatch(/1 km away$/);

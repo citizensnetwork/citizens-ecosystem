@@ -7,12 +7,12 @@
 const h = React.createElement;
 
 /**
- * A thin gold ring round a Contributor avatar when that viewer has an unread live Moment (D19 superseded 2026-12-17).
- * The pins of their places wear it too (map-v2-pins.tsx; founder, 2026-12-26). No countdown, no public view count, no timer, no animation. `on` false returns the child as it is.
+ * A thin ring round a picture while a Moment is up: gold when this viewer has something to see, grey once they have (founder, 2026-12-27). The pins
+ * wear the same (map-v2-pins.tsx). No countdown, no public view count, no timer, no animation. Nothing up returns the child as it is.
  */
-function Ring(props) {
-  if (!props.on) return props.children;
-  return h('span', { 'data-mv2': 'moment-ring' }, props.children, h('span', { 'data-mv2': 'sr' }, window.MapV2Strings.sheet.cp.momentRing));
+function Ring({ on, children }: { on?: import('./moments-lib').Ring; children?: React.ReactNode }) {
+  if (!on) return children;
+  return h('span', { 'data-mv2': 'moment-ring', 'data-seen': on === 'seen' ? '' : undefined }, children, h('span', { 'data-mv2': 'sr' }, window.MapV2Strings.ex.moment.ring[on]));
 }
 
 export const MapV2Switch = { Ring };

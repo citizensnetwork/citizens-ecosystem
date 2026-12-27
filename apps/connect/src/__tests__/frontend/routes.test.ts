@@ -514,7 +514,7 @@ describe("stripBase / withBase: the prefix crossing", () => {
         expect(r.BASE_PATH).toBe("");
         expect(r.appUrl("/discover")).toBe("/discover");
         expect(r.appUrl("/")).toBe("/");
-        expect(r.appUrl("/assets/map-v2.css?v=20261227e")).toBe("/assets/map-v2.css?v=20261227e");
+        expect(r.appUrl("/assets/map-v2.css?v=20261227g")).toBe("/assets/map-v2.css?v=20261227g");
       }
     });
     it("is the prefix when config.js has one, and appUrl applies it", () => {
@@ -522,7 +522,7 @@ describe("stripBase / withBase: the prefix crossing", () => {
       expect(r.BASE_PATH).toBe(BASE);
       expect(r.appUrl("/")).toBe(BASE);
       expect(r.appUrl("/c/harvest-hall")).toBe(`${BASE}/c/harvest-hall`);
-      expect(r.appUrl("/assets/map-v2.css?v=20261227e")).toBe(`${BASE}/assets/map-v2.css?v=20261227e`);
+      expect(r.appUrl("/assets/map-v2.css?v=20261227g")).toBe(`${BASE}/assets/map-v2.css?v=20261227g`);
     });
     it("forgives one trailing slash and ignores a value that is not a path", () => {
       expect(load({ BASE_PATH: `${BASE}/` }).BASE_PATH).toBe(BASE);

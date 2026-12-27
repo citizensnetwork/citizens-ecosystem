@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { mockMapNetwork, openMap, smallSeed, FIXED_NOW, openListing, refuseEventIcons } from "./support/map-v2";
+import { mockMapNetwork, openMap, smallSeed, FIXED_NOW, openListing, refuseEventIcons, PIN_CHOSEN, PIN_LISTING } from "./support/map-v2";
 
 // ════════════════════════════════════════════════════════════════════
 //  Map v2 (tracker docs/MAP_UX_TRACKER.md): the only map since the old one was deleted (issue #179).
@@ -234,11 +234,11 @@ test.describe("P1-04 the pin", () => {
     expect(outline).toBe("solid 2px");
     await page.keyboard.press("Enter");
     // founder, 2026-11-18: Enter opens the pin carousel at that pin's card, where the keyboard follows; Enter there raises
-    // the carousel with the card's details (the listing sheet, inline), and Escape steps back one level
-    await expect(page.locator("[data-mv2='pinpeek'] [data-selected]").first()).toBeVisible();
-    await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest("[data-mv2='pinpeek'] [data-explore-id][data-selected]"))).toBe(true);
+    // the carousel with the card's details (Explore's listing), and Escape steps back one level
+    await expect(page.locator(PIN_CHOSEN)).toBeVisible();
+    await expect.poll(() => page.evaluate(() => !!document.activeElement?.matches("[data-mv2='pinpeek'] .ex-ncard[aria-pressed='true']"))).toBe(true);
     await page.keyboard.press("Enter");
-    await expect(page.locator("[data-mv2='pinpeek'][data-raised] [data-mv2='sheet'][data-inline]")).toBeVisible();
+    await expect(page.locator(PIN_LISTING)).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.locator("[data-mv2='pinpeek']")).not.toHaveAttribute("data-raised", "");
   });
@@ -341,12 +341,12 @@ test.describe("E23 and the 12.3 states", () => {
     const p = seed.places[0] as { id: string; longitude: number; latitude: number };
     await jump(page, p.longitude, p.latitude, 15.5);
     await openListing(page, p.id);
-    const more = page.locator("[data-mv2='sheet']").getByRole("button", { name: "More", exact: true });
-    await expect(more).toBeVisible();
-    await more.hover();
-    await expect(more).toHaveCSS("border-top-color", "rgb(131, 97, 0)"); // --accent-ink on hover
+    const share = page.locator(`${PIN_LISTING} [data-act='share']`);
+    await expect(share).toBeVisible();
+    await share.hover();
+    await expect(share).toHaveCSS("border-top-color", "rgb(131, 97, 0)"); // --accent-ink on hover
     await page.mouse.down();
-    await expect.poll(() => more.evaluate((e) => getComputedStyle(e).transform)).not.toBe("none"); // pressed: scale(0.97)
+    await expect.poll(() => share.evaluate((e) => getComputedStyle(e).transform)).not.toBe("none"); // pressed: scale(0.97)
     await page.mouse.up();
   });
 });

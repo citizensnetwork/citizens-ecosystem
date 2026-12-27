@@ -1,5 +1,5 @@
 import { test, expect, type Page, type TestInfo } from "@playwright/test";
-import { mockMapNetwork, openMap, openExploreAll, makeCoverageSeed, withCoverFixtures, routeCoverFixtures, mapSettled, FIXED_NOW } from "./support/map-v2";
+import { mockMapNetwork, openMap, openExploreAll, makeCoverageSeed, withCoverFixtures, routeCoverFixtures, mapSettled, FIXED_NOW, PIN_LISTING } from "./support/map-v2";
 
 // Explore and its pull-up against the founder's drawing (approved 2026-12-26): the drawing's own measurements, read from the running
 // page at the drawing's size, in light and in dark. Each state is also kept as a picture in the report, to lay beside the drawing.
@@ -27,7 +27,7 @@ async function numbers(page: Page, name: string, parts: string[]) {
 }
 const PAGE = [".ex-in", ".ex-top .ex-rd", ".ex-top .ex-pill", ".ex-h1", ".ex-search", ".ex-search input", ".ex-pop", ".ex-pop-why", ".ex-pop-words b", ".ex-pop-tell", ".ex-bub", ".ex-bub > :first-child", ".ex-head .ex-h2", ".ex-head .ex-link", ".ex-day", ".ex-day b", ".ex-ln", ".ex-ln b", ".ex-ln small", ".ex-ln-pic", ".ex-ln-icon", ".ex-std > div", ".ex-std-top h2", ".ex-minus", ".ex-std .ex-pill", ".ex-find", ".ex-cols > div", ".ex-cols .ex-face", ".ex-std .ex-btn2", ".ex-site", ".ex-site b", "[data-card='top']", "[data-card='needs']", "[data-card='days']", "[data-card='biz']", "[data-card='sites']", "[data-card='quiet']", ".quiet-corner h2", ".quiet-corner .me-row", ".quiet-corner .me-row-icon"];
 const NEAR = [".ex-near", ".ex-near-panel", ".ex-grab", ".ex-grab span", ".ex-near-tuck b", ".ex-near-tuck small", ".ex-near-top .ex-link", ".ex-kinds .ex-pill", ".ex-ncard", ".ex-ncard-stat", ".ex-ncard-words b", ".ex-ncard-words", "[data-mv2='explore-dock']"];
-const SHEET = [".ex-sheet", ".ex-sheet-top", ".ex-sheet-top > img", ".ex-sheet-top h2", ".ex-sheet-top p", ".ex-sheet-top .ex-rd", ".ex-tile", ".ex-sheet .ex-ln", ".ex-pair > *", ".ex-sheet .ex-btn", ".ex-own", ".ex-own [data-mv2='pull-fact']", ".ex-own [data-mv2='profile-row-title']"];
+const LISTING = ["[data-mv2='pinpeek'][data-raised]", ".ex-sheet-top", ".ex-sheet-top > img", ".ex-sheet-top h2", ".ex-sheet-top p", ".ex-sheet-top .ex-rd", ".ex-tile", ".ex-pin-in .ex-ln", ".ex-pair > *", ".ex-pin-in .ex-btn", ".ex-own", ".ex-own [data-mv2='pull-fact']", ".ex-own [data-mv2='profile-row-title']"];
 
 for (const scheme of ["light", "dark"] as const) {
   test.describe(`the drawing's measurements (${scheme})`, () => {
@@ -50,15 +50,15 @@ for (const scheme of ["light", "dark"] as const) {
       // it covers the foot 60% of the map
       const box = (await near.boundingBox())!;
       expect(Math.abs(box.y - 844 * 0.4)).toBeLessThanOrEqual(2);
-      expect((await near.locator("[data-near]").first().boundingBox())!.width).toBe(218);
+      expect((await near.locator("[data-near]").first().boundingBox())!.width).toBe(196);
       await near.locator("[data-near]").nth(1).click();
       await page.waitForTimeout(700);
       await keep(page, info, "pull-up-second");
       await near.locator("[data-near][aria-pressed='true']").click();
-      await expect(page.locator("[data-sheet][role='dialog']")).toBeVisible();
+      await expect(page.locator(PIN_LISTING)).toBeVisible();
       await page.waitForTimeout(500);
       await keep(page, info, "pull-up-listing");
-      await numbers(page, `${scheme}-listing`, SHEET);
+      await numbers(page, `${scheme}-listing`, LISTING);
     });
 
     test("the page", async ({ page }, info) => {

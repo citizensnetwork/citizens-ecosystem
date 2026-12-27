@@ -432,6 +432,7 @@ function Shell() {
     createKind && React.createElement(window.CCLater.Page, { key: createKind + ((createEditing && createEditing.id) || ''), name: 'CreateFlow', over: true, props: { kind: createKind, editing: createEditing } }),
     window.MessagesPanelHost && React.createElement(window.MessagesPanelHost),
     window.CCListingClaim && React.createElement(window.CCListingClaim.Host),
+    React.createElement(window.MomentView.Host),
     React.createElement(Toasts));
 }
 

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { mockMapNetwork, openMap, openListing, smallSeed, FIXED_NOW } from "./support/map-v2";
+import { mockMapNetwork, openMap, openListing, smallSeed, FIXED_NOW, PIN_LISTING } from "./support/map-v2";
 
 // ═════════════════════════════════════════════════════════════════
 //  Issue #179 (Map v2 R6): the old map and its `?map=v1` escape hatch are deleted.
@@ -21,7 +21,7 @@ async function expectTheOneMap(page: Page, pageErrors: string[]) {
 
   const seed = smallSeed(FIXED_NOW) as { places: { id: string }[] };
   await openListing(page, seed.places[0].id); // a place card in the Explore row opens the sheet
-  await expect(page.locator("[data-mv2='sheet']")).toBeVisible(); // the sheet, not the old floating preview card
+  await expect(page.locator(PIN_LISTING)).toBeVisible(); // the sheet, not the old floating preview card
 }
 
 test.describe("the old map is retired", () => {

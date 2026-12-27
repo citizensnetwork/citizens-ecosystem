@@ -220,11 +220,22 @@ function useMap() {
   return map;
 }
 
+/** How many an answer holds: the ones who chose the area, and the ones whose reach covers it. */
+const countOf = (data: { main: unknown[]; also: unknown[] } | null) => (data ? data.main.length + data.also.length : 0);
+
+/** The globe itself: bare gold lines, no tile behind them, with a fine dark edge so they read on the pale map too (founder, 2026-12-27). */
+const LINES = 'M1.6 12a10.4 10.4 0 1 0 20.8 0a10.4 10.4 0 1 0-20.8 0M7.6 12a4.4 10.4 0 1 0 8.8 0a4.4 10.4 0 1 0-8.8 0M1.6 12h20.8';
+function Mark() {
+  return h('svg', { viewBox: '0 0 24 24', 'data-mv2': 'globe-mark', 'aria-hidden': 'true', focusable: 'false' },
+    h('path', { d: LINES, 'data-mv2': 'globe-edge' }), h('path', { d: LINES, 'data-mv2': 'globe-line' }));
+}
+
 /** Props: onOpenProfile (contributorId) => void. Renders nothing unless the globe is on and something is online here. */
 function Globe({ onOpenProfile }: { onOpenProfile: Fn }) {
   const on = globeOn();
   const map = useMap();
-  const [view, setView] = useState({ areaId: null, status: 'idle', data: null });
+  // `held`: how many the last answer had. It keeps the globe up while the next area's answer is on its way (founder, 2026-12-27)
+  const [view, setView] = useState({ areaId: null, status: 'idle', data: null, held: 0 });
   const [open, setOpen] = useState(false);
   const [host, setHost] = useState(null);
   const index = useRef(null);                       // the loaded area index (provinces, cities and towns, suburbs as met)
@@ -237,10 +248,18 @@ function Globe({ onOpenProfile }: { onOpenProfile: Fn }) {
     if (!on || !map) return undefined;
     let alive = true;
     const C = Sv();
+    // the areas, once; asked again only when the map settles or the signal is back, one read at a time, never while offline
+    let asking: Promise<void> | null = null;
+    const loadIndex = () => {
+      if (index.current || navigator.onLine === false) return Promise.resolve();
+      if (!asking) asking = C.fetchAreas('').then((r) => { asking = null; if (r.ok && r.areas.length) index.current = C.buildIndex(r.areas); });
+      return asking;
+    };
     const w = createWatcher({
       getView: () => { const c = map.getCenter(); return c ? { lat: c.lat, lng: c.lng, zoom: map.getZoom() } : null; },
       // the suburbs of the city in view load once, only when the zoom is close enough for a suburb to count
       prepare: async (v) => {
+        await loadIndex();
         if (!index.current || v.zoom < C.AREA_ZOOM.suburb) return;
         const place = C.resolveLevel(index.current, 'place', v.lat, v.lng);
         if (!place || askedKids.current[place]) return;
@@ -250,21 +269,18 @@ function Globe({ onOpenProfile }: { onOpenProfile: Fn }) {
       },
       resolve: (v) => (index.current ? C.areaInView(index.current, v.lat, v.lng, v.zoom) : null),
       load: (areaId) => C.fetchServing(areaId),
-      onState: (s) => { if (alive) setView(s); },
+      onState: (s) => { if (alive) setView((was) => ({ ...s, held: s.status === 'loading' ? was.held : countOf(s.data) })); },
     });
     watcher.current = w;
     const onSettle = () => w.settle();
-    C.fetchAreas('').then((r) => {
-      if (!alive || !r.ok || !r.areas.length) return;
-      index.current = C.buildIndex(r.areas);
-      w.settle();
-    });
+    loadIndex().then(() => { if (alive && index.current) w.settle(); });
     map.on('moveend', onSettle);
-    return () => { alive = false; map.off('moveend', onSettle); w.dispose(); watcher.current = null; };
+    window.addEventListener('online', onSettle);
+    return () => { alive = false; map.off('moveend', onSettle); window.removeEventListener('online', onSettle); w.dispose(); watcher.current = null; };
   }, [on, map]);
 
-  const data = view.data;
-  const total = data ? data.main.length + data.also.length : 0;
+  const waiting = view.status === 'loading' && !view.data;   // another area: its number is not known yet
+  const total = waiting ? view.held : countOf(view.data);
   const visible = on && (total > 0 || open);
 
   // the button's home among the controls (added only while there is something to show, so no empty gap is ever left)
@@ -283,9 +299,9 @@ function Globe({ onOpenProfile }: { onOpenProfile: Fn }) {
   if (!on) return null;
   const Str = S();
   const button = host && h('button', {
-    type: 'button', ref: btn, 'data-mv2': 'globe', 'aria-label': Str.button(total), 'aria-haspopup': 'dialog', 'aria-expanded': open,
+    type: 'button', ref: btn, 'data-mv2': 'globe', 'aria-label': waiting ? Str.buttonWaiting : Str.button(total), 'data-waiting': waiting ? '' : undefined, 'aria-haspopup': 'dialog', 'aria-expanded': open,
     onClick: () => setOpen((o) => !o),
-  }, h(window.Icon, { name: 'Globe', size: 22 }), h('span', { 'data-mv2': 'globe-count', 'aria-hidden': 'true' }, total));
+  }, h(Mark), h('span', { 'data-mv2': 'globe-count', 'aria-hidden': 'true' }, total));
   return h(React.Fragment, null,
     host && window.ReactDOM && window.ReactDOM.createPortal(button, host),
     open && h(OnlineSheet, { state: view, onClose: close, onPick: pick, onRetry: retry }));

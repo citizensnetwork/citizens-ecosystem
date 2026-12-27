@@ -1,98 +1,28 @@
 // ════════════════════════════════════════════════════════════════════
-//  Citizens Connect — a listing in the map's pull-up: one design for a Contributor, a place and an event (founder, 2026-12-23)
+//  Citizens Connect — what an owner added to a listing: one design for a Contributor, a place and an event (founder, 2026-12-23)
 //  ------------------------------------------------------------------
-//  The panel itself (its bar, its two heights and the finger that moves it) is MapV2Explore.PinCarousel; this file draws what is
-//  in it. The top is the portal's own hero, condensed (PageHero, size 'pull'), and the order never changes:
+//  Part of the one body a listing has (explore-listing.tsx), on the map and in Explore. The order never changes:
 //
-//    1. plate, name, one line, who runs it (or "Here now until"), and four buttons (ListingActions)
-//    2. the words, two lines; then the facts a person needs first: when and where, or open hours and address, or what is next.
-//       An event's Updates follow "What to bring" and open in place (EventUpdates.Strip and Feed; founder, 2026-12-24)
-//    3. the rows this listing's Contributor chose to show (the portal's Preferences, migration 225): gallery, events, posts,
-//       and at most two social accounts. A row with nothing in it is not drawn
-//    4. Report and "See full page"; then "Connecting the Kingdom" and Near and now
+//    1. "Here now until", for a Contributor who is out right now; then the words, in short
+//    2. the facts a person needs: where, what it costs, what to bring, what is good to know, what is next. An event's Updates follow
+//       "What to bring" and open in place (EventUpdates.Strip and Feed; founder, 2026-12-24)
+//    3. today's notes, and the rows this listing's Contributor chose to show (the portal's Preferences, migration 225): gallery,
+//       events, posts, and at most two social accounts. A row with nothing in it is not drawn
 //
 //  What needs more room lives on the full page: the long description, co-hosts, who is going, visitors' posts, the round links.
 //  A photo opens full screen (MapV2Gallery.Viewer), a post opens the news reader, a social item opens on its platform.
 //
 //  DATA. The listing, the events and the posts come from the store; the Contributor's photos, accounts and choices from their one
 //  detail fetch, shared with the map sheet (MapV2Sheet.useDetail). Rows that wait for that answer appear with it, so nothing shows
-//  and leaves again. Text: MapV2Strings.sheet and sheet.pull. Styles: assets/map-v2.css, 4t.
+//  and leaves again. Text: MapV2Strings.sheet and sheet.pull. Styles: assets/map-v2.css, 4t, and explore.css (.ex-own).
 // ════════════════════════════════════════════════════════════════════
 const h = React.createElement;
-const { useState, useEffect, useRef, useMemo } = React;
+const { useState, useEffect, useMemo } = React;
 const Glyph = (props) => (window.Icon ? h(window.Icon, props) : null);
 const S = () => window.MapV2Strings.sheet;
 const T = () => window.MapV2Time;
 const BRING_CAP = 3;    // things to bring named in the pull-up's one line: the full page lists them all
 const ROW_CAP = 8;      // events and posts in one sideways row: the full page has them all
-
-// ── the colour behind it ──────────────────────────────────────────
-
-// The colour runs from the pull-up's top to the "Connecting the Kingdom" rule (founder, 2026-12-23). The rule's place changes as
-// the parts load, so the height is measured again whenever the pull-up changes size; with no rule the CSS keeps the whole of it.
-function splashHeight(el) {
-  const sheet = el && el.parentElement;
-  const rule = sheet && sheet.querySelector("[data-mv2='slogan-rule']");
-  if (!rule) return null;
-  const top = sheet.getBoundingClientRect().top;
-  const r = rule.getBoundingClientRect();
-  const hgt = Math.round(r.top + r.height / 2 - top);
-  return hgt > 0 ? hgt : null;
-}
-
-/**
- * Splashes of colour behind a listing (founder, 2026-12-23: "more colourful … image-accented splashes"): its own photo, blurred,
- * under a veil of the theme's base so the words stay easy to read in light and dark; with no photo, or one that fails, its
- * category's colour. The photo itself fades out behind the name. Purely decorative, and its pixels are never read (another
- * site's photo could refuse that); the browser only paints it.
- */
-function Splash({ src, group }: { src: any; group: any }) {
-  const [bad, setBad] = useState(false);
-  const ref = useRef(null);
-  useEffect(() => setBad(false), [src]);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return undefined;
-    const fit = () => {
-      const hgt = splashHeight(el);
-      if (hgt == null) { el.style.removeProperty('bottom'); el.style.removeProperty('height'); return; }
-      el.style.bottom = 'auto';
-      el.style.height = hgt + 'px';
-    };
-    fit();
-    if (typeof ResizeObserver !== 'function' || !el.parentElement) return undefined;
-    const ro = new ResizeObserver(fit);
-    ro.observe(el.parentElement);
-    return () => ro.disconnect();
-  }, []);
-  const url = window.UI.safeUrl(src);
-  const photo = !!url && !bad;
-  // The colour carries on into the panel's top bar (founder, 2026-12-23: "fade into the top bar slightly"). The bar is outside
-  // the scrolling body that clips this layer, so the photo (or the colour) is handed to the panel as two custom properties, and
-  // its bar paints a soft glow from them (map-v2.css: pinpeek::after).
-  useEffect(() => {
-    const el = ref.current;
-    const peek = el && el.closest ? el.closest("[data-mv2='pinpeek']") : null;
-    if (!peek) return undefined;
-    const tint = (window.getComputedStyle ? window.getComputedStyle(el).getPropertyValue('--cat-c') : '').trim();
-    const img = photo && !/["\\\n\r]/.test(url) ? 'url("' + url + '")' : 'none';
-    peek.style.setProperty('--peek-glow', img);
-    if (tint) peek.style.setProperty('--peek-glow-c', tint);
-    else peek.style.removeProperty('--peek-glow-c');
-    peek.setAttribute('data-glow', '');
-    return () => {
-      peek.style.removeProperty('--peek-glow');
-      peek.style.removeProperty('--peek-glow-c');
-      peek.removeAttribute('data-glow');
-    };
-  }, [url, photo, group]);
-  return h(React.Fragment, null,
-    h('div', {
-      ref: ref, 'data-mv2': 'sheet-splash', 'data-cat': group || undefined, 'data-fallback': group ? undefined : '',
-      'data-photo': photo ? '' : undefined, 'aria-hidden': 'true',
-    }, photo ? h('img', { src: url, alt: '', decoding: 'async', onError: () => setBad(true) }) : null),
-    photo ? h('div', { 'data-mv2': 'pull-photo', 'aria-hidden': 'true' }, h('img', { src: url, alt: '', decoding: 'async' })) : null);
-}
 
 // ── what each kind says ───────────────────────────────────────────
 
@@ -260,7 +190,7 @@ function Updates({ ev, onFull, onPage }: { ev: any; onFull: any; onPage: Fn }) {
     setOpen(next);
     if (!next) return;
     if (onFull) onFull();
-    const body = el.closest("[data-mv2='pinpeek-body']");
+    const body = el.closest("[data-mv2='pinpeek-body'], .ex-sheet-in");
     if (!body || !body.scrollTo) return;
     const calm = !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     window.requestAnimationFrame(() => body.scrollTo({ top: body.scrollTop + el.getBoundingClientRect().top - body.getBoundingClientRect().top, behavior: calm ? 'auto' : 'smooth' }));
@@ -271,181 +201,67 @@ function Updates({ ev, onFull, onPage }: { ev: any; onFull: any; onPage: Fn }) {
     open ? h(U.Feed, { id: frame, frame: true, eventId: ev.id, ownerId: ev.organizerId, updates, onFull: onPage }) : null);
 }
 
-// ── the pull-up ───────────────────────────────────────────────────
+// ── what the owner added ──────────────────────────────────────────
 
-/**
- * One listing: another one is another PullUp (the caller keys it by type and id).
- * view: where distances are measured from ({ user, centre }); onPick(id, type) opens another listing here; onClose runs after a
- * page has been opened; onFull() gives the panel its full height; nest: Near and now (MapV2Explore.PeekExplore).
- */
-function PullUp({ id, type, view, onPick, onClose, onFull, nest }: { id: any; type: any; view: any; onPick: Fn; onClose: Fn; onFull?: any; nest?: any }) {
-  const app = window.useApp();
-  const { go, contributors, events, places, newsPosts, realUser } = app;
-  const Sheet = window.MapV2Sheet;
-  const Str = S();
-  const contributor = type === 'contributor';
-  const heading = useRef(null);
-  const [viewer, setViewer] = useState(null);     // { index, from }
-  const [reading, setReading] = useState(null);   // { id, from }
-  const now = Date.now();
-
-  // A Contributor who is out right now stands at their spot: directions and distance lead there (Catch us here, migration 225).
-  const popUp = window.PopUps.useRunning(contributor ? id : '');
-  const stored = (type === 'event' ? events : type === 'place' ? places : contributors).find((x) => x.id === id);
-  const item = useMemo(() => (popUp && stored ? window.CCPopUps.withSpot(stored, popUp) : stored), [stored, popUp]);
-  const owner = !contributor && item && item.organizerId ? contributors.find((c) => c.id === item.organizerId) || null : null;
-  const who = contributor ? item : owner;
-  const [detail] = Sheet.useDetail(who && who.slug, !!(who && who.slug));
-  const waiting = !app.preview && detail.status === 'loading';
-  const data = detail.data || null;
-  const display = app.previewDisplay || (data ? data.display : null);    // the page editor shows a choice as it is made (studio.tsx)
-  const actions = window.ListingActions.useActions({ type, item, owner, display, waiting, onLeave: onClose });
-  const says = window.CCDetails.useDetails(type, item);      // cost, booking and good to know (listing-details.tsx)
-
-  const own = useMemo(() => {
-    const rows = ownRows(item, type, who ? who.id : item && item.organizerId, events, newsPosts, places, now);
-    if (!contributor || !item) return rows;
-    // an event two Contributors run together names the other one
-    const others = (e) => [e.organizerId].concat(e.coHostIds || []).filter((x, i, all) => x && x !== item.id && all.indexOf(x) === i)
-      .map((cid) => (contributors.find((c) => c.id === cid) || {}).name).filter(Boolean).join(', ');
-    return { events: rows.events.map((e) => { const names = others(e); return names ? Object.assign({}, e, { withHosts: S().withHosts(names) }) : e; }), posts: rows.posts };
-  }, [item, type, who, events, newsPosts, places]);
-  const photos = useMemo(() => window.MapV2Gallery.photosOf(item, contributor ? data : null), [item, contributor, data]);
-  const socials = useMemo(() => (data ? Sheet.socialsFor(data.socials.filter((a) => Sheet.videos.exploreItems(a).length), display, 'pull_up') : []), [data]);
-  const moments = contributor && data && window.CCMoments ? window.CCMoments.live(data.moments, now) : [];
-
-  useEffect(() => { if (heading.current && !app.preview) heading.current.focus({ preventScroll: true }); }, []);
-  useEffect(() => { if (stored && window.CCTaps && !app.preview) window.CCTaps.opened(type, id); }, [type, id, !!stored]);
-  // Its notes for today are on screen here, so they count as read (the gold ring goes quiet).
-  useEffect(() => {
-    if (!stored || !window.CCMoments || app.preview) return;
-    const by = { sb: window.CC_SUPABASE, viewerId: realUser && realUser.id };
-    if (!contributor) window.CCMoments.markListingSeen(id, by);
-    else if (moments.length) window.CCMoments.markContributorSeen(id, Object.assign({ ids: moments.map((m) => m.id).filter(Boolean) }, by));
-  }, [id, contributor, !!stored, moments.length, realUser && realUser.id]);
-
-  if (!item) return null;
-
-  const name = item.title || item.name || '';
-  const cat = window.DATA.getItemCategory(Object.assign({}, item, { type }));
-  const group = window.MapV2Explore.groupOf(item);
-  const N = window.MapV2Nearby;
-  const from = view && (view.user || view.centre);
-  const meters = from && N && typeof item.lat === 'number' && typeof item.lng === 'number' ? N.metersBetween(from, item) : NaN;
-  const E = window.MapV2Strings.explore;
-  const distance = Number.isFinite(meters) ? N.distanceText(meters, view.user ? E : E.centre) : '';
-  const openPage = (part: string) => { const t = window.EntityCardUtils.profileTarget({ type, id }); go(t.page, typeof part === 'string' ? Object.assign({ part }, t.params) : t.params); onClose(); };
-  const way = window.CCLocation ? window.CCLocation.directionsFor(item).url : '';
-  const live = data ? (data.socials.find((a) => a.platform === 'youtube') || { items: [] }).items.find((v) => Sheet.videos.isLiveNow(v, now)) : null;
-  const facts = (live && contributor ? [{ key: 'live', icon: 'Radio', title: Str.videos.liveNow, href: live.url }] : [])
-    .concat(factsFor({ type, item, own, places, now, way, says, onPick, onPage: openPage }));
-  // Updates stand right after what to bring (founder, 2026-12-24); what is good to know and the count of people going follow them
-  const lead = type === 'event' ? facts.filter((f) => f.key !== 'know' && f.key !== 'who') : facts;
-  const after = facts.slice(lead.length);
-  const day = type === 'event' ? T().dateParts(item.startsAt || item.date) : null;
-  const words = contributor ? item.bio : item.description;
-  const ownerName = owner ? owner.name : (!contributor && item.organizerName) || '';
-  const post = reading && (newsPosts || []).find((p) => p.id === reading.id);
-
-  return h('div', { 'data-mv2': 'sheet', 'data-inline': '', 'data-snap': 'full', 'data-listing': type + ':' + id },
-    h(Splash, { src: item.coverPhoto || (owner && owner.coverPhoto) || '', group }),
-    h('div', { 'data-mv2': 'scroller' },
-      h('header', { 'data-mv2': 'xhead', 'data-map-sheet-header': '', 'data-cat': group || undefined },
-        h(window.PageHero.Hero, {
-          size: 'pull', title: name, titleRef: heading, onTitle: openPage,
-          logo: contributor ? { src: item.profilePhoto, name, size: 72, fit: window.UI.logoFit(item.kind) } : null,
-          plate: contributor ? null : day ? day : { icon: (cat && cat.icon) || 'MapPin' },
-          ring: contributor && item.hasMoment === true && !popUp,
-          live: popUp ? { icon: 'Store' } : null,
-          verified: contributor ? { label: Str.cp.verified, why: Str.cp.verifiedWhy } : null,
-          meta: [
-            { id: 'cat', text: cat ? cat.name : window.MapV2Strings.pin.kind[item.kind] || window.MapV2Strings.pin.type[type] },
-            { id: 'dist', part: 'distance', text: distance },
-          ],
-          by: ownerName ? {
-            word: Str.by, name: ownerName, src: owner && owner.profilePhoto, fit: owner && window.UI.logoFit(owner.kind),
-            label: Str.lp.openOwner(ownerName), owner: owner && owner.id, ring: !!owner && owner.hasMoment === true, onClick: owner ? () => onPick(owner.id, 'contributor') : undefined,
-          } : null,
-          tiles: h(window.ListingActions.Tiles, { actions, full: { label: Str.pull.fullPage, onClick: openPage } }),
-        })),
-      popUp ? h(window.PopUps.SpotCard, { popUp, contributor: stored, compact: true }) : null,
-      contributor && item.openToCollaborate ? h('span', { 'data-mv2': 'collab-chip' }, Glyph({ name: 'Handshake', size: 14, 'aria-hidden': true }), Str.collaborate) : null,
-      words ? h('p', { 'data-mv2': 'pull-words' }, words) : null,
-      facts.length || type === 'event' ? h('div', { 'data-mv2': 'pull-facts' }, lead.map((f) => h(Fact, { key: f.key, f })),
-        type === 'event' ? h(Updates, { key: 'updates', ev: item, onFull, onPage: () => openPage('socials') }) : null,
-        after.map((f) => h(Fact, { key: f.key, f }))) : null,
-      moments.length ? h('section', { 'data-mv2': 'profile-row', 'data-row-kind': 'today', 'aria-label': Str.tabs.today },
-        h('h3', { 'data-mv2': 'profile-row-title' }, Str.tabs.today), h(Sheet.Moments, { moments, ownerId: id, now })) : null,
-      h(Rows, {
-        type, item, own, photos, socials, now, onPick,
-        shows: (part) => (waiting ? part === 'gallery' : window.CCPortal.shows(display, type, 'section', part)),
-        order: display && display[type] && display[type].section && display[type].section.chosen ? display[type].section.show : null,
-        titles: (display && display[type] && display[type].section && display[type].section.titles) || {},
-        onPhoto: (index, opener) => setViewer({ index, from: opener }), onPost: (pid, opener) => setReading({ id: pid, from: opener }),
-      }),
-      h('div', { 'data-mv2': 'sheet-foot' },
-        h('button', { type: 'button', 'data-mv2': 'view-full', onClick: openPage }, Str.pull.fullPage),
-        window.CCReport ? h('div', { 'data-mv2': 'report-compact' }, h(window.CCReport.Action, {
-          key: id, variant: 'sheet', targetType: contributor ? 'user' : type, targetId: id, ownerId: contributor ? id : item.organizerId, strings: window.MapV2Strings.report,
-        })) : null),
-      // a drawn line, not a separator for a screen reader: what follows has its own heading
-      nest ? h('div', { 'data-mv2': 'slogan-rule', 'aria-hidden': 'true' },
-        h('span', { 'data-mv2': 'slogan-rule-line' }), h('span', { 'data-mv2': 'slogan-rule-text' }, Str.slogan), h('span', { 'data-mv2': 'slogan-rule-line' })) : null,
-      nest ? h(window.MapV2Explore.PeekExplore, nest) : null),
-    viewer && photos[viewer.index] ? ReactDOM.createPortal(h(window.MapV2Gallery.Viewer, {
-      images: photos, index: viewer.index, strings: Str.gallery, returnFocus: viewer.from,
-      onClose: () => setViewer(null), onIndex: (i) => setViewer((v) => ({ index: i, from: v && v.from })),
-    }), document.body) : null,
-    // a post taken down in the portal while it is open here simply closes
-    post ? ReactDOM.createPortal(h(window.MapV2News.Reader, {
-      post, sourceName: who ? who.name : name, strings: Str.news, returnFocus: reading.from, onClose: () => setReading(null),
-    }), document.body) : null);
-}
-
-interface Listed { id: string; name?: string; title?: string; slug?: string; bio?: string; description?: string; organizerId?: string }
+interface Listed { id: string; name?: string; title?: string; slug?: string; bio?: string; description?: string; organizerId?: string; openToCollaborate?: boolean }
 interface Post { id: string }
 interface Fact1 { key: string }
-interface Account { platform: string }
+interface Account { platform: string; items: unknown[] }
+interface Store { contributors: Listed[]; events: Listed[]; places: Listed[]; newsPosts: Post[]; preview?: boolean; previewDisplay?: unknown; realUser: { id: string } | null }
+
+/** The listing, who runs it, and what its Contributor chose to show (`waiting` while that is on its way). In the page editor a choice counts as it is made. */
+function useOwn(id: string, type: string) {
+  const app = window.useApp() as unknown as Store;
+  const contributor = type === 'contributor';
+  const popUp = window.PopUps.useRunning(contributor ? id : '');
+  const stored = (type === 'event' ? app.events : type === 'place' ? app.places : app.contributors).find((o) => o.id === id);
+  // A Contributor who is out right now stands at their spot: directions lead there (Catch us here, migration 225).
+  const item = useMemo(() => (popUp && stored ? window.CCPopUps.withSpot(stored, popUp) : stored) as Listed | undefined, [stored, popUp]);
+  const owner = (!contributor && item && app.contributors.find((c) => c.id === item.organizerId)) || null;
+  const who = contributor ? item : owner;
+  const [detail] = window.MapV2Sheet.useDetail(who && who.slug, !!(who && who.slug));
+  const data = detail.data || null;
+  return { app, item, stored, popUp, owner, who, data, display: app.previewDisplay || (data ? data.display : null), waiting: !app.preview && detail.status === 'loading', preview: !!app.preview };
+}
+
 /**
- * Everything an owner chose to add to a listing, for Explore's own sheet (founder, 2026-12-26: "don't leave out the other options
- * orgs can still decide to add"): the words, the facts, what to bring, Updates, today's notes, and the rows they picked in the
- * portal's Preferences. The very same parts as the pull-up above, so the two never drift. What the sheet says itself is left out:
- * when it is or how long it is open, and what is coming up at a place or from a Contributor.
- * says: the facts the sheet already carries; ways: whether an address leads to directions (only over the map).
+ * Everything an owner chose to add to a listing (founder, 2026-12-26: "don't leave out the other options orgs can still decide to
+ * add"). What the listing's body says itself is left out: when it is or how long it is open, and what is coming up there.
+ * says: the facts already said; ways: whether an address leads to directions (only over the map); onFull: the panel's full height.
  */
-function More({ id, type, says: said, ways, onPick, onPage }: { id: string; type: string; says: string[]; ways: boolean; onPick: (id: string, type: string) => void; onPage: (part?: string) => void }) {
-  const app = window.useApp();
-  const { contributors, events, places, newsPosts } = app as unknown as { contributors: Listed[]; events: Listed[]; places: Listed[]; newsPosts: Post[] };
+function More({ id, type, says: said, ways, onPick, onPage, onFull }: { id: string; type: string; says: string[]; ways: boolean; onPick: (id: string, type: string) => void; onPage: (part?: string) => void; onFull?: () => void }) {
+  const { app, item, stored, popUp, who, data, display, waiting } = useOwn(id, type);
+  const { events, places, newsPosts, preview } = app;
   const Sheet = window.MapV2Sheet;
   const Str = S();
   const contributor = type === 'contributor';
   const [viewer, setViewer] = useState<{ index: number; from?: Element } | null>(null);
   const [reading, setReading] = useState<{ id: string; from: Element } | null>(null);
   const now = Date.now();
-  const item = (type === 'event' ? events : type === 'place' ? places : contributors).find((x) => x.id === id);
-  const who = contributor ? item : (item && contributors.find((c) => c.id === item.organizerId)) || null;
-  const [detail] = Sheet.useDetail(who && who.slug, !!(who && who.slug));
-  const waiting = detail.status === 'loading';
-  const data = detail.data || null;
-  const display = data ? data.display : null;
   const says = window.CCDetails.useDetails(type, item);
   const own = useMemo(() => ownRows(item, type, who ? who.id : item && item.organizerId, events, newsPosts, places, now), [item, type, who, events, newsPosts, places]);
   const photos = useMemo(() => window.MapV2Gallery.photosOf(item, contributor ? data : null), [item, contributor, data]);
-  const socials = useMemo(() => (data ? Sheet.socialsFor(data.socials.filter((a: Account) => Sheet.videos.exploreItems(a).length), display, 'pull_up') : []), [data]);
-  const moments = contributor && data && window.CCMoments ? window.CCMoments.live(data.moments, now) : [];
-  useEffect(() => { if (item && window.CCTaps) window.CCTaps.opened(type, id); }, [type, id, !!item]);
+  const socials = useMemo(() => (data ? Sheet.socialsFor(data.socials.filter((a: Account) => Sheet.videos.exploreItems(a).length), display, 'pull_up') : []), [data, display]);
+  const moments: { id?: string }[] = contributor && data && window.CCMoments ? window.CCMoments.live(data.moments, now) : [];
+  useEffect(() => { if (item && window.CCTaps && !preview) window.CCTaps.opened(type, id); }, [type, id, !!item]);
   if (!item) return null;
   const words = contributor ? item.bio : item.description;
   const way = ways && window.CCLocation ? window.CCLocation.directionsFor(item).url : '';
-  const facts = factsFor({ type, item, own, places, now, way: way || '', says, onPick, onPage: () => onPage() }).filter((f: Fact1) => said.indexOf(f.key) === -1);
-  const lead = type === 'event' ? facts.filter((f: Fact1) => f.key !== 'know' && f.key !== 'who') : facts;
+  const tube: Account | undefined = contributor && data ? data.socials.find((a: Account) => a.platform === 'youtube') : undefined;
+  const live = tube ? tube.items.find((v) => Sheet.videos.isLiveNow(v, now)) as { url: string } | undefined : undefined;
+  const facts: Fact1[] = (live ? [{ key: 'live', icon: 'Radio', title: Str.videos.liveNow, href: live.url }] : [])
+    .concat(factsFor({ type, item, own, places, now, way: way || '', says, onPick, onPage: () => onPage() }).filter((f: Fact1) => said.indexOf(f.key) === -1));
+  // Updates stand right after what to bring (founder, 2026-12-24); what is good to know and the count of people going follow them
+  const lead = type === 'event' ? facts.filter((f) => f.key !== 'know' && f.key !== 'who') : facts;
   const post = reading && (newsPosts || []).find((p) => p.id === reading.id);
   const mine = display && display[type] && display[type].section;
   return h('div', { className: 'ex-own', 'data-own': type },
+    popUp ? h(window.PopUps.SpotCard, { popUp, contributor: stored, compact: true }) : null,
+    contributor && item.openToCollaborate ? h('span', { 'data-mv2': 'collab-chip' }, Glyph({ name: 'Handshake', size: 14, 'aria-hidden': true }), Str.collaborate) : null,
     words ? h('p', { 'data-mv2': 'pull-words' }, words) : null,
-    facts.length || type === 'event' ? h('div', { 'data-mv2': 'pull-facts' }, lead.map((f: Fact1) => h(Fact, { key: f.key, f })),
-      type === 'event' ? h(Updates, { key: 'updates', ev: item, onFull: null, onPage: () => onPage('socials') }) : null,
-      facts.slice(lead.length).map((f: Fact1) => h(Fact, { key: f.key, f }))) : null,
+    facts.length || type === 'event' ? h('div', { 'data-mv2': 'pull-facts' }, lead.map((f) => h(Fact, { key: f.key, f })),
+      type === 'event' ? h(Updates, { key: 'updates', ev: item, onFull: onFull || null, onPage: () => onPage('socials') }) : null,
+      facts.slice(lead.length).map((f) => h(Fact, { key: f.key, f }))) : null,
     moments.length ? h('section', { 'data-mv2': 'profile-row', 'data-row-kind': 'today', 'aria-label': Str.tabs.today },
       h('h3', { 'data-mv2': 'profile-row-title' }, Str.tabs.today), h(Sheet.Moments, { moments, ownerId: id, now })) : null,
     h(Rows, {
@@ -458,10 +274,11 @@ function More({ id, type, says: said, ways, onPick, onPage }: { id: string; type
       images: photos, index: viewer.index, strings: Str.gallery, returnFocus: viewer.from,
       onClose: () => setViewer(null), onIndex: (i: number) => setViewer((v) => ({ index: i, from: v ? v.from : undefined })),
     }), document.body) : null,
+    // a post taken down in the portal while it is open here simply closes
     post ? ReactDOM.createPortal(h(window.MapV2News.Reader, {
       post, sourceName: who ? who.name : item.title || item.name, strings: Str.news, returnFocus: reading ? reading.from : undefined, onClose: () => setReading(null),
     }), document.body) : null);
 }
 
-export const ListingPullUp = { PullUp, More, ownRows, factsFor, Splash };
+export const ListingPullUp = { More, useOwn, ownRows, factsFor };
 window.ListingPullUp = ListingPullUp;

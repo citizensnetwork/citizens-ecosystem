@@ -30,8 +30,8 @@ describe("Catch us here: the rules", () => {
     expect(L.withSpot(stored, pop())).toMatchObject({ lat: -25.7, lng: 28.2, noFixedLocation: false, address: "", location: "North gate" });
     expect(stored).toMatchObject({ lat: 1, address: "Home" });
     expect(L.withSpot(stored, null)).toBe(stored);
-    expect(L.marker(stored, pop())).toMatchObject({ id: "c1", type: "contributor", ownerId: "c1", lat: -25.7, title: "Copper Kettle", hasMoment: false });
-    expect(L.marker({ ...stored, hasMoment: true }, pop())).toMatchObject({ hasMoment: true });
+    expect(L.marker(stored, pop())).toMatchObject({ id: "c1", type: "contributor", ownerId: "c1", lat: -25.7, title: "Copper Kettle", moment: "" });
+    expect(L.marker({ ...stored, moment: "seen" }, pop())).toMatchObject({ moment: "seen" });
   });
   it("offers finishing times on the half hour, all within the limit, one of them suggested", () => {
     const c = L.choices(NOW);

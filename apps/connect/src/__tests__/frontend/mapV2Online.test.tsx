@@ -212,12 +212,15 @@ const person = (id: number, name: string, over: Record<string, unknown> = {}) =>
 const alsoP = (id: number, name: string, over: Record<string, unknown> = {}) => ({ id: U(id), name, slug: null, kind: null, category: null, avatar_url: null, logo_url: null, presence: "no_fixed_place", centre_name: "Midrand", radius_km: 50, distance_km: 22.4, ...over });
 
 let requests: string[] = [];
+/** What the network does next: `areas` answers the area index, `hold` keeps every list waiting until it is let go. */
+const net: { areas: "ok" | "fail"; hold: Promise<void> | null } = { areas: "ok", hold: null };
 function installApi(serving: Record<string, { main: Served[]; also_served_by: unknown[]; name?: string } | "fail">) {
   requests = [];
   vi.stubGlobal("fetch", vi.fn((path: string) => {
     requests.push(path);
     const url = new URL(path, "http://localhost");
     if (url.pathname === "/api/v1/service-areas") {
+      if (net.areas === "fail") return Promise.reject(new Error("offline"));
       const parent = url.searchParams.get("parent");
       const data = parent ? SUBURBS.filter((a) => a.parent_id === parent) : AREAS;
       return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ data }) });
@@ -225,9 +228,10 @@ function installApi(serving: Record<string, { main: Served[]; also_served_by: un
     if (url.pathname === "/api/v1/serving") {
       const id = url.searchParams.get("area")!;
       const s = serving[id];
-      if (!s || s === "fail") return Promise.resolve({ ok: false, status: s === "fail" ? 500 : 404, json: () => Promise.resolve({}) });
+      const wait = net.hold ?? Promise.resolve();
+      if (!s || s === "fail") return wait.then(() => ({ ok: false, status: s === "fail" ? 500 : 404, json: () => Promise.resolve({}) }));
       const a = AREAS.concat(SUBURBS).find((x) => x.id === id)!;
-      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ data: { area: { id, name: s.name ?? a.name, slug: a.slug, level: a.level }, main: s.main, also_served_by: s.also_served_by } }) });
+      return wait.then(() => ({ ok: true, status: 200, json: () => Promise.resolve({ data: { area: { id, name: s.name ?? a.name, slug: a.slug, level: a.level }, main: s.main, also_served_by: s.also_served_by } }) }));
     }
     return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve({}) });
   }));
@@ -253,7 +257,7 @@ const sheet = () => document.querySelector("[data-mv2='online-sheet']") as HTMLE
 const S = () => W.MapV2Strings.online;
 const settleMap = async (map: FakeMap) => { act(() => map.emit("moveend")); await act(async () => { await vi.advanceTimersByTimeAsync(W.MapV2Online.SETTLE_MS + 50); }); await act(async () => { await vi.advanceTimersByTimeAsync(0); }); };
 
-beforeEach(() => { vi.useFakeTimers(); backGuards.length = 0; setFlags(); });
+beforeEach(() => { vi.useFakeTimers(); backGuards.length = 0; net.areas = "ok"; net.hold = null; setFlags(); });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); delete (window as unknown as Record<string, unknown>).__ccMap; });
 
 describe("nothing is drawn when nothing serves the area in view", () => {
@@ -288,7 +292,7 @@ describe("the globe button", () => {
     expect(b.getAttribute("aria-haspopup")).toBe("dialog");
     expect(b.getAttribute("aria-expanded")).toBe("false");
     expect(b.querySelector("[data-mv2='globe-count']")!.textContent).toBe("3");
-    expect(b.querySelector("[data-icon='Globe']")).not.toBeNull();
+    expect(b.querySelector("svg[data-mv2='globe-mark'] [data-mv2='globe-line']")).not.toBeNull();
     expect(document.querySelectorAll("[data-mv2='globe']")).toHaveLength(1);
   });
   it("says '1 listing' for one", async () => {
@@ -346,6 +350,81 @@ describe("the globe button", () => {
     view.unmount();
     expect(map.controls).toHaveLength(0);
     expect(map.handlers.moveend ?? []).toHaveLength(0);
+  });
+});
+
+describe("the globe between two areas (founder, 2026-12-27)", () => {
+  const one = (name: string) => ({ main: [person(10, "Daily Word Online")], also_served_by: [], name });
+  const CENTURION = { lat: -25.8603, lng: 28.1894 };
+  /** The map moves to Centurion while its list is still on the way; `land` lets the answer in. */
+  async function moveOn(centurion: { main: Served[]; also_served_by: unknown[]; name?: string } | "fail") {
+    installApi({ [PTA]: one("Pretoria"), [CEN]: centurion });
+    const { map } = await mountGlobe();
+    const button = globeBtn()!;
+    let land = () => {};
+    net.hold = new Promise<void>((r) => { land = r; });
+    map.center = CENTURION;
+    await settleMap(map);
+    return { map, button, land: async () => { await act(async () => { land(); await vi.advanceTimersByTimeAsync(0); }); } };
+  }
+  it("stays up, the very same button, while the next area is asked, and does not claim the old number for it", async () => {
+    const { map, button, land } = await moveOn(one("Centurion"));
+    expect(globeBtn()).toBe(button);                      // never taken down and put back: no blink
+    expect(button.hasAttribute("data-waiting")).toBe(true);
+    expect(button.getAttribute("aria-label")).toBe(S().buttonWaiting);
+    fireEvent.click(button);                              // opened meanwhile: loading, never Pretoria's list
+    expect(document.querySelector("[data-online='loading']")).not.toBeNull();
+    expect(document.querySelector("[data-online-row]")).toBeNull();
+    await land();
+    expect(globeBtn()).toBe(button);
+    expect(map.controls).toHaveLength(1);
+    expect(button.hasAttribute("data-waiting")).toBe(false);
+    expect(button.getAttribute("aria-label")).toBe(S().button(1));
+  });
+  it("goes once the answer says nobody is there", async () => {
+    const { map, land } = await moveOn({ main: [], also_served_by: [], name: "Centurion" });
+    expect(globeBtn()).not.toBeNull();
+    await land();
+    expect(globeBtn()).toBeNull();
+    expect(map.controls).toHaveLength(0);
+  });
+  it("goes when the read fails, so no old number is left standing", async () => {
+    const { land } = await moveOn("fail");
+    await land();
+    expect(globeBtn()).toBeNull();
+  });
+});
+
+describe("the areas could not be read at first (founder, 2026-12-27)", () => {
+  const areaReads = () => requests.filter((r) => r === "/api/v1/service-areas").length;
+  const offline = (on: boolean) => vi.spyOn(window.navigator, "onLine", "get").mockReturnValue(!on);
+  afterEach(() => { vi.restoreAllMocks(); });
+  it("asks again the next time the map settles, and then never more", async () => {
+    installApi({ [PTA]: { main: [person(10, "Daily Word Online")], also_served_by: [] } });
+    net.areas = "fail";
+    const { map } = await mountGlobe();
+    expect(globeBtn()).toBeNull();
+    const before = areaReads();
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(areaReads()).toBe(before);                     // it does not keep asking by itself
+    net.areas = "ok";
+    await settleMap(map);
+    expect(areaReads()).toBe(before + 1);
+    expect(globeBtn()!.getAttribute("aria-label")).toBe(S().button(1));
+    await settleMap(map);
+    expect(areaReads()).toBe(before + 1);
+  });
+  it("asks for nothing while the phone is offline, and comes by itself when the signal is back", async () => {
+    installApi({ [PTA]: { main: [person(10, "Daily Word Online")], also_served_by: [] } });
+    offline(true);
+    const { map } = await mountGlobe();
+    await settleMap(map); await settleMap(map);
+    expect(requests).toEqual([]);
+    offline(false);
+    await act(async () => { window.dispatchEvent(new Event("online")); await vi.advanceTimersByTimeAsync(W.MapV2Online.SETTLE_MS + 50); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(areaReads()).toBe(1);
+    expect(globeBtn()).not.toBeNull();
   });
 });
 

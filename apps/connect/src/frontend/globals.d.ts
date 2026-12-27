@@ -82,8 +82,12 @@ declare global {
     ExploreKit: typeof import('./app/explore-kit').ExploreKit;
     // explore-lib.tsx
     ExploreLib: typeof import('./app/explore-lib').ExploreLib;
+    // explore-listing.tsx
+    ExploreListing: typeof import('./app/explore-listing').ExploreListing;
     // explore-near.tsx
     ExploreNear: typeof import('./app/explore-near').ExploreNear;
+    // explore-pin.tsx
+    ExplorePin: typeof import('./app/explore-pin').ExplorePin;
     // explore-sheets.tsx
     ExploreSheets: typeof import('./app/explore-sheets').ExploreSheets;
     // home.tsx
@@ -162,6 +166,8 @@ declare global {
     // me-settings.tsx
     MeSettings: typeof import('./app/me-settings').MeSettings;
     MePhoto: typeof import('./app/me-photo').MePhoto;
+    // moment-view.tsx
+    MomentView: typeof import('./app/moment-view').MomentView;
     MeEdit: typeof import('./app/me-edit').MeEdit;
     MePlace: typeof import('./app/me-edit').MePlace;
     MeUsername: typeof import('./app/me-edit').MeUsername;

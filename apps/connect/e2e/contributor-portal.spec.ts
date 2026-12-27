@@ -304,7 +304,7 @@ test("Catch us here: running, it rings the portal and the page, stands on the ma
   const pin = page.locator(`.maplibregl-marker[data-cc-id="${OWNER.id}"]`);
   await expect(pin).toHaveCount(1, { timeout: 20_000 });
   await expect(pin).toHaveAttribute("aria-label", /Copper Kettle Coffee.*here now/);
-  await expect(page.locator(`[data-explore-id="${OWNER.id}"]`).first()).toContainText("Here now");
+  await expect(page.locator(`[data-near="contributor:${OWNER.id}"]`).first()).toContainText("Out until");
 
   await open(page);
   await card.getByRole("button", { name: "More about this spot" }).click();

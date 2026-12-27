@@ -309,13 +309,32 @@ describe("a Moment rings the map too (founder, 2026-12-26)", () => {
   const pin = (m: Record<string, unknown>) => P.build({ id: "p", title: "Sunrise Radio", ...m }, { hex: "#7040b5", icon: "MapPin", lucideInner: () => "", strings: { listing: "Listing", live: "Live", here: "Here now" } });
   const ringed = (m: Record<string, unknown>) => !!pin(m).querySelector("[data-mv2='pin-moment-ring']");
   it("on a place and on the spot somebody is out at, and only while there is one", () => {
-    expect(ringed({ type: "place", hasMoment: true })).toBe(true);
-    expect(ringed({ type: "contributor", popUp: { id: "u" }, hasMoment: true })).toBe(true);
-    expect(ringed({ type: "place", hasMoment: false })).toBe(false);
+    expect(ringed({ type: "place", moment: "new" })).toBe(true);
+    expect(ringed({ type: "contributor", popUp: { id: "u" }, moment: "new" })).toBe(true);
+    expect(ringed({ type: "place", moment: "" })).toBe(false);
     expect(ringed({ type: "place" })).toBe(false);
   });
-  it("the map takes it from the Contributor, for every place of theirs", () => {
-    const home = readFileSync(join(process.cwd(), "src/frontend/app/home.tsx"), "utf8");
-    expect(home).toContain("hasMoment: p.hasMoment === true || ringed.has(p.organizerId)");
+  it("is part of the icon, on the centre of the circle it goes round, so it shrinks and grows with it (founder, 2026-12-27)", () => {
+    for (const m of [{ type: "place" }, { type: "event" }, { type: "contributor", popUp: { id: "u" } }]) {
+      const ring = pin({ ...m, moment: "new" }).querySelector("[data-mv2='body'] > [data-mv2='pin-moment-ring']")!;
+      const box = Number(ring.getAttribute("width"));
+      const circle = ring.querySelector("circle")!;
+      expect([ring.getAttribute("height"), ring.getAttribute("viewBox")]).toEqual([String(box), `0 0 ${box} ${box}`]);
+      expect([circle.getAttribute("cx"), circle.getAttribute("cy")]).toEqual([String(box / 2), String(box / 2)]);
+    }
+  });
+  it("a dot wears a ring of its own", () => {
+    const css = readFileSync(join(process.cwd(), "src/frontend/assets/map-v2.css"), "utf8");
+    const from = css.indexOf(".mv2-pin[data-moment-unread]::after {");
+    expect(from).toBeGreaterThan(0);
+    expect(css.slice(from, css.indexOf("}", from))).toContain("var(--accent-ink)");
+  });
+  it("stays once it was seen, and says so (founder, 2026-12-27)", () => {
+    const seen = pin({ type: "place", moment: "seen" });
+    expect(seen.querySelector("[data-mv2='pin-moment-ring']")).not.toBeNull();
+    expect([seen.hasAttribute("data-moment-seen"), seen.hasAttribute("data-moment-unread")]).toEqual([true, false]);
+    const css = readFileSync(join(process.cwd(), "src/frontend/assets/map-v2.css"), "utf8");
+    const from = css.indexOf(".mv2-pin[data-moment-seen]::after {");
+    expect(css.slice(from, css.indexOf("}", from))).toContain("var(--moment-seen)");
   });
 });

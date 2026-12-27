@@ -77,11 +77,13 @@ beforeAll(() => {
     LocationPicker: ({ onChange }: Any) => el("button", { type: "button", "data-testid": "pin", onClick: () => onChange({ lat: -25.7, lng: 28.2, address: "Somewhere the map guessed", needsConfirm: false }) }, "pin"),
     CohostPanel: () => el("div", { "data-testid": "cohosts" }),
     uploadImage: vi.fn(async () => pic("new")),
+    ConnectChrome: { useArea: () => "", useWide: () => false },
   });
   [
     "kept-lib.tsx", "photo-lib.tsx", "routes.tsx", "map-v2-lib.tsx", "cohost-lib.tsx", "moments-lib.tsx", "serving-areas-lib.tsx", "location-lib.tsx", "data.tsx", "lets-lib.tsx", "event-extras.tsx", "listing-details.tsx", "portal-lib.tsx", "studio-lib.tsx", "pop-ups-lib.tsx", "services-lib.tsx", "map-v2-strings.tsx", "map-v2-time.tsx",
     "map-v2-qr.tsx", "map-v2-gallery.tsx", "map-v2-news.tsx", "map-v2-card.tsx", "map-v2-row.tsx", "map-v2-nearby.tsx", "map-v2-sheet.tsx", "map-v2-switch.tsx", "page-hero.tsx", "engagement.tsx", "report.tsx", "moments.tsx", "posts-composer.tsx", "services.tsx", "connected-accounts.tsx", "place-posts.tsx", "event-updates.tsx",
     "pop-ups.tsx", "listing-actions.tsx", "pull-up.tsx", "map-v2-explore.tsx", "me-photo.tsx", "connect-me.tsx", "contributor-profile.tsx", "contact-connect.tsx", "profiles.tsx", "listing-pages.tsx",
+    "services-lib.tsx", "explore-lib.tsx", "explore-kit.tsx", "explore-sheets.tsx", "explore-listing.tsx",
     "portal-kit.tsx", "dashboard.tsx", "studio.tsx", "create.tsx", "automation.tsx", "portal-items.tsx", "portal.tsx",
   ].forEach(load);
   // what the reads of these answer; what is asked of them is what a press is worth
@@ -111,6 +113,7 @@ beforeEach(() => {
   w.useKept.clear();
   guards = [];
   ["go", "goBack", "toast", "openCreate", "closeCreate", "shareLink", "setEventStatus", "setPlaceStatus", "openMessagesPanel", "startConversationWith", "deleteNewsPost", "createEvent", "createPlace", "updateEvent", "updatePlace", "updateContributorProfile", "sendBroadcast", "trackImpression", "reviewVolunteer", "createNewsPost", "updateNewsPost", "openConversation", "muteConversation", "unmuteConversation", "blockUser", "readNotification"].forEach((k) => { app[k] = vi.fn(); });
+  app.feedsSettled = { events: true, places: true, contributors: true };
   w.CC_SUPABASE = undefined;
   w.authedFetch = vi.fn(async (url: string, init: RequestInit = {}) => {
     const body = init.body ? JSON.parse(String(init.body)) : {};
@@ -417,9 +420,9 @@ describe("changing a listing on the page itself", () => {
     w.CCTaps = { opened: vi.fn(), tapped: vi.fn() };
     await editor({ kind: "event", editing: app.ownEvents[0] });
     const stage = () => q("[data-mv2='studio-stage']")!;
-    expect(q("[data-mv2='sheet'][data-listing='event:e1']", stage())).not.toBeNull();
+    expect(q(".ex-pin[data-listing='event:e1']", stage())).not.toBeNull();
     expect(stage().textContent).not.toMatch(/4 connected|2 considering/i);
-    fireEvent.click(screen.getByRole("button", { name: "Full page" }));
+    fireEvent.click(q("[data-choice='page']")!);
     expect(stage().textContent).toContain("Come and see.");
     fireEvent.click(screen.getByRole("button", { name: "Card" }));
     expect(stage().textContent).toContain("Open evening");
@@ -539,7 +542,7 @@ describe("from one page to another in the editor", () => {
     const which = within(screen.getByRole("group", { name: "Which page to look at" })).getAllByRole("button");
     expect(which.map((b) => b.textContent)).toEqual(["My page", "Hope Hall", "Open evening"]);
     expect(which[1].getAttribute("aria-pressed")).toBe("true");
-    await press(screen.getByRole("button", { name: "Full page" }));
+    await press(q("[data-choice='page']")!);
     await press(which[2]);
     expect(app.openCreate).toHaveBeenCalledWith("event", app.ownEvents[0], { view: "page" });
   });

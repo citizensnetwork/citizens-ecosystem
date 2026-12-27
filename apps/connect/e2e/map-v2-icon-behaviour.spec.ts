@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { mockMapNetwork, openMap, makeSeed, FIXED_NOW, mapSettled, openExploreAll } from "./support/map-v2";
+import { mockMapNetwork, openMap, makeSeed, FIXED_NOW, mapSettled, openExploreAll, PIN_CHOSEN } from "./support/map-v2";
 
 // ════════════════════════════════════════════════════════════════════
 //  Map-icon behaviour (founder, 2026-12-16):
@@ -212,7 +212,7 @@ test.describe("pull-up hint (phone)", () => {
   test("raising the pull-up means the hint is learned: it does not come back", async ({ page }) => {
     await openLowered(page);
     await expect(peek(page)).toHaveAttribute("data-hint", "");
-    await peek(page).locator("[data-mv2='xcard'][data-selected]").first().click();
+    await page.locator(PIN_CHOSEN).click();
     await expect(peek(page)).toHaveAttribute("data-raised", "");
     await expect(peek(page)).not.toHaveAttribute("data-hint", "");
     expect(await page.evaluate(() => Number(localStorage.getItem("cc_pp_hint")))).toBeGreaterThan(4);
