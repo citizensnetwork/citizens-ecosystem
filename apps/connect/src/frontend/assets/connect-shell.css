@@ -446,7 +446,7 @@
 [data-mv2='do-words'] :is(h1, button) {
   font-family: var(--font-display);
   font-size: var(--do-say-fs);
-  line-height: 40px;
+  line-height: 36px;
   font-weight: var(--fw-semibold);
   letter-spacing: normal;
   color: var(--accent-contrast);
@@ -843,7 +843,7 @@
 [data-mv2='do-hero'] h1 {
   font-family: var(--font-display);
   font-size: var(--do-say-fs);
-  line-height: 38px;
+  line-height: 34px;
   font-weight: var(--fw-semibold);
   overflow-wrap: anywhere;
 }
@@ -1073,7 +1073,7 @@
 [data-mv2='room-rows'] > [data-open] {
   padding-bottom: 16px;
 }
-[data-mv2='room-rows'] > [data-open] > svg {
+[data-mv2='room-rows'] > [data-open] [data-mv2='room-open'] > svg:last-child {
   transform: rotate(180deg);
 }
 [data-mv2='do-pill'][data-small] {
@@ -1095,7 +1095,7 @@
 [data-mv2='room-top'] h1 {
   font-family: var(--font-display);
   font-size: var(--do-say-fs);
-  line-height: 38px;
+  line-height: 34px;
   font-weight: var(--fw-semibold);
   overflow-wrap: anywhere;
 }
@@ -1356,6 +1356,7 @@
 }
 /* polls slide in from the side on a phone */
 [data-mv2='do-scrim'][data-side] {
+  flex-direction: row;
   align-items: stretch;
   justify-content: flex-end;
 }
@@ -1903,3 +1904,131 @@ section.me-share .me-share-self{align-self:center}
 .desktop-review .me-hero::before{height:482px}
 .desktop-review .me-hero::before,.desktop-review .me-hero>.cn-cover,.desktop-review .me-hero>.me-hero-pic{left:-36px;right:-36px;width:auto}
 @media(prefers-reduced-motion:reduce){.me-as-list>button,.me-switch i,.me-example,.me-share-go{transition:none}.me-sheet-dim,.me-sheet-box,.me-share-more,.me-share-words small{animation:none}}
+
+/* ── The crown's block (app/crown-block.tsx, founder 2026-12-27) ──
+   It opens where the crown stands, at the top left: the apps in a grid, the one on screen first and in gold, then a line and the
+   person's own round buttons. The same in both looks but for the paper tokens. */
+[data-crown='scrim'] {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: var(--paper-dim);
+  animation: crown-in var(--dur-base) var(--ease-enter);
+}
+[data-crown='block'] {
+  position: absolute;
+  top: max(var(--space-3), env(safe-area-inset-top, 0px));
+  left: var(--space-3);
+  width: min(364px, calc(100% - 2 * var(--space-3)));
+  max-height: calc(100% - 2 * var(--space-3));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 14px;
+  border: 1px solid var(--paper-line);
+  border-radius: 32px;
+  background: var(--paper-0);
+  color: var(--paper-ink);
+  font-family: var(--font-body);
+  box-shadow: 0 18px 50px var(--paper-shade-2);
+  transform-origin: 28px 28px;
+  animation: crown-grow var(--dur-slow) var(--ease-enter);
+}
+[data-crown='block'] ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+[data-crown='apps'] {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px 2px;
+}
+[data-crown='mine'] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 2px;
+  border-top: 1px solid var(--paper-line);
+}
+[data-crown='block'] ul[data-crown='mine'] {
+  margin-top: 12px;
+  padding-top: 14px;
+}
+[data-crown='mine'] li {
+  flex: 0 0 calc((100% - 6px) / 4);
+  min-width: 0;
+}
+[data-crown='block'] :is(a, button) {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 2px;
+  border: 0;
+  border-radius: 20px;
+  background: none;
+  color: inherit;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+[data-crown='block'] :is(a, button):focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: -2px;
+}
+[data-crown='block'] b {
+  max-width: 100%;
+  font-size: var(--cn-fs-13);
+  line-height: 16px;
+  font-weight: var(--fw-semibold);
+  overflow-wrap: anywhere;
+}
+[data-crown='block'] small {
+  margin-top: -4px;
+  font-size: var(--fs-1);
+  line-height: 14px;
+  color: var(--paper-ink-2);
+}
+[data-crown='icon'],
+[data-crown='round'] {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  overflow: hidden;
+  background: var(--paper-2);
+  color: var(--accent-ink);
+  transition: transform var(--dur-fast) var(--ease-enter);
+}
+[data-crown='icon'] {
+  border-radius: 18px;
+}
+[data-crown='round'] {
+  border-radius: var(--radius-full);
+}
+[data-crown='apps'] [aria-current] [data-crown='icon'] {
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+[data-crown='apps'] [data-soon] [data-crown='icon'] {
+  border: 1.5px dashed var(--paper-line);
+  background: none;
+  color: var(--paper-ink-2);
+}
+[data-crown='block'] :is(a, button):active > span {
+  transform: scale(0.94);
+}
+@keyframes crown-in {
+  from { opacity: 0; }
+}
+@keyframes crown-grow {
+  from { opacity: 0; transform: scale(0.6); }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-crown='scrim'],
+  [data-crown='block'] {
+    animation: none;
+  }
+}
+/* ── end of the crown's block ── */

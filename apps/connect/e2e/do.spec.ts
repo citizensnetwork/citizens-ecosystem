@@ -150,7 +150,7 @@ for (const look of ["light", "dark"] as const) {
     const ink = look === "light" ? "rgb(10, 9, 8)" : "rgb(247, 244, 238)";
     const card = look === "light" ? "rgb(255, 255, 255)" : "rgb(28, 25, 22)";
     // the sentence: the same gold and the same dark words in both looks
-    expect(await style(page, "[data-mv2='do-words'] h1", "font-size")).toBe("32px"); // smaller than the drawing: "can we make it more compact?" (founder, 2026-12-27)
+    expect(await style(page, "[data-mv2='do-words'] h1", "font-size")).toBe("28px"); // smaller than the drawing: "can we make it more compact?" (founder, 2026-12-27)
     expect(await style(page, "[data-slot='what']", "color")).toBe("rgb(10, 9, 8)");
     const words = await box(page, "[data-slot='what']");
     expect((await box(page, "[data-mv2='do-words'] h1")).x).toBe(24);
@@ -233,6 +233,29 @@ for (const look of ["light", "dark"] as const) {
     await page.setViewportSize({ width: 1280, height: 900 });
     await expect(page.getByRole("complementary", { name: "Polls" })).toBeVisible();
     await test.info().attach(`room-${look}-wide`, { body: await page.screenshot(), contentType: "image/png" });
+  });
+}
+
+for (const look of ["light", "dark"] as const) {
+  test(`the crown opens a block where it stands: the apps, and the person's own round buttons (${look})`, async ({ page }) => {
+    await setLook(page, look);
+    await openDo(page);
+    const crown = await box(page, ".cn-phone-crown");
+    await page.locator(".cn-phone-crown-btn").click();
+    const block = page.getByRole("dialog");
+    await expect(block.getByRole("button", { name: "Connect, back to the map" })).toBeVisible();
+    await expect(block.getByRole("link", { name: "Wear" })).toHaveAttribute("href", /\/citizens\/wear$/);
+    await expect(block.getByRole("button", { name: "Profile" })).toBeVisible();
+    await expect(block.getByRole("button", { name: "Admin" })).toHaveCount(0);
+    await expect.poll(async () => { const b = (await block.boundingBox())!; return [Math.round(b.x), Math.round(b.y)]; }).toEqual([Math.round(crown.x), Math.round(crown.y)]);
+    const b = (await block.boundingBox())!;
+    expect(b.x + b.width).toBeLessThanOrEqual(390 - 12);
+    for (const one of await block.locator("a, button").all()) expect((await one.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect.poll(() => scanTheme(page), { timeout: 6_000 }).toEqual([]);
+    await test.info().attach(`crown-${look}`, { body: await page.screenshot(), contentType: "image/png" });
+    await page.goBack();
+    await expect(block).toHaveCount(0);
+    await expect(page).toHaveURL(/\/do$/);
   });
 }
 

@@ -641,7 +641,7 @@ export const MapV2Strings = {
       page: {
         text: 'A few things to do together, every week.',
         verse: 'Let us consider how to provoke one another to love and good works.', from: 'Hebrews 10:24',
-        steps: ['Every Monday, Connect picks a few things to do.', 'Say you\u2019re in, then chat and vote in its room.', 'Meet up, or host one near you. Or start your own.'],
+        steps: ['Connect picks a few things every Monday.', 'Say you\u2019re in, then chat and vote.', 'Meet up, or start your own.'],
         know: ['Meet somewhere public, above all the first time.', 'Every week starts fresh, with a new room.', 'Something not right? Open it and report it.'],
         cap: (most: number) => 'A personal account can host ' + most + ' in 30 days.',
         week: 'This week', weekSub: 'Picked by Connect. New ones every Monday',
@@ -713,6 +713,15 @@ export const MapV2Strings = {
       retry: 'Try again',
     },
 
+  // The block the crown opens (crown-block.tsx, founder 2026-12-27). The apps' names are their own (window.CITIZENS).
+  crown: {
+    open: 'Citizens Connect: apps and your profile',
+    title: 'Citizens apps and your profile',
+    apps: 'Citizens apps', soon: 'Soon',
+    home: (name: string) => name + ', back to the map',
+    mine: 'Yours', profile: 'Profile', portal: 'Portal', application: 'My application', admin: 'Admin',
+  },
+
   // Explore and its pull-up (founder's drawing, approved 2026-12-26): the drawing's own words. Read by explore-lib and what draws from it.
   ex: {
     soon: 'Events coming up',
@@ -735,7 +744,6 @@ export const MapV2Strings = {
       step: (n: number, all: number) => n + ' of ' + all,
     },
     title: 'What are you looking for?',
-    crown: 'Citizens Connect, back to the map',
     search: 'Search everything in Connect', searchHint: 'A place to be quiet',
     allSA: 'All of South Africa', cityTitle: 'Where?', now: 'Now',
     need: 'What do you need?', openRoom: (t: string, s: string) => 'Open ' + t + ': ' + s,
@@ -1062,7 +1070,6 @@ export const MapV2Strings = {
       failedOff: 'Could not remove that video.',
     },
     share: 'Share something',
-    crown: 'Citizens Connect: back to the map',
     verified: 'verified',
     ofIn: (kind: string, area: string) => kind + ' in ' + area,
     askMe: (name: string) => 'What\u2019s happening, ' + name + '?',

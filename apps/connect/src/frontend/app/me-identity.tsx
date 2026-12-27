@@ -11,7 +11,7 @@
 //    ShareBox            one line that opens; the kind decides where it goes. Every kind is a real way to share that existed before this page
 //    NoteSheet           what is up now, opened: where it shows, and what can still be done with it
 //    Hero                the picture, the plate and the name of an organisation (the person's own is in connect-me.tsx: theirs can be changed)
-//    HeroTools           what stands on either picture: the crown, back to the map (a phone has no rail), and the settings
+//    HeroTools           what stands on either picture: the crown and its block (a phone has no rail), and the settings
 //    About               a few words about whoever is chosen, right under the switch: the same block for a person and an organisation
 //    Organisation        what an organisation, or the team of one, finds under the box, in the order a person's own page has it
 //                        (founder, 2026-12-26). Everything else is in its portal
@@ -489,12 +489,12 @@ function ShareBox({ app, who, me, up, version, drafts, setDrafts, onSelf, onUp, 
 
 // ── an organisation's corner ──────────────────────────────────────
 
-/** On either picture: back to the map on the left, where the crown stands on every phone screen, and the person's settings on the right. */
+/** On either picture: the crown on the left, where it stands on every phone screen, and the person's settings on the right. */
 function HeroTools({ app, onSettings }: { app: { go: App['go'] }; onSettings: () => void }) {
   const wide = window.ConnectChrome ? window.ConnectChrome.useWide() : false;
   const W = T();
   return h('div', { className: 'me-hero-tools' },
-    wide ? h('span') : h('button', { type: 'button', className: 'me-round', 'data-me': 'crown', 'aria-label': W.crown, onClick: () => app.go('home', {}) }, h(window.CrownMark, { size: 28 })),
+    wide ? h('span') : h('button', { type: 'button', className: 'me-round', 'data-me': 'crown', 'aria-label': window.MapV2Strings.crown.open, 'aria-haspopup': 'dialog', onClick: () => window.CrownBlock.open(() => app.go('home', {})) }, h(window.CrownMark, { size: 28 })),
     h('button', { type: 'button', className: 'me-round', 'data-me': 'gear', 'aria-label': W.set.title, onClick: onSettings }, h(Glyph, { name: 'Settings', size: 20 })));
 }
 

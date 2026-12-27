@@ -13,5 +13,16 @@
  */
 import { createWorld } from '@engine/config/world';
 import { citizensConfiguration, citizensEntitlements } from '@engine/config/citizens';
+import { APP_SLUGS, COMING_SOON, PATH_ROOT, SITE_ORIGIN } from '@citizens/ecosystem';
 
 window.WORLD = Object.freeze(createWorld(citizensConfiguration, citizensEntitlements));
+
+/**
+ * The Citizens apps and their addresses, from the one place that knows them (@citizens/ecosystem), and which one this is.
+ * `soon`: planned, not built; its address is a "coming soon" page on the front door. Read by app/crown-block.tsx.
+ */
+const at = (slug, soon) => Object.freeze({ slug, href: SITE_ORIGIN + PATH_ROOT + '/' + slug, soon });
+window.CITIZENS = Object.freeze({
+  here: 'connect',
+  apps: Object.freeze(APP_SLUGS.map((slug) => at(slug, false)).concat(COMING_SOON.map((app) => at(app.slug, true)))),
+});

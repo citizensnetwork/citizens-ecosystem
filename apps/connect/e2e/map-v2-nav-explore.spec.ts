@@ -145,7 +145,7 @@ test.describe("the map home on a phone", () => {
     await expect(page.locator("[data-screen='explore']")).toBeVisible();
   });
 
-  test("Me, then the crown, comes home; Explore pressed on another screen raises the pull-up on the map", async ({ page }) => {
+  test("Me, then the crown and the app you are in, comes home; Explore pressed on another screen raises the pull-up on the map", async ({ page }) => {
     await open(page);
     await dock(page).locator("[data-nav='me']").click();
     await expect(page.locator(".me-page")).toBeVisible();
@@ -153,6 +153,7 @@ test.describe("the map home on a phone", () => {
     await expect(page.locator(".cn-phone-dock [data-nav='me']")).toHaveAttribute("aria-current", "page");
     await expect(topCrown(page)).toHaveCount(0);
     await page.locator("[data-me='crown']").click();
+    await page.getByRole("dialog").getByRole("button", { name: "Connect, back to the map" }).click();
     await expect(page.locator('[data-screen="discover"]')).toBeVisible();
     await expect(sheet(page)).toHaveAttribute("data-level", "rest");
     await dock(page).locator("[data-nav='me']").click();

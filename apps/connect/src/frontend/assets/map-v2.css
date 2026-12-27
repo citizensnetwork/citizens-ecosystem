@@ -400,7 +400,7 @@
   --do-acc: var(--cn-gold-ink);
   --do-wash: 24%;                           /* how much of its own colour a block of Do carries */
   --do-fs: 15px;
-  --do-say-fs: 32px;
+  --do-say-fs: 28px;
   --live-ring-w: 3px;                       /* "here now": the ring round a picture */
   --live-ring-gap: 2.5px;
   --live-stall: 34px;                       /* ...and the stall that breaks it */

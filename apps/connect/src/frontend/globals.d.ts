@@ -106,6 +106,7 @@ declare global {
     CCLater: typeof import('./app/later').CCLater;
     // do-kit.tsx, do.tsx, projects.tsx
     DoKit: typeof import('./app/do-kit').DoKit;
+    CrownBlock: typeof import('./app/crown-block').CrownBlock;
     DoPage: typeof import('./app/do').Page;
     CommunityPage: typeof import('./app/projects').Page;
     // lets-room.tsx
@@ -269,6 +270,8 @@ declare global {
 
     // the scripts that load before the screens
     WORLD: ReturnType<typeof createWorld>;
+    /** The Citizens apps, and which one this is (engine-world.js). */
+    CITIZENS: { readonly here: string; readonly apps: readonly { readonly slug: string; readonly href: string; readonly soon: boolean }[] };
     CC_AUTH: any;
     CC_AUTH_HELPERS: any;
     CC_SUPABASE: SupabaseClient<any, any, any>;

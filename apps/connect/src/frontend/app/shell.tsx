@@ -293,7 +293,7 @@ function AppRail() {
     React.createElement('button', {
       // named by its own words (the crown is aria-hidden), so the name always matches what is seen (axe
       // label-content-name-mismatch); the space keeps "Citizens Connect" two words, and the block <b> hides it
-      type: 'button', className: 'cn-rail-brand', onClick: goMap,
+      type: 'button', className: 'cn-rail-brand', 'aria-haspopup': 'dialog', onClick: () => window.CrownBlock.open(goMap),
     },
       window.CrownMark ? React.createElement(window.CrownMark, { size: 36 }) : null,
       React.createElement('span', { className: 'cn-rail-word' }, React.createElement('b', null, 'Citizens'), ' ', React.createElement('small', null, 'Connect'))),
@@ -302,7 +302,8 @@ function AppRail() {
 }
 
 // ── The phone's chrome (founder, 2026-11-25): no side rail on a phone. ──
-// The crown floats in the top-left corner on every screen and takes the person home: the map, every panel
+// The crown floats in the top-left corner on every screen and opens the block with the apps and the person's own round buttons
+// (crown-block.tsx, founder 2026-12-27). The app they are in, first in it, takes them home as the crown used to: the map, every panel
 // closed and every filter cleared ('cc-crown-home', which home.tsx and the Explore panel answer). Off the map the
 // Citizens · Connect words sit beside it, and the same floating nav the map uses (Me, Map, Explore, Do) sits at
 // the foot. On the map the Explore panel draws that nav itself, where the crown used to be.
@@ -370,8 +371,8 @@ function PhoneChrome() {
     // Me carries the crown on its own picture (me-identity.tsx, HeroTools)
     isOwnMe(nav) ? null : React.createElement('div', { className: 'cn-phone-crown', 'data-words': onMap ? undefined : '' },
       React.createElement('button', {
-        type: 'button', className: 'cn-phone-crown-btn', 'aria-label': 'Citizens Connect: back to the map',
-        onClick: () => crownHome(app, onMap),
+        type: 'button', className: 'cn-phone-crown-btn', 'aria-label': window.MapV2Strings.crown.open, 'aria-haspopup': 'dialog',
+        onClick: () => window.CrownBlock.open(() => crownHome(app, onMap)),
       }, window.CrownMark ? React.createElement(window.CrownMark, { size: 30 }) : null),
       onMap ? null : React.createElement('span', { className: 'cn-phone-word', 'aria-hidden': 'true' },
         React.createElement('b', null, 'Citizens'), React.createElement('small', null, 'Connect'))),
@@ -411,6 +412,7 @@ function Shell() {
     window.MessagesPanelHost && React.createElement(window.MessagesPanelHost),
     window.CCListingClaim && React.createElement(window.CCListingClaim.Host),
     React.createElement(window.MomentView.Host),
+    React.createElement(window.CrownBlock.Host),
     React.createElement(Toasts));
 }
 

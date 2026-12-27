@@ -391,14 +391,14 @@ function Room({ slug, gatherings }: { slug: string; gatherings: Gathering[] }) {
     h('div', { 'data-mv2': 'room-body', 'data-wide': wide && room ? '' : undefined },
       h('div', { 'data-mv2': 'room-main' },
         activity.steps.length ? h(K.More, { title: R.how }, h(K.Steps, { list: activity.steps })) : null,
-        h('section', { 'aria-labelledby': 'room-near', 'data-mv2': 'do-part', 'data-part': 'near' },
-          h(K.Head, { id: 'room-near', title: R.near, sub: near.length ? undefined : R.nearNone }),
-          near.length ? h('div', { 'data-mv2': 'do-lines' }, window.LETS.oncePerSeries(near).map((e) => h(K.Line, { key: e.id, hook: e.id, icon: 'MapPin', title: e.title, sub: [W.at(window.MapV2Time.dateLine(e.startsAt || e.date)), (e.location || '').split(',')[0].trim()].filter(Boolean).join(', '), onClick: () => app.go('event', { id: e.id }) }))) : null,
-          h('button', { type: 'button', 'data-mv2': 'do-link', 'data-centre': '', onClick: () => setSheet('start') }, R.host)),
         room ? h(window.CCEngagement.Comments, {
           key: room.id, type: 'lets_week', id: room.id, ownerId: activity.created_by, app, refresh: live.comments,
           gate: joined || !app.authed ? null : h('p', { 'data-mv2': 'do-note' }, R.gate),
         }) : null,
+        h('section', { 'aria-labelledby': 'room-near', 'data-mv2': 'do-part', 'data-part': 'near' },
+          h(K.Head, { id: 'room-near', title: R.near, sub: near.length ? undefined : R.nearNone }),
+          near.length ? h('div', { 'data-mv2': 'do-lines' }, window.LETS.oncePerSeries(near).map((e) => h(K.Line, { key: e.id, hook: e.id, icon: 'MapPin', title: e.title, sub: [W.at(window.MapV2Time.dateLine(e.startsAt || e.date)), (e.location || '').split(',')[0].trim()].filter(Boolean).join(', '), onClick: () => app.go('event', { id: e.id }) }))) : null,
+          h('button', { type: 'button', 'data-mv2': 'do-link', 'data-centre': '', onClick: () => setSheet('start') }, R.host)),
         maker && activity.status === 'open' ? h('button', { type: 'button', 'data-mv2': 'do-link', 'data-centre': '', onClick: close }, R.close)
           : activity.source === 'community' && Report ? h('div', { 'data-mv2': 'room-foot' }, h(Report, { targetType: 'lets_activity', targetId: activity.id, ownerId: activity.created_by, variant: 'sheet' })) : null),
       room && (wide || sheet === 'polls') ? h(PollSide, { room, wide, tick: live.polls, joined, join: () => { setSheet(''); join(); }, makerId: activity.created_by, onClose: () => setSheet('') }) : null),
