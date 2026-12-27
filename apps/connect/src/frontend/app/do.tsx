@@ -86,7 +86,7 @@ function Together({ suggest }: { suggest: () => void }) {
   const W = S();
   const list: Block[] = [
     { id: 'lets', icon: 'PartyPopper', colour: 'clay', open: () => app.go('lets') },
-    { id: 'projects', icon: 'Hammer', colour: 'green', open: () => app.go('community'), quick: suggest },
+    { id: 'projects', title: window.WORLD.t('screen.ideas.title'), icon: 'Hammer', colour: 'green', open: () => app.go('community'), quick: suggest },
   ];
   return h('section', { 'aria-labelledby': 'do-together', 'data-mv2': 'do-part', 'data-part': 'together' },
     h(K.Head, { id: 'do-together', title: W.together, sub: W.togetherSub }), h(K.Blocks, { list }));

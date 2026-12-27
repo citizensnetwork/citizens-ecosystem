@@ -766,6 +766,7 @@ export const RESERVED_ADDRESS_WORDS: ReadonlySet<string> = new Set([
   // screens (the app's route table)
   'discover',
   'explore',
+  'do',
   'lets',
   'community',
   'messages',

@@ -38,6 +38,9 @@ const WIRED_SCREENS: readonly string[] = [
   'app/moments.tsx',
   'app/onboarding-presets-lib.tsx',
   'app/pages.tsx',
+  'app/do-kit.tsx',
+  'app/do.tsx',
+  'app/projects.tsx',
   'app/pending-application.tsx',
   'app/profiles.tsx',
   'app/routes.tsx',
@@ -67,7 +70,13 @@ describe('screens wired to the world', () => {
   // A screen whose only hit was a code comment has no word to read from the world.
   // moments.tsx: citizen parity toast is framing-free (no partner/Citizen copy).
   // dashboard.tsx: only the photo and post tools are left there since the portal's round two; the portal's words are in map-v2-strings.tsx.
-  const NO_WORDS = new Set(['app/dashboard.tsx', 'app/map-v2-sheet.tsx', 'app/moments.tsx']);
+  // pages.tsx: only Notifications is left there since Kingdom Projects became its own page (projects.tsx, 2026-12-27).
+  const NO_WORDS = new Set([
+    'app/dashboard.tsx',
+    'app/map-v2-sheet.tsx',
+    'app/moments.tsx',
+    'app/pages.tsx',
+  ]);
 
   it.each(WIRED_SCREENS.filter((file) => file.endsWith('.tsx') && !NO_WORDS.has(file)))(
     '%s reads the world',

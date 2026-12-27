@@ -886,6 +886,9 @@
 [data-mv2='do-kind']:nth-child(even) [data-mv2='do-ico'] {
   transform: rotate(6deg);
 }
+[data-mv2='do-kind'] b::first-letter {
+  text-transform: uppercase;
+}
 [data-mv2='do-kind'] b:last-child {
   grid-row: 1 / span 2;
 }

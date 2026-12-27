@@ -146,20 +146,20 @@ const More = ({ title, children }: { title: string; children?: React.ReactNode }
 
 // ── the blocks ────────────────────────────────────────────────────
 
-/** One thing there is to do. Its words are MapV2Strings.lets.blocks[id]; `open` goes there, `quick` is a shorter way in. */
-export interface Block { id: 'lets' | 'projects' | 'event' | 'help'; icon: string; colour: string; open: () => void; quick?: () => void }
+/** One thing there is to do. Its words are MapV2Strings.lets.blocks[id]; `title` is for a name the world gives (engine-world.js); `open` goes there, `quick` is a shorter way in. */
+export interface Block { title?: string; id: 'lets' | 'projects' | 'event' | 'help'; icon: string; colour: string; open: () => void; quick?: () => void }
 /** Two to a row. The one that is pressed takes a row of its own and says how it works. */
 function Blocks({ list }: { list: Block[] }) {
   const W = S();
   const [open, setOpen] = window.useKept('do:block', '');
   const uid = React.useId();
   return h('div', { 'data-mv2': 'do-blocks' }, list.map((b) => {
-    const words: { title: string; line: string; steps: string[]; go: string; quick?: string } = W.blocks[b.id];
+    const words: { title?: string; line: string; steps: string[]; go: string; quick?: string } = W.blocks[b.id];
     const on = open === b.id;
     return h('article', { key: b.id, 'data-mv2': 'do-block', 'data-block': b.id, 'data-colour': b.colour, 'data-open': on ? '' : undefined },
       h('button', { type: 'button', 'data-mv2': 'do-block-top', 'aria-expanded': on ? 'true' : 'false', 'aria-controls': uid + b.id, onClick: () => setOpen(on ? '' : b.id) },
         h('span', { 'data-mv2': 'do-block-icon' }, h(Glyph, { name: b.icon, size: 26 })),
-        h('b', null, words.title), h('small', null, words.line),
+        h('b', null, b.title || words.title), h('small', null, words.line),
         h('span', { 'data-mv2': 'do-block-turn', 'aria-hidden': 'true' }, h(Glyph, { name: 'Plus', size: 18 }))),
       h('div', { id: uid + b.id, 'data-mv2': 'do-block-more', hidden: !on }, on ? h(React.Fragment, null,
         h(Steps, { list: words.steps }),

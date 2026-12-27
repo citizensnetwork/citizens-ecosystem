@@ -50,7 +50,7 @@ function Project({ need }: { need: Need }) {
   const leads = !!(app.realUser && need.projectLeadId === app.realUser.id);
   return h('article', { 'data-mv2': 'do-need', 'data-project': need.id },
     h('div', null, h('h3', null, need.title), need.description && need.description !== need.title ? h('p', null, need.description) : null,
-      h('div', { 'data-mv2': 'do-tags' }, h('span', null, done ? P.isDone : P.reached(need.votes)))),
+      h('div', { 'data-mv2': 'do-tags' }, h('span', null, done ? window.WORLD.t('screen.ideas.confirmed') : P.reached(need.votes)))),
     event ? h('button', { type: 'button', 'data-mv2': 'do-pill', onClick: () => app.go('event', { id: event }) }, P.seeDay)
       : done ? null : leads ? h(FirstDay, { need }) : h('p', null, P.waiting),
     app.isAdmin && !done ? h('button', { type: 'button', 'data-mv2': 'do-pill', onClick: () => app.confirmIdea(need.id) }, P.markDone) : null);
