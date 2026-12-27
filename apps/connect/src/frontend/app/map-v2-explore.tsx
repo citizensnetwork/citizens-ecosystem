@@ -7,22 +7,21 @@
 //  brand and the selection colour. The words carry the meaning; the colour only helps the eye.
 //
 //  PinCarousel: a pin tapped on the map opens a row of cards at its foot, that pin among its neighbours; the chosen card tapped again
-//  raises the listing's own pull-up (pull-up.tsx), and under it PeekExplore: what else is near, by "Where to…" and by row.
+//  raises that listing. This is the panel, its two heights and the finger that moves it; what stands in it, the cards and the
+//  listing, is Explore's own (explore-pin.tsx; founder, 2026-12-27).
 //
 //  Explore's own pull-up is explore-near.tsx since 2026-12-26 (the panel that stood here, its app tabs and its lists are gone).
 //
-//  Pure helpers (groupOf, rank, TILES) are unit-tested in mapV2Explore.test.tsx.
+//  Pure helpers (groupOf, TILES, peekOrder) are unit-tested in mapV2Explore.test.tsx.
 //  Styles: assets/map-v2.css sections 4j and 4k (tokens only). Text: MapV2Strings.explore.
 // ════════════════════════════════════════════════════════════════════
 const h = React.createElement;
-const { useState, useEffect, useLayoutEffect, useRef, useMemo } = React;
+const { useState, useEffect, useLayoutEffect, useRef } = React;
 
 const REDUCED_MQ = '(prefers-reduced-motion: reduce)';
 const NARROW_MQ = '(max-width: 767px)';
-const ROW_CAP = 20;                // cards in a row: the nearest twenty
+const ROW_CAP = 20;                // cards in the row of a pin, unless told otherwise
 const S = () => (window.MapV2Strings && window.MapV2Strings.explore) || ({} as any);
-// The nearby radius in km (Settings > Map), kept current; 50 when the Nearby module is not loaded.
-const useNearKm = () => (window.MapV2Nearby && window.MapV2Nearby.useRadiusKm ? window.MapV2Nearby.useRadiusKm() : 50);
 const matches = (q: string) => !!(window.matchMedia && window.matchMedia(q).matches);
 
 // Category id -> group. Event categories follow their own `group` (data.tsx); places and Contributor
@@ -71,42 +70,6 @@ function GroupChips(props) {
   });
 }
 
-/**
- * The Explore row's order: listings with a position, nearest to `origin` first (then by name), at most `cap`.
- * The selected listing is always included: when it is further than the cap it is added at the END, so the cards
- * already in the row never move (no reorder, no layout shift under the person's thumb).
- * `maxMeters` (optional): only listings at most this far from `origin` (the nearby radius); the selected one still
- * comes last when it is further. Without an origin nothing is measured, so nothing is left out.
- * Returns [{ m, meters }]. Ideas are not listings and never appear.
- */
-function rank(origin, markers, selectedId, cap: number, maxMeters?: number) {
-  const near = window.MapV2Nearby;
-  const max = Number.isFinite(cap) && cap > 0 ? Math.floor(cap) : ROW_CAP;
-  const all = (Array.isArray(markers) ? markers : [])
-    .filter((m) => m && m.type !== 'idea' && typeof m.lat === 'number' && typeof m.lng === 'number')
-    .map((m) => ({ m: m, meters: origin && near ? near.metersBetween(origin, m) : NaN }));
-  const limit = Number.isFinite(maxMeters) && maxMeters > 0 ? maxMeters : Infinity;
-  const list = limit === Infinity ? all : all.filter((r) => !Number.isFinite(r.meters) || r.meters <= limit);
-  list.sort((a, b) => {
-    const da = Number.isFinite(a.meters) ? a.meters : Infinity;
-    const db = Number.isFinite(b.meters) ? b.meters : Infinity;
-    if (da !== db) return da - db;
-    return String(a.m.title || '').localeCompare(String(b.m.title || ''));
-  });
-  const head = list.length <= max ? list : list.slice(0, max);
-  if (selectedId && !head.some((r) => r.m.id === selectedId)) {
-    const sel = all.find((r) => r.m.id === selectedId);
-    if (sel) head.push(sel);
-  }
-  return head;
-}
-
-/** The nearby radius in metres when the row is measured from the person's own location; otherwise no limit. */
-function nearbyLimit(origin, user, km) {
-  if (!origin || !user || origin.lat !== user.lat || origin.lng !== user.lng) return Infinity;
-  return Number.isFinite(km) && km > 0 ? km * 1000 : Infinity;
-}
-
 function useMedia(query: string) {
   const [on, setOn] = useState(() => matches(query));
   useEffect(() => {
@@ -120,51 +83,12 @@ function useMedia(query: string) {
   return on;
 }
 
-/** Full records by 'type:id': covers and names live there; the map's markers carry only what a pin needs. */
-function indexSources(src) {
-  const map = new Map();
-  const s = src || {};
-  (s.contributors || []).forEach((r) => map.set('contributor:' + r.id, r));
-  (s.places || []).forEach((r) => map.set('place:' + r.id, r));
-  (s.events || []).forEach((r) => map.set('event:' + r.id, r));
-  return map;
-}
-
-/**
- * ONE large Explore card, used by the Explore row (the Discover page that shared it was retired on 2026-11-26): the cover (or a
- * neutral tile with the category icon), the category chip in its group colour, the title and the distance in km.
- * opts: m (marker), meters, rec (full record), idPrefix (unique per row: one listing can sit in several rows),
- * words (distance words), selected + badge (the map's gold outline and its word), onOpen(id, type).
- */
-function cardFor(opts) {
-  const Card = window.MapV2Card;
-  const near = window.MapV2Nearby;
-  const m = opts.m;
-  const rec = opts.rec || {};
-  const cat = window.DATA && window.DATA.getItemCategory ? window.DATA.getItemCategory(m) : null;
-  const group = groupOf(m);
-  const cover = rec.coverPhoto || '';
-  return h('div', { 'data-mv2': 'explore-card', 'data-explore-id': m.id, 'data-selected': opts.selected ? '' : undefined },
-    // "Selected" in words (never the outline alone), laid OVER the picture so the card never changes size
-    opts.selected ? h('span', { 'data-mv2': 'explore-badge', 'aria-hidden': 'true' }, opts.badge) : null,
-    h(Card, {
-      variant: 'image', idPrefix: opts.idPrefix, title: m.title,
-      media: cover ? { src: cover } : null,
-      tile: { icon: (cat && cat.icon) || 'MapPin' },
-      category: cat ? { name: cat.name } : null, kind: m.kind, cat: group || undefined,
-      meta: [Number.isFinite(opts.meters) && near ? near.distanceText(opts.meters, opts.words) : ''],
-      'aria-current': opts.selected ? 'true' : undefined,
-      onClick: () => opts.onOpen(m.id, m.type),
-    }));
-}
-
 // Where the Explore row last looked ({ centre, user }), so the Discover page can measure from the same place.
 let lastView = { centre: null, user: null };
 
-// "Where to…" (Stephen, 2026-12-17): an activity language, "Where to coffee", "Where to pray". THE one config for the strip, the
-// pull-up's category carousels (row id 'cat-' + tile id), the chip, the map's pin glyphs and Explore's "Things to do".
+// "Where to…" (Stephen, 2026-12-17): an activity language, "Where to coffee", "Where to pray". THE one config for the map's
+// pin glyphs, the glyph a person picks in Me, and the words of Explore's Where to… (explore-lib.tsx, WHERE_TO).
 // A tile is something a person does or goes to, mapped onto existing category slugs; its label is MapV2Strings.explore.tiles[id].
-// The order is the strip's order. A tile with nothing in the loaded pool is not drawn (and has no carousel).
 // Audience and identity words are never activities, so they get no tile (NO_TILE): their listings stay in the app and in
 // Explore's category filters. Contributors get no tile either: a Contributor is a who, not a thing to do.
 // Founder decisions (2026-12-17): Church, Market and Social are back (Listen is folded into Social); Gather (conferences only) is
@@ -221,285 +145,16 @@ function tileFor(m) {
   return null;
 }
 
-// The panel's rows. Each one can take the panel over as a "focus" (founder, 2026-11-17): the panel settles at ONE
-// height with that row's cards, and stays there while the person taps through cards and tabs.
-const SECTIONS = ['around', 'weekend', 'online', 'fresh', 'more'];
-// One carousel per Where to… category (founder, 2026-12-16), straight after Near & now. A category's row id is
-// 'cat-' + its tile id; it behaves exactly like any other row (its title takes it over as a focus, a card's first tap
-// chooses it and zooms, the second raises). Only categories with something in the loaded pool get a row or a tile.
-const CAT_PREFIX = 'cat-';
-const isCatRow = (id) => typeof id === 'string' && id.indexOf(CAT_PREFIX) === 0;
-const catTile = (id) => (isCatRow(id) ? tileOf(id.slice(CAT_PREFIX.length)) : null);
-// THE order of the panel's carousels (founder, 2026-12-16): change it here and nowhere else. A string is a row id; a
-// number n takes the next n populated category carousels (an empty category has no row, so it never uses up a place);
-// 'rest' takes all that are left. Near & now stays on top. Anything not named here is appended, so a new row cannot vanish.
-const PANEL_ORDER = ['around', 'weekend', 3, 'fresh', 3, 'online', 3, 'more', 'rest'];
-function orderRows(catIds) {
-  const left = catIds.slice();
-  const out = [];
-  PANEL_ORDER.forEach((step) => {
-    if (typeof step === 'number') out.push.apply(out, left.splice(0, step));
-    else if (step === 'rest') out.push.apply(out, left.splice(0, left.length));
-    else out.push(step);
-  });
-  SECTIONS.forEach((id) => { if (out.indexOf(id) === -1) out.push(id); });
-  return out.concat(left);
-}
-/** How many of the pool each Where to… category holds: one pass over the pool, then a lookup per tile. */
-function tileCounts(pool) {
-  const counts = Object.create(null);
-  TILES.forEach((t) => { counts[t.id] = 0; });
-  pool.forEach((m) => { TILES.forEach((t) => { if (tileMatches(t.id, m)) counts[t.id] += 1; }); });
-  return counts;
-}
-/** A pool is "loaded" unless the host says its feeds are still arriving (then no tile or row is drawn: no flicker). */
-const isLoaded = (props) => props.loaded !== false;
-const HOUR = 60 * 60 * 1000;
-const DAY = 24 * HOUR;
-const NEW_WINDOW = 30 * DAY;
-
-function weekendBounds(now: number) {
-  const d = new Date(now);
-  const day = d.getDay();
-  const sat = new Date(d);
-  if (day === 0) sat.setDate(d.getDate() - 1);
-  else sat.setDate(d.getDate() + ((6 - day + 7) % 7));
-  sat.setHours(0, 0, 0, 0);
-  const end = new Date(sat);
-  end.setDate(sat.getDate() + 1);
-  end.setHours(23, 59, 59, 999);
-  return { start: sat.getTime(), end: end.getTime() };
-}
 /** Street-like address fragment (number or road word). Used to prefer building → street → suburb. */
 function looksStreet(part: string) {
   return /^\d/.test(part) || /\b(rd|road|st\.?|street|ave\.?|avenue|dr\.?|drive|ln\.?|lane|way|blvd|boulevard|cres(?:cent)?|close|straat)\b/i.test(part);
 }
 
-/**
- * Short place line for a preview card: building name if the address has one, else the street,
- * else the suburb (founder, 2026-11-22). City/town is never shown here.
- */
-function placeWhereLine(address, location) {
-  const raw = String(address || location || '').trim();
-  if (!raw) return '';
-  const parts = raw.split(',').map((s) => s.trim()).filter(Boolean);
-  if (!parts.length) return '';
-  if (parts.length === 1) return parts[0];
-  const local = parts.slice(0, -1);
-  // Building only when it leads the address (before any street); else street, else suburb.
-  if (local[0] && !looksStreet(local[0])) return local[0];
-  const street = local.find(looksStreet);
-  if (street) return street;
-  return local[local.length - 1] || parts[0];
-}
-
-/** Event date only on preview cards (no weekday · time). */
-function eventDateLine(m, rec) {
-  if (!m) return '';
-  const t = Date.parse(m.startsAt || (rec && rec.startsAt) || m.date || (rec && rec.date) || '');
-  if (isNaN(t)) return '';
-  return new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
-}
-
-/** Meta under the category: gold pin + where (place) or gold calendar + date (event). */
-function cardMetaLine(m, rec) {
-  if (!m) return { icon: '', text: '' };
-  if (m.type === 'place') {
-    return { icon: 'MapPin', text: placeWhereLine((rec && rec.address) || m.address, (rec && rec.location) || m.location) };
-  }
-  if (m.type === 'event') return { icon: 'Calendar', text: eventDateLine(m, rec) };
-  if (m.popUp) return { icon: 'MapPin', text: m.popUp.spot || '' };
-  return { icon: '', text: '' };
-}
-/** Near and now: who is out right now first (Catch us here), then the live and soon events and the places, nearest first in each. */
-function nearAndNow(ranked: Fn, pool, soon: Fn) {
-  const out = ranked(pool.filter((m) => m.popUp), 12);
-  return out.concat(ranked(pool.filter((m) => (m.type === 'event' && (m.isLive || soon(m))) || m.type === 'place'), 12)
-    .filter((r) => !out.some((o) => o.m.id === r.m.id))).slice(0, 12);
-}
-function looksOnline(m, rec) {
-  const bits = [m && m.location, m && m.address, rec && rec.location, rec && rec.address, rec && rec.website];
-  const socials = rec && rec.socials;
-  if (socials && typeof socials === 'object') Object.keys(socials).forEach((k) => { if (typeof socials[k] === 'string') bits.push(socials[k]); });
-  return /online|zoom|livestream|live stream|meet\.google|teams\.microsoft/i.test(bits.filter(Boolean).join(' '));
-}
-
-/** Gold-ring Details button on the chosen card, the same box as the category glyph beside the distance: the card is the button, this says what the next tap does. */
-function DetailsCue() {
-  const Icon = window.Icon;
-  return h('span', { 'data-mv2': 'xcard-cue', 'aria-hidden': 'true' },
-    Icon ? h(Icon, { name: 'ArrowUpRight', size: 16 }) : null);
-}
-
-/**
- * The one preview card (Explore rows, Where-to, Near-and-now and the pin carousel all draw this). Top row: category
- * glyph, distance in the middle, the Details button on the chosen card. A cover photo, when the listing has one, is the
- * whole card's backdrop and fades out behind the text block on the lowest edge: title, category, a gold pin/calendar
- * with building·street·suburb or the event date, and the organiser ("by …").
- */
-function XCard(props) {
-  const m = props.m;
-  const rec = props.rec || {};
-  const group = groupOf(m);
-  const words = props.groupWords || {};
-  const peek = !!props.peek;
-  const kind = m.type === 'event' || m.type === 'place' || m.type === 'contributor' ? m.type : '';
-  const kindIcon = kind === 'event' ? 'Calendar' : (kind === 'place' ? 'MapPin' : (kind === 'contributor' ? 'User' : ''));
-  const raw = rec.coverPhoto || m.coverPhoto || (m.type === 'contributor' ? m.profilePhoto : '') || '';
-  const cover = window.UI && window.UI.safeUrl ? (window.UI.safeUrl(raw) || '') : (/^https?:\/\//i.test(raw) ? raw : '');
-  const Icon = window.Icon;
-  const cat = window.DATA && window.DATA.getItemCategory ? window.DATA.getItemCategory(m) : null;
-  const tile = tileFor(m);
-  const glyph = (tile && tile.icon) || (cat && cat.icon) || kindIcon || 'MapPin';
-  const near = window.MapV2Nearby;
-  const dist = Number.isFinite(props.meters) && near ? near.distanceText(props.meters, props.distWords || {}) : '';
-  const meta = cardMetaLine(m, rec);
-  // Every place / event has a contributor owner; "by …" sits indented under the tile body (founder, 2026-11-22).
-  const byWord = (window.MapV2Strings && window.MapV2Strings.sheet && window.MapV2Strings.sheet.by) || 'by';
-  const ownerRaw = (m.ownerName || rec.organizerName || rec.organizer || '').trim();
-  const ownerLine = (kind === 'place' || kind === 'event') && ownerRaw
-    ? (byWord + ' ' + ownerRaw)
-    : '';
-  const catLabel = (cat && cat.name) || (group && words[group]) || '';
-  // A place with hours says so on its card, in the free band under the top row (the same spot an event's Live pill takes),
-  // so the card keeps its size. The pin pull-up's cards turn it off: lowered, its own row under the card says it; raised, the details list the hours themselves.
-  const hoursText = kind === 'place' && props.showHours !== false ? String(rec.openHours || m.openHours || '').trim() : '';
-  const hoursWord = (S().peek && S().peek.hoursPeek) || '';
-  return h('button', {
-    type: 'button', 'data-mv2': 'xcard', 'data-explore-id': m.id,
-    'data-peek': peek ? '' : undefined,
-    'data-kind': kind || undefined,
-    'data-cat': group || undefined,
-    'data-selected': props.selected ? '' : undefined,
-    'data-has-img': cover ? '' : undefined,
-    'aria-current': props.selected ? 'true' : undefined,
-    // the card's pin colour (map.tsx fills the pin with the same category hex; ideas are gold), for the chosen look
-    style: cat && cat.hex ? { '--card-pin': cat.hex } : undefined,
-    onClick: () => props.onOpen && props.onOpen(m.id, m.type),
-  },
-    cover ? h('span', { 'data-mv2': 'xcard-img', 'aria-hidden': 'true' }, h('img', { src: cover, alt: '' })) : null,
-    h('span', { 'data-mv2': 'xcard-head' },
-      Icon ? h('span', { 'data-mv2': 'xcard-glyph', 'aria-hidden': 'true' }, h(Icon, { name: glyph, size: 16 })) : null,
-      dist ? h('small', { 'data-mv2': 'xcard-dist' }, dist) : null,
-      props.selected && props.detailsCue ? h(DetailsCue) : null,
-      props.selected && props.detailsCue && props.cueLabel
-        ? h('span', { 'data-mv2': 'sr' }, props.cueLabel) : null),
-    m.isLive ? h('span', { 'data-mv2': 'xcard-live' }, h('i', { 'aria-hidden': 'true' }), 'Live') : null,
-    m.popUp ? h('span', { 'data-mv2': 'xcard-live', 'data-here': '' }, h('i', { 'aria-hidden': 'true' }), window.MapV2Strings.popUp.hereNow) : null,
-    hoursText && hoursWord ? h('span', { 'data-mv2': 'xcard-hours' },
-      Icon ? h(Icon, { name: 'Clock', size: 12 }) : null, h('span', null, hoursWord)) : null,
-    h('span', { 'data-mv2': 'xcard-body' },
-      h('span', { 'data-mv2': 'xcard-top' },
-        h('b', null, m.title || ''),
-        catLabel ? h('span', { 'data-mv2': 'xcard-chip' },
-          h('span', { 'data-mv2': 'card-chip-label' }, catLabel)) : null,
-        meta.text ? h('span', { 'data-mv2': 'xcard-meta' },
-          Icon && meta.icon ? h(Icon, { name: meta.icon, size: 12 }) : null,
-          h('span', null, meta.text)) : null),
-      ownerLine ? h('small', { 'data-mv2': 'xcard-by' }, ownerLine) : null));
-}
-
-/**
- * Draws its children (a row of cards) once it is near the panel's visible part, and keeps them after that. Until then a
- * block of the row's exact height holds the place, so the panel's scroll length never jumps. Without IntersectionObserver
- * (old browsers, unit tests) it draws at once.
- */
-function LazyBlock(props: { rows: number; children?: any }) {
-  const ref = useRef(null);
-  const [on, setOn] = useState(() => typeof window.IntersectionObserver !== 'function');
-  useEffect(() => {
-    if (on) return undefined;
-    const el = ref.current;
-    if (!el) return undefined;
-    const scroller = el.closest ? el.closest("[data-mv2='explore-scroll']") : null;
-    const io = new window.IntersectionObserver((entries) => {
-      if (entries.some((e) => e.isIntersecting)) { setOn(true); io.disconnect(); }
-    }, { root: scroller || null, rootMargin: '480px 0px' });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [on]);
-  // Until it is drawn, the hold shows the row's card outlines (QA review, 2026-12-22: a bare heading over an empty block
-  // read as a category with nothing in it, though the row holds cards).
-  return on ? props.children() : h('div', { ref: ref, 'data-mv2': 'xrow-hold', 'aria-hidden': 'true' },
-    [0, 1, 2].map((i) => h('span', { key: i, 'data-mv2': 'xrow-ghost' })));
-}
-
-function XRow(props) {
-  const scroller = useRef(null);
-  const [edges, setEdges] = useState({ l: false, r: false });
-  // props.onSettle(id, type): a row the person scrolls themselves reports the card that comes to rest in its middle
-  // (founder, 2026-12-22: the Where to… row inside the raised details). A scroll the row makes itself never counts.
-  const byHand = useRef(false);
-  const rest = useRef(null);
-  useEffect(() => () => clearTimeout(rest.current), []);
-  const settled = () => {
-    const el = scroller.current;
-    if (!el || !props.onSettle || !byHand.current) return;
-    byHand.current = false;
-    const mid = el.getBoundingClientRect();
-    const centre = mid.left + mid.width / 2;
-    let best = null;
-    let gap = Infinity;
-    el.querySelectorAll('[data-explore-id]').forEach((card) => {
-      const b = card.getBoundingClientRect();
-      const d = Math.abs(b.left + b.width / 2 - centre);
-      if (d < gap) { gap = d; best = card.getAttribute('data-explore-id'); }
-    });
-    const hit = best && (props.list || []).find((r) => String(r.m.id) === best);
-    if (hit && hit.m.id !== props.selectedId) props.onSettle(hit.m.id, hit.m.type);
-  };
-  const measure = () => {
-    const el = scroller.current;
-    if (!el) return;
-    const l = el.scrollLeft > 4;
-    const r = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
-    setEdges((p) => (p.l === l && p.r === r ? p : { l: l, r: r }));
-    if (props.onSettle && byHand.current) { clearTimeout(rest.current); rest.current = setTimeout(settled, 180); }
-  };
-  const hand = props.onSettle ? {
-    onPointerDown: () => { byHand.current = true; },
-    onTouchStart: () => { byHand.current = true; },
-    onWheel: () => { byHand.current = true; },
-  } : {};
-  useEffect(() => {
-    measure();
-    const t = setTimeout(measure, 80);
-    return () => clearTimeout(t);
-  }, [props.children && props.children.length]);
-  // The chosen card comes to the middle of its row, whether a pin or a card chose it (founder, 2026-11-25).
-  useEffect(() => {
-    const el = scroller.current;
-    const id = props.selectedId;
-    if (!el || !id || typeof el.scrollTo !== 'function') return;
-    const card = el.querySelector('[data-explore-id="' + cssId(id) + '"]');
-    if (!card) return;
-    const row = el.getBoundingClientRect();
-    const box = card.getBoundingClientRect();
-    const left = Math.max(0, el.scrollLeft + (box.left - row.left) - (el.clientWidth - box.width) / 2);
-    el.scrollTo({ left: left, behavior: matches(REDUCED_MQ) ? 'auto' : 'smooth' });
-  }, [props.selectedId, (props.list || []).map((r) => r.m.id).join('|')]);
-  const nudge = (dir: number) => {
-    const el = scroller.current;
-    if (el) el.scrollBy({ left: dir * Math.max(160, el.clientWidth * 0.8), behavior: matches(REDUCED_MQ) ? 'auto' : 'smooth' });
-  };
-  const Icon = window.Icon;
-  const P = S().panel || {};
-  // Always float arrows when the row overflows (phones included) — founder, 2026-11-22 Explore filters.
-  const showArrows = props.arrows !== false;
-  return h('div', { 'data-mv2': 'xrow-wrap' },
-    showArrows && edges.l ? h('button', { type: 'button', 'data-mv2': 'xarrow', 'data-dir': 'prev', 'aria-label': P.scrollLeft, onClick: () => nudge(-1) }, Icon ? h(Icon, { name: 'ChevronLeft', size: 16 }) : null) : null,
-    h('div', Object.assign({
-      'data-mv2': 'xrow', 'data-row': props.id, ref: scroller, onScroll: measure,
-    }, hand), props.children),
-    showArrows && edges.r ? h('button', { type: 'button', 'data-mv2': 'xarrow', 'data-dir': 'next', 'aria-label': P.scrollRight, onClick: () => nudge(1) }, Icon ? h(Icon, { name: 'ChevronRight', size: 16 }) : null) : null);
-}
-
 // ── The pin carousel (founder, 2026-11-18; polish 2026-11-22) ─────────
 // A pin tapped on the map home opens a row of cards at the foot of the map: that pin centred among its province
 // neighbours (nearest alternating left/right), with wrap so either swipe direction always has a card. The same cards
-// as the Explore row (XCard). Swiping, the arrows or a tap on a neighbour choose a card, and its pin lights on the
-// map. A second tap on the chosen card raises the panel, with that card's details (the listing sheet, inline) below
-// the cards. The levels and their history entries belong to the map screen (home.tsx); this component only draws
+// as in Explore's pull-up (ExploreKit.NearCard). Swiping, the arrows or a tap on a neighbour choose a card, and its pin
+// lights on the map. A second tap on the chosen card raises the panel, and that listing takes the cards' place. The levels and their history entries belong to the map screen (home.tsx); this component only draws
 // them and reports what was asked.
 
 /**
@@ -513,7 +168,11 @@ function peekOrder(target, markers, visible, cap: number) {
   const vis = Array.isArray(visible) ? new Set(visible) : null;
   const pool = (Array.isArray(markers) ? markers : [])
     .filter((m) => m && m.id !== target.id && m.type !== 'idea' && (!vis || vis.has(m.id)));
-  const others = rank(target, pool, null, Math.max(0, max - 1)).slice(0, Math.max(0, max - 1)).map((r) => r.m);
+  const far = window.MapV2Nearby.metersBetween;
+  const others = pool.filter((m) => typeof m.lat === 'number' && typeof m.lng === 'number')
+    .map((m) => ({ m, gap: far(target, m) }))
+    .sort((a, b) => (Number.isFinite(a.gap) ? a.gap : Infinity) - (Number.isFinite(b.gap) ? b.gap : Infinity) || String(a.m.title || '').localeCompare(String(b.m.title || '')))
+    .slice(0, Math.max(0, max - 1)).map((r) => r.m);
   // nearest alternate onto the right, then the left, so the target sits with neighbours either side
   const out = [target];
   for (let i = 0; i < others.length; i++) {
@@ -540,18 +199,18 @@ const hintCount = () => { try { return parseInt(window.localStorage.getItem(HINT
 const hintSet = (n: number) => { try { window.localStorage.setItem(HINT_KEY, String(n)); } catch { /* private mode: the hint just repeats */ } };
 
 /**
- * The details under the cards, once raised. Its clean-up runs while the details are still in the page, so it can say whether the
- * keyboard was in them: the cards then take the focus instead of dropping it to the page.
+ * A part of the raised panel. Its clean-up runs while it is still in the page, so it can say whether the keyboard was in it: the
+ * cards then take the focus instead of dropping it to the page.
  */
-function PeekDetails({ label, onLeave, children }: { label: any; onLeave: Fn; children?: React.ReactNode }) {
-  const own = useRef(null);
+function RaisedPart({ part, label, onLeave, children }: { part: string; label?: string; onLeave: () => void; children?: React.ReactNode }) {
+  const own = useRef<HTMLDivElement>(null);
   const leave = useRef(onLeave);
   leave.current = onLeave;
   useLayoutEffect(() => {
     const el = own.current;
     return () => { if (el && el.contains(document.activeElement)) leave.current(); };
   }, []);
-  return h('div', { ref: own, 'data-mv2': 'pinpeek-details', role: 'region', 'aria-label': label }, children);
+  return h('div', { ref: own, 'data-mv2': part, role: label ? 'region' : undefined, 'aria-label': label }, children);
 }
 
 /** The frame with an event's Updates, when the finger or the wheel is in it (event-updates.tsx). */
@@ -559,13 +218,18 @@ const innerScroll = (el) => (el && el.closest ? el.closest("[data-updates='scrol
 
 const SWIPE_SETTLE_MS = 140;   // a swipe has ended once the row has been still this long (snap and momentum included)
 const PULL_PX = 36;            // a vertical pull this long on the panel raises it or steps back
-/**
- * props: items (markers, in order), index, raised, origin + distWords (the cards' distance), sources (indexSources()),
- *        hidden, focusCard (a counter: move focus to the chosen card, for a pin chosen from the keyboard), onIndex(i),
- *        onRaise(), onBack(), onClose(), details(m, openFull) (the node under the cards when raised; openFull() opens the panel to its full height), returnFocus(id) (it closed
- *        with focus inside: `id` is the card that was chosen last).
- */
-function PinCarousel(props) {
+/** What stands in the panel, drawn by its host (explore-pin.tsx). `splash` lies behind the raised listing, `head` is its top, `details` the rest of it. */
+interface Item { id: string; type: string; title?: string }
+interface CarouselProps {
+  items: Item[]; index: number; raised: boolean; hidden?: boolean;
+  covered?: boolean;                         // a sheet is open over it: Escape is that one's
+  focusCard?: number;                        // a counter: the chosen card takes the focus (a pin chosen from the keyboard)
+  card: (item: Item, chosen: boolean, tap: () => void) => React.ReactNode;
+  splash?: React.ReactNode; head?: React.ReactNode; details?: (openFull: () => void) => React.ReactNode;
+  onIndex: (i: number) => void; onRaise: () => void; onBack: () => void; onClose: () => void;
+  returnFocus?: (id: string) => void;        // it closed with the focus inside: the card that was chosen last
+}
+function PinCarousel(props: CarouselProps) {
   const items = Array.isArray(props.items) ? props.items : [];
   const n = items.length;
   const index = Math.max(0, Math.min(n - 1, props.index || 0));
@@ -594,8 +258,6 @@ function PinCarousel(props) {
   const P = str.peek || {};
   const pullWords = window.MapV2Strings.sheet.pull;
   const Icon = window.Icon;
-  const near = window.MapV2Nearby;
-  const byKey = useMemo(() => indexSources(props.sources), [props.sources]);
   const current = items[index] || null;
   lastId.current = current ? current.id : '';
   useEffect(() => { setOpened(false); }, [raised, current && current.id]);
@@ -621,6 +283,7 @@ function PinCarousel(props) {
   }, [props.focusCard]);
   // Back down from the details with the keyboard: focus returns to the card they were opened from.
   const fromDetails = useRef(false);
+  const left = () => { fromDetails.current = true; };
   useEffect(() => {
     if (raised || !fromDetails.current) return;
     fromDetails.current = false;
@@ -654,11 +317,11 @@ function PinCarousel(props) {
   }, []);
   // Escape steps back one level, like Back (not while a full sheet is open over the carousel: that one takes it)
   useEffect(() => {
-    if (props.hidden) return undefined;
+    if (props.hidden || props.covered) return undefined;
     const onKey = (e) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); if (back.current) back.current(); } };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [props.hidden]);
+  }, [props.hidden, props.covered]);
 
   const onRowScroll = () => {
     if (!touched.current) return;
@@ -678,10 +341,6 @@ function PinCarousel(props) {
   // Whole preview (bar + body/cards): swipe down closes / steps back — not handle-only.
   // Raised body: only a FRESH downward swipe that starts at scroll-top can lower
   // (finger must lift after scrolling to the top, then swipe down again).
-  const peekX = () => {
-    const home = root.current && root.current.closest && root.current.closest("[data-mv2='home']");
-    return (home && !home.hasAttribute('data-narrow')) ? 'translateX(-50%) ' : '';
-  };
   const peekPx = () => {
     const el = root.current;
     if (!el) return 320;
@@ -729,10 +388,10 @@ function PinCarousel(props) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     // Back / Close / arrows / social chips / focus chrome own their clicks.
     if (e.target.closest && e.target.closest(
-      "[data-mv2='pinpeek-back'], [data-mv2='pinpeek-close'], [data-mv2='xarrow'], [data-mv2='xfocus-back'], [data-mv2='xfocus-close']",
+      "[data-mv2='pinpeek-back'], [data-mv2='pinpeek-close'], [data-mv2='xarrow']",
     )) return;
     const onBar = !!(e.target.closest && (
-      e.target.closest("[data-mv2='pinpeek-bar']") ||
+      e.target.closest("[data-mv2='pinpeek-bar'], [data-mv2='pinpeek-head']") ||
       e.target.closest("[data-mv2='handle']") ||
       e.target.closest("[data-mv2='handle-bar']")
     ));
@@ -757,7 +416,7 @@ function PinCarousel(props) {
     // Lowered: bar or the preview body/cards — vertical down closes (sideways stays with the row).
     pull.current = {
       x: e.clientX, y: e.clientY, id: e.pointerId, captured: false,
-      fromHandle: onBar, onlyDown: false, baseY: baseY, H: H, lastY: baseY,
+      fromHandle: onBar && !e.target.closest("[data-mv2='pinpeek-head']"), onlyDown: false, baseY: baseY, H: H, lastY: baseY,
     };
     // Handle/bar: capture immediately so a drag off the bar still gets moves (founder follow-finger).
     // Cards wait for a clear vertical before capture (sideways swipe keeps the row).
@@ -789,7 +448,7 @@ function PinCarousel(props) {
     p.lastY = y;
     el.style.transition = 'none';
     el.setAttribute('data-drag', '');   // the whole body shows while the panel follows the finger
-    el.style.transform = peekX() + 'translateY(' + y + 'px)';
+    el.style.transform = 'translateY(' + y + 'px)';
   };
   const finishPeekPull = (e) => {
     const p = pull.current;
@@ -828,12 +487,12 @@ function PinCarousel(props) {
   const touchApi = useRef<any>({});
   touchApi.current = {
     raised: raised, opened: opened, setOpened: setOpened, restY: restY, land: land,
-    peekPx: peekPx, peekX: peekX, clear: clearPeekDrag, onBack: props.onBack, onRaise: props.onRaise,
+    peekPx: peekPx, clear: clearPeekDrag, onBack: props.onBack, onRaise: props.onRaise,
   };
   useEffect(() => {
     const el = root.current;
     if (!el) return undefined;
-    const SKIP = "[data-mv2='pinpeek-bar'], [data-mv2='handle'], [data-mv2='pinpeek-back'], [data-mv2='pinpeek-close'], [data-mv2='xarrow']";
+    const SKIP = "[data-mv2='pinpeek-bar'], [data-mv2='pinpeek-head'], [data-mv2='handle'], [data-mv2='pinpeek-back'], [data-mv2='pinpeek-close'], [data-mv2='xarrow']";
     let t = null;
     const start = (e) => {
       t = null;
@@ -871,7 +530,7 @@ function PinCarousel(props) {
       if (t.trail.length > 6) t.trail.shift();
       el.style.transition = 'none';
       el.setAttribute('data-drag', '');
-      el.style.transform = touchApi.current.peekX() + 'translateY(' + Math.max(0, Math.min(t.H, t.base + t.dy)) + 'px)';
+      el.style.transform = 'translateY(' + Math.max(0, Math.min(t.H, t.base + t.dy)) + 'px)';
     };
     const end = (e) => {
       const g = t;
@@ -941,28 +600,19 @@ function PinCarousel(props) {
   };
   // wrap: province items loop, so either direction always has a neighbour when there is more than one
   const step = (d: number) => { if (n > 1) props.onIndex((index + d + n) % n); };
-  const meters = (m) => (props.origin && near ? near.metersBetween(props.origin, m) : NaN);
   const iconBtn = (attrs, icon: string, word?: any) => h('button', Object.assign({ type: 'button' }, attrs),
     Icon ? h(Icon, { name: icon, size: 18 }) : null, word ? h('span', null, word) : null);
 
   return h('section', {
-    ref: root, 'data-mv2': 'pinpeek', 'data-raised': raised ? '' : undefined, 'data-rest': raised && !opened ? '' : undefined, hidden: props.hidden || undefined,
+    ref: root, className: 'ex', 'data-mv2': 'pinpeek', 'data-raised': raised ? '' : undefined, 'data-rest': raised && !opened ? '' : undefined, hidden: props.hidden || undefined,
     'data-hint': hint && !raised ? '' : undefined,
     onAnimationEnd: (e: React.AnimationEvent<HTMLElement>) => { if (e.animationName === 'mv2-pp-tug') setHint(false); },
     'aria-label': P.label,
     onPointerDown: onPullDown, onPointerMove: onPullMove, onPointerUp: onPullUp,
     onPointerCancel: onPullCancel,
   },
+    raised ? props.splash : null,
     h('div', { 'data-mv2': 'pinpeek-bar' },
-      raised ? iconBtn({
-        'data-mv2': 'pinpeek-back',
-        // Back = one level (raised → cards → closed via onBack).
-        onClick: (e) => {
-          e.stopPropagation();
-          if (swallow.current) { swallow.current = false; return; }
-          if (props.onBack) props.onBack();
-        },
-      }, 'ChevronLeft', P.back) : null,
       h('span', { 'data-mv2': 'pinpeek-status', role: 'status', 'aria-live': 'polite' },
         current ? h('span', { 'data-mv2': 'sr' }, current.title || '') : null),
       h('button', {
@@ -979,11 +629,11 @@ function PinCarousel(props) {
         },
       },
         h('span', { 'data-mv2': 'handle-bar', 'aria-hidden': 'true' })),
-      h('span', { 'data-mv2': 'drawer-mark', 'aria-hidden': 'true' },
+      raised ? null : h('span', { 'data-mv2': 'drawer-mark', 'aria-hidden': 'true' },
         (window.MapV2Strings && window.MapV2Strings.explore && window.MapV2Strings.explore.panel
           && window.MapV2Strings.explore.panel.brandMark) || ''),
-      iconBtn({
-        // X = close the whole carousel / go home.
+      raised ? null : iconBtn({
+        // X = close the whole carousel / go home. Raised, the listing's own top has the way out.
         'data-mv2': 'pinpeek-close', 'aria-label': P.close,
         onClick: (e) => {
           e.stopPropagation();
@@ -991,6 +641,7 @@ function PinCarousel(props) {
           if (props.onClose) props.onClose();
         },
       }, 'X')),
+    raised && props.head ? h(RaisedPart, { key: 'head:' + lastId.current, part: 'pinpeek-head', onLeave: left }, props.head) : null,
     // Body owns vertical scroll when raised (bar stays fixed). Lowered: no independent scroll.
     h('div', { ref: body, 'data-mv2': 'pinpeek-body' },
       h('div', { 'data-mv2': 'xrow-wrap', 'data-peek': '' },
@@ -1010,174 +661,21 @@ function PinCarousel(props) {
             if (start.index === 0 && dx > 40) { touched.current = false; props.onIndex(n - 1); }
             else if (start.index === n - 1 && dx < -40) { touched.current = false; props.onIndex(0); }
           }, onWheel: touch,
-        }, items.map((m, i) => h(XCard, {
-          key: 'peek:' + m.id, m: m, meters: meters(m), rec: byKey.get(m.type + ':' + m.id),
-          groupWords: str.groups, distWords: props.distWords || {},
-          peek: true, selected: i === index, showHours: false,
-          detailsCue: !raised, cueLabel: P.detailsCue || P.detailsBadge || '',
-          onOpen: tap,
-        }))),
+        }, items.map((m, i) => h(React.Fragment, { key: 'peek:' + m.id }, props.card(m, i === index, () => tap(m.id))))),
         n > 1 ? iconBtn({ 'data-mv2': 'xarrow', 'data-dir': 'next', 'aria-label': P.next, onClick: () => step(1) }, 'ChevronRight') : null),
-      /* Opening-hours peek under the card (mockup): hint of what’s below; tap raises. */
-      !raised && current && current.type === 'place' && (() => {
-        const rec = byKey.get(current.type + ':' + current.id) || {};
-        const hours = (rec.openHours || current.openHours || '').trim();
-        if (!hours) return null;
-        return h('button', {
-          type: 'button', 'data-mv2': 'pinpeek-hours',
-          'aria-label': P.detailsCue || P.raise || '',
-          onClick: (e: React.MouseEvent<HTMLButtonElement>) => {
-            e.stopPropagation();
-            if (swallow.current) return;
-            if (props.onRaise) props.onRaise();
-          },
-        },
-          Icon ? h(Icon, { name: 'Clock', size: 14 }) : null,
-          h('span', null, P.hoursPeek || ''),
-          Icon ? h(Icon, { name: 'ChevronRight', size: 14 }) : null);
-      })(),
-      raised && current && props.details ? h(PeekDetails, {
-        label: P.details ? P.details(current.title || '') : '', onLeave: () => { fromDetails.current = true; },
-      }, props.details(current, () => setOpened(true))) : null));
-}
-
-// An id inside an attribute selector: listing ids are uuids or slugs, but never trust that.
-function cssId(id: string) {
-  const s = String(id);
-  return window.CSS && window.CSS.escape ? window.CSS.escape(s) : s.replace(/["\\]/g, '\\$&');
-}
-
-/**
- * Nested Explore inside the raised pin peek (founder, 2026-11-22): the same Where to… tiles, Near & now /
- * New / Nearby rows and Explore button as the default pull-up, below the profile. Choosing a tile or row
- * focuses that block in this panel (and filters the map); clearing focus returns to the browse layout.
- * props: markers, sources, origin, user (the person's own location, when known: rows measured from it keep to the
- * nearby radius), focus, distWords, selectedId, onFocus, onOpen(id, type), onSeeAll(), onWhere(id, type) (a card of
- * the Where to… row tapped or scrolled to: the map takes it as a first touch).
- */
-function PeekExplore(props) {
-  const nearKm = useNearKm();
-  const str = S();
-  const P = str.panel || {};
-  const Icon = window.Icon;
-  const focus = props.focus || null;
-  const tile = focus && focus.kind === 'tile' ? focus.id : '';
-  const sec = focus && focus.kind === 'sec' ? focus.id : '';
-  const byKey = useMemo(() => indexSources(props.sources), [props.sources]);
-  const origin = props.origin || null;
-  const markers = (Array.isArray(props.markers) ? props.markers : []).filter((m) => m && m.type !== 'idea' && (m.type !== 'contributor' || m.popUp));
-  const pool = markers;
-  // the same nearby radius as the main panel, when measured from where the person is
-  const limit = nearbyLimit(origin, props.user, nearKm);
-  const ranked = (list, cap: number) => rank(origin, list, props.selectedId, cap || 12, limit);
-  const anywhere = (list, cap: number) => rank(origin, list, props.selectedId, cap || 12);
-  const current = tileOf(tile);
-  const tileItems = current ? ranked(pool.filter((m) => tileMatches(current.id, m)), 12) : [];
-  const now = Date.now();
-  const soon = (m) => { const t = Date.parse(m.startsAt || ''); return !isNaN(t) && t >= now && t - now <= 6 * HOUR; };
-  const weekend = weekendBounds(now);
-  const rows = {
-    around: nearAndNow(ranked, pool, soon),
-    weekend: ranked(pool.filter((m) => m.type === 'event' && (() => { const t = Date.parse(m.startsAt || ''); return !isNaN(t) && t >= weekend.start && t <= weekend.end; })()), 12),
-    online: anywhere(pool.filter((m) => looksOnline(m, byKey.get(m.type + ':' + m.id))), 12),
-    fresh: ranked(pool.filter((m) => { const t = Date.parse(m.createdAt || ''); return !isNaN(t) && now - t >= 0 && now - t <= NEW_WINDOW; }), 12)
-      .sort((a, b) => Date.parse(b.m.createdAt || '') - Date.parse(a.m.createdAt || '')),
-    more: ranked(pool.filter((m) => m.type !== 'idea'), 16),
-  };
-  const loaded = isLoaded(props);
-  const poolCounts = useMemo(() => tileCounts(pool), [props.markers]);
-  const counts = loaded ? poolCounts : {};
-  const shownTiles = TILES.filter((t) => counts[t.id] > 0 || t.id === tile);
-  const catIds = shownTiles.filter((t) => counts[t.id] > 0).map((t) => CAT_PREFIX + t.id);
-  catIds.forEach((id) => { rows[id] = ranked(pool.filter((m) => tileMatches(id.slice(CAT_PREFIX.length), m)), 12); });
-  const SEC_IDS = orderRows(catIds);
-  // a row in focus tells the map which pins it holds
-  const held = sec && rows[sec] ? rows[sec].map((r) => r.m.id).join('|') : '';
-  useEffect(() => { if (held && props.onSectionIds) props.onSectionIds(held.split('|')); }, [held]);
-  const setFocus = (next) => { if (props.onFocus) props.onFocus(next); };
-  const chooseTile = (id: string) => setFocus(tile === id ? null : { kind: 'tile', id: id });
-  const chooseRow = (id) => setFocus(sec === id ? null : { kind: 'sec', id: id });
-  const rowTitle = (id) => (isCatRow(id) ? ((catTile(id) || ({} as any)).word || id) : (P[id] || id));
-  const rowHint = (id) => (isCatRow(id) ? '' : (P[id + 'Hint'] || ''));
-  const distWords = props.distWords || str;
-  // the Where to… row (a tile chosen here): a card the person scrolls to counts as chosen, like a tap (props.onWhere)
-  const settle = (id) => (id === 'tile' && props.onWhere ? (cid, ctype) => props.onWhere(cid, ctype) : undefined);
-  const cards = (id, list) => h(XRow, { id: id, fine: true, list: list, selectedId: props.selectedId, onSettle: settle(id) }, list.map((r) => h(XCard, {
-    key: 'nest:' + id + ':' + r.m.id, m: r.m, meters: r.meters, rec: byKey.get(r.m.type + ':' + r.m.id),
-    groupWords: str.groups, distWords: distWords,
-    selected: props.selectedId === r.m.id,
-    detailsCue: true, cueLabel: (str.peek && (str.peek.detailsCue || str.peek.detailsBadge)) || '',
-    onOpen: (cid, ctype) => {
-      if (id === 'tile' && props.onWhere) { props.onWhere(cid, ctype); return; }
-      if (props.onOpen) props.onOpen(cid, ctype);
-    },
-  })));
-  const tab = (id: string, word, icon: string, on: boolean, onClick: Fn, extra) => h('button', Object.assign({
-    key: id, type: 'button', 'data-mv2': 'explore-tile', 'data-tab': id,
-    role: 'tab', 'aria-selected': on ? 'true' : 'false', onClick: onClick,
-  }, extra), icon && Icon ? h(Icon, { name: icon, size: 16 }) : null, h('span', null, word));
-
-  if (tile || sec) {
-    const list = tile ? tileItems : (rows[sec] || []);
-    return h('div', { 'data-mv2': 'peek-explore', 'data-focus': tile ? 'tile' : 'sec' },
-      h('div', { 'data-mv2': 'xfocus', 'data-focus': tile ? 'tile' : 'sec' },
-        h('div', { 'data-mv2': 'xfocus-chrome' },
-          h('button', {
-            type: 'button', 'data-mv2': 'xfocus-back', 'aria-label': P.closeRow || P.allTypes,
-            onClick: () => setFocus(null),
-          }, Icon ? h(Icon, { name: 'ChevronLeft', size: 18 }) : null),
-          h('button', {
-            type: 'button', 'data-mv2': 'xfocus-close', 'aria-label': P.lower,
-            onClick: () => setFocus(null),
-          }, Icon ? h(Icon, { name: 'X', size: 18 }) : null)),
-        tile
-          ? h('div', { 'data-mv2': 'explore-tiles', 'data-tabs': '', role: 'tablist', 'aria-label': P.where },
-            shownTiles.map((t) => tab(t.id, t.word, t.icon, tile === t.id, () => chooseTile(t.id), { 'data-tile': t.id })))
-          : h('div', { 'data-mv2': 'explore-tiles', 'data-tabs': '', role: 'tablist', 'aria-label': P.rows },
-            SEC_IDS.filter((id) => (rows[id] || []).length || id === sec).map((id) => tab(id, rowTitle(id), null, sec === id, () => chooseRow(id), { 'data-sec': id }))),
-        list.length ? cards(tile ? 'tile' : sec, list)
-          : h('p', { 'data-mv2': 'explore-empty' }, tile ? (P.emptyTile ? P.emptyTile(current ? current.word : '') : '') : (P.emptyRow || ''))));
-  }
-
-  const whereBlock = () => {
-    if (!loaded) {
-      return h('div', { 'data-mv2': 'where-block', 'data-loading': '' },
-        h('h3', { 'data-mv2': 'where-lead' }, P.whereLead || P.where),
-        h('div', { 'data-mv2': 'explore-tiles', 'aria-hidden': 'true' },
-          [0, 1, 2, 3, 4].map((i) => h('span', { key: i, 'data-mv2': 'explore-tile', 'data-skeleton': '' }))));
-    }
-    if (!shownTiles.length) return null;
-    return h('div', { 'data-mv2': 'where-block' },
-      h('h3', { 'data-mv2': 'where-lead' }, P.whereLead || P.where),
-      h('div', { 'data-mv2': 'explore-tiles', role: 'group', 'aria-label': P.where },
-        shownTiles.map((t) => h('button', {
-          key: t.id, type: 'button', 'data-mv2': 'explore-tile', 'data-tile': t.id, 'data-tab': t.id,
-          onClick: () => chooseTile(t.id),
-        }, Icon ? h(Icon, { name: t.icon, size: 24 }) : null, h('span', null, t.word)))));
-  };
-  return h('div', { 'data-mv2': 'peek-explore' },
-    whereBlock(),
-    SEC_IDS.map((id) => ((rows[id] || []).length ? h('section', { key: id, 'data-mv2': 'xsec', 'data-sec': id, 'aria-label': rowTitle(id) },
-      h('div', { 'data-mv2': 'xsec-h' },
-        h('h3', null, h('button', { type: 'button', 'data-mv2': 'xsec-go', onClick: () => chooseRow(id) }, rowTitle(id))),
-        rowHint(id) ? h('small', null, rowHint(id)) : null),
-      isCatRow(id) ? h(LazyBlock, { rows: rows[id].length }, (() => cards(id, rows[id])) as any) : cards(id, rows[id])) : null)),
-    // The nav is hidden while this pull-up is up, so this is the way to the Explore page from here: kept, but compact.
-    h('button', {
-      type: 'button', 'data-mv2': 'explore-more', 'data-compact': '', 'aria-label': P.seeAll,
-      onClick: () => { if (props.onSeeAll) props.onSeeAll(); },
-    },
-      Icon ? h(Icon, { name: 'Compass', size: 16 }) : null,
-      h('small', null, P.seeAll)));
+      raised && current && props.details ? h(RaisedPart, {
+        key: 'of:' + current.id, part: 'pinpeek-details', label: P.details ? P.details(current.title || '') : '', onLeave: left,
+      }, props.details(() => setOpened(true))) : null),
+    // at rest the body holds only what shows, so nothing focused is off the screen
+    raised ? h('i', { 'data-mv2': 'pinpeek-rest', 'aria-hidden': 'true' }) : null);
 }
 
 /** True on a phone-width screen, where the folding nav sits at the foot (the home screen clears room for it). */
 const useNarrow = () => useMedia(NARROW_MQ);
 
 export const MapV2Explore = {
-  GROUPS, nearbyLimit, GROUP_OF, categoryChoices, GroupChips, TILES, NO_TILE, groupOf, tileOf, tileMatches, tileFor, catTile, tileCounts, PANEL_ORDER, orderRows, rank, useNarrow, indexSources, cardFor,
-  peekOrder, nearestIndex, PinCarousel, PeekExplore,
-  placeWhereLine, eventDateLine, cardMetaLine, looksStreet,
+  GROUPS, GROUP_OF, categoryChoices, GroupChips, TILES, NO_TILE, groupOf, tileMatches, tileFor, useNarrow,
+  peekOrder, nearestIndex, PinCarousel, looksStreet,
   lastView: () => lastView,
   /** The pull-up (explore-near.tsx) says where the map looks each time it settles; Me and Explore measure from it off the map. */
   keepView: (v: typeof lastView | null) => { if (v) lastView = v; return v; },

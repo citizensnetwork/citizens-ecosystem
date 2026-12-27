@@ -1,12 +1,14 @@
 // ════════════════════════════════════════════════════════════════════
-//  Citizens Connect — what a person can do with a listing: one list of buttons for the pull-up and the full pages (founder, 2026-12-23).
+//  Citizens Connect — what a person can do with a listing: one list of buttons for Explore's listing and the full pages (founder, 2026-12-23).
 //  ------------------------------------------------------------------
-//  Four equal buttons stand under a listing's name: Connect, the two its Contributor chose (the portal's Preferences,
-//  contributor_display, migration 225), and More. Everything else waits under More, so nothing is lost and nothing crowds.
+//  A full page has four equal buttons under the name: Connect, the two its Contributor chose (the portal's Preferences,
+//  contributor_display, migration 225), and More, which holds the rest. A listing in Explore or over the map draws the same list as one
+//  row of Explore's buttons that goes on sideways (explore-listing.tsx, founder 2026-12-27), so nothing is lost either way.
 //
 //    ListingActions.useActions   every button this listing really has, in one shape, and where each one stands. A button with
 //                                nothing behind it (no website, no pin, no phone) is not in the list
-//    ListingActions.Tiles        the four buttons, with the dialogs they open: More, Contact, the QR code, Connect's own question
+//    ListingActions.Tiles        the four buttons of a full page, with the dialogs they open
+//    ListingActions.Dialogs      only the dialogs: More, Contact, the QR code, Connect's own question
 //    ListingActions.Dialog       the centred dialog More and Contact share (docs/DESIGN_SYSTEM.md, "The centred reader"); an update's
 //                                menu and its writing form use it too (event-updates.tsx)
 //
@@ -178,28 +180,15 @@ function Dialog({ title, listing, actions, onClose, returnFocus, children }: { t
     document.body);
 }
 
-/** `full`: the pull-up's first line under More, the way to the listing's own page. */
-function Tiles({ actions, full }: { actions: any; full?: any }) {
+/** What one of its buttons can open: the ways to get hold of them, and their QR code. `opener`: what gets the focus back. */
+function Dialogs({ actions, opener }: { actions: any; opener?: any }) {
   const Str = S();
-  const more = useRef(null);
   const { open, setOpen, contact } = actions;
   const shut = () => setOpen(null);
-  // a dialog opened from a line of More has nothing to give focus back to there: More itself takes it
-  const opener = open && (open.from.closest("[data-mv2='la-dialog']") ? more.current : open.from);
-  const under = (full ? [Object.assign({ key: 'full', icon: 'ArrowUpRight' }, full)] : []).concat(actions.rest);
+  const from = opener || (open && open.from);
   return h(React.Fragment, null,
-    h('div', { 'data-mv2': 'hero-tiles', role: 'group', 'aria-label': Str.pull.actions },
-      actions.connect ? h(Press, { action: actions.connect, part: 'hero-tile', primary: true }) : null,
-      actions.waiting
-        ? [1, 2].map((n) => h('span', { key: 'w' + n, 'data-mv2': 'hero-tile', 'data-skeleton': '', 'aria-hidden': 'true' }))
-        : actions.chosen.map((a) => h(Press, { key: a.key, action: a, part: 'hero-tile' })),
-      under.length ? h('button', {
-        type: 'button', ref: more, 'data-mv2': 'hero-tile', 'data-action': 'more', 'aria-haspopup': 'dialog',
-        onClick: (e: React.MouseEvent<HTMLButtonElement>) => setOpen({ kind: 'more', from: e.currentTarget }),
-      }, Glyph({ name: 'MoreHorizontal', size: 20 }), h('span', null, Str.pull.more)) : null),
-    open && open.kind === 'more' ? h(Dialog, { title: actions.name, listing: actions.listing, actions: under, returnFocus: opener, onClose: shut }) : null,
     open && open.kind === 'contact' ? h(Dialog, {
-      title: Str.lp.contactLabel, listing: actions.listing, returnFocus: opener, onClose: shut,
+      title: Str.lp.contactLabel, listing: actions.listing, returnFocus: from, onClose: shut,
       actions: contact.choices.map((c) => (c.kind === 'message' ? { key: c.key, icon: c.icon, label: c.label, onClick: actions.message } : c)),
     }) : null,
     open && open.kind === 'qr' ? ReactDOM.createPortal(h(window.MapV2QR.Dialog, {
@@ -207,10 +196,31 @@ function Tiles({ actions, full }: { actions: any; full?: any }) {
       url: window.CC_ROUTES.publicUrl('/c/' + actions.slug, {
         native: !!(window.CapCore && window.CapCore.isNativePlatform && window.CapCore.isNativePlatform()), webOrigin: window.MapV2QR.PUBLIC_ORIGIN,
       }),
-      name: actions.name, slug: actions.slug, strings: Str.qr, returnFocus: opener, onClose: shut,
+      name: actions.name, slug: actions.slug, strings: Str.qr, returnFocus: from, onClose: shut,
     }), document.body) : null,
     actions.question);
 }
 
-export const ListingActions = { useActions, Tiles, Dialog, webHref, telHref, mailHref };
+/** The buttons of a listing's own page. */
+function Tiles({ actions }: { actions: any }) {
+  const Str = S();
+  const more = useRef(null);
+  const { open, setOpen } = actions;
+  // a dialog opened from a line of More has nothing to give focus back to there: More itself takes it
+  const opener = open && (open.from.closest("[data-mv2='la-dialog']") ? more.current : open.from);
+  return h(React.Fragment, null,
+    h('div', { 'data-mv2': 'hero-tiles', role: 'group', 'aria-label': Str.pull.actions },
+      actions.connect ? h(Press, { action: actions.connect, part: 'hero-tile', primary: true }) : null,
+      actions.waiting
+        ? [1, 2].map((n) => h('span', { key: 'w' + n, 'data-mv2': 'hero-tile', 'data-skeleton': '', 'aria-hidden': 'true' }))
+        : actions.chosen.map((a) => h(Press, { key: a.key, action: a, part: 'hero-tile' })),
+      actions.rest.length ? h('button', {
+        type: 'button', ref: more, 'data-mv2': 'hero-tile', 'data-action': 'more', 'aria-haspopup': 'dialog',
+        onClick: (e: React.MouseEvent<HTMLButtonElement>) => setOpen({ kind: 'more', from: e.currentTarget }),
+      }, Glyph({ name: 'MoreHorizontal', size: 20 }), h('span', null, Str.pull.more)) : null),
+    open && open.kind === 'more' ? h(Dialog, { title: actions.name, listing: actions.listing, actions: actions.rest, returnFocus: opener, onClose: () => setOpen(null) }) : null,
+    h(Dialogs, { actions, opener }));
+}
+
+export const ListingActions = { useActions, Tiles, Dialogs, Dialog, webHref, telHref, mailHref };
 window.ListingActions = ListingActions;

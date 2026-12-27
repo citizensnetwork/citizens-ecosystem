@@ -82,8 +82,12 @@ declare global {
     ExploreKit: typeof import('./app/explore-kit').ExploreKit;
     // explore-lib.tsx
     ExploreLib: typeof import('./app/explore-lib').ExploreLib;
+    // explore-listing.tsx
+    ExploreListing: typeof import('./app/explore-listing').ExploreListing;
     // explore-near.tsx
     ExploreNear: typeof import('./app/explore-near').ExploreNear;
+    // explore-pin.tsx
+    ExplorePin: typeof import('./app/explore-pin').ExplorePin;
     // explore-sheets.tsx
     ExploreSheets: typeof import('./app/explore-sheets').ExploreSheets;
     // home.tsx

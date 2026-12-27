@@ -3,17 +3,18 @@
 //  ------------------------------------------------------------------
 //  "A pull-up is a quick select and scroll glimpse" (founder); the whole page digs deeper. It shows what is near, kind by kind, only
 //  kinds with something in them, nearest first, at most eight cards. The map shows those same listings and nothing else while it is
-//  up; the chosen card's pin is the gold one. Pressing the chosen card again opens the listing over the map.
+//  up; the chosen card's pin is the gold one. Pressing the chosen card again opens the listing in the same panel a pin opens
+//  (explore-pin.tsx; founder, 2026-12-27), and closing it brings this pull-up back as it was.
 //
 //  Three heights: 'rest' (only the nav), 'low' (its name and the kinds, so the map can be seen) and 'up'. A pull follows the finger and
 //  settles on the next one; up from 'up' is the whole page. A wide screen has no rest: it keeps the low one beside the map.
 //    Explore in the nav     up, and pressed again the whole page          Map in the nav     rest
 //    a tap on empty map     rest, and with nothing open the low one (home.tsx decides, `restSignal` and `stripSignal`)
 //
-//  showOnMap(app, key) is the way here from the page and from a full listing: the map, that listing's pin and its sheet, and a
+//  showOnMap(app, key) is the way here from the page and from a full listing: the map, that listing's pin and its pull-up, and a
 //  button back to where the person was. Directions live here only (founder, 2026-12-26).
 //
-//  What is near is worked out in explore-lib, drawn with explore-kit, opened by explore-sheets. Words: MapV2Strings.ex and
+//  What is near is worked out in explore-lib, drawn with explore-kit. Words: MapV2Strings.ex and
 //  explore.panel (the nav). Styles: assets/explore.css; the nav's own are in map-v2.css (4757). Public surface: window.ExploreNear.
 // ════════════════════════════════════════════════════════════════════
 import type { PointerEvent as Press, MouseEvent as Click, KeyboardEvent as Key, RefObject } from 'react';
@@ -32,25 +33,23 @@ interface Spot { lat: number; lng: number }
 interface MapApi {
   view: () => { centre: Spot | null; user: Spot | null }; onView: (fn: () => void) => () => void;
   frame: (points: Spot[], foot: number) => void; revealSelected: (foot: number, id: string, minZoom?: number) => void;
-  survey: (lat: number, lng: number, zoom: number, opts: { band: boolean; foot: number }) => void;
 }
 interface Marker { id: string; type: string }
 interface Props {
   hidden: boolean; markers: Marker[]; apiRef: RefObject<MapApi | null>; peek: boolean; level: number; onLevelReset: () => void;
-  restSignal: number; stripSignal: number; pin: { id: string; type: string; n: number } | null;
-  onMode: (mode: string) => void; onShown: (keys: string[] | null) => void; onSelect: (id: string | null, type?: string) => void; onGo: (page: string, params?: Record<string, string>) => void;
+  restSignal: number; stripSignal: number;
+  onMode: (mode: string) => void; onShown: (keys: string[] | null) => void; onSelect: (id: string | null) => void; onOpen: (id: string, type: string, zoom?: number) => void; onGo: (page: string, params?: Record<string, string>) => void;
 }
 
 const SHOW = 'cc_ex_show';
 const CARD_ZOOM = 14;            // the zoom a chosen listing is shown at, as everywhere on the map (home.tsx)
-const SHEET = 0.66;              // a listing's sheet over the map takes at most this much of the screen
 const SETTLE = 220;
 const TOP: Record<Level, number> = { rest: 1, low: 0.69, up: 0.4 };      // where each height begins, as a share of the screen
 const FLICK = 0.45;              // px per ms
 const PULL = 60;
 interface Shown { key: string; back: { page: string; params?: Record<string, string> } }
 
-/** Show a listing on the map: its pin in the middle, its sheet open, and a button back to the screen it was asked from. */
+/** Show a listing on the map: its pin in view, its pull-up open, and a button back to the screen it was asked from. */
 function showOnMap(app: { go: (page: string, params?: Record<string, string>) => void }, key: string, back?: Shown['back']) {
   const shown: Shown = { key, back: back || { page: 'explore' } };
   try { window.sessionStorage.setItem(SHOW, JSON.stringify(shown)); } catch { /* private mode: the event below still carries it */ }
@@ -69,7 +68,7 @@ function takeShown(): Shown | null {
 const NAV: { id: string; kind: string; page?: string }[] = [{ id: 'me', kind: 'Me', page: 'profile' }, { id: 'map', kind: 'Map' }, { id: 'do', kind: 'Do' }, { id: 'explore', kind: 'Explore', page: 'explore' }];
 
 function Panel(props: Props) {
-  const { apiRef, onMode, onShown, onSelect, onGo, peek, hidden } = props;
+  const { apiRef, onMode, onShown, onSelect, onOpen, onGo, peek, hidden } = props;
   const [from, setFrom] = useState<From | null>(null);
   const x = window.ExploreSheets.useExplore(from);
   const radius = window.MapV2Nearby.useRadiusKm() as number;
@@ -119,7 +118,6 @@ function Panel(props: Props) {
   const cards = useMemo(() => (now ? now.rows.slice(0, L.NEAR_CARDS) : []), [now]);
   const first = cards.find((r) => r.key === sel) || cards[0] || null;
   const later = useMemo(() => L.laterThisWeek(rows, x.now, km), [rows, x.now, km]);
-  const s = window.ExploreSheets.useSheets(x, { onMap: true });
   const open = level === 'up';
   const foot = (share: number) => Math.round((box.current && box.current.parentElement ? box.current.parentElement.clientHeight : window.innerHeight) * share);
 
@@ -128,40 +126,27 @@ function Panel(props: Props) {
   useEffect(() => { onShown(shown ? shown.split('|') : null); }, [shown, onShown]);
   useEffect(() => () => onShown(null), [onShown]);
   const firstId = open && first ? first.id : '';
-  const firstType = first ? first.type : '';
-  useEffect(() => { if (firstId) onSelect(firstId, firstType); }, [firstId, firstType, onSelect]);
+  useEffect(() => { if (firstId) onSelect(firstId); }, [firstId, onSelect]);
   const was = useRef<Level>(level);
   useEffect(() => {
     const before = was.current;
     was.current = level;
-    if (before === 'up' && level !== 'up' && !peek && !s.top) onSelect(null);
-  }, [level, peek, s.top, onSelect]);
+    if (before === 'up' && level !== 'up' && !peek) onSelect(null);
+  }, [level, peek, onSelect]);
   useEffect(() => {
     if (!shown || !apiRef.current) return;
     ours.current = true;
     apiRef.current.frame(cards.map((r) => ({ lat: r.lat, lng: r.lng })), foot(1 - TOP.up));
   }, [shown, apiRef]);   // eslint-disable-line react-hooks/exhaustive-deps
 
-  const look = useCallback((r: Row, share: number, zoom?: number) => {
-    const api = apiRef.current;
-    if (!api) return;
-    ours.current = true;
-    if (zoom) api.survey(r.lat, r.lng, zoom, { band: true, foot: foot(share) });
-    else api.revealSelected(foot(share), r.id);
-  }, [apiRef]);
-  const show = useCallback((r: Row, zoom?: number) => { onSelect(r.id, r.type); s.only('l:' + r.key); look(r, SHEET, zoom); }, [onSelect, s.only, look]);   // eslint-disable-line react-hooks/exhaustive-deps
+  /** Open a listing; when it closes, its card is still the chosen one. */
+  const show = useCallback((r: Row, zoom?: number) => { ours.current = true; setSel(r.key); onOpen(r.id, r.type, zoom); }, [onOpen]);
   const press = (r: Row) => {
     if (first && r.key === first.key) { show(r); return; }
     setSel(r.key);
-    look(r, 1 - TOP.up);
+    ours.current = true;
+    if (apiRef.current) apiRef.current.revealSelected(foot(1 - TOP.up), r.id);
   };
-  // a pin pressed while the pull-up is up opens what it stands for
-  const pin = props.pin;
-  useEffect(() => {
-    if (!pin) return;
-    const r = x.find(pin.type + ':' + pin.id);
-    if (r) { setSel(r.key); show(r); }
-  }, [pin]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── asked for from another screen ──
   const wanted = useRef<Shown | null>(null);
@@ -190,18 +175,12 @@ function Panel(props: Props) {
   const full = () => onGo('explore', {});
   const up = () => { if (level === 'up') full(); else to('up'); };
   const down = () => to(level === 'up' ? 'low' : 'rest');
-  const mode = s.top ? 'sheet' : level;
-  useEffect(() => { onMode(mode); }, [mode, onMode]);
-  const closeSheet = s.close;
-  const sheetUp = !!s.top;
+  useEffect(() => { onMode(level); }, [level, onMode]);
   const { restSignal, stripSignal } = props;
-  useEffect(() => {
-    if (!restSignal) return;
-    if (sheetUp) { closeSheet(); if (chosen !== 'up') onSelect(null); } else to('rest');
-  }, [restSignal]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (restSignal) to('rest'); }, [restSignal, to]);
   useEffect(() => { if (stripSignal) to('low'); }, [stripSignal, to]);
   useEffect(() => {
-    const rest = () => { closeSheet(); to('rest'); };
+    const rest = () => to('rest');
     // The nav's Explore, from another screen: the shell leaves a flag and goes home, and the pull-up comes up here.
     const raise = () => {
       let flag = '';
@@ -213,13 +192,13 @@ function Panel(props: Props) {
     window.addEventListener('cc-rail-map', rest);
     window.addEventListener('cc-crown-home', rest);
     return () => { window.removeEventListener('cc-explore-raise', raise); window.removeEventListener('cc-rail-map', rest); window.removeEventListener('cc-crown-home', rest); };
-  }, [to, closeSheet]);
+  }, [to]);
   useEffect(() => {
-    if (!open || sheetUp) return undefined;
+    if (!open) return undefined;
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); to('low'); } };
     document.addEventListener('keydown', key);
     return () => document.removeEventListener('keydown', key);
-  }, [open, sheetUp, to]);
+  }, [open, to]);
   useEffect(() => { if (!open && body.current) body.current.scrollTop = 0; }, [open]);
 
   // ── a pull ──
@@ -322,7 +301,6 @@ function Panel(props: Props) {
   const navGo = (it: { id: string; page?: string }) => () => {
     if (it.id === 'do') { setDoor(!door); return; }
     setDoor(false);
-    closeSheet();
     if (it.id === 'map') { if (props.level) props.onLevelReset(); setBack(null); onSelect(null); to('rest'); return; }
     if (it.id === 'explore' && !open) { to('up'); return; }
     if (it.page) onGo(it.page, {});
@@ -331,7 +309,7 @@ function Panel(props: Props) {
   const low = level !== 'up';
 
   return h('div', { 'data-mv2': 'explore-host', 'data-mode': level, hidden: hidden || undefined },
-    back && level === floor ? h('div', { className: 'ex' }, h('button', { type: 'button', className: 'ex-pill ex-backto', onClick: () => { closeSheet(); setBack(null); onSelect(null); onGo(back.page, back.params); } },
+    back && (peek || level === floor) ? h('div', { className: 'ex' }, h('button', { type: 'button', className: 'ex-pill ex-backto', onClick: () => { setBack(null); onSelect(null); onGo(back.page, back.params); } },
       h(K.Ico, { n: 'back', s: 18, w: 2.2 }), back.page === 'explore' ? W.backTo : W.back)) : null,
     h('section', { ref: box, className: 'ex ex-near', 'data-mv2': 'explore', 'data-level': level, 'aria-label': W.near.title, inert: level === 'rest' },
       h('div', { className: 'ex-near-fade', 'aria-hidden': 'true' }),
@@ -345,7 +323,7 @@ function Panel(props: Props) {
             .map((k) => h('button', { key: k.id, type: 'button', className: 'ex-pill', 'data-kind': k.id, 'aria-pressed': k.on, onClick: k.go }, h(K.Ico, { n: k.icon, s: 18 }), k.label))) : null,
           low ? null : h(React.Fragment, null,
             cards.length ? h('div', { key: (now ? now.id : '') + (mine ? ':near' : ''), className: 'ex-hs ex-near-cards' }, cards.map((r) => h(K.NearCard, { key: r.key, row: r, stat: L.stat(r, x.now), on: r === first, go: () => press(r),
-              sub: [r.what || (r.type === 'event' ? W.word.event : W.word.place), mine && Number.isFinite(r.km) ? W.km(L.kmText(r.km)) : r.where].filter(Boolean).join(', ') }))) : null,
+              sub: K.cardSub(r, mine) }))) : null,
             later.length ? h(React.Fragment, null, h(K.Head, { title: W.near.later, tight: true }), h(K.Lines, { rows: later.map((r) => K.lineOf(r, L.under(r, x.now), () => show(r))) })) : null)))),
     level === 'rest' ? null : h('div', { className: 'ex ex-melt', 'aria-hidden': 'true' }),
     wide ? null : h('div', { 'data-mv2': 'phone-pull', 'aria-hidden': 'true', ...stroke(false) }),
@@ -356,8 +334,7 @@ function Panel(props: Props) {
         h('button', { type: 'button', role: 'menuitem', onClick: () => { setDoor(false); onGo('community', {}); } }, P.door.community)) : null,
       NAV.map((it) => h('button', { key: it.id, type: 'button', 'data-mv2': 'explore-nav', 'data-nav': it.id, 'data-emphasis': it.id === 'map' ? '' : undefined,
         'aria-current': it.id === (open ? 'explore' : 'map') ? 'page' : undefined, 'aria-expanded': it.id === 'do' ? door : undefined, onClick: navGo(it) },
-        h('span', { className: 'inline-icon' }, h(window.ConnectChrome.Icon, { kind: it.kind })), h('small', null, P.nav[it.id as keyof typeof P.nav])))),
-    s.node);
+        h('span', { className: 'inline-icon' }, h(window.ConnectChrome.Icon, { kind: it.kind })), h('small', null, P.nav[it.id as keyof typeof P.nav])))));
 }
 
 export const ExploreNear = { Panel, showOnMap };

@@ -393,8 +393,7 @@ describe("where the button is wired", () => {
     expect(sheet).toContain("variant: 'sheet'");
     expect(sheet).toContain("variant: 'moment'");
     expect(sheet).toContain("targetType: 'moment'");
-    const pull = read("src/frontend/app/pull-up.tsx");
-    expect(pull).toContain("variant: 'sheet', targetType: contributor ? 'user' : type");
+    expect(read("src/frontend/app/explore-listing.tsx")).toContain("variant: 'sheet', targetType: r.type === 'contributor' ? 'user' : r.type");
     expect(read("src/frontend/app/listing-pages.tsx")).toContain("h(window.CCReport.Action, { targetType: type, targetId: item.id, ownerId: item.organizerId })");
     const profiles = read("src/frontend/app/profiles.tsx");
     expect(profiles).toContain("targetType: 'user'");

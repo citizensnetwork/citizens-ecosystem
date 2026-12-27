@@ -606,6 +606,8 @@ export const MapV2Strings = {
     plans: (n: number) => (n === 1 ? '1 plan left this month' : n + ' plans left this month'), planned: (d: string) => d + ', you have a plan',
     svcWhy: 'Nearest first, just message them', weekdays: ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'],
     close: 'Close', back: 'Back', backTo: 'Back to Explore',
+    // under a listing (founder, 2026-12-27: his nine lists, in his order; the others use the words above)
+    below: { like: 'More like this', next: 'Coming up', news: 'Updates from organisations', online: 'Online organisations', lets: 'Let\u2019s and community projects', votes: (n: number) => (n === 1 ? '1 vote' : n + ' votes') },
     near: { title: 'Near you', all: 'All of Explore', open: 'Open the whole Explore page', show: 'Show what is near', lower: 'Lower this and see the map', kinds: 'What kind', nothing: 'Nothing is listed near here yet', now: (n: number) => n + ' open or on today', within: (n: number, km: number) => n + ' within ' + km + ' km', here: (n: number) => n + ' around here', again: ', press again to open', later: 'Later this week' },
     kinds: { now: 'Now', eat: 'Eat and coffee', worship: 'Worship', serve: 'Serve', learn: 'Learn', meet: 'Meet', biz: 'Business' },
     word: { event: 'Event', place: 'Place', ministry: 'Ministry', organization: 'Organisation', business: 'Business', individual: 'Artist or individual' },
@@ -678,20 +680,10 @@ export const MapV2Strings = {
     // the pin carousel (founder, 2026-11-18): a pin's card and its neighbours at the foot of the map
     peek: {
       label: 'Nearby on the map',
-      detailsBadge: 'Open details',
-      detailsCue: 'Open details',
-      hoursPeek: 'Opening hours', // row under the card; tap raises the same panel
-      // compact distance on the preview card (no "away")
-      dist: {
-        under: '< 100 m',
-        metres: (n) => n + ' m',
-        km: (n) => n + ' km',
-      },
       prev: 'Previous',
       next: 'Next',
       back: 'Back',
       close: 'Close details',
-      raise: 'Show details',
       lower: 'Back to cards',
       details: (name) => 'Details · ' + name,
     },
@@ -702,7 +694,6 @@ export const MapV2Strings = {
       bond: 'Bond', run: 'Run', learn: 'Learn', serve: 'Serve', heal: 'Heal', create: 'Create', shop: 'Shop', ideas: 'Projects',
     },
     lower: 'Show more map',
-    raise: 'Raise panel',
     under: 'Under 100 m away',
     metres: (n) => n + ' m away',
     km: (n) => n + ' km away',
@@ -714,32 +705,9 @@ export const MapV2Strings = {
     empty: 'Nothing here. Move the map or change the filter.',
     // Pack 08: the home sheet. Tiles and tabs stay frosted grey; gold is only the crown's ring.
     panel: {
-      where: 'Where to…',
-      whereLead: 'Where Christians…',
       brandMark: 'Citizens Connect',
-      peek: 'Where to…',
-      around: 'Near & now',
-      aroundHint: 'Live and nearby',
-      weekend: 'This weekend',
-      weekendHint: 'Sat & Sun',
-      online: 'Online',
-      onlineHint: 'Join from anywhere',
-      fresh: 'New on Connect',
-      freshHint: 'Added this month',
-      more: 'More nearby',
-      moreHint: 'Closest of every kind',
-      seeAll: 'Explore more',
-      allTypes: 'All types',
-      closeRow: 'Close',
-      rows: 'Rows',
       scrollLeft: 'Scroll left',
       scrollRight: 'Scroll right',
-      // the handle
-      lower: 'Lower panel',
-      emptyTile: (word) => 'Nothing for ' + word + ' nearby.',
-      emptyRow: 'Nothing in this row yet.',
-      matches: (n, kind) => n + ' ' + kind,
-      kind: { event: 'events', place: 'places', contributor: 'contributors', idea: 'ideas' },
       dock: 'Connect',
       nav: { me: 'Me', map: 'Map', central: 'Central', do: 'Do', explore: 'Explore' },
       // Do's menu (Let's… and Kingdom Projects sit under Do)
@@ -794,7 +762,6 @@ export const MapV2Strings = {
     invite: 'Out and about? Show people where you are.',
     putOn: 'Put us on the map',
     hereUntil: (time) => 'Here now until ' + time,
-    hereNow: 'Here now',
     seeOnMap: 'See it on the map',
     moved: 'We moved',
     switchOff: 'Switch off',

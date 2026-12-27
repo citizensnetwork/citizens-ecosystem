@@ -140,9 +140,7 @@ function NumberRows({ rows, label, onHow }: { rows: any; label: Fn; onHow?: any 
 }
 
 /** The listing as the map shows it, by the component the map uses: what this menu is about, not a way out of it. */
-const AsSeen = ({ type, item }: { type: string; item: any }) => h('div', { 'data-mv2': 'studio-card', 'data-preview': '', inert: '' }, window.MapV2Explore.cardFor({
-  m: { id: item.id, type, title: item.title || item.name, category: item.category, kind: window.MapV2Strings.pin.type[type] }, rec: item, idPrefix: 'menu-' + item.id, onOpen: () => {},
-}));
+const AsSeen = ({ type, item }: { type: 'event' | 'place'; item: any }) => h('div', { 'data-mv2': 'studio-card', 'data-preview': '', inert: '' }, h(window.ExploreKit.AsCard, { type, item }));
 
 function EventMenu({ ev, ctx }: { ev: any; ctx: any }) {
   const { app, canEdit, isOwner, open } = ctx;

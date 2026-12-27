@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { mockMapNetwork, openMap, makeSeed, FIXED_NOW } from "./support/map-v2";
+import { mockMapNetwork, openMap, makeSeed, FIXED_NOW, PIN_CHOSEN } from "./support/map-v2";
 import { touchSession, swipe, flickTouch } from "./support/touch";
 
 // The map home: the crown, the Search button where the account button was, the phone's nav and the rail, the pin mix, and
@@ -23,7 +23,7 @@ const sheet = (page: Page) => page.locator("[data-mv2='explore']");
 /** One of its cards; its name (the button that tucks it down), and its handle. */
 const near = (page: Page) => sheet(page).locator("[data-near]");
 const grab = (page: Page) => sheet(page).locator(".ex-grab");
-const listing = (page: Page) => page.locator(".ex-over[data-map] [role='dialog']");
+const listing = (page: Page) => page.locator("[data-mv2='pinpeek'][data-raised]");
 /** How much of the pull-up is on screen. */
 const shown = (page: Page) => sheet(page).evaluate((e) => Math.round(window.innerHeight - e.getBoundingClientRect().top));
 /** Wait until the panel stops moving (its slide is a transform transition). */
@@ -124,7 +124,7 @@ test.describe("the map home on a phone", () => {
     const top = (await listing(page).boundingBox())!.y;
     expect(top).toBeGreaterThan(844 * 0.3);
     expect((await page.locator(`.maplibregl-marker[data-cc-id="${id}"]`).boundingBox())!.y).toBeLessThan(top);
-    await listing(page).getByRole("button", { name: "Close" }).click();
+    await listing(page).getByRole("button", { name: "Close", exact: true }).click();
     await expect(listing(page)).toHaveCount(0);
     await expect(sheet(page)).toHaveAttribute("data-level", "up");
   });
@@ -247,7 +247,7 @@ test.describe("strokes, pulls and the province lift on a phone (founder, 2026-11
     await page.locator(`.maplibregl-marker[data-cc-id="${id}"]`).evaluate((el) => (el as HTMLElement).click());
     const peek = page.locator("[data-mv2='pinpeek']");
     await expect(peek).toBeVisible();
-    await peek.locator("[data-mv2='xcard'][data-selected]").click();
+    await page.locator(PIN_CHOSEN).click();
     await expect(peek).toHaveAttribute("data-raised", "");
     await page.waitForTimeout(500);
     const cdp = await touchSession(page);
@@ -328,7 +328,7 @@ test.describe("desktop", () => {
     await near(page).first().click();
     await expect(listing(page)).toBeVisible();
     expect(Math.abs((await listing(page).boundingBox())!.x - panel.x)).toBeLessThan(3);
-    await listing(page).getByRole("button", { name: "Close" }).click();
+    await listing(page).getByRole("button", { name: "Close", exact: true }).click();
 
     await page.locator("[data-rail-item='me']").click();
     await expect(page.locator(".me-page")).toBeVisible();

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { mockMapNetwork, mockContributorDetail, openMap, smallSeed, FIXED_NOW, type MapSeed, openListing } from "./support/map-v2";
+import { mockMapNetwork, mockContributorDetail, openMap, smallSeed, FIXED_NOW, type MapSeed, openListing, PIN_LISTING } from "./support/map-v2";
 import { touchSession, tapTouch } from "./support/touch";
 
 // ════════════════════════════════════════════════════════════════════
@@ -17,7 +17,7 @@ import { touchSession, tapTouch } from "./support/touch";
 type C = { id: string; contributor_slug: string; full_name: string; physical_longitude: number; physical_latitude: number };
 type E = { id: string; title: string; created_by: string; latitude: number; longitude: number; co_host_ids?: string[] };
 const seed0 = () => smallSeed(FIXED_NOW) as MapSeed & { contributors: C[]; events: E[] };
-const sheet = (page: Page) => page.locator("[data-mv2='sheet']");
+const sheet = (page: Page) => page.locator(PIN_LISTING);
 type MapHook = { jumpTo: (o: object, d: object) => void };
 
 async function openMapWith(page: Page, seed: ReturnType<typeof seed0>) {
@@ -32,7 +32,7 @@ async function pickMarker(page: Page, id: string, lng: number, lat: number) {
 }
 const pickContributor = (page: Page, c: C) => pickMarker(page, c.id, c.physical_longitude, c.physical_latitude);
 /** The events a Contributor's pull-up lists. */
-const events = (page: Page) => sheet(page).locator("[data-row-kind='events'] [data-mv2='card2']");
+const events = (page: Page) => sheet(page).locator("[data-row-kind='events'] [data-line]");
 const pickEvent = (page: Page, e: E) => pickMarker(page, e.id, e.longitude, e.latitude);
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -70,7 +70,7 @@ test.describe("P2-09 an accepted co-host shows on both Contributors, the card an
     const seed = withCoHost();
     await openMapWith(page, seed);
     await pickEvent(page, seed.events[0]);
-    await page.getByRole("button", { name: "See full page" }).first().click();
+    await sheet(page).getByRole("button", { name: "Full page", exact: true }).click();
     await expect(page.locator("[data-screen='event']")).toBeVisible();
     const row = page.locator(`[data-cohost-row='${seed.contributors[2].id}']`);
     await expect(row).toContainText("Fixture Fellowship 3");

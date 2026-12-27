@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { mockMapNetwork, openMap, mapSettled, makeSeed, FIXED_NOW, centreOnE2eTown } from "./support/map-v2";
+import { mockMapNetwork, openMap, mapSettled, makeSeed, FIXED_NOW, centreOnE2eTown, cardId, PIN_CARD, PIN_CHOSEN, PIN_LISTING, PIN_NAME } from "./support/map-v2";
 
 // The map home's levels (founder, 2026-11-18): 0 the crown alone; 1 the search bar open with ONE row of small category
 // chips; 2 a pin tapped, its card and its neighbours in the pin carousel; 3 the chosen card tapped again, the carousel
@@ -112,8 +112,8 @@ async function bareMap(page: Page) {
   });
 }
 const peek = (page: Page) => page.locator("[data-mv2='pinpeek']");
-const cards = (page: Page) => page.locator("[data-mv2='pinpeek'] [data-mv2='xcard']");
-const chosenCard = (page: Page) => page.locator("[data-mv2='pinpeek'] [data-mv2='xcard'][data-selected]");
+const cards = (page: Page) => page.locator(PIN_CARD);
+const chosenCard = (page: Page) => page.locator(PIN_CHOSEN);
 const pinSelected = (page: Page, id: string) => page.locator(`.maplibregl-marker[data-cc-id="${id}"] .mv2-pin.is-selected`);
 async function shot(page: Page, name: string) {
   const dir = process.env.PP_SHOTS;
@@ -189,14 +189,12 @@ for (const size of [{ name: "phone", width: 390, height: 844 }, { name: "desktop
       await tapPin(page, pins[0]);
       await expect(peek(page)).toBeVisible();
       // chosen card is the tapped pin (centred among neighbours); not necessarily the first DOM card
-      await expect(chosenCard(page)).toHaveAttribute("data-explore-id", pins[0]);
+      await expect(chosenCard(page)).toHaveAttribute("data-near", new RegExp(`:${pins[0]}$`));
       await expect(pinSelected(page, pins[0])).toBeAttached();
       expect(await cards(page).count()).toBeGreaterThanOrEqual(3);
-      const chosenIdx = await cards(page).evaluateAll((els) => els.findIndex((e) => e.hasAttribute("data-selected")));
+      const chosenIdx = await cards(page).evaluateAll((els) => els.findIndex((e) => e.getAttribute("aria-pressed") === "true"));
       expect(chosenIdx).toBeGreaterThan(0);
       expect(chosenIdx).toBeLessThan((await cards(page).count()) - 1);
-      await expect(chosenCard(page).locator("[data-mv2='xcard-cue']")).toBeVisible();
-      await expect(page.locator("[data-mv2='pinpeek-count']")).toHaveCount(0);
       // one history entry for the level
       expect((await depth(page)).idx).toBe(before.idx + 1);
       await still(page);
@@ -206,20 +204,20 @@ for (const size of [{ name: "phone", width: 390, height: 844 }, { name: "desktop
       await expect(page.getByRole("button", { name: "Previous" })).toBeVisible();
       await expect(page.getByRole("button", { name: "Next" })).toBeVisible();
       await page.getByRole("button", { name: "Next" }).click();
-      await expect.poll(async () => (await chosenCard(page).getAttribute("data-explore-id")) !== pins[0], { timeout: 5_000 }).toBe(true);
-      const nextId = await chosenCard(page).getAttribute("data-explore-id");
+      await expect.poll(async () => (await cardId(chosenCard(page))) !== pins[0], { timeout: 5_000 }).toBe(true);
+      const nextId = await cardId(chosenCard(page));
       await expect(pinSelected(page, nextId!)).toBeAttached();
       await expect(pinSelected(page, pins[0])).toHaveCount(0);
       await page.getByRole("button", { name: "Previous" }).click();
-      await expect(chosenCard(page)).toHaveAttribute("data-explore-id", pins[0]);
+      await expect(chosenCard(page)).toHaveAttribute("data-near", new RegExp(`:${pins[0]}$`));
 
       // a sideways swipe (a trackpad's sideways wheel here) chooses the card it settles on
       const row = page.locator("[data-row='peek']");
       const box = (await row.boundingBox())!;
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
       await page.mouse.wheel(400, 0);
-      await expect.poll(async () => (await chosenCard(page).getAttribute("data-explore-id")) !== pins[0], { timeout: 5_000 }).toBe(true);
-      const swiped = await chosenCard(page).getAttribute("data-explore-id");
+      await expect.poll(async () => (await cardId(chosenCard(page))) !== pins[0], { timeout: 5_000 }).toBe(true);
+      const swiped = await cardId(chosenCard(page));
       await expect(pinSelected(page, swiped!)).toBeAttached();
       // the swipe stays on the same level: no new history entry
       expect((await depth(page)).idx).toBe(before.idx + 1);
@@ -233,18 +231,17 @@ for (const size of [{ name: "phone", width: 390, height: 844 }, { name: "desktop
       await tapPin(page, pins[0]);
       await expect(peek(page)).toBeVisible();
       await page.getByRole("button", { name: "Next" }).click();
-      const second = (await chosenCard(page).getAttribute("data-explore-id"))!;
+      const second = (await cardId(chosenCard(page)));
       await idle(page);
       const atRaise = await cam(page);
-      // the chosen card shows the details cue (SVG + sr text); that tap raises the panel
-      await expect(chosenCard(page).locator("[data-mv2='xcard-cue']")).toBeVisible();
-      await expect(chosenCard(page)).toContainText("Open details");
+      // a tap on the chosen card raises the panel
       await chosenCard(page).click();
       await expect(peek(page)).toHaveAttribute("data-raised", "");
-      const details = page.locator("[data-mv2='pinpeek-details'] [data-mv2='sheet'][data-inline]");
-      await expect(details).toBeVisible();
-      await expect(details.locator("[data-mv2='name']")).toBeFocused();
-      await expect(page.locator("[data-mv2='pinpeek-bar']").getByRole("button", { name: "Back", exact: true })).toBeVisible();
+      await expect(page.locator(PIN_LISTING)).toHaveAttribute("data-listing", new RegExp(`:${second}$`));
+      await expect(page.locator(PIN_NAME)).toBeFocused();
+      // opened from its pin, its way out is the X; an arrow back stands there only for a listing opened out of another
+      await expect(page.locator("[data-mv2='pinpeek-close']")).toBeVisible();
+      await expect(page.locator("[data-mv2='pinpeek-back']")).toHaveCount(0);
       expect((await depth(page)).idx).toBe(start.idx + 2);
       // raised, the panel rests with a third of the map in view above it (founder, 2026-12-23); the handle opens it to most of the
       // screen and back. Neighbour preview cards hide so only details show
@@ -280,7 +277,7 @@ for (const size of [{ name: "phone", width: 390, height: 844 }, { name: "desktop
       });
       await page.goBack();
       await expect(peek(page)).not.toHaveAttribute("data-raised", "");
-      await expect(chosenCard(page)).toHaveAttribute("data-explore-id", second);
+      await expect(chosenCard(page)).toHaveAttribute("data-near", new RegExp(`:${second}$`));
       await expect(pinSelected(page, second)).toBeAttached();
       await idle(page);
       sameCam(await cam(page), atRaise);
@@ -293,16 +290,16 @@ for (const size of [{ name: "phone", width: 390, height: 844 }, { name: "desktop
       expect((await depth(page)).idx).toBe(start.idx);
     });
 
-    test("the raised panel's Back button and a pull down each step back one level", async ({ page }) => {
+    test("Escape and a pull down each step back one level", async ({ page }) => {
       await open(page);
       const start = await depth(page);
       const pins = await visiblePins(page);
       await tapPin(page, pins[1]);
       await chosenCard(page).click();
       await expect(peek(page)).toHaveAttribute("data-raised", "");
-      await page.locator("[data-mv2='pinpeek-bar']").getByRole("button", { name: "Back", exact: true }).click();
+      await page.keyboard.press("Escape");
       await expect(peek(page)).not.toHaveAttribute("data-raised", "");
-      await expect(chosenCard(page)).toHaveAttribute("data-explore-id", pins[1]);
+      await expect(chosenCard(page)).toHaveAttribute("data-near", new RegExp(`:${pins[1]}$`));
       await expect.poll(async () => (await depth(page)).idx).toBe(start.idx + 1);
       // a pull down on the handle closes the lowered carousel (card-row drag stays for sideways swipe)
       await still(page);
@@ -344,12 +341,12 @@ for (const size of [{ name: "phone", width: 390, height: 844 }, { name: "desktop
       };
 
       await climb();
-      // raised, the crown is out of the way: the bar's Close goes home
+      // raised, the crown is out of the way: the listing's X goes home
       await peek(page).locator("[data-mv2='pinpeek-close']").click();
       await reset();
 
       await climb();
-      await page.locator("[data-mv2='pinpeek-bar']").getByRole("button", { name: "Back", exact: true }).click();
+      await page.keyboard.press("Escape");
       await expect(peek(page)).not.toHaveAttribute("data-raised", "");
       // lowered: the whole card a hairline above the screen foot; foot nav hidden so the carousel owns the bottom (founder, 2026-12-16)
       const crown = size.name === "phone" ? page.locator(".cn-phone-crown-btn") : page.locator(".cn-rail-brand");
@@ -357,13 +354,11 @@ for (const size of [{ name: "phone", width: 390, height: 844 }, { name: "desktop
         await expect(page.locator("[data-mv2='explore-dock']")).toBeHidden();
         await expect.poll(async () => {
           const card = (await chosenCard(page).boundingBox())!;
-          const hours = page.locator("[data-mv2='pinpeek-hours']");
-          const foot = (await hours.count()) ? (await hours.boundingBox())! : card;
           const vh = page.viewportSize()!.height;
-          // carousel owns the foot: its last content ends --pp-foot (13px: the hairline + 6 + 5, founder 2026-12-23) above
-          // the screen bottom, never clipped
-          const gap = vh - (foot.y + foot.height);
-          return card.y >= 0 && gap >= 11 && gap <= 15;
+          // carousel owns the foot: the ring of its chosen card (6px) ends --pp-foot (13px: the hairline + 6 + 5, founder
+          // 2026-12-23) above the screen bottom, never clipped
+          const gap = vh - (card.y + card.height);
+          return card.y >= 0 && gap >= 17 && gap <= 21;
         }, { timeout: 5_000 }).toBe(true);
       }
       await crown.click();

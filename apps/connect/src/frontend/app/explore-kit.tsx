@@ -7,8 +7,8 @@
 //
 //  Words: MapV2Strings.ex. Styles: assets/explore.css. Icons: the drawing's own line paths. Public surface: window.ExploreKit.
 // ════════════════════════════════════════════════════════════════════
-import type { ReactNode, CSSProperties } from 'react';
-import type { Row, Stat } from './explore-lib';
+import type { ReactNode, CSSProperties, RefObject } from 'react';
+import type { Row, Stat, Kind } from './explore-lib';
 
 const h = React.createElement;
 const { useState, useRef, useEffect, useId } = React;
@@ -112,8 +112,8 @@ const inLine = (l: Line) => [
 function Lines({ rows }: { rows: Line[] }) {
   return h('div', { className: 'ex-lines' }, rows.map((l) => (l.href
     ? h('a', { key: l.key, className: 'ex-ln', href: l.href, target: '_blank', rel: 'noopener noreferrer' }, inLine(l))
-    : l.go ? h('button', { key: l.key, type: 'button', className: 'ex-ln', role: l.on === undefined ? undefined : 'switch', 'aria-checked': l.on, onClick: l.go }, inLine(l))
-      : h('div', { key: l.key, className: 'ex-ln' }, inLine(l)))));
+    : l.go ? h('button', { key: l.key, type: 'button', className: 'ex-ln', 'data-line': l.key, role: l.on === undefined ? undefined : 'switch', 'aria-checked': l.on, onClick: l.go }, inLine(l))
+      : h('div', { key: l.key, className: 'ex-ln', 'data-line': l.key }, inLine(l)))));
 }
 /** A listing as a line: its picture, or its logo, or the icon of what it is. */
 function lineOf(r: Row, sub: string, go: () => void, time?: string): Line {
@@ -185,12 +185,16 @@ function Cols({ rows, sub, open }: { rows: Row[]; sub: (r: Row) => string; open:
 }
 
 // ── things to press and fill in ─────────────────────────────────────
-export interface Act { id: string; label: string; icon: IconName; on?: boolean; go?: () => void; href?: string }
+/** `glyph`: an icon of the app's own set, for a button the drawing has no picture of. */
+export interface Act { id: string; label: string; icon?: IconName; glyph?: string; on?: boolean; go?: (from: HTMLElement) => void; href?: string; dialog?: boolean; wait?: boolean }
+/** Four stand side by side; with more, the row goes on sideways and the fifth shows its edge. */
 function Acts({ list }: { list: Act[] }) {
-  return h('div', { className: 'ex-acts' }, list.map((a) => {
-    const inner = [h(Ico, { key: 'i', n: a.icon, s: 22 }), h('span', { key: 'w' }, a.label)];
+  return h('div', { className: list.length > 4 ? 'ex-hs ex-acts' : 'ex-acts', 'data-many': list.length > 4 ? '' : undefined }, list.map((a) => {
+    const inner = [a.icon ? h(Ico, { key: 'i', n: a.icon, s: 22 }) : h(window.Icon, { key: 'i', name: a.glyph, size: 22 }), h('span', { key: 'w' }, a.label)];
+    // which buttons its Contributor chose is still on its way: its place is held, so nothing moves under a finger
+    if (a.wait) return h('span', { key: a.id, className: 'ex-tile', 'data-wait': '', 'aria-hidden': 'true' });
     return a.href ? h('a', { key: a.id, className: 'ex-tile', 'data-act': a.id, href: a.href, target: '_blank', rel: 'noopener noreferrer' }, inner)
-      : h('button', { key: a.id, type: 'button', className: 'ex-tile', 'data-act': a.id, 'aria-pressed': a.on, onClick: a.go }, inner);
+      : h('button', { key: a.id, type: 'button', className: 'ex-tile', 'data-act': a.id, 'aria-pressed': a.on, 'aria-haspopup': a.dialog ? 'dialog' : undefined, onClick: (e: { currentTarget: HTMLElement }) => { if (a.go) a.go(e.currentTarget); } }, inner);
   }));
 }
 function Find({ label, hint, value, type, big }: { label: string; hint: string; value: string; type: (v: string) => void; big?: boolean }) {
@@ -215,12 +219,12 @@ function Send({ who, list, pick, go, busy }: { who: Sender; list: Sender[]; pick
 }
 
 // ── cards on the page ───────────────────────────────────────────────
-interface CardProps { id: string; title: string; shrink: () => void; children?: ReactNode; icon?: IconName; photo?: string; colour?: string; wash?: string; gold?: boolean }
-/** A bubble that has been opened: its name on top, a minus that makes it a bubble again. */
+interface CardProps { id: string; title: string; shrink?: () => void; children?: ReactNode; icon?: IconName; photo?: string; colour?: string; wash?: string; gold?: boolean }
+/** A bubble that has been opened: its name on top, a minus that makes it a bubble again. Without `shrink` it is simply a card. */
 function Card({ id, title, shrink, children, icon, photo, wash, gold }: CardProps) {
   return h('section', { className: 'ex-card ex-std', 'data-card': id, 'data-gold': gold ? '' : undefined, 'aria-label': title, style: style({ '--ex-wash': gold ? undefined : wash }) },
     h('div', null, h('div', { className: 'ex-std-top' }, photo ? h(Pic, { src: photo }) : icon ? h(Ico, { n: icon, s: 22 }) : null, h('h2', null, title),
-      h('button', { type: 'button', className: 'ex-rd ex-minus', 'aria-label': W.bubble(title), onClick: shrink }, h(Ico, { n: 'minus', s: 18 }))), children));
+      shrink ? h('button', { type: 'button', className: 'ex-rd ex-minus', 'aria-label': W.bubble(title), onClick: shrink }, h(Ico, { n: 'minus', s: 18 })) : null), children));
 }
 function Cover({ id, title, head, sub, pic, open, shrink, half }: { id: string; title: string; head: string; sub: string; pic: string; open: () => void; shrink: () => void; half?: boolean }) {
   return h('section', { className: 'ex-card', 'data-card': id, 'data-half': half ? '' : undefined, 'aria-label': title }, h('div', { className: 'ex-cover' },
@@ -243,8 +247,17 @@ function BubblePic({ pic, icon, n }: { pic?: string; icon: IconName; n?: number 
   return h('span', null, h(Ico, { n: icon, s: 28 }), n ? h('span', { className: 'ex-n' }, n) : null);
 }
 
-// ── the pull-up's card ──────────────────────────────────────────────
-function NearCard({ row, stat, sub, on, go }: { row: Row; stat: Stat | null; sub: string; on: boolean; go: () => void }) {
+// ── the card of a listing: in Explore's pull-up, under the map's pins, and wherever else one is shown (founder, 2026-12-27) ──
+const cardSub = (r: Row, mine?: boolean) => [r.what || (r.type === 'contributor' ? r.kindWord : W.word[r.type]), mine && Number.isFinite(r.km) ? W.km(window.ExploreLib.kmText(r.km)) : r.where].filter(Boolean).join(', ');
+/** A listing the way the map and Explore show it, for its owner to look at. Nothing in it can be pressed. */
+function AsCard({ type, item }: { type: Kind; item: Parameters<typeof import('./explore-lib').rowFor>[1] }) {
+  const L = window.ExploreLib;
+  const now = Date.now();
+  const row = L.rowFor(type, item, now);
+  return row ? h('div', { className: 'ex' }, h(NearCard, { row, stat: L.stat(row, now), sub: cardSub(row), go: () => {} })) : null;
+}
+/** `on`: whether it is the chosen one; left out where a card only opens. */
+function NearCard({ row, stat, sub, on, go }: { row: Row; stat: Stat | null; sub: string; on?: boolean; go: () => void }) {
   const say = [row.title, stat ? stat.text : ''].filter(Boolean).join(', ') + (on ? W.near.again : '');
   return h('button', { type: 'button', className: 'ex-ncard', 'data-near': row.key, 'aria-label': say, 'aria-pressed': on, onClick: go, style: style({ '--who': colourOf(row) }) },
     h(Pic, { src: row.photo, className: 'ex-fill' }), h('span', { className: 'ex-ncard-veil' }),
@@ -252,36 +265,47 @@ function NearCard({ row, stat, sub, on, go }: { row: Row; stat: Stat | null; sub
     h('span', { className: 'ex-ncard-words' }, h('b', null, row.title), h('span', null, sub)));
 }
 
+// ── one Back, one level ─────────────────────────────────────────────
+function Level({ back }: { back: () => void }) { window.useBackGuard(true, back); return null; }
+/** `n` things open over each other: each is one step of the phone's and the browser's Back. */
+const Levels = ({ n, back }: { n: number; back: () => void }) => h(React.Fragment, null, Array.from({ length: n }, (_, i) => h(Level, { key: i, back })));
+
 // ── a sheet ─────────────────────────────────────────────────────────
-/** A sheet from the foot of the screen. `onMap`: a listing over the live map, so the map stays in view and in reach. */
-function Sheet({ id, title, why, photo, stacked, onMap, onBack, onClose, children }: { id: string; title: string; why?: ReactNode; photo?: string; stacked: boolean; onMap?: boolean; onBack: () => void; onClose: () => void; children?: ReactNode }) {
+/** The colours of its picture, behind its top. */
+const Splash = ({ photo }: { photo?: string }) => (photo ? h('div', { className: 'ex-splash', 'aria-hidden': 'true' }, h(Pic, { src: photo, eager: true })) : null);
+/** The top of a sheet: picture, name, a line under it, and the way out. `own`: attributes for that button; `head`: the name, for whoever moves the focus there. */
+function Top({ id, title, why, photo, stacked, onBack, own, head }: { id: string; title: string; why?: ReactNode; photo?: string; stacked: boolean; onBack: () => void; own?: Record<string, string>; head?: RefObject<HTMLHeadingElement> }) {
+  return h('div', { className: 'ex-sheet-top' }, photo ? h(Pic, { src: photo, eager: true }) : null,
+    h('div', null, h('h2', { id, ref: head, tabIndex: head ? -1 : undefined }, title), why ? h('p', null, why) : null),
+    h('button', { type: 'button', className: 'ex-rd', 'data-quiet': '', 'data-back': '', 'aria-label': stacked ? W.back : W.close, onClick: onBack, ...own }, h(Ico, { n: stacked ? 'back' : 'x' })));
+}
+/** A sheet from the foot of the screen. */
+function Sheet({ id, title, why, photo, stacked, onBack, onClose, children }: { id: string; title: string; why?: ReactNode; photo?: string; stacked: boolean; onBack: () => void; onClose: () => void; children?: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const name = useId();
   useEffect(() => {
     const at = box.current;
     if (!at) return undefined;
     const from = document.activeElement;
-    const free = onMap ? null : window.MapV2.lockBehind();
-    const loose = onMap ? null : window.MapV2.trapFocus(at);
+    const free = window.MapV2.lockBehind();
+    const loose = window.MapV2.trapFocus(at);
     const first = at.querySelector<HTMLElement>('[data-back]');
-    if (first && !onMap) first.focus({ preventScroll: true });
-    return () => { if (loose) loose(); if (free) free(); if (!onMap && from instanceof HTMLElement && from.isConnected) from.focus({ preventScroll: true }); };
-  }, [id, onMap]);
+    if (first) first.focus({ preventScroll: true });
+    return () => { loose(); free(); if (from instanceof HTMLElement && from.isConnected) from.focus({ preventScroll: true }); };
+  }, [id]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); onBack(); } };
     document.addEventListener('keydown', key);
     return () => document.removeEventListener('keydown', key);
   }, [onBack]);
-  return ReactDOM.createPortal(h('div', { className: 'ex ex-over', 'data-map': onMap ? '' : undefined, ref: box },
-    onMap ? null : h('button', { type: 'button', className: 'ex-dim', 'aria-label': W.close, tabIndex: -1, onClick: onClose }),
-    h('div', { className: 'ex-sheet', role: 'dialog', 'aria-modal': onMap ? undefined : 'true', 'aria-labelledby': name, 'data-sheet': id },
-      photo ? h('div', { className: 'ex-splash', 'aria-hidden': 'true' }, h(Pic, { src: photo, eager: true })) : null,
-      h('div', { className: 'ex-sheet-top' }, photo ? h(Pic, { src: photo, eager: true }) : null, h('div', null, h('h2', { id: name }, title), why ? h('p', null, why) : null),
-        h('button', { type: 'button', className: 'ex-rd', 'data-quiet': '', 'data-back': '', 'aria-label': stacked ? W.back : W.close, onClick: onBack }, h(Ico, { n: stacked ? 'back' : 'x' }))),
+  return ReactDOM.createPortal(h('div', { className: 'ex ex-over', ref: box },
+    h('button', { type: 'button', className: 'ex-dim', 'aria-label': W.close, tabIndex: -1, onClick: onClose }),
+    h('div', { className: 'ex-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': name, 'data-sheet': id },
+      h(Splash, { photo }), h(Top, { id: name, title, why, photo, stacked, onBack }),
       h('div', { className: 'ex-sheet-in', onFocus: seen }, children))), document.body);
 }
 
 export const ExploreKit = {
-  IC, Ico, Pic, seen, Face, Head, Note, Btn, Lines, lineOf, Dates, Faces, Pills, Spot, Pops, Days, Media, Sites, Cols, Acts, Find, Field, Send, Card, Cover, Open, Bubbles, NearCard, Sheet, colourOf, iconOf,
+  IC, Ico, Pic, seen, Face, Head, Note, Btn, Lines, lineOf, Dates, Faces, Pills, Spot, Pops, Days, Media, Sites, Cols, Acts, Find, Field, Send, Card, Cover, Open, Bubbles, NearCard, cardSub, AsCard, Splash, Top, Levels, Sheet, colourOf, iconOf,
 };
 window.ExploreKit = ExploreKit;

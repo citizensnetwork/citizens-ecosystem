@@ -267,12 +267,8 @@ describe("the strings and the wiring", () => {
     expect(build.indexOf("'map-v2-nearby.tsx'")).toBeLessThan(build.indexOf("'map-v2-sheet.tsx'"));
   });
 
-  it("the rows under a pin's cards keep to the nearby radius from the person's location, Online excepted, and Settings can change it", () => {
-    const x = read("src/frontend/app/map-v2-explore.tsx");
-    expect(x).toContain("const limit = nearbyLimit(origin, props.user, nearKm);");
-    expect(x.match(/online: anywhere\(/g)?.length).toBe(1);
-    expect(read("src/frontend/app/explore-near.tsx")).toContain("L.nearKinds(rows, x.now, km)");   // and so does Explore's pull-up
-    expect(read("src/frontend/app/home.tsx")).toContain("user: peek.view ? peek.view.user : null");
+  it("Explore's pull-up keeps to the nearby radius from the person's location, and Settings can change it", () => {
+    expect(read("src/frontend/app/explore-near.tsx")).toContain("L.nearKinds(rows, x.now, km)");
     const me = read("src/frontend/app/me-settings.tsx");
     expect(me).toContain("'data-setting': 'nearby-km'");
     expect(me).toContain("window.MapV2Nearby.setRadiusKm(Number(e.target.value))");

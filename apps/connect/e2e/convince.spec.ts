@@ -1,6 +1,6 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
 import { FAKE_PROJECT, FAKE_PROJECT_CORS, mockAppShell, signInToFakeProject, type FakeUser } from "./support/fake-project";
-import { mockMapNetwork, smallSeed, FIXED_NOW, type MapSeed, openListing, openPinSheet } from "./support/map-v2";
+import { mockMapNetwork, smallSeed, FIXED_NOW, type MapSeed, openListing, openPinSheet, PIN_LISTING } from "./support/map-v2";
 import { goTo } from "./support/app-hooks";
 
 // ════════════════════════════════════════════════════════════════════
@@ -243,7 +243,7 @@ test.describe("from the map", () => {
     await page.waitForFunction(() => !!(window as unknown as { __ccMap?: unknown }).__ccMap && document.querySelectorAll(".maplibregl-marker").length >= 3, undefined, { timeout: 20_000 });
     await page.evaluate(([lo, la]) => (window as unknown as { __ccMap: { jumpTo: (o: object, d: object) => void } }).__ccMap.jumpTo({ center: [lo, la], zoom: 15.5 }, { originalEvent: {} }), [ev.longitude, ev.latitude]);
     await openListing(page, ev.id);
-    await page.locator("[data-mv2='view-full']").click();
+    await page.locator(PIN_LISTING).getByRole("button", { name: "Full page", exact: true }).click();
     const screen = page.locator("[data-screen='event']");
     await openPeople(page);
     await expect(screen.locator("[data-consider-note]")).toBeVisible();

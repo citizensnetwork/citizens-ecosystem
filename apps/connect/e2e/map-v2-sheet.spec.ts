@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { mockMapNetwork, mockContributorDetail, openMap, smallSeed, FIXED_NOW, type MapSeed, openPinSheet, openListing, toCleanMap } from "./support/map-v2";
+import { mockMapNetwork, mockContributorDetail, openMap, smallSeed, FIXED_NOW, type MapSeed, openPinSheet, openListing, toCleanMap, PIN_LISTING } from "./support/map-v2";
 
 // ════════════════════════════════════════════════════════════════════
 //  Map v2 bottom sheet (tracker P1-06 to P1-11); Map v2 is on by default since D15.
@@ -28,11 +28,11 @@ async function openOn(page: Page, id: string, lng: number, lat: number) {
   await openPinSheet(page, id);
   await expect(sheet(page)).toBeVisible();
 }
-/** #210: the same listing opened from its Explore card (the expanded sheet): the history rules hold there too. */
+/** #210: the same listing opened from its Explore card (the raised pin panel): the history rules hold there too. */
 async function openCardOn(page: Page, id: string, lng: number, lat: number) {
   await jump(page, lng, lat, 15.5);
   await openListing(page, id);
-  await expect(sheet(page)).toBeVisible();
+  await expect(page.locator(PIN_LISTING)).toBeVisible();
 }
 const top = (page: Page) => sheet(page).evaluate((e) => e.getBoundingClientRect().top);
 const innerH = (page: Page) => page.evaluate(() => window.innerHeight);
@@ -229,18 +229,18 @@ test.describe("P1-06 bottom sheet (phone width)", () => {
     ]);
 
     // closed by its own button, reopened, closed by Back (two steps), reopened, closed by Back
-    await page.getByRole("button", { name: "Close details" }).click();
-    await expect(sheet(page)).toHaveCount(0);
+    await page.locator("[data-mv2='pinpeek-close']").click();
+    await expect(page.locator(PIN_LISTING)).toHaveCount(0);
     await expect(page.locator("[data-mv2='pinpeek']")).toHaveCount(0);
     await page.waitForTimeout(300); // the guard's own entry is taken back off the stack (async)
     await openCardOn(page, p.id, p.longitude, p.latitude);
     await page.goBack();
-    await expect(sheet(page)).toHaveCount(0);
+    await expect(page.locator(PIN_LISTING)).toHaveCount(0);
     await page.goBack();
     await expect(page.locator("[data-mv2='pinpeek']")).toHaveCount(0);
     await openCardOn(page, p.id, p.longitude, p.latitude);
     await page.goBack();
-    await expect(sheet(page)).toHaveCount(0);
+    await expect(page.locator(PIN_LISTING)).toHaveCount(0);
     await page.goBack();
     await expect(page.locator("[data-mv2='pinpeek']")).toHaveCount(0);
     expect(new URL(page.url()).pathname).toBe("/");
@@ -264,19 +264,19 @@ test.describe("P1-06 bottom sheet (phone width)", () => {
     await openCardOn(page, p.id, p.longitude, p.latitude);
     // Raised pinpeek: Escape steps down (details off); a second Escape closes the cards.
     await page.keyboard.press("Escape");
-    await expect(sheet(page)).toHaveCount(0);
+    await expect(page.locator(PIN_LISTING)).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(page.locator("[data-mv2='pinpeek']")).toHaveCount(0);
     await openCardOn(page, p.id, p.longitude, p.latitude);
-    await page.getByRole("button", { name: "Close details" }).click();
-    await expect(sheet(page)).toHaveCount(0);
+    await page.locator("[data-mv2='pinpeek-close']").click();
+    await expect(page.locator(PIN_LISTING)).toHaveCount(0);
     await expect(page.locator("[data-mv2='pinpeek']")).toHaveCount(0);
     // the guard's own entry is taken back off the stack once the sheet is gone: we are on the arrival entry again
     await expect.poll(() => page.evaluate(() => (history.state as { idx?: number } | null)?.idx)).toBe(0);
     expect(new URL(page.url()).pathname).toBe("/"); // never left the app
   });
 
-  test("keyboard: Enter on a pin moves focus to its Explore card, Enter there into the sheet; Escape returns it to the card", async ({ page }) => {
+  test("keyboard: Enter on a pin moves focus to its Explore card, Enter there into the listing; Escape returns it to the card", async ({ page }) => {
     const seed = seed0();
     await mockMapNetwork(page, seed);
     await mockContributorDetail(page, seed);
@@ -287,15 +287,15 @@ test.describe("P1-06 bottom sheet (phone width)", () => {
     await pin.focus();
     await page.keyboard.press("Enter");
     // #210: the pin outlines its card in the row and the keyboard follows it there
-    const card = () => page.evaluate(() => document.activeElement?.closest("[data-explore-id]")?.getAttribute("data-explore-id"));
-    await expect.poll(card).toBe(p.id);
-    await expect(sheet(page)).toHaveCount(0);
+    const card = () => page.evaluate(() => document.activeElement?.closest("[data-near]")?.getAttribute("data-near"));
+    await expect.poll(card).toBe(`place:${p.id}`);
+    await expect(page.locator(PIN_LISTING)).toHaveCount(0);
     await page.keyboard.press("Enter");
-    await expect(sheet(page)).toBeVisible();
-    await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute("data-mv2"))).toBe("name");
+    await expect(page.locator(PIN_LISTING)).toBeVisible();
+    await expect.poll(() => page.evaluate(() => !!document.activeElement?.matches("[data-mv2='pinpeek-head'] h2"))).toBe(true);
     await page.keyboard.press("Escape");
-    await expect(sheet(page)).toHaveCount(0);
-    await expect.poll(card).toBe(p.id);
+    await expect(page.locator(PIN_LISTING)).toHaveCount(0);
+    await expect.poll(card).toBe(`place:${p.id}`);
   });
 
   test("a screen reader hears the state change", async ({ page }) => {

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { mockMapNetwork, openMap, smallSeed, FIXED_NOW, showEdgeArrows } from "./support/map-v2";
+import { mockMapNetwork, openMap, smallSeed, FIXED_NOW, showEdgeArrows, PIN_LISTING, PIN_NAME } from "./support/map-v2";
 import { touchSession, swipe } from "./support/touch";
 
 // The map's side arrows are hidden behind one switch (founder, 2026-12-22); this spec opens Explore or Me with them.
@@ -120,8 +120,8 @@ test.describe("on a phone", () => {
     await line.click();
     await sheet(page).getByRole("button", { name: "Show on map" }).click();
     await expect(page.locator('[data-screen="discover"]')).toBeVisible();
-    await expect(sheet(page).getByRole("heading", { name: "Fixture Place 1" })).toBeVisible();
-    await expect(sheet(page).getByRole("link", { name: "Directions" })).toBeVisible();
+    await expect(page.locator(PIN_NAME)).toHaveText("Fixture Place 1");
+    await expect(page.locator(PIN_LISTING).getByRole("link", { name: "Directions" })).toBeVisible();
     await expect(page.locator(".mv2-pin.is-selected")).toHaveCount(1);
     await expect(page.locator(".cn-phone-crown")).toBeHidden();
     await page.getByRole("button", { name: "Back to Explore" }).click();
@@ -144,7 +144,7 @@ test.describe("on a phone", () => {
     const show = full.locator("[data-action='directions']");
     await expect(show).toContainText("Show on map");
     await show.click();
-    await expect(sheet(page).getByRole("heading", { name: seed.places[0].name })).toBeVisible();
+    await expect(page.locator(PIN_NAME)).toHaveText(seed.places[0].name);
     await page.locator(".ex-backto").click();
     await expect(full).toBeVisible();
   });

@@ -38,8 +38,22 @@ async function centreOn(page: Page, to: { lng: number; lat: number }) {
     m.jumpTo({ center: [lng, lat], zoom: Math.max(m.getZoom(), 14) }, { originalEvent: {} });
   }, [to.lng, to.lat]);
 }
+/** The pin panel's parts (explore-pin.tsx): a card of its row, the chosen one, and the listing it raises. */
+export const PIN_CARD = "[data-mv2='pinpeek'] .ex-ncard";
+export const PIN_CHOSEN = `${PIN_CARD}[aria-pressed='true']`;
+export const PIN_LISTING = "[data-mv2='pinpeek'] [data-listing]";
+export const PIN_NAME = "[data-mv2='pinpeek-head'] h2";
+/** The listing a card stands for: "place:<id>" is <id>. */
+export const cardId = async (card: Locator) => ((await card.getAttribute("data-near")) || "").replace(/^[a-z]+:/, "");
+
 /** On an open place or event, the line that says who runs it opens that Contributor in the same place. */
 async function throughOwner(page: Page, ownerId: string, how: "click" | "tap") {
+  if (await page.locator(PIN_LISTING).count()) {
+    const by = page.locator(`${PIN_LISTING} [data-line='host']`).first();
+    if (how === "tap") await by.tap(); else await by.click();
+    await expect(page.locator(PIN_LISTING)).toHaveAttribute("data-listing", `contributor:${ownerId}`, { timeout: 5_000 });
+    return;
+  }
   const line = page.locator(`[data-mv2='sheet'] [data-owner="${ownerId}"]`);
   await line.waitFor({ state: "visible", timeout: 10_000 });
   if (how === "tap") await line.tap();
@@ -205,14 +219,18 @@ export async function openExploreAll(page: Page, how: "click" | "tap" = "click")
   await expect(near).toHaveAttribute("data-level", "up", { timeout: 5_000 });
 }
 
-/** The pin carousel put away, whatever level it is at (its own button takes every entry off). */
-async function closePinPeek(page: Page, how: "click" | "tap") {
+/** The pin panel put away, whatever level it is at: Back from a listing opened out of another one, then its own X. */
+export async function closePinPeek(page: Page, how: "click" | "tap" = "click") {
   const peek = page.locator("[data-mv2='pinpeek']:not([hidden])");
   if (!(await peek.count())) return;
-  // Force: the centred handle used to paint over the X (width:100%).
-  const close = page.locator("[data-mv2='pinpeek-close']");
-  if (how === "tap") await close.tap({ force: true });
-  else await close.click({ force: true });
+  const press = (l: Locator) => (how === "tap" ? l.tap() : l.click());
+  const back = page.locator("[data-mv2='pinpeek-back']");
+  for (let i = 0; i < 5 && await back.count(); i++) {
+    const was = await page.locator(PIN_LISTING).getAttribute("data-listing");
+    await press(back);
+    await expect(page.locator(`${PIN_LISTING}[data-listing="${was}"]`)).toHaveCount(0, { timeout: 5_000 });
+  }
+  await press(page.locator("[data-mv2='pinpeek-close']"));
   await expect(peek).toHaveCount(0, { timeout: 5_000 });
 }
 
@@ -223,12 +241,8 @@ async function closePinPeek(page: Page, how: "click" | "tap") {
  */
 export async function openListing(page: Page, id: string, how: "click" | "tap" = "click") {
   // a pull-up hides the map's cards: close it first
-  const open = page.locator("[data-mv2='sheet']");
   const home = await page.locator("[data-mv2='explore']").count();
-  if (home && await open.count()) {
-    await page.locator("[data-mv2='pinpeek-close']").click({ force: true });
-    await expect(open).toHaveCount(0, { timeout: 5_000 });
-  }
+  if (home && await page.locator(PIN_LISTING).count()) await closePinPeek(page, how);
   // a Contributor: open the place (or event) they own, then its owner line
   const own = ownedBy(page, id);
   if (own) {
@@ -243,10 +257,11 @@ export async function openListing(page: Page, id: string, how: "click" | "tap" =
     await pin.evaluate((el) => (el as HTMLElement).click());
     const peek = page.locator("[data-mv2='pinpeek']:not([hidden])");
     await expect(peek).toBeVisible({ timeout: 10_000 });
-    const card = peek.locator(`[data-mv2='xcard'][data-explore-id="${id}"]`).first();
-    await expect(card).toHaveAttribute("data-selected", "", { timeout: 5_000 });
+    const card = page.locator(`${PIN_CHOSEN}[data-near$=":${id}"]`);
+    await expect(card).toBeVisible({ timeout: 5_000 });
     if (how === "tap") await card.tap();
     else await card.click();
+    await expect(page.locator(PIN_LISTING)).toBeVisible({ timeout: 5_000 });
     return;
   }
   if (how === "tap") await pin.tap({ force: true });

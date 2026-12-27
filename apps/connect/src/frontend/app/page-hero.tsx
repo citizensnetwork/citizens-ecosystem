@@ -65,12 +65,10 @@ function By({ word, name, src, fit, label, onClick, owner, ring }: { word?: any;
 }
 
 /**
- * size      'pull' for the map's pull-up; left out for a page
  * back      { label, onClick } or null
  * logo      { src, name, fit }
  * plate     { icon } or { day, month } instead of a logo
  * by        { word, name, src, fit, label, onClick, owner, ring } or null: who runs it; ring: they have an unread Moment
- * onTitle   (pull-up) a tap on the name; titleRef: the heading, for focus
  * ring      true: the gold ring of a live Moment
  * onFace    { label, onClick } or null: a press on the logo (me-photo.tsx, FaceSheet)
  * live      { text, icon } or null: a green ring round the logo broken by the icon, and the text as the live line
@@ -92,17 +90,6 @@ function Hero(props) {
   const now = live && live.text ? h('p', { 'data-mv2': 'live-line' }, h('i', { 'aria-hidden': 'true' }), live.text) : null;
   const tick = verified ? h(Verified, verified) : null;
   const who = by && by.name ? h(By, by) : null;
-  if (props.size === 'pull') {
-    return h('div', { 'data-mv2': 'cp-pull' },
-      h('div', { 'data-mv2': 'cp-pull-line' },
-        h(Plate, { logo, plate, ring, live }),
-        h('div', { 'data-mv2': 'cp-pull-text' },
-          h('div', { 'data-mv2': 'cp-title' },
-            h('h2', { 'data-mv2': 'name', tabIndex: -1, ref: props.titleRef },
-              h('button', { type: 'button', 'data-mv2': 'name-link', onClick: props.onTitle }, title)), tick),
-          line, now, who)),
-      props.tiles || null);
-  }
   return h(React.Fragment, null,
     back ? h('button', { type: 'button', 'data-mv2': 'cp-back', 'aria-label': back.label, onClick: back.onClick }, Glyph({ name: 'ArrowLeft', size: 18 })) : null,
     h('header', { 'data-mv2': 'cp-hero' },

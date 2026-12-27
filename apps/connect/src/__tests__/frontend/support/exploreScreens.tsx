@@ -43,12 +43,12 @@ export function appStub(over: Any = {}): AppStub {
   } as AppStub;
 }
 
-const files = ["data.tsx", "map-v2-strings.tsx", "map-v2-lib.tsx", "map-v2-time.tsx", "location-lib.tsx", "map-v2-nearby.tsx", "map-v2-card.tsx", "map-v2-row.tsx", "map-v2-gallery.tsx", "map-v2-news.tsx", "map-v2-sheet.tsx", "portal-lib.tsx", "listing-details.tsx", "engagement.tsx", "event-updates.tsx", "pull-up.tsx", "map-v2-switch.tsx", "map-v2-explore.tsx", "services-lib.tsx",
-  "quiet-corner.tsx", "explore-lib.tsx", "explore-kit.tsx", "explore-sheets.tsx", "connect-explore.tsx", "explore-near.tsx"];
+const files = ["data.tsx", "map-v2-strings.tsx", "map-v2-lib.tsx", "map-v2-time.tsx", "location-lib.tsx", "routes.tsx", "cohost-lib.tsx", "pop-ups-lib.tsx", "lets-lib.tsx", "serving-areas-lib.tsx", "map-v2-nearby.tsx", "map-v2-card.tsx", "map-v2-row.tsx", "map-v2-gallery.tsx", "map-v2-news.tsx", "map-v2-sheet.tsx", "portal-lib.tsx", "listing-details.tsx", "engagement.tsx", "event-updates.tsx", "contact-connect.tsx", "listing-actions.tsx", "pull-up.tsx", "map-v2-switch.tsx", "map-v2-explore.tsx", "services-lib.tsx",
+  "quiet-corner.tsx", "explore-lib.tsx", "explore-kit.tsx", "explore-sheets.tsx", "connect-explore.tsx", "explore-listing.tsx", "explore-pin.tsx", "explore-near.tsx"];
 export const w = window as unknown as Record<string, unknown>;
 let app: AppStub;
 export const setApp = (a: AppStub) => { app = a; };
-export const setPopUps = (list: Any[]) => { w.PopUps = { useLive: () => list }; };
+export const setPopUps = (list: Any[]) => { w.PopUps = { useLive: () => list, useRunning: (id: string) => list.find((p) => p.contributorId === id) || null, SpotCard: ({ popUp }: { popUp: Any }) => React.createElement("p", { "data-here-now": popUp.id }) }; };
 /** What the server answers, by the end of its path. Anything else is empty. */
 export const answers: Record<string, unknown> = {};
 export const asked: { path: string; body: unknown }[] = [];
@@ -57,6 +57,7 @@ const answer = async (path: string, opts?: { body?: string }) => {
   const key = Object.keys(answers).find((k) => path.endsWith(k));
   return { ok: !key || answers[key] !== false, status: 200, json: async () => (key ? answers[key] : { data: {} }) };
 };
+export const connected = vi.fn();
 export const setWide = (wide: boolean) => { (w.ConnectChrome as Any).useWide = () => wide; };
 
 export function loadExplore() {
@@ -69,7 +70,7 @@ export function loadExplore() {
   w.useKept = function useKept(_key: string, start: unknown) { const [v, set] = React.useState(start); return [v, set, () => set(start)]; };
   w.ConnectChrome = { useArea: () => "Pretoria", useWide: () => false, Icon: ({ kind }: { kind: string }) => React.createElement("svg", { "data-kind": kind }) };
   w.ListingPages = { DEMO_OWNER_ID: "demo", isDemo: (i: Any) => i.organizerId === "demo" };
-  w.ContactConnect = { useConnect: () => ({ connect: vi.fn(), dialog: null }) };
+  w.ContributorProfile = { httpsUrl: (u: string) => (u.startsWith("https://") ? u : "") };
   w.EntityCardUtils = { profileTarget: ({ type, id }: { type: string; id: string }) => ({ page: type === "contributor" ? "profile" : type, params: { id } }) };
   w.authedFetch = answer;
   vi.stubGlobal("fetch", answer);
@@ -78,4 +79,6 @@ export function loadExplore() {
   Element.prototype.scrollIntoView = function scrollIntoView() {};
   (Element.prototype as unknown as { scrollTo: unknown }).scrollTo = function scrollTo() {};
   for (const f of files) new Function("window", "React", "ReactDOM", "document", browserJs(readFileSync(join(process.cwd(), "src/frontend/app/" + f), "utf8")))(window, React, ReactDOM, document);
+  // the question an event's Connect asks is its own test (contactConnect)
+  Object.assign(w.ContactConnect as Any, { useConnect: () => ({ connect: connected, dialog: null }) });
 }

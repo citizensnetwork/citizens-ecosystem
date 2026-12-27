@@ -98,7 +98,13 @@
 
 .ex-acts{display:flex;gap:10px}
 .ex .ex-tile{flex:1 1 0;min-width:0;height:86px;padding:0 4px;border-radius:24px;background:var(--ex-s2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-size:var(--cn-fs-13);line-height:18px;font-weight:600;text-align:center}
+.ex :is(.ex-tile,.ex-btn,.ex-btn2,.ex-pill){transition:transform var(--dur-fast) var(--ease-enter)}
+.ex :is(.ex-tile,.ex-btn,.ex-btn2,.ex-pill):not(:disabled,[aria-disabled='true']):active{transform:scale(.97)}
+@media (hover:hover){.ex .ex-tile:hover{box-shadow:inset 0 0 0 1px var(--accent-ink)}}
 .ex .ex-tile[aria-pressed='true']{background:var(--ex-gold);color:var(--ex-ink)}
+.ex .ex-tile[data-wait]{opacity:.5}
+/* more than four: the first four stand as the drawing has them, a little closer, and the next one shows its edge */
+.ex-acts[data-many]>.ex-tile{flex:0 0 calc((100% - 30px)/4.35)}
 
 .ex label.ex-find,.ex label.ex-search{display:flex;align-items:center;gap:10px;height:50px;margin:0;padding:0 16px;border:1px solid var(--ex-line);border-radius:99px;background:var(--ex-s1);font-size:var(--cn-fs-16)}
 .ex label.ex-search{gap:12px;height:62px;padding:0 20px;font-size:var(--ex-fs-17)}
@@ -134,7 +140,30 @@
 .ex-own [data-mv2='pull-fact']>svg{margin:0 10px}
 .ex-own [data-mv2='pull-fact']>svg:last-child:not(:first-child){margin:0}
 .ex-own [data-mv2='pull-fact-text'] small{font-size:var(--cn-fs-13);line-height:18px}
+.ex-own [data-mv2='collab-chip']{align-self:flex-start;margin:0}
+.ex-own [data-mv2='spot-card']{margin:0}
+.ex-own [data-mv2='hrow']>[data-mv2='list'][data-layout='row']{margin:-4px -24px;padding:4px 24px;scroll-padding-inline:24px}
+.ex-own [data-row-kind='gallery'] [data-mv2='hrow']>[data-layout='row']>[data-mv2='hrow-item']{width:auto}
 .ex .ex-own [data-mv2='profile-row-title']{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 10px;padding:0;font:600 var(--fs-4)/28px var(--font-display);letter-spacing:normal}
+/* what else there is around a listing (explore-listing.tsx, Below) */
+.ex-below{display:flex;flex-direction:column;gap:28px}
+.ex-below>*{flex:none}
+.ex-below .ex-head,.ex-below .ex-open>.ex-head:first-child{margin-top:0}
+.ex-below .ex-row{padding-top:0}
+.ex-here{display:flex;flex-direction:column;gap:16px}
+.ex-here .ex-head{margin-top:14px}
+.ex [data-mv2='slogan-rule']{margin:8px 0 4px}
+/* a pin's listing, in the map's own panel (explore-pin.tsx; its heights and its gestures are in map-v2.css, Pack 09): a sheet's corners,
+   colour and room, and the handle of the pull-up */
+[data-mv2='pinpeek'][data-raised]{border-radius:36px 36px 0 0;background:var(--ex-s0);box-shadow:0 -10px 30px color-mix(in srgb,var(--ex-shade) 12%,transparent)}
+[data-mv2='pinpeek']>.ex-splash{position:absolute;z-index:0}
+[data-mv2='pinpeek'][data-raised]>[data-mv2='pinpeek-bar']{min-height:28px;padding:0}
+[data-mv2='pinpeek'][data-raised]>[data-mv2='pinpeek-bar'] [data-mv2='handle']{left:0;right:0;top:0;min-height:28px;transform:none}
+[data-mv2='pinpeek-head']{flex:none;touch-action:none}
+[data-mv2='pinpeek-head'] .ex-sheet-top{padding-top:0}
+.ex-pin{position:relative;overflow:hidden}
+.ex-pin-in{position:relative;display:flex;flex-direction:column;gap:16px;padding:6px 24px calc(36px + env(safe-area-inset-bottom))}
+.ex-pin-in>*{flex:none}
 /* the quiet corner and its form (quiet-corner.tsx), the same measures as at the foot of Me */
 .ex .quiet-corner{--ex-acc0:var(--ex-person);--ex-tint:color-mix(in srgb,var(--ex-acc0) var(--ex-tint-n),var(--ex-tint-to));--ex-acc:color-mix(in srgb,var(--ex-acc0) var(--ex-acc-n),var(--ex-white));display:flex;flex-direction:column;min-width:0;margin-top:34px}
 .ex .quiet-corner h2{margin:0 0 4px;font:600 var(--fs-4)/28px var(--font-display);letter-spacing:normal;color:var(--ex-t1)}
@@ -202,7 +231,6 @@ body:has(.ex-backto) .cn-phone-crown{visibility:hidden}
 .ex-over{position:fixed;inset:0;z-index:var(--z-ex-sheet);display:flex;flex-direction:column;justify-content:flex-end;align-items:center;pointer-events:none}
 .ex .ex-dim{position:absolute;inset:0;width:100%;height:100%;background:color-mix(in srgb,var(--ex-ink) 50%,transparent);pointer-events:auto;cursor:default}
 .ex-sheet{position:relative;width:100%;max-width:var(--ex-sheet-max);max-height:90%;display:flex;flex-direction:column;border-radius:36px 36px 0 0;background:var(--ex-s0);overflow:hidden;pointer-events:auto}
-.ex-over[data-map] .ex-sheet{max-height:66%;box-shadow:0 -10px 30px color-mix(in srgb,var(--ex-shade) 12%,transparent)}
 .ex-splash{position:absolute;left:0;right:0;top:0;height:250px;overflow:hidden;pointer-events:none;-webkit-mask-image:linear-gradient(var(--cn-black) 20%,transparent);mask-image:linear-gradient(var(--cn-black) 20%,transparent)}
 .ex-splash img{width:100%;height:100%;object-fit:cover;filter:blur(34px) saturate(1.15) brightness(1.1);transform:scale(1.3);opacity:.36}
 .ex-sheet-top{position:relative;flex:none;display:flex;align-items:flex-start;gap:12px;padding:26px 20px 12px 24px}
@@ -254,11 +282,7 @@ body:has(.ex-backto) .cn-phone-crown{visibility:hidden}
 .ex-melt{display:none}
 .ex-near{left:var(--ex-near-left);right:auto;width:min(var(--ex-near-w),52%)}
 .ex-sheet{border-radius:36px;margin-bottom:24px}
-/* a listing over the live map stands where the pull-up stands, beside the map */
-.ex-over[data-map]{left:calc(var(--ex-rail) + var(--ex-near-left));right:auto;width:min(var(--ex-near-w),52%)}
-body:has(.cn-rail[data-open='true']) .ex-over[data-map]{left:calc(var(--ex-rail-open) + var(--ex-near-left))}
-.ex-over[data-map] .ex-sheet{margin-bottom:0;border-radius:36px 36px 0 0}
 }
 @media (prefers-reduced-motion:reduce){
-.ex-near,.ex-near[data-level]{transition:none}
+.ex-near,.ex-near[data-level],.ex :is(.ex-tile,.ex-btn,.ex-btn2,.ex-pill){transition:none}
 }

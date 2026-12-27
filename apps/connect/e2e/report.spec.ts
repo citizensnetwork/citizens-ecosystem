@@ -1,6 +1,6 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
 import { mockAppShell } from "./support/fake-project";
-import { mockMapNetwork, mockContributorDetail, openMap, smallSeed, FIXED_NOW, type MapSeed, openListing } from "./support/map-v2";
+import { mockMapNetwork, mockContributorDetail, openMap, smallSeed, FIXED_NOW, type MapSeed, openListing, PIN_LISTING } from "./support/map-v2";
 
 // Issue #160: a person can report an event, a profile and a Moment, and a guest
 // is sent to sign in. The API is answered here. Nothing reaches a real project.
@@ -146,7 +146,7 @@ test.describe("Report an event, a profile and a Moment", () => {
     const c = seed.contributors[0];
     await page.evaluate(([lo, la]) => (window as unknown as { __ccMap: { jumpTo: (o: object, d: object) => void } }).__ccMap.jumpTo({ center: [lo, la], zoom: 15.5 }, { originalEvent: {} }), [c.physical_longitude, c.physical_latitude]);
     await openListing(page, c.id);
-    await expect(page.locator("[data-mv2='sheet']")).toBeVisible();
+    await expect(page.locator(PIN_LISTING)).toBeVisible();
     // the Contributor's notes for today stand in the pull-up itself: no tab to open first
     await page.locator("[data-moment]").getByRole("button", { name: "More options" }).click();
     await page.getByRole("menuitem", { name: "Report" }).click();
