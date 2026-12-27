@@ -13,6 +13,7 @@ const event = (n: number, title: string, category: string, date: string) => ({ i
 const EVENTS = [event(1, "Night of worship", "worship-prayer", day(2)), event(2, "Pack hampers", "outreach-missions", day(3)), event(3, "Old outreach", "outreach-missions", day(-9))];
 const PLACE = { id: "44444444-4444-4444-8444-444444444444", name: "Stillwater garden", address: "Brooklyn, Pretoria", latitude: -25.77, longitude: 28.23, status: "published", category: "safe-spaces", created_at: "2026-01-01T00:00:00Z" };
 const LERATO = { id: "77777777-7777-4777-8777-777777777777", display_name: "Lerato", avatar_url: null, handle: "lerato" };
+const PHOTO = "https://xyiajtrvhlxaeplsiajj.supabase.co/storage/v1/object/public/event-images/e2e-face.png";
 const THABO = { id: "88888888-8888-4888-8888-888888888888", display_name: "Thabo", avatar_url: null, handle: null };
 
 test.use({ bypassCSP: true, viewport: { width: 390, height: 844 } });
@@ -27,6 +28,8 @@ async function open(page: Page, { live = true, seat = false, dark = false, detai
   await page.route((url) => url.origin === FAKE_PROJECT && url.pathname === "/rest/v1/profiles" && (url.searchParams.get("select") ?? "").includes("discoverable"), (r: Route) =>
     r.fulfill({ json: { bio: "Teacher by day, guitar by night.", handle: "ann_b", discoverable: true, profile_video_url: null }, headers: FAKE_PROJECT_CORS }));
   await page.route("**/api/citizens/lerato", (r: Route) => r.fulfill({ json: { data: { id: LERATO.id, full_name: "Lerato K", avatar_url: null, bio: "Hello", handle: "lerato", discoverable: true, profile_video_url: null, moments: [], is_self: false, details: { home_area: "Sunnyside", website_url: "https://lerato.example", instagram_handle: null, whatsapp_number: null } } } }));
+  await page.route("**/api/citizens/thabo_m", (r: Route) => r.fulfill({ json: { data: { id: THABO.id, full_name: "Thabo M", avatar_url: PHOTO, cover_url: null, bio: "", handle: "thabo_m", discoverable: true, profile_video_url: null, details: null, is_self: false, moments: [{ id: "a0000000-0000-4000-8000-000000000001", body: "Braai at six", image_url: null, created_at: day(0), expires_at: day(1) }] } } }));
+  await page.route(PHOTO, (r: Route) => r.fulfill({ contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64") }));
   if (dark) await page.addInitScript(() => localStorage.setItem("citizens-theme", "dark"));
   await page.route("**/api/v1/places**", (r: Route) => r.fulfill({ json: { data: [PLACE] } }));
   await page.route("**/api/v1/events**", (r: Route) => r.fulfill({ json: { data: EVENTS } }));
@@ -352,9 +355,6 @@ test("the @name opens a small box that knows what is free", async ({ page }) => 
 });
 
 test("a press on somebody's picture asks for the Moment or the picture", async ({ page }) => {
-  const photo = "https://xyiajtrvhlxaeplsiajj.supabase.co/storage/v1/object/public/event-images/e2e-face.png";
-  await page.route(photo, async (r: Route) => r.fulfill({ contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64") }));
-  await page.route("**/api/citizens/thabo_m", (r: Route) => r.fulfill({ json: { data: { id: THABO.id, full_name: "Thabo M", avatar_url: photo, cover_url: null, bio: "", handle: "thabo_m", discoverable: true, profile_video_url: null, details: null, is_self: false, moments: [{ id: "a0000000-0000-4000-8000-000000000001", body: "Braai at six", image_url: null, created_at: day(0), expires_at: day(1) }] } } }));
   await open(page, { path: "/u/thabo_m" });
   await page.getByRole("button", { name: "Moment or picture of Thabo M" }).click();
   await expect(over(page).locator("[data-face-do]")).toHaveCount(2);
