@@ -428,6 +428,7 @@ export const MapV2Strings = {
     alsoReaching: 'Also reaching this area',
     // the globe button on the map (one labelled button, then the list)
     button: (n) => 'Online in this area: ' + n + (n === 1 ? ' listing' : ' listings'),
+    buttonWaiting: 'Online in this area: loading',
     // under the sheet title: honest about what the list is (C21: never "on the map")
     subtitle: (area) => 'Online or no fixed place · ' + area,
     count: (n) => n + (n === 1 ? ' listing' : ' listings'),
