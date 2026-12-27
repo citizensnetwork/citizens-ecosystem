@@ -34,6 +34,9 @@
 //  only when a prefix is set); `appUrl` is `withBase` bound to it. `publicUrl` is the same crossing for a
 //  link someone else will open (a share, a QR code): see its note for how the native shell differs.
 // ════════════════════════════════════════════════════════════════════
+// TRIAL (never merged): the before and after picture's own switches
+{ const q = new URLSearchParams(window.location.search); const t = q.get('trial'); if (t) { document.documentElement.setAttribute('data-trial', t); window.localStorage.setItem('citizens-theme', q.get('look') === 'dark' ? 'dark' : 'light'); } }
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SLUG_RE = /^[a-z0-9-]{1,120}$/;
 // Citizen @handle (migration 107): lowercase letters, digits, underscore; 3–30 chars.
