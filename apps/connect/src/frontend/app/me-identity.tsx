@@ -11,7 +11,7 @@
 //    ShareBox            one line that opens; the kind decides where it goes. Every kind is a real way to share that existed before this page
 //    NoteSheet           what is up now, opened: where it shows, and what can still be done with it
 //    Hero                the picture, the plate and the name of an organisation (the person's own is in connect-me.tsx: theirs can be changed)
-//    HeroTools           what stands on either picture: the crown, back to the map (a phone has no rail), and the settings
+//    HeroTools           what stands on either picture: the settings (the crown is the shell's, over every screen: shell.tsx, PhoneChrome)
 //    About               a few words about whoever is chosen, right under the switch: the same block for a person and an organisation
 //    Organisation        what an organisation, or the team of one, finds under the box, in the order a person's own page has it
 //                        (founder, 2026-12-26). Everything else is in its portal
@@ -489,13 +489,10 @@ function ShareBox({ app, who, me, up, version, drafts, setDrafts, onSelf, onUp, 
 
 // ── an organisation's corner ──────────────────────────────────────
 
-/** On either picture: back to the map on the left, where the crown stands on every phone screen, and the person's settings on the right. */
-function HeroTools({ app, onSettings }: { app: { go: App['go'] }; onSettings: () => void }) {
-  const wide = window.ConnectChrome ? window.ConnectChrome.useWide() : false;
-  const W = T();
+/** On either picture: the person's settings, at the right, on the same line as the shell's crown at the left. */
+function HeroTools({ onSettings }: { onSettings: () => void }) {
   return h('div', { className: 'me-hero-tools' },
-    wide ? h('span') : h('button', { type: 'button', className: 'me-round', 'data-me': 'crown', 'aria-label': W.crown, onClick: () => app.go('home', {}) }, h(window.CrownMark, { size: 28 })),
-    h('button', { type: 'button', className: 'me-round', 'data-me': 'gear', 'aria-label': W.set.title, onClick: onSettings }, h(Glyph, { name: 'Settings', size: 20 })));
+    h('button', { type: 'button', className: 'me-round', 'data-me': 'gear', 'aria-label': T().set.title, onClick: onSettings }, h(Glyph, { name: 'Settings', size: 20 })));
 }
 
 interface Press { press: () => void; busy: boolean }
@@ -508,7 +505,7 @@ function Hero({ app, who, up, face, cover: wide, mayChange, onSettings }: { app:
   return h('header', { className: 'me-hero', 'data-org': '', style: { '--who': who.colour } as React.CSSProperties },
     wide ? h('button', { type: 'button', className: 'cn-cover' + (wide.busy ? ' is-uploading' : ''), 'aria-label': cover ? W.face.changeCover : W.face.addCover, 'aria-busy': wide.busy ? 'true' : undefined, disabled: wide.busy, onClick: wide.press }, cover ? h('img', { src: cover, alt: '' }) : null)
       : h('div', { className: 'me-hero-pic', 'aria-hidden': 'true' }, cover ? h('img', { src: cover, alt: '' }) : null),
-    h(HeroTools, { app, onSettings }),
+    h(HeroTools, { onSettings }),
     h('div', { className: 'me-hero-plate', 'data-up': up ? '' : undefined },
       face ? h('button', { type: 'button', className: 'me-hero-face' + (face.busy ? ' is-uploading' : ''), 'aria-label': up ? W.face.theirs(who.name) : mayChange ? W.face.changeLogo : W.face.seeOf(who.name), 'aria-haspopup': up || !mayChange ? 'dialog' : undefined, disabled: face.busy, onClick: face.press }, h(Face, { who, size: 104 })) : h(Face, { who, size: 104 })),
     h('h1', null, who.name),

@@ -47,22 +47,23 @@ test("CC-P02 citizen suggests a need and sees a collaboration vote confirmed by 
   await page.goto("/community");
   await expect(page.getByRole("heading", { name: "Kingdom Projects" })).toBeVisible({ timeout: 15_000 });
   await page.getByRole("button", { name: "Suggest a need", exact: true }).click();
-  const submit = page.getByRole("button", { name: "Suggest this need" });
-  await expect(submit).toBeDisabled();
-  await page.getByPlaceholder("What should we build together?").fill(title);
-  await page.getByPlaceholder("Describe the need, the vision, and what collaboration looks like…").fill(description);
+  const submit = page.getByRole("button", { name: "Suggest it" });
+  await page.getByLabel("What is needed?").fill(title);
+  await page.getByLabel("How many people would it take?").fill("50");
+  await page.getByText("Say more", { exact: true }).click();
+  await page.getByLabel("What would it look like?").fill(description);
 
   const save = page.waitForRequest((request) => request.method() === "POST" && new URL(request.url()).pathname === "/api/suggestions");
   await submit.click();
   expect((await save).postDataJSON()).toMatchObject({ title, body: description, tier: "community", vote_threshold: 50 });
   await expect(submit).toHaveCount(0);
   await expect(page.getByRole("heading", { name: title })).toBeVisible();
-  await expect(page.getByText("0 of 50 votes")).toBeVisible();
+  await expect(page.getByText("0 of 50 people")).toBeVisible();
 
   const vote = page.waitForRequest((request) => request.method() === "POST" && new URL(request.url()).pathname === "/rest/v1/rpc/vote_on_idea");
-  await page.getByRole("button", { name: "Collaborate", exact: true }).click();
+  await page.getByRole("button", { name: "Count me in", exact: true }).click();
   expect((await vote).postDataJSON()).toEqual({ p_idea_id: ideaId });
   // The mocked service returns 2, making this distinct from the optimistic +1.
-  await expect(page.getByText("2 of 50 votes")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Voted to collaborate — tap to undo" })).toBeVisible();
+  await expect(page.getByText("2 of 50 people")).toBeVisible();
+  await expect(page.getByRole("button", { name: "You’re in", exact: true })).toBeVisible();
 });

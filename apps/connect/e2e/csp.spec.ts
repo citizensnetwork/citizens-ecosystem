@@ -65,6 +65,7 @@ test.describe("no screen breaks the strict CSP (enforced since 2026-12-02)", () 
     expect(await violations(page), "on the map").toEqual([]);
     for (const [path, screen] of [
       ["/explore", "explore"],
+      ["/do", "do"],
       ["/lets", "lets"],
       ["/community", "community"],
       ["/me", "profile"],

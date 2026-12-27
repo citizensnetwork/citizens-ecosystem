@@ -57,6 +57,7 @@ const CONNECT_ROOT_PAGES = Object.freeze([
   'map',
   'discover',
   'explore',
+  'do',
   'lets',
   'community',
   'me',

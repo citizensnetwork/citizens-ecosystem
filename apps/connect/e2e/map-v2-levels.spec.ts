@@ -362,6 +362,7 @@ for (const size of [{ name: "phone", width: 390, height: 844 }, { name: "desktop
         }, { timeout: 5_000 }).toBe(true);
       }
       await crown.click();
+      await page.getByRole("dialog").getByRole("button", { name: "Connect, back to the map" }).click();
       await reset();
       // the phone's crown is home and reset (founder, 2026-11-25): it also takes the camera back to the person's place,
       // which in this fixture is the country overview, so come back to the fixture town for the pins

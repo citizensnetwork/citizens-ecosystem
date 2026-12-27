@@ -438,9 +438,10 @@ function adaptEvent(r) {
     tags: [],
     // One event of several made together (createEvent, addDates): the others carry the same id. '' for an event of its own.
     seriesId: (r.is_recurring && r.recurring_pattern && typeof r.recurring_pattern.series === 'string') ? r.recurring_pattern.series : '',
+    weekly: !!(r.is_recurring && r.recurring_pattern && r.recurring_pattern.frequency === 'weekly'),
     createdAt: r.created_at || '',
-    // Issue #313. Empty unless the row carries a known Let's starter.
-    letsStarter: (window.LETS && window.LETS.starterById(r.lets_starter)) ? r.lets_starter : '',
+    // Issue #313. Empty unless the row belongs to a Let's activity.
+    letsStarter: window.LETS ? window.LETS.markOf(r.lets_starter) : '',
   };
 }
 
@@ -1561,7 +1562,7 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
         coverPhoto: form.coverPhoto || '',
         gallery: form.gallery || [], broadcast: null, website: form.website || '',
         socials: form.socials || {}, tags: form.tags || [],
-        letsStarter: (window.LETS && window.LETS.starterById(form.letsStarter)) ? form.letsStarter : '',
+        letsStarter: window.LETS ? window.LETS.markOf(form.letsStarter) : '',
         mapX: form.mapX || 48, mapY: form.mapY || 50,
       };
       setEvents((prev) => [ev, ...prev]);
@@ -1600,7 +1601,7 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
           longitude: geo ? geo.lng : null,
           ...window.DATA.socialsToRow(socials, 'event'),
         };
-        if (window.LETS && window.LETS.starterById(form.letsStarter)) row.lets_starter = form.letsStarter;
+        if (window.LETS && window.LETS.markOf(form.letsStarter)) row.lets_starter = form.letsStarter;
         Object.assign(row, window.EventExtras.rowFor(form));
         const more = window.CCStudio.datesOf(form);
         const series = more.length ? window.CCStudio.seriesFor(form, more.length + 1) : null;

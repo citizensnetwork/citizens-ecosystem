@@ -1,7 +1,7 @@
 import { test, expect, type Page, type TestInfo } from "@playwright/test";
 import { mockMapNetwork, openMap, openExploreAll, makeCoverageSeed, withCoverFixtures, routeCoverFixtures, mapSettled, FIXED_NOW, PIN_LISTING } from "./support/map-v2";
 
-// Explore and its pull-up against the founder's drawing (approved 2026-12-26): the drawing's own measurements, read from the running
+// Explore and its pull-up against the founder's drawing (approved 2026-12-26; the page a size smaller, his ask of 2026-12-27): the drawing's own measurements, read from the running
 // page at the drawing's size, in light and in dark. Each state is also kept as a picture in the report, to lay beside the drawing.
 
 type Seed = Parameters<typeof mockMapNetwork>[1];
@@ -25,7 +25,7 @@ async function numbers(page: Page, name: string, parts: string[]) {
   }), parts);
   console.log("EXPLORE_LOOK " + JSON.stringify({ name, seen }));
 }
-const PAGE = [".ex-in", ".ex-top .ex-rd", ".ex-top .ex-pill", ".ex-h1", ".ex-search", ".ex-search input", ".ex-pop", ".ex-pop-why", ".ex-pop-words b", ".ex-pop-tell", ".ex-bub", ".ex-bub > :first-child", ".ex-head .ex-h2", ".ex-head .ex-link", ".ex-day", ".ex-day b", ".ex-ln", ".ex-ln b", ".ex-ln small", ".ex-ln-pic", ".ex-ln-icon", ".ex-std > div", ".ex-std-top h2", ".ex-minus", ".ex-std .ex-pill", ".ex-find", ".ex-cols > div", ".ex-cols .ex-face", ".ex-std .ex-btn2", ".ex-site", ".ex-site b", "[data-card='top']", "[data-card='needs']", "[data-card='days']", "[data-card='biz']", "[data-card='sites']", "[data-card='quiet']", ".quiet-corner h2", ".quiet-corner .me-row", ".quiet-corner .me-row-icon"];
+const PAGE = [".ex-in", ".cn-phone-crown", ".ex-top .ex-pill", ".ex-h1", ".ex-search", ".ex-search input", ".ex-pop", ".ex-pop-why", ".ex-pop-words b", ".ex-pop-tell", ".ex-bub", ".ex-bub > :first-child", ".ex-head .ex-h2", ".ex-head .ex-link", ".ex-day", ".ex-day b", ".ex-ln", ".ex-ln b", ".ex-ln small", ".ex-ln-pic", ".ex-ln-icon", ".ex-std > div", ".ex-std-top h2", ".ex-minus", ".ex-std .ex-pill", ".ex-find", ".ex-cols > div", ".ex-cols .ex-face", ".ex-std .ex-btn2", ".ex-site", ".ex-site b", "[data-card='top']", "[data-card='needs']", "[data-card='days']", "[data-card='biz']", "[data-card='sites']", "[data-card='quiet']", ".quiet-corner h2", ".quiet-corner .me-row", ".quiet-corner .me-row-icon"];
 const NEAR = [".ex-near", ".ex-near-panel", ".ex-grab", ".ex-grab span", ".ex-near-tuck b", ".ex-near-tuck small", ".ex-near-top .ex-link", ".ex-kinds .ex-pill", ".ex-ncard", ".ex-ncard-stat", ".ex-ncard-words b", ".ex-ncard-words", "[data-mv2='explore-dock']"];
 const LISTING = ["[data-mv2='pinpeek'][data-raised]", ".ex-sheet-top", ".ex-sheet-top > img", ".ex-sheet-top h2", ".ex-sheet-top p", ".ex-sheet-top .ex-rd", ".ex-tile", ".ex-pin-in .ex-ln", ".ex-pair > *", ".ex-pin-in .ex-btn", ".ex-own", ".ex-own [data-mv2='pull-fact']", ".ex-own [data-mv2='profile-row-title']"];
 
@@ -70,13 +70,17 @@ for (const scheme of ["light", "dark"] as const) {
       await page.waitForTimeout(700);
       await keep(page, info, "page");
       await numbers(page, `${scheme}-page`, PAGE);
-      expect(await style(page, ".ex-h1", ["font-size", "line-height", "font-weight"])).toEqual(["38px", "44px", "600"]);
-      expect(await style(page, ".ex-search", ["height", "font-size"])).toEqual(["62px", "17px"]);
+      expect(await style(page, ".ex-h1", ["font-size", "line-height", "font-weight"])).toEqual(["28px", "34px", "600"]);
+      expect(await style(page, ".ex-search", ["height", "font-size"])).toEqual(["52px", "16px"]);
       expect((await style(page, ".ex-page", ["background-color"]))[0]).toBe(scheme === "light" ? "rgb(251, 249, 245)" : "rgb(13, 12, 11)");
       // every list that scrolls sideways starts at its first one
       expect(await screen.locator(".ex-hs").evaluateAll((all) => all.filter((e) => e.scrollLeft > 1).map((e) => e.className))).toEqual([]);
       const left = await screen.locator(".ex-h1").evaluate((e) => Math.round(e.getBoundingClientRect().left));
-      expect(left).toBe(24);
+      expect(left).toBe(20);
+      // smaller than on the map, so more shows as it opens (founder, 2026-12-27): the bubbles are in view without a scroll
+      expect(await style(page, ".ex-page .ex-bub > :first-child", ["width", "height"])).toEqual(["60px", "60px"]);
+      const bubble = (await screen.locator("[data-bubble]").first().boundingBox())!;
+      expect(bubble.y + bubble.height).toBeLessThan((await page.locator("[data-mv2='explore-dock']").boundingBox())!.y);
 
       // the whole length, a screen at a time
       const tall = await screen.evaluate((e) => e.scrollHeight);

@@ -25,7 +25,7 @@ const FRONTEND_IMG_CDN    = "https://images.unsplash.com";
 
 // First path segments of the frontend's single-segment screens (see rewrites() below).
 const APP_PAGES = [
-  "map", "discover", "explore", "lets", "community", "me", "messages", "notifications",
+  "map", "discover", "explore", "do", "lets", "community", "me", "messages", "notifications",
   "settings", "apply", "onboarding", "dashboard", "admin",
 ];
 
@@ -198,6 +198,7 @@ const nextConfig: NextConfig = {
       toApp("/messages/:id"),
       toApp("/dashboard/:tab"),
       toApp("/admin/:tab"),
+      toApp("/lets/:slug"),
       toApp("/e/:id"),
       toApp("/e/:id/updates/:update"),
       toApp("/p/:id"),

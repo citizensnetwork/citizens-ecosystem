@@ -395,6 +395,12 @@
   --up-line-w: 2px;                       /* the line that ties a post to its comments */
   --up-say-max: 120px;
   --up-form-min: 128px;
+  /* Do (assets/connect-shell.css, "Do"), on the drawings' paper above */
+  --do-tint: color-mix(in srgb, var(--cn-gold-ink) 13%, var(--paper-0));
+  --do-acc: var(--cn-gold-ink);
+  --do-wash: 24%;                           /* how much of its own colour a block of Do carries */
+  --do-fs: 15px;
+  --do-say-fs: 28px;
   --live-ring-w: 3px;                       /* "here now": the ring round a picture */
   --live-ring-gap: 2.5px;
   --live-stall: 34px;                       /* ...and the stall that breaks it */
@@ -441,7 +447,6 @@
   --z-ex-sheet: 130;                        /* over the nav */
   --ex-fs-15: 15px;
   --ex-fs-17: 17px;
-  --ex-fs-38: 38px;
   --ex-fs-44: 44px;
 }
 
@@ -504,6 +509,9 @@
   --cat-learn: #93b3e0;
   --cat-audiences: #dc9cbb;
   --cat-business: #b5c27f;
+  --do-tint: color-mix(in srgb, var(--cn-gold-ink) 42%, #14120f);
+  --do-wash: 20%;
+  --do-acc: color-mix(in srgb, var(--cn-gold-ink) 45%, var(--cn-white));
   --glass-bg: rgba(26, 23, 20, 0.84);
   --explore-bg: rgba(26, 23, 20, 0.96);
   --nav-dim: rgba(0, 0, 0, 0.32);
@@ -1210,11 +1218,7 @@
 [data-mv2='card2']:focus-visible,
 [data-mv2='card-tap']:focus-visible,
 [data-mv2='news-link']:focus-visible,
-[data-mv2='menu-item']:focus-visible,
-[data-mv2='lets-starter']:focus-visible,
-[data-mv2='lets-card']:focus-visible,
-[data-mv2='lets-projects']:focus-visible,
-[data-mv2='lets-retry']:focus-visible {
+[data-mv2='menu-item']:focus-visible {
   outline: var(--focus-w) solid var(--focus-ring);
   outline-offset: var(--focus-offset);
 }
@@ -2616,8 +2620,8 @@ a[data-mv2='card2'],
   height: var(--ctrl-btn);
 }
 /* ── 4h. Online in this area (app/map-v2-online.tsx, issue #259): the globe button and its list ──
-   The button lives in a MapLibre control group, so it sits with zoom and locate. It is a bare gold globe as large as their
-   tiles, with no tile of its own (founder, 2026-12-27): a fine dark edge and a small shadow keep it clear on any map. One
+   The button lives in a MapLibre control group, so it sits with zoom and locate. It is a bare gold globe, three quarters
+   of their tiles, with no tile of its own (founder, 2026-12-27); the whole tile's place still takes the finger: a fine dark edge and a small shadow keep it clear on any map. One
    200 ms fade on first appearance (the duration token is 0 under reduced motion); nothing loops. */
 .maplibregl-ctrl-group[data-mv2='globe-host']:not(:empty) {
   background: none;
@@ -2644,18 +2648,17 @@ a[data-mv2='card2'],
 [data-mv2='globe-mark'] {
   display: block;
   flex: none;
-  width: 100%;
-  height: 100%;
-  fill: none;
+  width: 75%;
+  height: 75%;
   filter: var(--globe-shadow);
 }
 [data-mv2='globe-edge'] {
+  fill: none;
   stroke: var(--globe-edge);
-  stroke-width: 3;
+  stroke-width: 14;
 }
 [data-mv2='globe-line'] {
-  stroke: var(--accent);
-  stroke-width: 2;
+  fill: var(--accent);
 }
 @keyframes mv2-globe-in {
   from {
@@ -2672,8 +2675,8 @@ a[data-mv2='card2'],
 /* the count, in the text colour so it stands apart from the gold, on the globe's shoulder */
 [data-mv2='globe-count'] {
   position: absolute;
-  top: calc(var(--space-2) * -1);
-  right: calc(var(--space-1) * -1);
+  top: calc(var(--space-1) * -1);
+  right: 0;
   box-sizing: border-box;
   min-width: var(--space-4);
   height: var(--space-4);
@@ -3474,265 +3477,6 @@ button[data-mv2='quiet-main'] {
   }
 }
 
-/* ── 4o. Let's… (app/lets.tsx, app/create.tsx, issue 313) ─────────────
-   A full screen: a sticky title on the solid app background, a grid of starters, then upcoming gatherings
-   as event cards (date block, chip, title, place). Gold is --accent, and only on a pressed starter.
-   The category dot is the group's own colour. Kingdom Projects is a text link in --accent-ink. */
-[data-mv2='lets'] {
-  --nav-clear: 0px;
-  position: relative;
-  flex: 1 1 auto;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  height: 100%;
-  overflow: hidden;
-  background: var(--surface-0);
-  color: var(--text-1);
-  font-family: var(--font-body);
-}
-[data-mv2='lets'][data-narrow] {
-  --nav-clear: var(--nav-zone);
-}
-[data-mv2='lets-scroll'] {
-  flex: 1 1 auto;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
-  padding: var(--space-4);
-  padding-bottom: calc(var(--nav-clear) + var(--space-4));
-}
-[data-mv2='lets-top'] {
-  position: sticky;
-  top: 0;
-  z-index: var(--z-controls);
-  padding-top: max(var(--space-3), env(safe-area-inset-top, 0px));
-  background: var(--surface-0);
-}
-[data-mv2='lets-bar'] {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-[data-mv2='lets-title'] {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--fs-3);
-  line-height: var(--lh-3);
-  font-weight: var(--fw-semibold);
-  color: var(--text-1);
-}
-[data-mv2='lets-sub'],
-[data-mv2='lets-pick-hint'],
-[data-mv2='lets-empty'] {
-  margin: 0;
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  color: var(--text-2);
-}
-[data-mv2='lets-empty'] {
-  padding: var(--space-5) 0;
-  font-size: var(--fs-2);
-  line-height: var(--lh-2);
-}
-[data-mv2='lets-heading'] {
-  margin: 0;
-  font-size: var(--fs-3);
-  line-height: var(--lh-3);
-  font-weight: var(--fw-semibold);
-  color: var(--text-1);
-}
-[data-mv2='lets-starters'] {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-2);
-}
-[data-mv2='lets-starter'],
-[data-mv2='lets-card'],
-[data-mv2='lets-projects'],
-[data-mv2='lets-retry'] {
-  font-family: inherit;
-  cursor: pointer;
-  appearance: none;
-}
-[data-mv2='lets-starter'] {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-  min-height: var(--hit);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--divider);
-  border-radius: var(--radius-md);
-  background: var(--surface-1);
-  color: var(--text-1);
-  font-size: var(--fs-2);
-  line-height: var(--lh-2);
-  font-weight: var(--fw-semibold);
-  text-align: left;
-  transition: background var(--dur-fast) var(--ease-enter), transform var(--dur-fast) var(--ease-enter);
-}
-[data-mv2='lets-starter'] span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-[data-mv2='lets-starter'][aria-pressed='true'] {
-  background: var(--accent);
-  color: var(--accent-contrast);
-  border-color: var(--accent);
-}
-[data-mv2='lets-list'] {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-[data-mv2='lets-card'] {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  width: 100%;
-  min-height: var(--hit);
-  padding: var(--space-3);
-  border: 1px solid var(--divider);
-  border-radius: var(--radius-md);
-  background: var(--surface-1);
-  color: var(--text-1);
-  text-align: left;
-  transition: background var(--dur-fast) var(--ease-enter), transform var(--dur-fast) var(--ease-enter);
-}
-[data-mv2='lets-date'] {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  width: var(--avatar-half);
-  height: var(--avatar-half);
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-  color: var(--text-1);
-}
-[data-mv2='lets-date-day'] {
-  font-size: var(--fs-2);
-  line-height: var(--lh-2);
-  font-weight: var(--fw-semibold);
-}
-[data-mv2='lets-date-month'] {
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  color: var(--text-2);
-}
-[data-mv2='lets-card-body'] {
-  min-width: 0;
-  flex: 1 1 auto;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-[data-mv2='lets-card-title'] {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  font-size: var(--fs-2);
-  line-height: var(--lh-2);
-  font-weight: var(--fw-semibold);
-}
-[data-mv2='lets-chip'] {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  color: var(--text-2);
-}
-[data-mv2='lets-dot'] {
-  width: var(--space-2);
-  height: var(--space-2);
-  border-radius: var(--radius-full);
-  background: var(--cat-c, var(--text-2));
-}
-[data-mv2='lets-card-meta'] {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  color: var(--text-2);
-}
-[data-mv2='lets-skel'] {
-  height: var(--avatar-half);
-}
-[data-mv2='lets-alert'] {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-2);
-}
-[data-mv2='lets-error'] {
-  margin: 0;
-  color: var(--error);
-  font-size: var(--fs-2);
-  line-height: var(--lh-2);
-}
-[data-mv2='lets-retry'] {
-  min-height: var(--hit);
-  padding: 0 var(--space-4);
-  border: 1px solid var(--divider);
-  border-radius: var(--radius-md);
-  background: var(--surface-1);
-  color: var(--text-1);
-  font-size: var(--fs-2);
-  line-height: var(--lh-2);
-  font-weight: var(--fw-semibold);
-}
-[data-mv2='lets-projects'] {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--hit);
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--accent-ink);
-  font-size: var(--fs-2);
-  line-height: var(--lh-2);
-  font-weight: var(--fw-semibold);
-}
-[data-mv2='lets-foot'] {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-@media (hover: hover) {
-  [data-mv2='lets-starter']:hover:not([aria-pressed='true']),
-  [data-mv2='lets-card']:hover,
-  [data-mv2='lets-retry']:hover {
-    background: var(--surface-2);
-  }
-}
-[data-mv2='lets-starter']:active,
-[data-mv2='lets-card']:active {
-  transform: scale(0.97);
-}
-@media (prefers-reduced-motion: reduce) {
-  [data-mv2='lets-starter']:active,
-  [data-mv2='lets-card']:active {
-    transform: none;
-  }
-}
-
-/* ── Pack 08. The map's own room, the listings' rows and tiles, and the phone's nav (app/map-v2-explore.tsx, app/explore-near.tsx).
-   Explore's pull-up itself is assets/explore.css; this file only says what it covers, so the map's corner, credit and controls sit
-   just above it. */
 [data-mv2='home'][data-crown] {
   --explore-h: 0px;
   --nav-clear: 0px;
@@ -3876,8 +3620,7 @@ button[data-mv2='quiet-main'] {
     inset: calc(var(--space-2) * -1) 0 0;
     z-index: var(--z-under);
   }
-  /* The band itself is a layer under the buttons: its mask must never reach the nav's own children (the Do menu opens
-     above the bar, and a mask on the bar would hide it and let the map take its taps). */
+  /* The band itself is a layer under the buttons: its mask must never reach the nav's own buttons. */
   [data-mv2='explore-dock']::before {
     content: '';
     position: absolute;

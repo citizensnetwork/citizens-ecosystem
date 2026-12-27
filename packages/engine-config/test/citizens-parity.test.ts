@@ -324,7 +324,7 @@ describe('theme', () => {
 
 describe('vocabulary', () => {
   const email = `${CONNECT}/src/lib/email/templates.ts`;
-  const pages = `${APP}/pages.tsx`;
+  const projects = `${APP}/projects.tsx`;
   const shell = `${APP}/shell.tsx`;
   const me = `${APP}/connect-me.tsx`;
   const routes = `${APP}/routes.tsx`;
@@ -420,12 +420,12 @@ describe('vocabulary', () => {
     'meta.title': { files: [routes], text: 'Citizens Connect' },
     'screen.discover.title': { files: [routes], text: 'Explore' },
     'screen.gatherings.title': { files: [routes], text: "Let's…" },
-    'screen.ideas.title': { files: [routes, pages], text: 'Kingdom Projects' },
+    'screen.ideas.title': { files: [routes, projects], text: 'Kingdom Projects' },
     'screen.ideas.subtitle': {
-      files: [pages],
+      files: [projects],
       text: 'Suggest a need. Rally people. Launch it together.',
     },
-    'screen.ideas.confirmed': { files: [pages], text: 'Confirmed Kingdom Project' },
+    'screen.ideas.confirmed': { files: [projects], text: 'Confirmed Kingdom Project' },
     'screen.apply.pendingTitle': {
       files: [me],
       text: 'Your Contributor application is being reviewed',
@@ -728,9 +728,12 @@ describe('layout, map and the rest', () => {
       ['funders_challenge', 'Funders Challenge', 5000, 5000, true],
       ['provincial_vision', 'Provincial Vision', 10000, 10000, true],
     ]);
-    const pages = raw(`${APP}/pages.tsx`);
-    expect(pages).toContain('W.configuration.ideas ? W.configuration.ideas.tiers : []');
-    expect(pages).not.toContain("label: 'Provincial Vision'");
+    // The goal ladder is read where a need is suggested (do-kit.tsx) and where it is explained (projects.tsx).
+    for (const file of ['do-kit.tsx', 'projects.tsx']) {
+      const screen = raw(`${APP}/${file}`);
+      expect(screen, file).toContain('(window.WORLD.configuration.ideas || { tiers: [] }).tiers');
+      expect(screen, file).not.toContain('Provincial Vision');
+    }
   });
 
   it('Connect has no partner level ladder (founder, 2026-11-16)', () => {

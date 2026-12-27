@@ -101,10 +101,10 @@ for (const { id, width, height, touch } of profiles) {
 
       const nav = page.getByRole("navigation", { name: "Connect", exact: true });
       await nav.getByRole("button", { name: "Do", exact: true }).click();
-      const doMenu = nav.getByRole("menu", { name: "Do", exact: true });
-      await expect(doMenu).toBeVisible();
-      await screenshot("08-do-menu");
-      await doMenu.getByRole("menuitem", { name: "Kingdom Projects", exact: true }).click();
+      const doPage = page.locator("[data-screen='do']");
+      await expect(doPage.getByRole("button", { name: "Put it on the map", exact: true })).toBeVisible();
+      await screenshot("08-do");
+      await doPage.getByRole("button", { name: /See what became of others/ }).click();
       await expect(page.locator("[data-screen='community']")).toBeVisible();
       await screenshot("09-kingdom-projects");
       await nav.getByRole("button", { name: "Me", exact: true }).click();

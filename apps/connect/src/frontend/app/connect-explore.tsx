@@ -33,7 +33,6 @@ function fairTurn(id, day: number) {
 }
 
 // ── the page ────────────────────────────────────────────────────────
-const HUB = 'https://219.co.za/citizens';           // the family's own address; Wear is the one other app that is open
 const DAY = 86400000;
 const POPS = 3;                                     // of each kind of card at the top
 const FEW = 5;                                      // lines in a section before it would be a list
@@ -208,11 +207,11 @@ function Page() {
   const lines = (list: Row[]) => h(K.Lines, { rows: list.slice(0, FEW).map(s.line) });
 
   const family = h(K.Open, { key: 'family', id: 'family' }, h(K.Head, { title: W.citizens }),
-    h(K.Lines, { rows: [{ key: 'wear', icon: 'shirt', title: W.wear, sub: W.wearWhy, href: HUB + '/wear' }] }));
+    h(K.Lines, { rows: [{ key: 'wear', icon: 'shirt', title: W.wear, sub: W.wearWhy, href: (window.CITIZENS.apps.find((a) => a.slug === 'wear') || { href: '' }).href }] }));
   // The end of the page, the very same quiet corner as Me's (founder, 2026-12-26): what somebody kept, and a word to the team.
   const quiet = h(K.Open, { key: 'quiet', id: 'quiet' }, h(window.QuietCorner.Corner, { onSaved: () => s.open('saved'), onSuggest: () => s.open('suggest') }));
   const cards = !rows.length ? [
-    x.loaded ? h(K.Open, { key: 'empty', id: 'empty' }, h(K.Spot, { title: x.city ? W.empty(x.city) : W.emptyAll, text: W.emptyWhy, words: W.emptyGo, quiet: true, go: () => app.go('lets') })) : null,
+    x.loaded ? h(K.Open, { key: 'empty', id: 'empty' }, h(K.Spot, { title: x.city ? W.empty(x.city) : W.emptyAll, text: W.emptyWhy, words: W.emptyGo, quiet: true, go: () => app.go('do') })) : null,
     family,
     quiet,
   ] : [
@@ -238,10 +237,10 @@ function Page() {
   const swipes = swipeHandlers(press, (dir: string) => { if (dir === 'right' && !s.top) slideAway(root.current, 'right', () => app.go('home', {})); }, SWIPE_IGNORE);
   return h(React.Fragment, null,
     h('div', { ref: root, className: 'ex ex-page', 'data-screen': 'explore', onFocus: K.seen, ...swipes },
-      h('div', { className: 'ex-in', 'data-asking': asking ? '' : undefined },
+      h('div', { className: 'ex-in' },
         rows.length && glow ? h('div', { className: 'ex-glow', 'aria-hidden': 'true' }, h(K.Pic, { src: glow, eager: true })) : null,
-        h('div', { className: 'ex-top' }, h('button', { type: 'button', className: 'ex-rd', 'data-quiet': '', 'aria-label': W.crown, onClick: () => app.go('home', {}) }, h(window.CrownMark, { size: 28 })),
-          h('button', { type: 'button', className: 'ex-pill', 'data-city': x.city, onClick: () => s.open('city') }, h(K.Ico, { n: 'pin', s: 18 }), x.city || W.allSA)),
+        h('div', { className: 'ex-top' },
+          h('button', { type: 'button', className: 'ex-pill', 'data-city': x.city, onClick: () => s.open('city') }, h(K.Ico, { n: 'pin', s: 18 }), h('span', null, x.city || W.allSA))),
         h('h1', { className: 'ex-h1' }, W.title),
         h(K.Find, { label: W.search, hint: W.searchHint, value: at.q, type: (q) => set({ q }), big: true }),
         asking ? h(Found, { x, s, q: at.q, room: openRoom }) : h('div', { className: 'ex-cards' }, cards))),

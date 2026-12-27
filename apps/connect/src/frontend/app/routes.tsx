@@ -9,8 +9,9 @@
 //
 //    /                      map (home)         /map → /  (alias)
 //    /explore               Explore, pulled in over the map   /discover → /explore (alias; the old list is gone)
-//    /lets                  Let's… gatherings
-//    /community             Kingdom Projects (linked from Let's…, not in the nav)
+//    /do                    Do: the sentence, and everything there is to do
+//    /lets[/<activity>]     this week's Let's (opens from Do) [one of them: its room]
+//    /community             Kingdom Projects (opens from Do)
 //    /e/<uuid>              event              /p/<uuid>   place
 //    /e/<uuid>/updates/<uuid>  the event, opened at one of its updates
 //    /c/<slug>              Contributor        /me         my own profile
@@ -55,6 +56,7 @@ const ADMIN_LEGACY = { listings: false, create: true };
 const STATIC_PATHS = {
   home: '/',
   explore: '/explore',
+  do: '/do',
   lets: '/lets',
   community: '/community',
   messages: '/messages',
@@ -145,6 +147,12 @@ function navFromPath(pathname: string, search: string) {
     return fallback();
   }
 
+  // One of the week's Let's, by the name of its activity (lets_activities.slug).
+  if (head === 'lets' && seg.length === 2) {
+    const slug = seg[1].toLowerCase();
+    return SLUG_RE.test(slug) ? resolved({ page: 'lets', params: { slug } }, '/lets/' + slug, trimmed || slug !== seg[1]) : fallback();
+  }
+
   if (seg.length === 1 && PAGE_BY_SEGMENT[head]) {
     return resolved({ page: PAGE_BY_SEGMENT[head], params: {} }, STATIC_PATHS[PAGE_BY_SEGMENT[head]], trimmed);
   }
@@ -201,6 +209,7 @@ function pathFor(nav, ctx) {
     case 'dashboard': return tabbed('dashboard', '/dashboard', DASHBOARD_TABS, p.tab).canonical;
     case 'admin': return tabbed('admin', '/admin', ADMIN_TABS, p.tab).canonical;
     case 'messages': return isUuid(p.convId) ? '/messages/' + p.convId.toLowerCase() : '/messages';
+    case 'lets': return isSlug(p.slug) ? '/lets/' + p.slug : '/lets';
     case 'event': return isUuid(p.id) ? '/e/' + p.id.toLowerCase() + (isUuid(p.update) ? '/updates/' + p.update.toLowerCase() : '') : null;
     case 'place': return isUuid(p.id) ? '/p/' + p.id.toLowerCase() : null;
     case 'intake-upgrade': {
@@ -225,7 +234,7 @@ function accessFor(nav) {
   const page = nav && nav.page;
   const p = (nav && nav.params) || {};
   switch (page) {
-    case 'home': case 'explore': case 'lets': case 'community': case 'event': case 'place': return 'public';
+    case 'home': case 'explore': case 'do': case 'lets': case 'community': case 'event': case 'place': return 'public';
     case 'profile': return p.id || p.slug || p.handle ? 'public' : 'auth';
     case 'dashboard': return 'contributor';
     case 'admin': return 'admin';
@@ -351,7 +360,7 @@ function routeFromAppLink(url) {
 
 const BASE_TITLE = window.WORLD.t('meta.title');
 const TITLES = {
-  explore: window.WORLD.t('screen.discover.title'), lets: window.WORLD.t('screen.gatherings.title'), community: window.WORLD.t('screen.ideas.title'), messages: 'Messages',
+  explore: window.WORLD.t('screen.discover.title'), do: 'Do', lets: window.WORLD.t('screen.gatherings.title'), community: window.WORLD.t('screen.ideas.title'), messages: 'Messages',
   notifications: 'Notifications', settings: 'Settings', apply: window.WORLD.t('screen.apply.title'),
   onboarding: 'Set up your profile', dashboard: 'Dashboard', admin: 'Admin',
   'intake-upgrade': 'Confirm your listing',

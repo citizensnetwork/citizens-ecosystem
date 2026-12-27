@@ -132,7 +132,8 @@ test.describe("Cold entry: the guest button on a throttled 4G phone", () => {
     // PR F2: nor unpkg or jsDelivr; React, supabase-js and lucide come from our own origin
     const gone = new Set(["cdn.tailwindcss.com", "fonts.googleapis.com", "fonts.gstatic.com", "unpkg.com", "cdn.jsdelivr.net"]);
     // The portal and admin screens are a script of their own (app/later.tsx): a visitor never fetches it.
-    expect(requests.filter((u) => u.includes("/app/later."))).toEqual([]);
+    // Nor is Do fetched before somebody is past the landing (its group in laterGroups).
+    expect(requests.filter((u) => /\/app\/later[.-]/.test(u))).toEqual([]);
     expect(requests.filter((u) => gone.has(new URL(u).hostname))).toEqual([]);
     expect(
       beforeGuest.filter((u) => u.includes("maplibre-gl.mjs")),

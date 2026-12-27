@@ -42,6 +42,7 @@ describe("next.config.ts rewrites ↔ routes.tsx", () => {
     const navs: Nav[] = [
       { page: "home", params: {} },
       { page: "explore", params: {} },
+      { page: "do", params: {} },
       { page: "lets", params: {} },
       { page: "community", params: {} },
       { page: "messages", params: {} },

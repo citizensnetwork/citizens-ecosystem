@@ -318,6 +318,14 @@
     "230_person_details.sql": {
       "verdict": "not-yet",
       "reason": "Connect: what a person says about themself on Me, who may write to them, and leaving a team (founder 2026-12-26). It changes two functions of 229, so the engine line takes it with or after that one."
+    },
+    "231_lets_rooms.sql": {
+      "verdict": "citizens-only",
+      "reason": "Connect: weekly Let's (founder 2026-12-27): activities, a room for each week with answers, polls and comments, and a week that turns by itself. It adds one more kind of target to the comments of migration 214, which the engine line does not have. If the engine line takes 214, it can take this one with it."
+    },
+    "232_comment_removal.sql": {
+      "verdict": "citizens-only",
+      "reason": "Connect: people can remove a comment again. It changes one rule of content_comments (214, last written by 231), which the engine line does not have. If the engine line takes 231, it takes this one with it."
     }
   }
 }

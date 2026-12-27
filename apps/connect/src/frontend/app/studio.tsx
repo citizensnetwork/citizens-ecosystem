@@ -220,7 +220,7 @@ function KindEdit({ f, set, type }: { f: any; set: Fn; type: any }) {
   const groups = Array.from(new Set(list.map((c) => c.group).filter(Boolean)));
   const now = list.find((c) => c.id === f.category);
   const [group, setGroup] = useState((now && now.group) || groups[0] || '');
-  const starter = window.LETS && window.LETS.starterById(f.letsStarter);
+  const starter = window.LETS && window.LETS.markOf(f.letsStarter);
   if (starter) return h('p', { 'data-mv2': 'portal-note' }, T().starter);
   return h('div', { 'data-mv2': 'portal-group' },
     groups.length ? h(Choice, { scroll: true, label: T().parts.kind, value: group, onPick: setGroup, options: groups.map((id) => ({ id, label: id })) }) : null,

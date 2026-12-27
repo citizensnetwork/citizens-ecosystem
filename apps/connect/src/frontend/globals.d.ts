@@ -104,7 +104,15 @@ declare global {
     useKept: typeof import('./app/kept-lib').useKept;
     // later.tsx
     CCLater: typeof import('./app/later').CCLater;
+    // do-kit.tsx, do.tsx, projects.tsx
+    DoKit: typeof import('./app/do-kit').DoKit;
+    CrownBlock: typeof import('./app/crown-block').CrownBlock;
+    DoPage: typeof import('./app/do').Page;
+    CommunityPage: typeof import('./app/projects').Page;
+    // lets-room.tsx
+    LetsRooms: typeof import('./app/lets-room').LetsRooms;
     // lets.tsx
+    LetsKindSheet: typeof import('./app/lets').KindSheet;
     LetsPage: typeof import('./app/lets').Page;
     // lets-lib.tsx
     LETS: typeof import('./app/lets-lib').LETS;
@@ -186,7 +194,6 @@ declare global {
     // page-hero.tsx
     PageHero: typeof import('./app/page-hero').PageHero;
     // pages.tsx
-    CommunityPage: typeof import('./app/pages').CommunityPage;
     NotificationsPage: typeof import('./app/pages').NotificationsPage;
     // pending-application.tsx
     PendingApplicationPage: typeof import('./app/pending-application').PendingApplicationPage;
@@ -242,6 +249,7 @@ declare global {
     uploadImage: typeof import('./app/store').uploadImage;
     useApp: typeof import('./app/store').useApp;
     useBackGuard: typeof import('./app/store').useBackGuard;
+    useDialog: typeof import('./app/dialog').useDialog;
     viewCentre: typeof import('./app/store').viewCentre;
     // studio.tsx
     Studio: typeof import('./app/studio').StudioApi;
@@ -263,6 +271,8 @@ declare global {
 
     // the scripts that load before the screens
     WORLD: ReturnType<typeof createWorld>;
+    /** The Citizens apps, and which one this is (engine-world.js). */
+    CITIZENS: { readonly here: string; readonly apps: readonly { readonly slug: string; readonly href: string; readonly soon: boolean }[] };
     CC_AUTH: any;
     CC_AUTH_HELPERS: any;
     CC_SUPABASE: SupabaseClient<any, any, any>;

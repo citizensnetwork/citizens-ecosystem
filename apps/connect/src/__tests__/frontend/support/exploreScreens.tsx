@@ -4,7 +4,7 @@ import { vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { browserJs } from "./browserJs";
-import { citizensWorld } from "./loadFrontend";
+import { citizensApps, citizensWorld } from "./loadFrontend";
 
 /**
  * Explore's own files, loaded into this test's window as index.html loads them, with listings shaped as the app holds them
@@ -66,6 +66,7 @@ export function loadExplore() {
   w.CCMoments = { ringOf: () => "", idsOf: () => [], live: () => [] };
   w.MomentView = { face: vi.fn(), open: vi.fn() };
   w.Icon = function Icon({ name }: { name: string }) { return React.createElement("svg", { "data-icon": name }); };
+  w.CITIZENS = citizensApps;
   w.CrownMark = function CrownMark({ size }: { size: number }) { return React.createElement("img", { src: "/assets/citizens-crown.png", alt: "", width: size }); };
   w.useApp = () => app;
   w.useBackGuard = () => {};

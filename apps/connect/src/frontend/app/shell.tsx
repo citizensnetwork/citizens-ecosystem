@@ -48,9 +48,9 @@ function ProfilePanel({ onClose, anchor, extras }: { onClose: Fn; anchor: string
   const links: { p: string; label: string; icon: string; count?: number }[] = [{ p: 'profile', label: 'View Profile', icon: 'User' }];
   if (extras) {
     const menu = (window.MapV2Strings && window.MapV2Strings.nav && window.MapV2Strings.nav.menu) || ({} as any);
-    const wanted = Array.isArray(extras) ? extras : ['lets', 'messages', 'notifications'];
+    const wanted = Array.isArray(extras) ? extras : ['do', 'messages', 'notifications'];
     [
-      { p: 'lets', label: menu.lets, icon: 'Users' },
+      { p: 'do', label: menu.do, icon: 'Users' },
       { p: 'messages', label: menu.messages, icon: 'MessageCircle', count: unreadMsgs },
       { p: 'notifications', label: menu.alerts, icon: 'Bell', count: unreadNotifs },
     ].forEach((l) => { if (wanted.indexOf(l.p) !== -1) links.push(l); });
@@ -211,8 +211,9 @@ function CurrentPage() {
   switch (p) {
     case 'home': return React.createElement(MapStage, { wide });
     case 'explore': return React.createElement(MapStage, { over: 'explore', wide });
-    case 'lets': return React.createElement(window.LetsPage);
-    case 'community': return React.createElement(window.CommunityPage);
+    case 'do': return React.createElement(window.CCLater.Page, { key: 'do', name: 'DoPage', group: 'do' });
+    case 'lets': return React.createElement(window.CCLater.Page, { key: 'lets', name: 'LetsPage', group: 'do' });
+    case 'community': return React.createElement(window.CCLater.Page, { key: 'community', name: 'CommunityPage', group: 'do' });
     case 'messages': return React.createElement(window.MessagesPage);
     case 'notifications': return React.createElement(window.NotificationsPage);
     // Without a listing of their own there is no portal to draw: whoever arrives by its address is sent on (store.tsx, settleRoute).
@@ -257,10 +258,8 @@ function AssistBanner() {
 
 // One rail. The crown stays at the top; the words beside it hide when the rail
 // is closed. Me, Map, Do, Explore (founder, 2026-12-09 — matches the map pill).
-const RAIL_DO = [
-  { page: 'lets', label: 'Let\u2019s\u2026' },
-  { page: 'community', label: 'Kingdom Projects' },
-];
+// Do is a page of its own (founder's drawing, 2026-12-26); Kingdom Projects opens from it.
+const DO_PAGES = ['do', 'lets', 'community'];
 function AppRail() {
   const app = window.useApp();
   const nav = app.nav || { page: 'home', params: {} };
@@ -268,8 +267,6 @@ function AppRail() {
   const wide = window.ConnectChrome && window.ConnectChrome.useWide ? window.ConnectChrome.useWide() : false;
   const onMap = page === 'home';
   const open = !onMap;
-  const [door, setDoor] = useState(false);
-  useEffect(() => { setDoor(false); }, [page]);
   const chrome = window.ConnectChrome;
   const icon = (kind: string) => chrome ? React.createElement('span', { className: 'inline-icon' }, React.createElement(chrome.Icon, { kind: kind })) : null;
   const goMap = () => {
@@ -277,17 +274,17 @@ function AppRail() {
     window.dispatchEvent(new Event('cc-rail-map'));
   };
   const goItem = (id) => {
-    setDoor(false);
     if (id === 'map') { goMap(); return; }
+    if (id === 'do') { app.go('do'); return; }
     if (id === 'explore') { app.go('explore'); return; }
     if (id === 'me') { app.go('profile', {}); return; }
   };
-  const current = page === 'explore' ? 'explore' : (isOwnMe(nav) ? 'me' : (onMap ? 'map' : ''));
+  const current = page === 'explore' ? 'explore' : (isOwnMe(nav) ? 'me' : (onMap ? 'map' : (DO_PAGES.indexOf(page) !== -1 ? 'do' : '')));
   const item = (id: string, label: string) => React.createElement('button', {
     key: id, type: 'button', className: 'cn-rail-btn' + (current === id ? ' on' : ''),
     'data-rail-item': id, 'aria-label': label, 'aria-current': current === id ? 'page' : undefined,
     onClick: () => goItem(id),
-  }, icon(id === 'me' ? 'Me' : id === 'explore' ? 'Explore' : 'Map'),
+  }, icon(label),
     React.createElement('small', { className: 'cn-rail-label' }, label));
   const showLabels = open && wide;
   return React.createElement('nav', {
@@ -296,27 +293,17 @@ function AppRail() {
     React.createElement('button', {
       // named by its own words (the crown is aria-hidden), so the name always matches what is seen (axe
       // label-content-name-mismatch); the space keeps "Citizens Connect" two words, and the block <b> hides it
-      type: 'button', className: 'cn-rail-brand', onClick: goMap,
+      type: 'button', className: 'cn-rail-brand', 'aria-haspopup': 'dialog', onClick: () => window.CrownBlock.open(goMap),
     },
       window.CrownMark ? React.createElement(window.CrownMark, { size: 36 }) : null,
       React.createElement('span', { className: 'cn-rail-word' }, React.createElement('b', null, 'Citizens'), ' ', React.createElement('small', null, 'Connect'))),
     React.createElement('div', { className: 'cn-rail-stack' },
-      item('me', 'Me'), item('map', 'Map'),
-      React.createElement('div', { className: 'cn-rail-do-wrap' },
-        React.createElement('button', {
-          type: 'button', className: 'cn-rail-do' + (door || page === 'lets' || page === 'community' ? ' on' : ''),
-          'aria-label': 'Do', 'aria-expanded': door ? 'true' : 'false',
-          onClick: () => setDoor((v) => !v),
-        }, icon('Do'), React.createElement('small', { className: 'cn-rail-label' }, 'Do')),
-        door && React.createElement('div', { className: 'cn-rail-door cn-glass', role: 'menu', 'aria-label': 'Do' },
-          RAIL_DO.map((row) => React.createElement('button', {
-            key: row.page, type: 'button', role: 'menuitem', onClick: () => { setDoor(false); app.go(row.page); },
-          }, row.label)))),
-      item('explore', 'Explore')));
+      item('me', 'Me'), item('map', 'Map'), item('do', 'Do'), item('explore', 'Explore')));
 }
 
 // ── The phone's chrome (founder, 2026-11-25): no side rail on a phone. ──
-// The crown floats in the top-left corner on every screen and takes the person home: the map, every panel
+// The crown floats in the top-left corner on every screen and opens the block with the apps and the person's own round buttons
+// (crown-block.tsx, founder 2026-12-27). The app they are in, first in it, takes them home as the crown used to: the map, every panel
 // closed and every filter cleared ('cc-crown-home', which home.tsx and the Explore panel answer). Off the map the
 // Citizens · Connect words sit beside it, and the same floating nav the map uses (Me, Map, Explore, Do) sits at
 // the foot. On the map the Explore panel draws that nav itself, where the crown used to be.
@@ -342,17 +329,14 @@ function PhoneChrome() {
   const page = nav.page || 'home';
   const onMap = page === 'home';
   const flow = FLOWS.indexOf(page) !== -1;
-  const [door, setDoor] = useState(false);
-  useEffect(() => { setDoor(false); }, [page]);
   const chrome = window.ConnectChrome;
   const icon = (kind: string) => (chrome ? React.createElement('span', { className: 'inline-icon' }, React.createElement(chrome.Icon, { kind: kind })) : null);
   const current = page === 'explore' ? 'explore'
     : (isOwnMe(nav) ? 'me'
-      : (RAIL_DO.some((r) => r.page === page) ? 'do' : ''));
+      : (DO_PAGES.indexOf(page) !== -1 ? 'do' : ''));
   const X = window.ConnectExplore;
   const goItem = (id: string) => {
-    if (id === 'do') { setDoor((v) => !v); return; }
-    setDoor(false);
+    if (id === 'do') { app.go('do'); return; }
     if (id === 'map') { app.go('home', {}); return; }
     if (id === 'explore') {
       try { sessionStorage.setItem('cc_explore_raise', '1'); } catch (e) { /* private mode */ }
@@ -384,25 +368,20 @@ function PhoneChrome() {
     onClickCapture: (e) => { if (!swiped.current) return; swiped.current = false; e.preventDefault(); e.stopPropagation(); },
   };
   return React.createElement(React.Fragment, null,
-    // Me carries the crown on its own picture (me-identity.tsx, HeroTools)
-    isOwnMe(nav) ? null : React.createElement('div', { className: 'cn-phone-crown', 'data-words': onMap ? undefined : '' },
+    // the one crown of every screen: no page draws its own, so it never moves between them (founder, 2026-12-27)
+    React.createElement('div', { className: 'cn-phone-crown', 'data-words': onMap ? undefined : '' },
       React.createElement('button', {
-        type: 'button', className: 'cn-phone-crown-btn', 'aria-label': 'Citizens Connect: back to the map',
-        onClick: () => crownHome(app, onMap),
+        type: 'button', className: 'cn-phone-crown-btn', 'aria-label': window.MapV2Strings.crown.open, 'aria-haspopup': 'dialog',
+        onClick: () => window.CrownBlock.open(() => crownHome(app, onMap)),
       }, window.CrownMark ? React.createElement(window.CrownMark, { size: 30 }) : null),
       onMap ? null : React.createElement('span', { className: 'cn-phone-word', 'aria-hidden': 'true' },
         React.createElement('b', null, 'Citizens'), React.createElement('small', null, 'Connect'))),
     onMap || flow ? null : React.createElement('nav', Object.assign({ className: 'cn-phone-dock', 'data-mv2': 'explore-dock', 'aria-label': 'Connect' }, swipe),
       React.createElement('span', { 'data-mv2': 'nav-swipe', 'aria-hidden': 'true' }),
-      door && React.createElement('div', { 'data-mv2': 'dock-door', className: 'cn-glass', role: 'menu', 'aria-label': 'Do' },
-        RAIL_DO.map((row) => React.createElement('button', {
-          key: row.page, type: 'button', role: 'menuitem', onClick: () => { setDoor(false); app.go(row.page); },
-        }, row.label))),
       PHONE_DOCK.map((it) => React.createElement('button', {
         key: it.id, type: 'button', 'data-mv2': 'explore-nav', 'data-nav': it.id,
         'data-emphasis': it.id === 'map' ? '' : undefined,
         'aria-current': current === it.id ? 'page' : undefined,
-        'aria-expanded': it.id === 'do' ? (door ? 'true' : 'false') : undefined,
         onClick: () => goItem(it.id),
       }, icon(it.kind), React.createElement('small', null, it.label)))));
 }
@@ -412,6 +391,9 @@ function Shell() {
   // whoever looks after a listing gets the portal's script ahead of the tap that opens it (later.tsx); a visitor never does
   const looksAfter = !!(authed && (isContributor || listingRole));
   useEffect(() => { if (looksAfter) window.CCLater.load().catch(() => {}); }, [looksAfter]);
+  // past the landing, Do's script comes along behind the first screen, so its button opens at once
+  const inside = !!(authed || guestMode);
+  useEffect(() => { if (inside) window.CCLater.load('do').catch(() => {}); }, [inside]);
   const wide = window.ConnectChrome && window.ConnectChrome.useWide ? window.ConnectChrome.useWide() : true;
   const onMap = nav && nav.page === 'home';
   // Signed out: the landing — but while a probable session is still resolving,
@@ -420,8 +402,8 @@ function Shell() {
   return React.createElement('div', {
     className: 'connect-app', 'data-rail': onMap ? 'closed' : 'open', 'data-phone': wide ? undefined : '',
     'data-page': nav && nav.page ? nav.page : 'home',
-    // Explore and Me float over the map (MapStage): no crown band, the screen runs edge to edge
-    'data-over': nav && (nav.page === 'explore' || isOwnMe(nav)) ? '' : undefined,
+    // Explore and Me float over the map (MapStage), and Do and the pages that open from it start their colour at the top edge: no crown band, the screen runs edge to edge under the crown
+    'data-over': nav && (nav.page === 'explore' || DO_PAGES.indexOf(nav.page) !== -1 || isOwnMe(nav)) ? '' : undefined,
     'data-placed': PLACED.indexOf(nav && nav.page) !== -1 && !ofSomeone(nav) ? '' : undefined,
     'data-flow': FLOWS.indexOf(nav && nav.page) !== -1 ? '' : undefined,
   },
@@ -433,6 +415,7 @@ function Shell() {
     window.MessagesPanelHost && React.createElement(window.MessagesPanelHost),
     window.CCListingClaim && React.createElement(window.CCListingClaim.Host),
     React.createElement(window.MomentView.Host),
+    React.createElement(window.CrownBlock.Host),
     React.createElement(Toasts));
 }
 

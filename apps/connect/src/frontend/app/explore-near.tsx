@@ -65,7 +65,7 @@ function takeShown(): Shown | null {
   } catch { return null; }
 }
 
-const NAV: { id: string; kind: string; page?: string }[] = [{ id: 'me', kind: 'Me', page: 'profile' }, { id: 'map', kind: 'Map' }, { id: 'do', kind: 'Do' }, { id: 'explore', kind: 'Explore', page: 'explore' }];
+const NAV: { id: string; kind: string; page?: string }[] = [{ id: 'me', kind: 'Me', page: 'profile' }, { id: 'map', kind: 'Map' }, { id: 'do', kind: 'Do', page: 'do' }, { id: 'explore', kind: 'Explore', page: 'explore' }];
 
 function Panel(props: Props) {
   const { apiRef, onMode, onShown, onSelect, onOpen, onGo, peek, hidden } = props;
@@ -78,7 +78,6 @@ function Panel(props: Props) {
   const level: Level = peek || hidden ? 'rest' : chosen === 'rest' ? floor : chosen;
   const [kind, setKind] = useState('');
   const [sel, setSel] = useState('');
-  const [door, setDoor] = useState(false);
   const [back, setBack] = useState<Shown['back'] | null>(null);
   const box = useRef<HTMLElement>(null);
   const body = useRef<HTMLDivElement>(null);
@@ -171,7 +170,7 @@ function Panel(props: Props) {
   }, [ask, x.find]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── the heights ──
-  const to = useCallback((next: Level) => { setDoor(false); setChosen(next); if (next !== 'rest') setBack(null); }, []);
+  const to = useCallback((next: Level) => { setChosen(next); if (next !== 'rest') setBack(null); }, []);
   const full = () => onGo('explore', {});
   const up = () => { if (level === 'up') full(); else to('up'); };
   const down = () => to(level === 'up' ? 'low' : 'rest');
@@ -299,8 +298,6 @@ function Panel(props: Props) {
   });
   const P = window.MapV2Strings.explore.panel;
   const navGo = (it: { id: string; page?: string }) => () => {
-    if (it.id === 'do') { setDoor(!door); return; }
-    setDoor(false);
     if (it.id === 'map') { if (props.level) props.onLevelReset(); setBack(null); onSelect(null); to('rest'); return; }
     if (it.id === 'explore' && !open) { to('up'); return; }
     if (it.page) onGo(it.page, {});
@@ -329,11 +326,8 @@ function Panel(props: Props) {
     wide ? null : h('div', { 'data-mv2': 'phone-pull', 'aria-hidden': 'true', ...stroke(false) }),
     wide ? null : h('nav', { 'data-mv2': 'explore-dock', 'aria-label': P.dock, 'data-ride': level === 'rest' ? '' : undefined, 'data-rest': level === 'rest' && !peek ? '' : undefined, ...stroke(true) },
       h('span', { 'data-mv2': 'nav-swipe', 'aria-hidden': 'true' }),
-      door ? h('div', { 'data-mv2': 'dock-door', className: 'cn-glass', role: 'menu', 'aria-label': P.door.label },
-        h('button', { type: 'button', role: 'menuitem', onClick: () => { setDoor(false); onGo('lets', {}); } }, P.door.lets),
-        h('button', { type: 'button', role: 'menuitem', onClick: () => { setDoor(false); onGo('community', {}); } }, P.door.community)) : null,
       NAV.map((it) => h('button', { key: it.id, type: 'button', 'data-mv2': 'explore-nav', 'data-nav': it.id, 'data-emphasis': it.id === 'map' ? '' : undefined,
-        'aria-current': it.id === (open ? 'explore' : 'map') ? 'page' : undefined, 'aria-expanded': it.id === 'do' ? door : undefined, onClick: navGo(it) },
+        'aria-current': it.id === (open ? 'explore' : 'map') ? 'page' : undefined, onClick: navGo(it) },
         h('span', { className: 'inline-icon' }, h(window.ConnectChrome.Icon, { kind: it.kind })), h('small', null, P.nav[it.id as keyof typeof P.nav])))));
 }
 

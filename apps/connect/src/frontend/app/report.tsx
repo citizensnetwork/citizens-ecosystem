@@ -49,6 +49,8 @@ const STR = {
     moment: 'moment',
     place_post: 'post',
     event_update: 'update',
+    lets_activity: 'Let\u2019s',
+    lets_poll: 'poll',
   },
   details: 'Tell us more (optional, 1000 max)',
   counter: (n) => n + '/1000',

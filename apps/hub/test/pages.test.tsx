@@ -429,10 +429,10 @@ describe('Kingdom Projects is "Suggest a need" (founder, 2026-11-04)', () => {
       "{ id: 'provincial_vision', label: 'Provincial Vision', min: 10000, max: 10000, fixed: true }",
     );
     const connectPages = readFileSync(
-      fileURLToPath(new URL('../../connect/src/frontend/app/pages.tsx', import.meta.url)),
+      fileURLToPath(new URL('../../connect/src/frontend/app/projects.tsx', import.meta.url)),
       'utf8',
     );
-    expect(connectPages).toContain('W.configuration.ideas ? W.configuration.ideas.tiers : []');
+    expect(connectPages).toContain('window.WORLD.configuration.ideas');
     const rally = KINGDOM_PROJECTS.steps.find((step) => step.name === 'Rally')!.text;
     expect(rally).toContain('up to 20 votes');
     expect(rally).toContain('10,000 votes');

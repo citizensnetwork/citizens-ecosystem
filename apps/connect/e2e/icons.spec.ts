@@ -54,6 +54,7 @@ test.describe("every icon a screen draws is in the trimmed lucide set", () => {
 
     for (const [path, screen] of [
       ["/explore", "explore"],
+      ["/do", "do"],
       ["/lets", "lets"],
       ["/community", "community"],
       ["/me", "profile"],

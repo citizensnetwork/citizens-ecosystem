@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createWorld } from "@engine/config/world";
 import { citizensConfiguration, citizensEntitlements } from "@engine/config/citizens";
+import { APP_SLUGS, COMING_SOON, PATH_ROOT, SITE_ORIGIN } from "@citizens/ecosystem";
 import { browserJs } from "./browserJs";
 
 /**
@@ -18,9 +19,14 @@ const APP_DIR = join(process.cwd(), "src/frontend/app");
  */
 export const citizensWorld = createWorld(citizensConfiguration, citizensEntitlements);
 
+/** The Citizens apps, as the same file sets them (`window.CITIZENS`). */
+const app = (slug: string, soon: boolean) => ({ slug, href: `${SITE_ORIGIN}${PATH_ROOT}/${slug}`, soon });
+export const citizensApps = { here: "connect", apps: [...APP_SLUGS.map((s) => app(s, false)), ...COMING_SOON.map((a) => app(a.slug, true))] };
+
 /** Evaluate one frontend IIFE against a stub `window` and return that window. */
 export function loadFrontend(file: string, win: Record<string, unknown> = {}, doc?: Document) {
   if (!("WORLD" in win)) win.WORLD = citizensWorld;
+  if (!("CITIZENS" in win)) win.CITIZENS = citizensApps;
   const src = readFileSync(join(APP_DIR, file), "utf8");
   // Enough of React for a module body that only DESTRUCTURES hooks at load
   // time; nothing here renders.

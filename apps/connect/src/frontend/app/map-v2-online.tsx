@@ -223,11 +223,12 @@ function useMap() {
 /** How many an answer holds: the ones who chose the area, and the ones whose reach covers it. */
 const countOf = (data: { main: unknown[]; also: unknown[] } | null) => (data ? data.main.length + data.also.length : 0);
 
-/** The globe itself: bare gold lines, no tile behind them, with a fine dark edge so they read on the pale map too (founder, 2026-12-27). */
-const LINES = 'M1.6 12a10.4 10.4 0 1 0 20.8 0a10.4 10.4 0 1 0-20.8 0M7.6 12a4.4 10.4 0 1 0 8.8 0a4.4 10.4 0 1 0-8.8 0M1.6 12h20.8';
+/** The globe itself: bare gold lines, no tile behind them, with a fine dark edge so they read on the pale map too. The founder's pick of
+ *  five (2026-12-27): "globe-bold" of Phosphor Icons, (c) 2023 Phosphor Icons, MIT licence. */
+const GLOBE = 'M128,20A108,108,0,1,0,236,128,108.12,108.12,0,0,0,128,20Zm0,187a113.4,113.4,0,0,1-20.39-35h40.82a116.94,116.94,0,0,1-10,20.77A108.61,108.61,0,0,1,128,207Zm-26.49-59a135.42,135.42,0,0,1,0-40h53a135.42,135.42,0,0,1,0,40ZM44,128a83.49,83.49,0,0,1,2.43-20H77.25a160.63,160.63,0,0,0,0,40H46.43A83.49,83.49,0,0,1,44,128Zm84-79a113.4,113.4,0,0,1,20.39,35H107.59a116.94,116.94,0,0,1,10-20.77A108.61,108.61,0,0,1,128,49Zm50.73,59h30.82a83.52,83.52,0,0,1,0,40H178.75a160.63,160.63,0,0,0,0-40Zm20.77-24H173.71a140.82,140.82,0,0,0-15.5-34.36A84.51,84.51,0,0,1,199.52,84ZM97.79,49.64A140.82,140.82,0,0,0,82.29,84H56.48A84.51,84.51,0,0,1,97.79,49.64ZM56.48,172H82.29a140.82,140.82,0,0,0,15.5,34.36A84.51,84.51,0,0,1,56.48,172Zm101.73,34.36A140.82,140.82,0,0,0,173.71,172h25.81A84.51,84.51,0,0,1,158.21,206.36Z';
 function Mark() {
-  return h('svg', { viewBox: '0 0 24 24', 'data-mv2': 'globe-mark', 'aria-hidden': 'true', focusable: 'false' },
-    h('path', { d: LINES, 'data-mv2': 'globe-edge' }), h('path', { d: LINES, 'data-mv2': 'globe-line' }));
+  return h('svg', { viewBox: '12 12 232 232', 'data-mv2': 'globe-mark', 'aria-hidden': 'true', focusable: 'false' },
+    h('path', { d: GLOBE, 'data-mv2': 'globe-edge' }), h('path', { d: GLOBE, 'data-mv2': 'globe-line' }));
 }
 
 /** Props: onOpenProfile (contributorId) => void. Renders nothing unless the globe is on and something is online here. */

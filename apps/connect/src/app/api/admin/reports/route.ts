@@ -46,9 +46,9 @@ export async function GET(request: NextRequest) {
   // profiles / contributors). Conversations and unknown types keep a generic label.
   const idsBy = (t: string) =>
     [...new Set(rows.filter((r) => r.target_type === t).map((r) => r.target_id))];
-  const [eventIds, placeIds, userIds, momentIds, commentIds, placePostIds, updateIds] = [idsBy("event"), idsBy("place"), idsBy("user"), idsBy("moment"), idsBy("comment"), idsBy("place_post"), idsBy("event_update")];
+  const [eventIds, placeIds, userIds, momentIds, commentIds, placePostIds, updateIds, letsIds, pollIds] = [idsBy("event"), idsBy("place"), idsBy("user"), idsBy("moment"), idsBy("comment"), idsBy("place_post"), idsBy("event_update"), idsBy("lets_activity"), idsBy("lets_poll")];
 
-  const [eventsRes, placesRes, usersRes, orgsRes, momentsRes, commentsRes, placePostsRes, updatesRes] = await Promise.all([
+  const [eventsRes, placesRes, usersRes, orgsRes, momentsRes, commentsRes, placePostsRes, updatesRes, letsRes, pollsRes] = await Promise.all([
     eventIds.length
       ? supabase.from("events").select("id, title").in("id", eventIds)
       : Promise.resolve({ data: [] as { id: string; title: string }[] }),
@@ -78,6 +78,13 @@ export async function GET(request: NextRequest) {
     updateIds.length
       ? supabase.from("broadcast_messages").select("id, body").in("id", updateIds)
       : Promise.resolve({ data: [] as { id: string; body: string }[] }),
+    // A reported Let's somebody made, and a poll in one (migration 231): their words. An admin can read a closed one too.
+    letsIds.length
+      ? supabase.from("lets_activities").select("id, words, line").in("id", letsIds)
+      : Promise.resolve({ data: [] as { id: string; words: string; line: string }[] }),
+    pollIds.length
+      ? supabase.from("lets_polls").select("id, question, options").in("id", pollIds)
+      : Promise.resolve({ data: [] as { id: string; question: string; options: string[] }[] }),
   ]);
 
   const nameMap = new Map<string, string>();
@@ -96,6 +103,14 @@ export async function GET(request: NextRequest) {
 
   for (const u of updatesRes.data ?? []) {
     nameMap.set(`event_update:${u.id}`, `Event update: ${String(u.body ?? "").slice(0, 120)}`);
+  }
+
+  for (const a of letsRes.data ?? []) {
+    nameMap.set(`lets_activity:${a.id}`, `Let’s ${a.words}: ${a.line}`);
+  }
+
+  for (const p of pollsRes.data ?? []) {
+    nameMap.set(`lets_poll:${p.id}`, `Poll: ${p.question} (${(p.options ?? []).join(", ")})`);
   }
 
   const reports = rows.map((r) => {

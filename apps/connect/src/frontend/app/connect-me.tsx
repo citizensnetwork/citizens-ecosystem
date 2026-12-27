@@ -179,7 +179,7 @@ function Personal({ app, listing, shown, up, face, cover, onSpace, between }: { 
         disabled: cover.busy,
         onClick: cover.press,
       }, shown.coverPhoto ? h('img', { src: shown.coverPhoto, alt: '' }) : null),
-      h(window.MeIdentity.HeroTools, { app, onSettings: () => onSpace('Settings') }),
+      h(window.MeIdentity.HeroTools, { onSettings: () => onSpace('Settings') }),
       h('div', { className: 'me-hero-plate', 'data-up': up ? '' : undefined },
         h('button', {
           type: 'button',

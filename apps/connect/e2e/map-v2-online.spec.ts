@@ -120,7 +120,7 @@ test.describe("the globe on a phone (real touch)", () => {
     await expect(globe(page)).toBeVisible();
   });
 
-  for (const scheme of ["light", "dark"] as const) test(`the globe is bare gold and as large as the zoom button's tile, with nothing behind it, and its count reads (${scheme})`, async ({ page }) => {
+  for (const scheme of ["light", "dark"] as const) test(`the globe is bare gold and three quarters of the zoom button's tile, which stays its tap area, with nothing behind it, and its count reads (${scheme})`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
     await openAtPretoria(page, { [PTA]: TWO });
     await expect(globe(page)).toHaveCount(1);
@@ -130,18 +130,20 @@ test.describe("the globe on a phone (real touch)", () => {
       const line = at("[data-mv2='globe-line']"), count = getComputedStyle(at("[data-mv2='globe-count']"));
       const accent = document.createElement("i"); accent.style.color = "var(--accent)"; at("[data-mv2='globe']").appendChild(accent);
       const gold = getComputedStyle(accent).color; accent.remove();
-      return { host: bare("[data-mv2='globe-host']"), button: bare("[data-mv2='globe']"), stroke: getComputedStyle(line).stroke, gold, count: [count.color, count.backgroundColor] };
+      return { host: bare("[data-mv2='globe-host']"), button: bare("[data-mv2='globe']"), lines: getComputedStyle(line).fill, gold, count: [count.color, count.backgroundColor] };
     });
     const none = ["rgba(0, 0, 0, 0)", "none", "none"];
     expect(seen.host).toEqual(none);
     expect(seen.button).toEqual(none);
-    expect(seen.stroke).toBe(seen.gold);
+    expect(seen.lines).toBe(seen.gold);
     const light = (c: string) => { const [r, g, b] = c.match(/[\d.]+/g)!.map((n) => { const v = +n / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
     const [a, b] = seen.count.map(light).sort((x, y) => y - x);
     expect((a + 0.05) / (b + 0.05)).toBeGreaterThanOrEqual(4.5);
     const mark = (await page.locator("[data-mv2='globe-mark']").boundingBox())!, tile = (await page.locator(".maplibregl-ctrl-zoom-in").boundingBox())!;
-    expect(mark.width).toBeGreaterThanOrEqual(tile.width - 0.5);
-    expect(mark.height).toBeGreaterThanOrEqual(tile.height - 0.5);
+    // smaller than its tile ("a bit too large", founder, 2026-12-27); the finger still gets all of it
+    expect(mark.width).toBeCloseTo(tile.width * 0.75, 0);
+    expect(mark.height).toBeCloseTo(tile.height * 0.75, 0);
+    expect((await globe(page).boundingBox())!.width).toBeGreaterThanOrEqual(tile.width - 0.5);
   });
 
   test("a real tap on the globe opens the list; a real tap on Close ends it; Back ends it too and stays in the app", async ({ page }) => {
