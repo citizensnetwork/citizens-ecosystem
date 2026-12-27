@@ -2,7 +2,8 @@
  * Contributor cover-photos API (Stage C of contributor-dashboard plan).
  *
  *   POST   /api/contributor/cover-photos       — upload one image; appends to array.
- *                                                FormData: file (required), caption (optional, ≤140 chars).
+ *                                                FormData: file (required), caption (optional, ≤140 chars),
+ *                                                first=1 (optional): it takes the place of the first one, the cover.
  *   PATCH  /api/contributor/cover-photos       — replace the ordered list (used for
  *                                                reorder + caption edits). JSON: { photos: [{url, caption?}] }.
  *   DELETE /api/contributor/cover-photos?index=N — remove a single entry by index.
@@ -77,21 +78,22 @@ export async function POST(request: Request): Promise<NextResponse> {
     return NextResponse.json({ error: "Too many requests" }, { status: 429 });
   }
 
-  if (existing.length >= COVER_PHOTOS_MAX) {
-    return NextResponse.json(
-      { error: `Maximum ${COVER_PHOTOS_MAX} cover photos.` },
-      { status: 400 },
-    );
-  }
-
   let file: File | null = null;
   let caption: string | null = null;
+  let first = false;
   try {
     const form = await request.formData();
     file = form.get("file") as File | null;
     caption = sanitizeCaption(form.get("caption"));
+    first = form.get("first") === "1";
   } catch {
     return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
+  }
+  if (!first && existing.length >= COVER_PHOTOS_MAX) {
+    return NextResponse.json(
+      { error: `Maximum ${COVER_PHOTOS_MAX} cover photos.` },
+      { status: 400 },
+    );
   }
   if (!file || file.size === 0) {
     return NextResponse.json({ error: "No file provided" }, { status: 400 });
@@ -140,7 +142,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   const freshList: CoverPhoto[] = Array.isArray(freshRow?.cover_photo_urls)
     ? (freshRow!.cover_photo_urls as CoverPhoto[])
     : [];
-  if (freshList.length >= COVER_PHOTOS_MAX) {
+  if (!first && freshList.length >= COVER_PHOTOS_MAX) {
     await admin.storage.from("event-images").remove([path]).catch(() => {});
     return NextResponse.json(
       { error: `Maximum ${COVER_PHOTOS_MAX} cover photos.` },
@@ -148,7 +150,8 @@ export async function POST(request: Request): Promise<NextResponse> {
     );
   }
 
-  const next: CoverPhoto[] = [...freshList, { url: publicUrl, caption }];
+  const added: CoverPhoto = { url: publicUrl, caption };
+  const next: CoverPhoto[] = first ? [added, ...freshList.slice(1)] : [...freshList, added];
 
   const { error: updateError } = await createAdminClient()
     .from("contributors")

@@ -29,13 +29,14 @@ function beginning(kind, preset, places) {
   const starter = kind === 'event' && window.LETS ? window.LETS.starterById(p.letsStarter) : null;
   if (starter) Object.assign(form, { letsStarter: starter.id, title: starter.label, category: starter.category });
   if (p.date) form.date = p.date;
+  if (p.words) form.description = p.words;
   const at = p.placeId ? places.find((x) => x.id === p.placeId) : null;
   if (at) Object.assign(form, { placeId: at.id, location: at.name, address: at.address || '', lat: at.lat, lng: at.lng });
   return form;
 }
 
 /** again: what they had begun before they came back here, null when it is nothing yet. */
-function Start({ kind, app, manages, again, onAgain, onForm, onClose }: { kind: any; app: any; manages: boolean; again: any; onAgain: Fn; onForm: Fn; onClose: Fn }) {
+function Start({ kind, app, manages, asMe, again, onAgain, onForm, onClose }: { kind: any; app: any; manages: boolean; asMe: boolean; again: any; onAgain: Fn; onForm: Fn; onClose: Fn }) {
   const W = T().start;
   const carry = again ? h(Row, { icon: 'Undo2', title: W.again, sub: (kind === 'event' ? again.title : again.name).trim(), hook: { 'data-again': '' }, onClick: onAgain }) : null;
   const leave = (then: Fn) => { if (onClose() !== 'stay') then(); };      // what they had begun is kept or asked about first
@@ -45,7 +46,7 @@ function Start({ kind, app, manages, again, onAgain, onForm, onClose }: { kind: 
       manages ? h(Row, { icon: 'Store', title: W.moving, sub: W.movingWhy, onClick: () => leave(() => app.go('dashboard', { tab: 'catch-us-here' })) }) : null,
       manages ? h(Row, { icon: 'Globe', title: W.online, sub: W.onlineWhy, onClick: () => leave(() => app.openCreate('contributor', app.activeContributor, { part: 'where' })) }) : null));
   }
-  const had = (app.ownEvents || []).slice().sort((a, b) => (Date.parse(b.startsAt) || 0) - (Date.parse(a.startsAt) || 0)).slice(0, COPIES);
+  const had = (asMe ? [] : app.ownEvents || []).slice().sort((a, b) => (Date.parse(b.startsAt) || 0) - (Date.parse(a.startsAt) || 0)).slice(0, COPIES);
   return h(Pull, { title: W.event, onClose, guarded: false }, h('div', { 'data-mv2': 'portal-stack' },
     h('div', { 'data-mv2': 'portal-list' }, carry, h(Row, { icon: 'Plus', title: W.scratch, sub: W.scratchWhy, onClick: () => onForm({}) })),
     had.length ? h('div', { 'data-mv2': 'portal-group' }, h('h3', { 'data-mv2': 'cp-h' }, W.copy),
@@ -134,10 +135,11 @@ interface Cohost { id: string; name: string }
 function New({ kind }: { kind: any }) {
   const app = window.useApp();
   const { closeCreate, createPreset: preset } = app;
-  const role = app.listingRole || (app.isContributor ? 'owner' : '');
+  const asMe = !!(preset && preset.asMe);          // their own, though they also run or help an organisation
+  const role = asMe ? '' : app.listingRole || (app.isContributor ? 'owner' : '');
   const manages = role === 'owner' || role === 'editor';
   const isOwner = role === 'owner';
-  const places = (app.ownPlaces || []).filter((p) => p.status !== 'cancelled');
+  const places = (asMe ? [] : app.ownPlaces || []).filter((p) => p.status !== 'cancelled');
   const begun = !!(preset && (preset.draft || preset.copy || preset.letsStarter));
   const [form, setForm] = useState<any>(() => beginning(kind, preset, places));
   const [step, setStep] = useState(() => (preset && preset.draft && !L.missing(kind, form).length ? 'look' : begun ? 'first' : 'start'));
@@ -173,7 +175,7 @@ function New({ kind }: { kind: any }) {
   const publish = (bubble) => {
     if (busy) return;
     setBusy(true);
-    const send = Object.assign({}, form, { launchBroadcast: kind === 'event' ? bubble : '' });
+    const send = Object.assign({}, form, { launchBroadcast: kind === 'event' ? bubble : '', asMe });
     const done = (ok, row) => {
       setBusy(false);
       if (!ok || !row) return;
@@ -220,7 +222,7 @@ function New({ kind }: { kind: any }) {
 
   if (step === 'start') {
     return h(React.Fragment, null, h(Start, {
-      kind, app, manages, again: L.same(form, begunAs.current) ? null : form, onAgain: () => setStep('first'), onClose: () => quit(form),
+      kind, app, manages, asMe, again: L.same(form, begunAs.current) ? null : form, onAgain: () => setStep('first'), onClose: () => quit(form),
       onForm: (own) => { const f = beginning(kind, Object.assign({}, preset, own), places); begunAs.current = f; note(f); setForm(f); setStep('first'); },
     }), lose);
   }

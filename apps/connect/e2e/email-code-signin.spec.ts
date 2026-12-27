@@ -292,6 +292,7 @@ test.describe("Email-code sign-in", () => {
     // and from Me, their listing opens the same portal
     await page.goBack();
     await expect(page.locator(".me-page")).toBeVisible();
+    await page.locator("[data-as]").nth(1).click();
     await page.locator("[data-door='portal']").click();
     await expect(page.locator('[data-screen="dashboard"]')).toBeVisible();
   });

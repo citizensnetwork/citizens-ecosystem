@@ -99,9 +99,6 @@ function Found({ x, s, q, room }: { x: Explore; s: Sheets; q: string; room: (id:
     none ? h(React.Fragment, null, h(K.Head, { title: W.none }), h(K.Note, null, W.noneWhy), h(K.Btn, { words: W.noneGo, go: () => s.open('eye:' + q.trim().slice(0, 60)) })) : null);
 }
 
-const Crown = () => h('svg', { width: 28, height: 16, viewBox: '0 0 240 130', fill: 'none', stroke: 'currentColor', strokeWidth: 12, 'aria-hidden': 'true' },
-  h('path', { d: 'M13 43 Q72 88 120 96 Q168 88 227 43 L208 105 Q140 87 120 12 Q100 87 32 105 Z' }), h('path', { d: 'M32 119 Q120 106 208 119', strokeLinecap: 'round' }));
-
 function Page() {
   const L = window.ExploreLib;
   const K = window.ExploreKit;
@@ -226,7 +223,7 @@ function Page() {
     h('div', { ref: root, className: 'ex ex-page', 'data-screen': 'explore', onFocus: K.seen, ...swipes },
       h('div', { className: 'ex-in', 'data-asking': asking ? '' : undefined },
         rows.length && glow ? h('div', { className: 'ex-glow', 'aria-hidden': 'true' }, h(K.Pic, { src: glow, eager: true })) : null,
-        h('div', { className: 'ex-top' }, h('button', { type: 'button', className: 'ex-rd', 'data-quiet': '', 'aria-label': W.crown, onClick: () => app.go('home', {}) }, h(Crown)),
+        h('div', { className: 'ex-top' }, h('button', { type: 'button', className: 'ex-rd', 'data-quiet': '', 'aria-label': W.crown, onClick: () => app.go('home', {}) }, h(window.CrownMark, { size: 28 })),
           h('button', { type: 'button', className: 'ex-pill', 'data-city': x.city, onClick: () => s.open('city') }, h(K.Ico, { n: 'pin', s: 18 }), x.city || W.allSA)),
         h('h1', { className: 'ex-h1' }, W.title),
         h(K.Find, { label: W.search, hint: W.searchHint, value: at.q, type: (q) => set({ q }), big: true }),

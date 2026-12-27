@@ -351,6 +351,21 @@ function Post({ post, eventId, host, app, role, talk, onTalk, told, onTold, onCh
 
 // ── writing one ───────────────────────────────────────────────────
 
+/** Posts one update (also from Me, me-identity.tsx). Throws when the server did not take it. The photo is uploaded with the post, never before. */
+async function send(eventId: string, form: { text: string; photo: File | null; alt: string }) {
+  const PP = window.CCPlacePosts;
+  const words: string = PP.cleanBody(form.text);
+  const body: { body: string; image_url?: string; image_alt?: string } = { body: words };
+  if (form.photo) {
+    body.image_url = await window.uploadImage(form.photo, { scope: 'event-update', entityId: eventId });
+    body.image_alt = PP.cleanAlt(form.alt);
+  }
+  const r = await window.authedFetch(api(eventId), { method: 'POST', body: JSON.stringify(body) });
+  const j = r && r.ok ? await r.json() : null;
+  if (!j || !j.update) throw new Error('post');
+  return { words, update: fromRow(j.update), told: Number(j.told) || 0 };
+}
+
 /** onPosted(update) after the server has it. The photo is uploaded with the post, never before. */
 function Composer({ eventId, onPosted }: { eventId: any; onPosted: Fn }) {
   const app = window.useApp();
@@ -382,28 +397,21 @@ function Composer({ eventId, onPosted }: { eventId: any; onPosted: Fn }) {
   };
   const words = PP.cleanBody(text);
   const ready = !!words && (!photo || !!PP.cleanAlt(alt));
-  const send = async (e) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!ready || busy) return;
     setBusy(true);
     setNote('');
     try {
-      const body: Record<string, any> = { body: words };
-      if (photo) {
-        body.image_url = await window.uploadImage(photo, { scope: 'event-update', entityId: eventId });
-        body.image_alt = PP.cleanAlt(alt);
-      }
-      const r = await window.authedFetch(api(eventId), { method: 'POST', body: JSON.stringify(body) });
-      const j = r && r.ok ? await r.json() : null;
-      if (!j || !j.update) throw new Error('post');
+      const done = await send(eventId, { text, photo, alt });
       setText('');
       setPhoto(null);
       setAlt('');
       [forgetText, forgetPhoto, forgetAlt].forEach((forget) => forget());
       if (app.noteUpdate) app.noteUpdate(eventId, words);
-      toast(app, T.posted(j.told || 0), true);
+      toast(app, T.posted(done.told), true);
       setBusy(false);
-      if (onPosted) onPosted(fromRow(j.update));
+      if (onPosted) onPosted(done.update);
       return;
     } catch (err) { setNote(T.failed); }
     setBusy(false);
@@ -411,7 +419,7 @@ function Composer({ eventId, onPosted }: { eventId: any; onPosted: Fn }) {
   const left = UPDATE_MAX - text.length;
   const known = ev ? window.DATA.eventCounts(ev) : null;   // only the organiser is given these
   const onMap = !!ev && (ev.visibility || 'public') === 'public' && typeof ev.lat === 'number';
-  return h('form', { 'data-updates': 'form', onSubmit: send },
+  return h('form', { 'data-updates': 'form', onSubmit: submit },
     h('textarea', { rows: 5, maxLength: UPDATE_MAX, 'aria-label': T.body, placeholder: T.placeholder, value: text, onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => setText(e.target.value) }),
     left <= LEFT_FROM ? h('p', { 'data-updates': 'note', 'aria-live': 'polite' }, T.left(left)) : null,
     photo ? h('div', { 'data-updates': 'attach' },
@@ -491,5 +499,5 @@ function Feed({ eventId, ownerId, updates, version, frame, id, onFull, focusId, 
     }), document.body) : null);
 }
 
-export const EventUpdates = { useUpdates, Strip, Feed, Composer, roleOn, isFresh, UPDATE_MAX, ALT_MAX };
+export const EventUpdates = { useUpdates, Strip, Feed, Composer, send, roleOn, isFresh, UPDATE_MAX, ALT_MAX };
 window.EventUpdates = EventUpdates;

@@ -26,7 +26,7 @@ function collect(node: unknown, path: string, out: { path: string; text: string 
 
 describe("the strings file", () => {
   it("has the pin, sheet and time groups, the serving-areas groups, and no empty string", () => {
-    expect(Object.keys(S).sort()).toEqual(["card", "ex", "explore", "later", "lets", "nav", "online", "pin", "popUp", "portal", "quietCorner", "report", "serving", "sheet", "studio", "time"]);
+    expect(Object.keys(S).sort()).toEqual(["card", "ex", "explore", "later", "lets", "me", "nav", "online", "pin", "popUp", "portal", "quietCorner", "report", "serving", "sheet", "studio", "time"]);
     const all: { path: string; text: string }[] = [];
     collect(S, "", all);
     expect(all.length).toBeGreaterThan(60);
@@ -57,7 +57,8 @@ describe("the strings file", () => {
       // Citizens Wear, Learn, Impact and Move (and the short names) are Citizens apps' own names: the app hero's tabs
       // name the apps (stage 1, 2026-12-22; the Coming apps, 2026-12-23).
       // Connect, Explore, Citizens, South Africa, and the town in a search hint are names in Explore's words (2026-12-26).
-      const cleaned = s.text.replace(/Sample name|All of South Africa|South Africa|Hatfield|\b(?:Connect|Explore|Christian|Citizens)\b(?! [A-Z])|View Full Profile|Kingdom Projects|Connecting the Kingdom|Citizens Connect|Where Christians|Near and Now|New on Connect|Where to|Facebook|Instagram|Citizens (?:Wear|Learn|Impact|Move)|\b(?:Wear|Learn|Impact|Move)\b|\b(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day\b/g, "name");
+      // Let’s is the founder's own name for a gathering people start together (Me’s share box, 2026-12-26), Connect the app’s.
+      const cleaned = s.text.replace(/Sample name|(?:A|Which) Let\u2019s|their own Connect$|^\+ |All of South Africa|South Africa|Hatfield|\b(?:Connect|Explore|Christian|Citizens)\b(?! [A-Z])|View Full Profile|Kingdom Projects|Connecting the Kingdom|Citizens Connect|Where Christians|Near and Now|New on Connect|Where to|Facebook|Instagram|Citizens (?:Wear|Learn|Impact|Move)|\b(?:Wear|Learn|Impact|Move)\b|\b(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day\b/g, "name");
       const rest = cleaned.split(/(?<=[.!?])\s+/).map((sentence) => sentence.split(/\s+/).slice(1).join(" ")).join(" ");
       expect(rest, `${s.path}: ${s.text}`).not.toMatch(/\b[A-Z][a-z]+\b(?<!\bMon|\bTue|\bWed|\bThu|\bFri|\bSat|\bSun)/);
     }
@@ -69,7 +70,7 @@ describe("no component carries a string of its own", () => {
   // user-visible text. Icon names (Navigation, Share2, ChevronUp) have no space, so they pass.
   const drawing = /^M\d[\d\s.,a-zA-Z-]*$/;   // the path of an icon (explore-kit.tsx)
   const looksLikeText = (lit: string) => !drawing.test(lit) && /^[A-Z][^\n]*\s[^\n]*[a-z]/.test(lit);
-  for (const file of ["map-v2-sheet.tsx", "map-v2-gallery.tsx", "map-v2-pins.tsx", "map-v2-time.tsx", "map-v2-nearby.tsx", "map-v2-row.tsx", "map-v2-news.tsx", "map-v2-card.tsx", "map-v2-explore.tsx", "explore-lib.tsx", "explore-kit.tsx", "explore-sheets.tsx", "explore-near.tsx", "map-v2-switch.tsx", "contributor-profile.tsx", "map-v2-nav.tsx", "serving-areas.tsx", "page-hero.tsx", "portal-lib.tsx", "portal-kit.tsx", "portal-items.tsx", "portal.tsx", "studio-lib.tsx", "studio.tsx", "create.tsx", "pop-ups-lib.tsx", "pop-ups.tsx", "taps.tsx"]) {
+  for (const file of ["map-v2-sheet.tsx", "map-v2-gallery.tsx", "map-v2-pins.tsx", "map-v2-time.tsx", "map-v2-nearby.tsx", "map-v2-row.tsx", "map-v2-news.tsx", "map-v2-card.tsx", "map-v2-explore.tsx", "explore-lib.tsx", "explore-kit.tsx", "explore-sheets.tsx", "explore-near.tsx", "map-v2-switch.tsx", "contributor-profile.tsx", "map-v2-nav.tsx", "me-identity.tsx", "me-person.tsx", "me-settings.tsx", "serving-areas.tsx", "page-hero.tsx", "portal-lib.tsx", "portal-kit.tsx", "portal-items.tsx", "portal.tsx", "studio-lib.tsx", "studio.tsx", "create.tsx", "pop-ups-lib.tsx", "pop-ups.tsx", "taps.tsx"]) {
     it(`${file} has no hard-coded label`, () => {
       const src = readFileSync(join(APP, file), "utf8")
         .replace(/\/\*[\s\S]*?\*\//g, "")

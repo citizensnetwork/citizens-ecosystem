@@ -19,6 +19,7 @@ type Lib = {
   rank: (list: unknown[], near: unknown) => { id: string; metres: number }[];
   rowFor: (form: unknown, providerId?: string) => Record<string, unknown>;
   formReady: (form: unknown) => boolean;
+  findLive: (sb: unknown, words: string) => Promise<{ list: { id: string }[]; missing: boolean }>;
   fromRow: (r: unknown) => Record<string, unknown> | null;
 };
 let S: Lib;
@@ -113,5 +114,30 @@ describe("rank: the finder's order", () => {
   });
   it("orders by name when there is nowhere to measure from", () => {
     expect(S.rank([{ id: "2", name: "Zama" }, { id: "1", name: "Anele" }], null).map((s) => s.id)).toEqual(["1", "2"]);
+  });
+});
+
+describe("findLive: services for words somebody typed", () => {
+  /** A table that answers each question with the next list, and remembers what it was asked. */
+  const table = (...answers: { data: unknown; error?: unknown }[]) => {
+    const asked: string[] = [];
+    const q: Record<string, unknown> = {};
+    for (const k of ["select", "eq", "in", "or", "limit", "order"]) q[k] = (...a: unknown[]) => { if (k === "or") asked.push(String(a[0])); return q; };
+    q.then = (done: (v: unknown) => unknown) => Promise.resolve(answers.shift() ?? { data: [] }).then(done);
+    return { sb: { from: () => q }, asked };
+  };
+  const row = (id: string) => ({ id, provider_id: "p", category_id: "pa-hire", headline: "Fresh bread", status: "live" });
+
+  it("matches what is written in a service, with only letters and digits in the question", async () => {
+    const { sb, asked } = table({ data: [row("a"), row("a")] });
+    const got = await S.findLive(sb, "Sourdough, (x),id.eq.1");
+    expect(got.list.map((s) => s.id)).toEqual(["a"]);
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toMatch(/^(headline|details)\.ilike\.%[a-z0-9]+%(,(headline|details)\.ilike\.%[a-z0-9]+%)*$/);
+  });
+  it("asks nothing for words too short to mean anything", async () => {
+    const { sb, asked } = table();
+    expect(await S.findLive(sb, "a b")).toEqual({ list: [], missing: false });
+    expect(asked).toEqual([]);
   });
 });

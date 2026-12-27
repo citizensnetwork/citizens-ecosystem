@@ -92,7 +92,7 @@ function HomePage({ under }: { under?: boolean } = {}) {
   const [selType, setSelType] = useState('event');
   const [showIdeas, setShowIdeas] = useState(false);
   const [query, setQuery] = useState('');
-  const [finderAt, setFinderAt] = useState('');   // a niche the services finder is open at, '' when closed
+  const [finderAt, setFinderAt] = useState<{ start: string; words: string } | null>(null);   // what the services finder is open at
   const [searchOpen, setSearchOpen] = useState(false);
   const [group, setGroup] = useState('');
   const [litId, setLitId] = useState(null);
@@ -227,11 +227,13 @@ function HomePage({ under }: { under?: boolean } = {}) {
   // the public feeds have answered (or failed): until then nothing says that nothing was found
   const feedsLoaded = app.feedsSettled ? !!(app.feedsSettled.events && app.feedsSettled.places) : true;
   const now = Date.now();
+  // One Moment rings its Contributor's picture and every place of theirs on the map (founder, 2026-12-26).
+  const ringed = new Set(contributors.filter((c: { hasMoment?: boolean }) => c.hasMoment === true).map((c: { id: string }) => c.id));
   const markers = [
     // A finished event is history, not a place to turn up: it leaves the map
     // (it stays on its organiser's profile and dashboard, under "Past events").
-    ...events.filter((e) => !window.DATA.isPastEvent(e, now)).filter(matches).map((e) => ({ id: e.id, type: 'event', title: e.title, category: e.category, lat: e.lat, lng: e.lng, mapX: e.mapX, mapY: e.mapY, isLive: e.isLive, isBusy: e.isBusy, broadcast: e.broadcast, coverPhoto: e.coverPhoto, startsAt: e.startsAt, endsAt: e.endsAt, createdAt: e.createdAt, location: e.location, address: e.address, ownerId: e.organizerId || null, ownerName: ownerName(e.organizerId, e.organizerName) })),
-    ...places.filter(matches).map((p) => ({ id: p.id, type: 'place', title: p.name, category: p.category, volunteering: !!p.volunteeringEnabled, lat: p.lat, lng: p.lng, mapX: p.mapX, mapY: p.mapY, broadcast: p.broadcast, coverPhoto: p.coverPhoto, openHours: p.openHours, createdAt: p.createdAt, location: p.location, address: p.address, ownerId: p.organizerId || null, ownerName: ownerName(p.organizerId, p.organizerName) })),
+    ...events.filter((e) => !window.DATA.isPastEvent(e, now)).filter(matches).map((e) => ({ id: e.id, type: 'event', title: e.title, category: e.category, lat: e.lat, lng: e.lng, mapX: e.mapX, mapY: e.mapY, isLive: e.isLive, isBusy: e.isBusy, broadcast: e.broadcast, coverPhoto: e.coverPhoto, startsAt: e.startsAt, endsAt: e.endsAt, createdAt: e.createdAt, location: e.location, address: e.address, ownerId: e.organizerId || null, hasMoment: e.hasMoment === true, ownerName: ownerName(e.organizerId, e.organizerName) })),
+    ...places.filter(matches).map((p) => ({ id: p.id, type: 'place', title: p.name, category: p.category, volunteering: !!p.volunteeringEnabled, lat: p.lat, lng: p.lng, mapX: p.mapX, mapY: p.mapY, broadcast: p.broadcast, coverPhoto: p.coverPhoto, openHours: p.openHours, createdAt: p.createdAt, location: p.location, address: p.address, ownerId: p.organizerId || null, hasMoment: p.hasMoment === true || ringed.has(p.organizerId), ownerName: ownerName(p.organizerId, p.organizerName) })),
     ...popUps.map((p) => { const c = contributors.find((x) => x.id === p.contributorId); return c ? window.CCPopUps.marker(c, p) : null; }).filter(Boolean).filter(matches),
     ...(showIdeas ? ideas.filter((i) => i.status === 'voting' && (i.lat != null || i.mapX != null)).map((i) => ({ id: i.id, type: 'idea', title: i.title, category: i.category, lat: i.lat, lng: i.lng, mapX: i.mapX, mapY: i.mapY, createdAt: i.createdAt })) : []),
   ];
@@ -241,8 +243,8 @@ function HomePage({ under }: { under?: boolean } = {}) {
 
   const rowMarkers = markers.filter((m) => m.type !== 'idea');
   const searchNone = !!q && feedsLoaded && rowMarkers.length === 0;
-  // When the words name a service ("sound hire"), the note offers the people who offer it (migration 222)
-  const searchOffers = searchNone && window.CCServicesLib ? (window.CCServicesLib.matchQuery(q)[0] || '') : '';
+  // When the words name a service ("sound hire"), or somebody typed them into theirs, the note offers the people who offer it
+  const searchOffers = window.CCServices.useOffers(searchNone ? q : '');
   const byId = new Map(rowMarkers.map((m) => [m.id, m]));
   const sources = useMemo(() => ({ events, places, contributors }), [events, places, contributors]);
   const shownKeys = shown ? new Set(shown) : null;
@@ -680,7 +682,7 @@ function HomePage({ under }: { under?: boolean } = {}) {
           // List a service: "Offer services" lives in Me (migration 222); a guest signs in first
           React.createElement('button', { type: 'button', 'data-mv2': 'search-none-act', 'data-primary': searchOffers ? undefined : '', onClick: () => app.go('profile') }, XS.searchList)))),
     finderAt && window.CCServices && React.createElement(window.CCServices.Finder, {
-      start: finderAt, onClose: () => setFinderAt(''),
+      start: finderAt.start, words: finderAt.words, onClose: () => setFinderAt(null),
       near: (() => { const v = mapApi.current && mapApi.current.view ? mapApi.current.view() : null; return v ? (v.user || v.centre) : null; })(),
     }),
 

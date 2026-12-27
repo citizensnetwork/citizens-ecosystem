@@ -17,6 +17,7 @@ type Pins = {
   isPhoto: (m: { kind?: string; profilePhoto?: string; coverPhoto?: string } | null) => boolean;
   eventIcon: (m: { type?: string; category?: string; profilePhoto?: string; coverPhoto?: string } | null) => string | null;
   EVENT_ICONS: string[];
+  build: (m: Record<string, unknown>, deps: Record<string, unknown>) => HTMLElement;
   PEEK_MS: number;
   peekers: (o: { markers: Map<string, unknown>; selectedId?: string | null; litId?: string | null }) => { id: string }[];
   duePeeks: (list: { id: string }[], times: Map<string, number>, now: number, random: () => number) => { id: string }[];
@@ -35,7 +36,7 @@ let P: Pins;
 let MAP_ZOOM: { PHOTO: number; GATES: Record<string, number>; LABELS: number };
 
 beforeAll(() => {
-  P = loadFrontend("map-v2-pins.tsx").MapV2Pins as Pins;
+  P = loadFrontend("map-v2-pins.tsx", {}, document).MapV2Pins as Pins;
   MAP_ZOOM = loadFrontend("map.tsx").MAP_ZOOM as typeof MAP_ZOOM;
 });
 
@@ -301,5 +302,20 @@ describe("focus circle: a pin outside it is a dot (founder, 2026-12-16)", () => 
 
   it("a pin that is kept (chosen or lit) is never a dot", () => {
     expect(P.isDot(5000, 5000, 195, 422, 65, true)).toBe(false);
+  });
+});
+
+describe("a Moment rings the map too (founder, 2026-12-26)", () => {
+  const pin = (m: Record<string, unknown>) => P.build({ id: "p", title: "Sunrise Radio", ...m }, { hex: "#7040b5", icon: "MapPin", lucideInner: () => "", strings: { listing: "Listing", live: "Live", here: "Here now" } });
+  const ringed = (m: Record<string, unknown>) => !!pin(m).querySelector("[data-mv2='pin-moment-ring']");
+  it("on a place and on the spot somebody is out at, and only while there is one", () => {
+    expect(ringed({ type: "place", hasMoment: true })).toBe(true);
+    expect(ringed({ type: "contributor", popUp: { id: "u" }, hasMoment: true })).toBe(true);
+    expect(ringed({ type: "place", hasMoment: false })).toBe(false);
+    expect(ringed({ type: "place" })).toBe(false);
+  });
+  it("the map takes it from the Contributor, for every place of theirs", () => {
+    const home = readFileSync(join(process.cwd(), "src/frontend/app/home.tsx"), "utf8");
+    expect(home).toContain("hasMoment: p.hasMoment === true || ringed.has(p.organizerId)");
   });
 });

@@ -1,7 +1,7 @@
 // ════════════════════════════════════════════════════════════════════
 //  Citizens Connect — the scripts a visitor never needs, fetched when they are
 //
-//  The portal and the admin screens are for the few who look after a listing, and their code was read and parsed before every
+//  The portal, the admin screens and the application for a listing are for the few who have one or ask for one, and their code was read and parsed before every
 //  visitor's first button (the budget: e2e/cold-entry.spec.ts). The build puts them in a script of their own
 //  (`laterFiles` in scripts/build-frontend.js) and names it on the app's own script tag as data-later.
 //

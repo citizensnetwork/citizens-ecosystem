@@ -319,7 +319,7 @@ function Today({ ctx }) {
     .concat(found.length > 1 ? [h(Row, { key: 'found', icon: 'Sparkles', title: T.found, sub: T.foundWhy, count: found.length, hook: { 'data-waiting': 'updates' }, onClick: () => open('suggestions') })] : []);
   const starts: [string, string, () => void][] = [
     ['CalendarPlus', T.event, () => app.openCreate('event')], ['MapPin', T.place, () => app.openCreate('place')],
-    canEdit && events.length ? ['Megaphone', T.update, () => ctx.compose('update')] : null, isOwner ? ['Sparkles', T.moment, () => ctx.compose('moment')] : null, ['PenSquare', T.post, () => ctx.compose('post')],
+    canEdit && events.length ? ['Megaphone', T.update, () => ctx.compose('update')] : null, isOwner ? ['CircleFadingPlus', T.moment, () => ctx.compose('moment')] : null, ['PenSquare', T.post, () => ctx.compose('post')],
   ].filter(Boolean) as [string, string, () => void][];
   const week = numbersWeek.daily;
   // null while a read is on its way or failed, so a week nobody counted never reads as a quiet one

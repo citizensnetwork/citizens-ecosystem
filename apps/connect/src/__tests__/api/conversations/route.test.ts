@@ -203,6 +203,18 @@ describe("POST /api/conversations", () => {
     const json = await response.json();
     expect(json.conversation_id).toBe(CONV_ID);
   });
+
+  it("says so when the person is not taking new messages (migration 230)", async () => {
+    mockClient.auth.getUser.mockResolvedValueOnce({ data: { user: { id: USER_ID } }, error: null });
+    mockClient.rpc.mockResolvedValueOnce({ data: null, error: null });
+    mockClient._chain.maybeSingle.mockResolvedValueOnce({ data: null, error: null });
+    mockClient._chain.maybeSingle.mockResolvedValueOnce({ data: { id: RECIPIENT_ID, role: "citizen" }, error: null });
+    mockClient.rpc.mockResolvedValueOnce({ data: false, error: null });
+    mockClient.rpc.mockResolvedValueOnce({ data: null, error: { message: "not_taking_messages" } });
+    const response = await POST(makePostRequest({ recipient_id: RECIPIENT_ID }));
+    expect(response.status).toBe(403);
+    expect((await response.json()).error).toBe("This person isn't taking new messages.");
+  });
 });
 
 describe("POST /api/conversations: to an organisation (migration 229)", () => {

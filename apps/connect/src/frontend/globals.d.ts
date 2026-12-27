@@ -155,6 +155,17 @@ declare global {
     MapV2Time: typeof import('./app/map-v2-time').MapV2Time;
     // quiet-corner.tsx
     QuietCorner: typeof import('./app/quiet-corner').QuietCorner;
+    // me-identity.tsx
+    MeIdentity: typeof import('./app/me-identity').MeIdentity;
+    // me-person.tsx
+    MePerson: typeof import('./app/me-person').MePerson;
+    // me-settings.tsx
+    MeSettings: typeof import('./app/me-settings').MeSettings;
+    MePhoto: typeof import('./app/me-photo').MePhoto;
+    MeEdit: typeof import('./app/me-edit').MeEdit;
+    MePlace: typeof import('./app/me-edit').MePlace;
+    MeUsername: typeof import('./app/me-edit').MeUsername;
+    MeAbout: typeof import('./app/me-edit').MeAbout;
     // messages.tsx
     CCMessages: typeof import('./app/messages').CCMessages;
     MessagesPage: typeof import('./app/messages').MessagesPage;

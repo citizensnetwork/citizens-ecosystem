@@ -77,7 +77,8 @@ test.describe("on a phone", () => {
 
     await page.evaluate(() => localStorage.removeItem("cc_quiet_seen"));
     await go(page, "settings");
-    const sw = page.locator("[data-setting='map']").getByRole("switch", { name: "Weekly card on the map" });
+    await page.locator("[data-group='map']").click();
+    const sw = page.locator("[data-setting='map']").getByRole("switch", { name: "Weekly card" });
     await expect(sw).toHaveAttribute("aria-checked", "true");
     await sw.click();
     await expect(sw).toHaveAttribute("aria-checked", "false");

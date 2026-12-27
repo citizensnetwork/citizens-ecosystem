@@ -154,6 +154,7 @@ async function uploadImage(file, opts) {
     const fd = new FormData();
     fd.append('file', file);
     if (opts.caption) fd.append('caption', opts.caption);
+    if (opts.first) fd.append('first', '1');
     // NB: do NOT set Content-Type — the browser adds the multipart boundary itself.
     const res = await fetch(base + '/api/contributor/cover-photos', {
       method: 'POST', headers: { Authorization: 'Bearer ' + token, ...actingHeader() }, body: fd,
@@ -663,6 +664,10 @@ function adaptNotification(r) {
   };
 }
 
+/** What a person says about themself on Me (person_details, migration 230). */
+export interface PersonDetails { ready: boolean; homeArea: string; website: string; instagram: string; whatsapp: string; messageFrom: 'everyone' | 'friends' | 'nobody'; lookingFor: string[] }
+const NO_DETAILS: PersonDetails = { ready: false, homeArea: '', website: '', instagram: '', whatsapp: '', messageFrom: 'everyone', lookingFor: [] };
+
 function adaptConversation(r) {
   const other = r.other_user || {};
   return {
@@ -842,6 +847,7 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
   // Active editor/viewer memberships on someone else's live listing (mig 193).
   // A contributor's own dashboard stays theirs until they pick one of these.
   const [teamListings, setTeamListings] = useState([]);
+  const [myDetails, setMyDetails] = useState<PersonDetails>(NO_DETAILS);
   // The approved organisations this person owns; the one on screen is myContributor (pickTeamListing).
   const [ownListings, setOwnListings] = useState([]);
   const [pickedTeamId, setPickedTeamId] = useState(null);
@@ -860,6 +866,8 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
   const [followedOrgs, setFollowedOrgs] = useState(() => new Set());
   // Slice A friends truth: mutual citizen friends (list_my_friends RPC).
   const [citizenFriends, setCitizenFriends] = useState(() => []);
+  // Who follows them and is not followed back yet (list_my_new_followers, migration 230).
+  const [newFollowers, setNewFollowers] = useState(() => []);
   const [followedPlaces, setFollowedPlaces] = useState(() => new Set());
   // P2-04 Save: a PRIVATE bookmark (public.saved_items, migration 183), read and written with the signed-in client under
   // RLS (saved-lib.tsx). Nothing here is ever counted or shown to the listing.
@@ -1133,7 +1141,7 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
   // openCreate(kind) opens a blank create sheet; openCreate(kind, record)
   // opens the same sheet pre-filled to edit that record.
   // A new one: openCreate('event', null, { letsStarter }) presets a Let's gathering; { date: 'YYYY-MM-DD' } the day; { placeId } one of
-  // their places; { copy } another listing; { draft } one they kept. An old one: { part, view } is where the editor opens (create.tsx).
+  // their places; { copy } another listing; { draft } one they kept; { words } what they had begun to say; { asMe } theirs, not an organisation's. An old one: { part, view } is where the editor opens (create.tsx).
   const openCreate = useCallback((kind, record, preset) => {
     setCreateEditing(record || null);
     setCreatePreset(preset || null);
@@ -1529,7 +1537,9 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
   const createEvent = useCallback((form, done) => {
     // done(ok, row): the created row comes back too (the Suggestions tab links a suggestion to it).
     const finish = (ok: boolean, row?: any) => { if (done) done(ok, row); };
-    if (realUser && listingRole === 'viewer') { toast('You can view this listing, not change it.', 'gold'); finish(false); return; }
+    // asMe (Me's share box): made by the person for themself, whichever organisation is on screen
+    const asMe = form.asMe === true;
+    if (realUser && !asMe && listingRole === 'viewer') { toast('You can view this listing, not change it.', 'gold'); finish(false); return; }
     if (!realUser || !window.CC_SUPABASE) {
       const instant = (time) => { const d = form.date && time ? new Date(form.date + 'T' + time) : null; return d && !isNaN(d.getTime()) ? d : null; };
       const from = instant(form.time);
@@ -1539,7 +1549,7 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
         date: form.date, time: fmtTime(from), endTime: fmtTime(till), time24: form.time || '', endTime24: form.endTime || '',
         startsAt: from ? from.toISOString() : '', endsAt: till ? till.toISOString() : '', status: 'published', visibility: 'public',
         location: form.location, address: form.address,
-        organizerName: activeContributor.name, organizerId: activeContributorId,
+        organizerName: asMe ? user.name : activeContributor.name, organizerId: asMe ? user.id : activeContributorId,
         isLive: false, isBusy: false, connectCount: 0, considerCount: 0,
         volunteeringEnabled: !!form.volunteeringEnabled,
         placeId: form.placeId || '', purpose: window.EventExtras.cleanPurpose(form.purpose), bringItems: window.EventExtras.cleanBring(form.bring),
@@ -1577,7 +1587,7 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
           end_time: end && !isNaN(end.getTime()) ? end.toISOString() : null,
           location: [form.location, form.address].filter(Boolean).join(', '),
           created_by: realUser.id,
-          contributor_id: listingRole === 'owner' || listingRole === 'editor' ? activeContributorId : null,
+          contributor_id: !asMe && (listingRole === 'owner' || listingRole === 'editor') ? activeContributorId : null,
           image_url: form.coverPhoto || null,
           website_url: webAddress(form.website),
           volunteer_openings: !!form.volunteeringEnabled,
@@ -1601,7 +1611,7 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
         if (rest.length < more.length) toast('The first date is on the map, but not the others. Open the event to add them.', 'red');
         else toast(geo ? (rest.length ? 'All ' + (rest.length + 1) + ' dates are on the map.' : 'Your event is on the map.') : 'Your event is published. We couldn’t place that address on the map with confidence, so edit it and set the pin.', 'green');
         if (!told) toast(DETAILS_LOST, 'red');
-        if (form.launchBroadcast && role === 'contributor') sendBroadcast('event', data.id, form.launchBroadcast);
+        if (form.launchBroadcast && !asMe && role === 'contributor') sendBroadcast('event', data.id, form.launchBroadcast);
         finish(true, data);
       } catch (e) {
         console.warn('[createEvent]', e);
@@ -1616,7 +1626,7 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
         finish(false);
       }
     })();
-  }, [activeContributor, activeContributorId, realUser, role, listingRole, sendBroadcast, toast]);
+  }, [activeContributor, activeContributorId, user.id, user.name, realUser, role, listingRole, sendBroadcast, toast]);
 
   // Update event: same field mapping as createEvent, targeted with .eq('id').
   // RLS already grants UPDATE to the owner (or admin) — no server route needed.
@@ -2050,7 +2060,22 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
     const patch = { coverPhotos: photos, coverPhoto: (photos[0] && photos[0].url) || '' };
     setMyContributor((prev) => (prev ? { ...prev, ...patch } : prev));
     setContributors((prev) => prev.map((c) => (c.id === activeContributorId ? { ...c, ...patch } : c)));
+    setOwnListings((prev) => prev.map((c) => (c.id === activeContributorId ? { ...c, ...patch } : c)));
   }, [activeContributorId]);
+
+  /** A new picture in place of the first one, which is the cover people see. The others stay as they are. */
+  const changeCoverPhoto = useCallback((file, done) => {
+    (async () => {
+      try {
+        applyCoverPhotos(await uploadImage(file, { scope: 'contributor-cover', first: true }));
+        toast(window.MapV2Strings.me.face.keptCover, 'green');
+        done(true);
+      } catch (e) {
+        toast((e && e.message) || window.MapV2Strings.me.face.failed, 'red');
+        done(false);
+      }
+    })();
+  }, [toast, applyCoverPhotos]);
 
   const addCoverPhoto = useCallback((file, caption, done) => {
     const finish = (ok: boolean) => { if (done) done(ok); };
@@ -2485,6 +2510,16 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
     const was = followedOrgs.has(orgId);
     setFollowedOrgs((prev) => { const n = new Set(prev); was ? n.delete(orgId) : n.add(orgId); return n; });
     toast(was ? ('Unfollowed' + (name ? ' ' + name : '')) : ('Now following' + (name ? ' ' + name : '')), 'gold');
+    // a person: following back makes a friend, unfollowing one leaves a follower
+    const person = (was ? citizenFriends : newFollowers).find((p) => p.id === orgId);
+    const move = (back: boolean) => {
+      if (!person) return;
+      const gone = (l) => l.filter((p) => p.id !== orgId);
+      const [take, give] = was === back ? [setNewFollowers, setCitizenFriends] : [setCitizenFriends, setNewFollowers];
+      take(gone);
+      give((l) => gone(l).concat(person));
+    };
+    move(false);
     if (!realUser || !isRealId(orgId)) return;
     (async () => {
       try {
@@ -2492,10 +2527,11 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
         if (!res.ok && res.status !== 409) throw new Error('follow'); // 409 = already following ≈ success
       } catch (e) {
         setFollowedOrgs((prev) => { const n = new Set(prev); was ? n.add(orgId) : n.delete(orgId); return n; });
+        move(true);
         toast('Could not save — please try again.', 'red');
       }
     })();
-  }, [followedOrgs, realUser, toast, guestCannot]);
+  }, [followedOrgs, citizenFriends, newFollowers, realUser, toast, guestCannot]);
 
   const togglePlaceFollow = useCallback((placeId, name) => {
     if (guestCannot('Sign in to follow.')) return;
@@ -2866,6 +2902,7 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
     const sb = window.CC_SUPABASE;
     if (!sb || !realUser) {
       setCitizenFriends([]);
+      setNewFollowers([]);
       return undefined;
     }
     let active = true;
@@ -2885,18 +2922,23 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
         if (followRes.data) setFollowedOrgs(new Set(followRes.data.map((f) => f.followee_id)));
         if (placeRes.data) setFollowedPlaces(new Set(placeRes.data.map((p) => p.place_id)));
         // Mutual citizen friends (mig 206). Empty until the RPC exists / signs in.
-        try {
-          const fr = await sb.rpc('list_my_friends', { p_limit: 100 });
-          if (!active) return;
-          if (fr.error || !Array.isArray(fr.data)) { setCitizenFriends([]); return; }
-          const fallbackName = (W && W.term) ? W.term('user', 'One') : 'Someone';
-          setCitizenFriends(fr.data.map((r) => ({
-            id: r.id,
-            name: (typeof r.display_name === 'string' && r.display_name.trim()) ? r.display_name.trim() : fallbackName,
-            profilePhoto: typeof r.avatar_url === 'string' ? r.avatar_url : '',
-            handle: typeof r.handle === 'string' ? r.handle : '',
-          })).filter((p) => p.id));
-        } catch (e) { if (active) setCitizenFriends([]); }
+        const people = async (fn: string) => {
+          try {
+            const r = await sb.rpc(fn, { p_limit: 100 });
+            if (r.error || !Array.isArray(r.data)) return [];
+            const fallbackName = (W && W.term) ? W.term('user', 'One') : 'Someone';
+            return r.data.map((p) => ({
+              id: p.id,
+              name: (typeof p.display_name === 'string' && p.display_name.trim()) ? p.display_name.trim() : fallbackName,
+              profilePhoto: typeof p.avatar_url === 'string' ? p.avatar_url : '',
+              handle: typeof p.handle === 'string' ? p.handle : '',
+            })).filter((p) => p.id);
+          } catch (e) { return []; }
+        };
+        const [friends, fresh] = await Promise.all([people('list_my_friends'), people('list_my_new_followers')]);
+        if (!active) return;
+        setCitizenFriends(friends);
+        setNewFollowers(fresh);
       } catch (e) { /* seeding is best-effort */ }
     })();
     return () => { active = false; };
@@ -2976,6 +3018,66 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
     })();
     return () => { active = false; };
   }, [realUser]);
+
+  // ── What the person says about themself (person_details, migration 230) ──
+  //  Their own row only. `ready` is false until the table can be read, and nothing that needs it is offered (me-person.tsx).
+  //  Without a database (the demo) it is kept for the visit.
+  useEffect(() => {
+    const sb = window.CC_SUPABASE;
+    if (!sb) { setMyDetails((prev) => ({ ...prev, ready: true })); return undefined; }
+    setMyDetails(NO_DETAILS);
+    if (!realUser) return undefined;
+    let active = true;
+    (async () => {
+      try {
+        const { data, error } = await sb.from('person_details').select('home_area, website_url, instagram_handle, whatsapp_number, message_from, looking_for').eq('profile_id', realUser.id).maybeSingle();
+        if (!active || error) return;
+        const d: Partial<Record<'home_area' | 'website_url' | 'instagram_handle' | 'whatsapp_number', string>> & { message_from?: PersonDetails['messageFrom']; looking_for?: string[] } = data || {};
+        setMyDetails({
+          ready: true, homeArea: d.home_area || '', website: d.website_url || '', instagram: d.instagram_handle || '', whatsapp: d.whatsapp_number || '',
+          messageFrom: d.message_from || 'everyone', lookingFor: Array.isArray(d.looking_for) ? d.looking_for : [],
+        });
+      } catch (e) { /* not offered this time */ }
+    })();
+    return () => { active = false; };
+  }, [realUser && realUser.id]);   // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Keeps some of it. True when it is saved; what was there comes back when it is not. */
+  const saveMyDetails = useCallback(async (patch: Partial<PersonDetails>): Promise<boolean> => {
+    const before = myDetails;
+    setMyDetails((prev) => ({ ...prev, ...patch }));
+    const sb = window.CC_SUPABASE;
+    if (!sb) return true;
+    const row: Record<string, string | string[] | null> = { profile_id: realUser ? realUser.id : '', updated_at: new Date().toISOString() };
+    const has = (key: keyof PersonDetails) => Object.prototype.hasOwnProperty.call(patch, key);
+    if (has('homeArea')) row.home_area = patch.homeArea || null;
+    if (has('website')) row.website_url = patch.website || null;
+    if (has('instagram')) row.instagram_handle = patch.instagram || null;
+    if (has('whatsapp')) row.whatsapp_number = patch.whatsapp || null;
+    if (has('messageFrom')) row.message_from = patch.messageFrom || 'everyone';
+    if (has('lookingFor')) row.looking_for = patch.lookingFor || [];
+    try {
+      const { error } = await sb.from('person_details').upsert(row, { onConflict: 'profile_id' });
+      if (error) throw error;
+      return true;
+    } catch (e) {
+      setMyDetails(before);
+      return false;
+    }
+  }, [realUser, myDetails]);
+
+  /** An editor or a viewer takes themself off a team (leave_team, migration 230). True when they are off it. */
+  const leaveTeam = useCallback(async (contributorId: string): Promise<boolean> => {
+    const sb = window.CC_SUPABASE;
+    if (!sb) return false;
+    try {
+      const { data, error } = await sb.rpc('leave_team', { p_contributor_id: contributorId });
+      if (error || data !== true) return false;
+    } catch (e) { return false; }
+    setPickedTeamId((prev) => (prev === contributorId ? null : prev));
+    setTeamListings((prev) => prev.filter((t) => t.id !== contributorId));
+    return true;
+  }, []);
 
   // ── Real admin data (Phase 3): applications, reports, platform stats ──
   useEffect(() => {
@@ -3312,10 +3414,12 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
     const M = window.CCMoments;
     if (!M || !M.refreshLive) return undefined;
     let alive = true;
+    // whoever runs it sees the ring for as long as the Moment is up; everybody else until they have read it
+    const own = (realUser && realUser.ownListingIds) || [];
     const apply = () => {
       if (!alive) return;
       setContributors((prev) => prev.map((c) => {
-        const next = M.hasUnread(c.id);
+        const next = M.hasUnread(c.id) || (own.indexOf(c.id) !== -1 && M.liveIdsFor(c.id).length > 0);
         return c.hasMoment === next ? c : Object.assign({}, c, { hasMoment: next });
       }));
       if (M.hasUnreadListing) {
@@ -3502,7 +3606,8 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
         // A blank name leaves full_name alone: an email-code sign-up has none
         // yet, and the readable stand-in the UI shows (displayNameFor) must
         // never be saved by accident.
-        const patch: Record<string, any> = { bio: fields.bio };
+        const patch: Record<string, any> = {};
+        if (fields.bio !== undefined) patch.bio = fields.bio;
         if (fields.name) patch.full_name = fields.name;
         // Handle claim (mig 107 / Slice A step 3): lowercase a-z0-9_, 3–30.
         // Blank clears; invalid shape is refused client-side before the write.
@@ -3530,10 +3635,10 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
           }
           throw error;
         }
-        setRealUser((prev) => (prev ? { ...prev, ...(fields.name ? { name: fields.name, nameIsFallback: false } : {}) } : prev));
+        if (fields.name) setRealUser((prev) => (prev ? { ...prev, name: fields.name, nameIsFallback: false } : prev));
         setMyProfileMeta((prev) => ({
           ...(prev || {}),
-          bio: fields.bio,
+          ...(fields.bio !== undefined ? { bio: fields.bio } : {}),
           ...(Object.prototype.hasOwnProperty.call(fields, 'handle')
             ? { handle: patch.handle || '' }
             : {}),
@@ -3887,7 +3992,7 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
     guestMode, browseAsGuest, showSignIn, authResolved,
     role, setRole, nav, go, goBack, byPress, resetNav, handleBack, registerBackGuard,
     user, activeContributor, activeContributorId,
-    listingRole, ownListings, teamListings, pickTeamListing,
+    listingRole, ownListings, teamListings, pickTeamListing, leaveTeam, myDetails, saveMyDetails,
     events, places, feedsSettled, ownEvents, ownPlaces, findEvent, findPlace, entityStatus, shareLink,
     contributors, applications, conversations, notifications,
     ideas, toggleIdeaVote, submitIdea, scheduleKingdomProject, confirmIdea,
@@ -3896,7 +4001,7 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
     assistMode, assistLoginAs, exitAssist,
     myApplication, myContributor, contributorDash,
     contributorStatus, setContributorStatus, updateMyApplication,
-    connected, considering, followedOrgs, followedPlaces, citizenFriends, savedContributors, savedPlaces,
+    connected, considering, followedOrgs, followedPlaces, citizenFriends, newFollowers, savedContributors, savedPlaces,
     realUser,
     isAdmin: role === 'admin', isContributor: ownsOne, isCitizen: role === 'citizen',
     // A citizen whose Contributor application is waiting for an admin (D-12): their Dashboard is the "being reviewed" page.
@@ -3905,7 +4010,7 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
     pendingListing, clearPendingListing, snoozePendingListing, askAboutListing,
     createKind, createEditing, createPreset, openCreate, closeCreate, updateAvatar, updateCover, updateProfileVideo, clearProfileVideo,
     updateEvent, setEventStatus, updatePlace, setPlaceStatus,
-    updateContributorProfile, addCoverPhoto, deleteCoverPhoto, updateCoverPhotoCaption,
+    updateContributorProfile, addCoverPhoto, changeCoverPhoto, deleteCoverPhoto, updateCoverPhotoCaption,
     newsPosts, createNewsPost, updateNewsPost, deleteNewsPost,
     adminStats, myProfileMeta, saveProfile, setDiscoverable, saveNotificationPref,
     creationStyle, setCreationStyle, bubbleStyle, setBubbleStyle,

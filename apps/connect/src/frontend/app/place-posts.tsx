@@ -134,10 +134,10 @@ async function listForPlace(sb, placeId, me) {
   return { missing: false, shown: rows(shown.data), mine };
 }
 
-/** Posts on this Contributor's places in one status, oldest waiting first, newest showing first. */
+/** Posts on this Contributor's places in one status, oldest waiting first, newest showing first. A place is its organisation's (contributor_id, migration 229); created_by is only who made it. */
 async function listForOwner(sb, ownerId, status: string) {
-  const { data, error } = await sb.from('place_posts').select(COLS + ', place:places!inner(id, name, created_by)')
-    .eq('place.created_by', ownerId).eq('status', status).order('created_at', { ascending: status === 'pending' }).limit(50);
+  const { data, error } = await sb.from('place_posts').select(COLS + ', place:places!inner(id, name, contributor_id)')
+    .eq('place.contributor_id', ownerId).eq('status', status).order('created_at', { ascending: status === 'pending' }).limit(50);
   if (error) { if (missingTable(error)) return []; throw error; }
   return rows(data);
 }
@@ -336,7 +336,7 @@ function useWaiting(ownerId) {
 }
 
 export const CCPlacePosts = {
-  STR, Section, useWaiting,
+  STR, Section, useWaiting, send,
   cleanBody, cleanAlt, photoProblem, ready, reasonFor, fromRow, looksAfter, missingTable, BODY_MAX,
 };
 window.CCPlacePosts = CCPlacePosts;

@@ -112,7 +112,7 @@ const nameTokens = (s: string) => tokens(s);
 function matchQuery(q: string) {
   const want = tokens(q);
   if (!want.length) return [];
-  const scored = [];
+  const scored: { id: string; score: number; order: number }[] = [];
   CATEGORIES.forEach((c, ci) => c.niches.forEach((n, ni) => {
     const words = nameTokens(n.name).concat(n.words || []).concat(nameTokens(c.name));
     let score = 0;
@@ -201,6 +201,22 @@ async function listLive(sb, nicheIds) {
   if (error) { if (missingTable(error)) return { list: [], missing: true }; throw error; }
   return { list: rows(data), missing: false };
 }
+/**
+ * Live services for words somebody typed: those in the niches the words are about, and those whose own line or details hold one of
+ * the words (founder, 2026-12-26: search matches what people typed). `tokens` leaves only letters and digits, so nothing typed can
+ * change the question that is asked.
+ */
+async function findLive(sb: typeof window.CC_SUPABASE, words: string) {
+  const want: string[] = tokens(words).filter((t: string) => t.length >= 3).slice(0, 6);
+  if (!sb || !want.length) return { list: [], missing: false };
+  const byNiche = await listLive(sb, matchQuery(words));
+  if (byNiche.missing) return byNiche;
+  const { data, error } = await sb.from('offered_services').select(SELECT).eq('status', 'live')
+    .or(want.map((t) => 'headline.ilike.%' + t + '%,details.ilike.%' + t + '%').join(',')).limit(100);
+  if (error) { if (missingTable(error)) return { list: [], missing: true }; throw error; }
+  const seen = new Set<string>();
+  return { list: rows(data).concat(byNiche.list).filter((s) => !!s && !seen.has(s.id) && !!seen.add(s.id)), missing: false };
+}
 async function listMine(sb, uid) {
   if (!sb || !uid) return { list: [], missing: false };
   const { data, error } = await sb.from('offered_services').select(SELECT).eq('provider_id', uid).order('created_at', { ascending: true });
@@ -247,6 +263,6 @@ async function listAreas(sb) {
 export const CCServicesLib = {
   CATEGORIES, HEADLINE_MAX, DETAILS_MAX, MAX_SERVICES,
   category, niche, categoryOfNiche, needsReview, cleanHeadline, cleanDetails, matchQuery, metres, rank, fromRow, rowFor,
-  formReady, missingTable, listLive, listMine, listReview, save, setStatus, remove, approve, listAreas,
+  formReady, missingTable, listLive, findLive, listMine, listReview, save, setStatus, remove, approve, listAreas,
 };
 window.CCServicesLib = CCServicesLib;

@@ -322,8 +322,8 @@ function build(m, deps) {
     root.appendChild(dot);
   }
 
-  // Unread Moment narrowed to this listing (mig 220): quiet gold outline on the pin, no pulse.
-  if (m.hasMoment === true && (m.type === 'place' || m.type === 'event')) {
+  // An unread Moment of whoever runs this place or stands at this spot, or one about this listing (mig 220): quiet gold outline, no pulse.
+  if (m.hasMoment === true && (m.type === 'place' || m.type === 'event' || m.popUp)) {
     root.setAttribute('data-moment-unread', '');
     const ring = document.createElement('span');
     ring.setAttribute('data-mv2', 'pin-moment-ring');

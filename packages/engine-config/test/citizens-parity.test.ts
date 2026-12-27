@@ -437,7 +437,7 @@ describe('vocabulary', () => {
       text: 'Citizens can post one community-organised event each week.',
     },
     'screen.settings.weeklyDigest': {
-      files: [me],
+      files: [`${APP}/me-settings.tsx`],
       text: 'A weekly summary of Kingdom activity',
     },
     'screen.loading': { files: [`${APP}/auth.tsx`], text: 'Loading Citizens Connect' },

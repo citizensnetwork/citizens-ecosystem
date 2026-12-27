@@ -30,10 +30,11 @@ const { POST, PATCH, DELETE } = await import("@/app/api/contributor/cover-photos
 const USER_ID = "11111111-2222-3333-4444-555555555555";
 const ORG_ID = "99999999-2222-4333-8444-555555555555";
 
-function makeFormReq(file: File | null, caption?: string): Request {
+function makeFormReq(file: File | null, caption?: string, first = false): Request {
   const fd = new FormData();
   if (file) fd.append("file", file);
   if (caption) fd.append("caption", caption);
+  if (first) fd.append("first", "1");
   // JSDOM doesn't fully serialise multipart bodies through `Request`. Stub
   // `formData()` directly so the route can read the FormData without parsing
   // multipart in test.
@@ -139,6 +140,16 @@ describe("POST /api/contributor/cover-photos", () => {
     expect(Array.isArray(json.photos)).toBe(true);
     expect(json.photos).toHaveLength(1);
     expect(json.photos[0].caption).toBe("Hello");
+  });
+
+  it("puts a new cover in place of the first, also when there are five", async () => {
+    const five = [1, 2, 3, 4, 5].map((n) => ({ url: `https://x/${n}`, caption: null }));
+    mockApprovedContributor(five);
+    mockClient._chain.maybeSingle.mockResolvedValueOnce({ data: { cover_photo_urls: five }, error: null });
+    const res = await POST(makeFormReq(imageFile(), undefined, true));
+    expect(res.status).toBe(200);
+    const { photos } = await res.json();
+    expect(photos.map((p: { url: string }) => p.url)).toEqual(["https://cdn.example/u1/covers/1.jpg", "https://x/2", "https://x/3", "https://x/4", "https://x/5"]);
   });
 
   it("409 when a concurrent upload filled the cap between auth-check and write (TOCTOU)", async () => {
