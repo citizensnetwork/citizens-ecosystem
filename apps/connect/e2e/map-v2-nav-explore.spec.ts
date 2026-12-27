@@ -149,10 +149,10 @@ test.describe("the map home on a phone", () => {
     await open(page);
     await dock(page).locator("[data-nav='me']").click();
     await expect(page.locator(".me-page")).toBeVisible();
-    // off the map: the same nav, and the crown with its words
+    // off the map: the same nav, and the crown on Me's own picture (founder's drawing, 2026-12-26)
     await expect(page.locator(".cn-phone-dock [data-nav='me']")).toHaveAttribute("aria-current", "page");
-    await expect(page.locator(".cn-phone-word")).toBeVisible();
-    await topCrown(page).click();
+    await expect(topCrown(page)).toHaveCount(0);
+    await page.locator("[data-me='crown']").click();
     await expect(page.locator('[data-screen="discover"]')).toBeVisible();
     await expect(sheet(page)).toHaveAttribute("data-level", "rest");
     await dock(page).locator("[data-nav='me']").click();
@@ -185,6 +185,8 @@ test.describe("the map home on a phone", () => {
       await page.evaluate(([p, q]) => (window as unknown as { __cc: { go: (p: string, q: object) => void } }).__cc.go(p, q), [screen, params] as const);
       await expect(page.locator(`.connect-app[data-page='${screen}']`)).toBeVisible();
       await same(screen);
+      // and it can be pressed there: nothing lies over it
+      if (screen === "settings") await nav.locator("[data-nav='map']").click({ trial: true });
     }
   });
 
@@ -281,34 +283,25 @@ test.describe("Me on a phone (founder, 2026-11-25)", () => {
     await expect(page.locator(".me-page .me-avatar")).toHaveAccessibleName("Change your profile photo");
   });
 
-  test("one column that fits the screen, and a Me / Calendar switch with a month calendar", async ({ page }) => {
+  test("one column that fits the screen, and the month calendar one press away", async ({ page }) => {
     await open(page);
     await dock(page).locator("[data-nav='me']").click();
     await expect(page.locator(".me-page")).toBeVisible();
     const fits = await page.locator(".connect-scroll").evaluate((e) => e.scrollWidth <= e.clientWidth + 1);
     expect(fits).toBe(true);
-    // the crown has a band of its own: the cover starts under it with the same space below as above, and the page
-    // scrolls below the band, so nothing ever slides beneath the crown (founder, 2026-11-25)
-    const crownBox = (await page.locator(".cn-phone-crown").boundingBox())!;
-    const cover = (await page.locator(".me-page .cn-cover").boundingBox())!;
-    expect(Math.round(cover.y - (crownBox.y + crownBox.height))).toBe(Math.round(crownBox.y));
-    const scroller = (await page.locator(".connect-scroll").boundingBox())!;
-    expect(scroller.y).toBeGreaterThanOrEqual(crownBox.y + crownBox.height);
-    // the calendar card is behind the switch, not squeezed beside the profile
-    await expect(page.locator(".me-calendar")).toBeHidden();
-    const tiles = page.locator(".me-space-links button");
-    const first = (await tiles.first().boundingBox())!;
-    const last = (await tiles.last().boundingBox())!;
-    expect(Math.abs(first.y - last.y)).toBeLessThan(2);
-    expect(last.x + last.width).toBeLessThanOrEqual(390);
-
-    await page.getByRole("tab", { name: "Calendar" }).click();
-    await expect(page.locator(".me-space-links")).toBeHidden();
+    // the picture reaches the top and both sides, and the crown sits on it and goes with it when the page scrolls
+    // (founder's drawing, 2026-12-26)
+    const coverBox = async () => (await page.locator(".me-page .cn-cover").boundingBox())!;
+    await expect.poll(async () => { const c = await coverBox(); return [Math.round(c.x), Math.round(c.y), Math.round(c.width)]; }).toEqual([0, 0, 390]);   // once Me has slid in
+    const crownBox = (await page.locator("[data-me='crown']").boundingBox())!;
+    const cover = await coverBox();
+    expect(crownBox.y + crownBox.height).toBeLessThan(cover.y + cover.height);
+    await page.locator(".me-part").filter({ hasText: "Coming up" }).getByRole("button", { name: "Calendar" }).click();
     await expect(page.locator(".mc-cal-month")).toHaveCount(12);
     await expect(page.locator(".mc-cal-month h3").first()).toHaveText("October");
     await expect(page.locator(".mc-cal-day[aria-current='date']")).toHaveAttribute("data-day", "2026-10-10");
-    await page.getByRole("tab", { name: "Me" }).click();
-    await expect(page.locator(".me-space-links")).toBeVisible();
+    await page.locator("[data-me='back']").click();
+    await expect(page.locator(".me-person")).toBeVisible();
   });
 });
 

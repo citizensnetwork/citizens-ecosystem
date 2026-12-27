@@ -273,14 +273,14 @@ describe("the strings and the wiring", () => {
     expect(x.match(/online: anywhere\(/g)?.length).toBe(1);
     expect(read("src/frontend/app/explore-near.tsx")).toContain("L.nearKinds(rows, x.now, km)");   // and so does Explore's pull-up
     expect(read("src/frontend/app/home.tsx")).toContain("user: peek.view ? peek.view.user : null");
-    const me = read("src/frontend/app/connect-me.tsx");
+    const me = read("src/frontend/app/me-settings.tsx");
     expect(me).toContain("'data-setting': 'nearby-km'");
-    expect(me).toContain("NEAR().setRadiusKm(Number(e.target.value))");
+    expect(me).toContain("window.MapV2Nearby.setRadiusKm(Number(e.target.value))");
   });
 
   it("Contributors nearby under Me > Friends use the same distance, measured from where the map last found you", () => {
-    const me = read("src/frontend/app/connect-me.tsx");
-    expect(me).toContain("NEAR().nearbyPeople(here, unfollowed, nearKm, 8)");
+    const me = read("src/frontend/app/me-person.tsx");
+    expect(me).toContain("near.nearbyPeople(here, others, nearKm, NEARBY)");
     expect(me).toContain("const v = x && x.lastView ? x.lastView() : null;");
     expect(read("src/frontend/app/map-v2-explore.tsx")).toContain("lastView: () => lastView,");
   });

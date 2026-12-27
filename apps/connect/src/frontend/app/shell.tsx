@@ -218,12 +218,12 @@ function CurrentPage() {
     // Without a listing of their own there is no portal to draw: whoever arrives by its address is sent on (store.tsx, settleRoute).
     case 'dashboard': if (window.CC_AUTH && !isContributor && !listingRole && !isPendingApplicant) return React.createElement(window.LoadingSplash);
       return isPendingApplicant && listingRole !== 'editor' && listingRole !== 'viewer'
-      ? React.createElement(window.PendingApplicationPage) : React.createElement(window.CCLater.Page, { key: 'dashboard', name: 'DashboardPage' });
+      ? React.createElement(window.CCLater.Page, { key: 'pending', name: 'PendingApplicationPage' }) : React.createElement(window.CCLater.Page, { key: 'dashboard', name: 'DashboardPage' });
     case 'admin': return React.createElement(window.CCLater.Page, { key: 'admin', name: 'AdminPage' });
     case 'settings': return placed(wide, React.createElement(window.ConnectMe.Page, { space: 'Settings' }));
-    case 'intake-upgrade': return React.createElement(window.IntakeUpgradePage);
-    case 'apply': return React.createElement(window.ApplyPage);
-    case 'onboarding': return React.createElement(window.OnboardingPage);
+    case 'intake-upgrade': return React.createElement(window.CCLater.Page, { key: 'intake-upgrade', name: 'IntakeUpgradePage' });
+    case 'apply': return React.createElement(window.CCLater.Page, { key: 'apply', name: 'ApplyPage' });
+    case 'onboarding': return React.createElement(window.CCLater.Page, { key: 'onboarding', name: 'OnboardingPage' });
     // An Event is a block pop-up over the blurred map on a wide window, and a screen of its own on a phone (founder spec, 2026-12-17).
     case 'event': {
       const eventAt = { part: nav.params.part, update: nav.params.update };   // opened at a part of the page, or at one update
@@ -366,7 +366,8 @@ function PhoneChrome() {
     onClickCapture: (e) => { if (!swiped.current) return; swiped.current = false; e.preventDefault(); e.stopPropagation(); },
   };
   return React.createElement(React.Fragment, null,
-    React.createElement('div', { className: 'cn-phone-crown', 'data-words': onMap ? undefined : '' },
+    // Me carries the crown on its own picture (me-identity.tsx, HeroTools)
+    isOwnMe(nav) ? null : React.createElement('div', { className: 'cn-phone-crown', 'data-words': onMap ? undefined : '' },
       React.createElement('button', {
         type: 'button', className: 'cn-phone-crown-btn', 'aria-label': 'Citizens Connect: back to the map',
         onClick: () => crownHome(app, onMap),

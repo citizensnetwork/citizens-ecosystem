@@ -56,6 +56,7 @@ test.describe("One-hand mode on a phone", () => {
     await mockMapNetwork(page, smallSeed(FIXED_NOW));
     await openMap(page, "/", 1);
     await page.evaluate(() => (window as unknown as { __cc: { go: (p: string) => void } }).__cc.go("settings"));
+    await page.locator("[data-group='map']").click();
     const map = page.locator("[data-setting='map']");
     await expect(map).toBeVisible();
     await expect(map.getByRole("radiogroup", { name: "Hand" })).toHaveCount(0);
@@ -83,6 +84,7 @@ test.describe("One-hand mode on a phone", () => {
     await expect(pad(page)).toBeVisible({ timeout: 20_000 });
 
     await page.evaluate(() => (window as unknown as { __cc: { go: (p: string) => void } }).__cc.go("settings"));
+    await page.locator("[data-group='map']").click();
     await page.locator("[data-setting='map']").getByRole("radio", { name: "Left" }).click();
     await page.evaluate(() => (window as unknown as { __cc: { go: (p: string, q?: object) => void } }).__cc.go("home", {}));
     await expect(pad(page)).toHaveAttribute("data-hand", "left");

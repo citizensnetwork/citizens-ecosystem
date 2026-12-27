@@ -137,7 +137,7 @@ for (const look of ["dark", "light"] as const) {
         notifications: "Notifications",
         community: "Kingdom Projects",
         apply: "Become a Contributor",
-        settings: "Your space",
+        settings: "Settings",
         lets: /Let.s/,
       };
       for (const [to, title] of Object.entries(screens)) {

@@ -210,6 +210,12 @@ function dateParts(time) {
   return { day: String(w.getUTCDate()), month: months[w.getUTCMonth()] || '' };
 }
 
+// "Mon", for a card that shows its date large.
+function weekdayShort(time: number | string): string {
+  const p = toMs(time);
+  return p === null ? '' : (S().dayShort || [])[local(p).getUTCDay()] || '';
+}
+
 // "18:00" in Africa/Johannesburg, 24-hour. The audio card shows this as given.
 function clockTime(time) {
   const p = toMs(time);
@@ -247,5 +253,5 @@ function dateLine(time: number | string) {
   return (days[w.getUTCDay()] || '') + ' ' + w.getUTCDate() + ' ' + (months[w.getUTCMonth()] || '') + ' \u00b7 ' + hhmm(w.getUTCHours() * 60 + w.getUTCMinutes());
 }
 
-export const MapV2Time = { TZ, LOCALE, openState, eventStartsIn, postedAgo, parseHours, dateParts, clockTime, todayRange, nextDaysRange, weekendRange, overlaps, dateLine };
+export const MapV2Time = { TZ, LOCALE, openState, eventStartsIn, postedAgo, parseHours, dateParts, weekdayShort, clockTime, todayRange, nextDaysRange, weekendRange, overlaps, dateLine };
 window.MapV2Time = MapV2Time;

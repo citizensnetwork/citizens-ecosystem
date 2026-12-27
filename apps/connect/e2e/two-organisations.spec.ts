@@ -81,7 +81,7 @@ test("on Me she is Ann, not one of her organisations, and she can add another", 
   await open(page);
   await page.goto("/me");
   await expect(page.locator(".me-page")).toContainText("Ann", { timeout: 15_000 });
-  await expect(page.locator("[data-door='listing']")).toContainText("Add another listing");
+  await expect(page.locator("[data-door='listing']")).toContainText("Add an organisation");
   await page.locator("[data-door='listing']").click();
   await expect(page.locator("[data-door='apply']")).toBeVisible();
 });

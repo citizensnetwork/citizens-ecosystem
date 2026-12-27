@@ -150,13 +150,6 @@ function Icon({ kind }: { kind: string }) {
   if (kind === 'chevron-right') return svg(h('path', { d: 'M9 6 15 12 9 18' }));
   return svg(h('path', { d: 'M12 3.5 14.6 8.8 20.4 9.6 16.2 13.7 17.2 19.5 12 16.8 6.8 19.5 7.8 13.7 3.6 9.6 9.4 8.8Z' }));
 }
-function Crown() {
-  return h('svg', {
-    width: '100%', viewBox: '0 0 240 130', fill: 'none', stroke: 'var(--cn-gold)', strokeWidth: '7', strokeLinecap: 'round', 'aria-hidden': 'true',
-  },
-    h('path', { d: 'M13 43 Q72 88 120 96 Q168 88 227 43 L208 105 Q140 87 120 12 Q100 87 32 105 Z', strokeLinejoin: 'miter' }),
-    h('path', { d: 'M32 119 Q120 106 208 119' }));
-}
 function GlobeMark() {
   return h('svg', { viewBox: '0 0 24 24', width: '100%', fill: 'none', stroke: 'currentColor', strokeWidth: '1.8', 'aria-hidden': 'true' },
     h('circle', { cx: '12', cy: '12', r: '9' }),
@@ -284,7 +277,7 @@ function Nav() {
         h('button', {
           type: 'button', className: 'desktop-crown cn-glass',
           onClick: toggle, 'aria-label': 'Citizens navigation', 'aria-expanded': open ? 'true' : 'false',
-        }, h(Crown)),
+        }, h(window.CrownMark, { size: 36 })),
         open && h('nav', { className: 'cn-vertical cn-glass', 'aria-label': 'Connect navigation' }, ITEMS.map(item))),
       drawerEl);
   }
@@ -296,7 +289,7 @@ function Nav() {
         className: 'cn-source ' + (small ? 'reduced cn-glass' : 'glowing'),
         'aria-label': sourceLabel, 'aria-expanded': open ? 'true' : 'false',
         onClick: toggle,
-      }, small ? h(Crown) : null)),
+      }, small ? h(window.CrownMark, { size: 25 }) : null)),
     drawerEl);
 }
 

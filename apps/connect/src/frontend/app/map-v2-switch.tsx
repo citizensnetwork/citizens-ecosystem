@@ -8,7 +8,7 @@ const h = React.createElement;
 
 /**
  * A thin gold ring round a Contributor avatar when that viewer has an unread live Moment (D19 superseded 2026-12-17).
- * Avatar only — never place/event map pins. No countdown, no public view count, no timer, no animation. `on` false returns the child as it is.
+ * The pins of their places wear it too (map-v2-pins.tsx; founder, 2026-12-26). No countdown, no public view count, no timer, no animation. `on` false returns the child as it is.
  */
 function Ring(props) {
   if (!props.on) return props.children;

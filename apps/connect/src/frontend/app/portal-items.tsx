@@ -67,17 +67,10 @@ const myPage = (ctx: Ctx) => ctx.app.shareLink({ page: 'profile', params: { id: 
 
 // ── what the Contributor says ─────────────────────────────────────
 
-/** The first line of some words, short enough for a title, cut between two words. */
-const TITLE = 60;
-function titleFrom(words: string) {
-  const line = words.trim().split('\n')[0].trim();
-  if (line.length <= TITLE) return line;
-  const cut = line.slice(0, TITLE);
-  return cut.slice(0, cut.lastIndexOf(' ') > 0 ? cut.lastIndexOf(' ') : TITLE) + '\u2026';
-}
+const titleFrom = (words: string) => window.CCMoments.titleOf(words);
 
 const MomentLine = ({ m, ctx }: { m: MomentRow; ctx: Ctx }) => h(Row, {
-  icon: 'Sparkles', media: picture(m.image_url || ''), title: titleFrom(m.body), sub: ago(m.created_at), menu: true, hook: { 'data-moment-row': m.id }, onClick: () => ctx.open('moment', m.id),
+  icon: 'CircleFadingPlus', media: picture(m.image_url || ''), title: titleFrom(m.body), sub: ago(m.created_at), menu: true, hook: { 'data-moment-row': m.id }, onClick: () => ctx.open('moment', m.id),
 });
 function MomentMenu({ m, ctx }: { m: MomentRow; ctx: Ctx }) {
   const T = S().social;
@@ -123,7 +116,7 @@ function PostMenu({ post, ctx }: { post: Post; ctx: Ctx }) {
       ctx.canEdit ? { icon: 'Pencil', label: S().event.edit, primary: true, onClick: () => ctx.open('post', post.id) } : null,
       { icon: 'Eye', label: T.seePost, onClick: () => ctx.app.go('profile', { id: ctx.contributorId, part: 'socials' }) },
       { icon: 'Share2', label: S().event.share, onClick: () => myPage(ctx) }],
-    groups: ctx.isOwner ? [{ title: S().event.tell, rows: [up ? null : { icon: 'Sparkles', title: T.postMoment, sub: T.momentWhy, onClick: asMoment }] }] : [],
+    groups: ctx.isOwner ? [{ title: S().event.tell, rows: [up ? null : { icon: 'CircleFadingPlus', title: T.postMoment, sub: T.momentWhy, onClick: asMoment }] }] : [],
     end: ctx.canEdit ? { label: T.removePost, ask: T.removeSure, yes: T.removeYes, no: S().event.keep, onYes: () => ctx.app.deleteNewsPost(post.id) } : null,
   });
 }
@@ -221,7 +214,7 @@ function SpotMenu({ ctx }: { ctx: Ctx }) {
         { icon: 'MapPin', title: T.moved, sub: p.spot, onClick: () => ctx.open('popup') },
         { icon: 'Clock', title: T.finish, sub: window.CCPopUps.clock(p.endsAt), onClick: () => ctx.open('popup') }] },
       { title: S().event.tell, rows: [
-        ctx.isOwner ? { icon: 'Sparkles', title: T.moment, sub: S().social.momentWhy, onClick: () => ctx.sayMoment([until, p.spot].filter(Boolean).join('. ')) } : null,
+        ctx.isOwner ? { icon: 'CircleFadingPlus', title: T.moment, sub: S().social.momentWhy, onClick: () => ctx.sayMoment([until, p.spot].filter(Boolean).join('. ')) } : null,
         p.hidden ? null : { icon: 'Share2', title: T.share, sub: T.shareWhy, onClick: () => myPage(ctx) }] }] : [],
     end: ctx.canEdit ? { label: T.switchOff, ask: T.offSure, yes: T.offYes, no: S().event.keep, onYes: off } : null,
   });

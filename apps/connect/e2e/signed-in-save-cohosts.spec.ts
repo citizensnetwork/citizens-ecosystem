@@ -228,14 +228,15 @@ test.describe("Save, signed in", () => {
     await expect(saveBtn(page)).toHaveText("Saved");               // a repeat is success: nothing rolled back
   });
 
-  test("Settings lists what the database holds for ME, by name, and removing deletes that row", async ({ page }) => {
+  test("Saved lists what the database holds for ME, by name, and removing deletes that row", async ({ page }) => {
     const db = newDb();
     const seed = seed0();
     seed.contributors[0].full_name = "Zeta Fellowship"; seed.places[0].name = "Alpha Place";
     db.saved = [{ user_id: CITIZEN.id, contributor_id: seed.contributors[0].id }, { user_id: CITIZEN.id, place_id: seed.places[0].id }, { user_id: "someone-else", contributor_id: seed.contributors[1].id }];
     await openAs(page, CITIZEN, CITIZEN_PROFILE, db, seed);
     await openMapSignedIn(page);
-    await goTo(page, "settings");
+    await goTo(page, "profile");
+    await page.locator("[data-space='saved']").click();
     await expect(page.locator("[data-saved='row'] [data-saved='name']")).toHaveText(["Alpha Place", "Zeta Fellowship"]);   // someone else's save is never mine
     await page.getByRole("button", { name: "Remove Alpha Place from your saved list" }).click();
     await expect(page.locator("[data-saved='row']")).toHaveCount(1);
@@ -510,6 +511,7 @@ test.describe("Follower notifications, signed in", () => {
     await openAs(page, CITIZEN, CITIZEN_PROFILE, newDb());
     await openMapSignedIn(page, 1);
     await goTo(page, "settings");
-    await expect(page.getByText("New events and news from Contributors you follow")).toBeVisible({ timeout: 15_000 });
+    await page.locator("[data-group='notifications']").click();
+    await expect(page.getByText("Contributors you follow: their new events and news")).toBeVisible({ timeout: 15_000 });
   });
 });

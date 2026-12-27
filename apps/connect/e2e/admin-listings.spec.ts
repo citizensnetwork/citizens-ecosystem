@@ -107,7 +107,7 @@ test.describe("Admin → Listings", () => {
     });
 
     await page.goto("/");
-    // the map home has no sidebar: the admin panel opens from the switch at the top of Me (founder, 2026-11-17)
+    // the map home has no sidebar: the admin panel opens from Me (founder, 2026-11-17)
     await expect(page.locator('[data-screen="discover"]')).toBeVisible({ timeout: 15_000 });
     await openMe(page);
     await page.locator("[data-door='admin']").click();
@@ -212,7 +212,7 @@ test.describe("Admin → Listings", () => {
       route.fulfill({ json: { data: rows, meta: { page: 1, pageSize: 20, total: rows.length } } }),
     );
     await page.goto("/");
-    // the map home has no sidebar: the admin panel opens from the switch at the top of Me (founder, 2026-11-17)
+    // the map home has no sidebar: the admin panel opens from Me (founder, 2026-11-17)
     await expect(page.locator('[data-screen="discover"]')).toBeVisible({ timeout: 15_000 });
     await openMe(page);
     await page.locator("[data-door='admin']").click();
