@@ -1,8 +1,8 @@
 -- ════════════════════════════════════════════════════════════════════
 --  231_lets_rooms
 --
---  NOT APPLIED. Needs the founder's yes in chat first (database change). Apply it BEFORE the code that reads it is merged; the
---  code that is live today keeps working after it. After applying, run docs/audit/probes/231_lets_rooms.probe.sql and the
+--  APPLIED 2026-12-27 on the founder's yes in chat, before the code that reads it is merged; the code that was live then keeps
+--  working after it. After applying, run docs/audit/probes/231_lets_rooms.probe.sql and the
 --  security advisor (0 ERROR, 0 new kinds of finding).
 --
 --  Founder, 2026-12-27: Let's is a weekly thing. Connect encourages a few activities each week, anybody can add their own, and

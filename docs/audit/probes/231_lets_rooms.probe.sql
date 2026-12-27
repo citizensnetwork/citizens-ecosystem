@@ -1,4 +1,4 @@
--- POST-APPLY probe for 231_lets_rooms. RAISE EXCEPTION so nothing persists.
+-- POST-APPLY probe for 231_lets_rooms (needs 232 as well: it removes a comment). RAISE EXCEPTION so nothing persists.
 -- Rights come from the catalogue; the rules are exercised on real people with throw-away rows, the caller set through request.jwt.claims.
 do $probe$
 declare
@@ -35,8 +35,8 @@ begin
   res := array_append(res, (case when n = 1 then 'PASS' else 'FAIL' end) || ' a gathering belongs to an activity');
 
   select array_agg(q.id) into ids from (
-    select p.id from public.profiles p where p.deleted_at is null and p.role <> 'admin' and p.discoverable
-       and not exists (select 1 from public.user_blocks x where p.id in (x.blocker_id, x.blocked_id)) order by p.id limit 3) q;
+    select p.id from public.profiles p where p.deleted_at is null and p.role <> 'admin'
+       and not exists (select 1 from public.user_blocks x where p.id in (x.blocker_id, x.blocked_id)) order by p.discoverable desc nulls last, p.id limit 3) q;
   a := ids[1]; b := ids[2]; c := ids[3];
   select w.id into room from public.lets_weeks w join public.lets_activities x on x.id = w.activity_id where x.source = 'connect' and w.closes_at > now() limit 1;
   if c is null or room is null then
@@ -85,7 +85,10 @@ begin
   res := array_append(res, (case when n = 1 then 'PASS' else 'FAIL' end) || ' a person reads only their own answer');
   select count(*) into n from public.lets_people(room, true) x where x.id = a;
   select n + count(*) into n from public.lets_people(room, false) x where x.id = b;
-  res := array_append(res, (case when n = 2 then 'PASS' else 'FAIL' end) || ' who is coming and who isn''t can be seen');
+  execute 'reset role';
+  select count(*) into k from public.profiles p where p.id in (a, b) and p.discoverable;
+  res := array_append(res, (case when n = k then 'PASS' else 'FAIL' end) || ' who is coming and who isn''t can be seen, if they let themselves be: ' || n || ' of 2');
+  execute 'set local role authenticated';
   delete from public.lets_polls where id = poll;
   delete from public.content_comments where target_id = room and user_id = a;
   execute 'reset role';

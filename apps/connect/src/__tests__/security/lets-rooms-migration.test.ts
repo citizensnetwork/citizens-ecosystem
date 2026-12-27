@@ -85,3 +85,18 @@ describe("migration 231", () => {
     for (const t of TABLES) expect(probe).toContain(t);
   });
 });
+
+describe("migration 232", () => {
+  const code = (file: string) => read(file).replace(/--[^\n]*/g, "").replace(/\s+/g, " ").toLowerCase();
+  const fix = code("supabase/migrations/232_comment_removal.sql");
+  const rule = (sql: string) => { const i = sql.indexOf("alter policy content_comments_delete"); return sql.slice(i, sql.indexOf(";", i)); };
+
+  it("changes one rule and gives no right", () => {
+    expect(fix.match(/\b(alter|create|drop|grant|revoke|update|delete|insert)\b/g)).toEqual(["alter"]);
+  });
+
+  it("no longer reads who wrote an event update, which signed-in people may not, and keeps the rest of 231's rule", () => {
+    expect(rule(fix)).not.toContain("author_id");
+    expect(rule(fix)).toBe(rule(flat).replace("public.owns_listing(b.author_id, b.contributor_id)", "public.owns_contributor(b.contributor_id)"));
+  });
+});
