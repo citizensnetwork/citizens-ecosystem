@@ -78,7 +78,7 @@ for (const scheme of ["light", "dark"] as const) {
       const left = await screen.locator(".ex-h1").evaluate((e) => Math.round(e.getBoundingClientRect().left));
       expect(left).toBe(20);
       // smaller than on the map, so more shows as it opens (founder, 2026-12-27): the bubbles are in view without a scroll
-      expect(await style(page, ".ex-page .ex-pop", ["width", "height"])).toEqual(["218px", "248px"]);
+      expect(await style(page, ".ex-page .ex-bub > :first-child", ["width", "height"])).toEqual(["60px", "60px"]);
       const bubble = (await screen.locator("[data-bubble]").first().boundingBox())!;
       expect(bubble.y + bubble.height).toBeLessThan((await page.locator("[data-mv2='explore-dock']").boundingBox())!.y);
 

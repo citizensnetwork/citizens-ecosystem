@@ -33,6 +33,14 @@ describe("the later script", () => {
     scripts()[0].dispatchEvent(new Event("load"));
     await expect(second).resolves.toBeUndefined();
   });
+  it("runs nothing but an address the build wrote", async () => {
+    const L = loadFrontend("later.tsx", {}, document).CCLater as Later;
+    for (const wrong of ["https://elsewhere.example/app/later.0123456789.js", "app/later.js", "javascript:void 0"]) {
+      document.head.innerHTML = `<script type="text/plain" data-later="${wrong}"></script>`;
+      await expect(L.load()).rejects.toThrow("address");
+      expect(document.head.querySelectorAll("script[src]")).toHaveLength(0);
+    }
+  });
   it("fetches Do's pages from a script of their own", async () => {
     const L = loadFrontend("later.tsx", {}, document).CCLater as Later;
     document.head.innerHTML = '<script type="text/plain" data-later="app/later.0123456789.js" data-later-do="app/later-do.0123456789.js"></script>';

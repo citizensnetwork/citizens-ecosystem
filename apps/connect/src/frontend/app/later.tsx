@@ -14,26 +14,31 @@
 const h = React.createElement;
 const { useState, useEffect } = React;
 const asked = new Map<string, Promise<void>>();
+/** The groups there are, and the data attribute each one's address stands in. */
+const HOLDS = { first: 'later', do: 'laterDo' } as const;
+/** The only addresses the build writes there (packages/frontend-build): nothing else is ever run. */
+const OURS = /^app\/later(?:-[a-z]+)?\.[0-9a-f]{10}\.js$/;
 
-function load(group?: 'do'): Promise<void> {
-  const attr = group ? 'data-later-' + group : 'data-later';
-  const before = asked.get(attr);
+function load(group: keyof typeof HOLDS = 'first'): Promise<void> {
+  const before = asked.get(group);
   if (before) return before;
-  const tag = document.querySelector('script[' + attr + ']');
-  if (!tag) return Promise.resolve();
+  const tag = document.querySelector<HTMLElement>('script[data-later]');
+  const address = tag && tag.dataset[HOLDS[group]];
+  if (!address) return Promise.resolve();
+  if (!OURS.test(address)) return Promise.reject(new Error('later: not an address of ours'));
   const fetching = new Promise<void>((done, failed) => {
     const script = document.createElement('script');
-    script.src = tag.getAttribute(attr);
+    script.src = address;
     script.onload = () => done();
-    script.onerror = () => { script.remove(); asked.delete(attr); failed(new Error('later: not loaded')); };
+    script.onerror = () => { script.remove(); asked.delete(group); failed(new Error('later: not loaded')); };
     document.head.appendChild(script);
   });
-  asked.set(attr, fetching);
+  asked.set(group, fetching);
   return fetching;
 }
 
 /** over: it opens on top of what is there, so its waiting line does too. */
-function Page({ name, group, props, over }: { name: string; group?: 'do'; props?: any; over?: boolean }) {
+function Page({ name, group, props, over }: { name: string; group?: keyof typeof HOLDS; props?: any; over?: boolean }) {
   const [state, setState] = useState(window[name] ? 'here' : 'waiting');
   useEffect(() => {
     if (state !== 'waiting') return undefined;
