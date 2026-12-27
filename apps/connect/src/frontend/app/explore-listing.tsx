@@ -110,7 +110,7 @@ function Below({ x, r, s, all }: { x: Explore; r: Row; s: Sheets; all?: () => vo
   const lists = [
     like.length ? h(K.Open, { key: 'like', id: 'like' }, h(K.Head, { title: W.below.like, tight: true }),
       h('div', { className: 'ex-hs ex-near-cards' }, like.map((o) => h(K.NearCard, { key: o.key, row: o, stat: L.stat(o, now), sub: K.cardSub(o, !!x.from && x.from.mine), go: () => open(o) })))) : null,
-    next.length ? h(K.Open, { key: 'next', id: 'next' }, h(K.Head, { title: W.below.next }), h(K.Dates, { rows: next, open })) : null,
+    next.length ? h(K.Open, { key: 'next', id: 'next' }, h(K.Head, { title: W.below.next, dates: true }), h(K.Dates, { rows: next, open })) : null,
     needs.list.length ? h(K.Bubbles, { key: 'needs', id: 'needs', title: W.need, list: needs.list }) : null,
     opened ? h(X.RoomCard, { key: opened.id, x, s, room: opened, pic: needs.pics[opened.id] || '', why, pick: setWhy, shrink: () => setRoom('') }) : null,
     out.rows.length ? h(X.Outings, { key: 'biz', x, s }) : null,
@@ -146,7 +146,7 @@ function Body({ x, r, s, onMap, onFull, alone }: BodyProps) {
   return h(React.Fragment, null,
     h(K.Acts, { list: acts }), facts.length ? h(K.Lines, { rows: facts }) : null,
     to ? h('div', { className: 'ex-pair' }, h(K.Btn, { words: W.message, go: () => s.write(r) }), h('button', { type: 'button', className: 'ex-pill', onClick: full }, W.full)) : h(K.Btn, { words: W.full, go: full }),
-    events.length ? h('div', { className: 'ex-here', 'data-row-kind': 'events' }, h(K.Head, { title: (part.section && part.section.titles && part.section.titles.events) || W.here }), h(K.Lines, { rows: events.map((e) => about.withHosts(x, r, e, s.line(e))) })) : null,
+    events.length ? h('div', { className: 'ex-here', 'data-row-kind': 'events' }, h(K.Head, { title: (part.section && part.section.titles && part.section.titles.events) || W.here, dates: true }), h(K.Lines, { rows: events.map((e) => about.withHosts(x, r, e, s.line(e))) })) : null,
     h(window.ListingPullUp.More, { key: r.key, id: r.id, type: r.type, says: ['when', 'next'].concat(L.stat(r, x.now) ? 'hours' : []), ways: onMap, onFull,
       onPick: (id, type) => s.open('l:' + type + ':' + id), onPage: (tab) => s.doors.page(r, tab) }),
     report ? h('div', { 'data-mv2': 'report-compact' }, h(window.CCReport.Action, {

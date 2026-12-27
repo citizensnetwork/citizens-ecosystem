@@ -70,7 +70,7 @@ function RoomCard({ x, s, room, pic, why, pick, shrink }: { x: Explore; s: Sheet
     on.services === 'kinds' ? h(K.Lines, { rows: x.services.map((g): Line => ({ key: g.id, icon: g.icon, title: g.name, sub: W.seeWho, go: () => s.open('svc:' + g.id) })) }) : null,
     on.services === 'people' ? h(React.Fragment, null, h(K.Head, { title: W.people }), h(K.Lines, { rows: x.services.flatMap((g) => g.list).slice(0, FEW).map((p): Line => ({
       key: p.id, face: { name: p.name, photo: p.photo, colour: 'var(--ex-build)' }, title: p.name, sub: [p.headline, p.areaName].filter(Boolean).join(', '), go: () => s.open('svc:' + (x.services.find((g) => g.list.indexOf(p) !== -1) || x.services[0]).id) })) })) : null,
-    events.length ? h(React.Fragment, null, h(K.Head, { title: W.goTo }), h(K.Dates, { rows: events, open })) : null,
+    events.length ? h(React.Fragment, null, h(K.Head, { title: W.goTo, dates: true }), h(K.Dates, { rows: events, open })) : null,
     rest.length ? h(React.Fragment, null, h(K.Head, { title: room.id === 'rest' ? W.sit : W.meet }), h(K.Lines, { rows: rest.slice(0, FEW).map(s.line) })) : null,
     watch.length ? h(React.Fragment, null, h(K.Head, { title: W.watch }), h(K.Media, { list: watch })) : null,
     on.services ? null : h(K.Spot, { title: W.missing, text: W.missingWhy, words: looking ? W.lookingFor : W.lookFor, quiet: looking,
@@ -220,7 +220,7 @@ function Page() {
       : h(K.Spot, { title: W.tell, text: W.tellWhy, words: W.tellGo, quiet: true, go: () => s.open('eye') })),
     needs.length ? h(K.Bubbles, { key: 'needs', id: 'needs', title: W.need, list: needs }) : null,
     at.rooms.map((id) => rooms.find((r) => r.id === id)).map((r) => (r ? h(RoomCard, { key: r.id, x, s, room: r, pic: pics[r.id] || '', why: at.why[r.id] || '', pick: (id) => set({ why: { ...at.why, [r.id]: id } }), shrink: () => set({ rooms: at.rooms.filter((o) => o !== r.id) }) }) : null)),
-    chosen ? h(K.Open, { key: 'days', id: 'days', days: true }, h(K.Head, { title: W.on, link: W.allDates, go: () => s.open('cal') }), h(K.Days, { days, on: chosen.at, pick: (d) => set({ day: d }) }),
+    chosen ? h(K.Open, { key: 'days', id: 'days', days: true }, h(K.Head, { title: W.on, dates: true, link: W.allDates, go: () => s.open('cal') }), h(K.Days, { days, on: chosen.at, pick: (d) => set({ day: d }) }),
       h(K.Lines, { rows: chosen.rows.map((r) => ({ ...K.lineOf(r, L.under(r, now, true), () => open(r)), time: window.MapV2Time.clockTime(r.start) || '' })) })) : null,
     home('artists'),
     x.watch.length ? h(K.Open, { key: 'watch', id: 'watch' }, h(K.Head, { title: W.watch, sub: W.watchWhy }), h(K.Media, { list: x.watch.slice(0, 12) })) : null,

@@ -287,6 +287,23 @@ function popUpBody(root, m, deps, glyphInner) {
   return bodyEl;
 }
 
+/**
+ * The gold ring of an unread Moment. It is part of the pin's body, drawn on the same centre as the circle it goes round, so it grows, shrinks
+ * and fades with the icon; a dot wears its own ring (map-v2.css). [the box it is drawn on, its radius], in the pin's own pixels.
+ */
+const MOMENT_RING = { place: [36, 17], event: [48, 26], popUp: [56, 30] };
+function momentRing(m: { type?: string; popUp?: unknown }) {
+  const [box, r] = m.popUp ? MOMENT_RING.popUp : m.type === 'place' ? MOMENT_RING.place : MOMENT_RING.event;
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('data-mv2', 'pin-moment-ring');
+  svg.setAttribute('viewBox', '0 0 ' + box + ' ' + box);
+  svg.setAttribute('width', String(box));
+  svg.setAttribute('height', String(box));
+  svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = '<circle cx="' + box / 2 + '" cy="' + box / 2 + '" r="' + r + '"/>';
+  return svg;
+}
+
 function build(m, deps) {
   const hex = deps.hex;
   const root = document.createElement('div');
@@ -325,10 +342,8 @@ function build(m, deps) {
   // An unread Moment of whoever runs this place or stands at this spot, or one about this listing (mig 220): quiet gold outline, no pulse.
   if (m.hasMoment === true && (m.type === 'place' || m.type === 'event' || m.popUp)) {
     root.setAttribute('data-moment-unread', '');
-    const ring = document.createElement('span');
-    ring.setAttribute('data-mv2', 'pin-moment-ring');
-    ring.setAttribute('aria-hidden', 'true');
-    root.appendChild(ring);
+    const at = root.querySelector('[data-mv2="body"]');
+    if (at) at.insertBefore(momentRing(m), at.firstChild);
   }
 
   if (m.broadcast && m.broadcast.message) {

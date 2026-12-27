@@ -306,8 +306,8 @@
   --xp-dock-h: 64px;                        /* the sticky nav the crown becomes */
   --nav-lift: 20px;                         /* a phone's nav stands this far above the foot on every screen: the room the map's gold arrow needs */
   /* lowered strip hugs the cards (handle + square); foot dock sits outside the peek, not as empty band under cards */
-  --pp-card-w: 218px;                       /* a pin's card is the card of Explore's pull-up, at the drawing's size (founder, 2026-12-27) */
-  --pp-card-h: 208px;
+  --pp-card-w: 196px;                       /* a pin's card is the card of Explore's pull-up; a little smaller than drawn (founder, 2026-12-27) */
+  --pp-card-h: 188px;
   --pp-ring: 6px;                           /* the room its gold ring needs above and under it */
   --pp-arrow-fade: 48px;                    /* sideways nav: tapered fade width (no bordered pill) */
   /* The cards close to the screen foot (founder mockup, 2026-12-13): handle, card, a tiny pad. */
@@ -4572,30 +4572,32 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 [data-mv2='pinpeek-details'] {
   flex: none;
 }
-/* "Connecting the Kingdom": the line between a listing and what else there is around it */
+/* "Connecting the Kingdom": the line between a listing and what else there is around it, in gold (founder, 2026-12-27) */
 [data-mv2='slogan-rule'] {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  margin: var(--space-5) 0 var(--space-4);
-  color: var(--text-2);
-  font-family: var(--font-body);
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
+  gap: var(--space-4);
+  margin: var(--space-7) 0;
+  color: var(--accent-ink);
+  font-family: var(--font-display);
+  font-size: var(--fs-3);
+  line-height: var(--lh-3);
   font-weight: var(--fw-semibold);
-  letter-spacing: 0.04em;
   text-transform: none;
 }
 [data-mv2='slogan-rule-line'] {
   flex: 1 1 auto;
-  height: 1px;
-  background: var(--divider);
+  height: var(--focus-w);
+  border-radius: var(--radius-full);
+  background: linear-gradient(to right, transparent, var(--accent));
+}
+[data-mv2='slogan-rule-line']:last-child {
+  background: linear-gradient(to left, transparent, var(--accent));
 }
 [data-mv2='slogan-rule-text'] {
   flex: none;
-  max-width: 70%;
+  max-width: 80%;
   text-align: center;
-  white-space: nowrap;
 }
 [data-mv2='sheet-foot'] {
   display: flex;
@@ -5004,21 +5006,32 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   border: var(--focus-w) solid var(--accent-ink);
   border-radius: var(--radius-lg);
 }
-/* Mig 220: unread Moment narrowed to a Place/Event — quiet gold outline on the pin (no pulse). */
-.mv2-pin[data-moment-unread] {
-  position: relative;
-}
-.mv2-pin [data-mv2='pin-moment-ring'] {
+/* Mig 220: unread Moment narrowed to a Place/Event: a quiet gold outline on the pin (no pulse). It stands in the pin's body, on the centre
+   of the circle it goes round, so it follows every size the icon takes (founder, 2026-12-27). */
+[data-mv2='pin-moment-ring'] {
   position: absolute;
-  inset: calc(var(--pin-ring-w) * -1);
-  border: var(--focus-w) solid var(--accent-ink);
-  border-radius: var(--radius-full);
+  left: 0;
+  top: 0;
+  overflow: visible;
   pointer-events: none;
-  z-index: var(--z-sticky);
 }
-/* a spot they are out at keeps its green ring; the gold one stands round it */
+[data-mv2='pin-moment-ring'] circle {
+  fill: none;
+  stroke: var(--accent-ink);
+  stroke-width: var(--focus-w);
+}
+/* an event's icon, and the photo it turns over to, stand a little above its point */
+.mv2-pin--icon:not(.is-noicon) [data-mv2='pin-moment-ring'] {
+  top: auto;
+  bottom: var(--pin-icon-lift);
+}
 .mv2-pin--popup [data-mv2='pin-moment-ring'] {
-  inset: calc((var(--pin-size) - var(--pin-live-ring)) / 2 - var(--pin-ring-w));
+  left: calc((var(--pin-size) - var(--pin-live-ring)) / 2);
+  top: calc((var(--pin-size) - var(--pin-live-ring)) / 2);
+}
+/* closed to a dot, the ring is the dot's: a gap, then the gold */
+.mv2-pin[data-moment-unread]::after {
+  box-shadow: 0 0 0 var(--edge-hair) var(--pin-border), 0 0 0 calc(var(--edge-hair) + var(--focus-w)) var(--accent-ink);
 }
 [data-mv2='cp-by'] [data-mv2='moment-ring'] {
   margin: 0;

@@ -573,6 +573,7 @@ export const MapV2Strings = {
 
   // Explore and its pull-up (founder's drawing, approved 2026-12-26): the drawing's own words. Read by explore-lib and what draws from it.
   ex: {
+    soon: 'Events coming up',
     title: 'What are you looking for?',
     crown: 'Citizens Connect, back to the map',
     search: 'Search everything in Connect', searchHint: 'A place to be quiet',

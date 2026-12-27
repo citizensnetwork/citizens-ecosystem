@@ -66,14 +66,22 @@ describe("the listing sheet and the pull-up", () => {
     expect(look).toMatch(/\[data-mv2='pinpeek'\]\[data-raised\]\{[^}]*background:var\(--ex-s0\)/);
   });
 
+  it("the buttons of a listing have the shape and the size of an event's own page (founder, 2026-12-27)", () => {
+    const rule = (sheet: string, from: string) => sheet.slice(sheet.indexOf(from), sheet.indexOf("}", sheet.indexOf(from)));
+    const tile = rule(look, ".ex .ex-tile{");
+    const hero = rule(css, "[data-mv2='hero-tile'] {");
+    for (const [what, value] of [["min-height", "var(--hero-tile-h)"], ["border-radius", "var(--radius-lg)"], ["font-size", "var(--fs-1)"], ["padding", "var(--space-1)"]]) {
+      expect(tile).toContain(`${what}:${value}`);
+      expect(hero).toContain(`${what}: ${value}`);
+    }
+  });
+
   it("keeps a pin's cards clear of the screen's foot and lets the chosen card read larger than its neighbours (2026-12-23)", () => {
     // 13 px (founder, 2026-12-23)
     expect(css).toMatch(/--pp-foot: 13px;/);
     expect(css).toMatch(/--pp-peek: calc\(var\(--hit\) \+ var\(--pp-ring\) \+ var\(--pp-card-h\) \+ var\(--pp-ring\) \+ var\(--pp-foot\) \+ var\(--safe-bottom\)\);/);
     // a pin's card is the size of the card in Explore's pull-up
-    const [, cardW, cardH] = /\.ex \.ex-ncard\{[^}]*width:(\d+px);height:(\d+px)/.exec(look)!;
-    expect(css).toContain(`--pp-card-w: ${cardW};`);
-    expect(css).toContain(`--pp-card-h: ${cardH};`);
+    expect(look).toContain("width:var(--pp-card-w);height:var(--pp-card-h)");
     // the chosen card keeps its own size: its neighbours shrink, so nothing grows past the row's edge
     expect(css).toMatch(/\.ex-ncard:not\(\[aria-pressed='true'\]\) \{\s*transform: scale\(0\.94\);/);
     expect(css + look).not.toMatch(/ex-ncard\[aria-pressed='true'\] ?\{[^}]*scale\(1\.\d+\)/);

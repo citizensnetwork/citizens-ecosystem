@@ -50,7 +50,7 @@ for (const scheme of ["light", "dark"] as const) {
       // it covers the foot 60% of the map
       const box = (await near.boundingBox())!;
       expect(Math.abs(box.y - 844 * 0.4)).toBeLessThanOrEqual(2);
-      expect((await near.locator("[data-near]").first().boundingBox())!.width).toBe(218);
+      expect((await near.locator("[data-near]").first().boundingBox())!.width).toBe(196);
       await near.locator("[data-near]").nth(1).click();
       await page.waitForTimeout(700);
       await keep(page, info, "pull-up-second");

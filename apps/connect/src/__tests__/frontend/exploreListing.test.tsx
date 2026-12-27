@@ -50,12 +50,34 @@ describe("a pin's cards", () => {
   it("are the very cards of Explore's pull-up, one for each pin, the chosen one pressed", async () => {
     await peek([places[0], events[0]], { raised: false });
     expect($$("[data-mv2='pinpeek'] .ex-ncard").map((c) => [c.dataset.near, c.getAttribute("aria-pressed")])).toEqual([["place:p-cafe", "true"], ["event:e-today", "false"]]);
-    expect($(".ex-ncard")!.textContent).toBe("Open until 16:00Olive CafeHospitality & Cafés, Hatfield");
+    expect($(".ex-ncard")!.textContent).toBe("Open until 16:00Olive CafeHospitality & Cafés, Hatfield, press again to open");
     fireEvent.click($$(".ex-ncard")[1]);
     expect(calls.onIndex).toHaveBeenCalledWith(1);
     fireEvent.click($$(".ex-ncard")[0]);
     expect(calls.onRaise).toHaveBeenCalled();
     expect($(".ex-below")).toBeNull();                         // nothing under a card until it is opened
+  });
+
+  it("put the picture first: an event wears its day in gold, then its time and its area (founder, 2026-12-27)", async () => {
+    await peek([events[1], events[0]], { raised: false });
+    const [run, today] = $$("[data-mv2='pinpeek'] .ex-ncard");
+    expect(run.querySelector(".ex-ncard-day")!.textContent).toBe("28 Dec");
+    expect(run.querySelector(".ex-ncard-when")!.textContent).toMatch(/^10:00/);
+    expect(run.querySelectorAll(".ex-ncard-when svg").length).toBe(1);
+    expect(within(run).getByText("Saturday run")).toBeTruthy();
+    expect(run.getAttribute("aria-label")).toBeNull();          // what it shows is what is heard
+    expect(today.querySelector(".ex-ncard-when")!.textContent).toMatch(/^Today, 15:00/);
+    expect(run.querySelector(".ex-ncard-stat")).toBeNull();
+  });
+
+  it("wear the gold calendar only where something is coming up", async () => {
+    const quiet = { ...places[0], id: "p-quiet", name: "Quiet Books", organizerId: "c-church" };
+    start({ places: [places[0], quiet], events: [{ ...events[0], placeId: "p-cafe" }] });
+    await peek([places[0], quiet], { raised: false });
+    const [cafe, other] = $$("[data-mv2='pinpeek'] .ex-ncard");
+    expect(cafe.querySelector(".ex-ncard-soon svg")).not.toBeNull();
+    expect(within(cafe).getByRole("img", { name: "Events coming up" })).toBeTruthy();
+    expect(other.querySelector(".ex-ncard-soon")).toBeNull();
   });
 
   it("say how far it is only when that is measured from the person", async () => {

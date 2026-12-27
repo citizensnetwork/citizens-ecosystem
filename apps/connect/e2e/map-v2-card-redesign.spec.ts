@@ -24,7 +24,7 @@ test.describe("preview cards (phone)", () => {
     await page.mouse.click(mk.x + mk.width / 2, mk.y + mk.height / 2);
     const looks = (l: Locator) => l.evaluate((e) => {
       const c = getComputedStyle(e);
-      const b = getComputedStyle(e.querySelector("b")!);
+      const b = getComputedStyle(e.querySelector(".ex-ncard-words b")!);
       return { w: c.width, h: c.height, corner: c.borderTopLeftRadius, title: `${b.fontSize} ${b.fontWeight} ${b.fontFamily}` };
     });
     const card = page.locator(PIN_CHOSEN);

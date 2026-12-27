@@ -86,10 +86,14 @@ function Face({ name, photo, size, font, colour, corner }: { name: string; photo
     photo ? h(Pic, { src: photo }) : window.UI.initials(name));
 }
 
+/** The small gold calendar beside whatever has an event coming up (founder, 2026-12-27). Never without one: `Row.soon`. */
+const Soon = ({ s = 16 }: { s?: number }) => h('span', { className: 'ex-soon', role: 'img', 'aria-label': W.soon }, h(Ico, { n: 'cal', s, w: 2.2 }));
+
 // ── words between the parts ─────────────────────────────────────────
-function Head({ title, sub, link, go, tight }: { title: string; sub?: string; link?: string; go?: () => void; tight?: boolean }) {
+/** `dates`: what follows are events, so its name wears the gold calendar. */
+function Head({ title, sub, link, go, tight, dates }: { title: string; sub?: string; link?: string; go?: () => void; tight?: boolean; dates?: boolean }) {
   return h('div', { className: 'ex-head', 'data-tight': tight ? '' : undefined },
-    h('div', null, h('h2', { className: 'ex-h2' }, title), sub ? h('p', { className: 'ex-note' }, sub) : null),
+    h('div', null, h('h2', { className: 'ex-h2' }, dates ? h('span', { className: 'ex-soon', 'aria-hidden': 'true' }, h(Ico, { n: 'cal', s: 20 })) : null, title), sub ? h('p', { className: 'ex-note' }, sub) : null),
     link ? h('button', { type: 'button', className: 'ex-link', onClick: go }, link) : null);
 }
 const Note = ({ children }: { children?: ReactNode }) => h('p', { className: 'ex-note' }, children);
@@ -99,13 +103,15 @@ const Btn = ({ words, go, quiet, disabled }: { words: string; go: () => void; qu
 export interface Line {
   key: string; title: string; sub?: string; time?: string; pic?: string; icon?: IconName; face?: { name: string; photo?: string; colour?: string };
   tag?: string; on?: boolean; go?: () => void; href?: string;
+  soon?: boolean;                 // it has an event coming up
+  gold?: boolean;                 // its icon stands for an event
 }
 const inLine = (l: Line) => [
   l.time ? h('span', { key: 't', className: 'ex-ln-time' }, l.time) : null,
   l.pic ? h(Pic, { key: 'p', src: l.pic, className: 'ex-ln-pic' }) : null,
-  l.icon && !l.pic ? h('span', { key: 'i', className: 'ex-ln-icon' }, h(Ico, { n: l.icon })) : null,
+  l.icon && !l.pic ? h('span', { key: 'i', className: 'ex-ln-icon', 'data-gold': l.gold ? '' : undefined }, h(Ico, { n: l.icon })) : null,
   l.face && !l.pic ? h(Face, Object.assign({ key: 'f', size: 48, font: '--ex-fs-15' }, l.face)) : null,
-  h('span', { key: 'w', className: 'ex-t' }, h('b', null, l.title), l.sub ? h('small', null, l.sub) : null),
+  h('span', { key: 'w', className: 'ex-t' }, h('b', null, l.title, l.soon ? h(Soon, null) : null), l.sub ? h('small', null, l.sub) : null),
   l.tag ? h('span', { key: 'g', className: 'ex-tag' }, l.tag) : null,
   l.on === undefined ? null : h('span', { key: 's', className: 'ex-sw', 'aria-hidden': 'true' }, h('i')),
 ];
@@ -118,7 +124,7 @@ function Lines({ rows }: { rows: Line[] }) {
 /** A listing as a line: its picture, or its logo, or the icon of what it is. */
 function lineOf(r: Row, sub: string, go: () => void, time?: string): Line {
   const face = r.type === 'contributor' || r.group === 'business';
-  return { key: r.key, title: r.title, sub, time, go, pic: r.photo && r.type !== 'contributor' ? r.photo : undefined,
+  return { key: r.key, title: r.title, sub, time, go, soon: r.soon, gold: r.type === 'event', pic: r.photo && r.type !== 'contributor' ? r.photo : undefined,
     face: face ? { name: r.title, photo: r.photo, colour: colourOf(r) } : undefined, icon: face ? undefined : iconOf(r) };
 }
 
@@ -136,7 +142,7 @@ function Dates({ rows, open }: { rows: Row[]; open: (r: Row) => void }) {
 function Faces({ rows, open }: { rows: Row[]; open: (r: Row) => void }) {
   return h('div', { className: 'ex-hs ex-faces' }, rows.map((r) => h('button', { key: r.key, type: 'button', className: 'ex-who', onClick: () => open(r) },
     h(Face, { name: r.title, photo: r.photo, size: 68, font: '--cn-fs-20', colour: 'var(--grp-serve)' }),
-    h('span', null, h('b', null, r.title), r.what ? h('small', null, r.what) : null))));
+    h('span', null, h('b', null, r.title), r.what ? h('small', null, r.what) : null), r.soon ? h(Soon, null) : null)));
 }
 export interface Chip { id: string; label: string; on?: boolean; go: () => void }
 function Pills({ label, list, wrap }: { label: string; list: Chip[]; wrap?: boolean }) {
@@ -190,7 +196,7 @@ export interface Act { id: string; label: string; icon?: IconName; glyph?: strin
 /** Four stand side by side; with more, the row goes on sideways and the fifth shows its edge. */
 function Acts({ list }: { list: Act[] }) {
   return h('div', { className: list.length > 4 ? 'ex-hs ex-acts' : 'ex-acts', 'data-many': list.length > 4 ? '' : undefined }, list.map((a) => {
-    const inner = [a.icon ? h(Ico, { key: 'i', n: a.icon, s: 22 }) : h(window.Icon, { key: 'i', name: a.glyph, size: 22 }), h('span', { key: 'w' }, a.label)];
+    const inner = [a.icon ? h(Ico, { key: 'i', n: a.icon }) : h(window.Icon, { key: 'i', name: a.glyph, size: 20 }), h('span', { key: 'w' }, a.label)];
     // which buttons its Contributor chose is still on its way: its place is held, so nothing moves under a finger
     if (a.wait) return h('span', { key: a.id, className: 'ex-tile', 'data-wait': '', 'aria-hidden': 'true' });
     return a.href ? h('a', { key: a.id, className: 'ex-tile', 'data-act': a.id, href: a.href, target: '_blank', rel: 'noopener noreferrer' }, inner)
@@ -256,13 +262,23 @@ function AsCard({ type, item }: { type: Kind; item: Parameters<typeof import('./
   const row = L.rowFor(type, item, now);
   return row ? h('div', { className: 'ex' }, h(NearCard, { row, stat: L.stat(row, now), sub: cardSub(row), go: () => {} })) : null;
 }
-/** `on`: whether it is the chosen one; left out where a card only opens. */
+/**
+ * The picture first, and the fewest words that say what it is (founder, 2026-12-27): an event wears its day in gold, then its time and its area;
+ * a place says whether it is open, and wears the gold calendar while something is coming up there.
+ * What it shows is what is heard: there is no second name to keep in step.
+ * `on`: whether it is the chosen one; left out where a card only opens.
+ */
 function NearCard({ row, stat, sub, on, go }: { row: Row; stat: Stat | null; sub: string; on?: boolean; go: () => void }) {
-  const say = [row.title, stat ? stat.text : ''].filter(Boolean).join(', ') + (on ? W.near.again : '');
-  return h('button', { type: 'button', className: 'ex-ncard', 'data-near': row.key, 'aria-label': say, 'aria-pressed': on, onClick: go, style: style({ '--who': colourOf(row) }) },
-    h(Pic, { src: row.photo, className: 'ex-fill' }), h('span', { className: 'ex-ncard-veil' }),
-    stat ? h('span', { className: 'ex-ncard-stat', 'data-tone': stat.tone }, h('i'), stat.text) : null,
-    h('span', { className: 'ex-ncard-words' }, h('b', null, row.title), h('span', null, sub)));
+  const day = stat && stat.day ? window.MapV2Time.dateParts(stat.day) : null;
+  const time = stat && (stat.now ? stat.text : window.MapV2Time.clockTime(row.start));
+  return h('button', { type: 'button', className: 'ex-ncard', 'data-near': row.key, 'aria-pressed': on, onClick: go, style: style({ '--who': colourOf(row) }) },
+    row.photo ? h(Pic, { src: row.photo, className: 'ex-fill' }) : h('span', { className: 'ex-ncard-none' }, h(Ico, { n: iconOf(row), s: 40, w: 1.6 })), h('span', { className: 'ex-ncard-veil' }),
+    day ? h('span', { className: 'ex-ncard-day' }, h('b', null, day.day), ' ', day.month)
+      : stat ? h('span', { className: 'ex-ncard-stat', 'data-tone': stat.tone }, h('i'), h('span', null, stat.text)) : null,
+    row.soon ? h('span', { className: 'ex-ncard-soon', role: 'img', 'aria-label': W.soon }, h(Ico, { n: 'cal', s: 16, w: 2.2 })) : null,
+    h('span', { className: 'ex-ncard-words' }, h('b', null, row.title),
+      day ? h('span', { className: 'ex-ncard-when' }, h(Ico, { n: 'cal', s: 15, w: 2.2 }), h('span', null, [time, row.where].filter(Boolean).join(', '))) : h('span', null, sub)),
+    on ? h('span', { 'data-mv2': 'sr' }, W.near.again) : null);
 }
 
 // ── one Back, one level ─────────────────────────────────────────────
@@ -306,6 +322,6 @@ function Sheet({ id, title, why, photo, stacked, onBack, onClose, children }: { 
 }
 
 export const ExploreKit = {
-  IC, Ico, Pic, seen, Face, Head, Note, Btn, Lines, lineOf, Dates, Faces, Pills, Spot, Pops, Days, Media, Sites, Cols, Acts, Find, Field, Send, Card, Cover, Open, Bubbles, NearCard, cardSub, AsCard, Splash, Top, Levels, Sheet, colourOf, iconOf,
+  IC, Ico, Pic, seen, Face, Head, Soon, Note, Btn, Lines, lineOf, Dates, Faces, Pills, Spot, Pops, Days, Media, Sites, Cols, Acts, Find, Field, Send, Card, Cover, Open, Bubbles, NearCard, cardSub, AsCard, Splash, Top, Levels, Sheet, colourOf, iconOf,
 };
 window.ExploreKit = ExploreKit;

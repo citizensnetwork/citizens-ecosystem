@@ -212,7 +212,7 @@ function factsOf(x: Explore, r: Row, d: Doors): Line[] {
   const out: Line[] = [];
   const when = r.type === 'event' && r.start ? L.whenLine(r.start) : '';
   if (s) {
-    out.push({ key: r.type === 'event' ? 'when' : 'hours', icon: r.type === 'event' ? 'cal' : 'clock', title: s.text, sub: r.type === 'event' ? (when !== s.text ? when : '') : r.hours && r.hours !== s.text ? r.hours : W.own,
+    out.push({ key: r.type === 'event' ? 'when' : 'hours', icon: r.type === 'event' ? 'cal' : 'clock', title: s.text, gold: r.type === 'event', sub: r.type === 'event' ? (when !== s.text ? when : '') : r.hours && r.hours !== s.text ? r.hours : W.own,
       go: () => (r.type === 'event' ? d.open('cal') : d.page(r)) });
   }
   if (r.ownerId === window.ListingPages.DEMO_OWNER_ID) {

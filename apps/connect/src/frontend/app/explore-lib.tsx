@@ -17,7 +17,7 @@
 export type Kind = 'event' | 'place' | 'contributor';
 export interface Point { lat: number; lng: number }
 interface Listed { id: string; category?: string; status?: string; visibility?: string; coverPhoto?: string; website?: string; createdAt?: string; lat?: number | null; lng?: number | null; organizerId?: string | null; organizerName?: string; volunteeringEnabled?: boolean }
-export interface EventIn extends Listed { title?: string; startsAt?: string; endsAt?: string; location?: string; seriesId?: string; placeId?: string }
+export interface EventIn extends Listed { coHostIds?: string[]; title?: string; startsAt?: string; endsAt?: string; location?: string; seriesId?: string; placeId?: string }
 export interface PlaceIn extends Listed { name?: string; address?: string; openHours?: string }
 export interface PersonIn extends Listed { name?: string; kind?: string | null; profilePhoto?: string; location?: string; noFixedLocation?: boolean; openToCollaborate?: boolean; slug?: string | null; bio?: string }
 export interface PostIn { id: string; contributorId: string; title?: string; body?: string; image?: string; date?: string; createdAt?: string }
@@ -29,10 +29,11 @@ export interface Row {
   key: string; id: string; type: Kind; title: string; what: string; kindWord: string; cat: string; group: string; where: string; address: string;
   start: number; end: number; hours: string; photo: string; ownerId: string; ownerName: string; site: string; helps: boolean; born: number;
   series: string; placeId: string; online: boolean; roams: boolean; collab: boolean; lat: number; lng: number; pinned: boolean; km: number; out: { until: number } | null; blob: string;
+  soon: boolean;                 // something is coming up there: an event at this place, or one this Contributor runs or runs with somebody
 }
 /** Where distances are measured from. `mine`: the person's own location, so "away" is true. */
 export interface From { lat: number; lng: number; mine: boolean }
-export interface Stat { text: string; now: boolean; tone: 'today' | 'open' | 'plain' }
+export interface Stat { text: string; now: boolean; tone: 'today' | 'open' | 'plain'; day?: number }   // `day`: an event's day, and today while it is on
 
 const HOUR = 3600000;
 const DAY = 24 * HOUR;
@@ -95,7 +96,7 @@ export function rowsOf(src: Sources, popUps: PopUpIn[], now: number, from: From 
       key: type + ':' + x.id, id: x.id, type, what: type === 'event' ? '' : what, kindWord: what, cat, group: groupOf(cat), where: areaName(more.address),
       start: 0, end: 0, hours: '', photo: safe(x.coverPhoto), ownerId: x.organizerId || '', ownerName: names.get(x.organizerId || '') || x.organizerName || '',
       site: x.website || '', helps: !!x.volunteeringEnabled, born: ms(x.createdAt), series: '', placeId: '', online: false, roams: false, collab: false,
-      lat, lng, pinned, km: from && pinned ? window.MapV2Nearby.metersBetween(from, { lat, lng }) / 1000 : NaN, out: null, blob: '', ...more,
+      lat, lng, pinned, km: from && pinned ? window.MapV2Nearby.metersBetween(from, { lat, lng }) / 1000 : NaN, out: null, blob: '', soon: false, ...more,
     };
     row.blob = fold([row.title, what, row.address, row.ownerName, type === 'contributor' ? row.what : W.word[type], row.hours].join(' '));
     out.push(row);
@@ -115,6 +116,9 @@ export function rowsOf(src: Sources, popUps: PopUpIn[], now: number, from: From 
       ...(c.category ? {} : { what: kindWord(c.kind) }), ...(c.kind === 'business' && !groupOf(c.category) ? { group: 'business' } : {}),
     });
   });
+  const on = new Set(out.filter((r) => r.type === 'event').map((r) => r.id));
+  const hosts = new Set((src.events || []).filter((e) => on.has(e.id)).flatMap((e) => ['place:' + e.placeId].concat([e.organizerId || ''].concat(e.coHostIds || []).map((id) => 'contributor:' + id))));
+  out.forEach((r) => { r.soon = hosts.has(r.key); });
   return out;
 }
 
@@ -153,9 +157,10 @@ export function stat(r: Row, now: number): Stat | null {
   if (r.type === 'event') {
     if (!r.start) return null;
     const days = Math.round((dayStart(r.start) - dayStart(now)) / DAY);
-    if (r.start <= now) return { text: r.end ? S.onNow(clock(r.end)) : S.today(clock(r.start)), now: true, tone: 'today' };
-    if (days === 0) return { text: S.today(clock(r.start)), now: true, tone: 'today' };
-    return { text: days === 1 ? S.tomorrow(clock(r.start)) : whenLine(r.start), now: false, tone: 'plain' };
+    const day = Math.max(r.start, now);
+    if (r.start <= now) return { text: r.end ? S.onNow(clock(r.end)) : S.today(clock(r.start)), now: true, tone: 'today', day };
+    if (days === 0) return { text: S.today(clock(r.start)), now: true, tone: 'today', day };
+    return { text: days === 1 ? S.tomorrow(clock(r.start)) : whenLine(r.start), now: false, tone: 'plain', day };
   }
   if (r.hours) {
     const o = T().openState(r.hours, now, S);

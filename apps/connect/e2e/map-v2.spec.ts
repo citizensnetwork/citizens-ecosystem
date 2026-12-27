@@ -344,7 +344,7 @@ test.describe("E23 and the 12.3 states", () => {
     const share = page.locator(`${PIN_LISTING} [data-act='share']`);
     await expect(share).toBeVisible();
     await share.hover();
-    await expect(share).toHaveCSS("box-shadow", "rgb(131, 97, 0) 0px 0px 0px 1px inset"); // --accent-ink on hover
+    await expect(share).toHaveCSS("border-top-color", "rgb(131, 97, 0)"); // --accent-ink on hover
     await page.mouse.down();
     await expect.poll(() => share.evaluate((e) => getComputedStyle(e).transform)).not.toBe("none"); // pressed: scale(0.97)
     await page.mouse.up();

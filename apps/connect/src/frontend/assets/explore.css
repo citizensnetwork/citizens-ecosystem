@@ -96,15 +96,17 @@
 .ex-site b{font:600 var(--ex-fs-17)/22px var(--font-display)}
 .ex-site span{overflow-wrap:anywhere}
 
-.ex-acts{display:flex;gap:10px}
-.ex .ex-tile{flex:1 1 0;min-width:0;height:86px;padding:0 4px;border-radius:24px;background:var(--ex-s2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;font-size:var(--cn-fs-13);line-height:18px;font-weight:600;text-align:center}
+.ex-acts{display:flex;gap:var(--space-2)}
+/* the buttons of an event's own page (map-v2.css, hero-tile): one shape and one size for both (founder, 2026-12-27) */
+.ex .ex-tile{flex:1 1 0;min-width:0;min-height:var(--hero-tile-h);padding:var(--space-1);border:1px solid var(--theme-line);border-radius:var(--radius-lg);background:var(--ex-s2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--space-1);font-size:var(--fs-1);line-height:var(--lh-1);font-weight:600;text-align:center}
+.ex-tile>span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ex :is(.ex-tile,.ex-btn,.ex-btn2,.ex-pill){transition:transform var(--dur-fast) var(--ease-enter)}
 .ex :is(.ex-tile,.ex-btn,.ex-btn2,.ex-pill):not(:disabled,[aria-disabled='true']):active{transform:scale(.97)}
-@media (hover:hover){.ex .ex-tile:hover{box-shadow:inset 0 0 0 1px var(--accent-ink)}}
+@media (hover:hover){.ex .ex-tile:hover{border-color:var(--accent-ink)}}
 .ex .ex-tile[aria-pressed='true']{background:var(--ex-gold);color:var(--ex-ink)}
 .ex .ex-tile[data-wait]{opacity:.5}
 /* more than four: the first four stand as the drawing has them, a little closer, and the next one shows its edge */
-.ex-acts[data-many]>.ex-tile{flex:0 0 calc((100% - 30px)/4.35)}
+.ex-acts[data-many]>.ex-tile{flex:0 0 calc((100% - 3*var(--space-2))/4.35)}
 
 .ex label.ex-find,.ex label.ex-search{display:flex;align-items:center;gap:10px;height:50px;margin:0;padding:0 16px;border:1px solid var(--ex-line);border-radius:99px;background:var(--ex-s1);font-size:var(--cn-fs-16)}
 .ex label.ex-search{gap:12px;height:62px;padding:0 20px;font-size:var(--ex-fs-17)}
@@ -152,7 +154,7 @@
 .ex-below .ex-row{padding-top:0}
 .ex-here{display:flex;flex-direction:column;gap:16px}
 .ex-here .ex-head{margin-top:14px}
-.ex [data-mv2='slogan-rule']{margin:8px 0 4px}
+.ex [data-mv2='slogan-rule']{margin:var(--space-6) 0}
 /* a pin's listing, in the map's own panel (explore-pin.tsx; its heights and its gestures are in map-v2.css, Pack 09): a sheet's corners,
    colour and room, and the handle of the pull-up */
 [data-mv2='pinpeek'][data-raised]{border-radius:36px 36px 0 0;background:var(--ex-s0);box-shadow:0 -10px 30px color-mix(in srgb,var(--ex-shade) 12%,transparent)}
@@ -268,15 +270,29 @@ body:has(.ex-backto) .cn-phone-crown{visibility:hidden}
 .ex-kinds{gap:8px}
 .ex .ex-kinds .ex-pill{min-height:44px;padding:0 16px 0 13px}
 .ex-near-cards{gap:12px;scroll-snap-type:x proximity;scroll-padding:24px}
-.ex .ex-ncard{position:relative;scroll-snap-align:start;width:218px;height:208px;border-radius:28px;overflow:hidden;background:var(--who);color:var(--ex-white);box-shadow:0 0 0 3px transparent,0 8px 24px color-mix(in srgb,var(--ex-shade) 14%,transparent)}
+.ex .ex-ncard{position:relative;scroll-snap-align:start;width:var(--pp-card-w);height:var(--pp-card-h);border-radius:26px;overflow:hidden;background:var(--who);color:var(--ex-white);box-shadow:0 0 0 3px transparent,0 8px 24px color-mix(in srgb,var(--ex-shade) 14%,transparent)}
 .ex .ex-ncard[aria-pressed='true']{box-shadow:0 0 0 3px var(--ex-gold),0 8px 24px color-mix(in srgb,var(--ex-shade) 14%,transparent)}
-.ex-ncard-veil{position:absolute;inset:0;background:linear-gradient(transparent 22%,color-mix(in srgb,var(--who) 52%,var(--ex-ink)) 86%)}
-.ex-ncard-stat{position:absolute;left:12px;top:12px;max-width:194px;display:flex;align-items:center;gap:7px;padding:5px 11px 5px 9px;border-radius:99px;background:color-mix(in srgb,var(--ex-ink) 62%,transparent);font-size:var(--fs-1);line-height:18px;font-weight:600}
+.ex-ncard-none{position:absolute;inset:0 0 44px;display:flex;align-items:center;justify-content:center;opacity:.5}
+.ex-ncard-veil{position:absolute;inset:40% 0 0;background:linear-gradient(transparent,color-mix(in srgb,var(--ex-ink) 58%,transparent) 48%,color-mix(in srgb,var(--ex-ink) 84%,transparent))}
+.ex-ncard-words{position:absolute;left:14px;right:14px;bottom:13px;display:flex;flex-direction:column;gap:3px;font-size:var(--cn-fs-13);line-height:18px}
+.ex-ncard-words b{font:600 var(--cn-fs-16)/20px var(--font-display);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.ex-ncard-words span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ex-ncard-when{display:flex;align-items:center;gap:6px;font-weight:600}
+.ex-ncard-when svg{color:var(--ex-gold)}
 .ex-ncard-stat i{flex:none;width:8px;height:8px;border-radius:9px;background:var(--ex-white)}
-.ex-ncard-stat[data-tone='today'] i{background:var(--ex-gold)}
 .ex-ncard-stat[data-tone='open'] i{background:var(--ex-open)}
-.ex-ncard-words{position:absolute;left:16px;right:14px;bottom:14px;display:flex;flex-direction:column;gap:2px;font-size:var(--cn-fs-13);line-height:18px}
-.ex-ncard-words b{font:600 var(--ex-fs-17)/22px var(--font-display);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.ex-ncard-stat{position:absolute;left:10px;top:10px;max-width:calc(100% - 56px);display:flex;align-items:center;gap:7px;padding:4px 10px 4px 9px;border-radius:99px;background:color-mix(in srgb,var(--ex-ink) 62%,transparent);font-size:var(--fs-1);line-height:18px;font-weight:600}
+.ex-ncard-stat>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ex-ncard-soon{position:absolute;right:10px;top:10px;width:30px;height:30px;display:flex;align-items:center;justify-content:center;border-radius:99px;background:color-mix(in srgb,var(--ex-ink) 62%,transparent);color:var(--ex-gold)}
+.ex-ncard-day{position:absolute;left:10px;top:10px;min-width:46px;padding:6px 8px 5px;border-radius:16px;background:var(--ex-gold);color:var(--ex-ink);font-size:var(--fs-1);line-height:14px;font-weight:600;text-align:center}
+.ex-ncard-day b{display:block;font:600 var(--cn-fs-20)/22px var(--font-display)}
+/* the small gold calendar: something is coming up here */
+.ex-soon{display:inline-flex;flex:none;color:var(--ex-gild)}
+.ex-t>b>.ex-soon{margin-left:6px;vertical-align:-2px}
+.ex .ex-h2>.ex-soon{margin-right:8px;vertical-align:-2px}
+.ex-who{position:relative}
+.ex-who>.ex-soon{position:absolute;right:0;top:46px;padding:4px;border-radius:99px;background:var(--ex-s0)}
+.ex-ln-icon[data-gold]{color:var(--ex-gild)}
 [data-mv2='explore-host'] .ex-melt{z-index:var(--z-ex-near)}
 @media (min-width:768px){
 .ex-melt{display:none}
