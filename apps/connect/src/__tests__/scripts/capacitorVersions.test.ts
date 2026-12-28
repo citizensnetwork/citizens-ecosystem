@@ -30,6 +30,12 @@ describe("Capacitor's core packages share one minor", () => {
   it("as installed", () => {
     expect(new Set(CORE.map((name) => minorOf(installed(name)))).size).toBe(1);
   });
+
+  it("in the iOS project, which names its own copy (it sat at 8.3.0 until 2026-12-28)", () => {
+    const swift = readFileSync(join(APP, "ios/App/CapApp-SPM/Package.swift"), "utf8");
+    const pin = /capacitor-swift-pm\.git", exact: "([^"]+)"/.exec(swift)?.[1];
+    expect(pin).toBe(installed("@capacitor/ios"));
+  });
 });
 
 describe("the Android project names every Capacitor plugin the app uses", () => {
