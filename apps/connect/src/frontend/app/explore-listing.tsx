@@ -3,10 +3,12 @@
 //  ------------------------------------------------------------------
 //  "Bring them to operating and looking the same": Explore's sheet and the pull-up of a pin on the map draw this one body. In order:
 //
-//    1. its buttons, side by side: what most people press first, then the two its Contributor chose, then the rest, sideways
-//    2. when it is or how long it is open, who runs it, and a message or its full page
-//    3. what is coming up there, and everything its owner added (ListingPullUp.More)
-//    4. "Connecting the Kingdom", and under it what else there is around it: nine lists, in the founder's order. Each one is there only
+//    1. its cover photo fading into the card, its name and its own words on it (ExploreKit.Hero; founder, 2026-12-28, "Fade")
+//    2. its buttons, side by side: what most people press first, then the two its Contributor chose, then the rest, sideways
+//    3. an event's day; then the photos and the connected accounts, each account with its own icon (ListingPullUp.Rows)
+//    4. how long it is open, a message or its full page, and who runs it
+//    5. what is coming up there, and everything else its owner added (ListingPullUp.More)
+//    6. "Connecting the Kingdom", and under it what else there is around it: nine lists, in the founder's order. Each one is there only
 //       when something is listed for it
 //
 //  On the map "around it" is measured from the listing itself; in Explore it is the chosen city.
@@ -17,7 +19,7 @@
 //  What belongs in a list is decided in explore-lib, how it looks in explore-kit. Words: MapV2Strings.ex. Public: window.ExploreListing.
 // ════════════════════════════════════════════════════════════════════
 import type { Row, Kind, RoomId, Point, EventIn, PlaceIn, PersonIn } from './explore-lib';
-import type { Act, Line } from './explore-kit';
+import type { Act, Line, HeroTop } from './explore-kit';
 import type { Explore, Sheets } from './explore-sheets';
 
 const h = React.createElement;
@@ -128,9 +130,9 @@ function Below({ x, r, s, all }: { x: Explore; r: Row; s: Sheets; all?: () => vo
 }
 
 // ── the listing ─────────────────────────────────────────────────────
-interface BodyProps { x: Explore; r: Row; s: Sheets; onMap: boolean; onFull?: () => void; alone?: boolean }
-/** `onFull` gives the panel it is in its full height; `alone`: without what else there is. */
-function Body({ x, r, s, onMap, onFull, alone }: BodyProps) {
+interface BodyProps { x: Explore; r: Row; s: Sheets; onMap: boolean; top: HeroTop; onFull?: () => void; alone?: boolean }
+/** `top`: what the place it is drawn in knows of its name. `onFull` gives the panel it is in its full height; `alone`: without what else there is. */
+function Body({ x, r, s, onMap, top, onFull, alone }: BodyProps) {
   const about = window.ExploreSheets;
   const own = window.ListingPullUp.useOwn(r.id, r.type);
   const made = window.ListingActions.useActions({ type: r.type, item: own.item, owner: own.owner, display: own.display, waiting: own.waiting, page: !onMap });
@@ -138,14 +140,23 @@ function Body({ x, r, s, onMap, onFull, alone }: BodyProps) {
   const chose = !!(part.button && part.button.chosen);
   const first = about.actsOf(x, r, s.doors);
   const acts: Act[] = own.waiting ? first.map((a, i) => (i === 0 ? a : { ...a, wait: true })) : inOrder(first, made, chose);
-  const facts = about.factsOf(x, r, s.doors);
+  const said = about.factsOf(x, r, s.doors);
+  const host = said.filter((f) => f.key === 'host');
+  const facts = said.filter((f) => f.key !== 'host');
+  const lines = facts.length ? h(K.Lines, { rows: facts }) : null;
+  const pics = window.ListingPullUp.usePhotos(own, r.type);
+  const words = (own.item && (r.type === 'contributor' ? own.item.bio : own.item.description)) || '';
   const to = about.runs(x, r);
   const events = r.type === 'event' || !window.CCPortal.shows(own.display, r.type, 'section', 'events') ? [] : about.hostedBy(x, r);
   const full = () => s.doors.page(r);
   const report = window.CCReport && !own.preview;
   return h(React.Fragment, null,
-    h(K.Acts, { list: acts }), facts.length ? h(K.Lines, { rows: facts }) : null,
+    h(K.Hero, { ...top, of: r, words, see: pics.photos.length ? { label: window.MapV2Strings.sheet.gallery.photoOf(1, pics.photos.length), go: (from) => pics.show(0, from) } : undefined }),
+    h(K.Acts, { list: acts }), r.type === 'event' ? lines : null,
+    h(window.ListingPullUp.Block, { key: 'first:' + r.key, own, type: r.type, part: 'first', photos: pics.photos, covered: !!r.cover, onPhoto: pics.show, onPick: (id, type) => s.open('l:' + type + ':' + id) }),
+    r.type === 'event' ? null : lines,
     to ? h('div', { className: 'ex-pair' }, h(K.Btn, { words: W.message, go: () => s.write(r) }), h('button', { type: 'button', className: 'ex-pill', onClick: full }, W.full)) : h(K.Btn, { words: W.full, go: full }),
+    host.length ? h(K.Lines, { rows: host }) : null,
     events.length ? h('div', { className: 'ex-here', 'data-row-kind': 'events' }, h(K.Head, { title: (part.section && part.section.titles && part.section.titles.events) || W.here, dates: true }), h(K.Lines, { rows: events.map((e) => about.withHosts(x, r, e, s.line(e))) })) : null,
     h(window.ListingPullUp.More, { key: r.key, id: r.id, type: r.type, says: ['when', 'next'].concat(L.stat(r, x.now) ? 'hours' : []), ways: onMap, onFull,
       onPick: (id, type) => s.open('l:' + type + ':' + id), onPage: (tab) => s.doors.page(r, tab) }),
@@ -153,7 +164,7 @@ function Body({ x, r, s, onMap, onFull, alone }: BodyProps) {
       key: r.id, variant: 'sheet', targetType: r.type === 'contributor' ? 'user' : r.type, targetId: r.id, ownerId: r.type === 'contributor' ? r.id : r.ownerId, strings: window.MapV2Strings.report,
     })) : null,
     alone ? null : h(Below, { key: 'below:' + r.key, x, r, s, all: onMap ? () => x.app.go('explore') : undefined }),
-    made ? h(window.ListingActions.Dialogs, { actions: made }) : null);
+    made ? h(window.ListingActions.Dialogs, { actions: made }) : null, pics.node);
 }
 
 /** The pull-up of a listing somebody is making, for the page editor. Nothing in it goes anywhere. */
@@ -162,8 +173,7 @@ function Preview({ type, item }: { type: Kind; item: EventIn & PlaceIn & PersonI
   const s = window.ExploreSheets.useSheets(x, { onMap: true });
   const r = L.rowFor(type, item, x.now, x.app.contributors);
   if (!r) return null;
-  return h('div', { className: 'ex ex-pin', 'data-listing': r.key }, h(K.Splash, { photo: r.photo }), h(K.Top, { id: 'preview-name', title: r.title, why: L.about(r, null, ''), of: r, still: true, stacked: false, onBack: () => {} }),
-    h('div', { className: 'ex-pin-in' }, h(Body, { x, r, s, onMap: true, alone: true })));
+  return h('div', { className: 'ex ex-pin', 'data-listing': r.key }, h('div', { className: 'ex-pin-in' }, h(Body, { x, r, s, onMap: true, alone: true, top: { id: 'preview-name', why: L.about(r, null, ''), still: true } })));
 }
 
 export const ExploreListing = { Body, Below, Preview, inOrder };

@@ -15,7 +15,7 @@ async function openPanel(page: Page, seed: Seed) {
 }
 
 test.describe("the raised pin pull-up (phone)", () => {
-  test("scrolled, the details stay on the sheet's own solid surface, under its name", async ({ page }) => {
+  test("scrolled, the details stay on the sheet's own solid surface, under the handle and the way out", async ({ page }) => {
     await openPanel(page, full());
     const id = await page.evaluate(() => document.querySelector(".maplibregl-marker[data-cc-id]")!.getAttribute("data-cc-id"));
     const mk = (await page.locator(`.maplibregl-marker[data-cc-id="${id}"]`).boundingBox())!;
@@ -26,7 +26,10 @@ test.describe("the raised pin pull-up (phone)", () => {
     const look = await page.locator("[data-mv2='pinpeek']").evaluate((e) => ({ bg: getComputedStyle(e).backgroundColor, scrolled: e.querySelector("[data-mv2='pinpeek-body']")!.scrollTop }));
     expect(look.scrolled).toBeGreaterThan(200);
     expect(look.bg).toMatch(/^(rgb\(|color\(srgb [\d. ]+\)$)/);   // no see-through part
-    await expect(page.locator(PIN_NAME)).toBeInViewport();
+    // its cover, its name and its words scroll with it (founder, 2026-12-28); the handle stands on that same colour, and the way out stays
+    await expect(page.locator(PIN_NAME)).not.toBeInViewport();
+    await expect.poll(() => page.locator("[data-mv2='pinpeek-bar']").evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(look.bg);
+    await expect(page.getByRole("button", { name: "Close", exact: true })).toBeInViewport();
   });
 
   test("the raised pin pull-up ends with the way to all of Explore (its nav is hidden)", async ({ page }) => {

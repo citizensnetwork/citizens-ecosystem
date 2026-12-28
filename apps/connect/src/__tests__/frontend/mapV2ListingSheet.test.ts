@@ -43,8 +43,10 @@ describe("the listing sheet and the pull-up", () => {
     expect(sheet).toContain("if (d.sideways && Math.abs(dx) >= DRAG_START_PX && Math.abs(dx) > Math.abs(dy))");
   });
 
-  it("measures the distance with Explore's words, from where the map was looking at the tap", () => {
+  it("measures the distance with Explore's words, from where the person is", () => {
     expect(pin).toContain("why: L.about(r, x.from, x.middle)");
+    // from the person, or not said: the middle of the map was wherever it had been looking (founder, 2026-12-28)
+    expect(pin).not.toMatch(/view\.centre/);
     expect(home).toContain("view: peek.view,");
   });
 
@@ -53,9 +55,11 @@ describe("the listing sheet and the pull-up", () => {
     expect(css).toMatch(/\[data-mv2='panel'\]\[data-enter='prev'\] \{\s*animation: mv2-panel-prev var\(--dur-base\)/);
   });
 
-  it("paints its photo's colours behind its top, the same in a sheet and in the panel of a pin", () => {
+  it("opens with its cover photo fading into the card, the same in a sheet and in the panel of a pin; without one, with its picture's soft colours", () => {
     expect(kit).toMatch(/const Splash = \(\{ photo \}[^)]*\) => \(photo \? h\('div', \{ className: 'ex-splash', 'aria-hidden': 'true' \}/);
-    expect(pin).toContain("splash: r ? h(K.Splash,");
+    expect(listing).toContain("h(K.Hero, { ...top, of: r, words,");
+    expect(pin).not.toMatch(/K\.(Splash|Top)\b/);                        // one top, wherever it opens
+    expect(look).toMatch(/\.ex-hero-pic::after\{[^}]*linear-gradient\(transparent[^}]*var\(--ex-s0\) 98%\)/);
     expect(kit + listing).not.toMatch(/getImageData|getContext\(/);      // another site's photo could refuse to be read
     const splash = /\n\.ex-splash\{([^}]*)\}/.exec(look)![1];
     expect(splash).toContain("pointer-events:none");

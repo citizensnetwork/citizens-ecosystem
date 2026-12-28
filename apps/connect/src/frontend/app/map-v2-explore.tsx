@@ -218,14 +218,14 @@ const innerScroll = (el) => (el && el.closest ? el.closest("[data-updates='scrol
 
 const SWIPE_SETTLE_MS = 140;   // a swipe has ended once the row has been still this long (snap and momentum included)
 const PULL_PX = 36;            // a vertical pull this long on the panel raises it or steps back
-/** What stands in the panel, drawn by its host (explore-pin.tsx). `splash` lies behind the raised listing, `head` is its top, `details` the rest of it. */
+/** What stands in the panel, drawn by its host (explore-pin.tsx). `out` is the raised listing's way out, which stays while `details`, the listing, scrolls under it. */
 interface Item { id: string; type: string; title?: string }
 interface CarouselProps {
   items: Item[]; index: number; raised: boolean; hidden?: boolean;
   covered?: boolean;                         // a sheet is open over it: Escape is that one's
   focusCard?: number;                        // a counter: the chosen card takes the focus (a pin chosen from the keyboard)
   card: (item: Item, chosen: boolean, tap: () => void) => React.ReactNode;
-  splash?: React.ReactNode; head?: React.ReactNode; details?: (openFull: () => void) => React.ReactNode;
+  out?: React.ReactNode; details?: (openFull: () => void) => React.ReactNode;
   onIndex: (i: number) => void; onRaise: () => void; onBack: () => void; onClose: () => void;
   returnFocus?: (id: string) => void;        // it closed with the focus inside: the card that was chosen last
 }
@@ -336,6 +336,13 @@ function PinCarousel(props: CarouselProps) {
     }, SWIPE_SETTLE_MS);
   };
   const touch = () => { touched.current = true; };
+  /** Once the listing's top has scrolled by, the handle stands on the card's own colour instead of over the words that pass under it. */
+  const [past, setPast] = useState(false);
+  const pastTop = (e: React.UIEvent<HTMLDivElement>) => {
+    const sc = e.currentTarget;
+    const top = sc.querySelector<HTMLElement>('.ex-hero');
+    if (e.target === sc) setPast(!!top && sc.scrollTop > top.offsetHeight / 2);
+  };
 
   // Follow-finger vertical drag, snap on release (founder, 2026-11-23).
   // Whole preview (bar + body/cards): swipe down closes / steps back — not handle-only.
@@ -391,7 +398,7 @@ function PinCarousel(props: CarouselProps) {
       "[data-mv2='pinpeek-back'], [data-mv2='pinpeek-close'], [data-mv2='xarrow']",
     )) return;
     const onBar = !!(e.target.closest && (
-      e.target.closest("[data-mv2='pinpeek-bar'], [data-mv2='pinpeek-head']") ||
+      e.target.closest("[data-mv2='pinpeek-bar']") ||
       e.target.closest("[data-mv2='handle']") ||
       e.target.closest("[data-mv2='handle-bar']")
     ));
@@ -416,11 +423,11 @@ function PinCarousel(props: CarouselProps) {
     // Lowered: bar or the preview body/cards — vertical down closes (sideways stays with the row).
     pull.current = {
       x: e.clientX, y: e.clientY, id: e.pointerId, captured: false,
-      fromHandle: onBar && !e.target.closest("[data-mv2='pinpeek-head']"), onlyDown: false, baseY: baseY, H: H, lastY: baseY,
+      fromHandle: onBar, onlyDown: false, baseY: baseY, H: H, lastY: baseY,
     };
     // Handle/bar: capture immediately so a drag off the bar still gets moves (founder follow-finger).
-    // Cards wait for a clear vertical before capture (sideways swipe keeps the row), and so does the profile picture: captured, its press is lost.
-    if (onBar && !e.target.closest("[data-mv2='pinpeek-head'] button") && e.currentTarget && e.currentTarget.setPointerCapture) {
+    // Cards wait for a clear vertical before capture (sideways swipe keeps the row).
+    if (onBar && e.currentTarget && e.currentTarget.setPointerCapture) {
       try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* optional */ }
     }
   };
@@ -492,7 +499,7 @@ function PinCarousel(props: CarouselProps) {
   useEffect(() => {
     const el = root.current;
     if (!el) return undefined;
-    const SKIP = "[data-mv2='pinpeek-bar'], [data-mv2='pinpeek-head'], [data-mv2='handle'], [data-mv2='pinpeek-back'], [data-mv2='pinpeek-close'], [data-mv2='xarrow']";
+    const SKIP = "[data-mv2='pinpeek-bar'], [data-mv2='handle'], [data-mv2='pinpeek-back'], [data-mv2='pinpeek-close'], [data-mv2='xarrow']";
     let t = null;
     const start = (e) => {
       t = null;
@@ -604,14 +611,13 @@ function PinCarousel(props: CarouselProps) {
     Icon ? h(Icon, { name: icon, size: 18 }) : null, word ? h('span', null, word) : null);
 
   return h('section', {
-    ref: root, className: 'ex', 'data-mv2': 'pinpeek', 'data-raised': raised ? '' : undefined, 'data-rest': raised && !opened ? '' : undefined, hidden: props.hidden || undefined,
+    ref: root, className: 'ex', 'data-mv2': 'pinpeek', 'data-raised': raised ? '' : undefined, 'data-scrolled': raised && past ? '' : undefined, 'data-rest': raised && !opened ? '' : undefined, hidden: props.hidden || undefined,
     'data-hint': hint && !raised ? '' : undefined,
     onAnimationEnd: (e: React.AnimationEvent<HTMLElement>) => { if (e.animationName === 'mv2-pp-tug') setHint(false); },
     'aria-label': P.label,
     onPointerDown: onPullDown, onPointerMove: onPullMove, onPointerUp: onPullUp,
     onPointerCancel: onPullCancel,
   },
-    raised ? props.splash : null,
     h('div', { 'data-mv2': 'pinpeek-bar' },
       h('span', { 'data-mv2': 'pinpeek-status', role: 'status', 'aria-live': 'polite' },
         current ? h('span', { 'data-mv2': 'sr' }, current.title || '') : null),
@@ -641,9 +647,9 @@ function PinCarousel(props: CarouselProps) {
           if (props.onClose) props.onClose();
         },
       }, 'X')),
-    raised && props.head ? h(RaisedPart, { key: 'head:' + lastId.current, part: 'pinpeek-head', onLeave: left }, props.head) : null,
+    raised && props.out ? h(RaisedPart, { key: 'out:' + lastId.current, part: 'pinpeek-out', onLeave: left }, props.out) : null,
     // Body owns vertical scroll when raised (bar stays fixed). Lowered: no independent scroll.
-    h('div', { ref: body, 'data-mv2': 'pinpeek-body' },
+    h('div', { ref: body, 'data-mv2': 'pinpeek-body', onScroll: pastTop },
       h('div', { 'data-mv2': 'xrow-wrap', 'data-peek': '' },
         n > 1 ? iconBtn({ 'data-mv2': 'xarrow', 'data-dir': 'prev', 'aria-label': P.prev, onClick: () => step(-1) }, 'ChevronLeft') : null,
         h('div', {

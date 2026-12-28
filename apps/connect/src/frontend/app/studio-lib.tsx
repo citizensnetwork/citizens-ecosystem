@@ -245,7 +245,7 @@ const SEEN_AS = [
   ['know', "[data-fact='know'], [data-section='know']"],
   ['words', "[data-mv2='pull-words'], [data-lp='desc'], [data-fact='purpose'], [data-mv2='cp-bio'], [data-mv2='card-excerpt']"],
   ['reach', "[data-lp='circles'], [data-mv2='cp-logos'], [data-section='contact']"],
-  ['photos', "[data-row-kind='gallery'], [data-section='gallery'], [data-mv2='cp-logo'], [data-mv2='card-media'], [data-mv2='cp-hero'], .ex-sheet-top img"],
+  ['photos', "[data-row-kind='gallery'], [data-section='gallery'], [data-mv2='cp-logo'], [data-mv2='card-media'], [data-mv2='cp-hero'], .ex-hero-see, .ex-hero-pic, .ex-sheet-top img"],
   ['guests', "[data-fact='who'], [data-fact='room'], [data-lp='serve'], [data-section='serve'], [data-tab='people']"],
   ['cohosts', "[data-section='hosts']"],
   ['about', "[data-section='about']"],

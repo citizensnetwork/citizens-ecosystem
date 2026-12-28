@@ -135,7 +135,7 @@
 
 /* what an owner added to a listing (pull-up.tsx, More), in Explore's own lines and headings */
 .ex-own{display:flex;flex-direction:column;gap:16px}
-.ex-own [data-mv2='pull-words']{margin:0;font-size:inherit;line-height:inherit;-webkit-line-clamp:4}
+.ex-own:empty{display:none}
 .ex-own [data-mv2='pull-facts']{margin:0}
 .ex-own [data-mv2='pull-fact']{gap:16px;min-height:60px;padding:8px 0;border-bottom:1px solid var(--ex-line);font-size:inherit;line-height:inherit}
 .ex-own [data-mv2='pull-fact']+[data-mv2='pull-fact']{border-top:0}
@@ -146,6 +146,8 @@
 .ex-own [data-mv2='spot-card']{margin:0}
 .ex-own [data-mv2='hrow']>[data-mv2='list'][data-layout='row']{margin:-4px -24px;padding:4px 24px;scroll-padding-inline:24px}
 .ex-own [data-row-kind='gallery'] [data-mv2='hrow']>[data-layout='row']>[data-mv2='hrow-item']{width:auto}
+.ex-own [data-mv2='row-brand']{display:inline-flex;align-items:center;gap:9px}
+.ex-own [data-mv2='row-brand']>svg{flex:none}
 .ex .ex-own [data-mv2='profile-row-title']{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 10px;padding:0;font:600 var(--fs-4)/28px var(--font-display);letter-spacing:normal}
 /* what else there is around a listing (explore-listing.tsx, Below) */
 .ex-below{display:flex;flex-direction:column;gap:28px}
@@ -158,13 +160,14 @@
 /* a pin's listing, in the map's own panel (explore-pin.tsx; its heights and its gestures are in map-v2.css, Pack 09): a sheet's corners,
    colour and room, and the handle of the pull-up */
 [data-mv2='pinpeek'][data-raised]{border-radius:36px 36px 0 0;background:var(--ex-s0);box-shadow:0 -10px 30px color-mix(in srgb,var(--ex-shade) 12%,transparent)}
-[data-mv2='pinpeek']>.ex-splash{position:absolute;z-index:0}
-[data-mv2='pinpeek'][data-raised]>[data-mv2='pinpeek-bar']{min-height:28px;padding:0}
+/* its listing starts at the panel's own top edge, so the cover photo does too: the handle and the way out stand over it */
+[data-mv2='pinpeek'][data-raised]>[data-mv2='pinpeek-bar']{position:absolute;left:0;right:0;top:0;z-index:calc(var(--z-sticky) + 1);min-height:28px;padding:0;border-radius:36px 36px 0 0}
+[data-mv2='pinpeek'][data-scrolled]>[data-mv2='pinpeek-bar']{background:var(--ex-s0)}
+[data-mv2='pinpeek'][data-raised] [data-mv2='handle-bar']{box-shadow:0 0 0 1px color-mix(in srgb,var(--ex-ink) 26%,transparent)}
+[data-mv2='pinpeek']>[data-mv2='pinpeek-out']{position:absolute;right:0;top:0;z-index:calc(var(--z-sticky) + 2)}
 [data-mv2='pinpeek'][data-raised]>[data-mv2='pinpeek-bar'] [data-mv2='handle']{left:0;right:0;top:0;min-height:28px;transform:none}
-[data-mv2='pinpeek-head']{flex:none;touch-action:none}
-[data-mv2='pinpeek-head'] .ex-sheet-top{padding-top:0}
 .ex-pin{position:relative;overflow:hidden}
-.ex-pin-in{position:relative;display:flex;flex-direction:column;gap:16px;padding:6px 24px calc(36px + env(safe-area-inset-bottom))}
+.ex-pin-in{position:relative;isolation:isolate;display:flex;flex-direction:column;gap:16px;padding:6px 24px calc(36px + env(safe-area-inset-bottom))}
 .ex-pin-in>*{flex:none}
 /* the quiet corner and its form (quiet-corner.tsx), the same measures as at the foot of Me */
 .ex .quiet-corner{--ex-acc0:var(--ex-person);--ex-tint:color-mix(in srgb,var(--ex-acc0) var(--ex-tint-n),var(--ex-tint-to));--ex-acc:color-mix(in srgb,var(--ex-acc0) var(--ex-acc-n),var(--ex-white));display:flex;flex-direction:column;min-width:0;margin-top:34px}
@@ -248,10 +251,27 @@ body:has(.ex-backto) .cn-phone-crown{visibility:hidden}
 .ex-ring{display:block;border-radius:99px}
 .ex-ring[data-ring]{box-shadow:0 0 0 3px var(--ex-s0),0 0 0 6px var(--accent-ink)}
 .ex-ring[data-ring='seen']{box-shadow:0 0 0 3px var(--ex-s0),0 0 0 6px var(--moment-seen)}
+/* a listing's top (ExploreKit.Hero; founder, 2026-12-28, "Fade"): its cover photo melts into the card's own colour, and the name and the words
+   stand where it has. It lies behind what follows it, because the photo is taller than the words are when there are few of them */
+.ex-hero{position:relative;z-index:-1;margin:-6px -24px 0}
+.ex-hero-pic{position:absolute;left:0;right:0;top:0;height:290px;overflow:hidden;pointer-events:none}
+.ex-hero-pic img{display:block;width:100%;height:100%;object-fit:cover}
+.ex-hero-pic::after{content:'';position:absolute;inset:0;background:linear-gradient(transparent 34%,color-mix(in srgb,var(--ex-s0) 76%,transparent) 54%,color-mix(in srgb,var(--ex-s0) 92%,transparent) 70%,var(--ex-s0) 98%)}
+.ex .ex-hero-see{position:absolute;left:0;right:0;top:0;height:140px;border-radius:36px 36px 0 0}
+.ex .ex-hero-see:focus-visible{outline-offset:-4px}
+.ex-hero-in{position:relative;display:flex;flex-direction:column;gap:12px;padding:28px 24px 0;pointer-events:none}
+.ex-hero-in>*{pointer-events:auto}
+.ex-hero[data-cover]>.ex-hero-in{padding-top:152px}
+.ex-hero .ex-sheet-top{padding:0;align-items:center}
+.ex-hero:not([data-cover]) .ex-sheet-top{padding-right:52px}
+.ex-hero .ex-sheet-top>div{gap:3px}
+.ex-hero .ex-sheet-top p,.ex-hero [data-mv2='pull-words']{color:var(--ex-t1)}
+.ex-hero [data-mv2='pull-words']{margin:0;font-size:inherit;line-height:inherit;-webkit-line-clamp:3}
+.ex .ex-out{position:absolute;right:16px;top:16px;z-index:2;background:var(--ex-rd)}
 .ex-sheet-top>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
 .ex .ex-sheet-top h2{margin:0;font:600 var(--cn-fs-24)/30px var(--font-display);letter-spacing:normal;overflow-wrap:anywhere}
 .ex-sheet-top p{color:var(--ex-t2)}
-.ex-sheet-in{position:relative;overflow-y:auto;overscroll-behavior-y:contain;display:flex;flex-direction:column;gap:16px;padding:6px 24px calc(36px + env(safe-area-inset-bottom))}
+.ex-sheet-in{position:relative;isolation:isolate;overflow-y:auto;overscroll-behavior-y:contain;display:flex;flex-direction:column;gap:16px;padding:6px 24px calc(36px + env(safe-area-inset-bottom))}
 .ex-sheet-in>*{flex:none}
 @media (prefers-reduced-motion:no-preference){
 .ex-sheet{animation:ex-rise var(--dur-slow) var(--ease-enter)}

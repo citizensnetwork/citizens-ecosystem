@@ -17,7 +17,7 @@
 export type Kind = 'event' | 'place' | 'contributor';
 export interface Point { lat: number; lng: number }
 type Ring = import('./moments-lib').Ring;
-interface Listed { moment?: Ring; kind?: string | null; id: string; category?: string; status?: string; visibility?: string; coverPhoto?: string; website?: string; createdAt?: string; lat?: number | null; lng?: number | null; organizerId?: string | null; organizerName?: string; volunteeringEnabled?: boolean; description?: string }
+interface Listed { moment?: Ring; kind?: string | null; id: string; category?: string; status?: string; visibility?: string; coverPhoto?: string; gallery?: string[]; website?: string; createdAt?: string; lat?: number | null; lng?: number | null; organizerId?: string | null; organizerName?: string; volunteeringEnabled?: boolean; description?: string }
 export interface EventIn extends Listed { coHostIds?: string[]; title?: string; startsAt?: string; endsAt?: string; location?: string; seriesId?: string; placeId?: string }
 export interface PlaceIn extends Listed { name?: string; address?: string; openHours?: string }
 export interface PersonIn extends Listed { name?: string; kind?: string | null; profilePhoto?: string; location?: string; noFixedLocation?: boolean; openToCollaborate?: boolean; slug?: string | null; bio?: string }
@@ -32,6 +32,7 @@ export interface Row {
   series: string; placeId: string; online: boolean; roams: boolean; collab: boolean; lat: number; lng: number; pinned: boolean; km: number; out: { until: number } | null; blob: string;
   says: string;                  // its name, what it is and its own words about itself: what search reads beside the blob
   pic: string; whole: boolean;   // the profile picture of whoever runs it, and whether all of it is to be seen (a logo)
+  cover: string;                 // the photo its listing opens with: its own, or for a place without one its organisation's. Never a logo
   moment: Ring;                  // the ring round that picture
   soon: boolean;                 // something is coming up there: an event at this place, or one this Contributor runs or runs with somebody
 }
@@ -101,7 +102,7 @@ export function rowsOf(src: Sources, popUps: PopUpIn[], now: number, from: From 
     const row: Row = {
       pic: safe(runs && runs.profilePhoto), whole: !!runs && window.UI.logoFit(runs.kind) === 'contain', moment: x.moment || '',
       key: type + ':' + x.id, id: x.id, type, what: type === 'event' ? '' : what, kindWord: what, cat, group: groupOf(cat), where: areaName(more.address),
-      start: 0, end: 0, hours: '', photo: safe(x.coverPhoto), ownerId: x.organizerId || '', ownerName: names.get(x.organizerId || '') || x.organizerName || '',
+      start: 0, end: 0, hours: '', photo: safe(x.coverPhoto), cover: safe(x.coverPhoto || (x.gallery || [])[0] || (type === 'place' && runs ? runs.coverPhoto : '')), ownerId: x.organizerId || '', ownerName: names.get(x.organizerId || '') || x.organizerName || '',
       site: x.website || '', helps: !!x.volunteeringEnabled, born: ms(x.createdAt), series: '', placeId: '', online: false, roams: false, collab: false,
       lat, lng, pinned, km: from && pinned ? window.MapV2Nearby.metersBetween(from, { lat, lng }) / 1000 : NaN, out: null, blob: '', says: '', soon: false, ...more,
     };
@@ -120,6 +121,7 @@ export function rowsOf(src: Sources, popUps: PopUpIn[], now: number, from: From 
     const at = popUps.find((p) => p.contributorId === c.id && ms(p.endsAt) > now) || null;
     const seen: Listed = at ? { ...c, lat: at.lat, lng: at.lng } : c;
     add('contributor', { ...seen, coverPhoto: c.coverPhoto || c.profilePhoto }, {
+      cover: safe(c.coverPhoto),
       title: c.name || '', address: (at && at.spot) || c.location || '', roams: !!c.noFixedLocation, collab: !!c.openToCollaborate, out: at ? { until: ms(at.endsAt) } : null,
       ...(c.category ? {} : { what: kindWord(c.kind) }), ...(c.kind === 'business' && !groupOf(c.category) ? { group: 'business' } : {}),
     });
@@ -184,9 +186,9 @@ export function under(r: Row, now: number, timed?: boolean) {
   const s = timed ? null : r.type === 'event' ? (r.start ? { text: whenLine(r.start) } : null) : stat(r, now);
   return [s ? s.text : '', r.where, isNum(r.km) ? W.km(kmText(r.km)) : ''].filter(Boolean).join(', ');
 }
-/** The line under its name on its own sheet: what it is, where, and how far, said the way it was measured. */
+/** The line under its name on its own sheet: what it is, where, and how far, said the way it was measured. Measured from nowhere a person would know, it is not said. */
 export function about(r: Row, from: From | null, city: string) {
-  const far = !isNum(r.km) || !from ? '' : from.mine ? W.away(kmText(r.km)) : W.centre(kmText(r.km), city);
+  const far = !isNum(r.km) || !from ? '' : from.mine ? W.away(kmText(r.km)) : city ? W.centre(kmText(r.km), city) : '';
   return [r.what, r.where, far].filter(Boolean).join(', ');
 }
 

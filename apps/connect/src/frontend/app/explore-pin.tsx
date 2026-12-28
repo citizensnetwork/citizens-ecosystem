@@ -21,20 +21,19 @@ interface Item { id: string; type: string; title?: string; lat?: number; lng?: n
 interface Props {
   items: Item[]; index: number; raised: boolean; hidden: boolean; focusCard: number;
   stacked: boolean;                          // opened from another listing, which Back returns to
-  view: { centre: Point | null; user: Point | null } | null;       // where distances are measured from: the person, else the middle of the map
+  view: { user: Point | null } | null;       // where the person is, when they share it: only then is a distance said
   onIndex: (i: number) => void; onRaise: () => void; onBack: () => void; onClose: () => void; returnFocus: (id: string) => void;
   onPick: (id: string, type: string) => void;
 }
 
 function Peek({ items, index, raised, hidden, focusCard, stacked, view, onIndex, onRaise, onBack, onClose, returnFocus, onPick }: Props) {
-  const from = useMemo<From | null>(() => {
-    const at = view && (view.user || view.centre);
-    return at ? { lat: at.lat, lng: at.lng, mine: !!(view && view.user) } : null;
-  }, [view]);
   const current = items[index] || items[0];
   const lat = raised && current && typeof current.lat === 'number' ? current.lat : NaN;
   const lng = raised && current && typeof current.lng === 'number' ? current.lng : NaN;
   const spot = useMemo<Point | null>(() => (Number.isFinite(lat) && Number.isFinite(lng) ? { lat, lng } : null), [lat, lng]);
+  // measured from the person. Without them, from the listing itself: what is near it stands first, and nobody is told how far they are
+  const me = view ? view.user : null;
+  const from = useMemo<From | null>(() => (me ? { lat: me.lat, lng: me.lng, mine: true } : spot ? { ...spot, mine: false } : null), [me, spot]);
   const x = window.ExploreSheets.useExplore(from, spot);
   const s = window.ExploreSheets.useSheets(x, { onMap: true, listing: (r) => onPick(r.id, r.type) });
   /** The listing behind a pin. One that Explore does not list (its owner alone sees it on the map) is drawn like any other. */
@@ -60,9 +59,8 @@ function Peek({ items, index, raised, hidden, focusCard, stacked, view, onIndex,
         // a card always stands for its pin, so the row and the map never lose count of each other
         return row ? h(K.NearCard, { row, stat: L.stat(row, x.now), sub: K.cardSub(row, mine), on: chosen, go: tap }) : h('button', { type: 'button', className: 'ex-ncard', onClick: tap }, m.title || '');
       },
-      splash: r ? h(K.Splash, { key, photo: r.photo }) : null,
-      head: r ? h(K.Top, { id: name, title: r.title, why: L.about(r, x.from, x.middle), of: r, stacked, onBack: stacked ? onBack : onClose, own: { 'data-mv2': stacked ? 'pinpeek-back' : 'pinpeek-close' }, head }) : null,
-      details: r ? (onFull) => h('div', { className: 'ex-pin-in', 'data-listing': r.key, onFocus: K.seen }, h(window.ExploreListing.Body, { key, x, r, s, onMap: true, onFull })) : undefined,
+      out: r ? h(K.Out, { stacked, over: true, onBack: stacked ? onBack : onClose, own: { 'data-mv2': stacked ? 'pinpeek-back' : 'pinpeek-close' } }) : null,
+      details: r ? (onFull) => h('div', { className: 'ex-pin-in', 'data-listing': r.key, onFocus: K.seen }, h(window.ExploreListing.Body, { key, x, r, s, onMap: true, onFull, top: { id: name, why: L.about(r, x.from, x.middle), head, own: { 'data-mv2': 'pinpeek-head' } } })) : undefined,
     }), s.node);
 }
 

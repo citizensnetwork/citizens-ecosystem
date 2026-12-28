@@ -18,7 +18,6 @@ type Post = { id: string; contributor_id: string; title: string; body: string; i
 const peek = (page: Page) => page.locator("[data-mv2='pinpeek']");
 const sheet = (page: Page) => page.locator(PIN_LISTING);
 const half = (page: Page) => page.locator("[data-mv2='sheet']");
-const head = (page: Page) => page.locator("[data-mv2='pinpeek-head']");
 const name = (page: Page) => page.locator(PIN_NAME);
 const act = (page: Page, key: string) => sheet(page).locator(`[data-act='${key}']`);
 const below = (page: Page) => sheet(page).locator(".ex-below > [data-card]").evaluateAll((els) => els.map((e) => e.getAttribute("data-card")));
@@ -65,7 +64,7 @@ const postsFor = (contributorId: string, n: number): Post[] =>
 async function setUp(page: Page, baseURL: string, o: { gallery?: number } = {}) {
   const seed = smallSeed(FIXED_NOW) as Seed;
   seed.contributors[0].cover_photo_urls = [{ url: `${baseURL}/fixture-img/200.svg`, caption: "" }];
-  seed.places[0].image_url = `${baseURL}/fixture-img/201.svg`;
+  Object.assign(seed.places[0], { image_url: `${baseURL}/fixture-img/201.svg`, gallery_urls: [202, 203].map((n) => `${baseURL}/fixture-img/${n}.svg`) });
   Object.assign(seed.events[0], { bring_items: ["A Bible", "Water to share", "A folding chair", "A hat"] });
   await installNews(page, [...postsFor(seed.contributors[0].id, 6), ...postsFor(seed.contributors[2].id, 2)]);
   await mockMapNetwork(page, seed);
@@ -109,7 +108,7 @@ test.describe("the listing pull-up (375 x 812, touch)", () => {
     await expect(name(page)).toHaveText(p.name!);
     await expect(name(page)).toBeFocused();
     await expect(sheet(page).locator("[data-line='host']")).toContainText(seed.contributors[0].full_name);
-    await expect(peek(page).locator(".ex-splash img")).toHaveAttribute("src", /fixture-img\/201\.svg$/);
+    await expect(peek(page).locator(".ex-hero-pic img")).toHaveAttribute("src", /fixture-img\/201\.svg$/);
     // the name and the buttons are in view without a pull
     const row = (await sheet(page).locator(".ex-acts").boundingBox())!;
     expect(row.y + row.height).toBeLessThan(812);
@@ -233,8 +232,8 @@ test.describe("the listing pull-up (375 x 812, touch)", () => {
     await expect(name(page)).toHaveText(c.full_name);
     await expect(name(page)).toBeFocused();
     await expect(sheet(page)).toHaveCount(1);
-    await expect(head(page).getByRole("button", { name: "Back", exact: true })).toBeVisible();
-    await expect.poll(() => rowKinds(page)).toEqual(["events", "gallery", "posts"]);
+    await expect(peek(page).getByRole("button", { name: "Back", exact: true })).toBeVisible();
+    await expect.poll(() => rowKinds(page)).toEqual(["gallery", "events", "posts"]);
     await page.goBack();
     await expect(name(page)).toHaveText(p.name!);
     await page.goBack();

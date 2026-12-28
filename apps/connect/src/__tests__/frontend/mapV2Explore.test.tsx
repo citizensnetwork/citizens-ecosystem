@@ -353,7 +353,7 @@ describe("the stylesheet and the wiring", () => {
   it("registers both modules after the sheet and before the home screen, in the page and in the build", () => {
     const html = read("src/frontend/index.html");
     const build = read("scripts/build-frontend.js");
-    for (const [f, v] of [["map-v2-explore.tsx", "20261227i"], ["map-v2-nav.tsx", "20261227p"]]) {
+    for (const [f, v] of [["map-v2-explore.tsx", "20261228a"], ["map-v2-nav.tsx", "20261227p"]]) {
       expect(html).toContain(`src="app/${f}?v=${v}"`);
       expect(html.indexOf("app/map-v2-sheet.tsx")).toBeLessThan(html.indexOf("app/" + f));
       expect(html.indexOf("app/" + f)).toBeLessThan(html.indexOf("app/home.tsx"));
@@ -431,10 +431,10 @@ describe("the map home's levels (founder, 2026-11-18): the pin carousel and the 
     const r = render(React.createElement(Y().PinCarousel, { items, index: 0, raised: false, ...look(String((items[(props.index as number) || 0]).title)), ...calls, ...props }));
     return { calls, items, ...r };
   }
-  /** What explore-pin.tsx hands it: a card for each pin, and the chosen listing's top and the rest of it. */
+  /** What explore-pin.tsx hands it: a card for each pin, and the chosen listing's way out and the listing. */
   const look = (about: string) => ({
     card: (m: Marker, on: boolean, tap: () => void) => React.createElement("button", { type: "button", "data-near": m.id, "aria-pressed": on, onClick: tap }, m.title),
-    head: React.createElement("h2", null, about),
+    out: React.createElement("button", { type: "button" }, "Way out"),
     details: () => React.createElement("p", { "data-testid": "details" }, "About " + about),
   });
   const cardsIn = () => [...document.querySelectorAll<HTMLElement>("[data-mv2='pinpeek'] [data-near]")];
@@ -484,15 +484,16 @@ describe("the map home's levels (founder, 2026-11-18): the pin carousel and the 
     expect(calls.onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("raised: the listing's top stands still over the rest of it, the cards step aside, and Escape steps back", () => {
+  it("raised: the listing scrolls whole under the handle and the way out, the cards step aside, and Escape steps back", () => {
     const { calls } = carousel({ index: 1, raised: true });
     expect(document.querySelector("[data-mv2='pinpeek']")!.hasAttribute("data-raised")).toBe(true);
     expect(screen.getByTestId("details").textContent).toBe("About Charlie");
     expect(screen.getByRole("region", { name: PK().details("Charlie") })).toBeTruthy();
-    // its top is not part of what scrolls
-    expect(document.querySelector("[data-mv2='pinpeek-head']")!.textContent).toBe("Charlie");
-    expect(document.querySelector("[data-mv2='pinpeek-body']")!.contains(screen.getByRole("heading", { name: "Charlie" }))).toBe(false);
-    // the way out is in that top (explore-pin.tsx): the bar is only the handle
+    // all of it scrolls, its photo and its name too; only the way out stays
+    expect(document.querySelector("[data-mv2='pinpeek-body']")!.contains(screen.getByTestId("details"))).toBe(true);
+    expect(document.querySelector("[data-mv2='pinpeek-out']")!.textContent).toBe("Way out");
+    expect(document.querySelector("[data-mv2='pinpeek-body']")!.contains(screen.getByRole("button", { name: "Way out" }))).toBe(false);
+    // the way out is its host's (explore-pin.tsx): the bar is only the handle
     expect(document.querySelectorAll("[data-mv2='pinpeek-bar'] button").length).toBe(1);
     fireEvent.click(cardsIn()[1]);
     expect(calls.onRaise).not.toHaveBeenCalled();

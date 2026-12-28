@@ -102,7 +102,7 @@ const initialsOf = (name) => String(name || '').trim().split(/\s+/).slice(0, 2).
 // link. `verified` is true only when the owner proved the account is theirs (they logged in to Facebook or TikTok for
 // it). TikTok's videos come without pictures (TikTok's picture links expire within hours), so they show as text cards.
 const SOCIAL_PLATFORMS = ['youtube', 'instagram', 'facebook', 'tiktok'];
-const SOCIAL_ICONS = { youtube: 'BrandYouTube', instagram: 'BrandInstagram', facebook: 'BrandFacebook', tiktok: 'BrandTikTok' };
+const SOCIAL_ICONS: Record<string, string> = { youtube: 'BrandYouTube', instagram: 'BrandInstagram', facebook: 'BrandFacebook', tiktok: 'BrandTikTok' };
 function accountOf(social, platform: string) {
   const a = social && social[platform];
   if (!a || typeof a !== 'object') return null;
@@ -1007,6 +1007,7 @@ MapV2Sheet.circleLinks = circleLinks;
 // Shared with the pull-up (pull-up.tsx): one fetch, one list of accounts, one look for a note.
 MapV2Sheet.useDetail = useDetail;
 MapV2Sheet.socialsFor = socialsFor;
+MapV2Sheet.SOCIAL_ICONS = SOCIAL_ICONS;
 MapV2Sheet.Moments = Moments;
 MapV2Sheet.videos = { PLATFORMS: SOCIAL_PLATFORMS, youTubeOf, accountOf, socialsOf, exploreItems, chosenItems, isLiveNow, card: videoCard, LIVE_FRESH_MS };
 window.MapV2Sheet = MapV2Sheet;

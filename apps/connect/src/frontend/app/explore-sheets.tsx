@@ -85,7 +85,7 @@ const PLATFORM: Record<string, string> = { youtube: 'YouTube', instagram: 'Insta
 const one = <V,>(v: V | V[] | null): V | null => (Array.isArray(v) ? v[0] || null : v);
 
 /**
- * `at`: measure from here instead (the pull-up: the person, or the middle of the map they look at). `spot`: what is around this listing,
+ * `at`: measure from here instead (the pull-up: the person, or the listing that is open). `spot`: what is around this listing,
  * wherever the chosen city is (the pull-up of a pin).
  */
 function useExplore(at?: From | null, spot?: Point | null): Explore {
@@ -218,11 +218,14 @@ function actsOf(x: Explore, r: Row, d: Doors): Act[] {
   const spot = spotOf(x, r);
   const way = d.onMap && spot ? window.CCLocation.directionsFor(spot).url : '';
   if (way) out.push({ id: 'directions', label: W.act.directions, icon: 'nav', href: way });
-  if (spot && !d.onMap) out.push({ id: 'map', label: W.act.map, icon: 'map', go: () => d.toMap(spot) });
+  const pin = d.onMap ? null : pinOf(x, r);
+  if (pin) out.push({ id: 'map', label: W.act.map, icon: 'map', go: () => d.toMap(pin) });
   out.push({ id: 'share', label: W.act.share, icon: 'share', go: () => { const t = window.EntityCardUtils.profileTarget({ type: r.type, id: r.id }); app.shareLink({ page: t.page, params: t.params }); } });
   return out;
 }
-/** Where a listing stands on the map: its own pin, or the first place its Contributor has there. */
+/** The pin the map has for a listing: its own, or the first place its Contributor has there. A Contributor has one of their own only while they are out. */
+const pinOf = (x: Explore, r: Row) => spotOf(x, r.type === 'contributor' && !r.out ? { ...r, pinned: false } : r);
+/** Where a listing is: its own spot, or the first place its Contributor has. */
 function spotOf(x: Explore, r: Row): Row | null {
   if (r.pinned) return r;
   return r.type === 'contributor' ? L.nearest(x.all.filter((p) => p.type === 'place' && p.ownerId === r.id && p.pinned))[0] || null : null;
@@ -300,14 +303,14 @@ function useSheets(x: Explore, page: PageDoors) {
   const offer = (to: To, what: string) => { if (app.realUser) { setHelp({ to, what }); open('help'); } else app.toast(W.msg.signIn, 'gold', { label: W.msg.signInGo, onClick: app.showSignIn }); };
   const sheets = { offer, open, only, close, back, top, line, write, doors, fb, setFb, where, setWhere, node: null as ReactNode };
 
-  interface View { title: string; why?: ReactNode; of?: Row; photo?: string; body: ReactNode }
+  interface View { title: string; why?: ReactNode; of?: Row; photo?: string; body: ReactNode | ((name: string) => ReactNode) }
   const view = (): View | null => {
     const [k, ...rest] = top.split(':');
     const a = rest.join(':');
     if (k === 'l') {
       const r = x.find(a);
       if (!r) return null;
-      return { title: r.title, why: L.about(r, x.from, x.middle), photo: r.photo, of: r, body: h(window.ExploreListing.Body, { key: r.key, x, r, s: sheets, onMap }) };
+      return { title: r.title, body: (name) => h(window.ExploreListing.Body, { key: r.key, x, r, s: sheets, onMap, top: { id: name, why: L.about(r, x.from, x.middle) } }) };
     }
     if (k === 'msg') {
       const r = x.find(a);

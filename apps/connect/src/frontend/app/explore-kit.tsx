@@ -301,18 +301,35 @@ const Levels = ({ n, back }: { n: number; back: () => void }) => h(React.Fragmen
 // ── a sheet ─────────────────────────────────────────────────────────
 /** The colours of its picture, behind its top. */
 const Splash = ({ photo }: { photo?: string }) => (photo ? h('div', { className: 'ex-splash', 'aria-hidden': 'true' }, h(Pic, { src: photo, eager: true })) : null);
-/** The top of a sheet: picture, name, a line under it, and the way out. `own`: attributes for that button; `head`: the name, for whoever moves the focus there. */
+/** The top of a sheet: picture, name, a line under it, and the way out when there is one. `head`: the name, for whoever moves the focus there. */
 /** `of`: the listing it is about, whose profile picture stands beside the name and opens (moment-view.tsx); `still`: it only shows. */
-function Top({ id, title, why, photo, of, still, stacked, onBack, own, head }: { id: string; title: string; why?: ReactNode; photo?: string; of?: Row; still?: boolean; stacked: boolean; onBack: () => void; own?: Record<string, string>; head?: RefObject<HTMLHeadingElement> }) {
+function Top({ id, title, why, photo, of, still, stacked, onBack, head }: { id: string; title: string; why?: ReactNode; photo?: string; of?: Row; still?: boolean; stacked?: boolean; onBack?: () => void; head?: RefObject<HTMLHeadingElement> }) {
   const face = of ? h(Portrait, portraitOf(of, 'title')) : null;
   const opens = of && !still && (of.moment || of.pic || of.photo);
   return h('div', { className: 'ex-sheet-top' }, of && opens ? h('button', { type: 'button', className: 'ex-portrait-go', 'aria-haspopup': 'dialog', 'aria-label': W.moment.press(of.ownerName || of.title, of.moment), onClick: () => window.MomentView.face(of.type, of.id, of.ownerId) }, face)
     : face || (photo ? h(Pic, { src: photo, eager: true }) : null),
     h('div', null, h('h2', { id, ref: head, tabIndex: head ? -1 : undefined }, title), why ? h('p', null, why) : null),
-    h('button', { type: 'button', className: 'ex-rd', 'data-quiet': '', 'data-back': '', 'aria-label': stacked ? W.back : W.close, onClick: onBack, ...own }, h(Ico, { n: stacked ? 'back' : 'x' })));
+    onBack ? h(Out, { stacked: !!stacked, onBack }) : null);
 }
-/** A sheet from the foot of the screen. */
-function Sheet({ id, title, why, photo, of, stacked, onBack, onClose, children }: { id: string; title: string; why?: ReactNode; photo?: string; of?: Row; stacked: boolean; onBack: () => void; onClose: () => void; children?: ReactNode }) {
+/** The way out of a sheet, or back to the one under it. `own`: attributes for the button; `over`: it stands over a photo, and stays there. */
+const Out = ({ stacked, onBack, own, over }: { stacked: boolean; onBack: () => void; own?: Record<string, string>; over?: boolean }) => h('button', { type: 'button', className: over ? 'ex-rd ex-out' : 'ex-rd', 'data-quiet': over ? undefined : '', 'data-back': '', 'aria-label': stacked ? W.back : W.close, onClick: onBack, ...own }, h(Ico, { n: stacked ? 'back' : 'x' }));
+/**
+ * The top of a listing (founder, 2026-12-28, "Fade"): its cover photo melts into the card, with its name and its own words where it fades. The words lie
+ * on the card's own colour, however light or dark the photo is. Without a cover it keeps the soft colour of its picture. It scrolls away with the listing.
+ * `see`: pressing the photo shows all of it.
+ */
+export interface HeroTop { id: string; why: string; still?: boolean; head?: RefObject<HTMLHeadingElement>; own?: Record<string, string> }
+function Hero({ id, why, still, head, own, of, words, see }: HeroTop & { of: Row; words: string; see?: { label: string; go: (from: HTMLElement) => void } }) {
+  const [bad, setBad] = useState('');
+  const cover = of.cover && of.cover !== bad ? of.cover : '';
+  return h('div', { className: 'ex-hero', 'data-cover': cover ? '' : undefined, ...own },
+    cover ? h('div', { className: 'ex-hero-pic', 'aria-hidden': 'true' }, h('img', { src: cover, alt: '', decoding: 'async', onError: () => setBad(cover) })) : h(Splash, { photo: of.photo }),
+    cover && see ? h('button', { type: 'button', className: 'ex-hero-see', 'aria-label': see.label, onClick: (e: { currentTarget: HTMLElement }) => see.go(e.currentTarget) }) : null,
+    h('div', { className: 'ex-hero-in' }, h(Top, { id, title: of.title, why, of, still, head }), words ? h('p', { 'data-mv2': 'pull-words' }, words) : null));
+}
+/** A sheet from the foot of the screen. A listing brings its own top (Hero): it is given the id its name must carry. */
+function Sheet({ id, title, why, photo, of, stacked, onBack, onClose, children }: { id: string; title: string; why?: ReactNode; photo?: string; of?: Row; stacked: boolean; onBack: () => void; onClose: () => void; children?: ReactNode | ((name: string) => ReactNode) }) {
+  const own = typeof children === 'function';
   const box = useRef<HTMLDivElement>(null);
   const name = useId();
   useEffect(() => {
@@ -333,11 +350,11 @@ function Sheet({ id, title, why, photo, of, stacked, onBack, onClose, children }
   return ReactDOM.createPortal(h('div', { className: 'ex ex-over', ref: box },
     h('button', { type: 'button', className: 'ex-dim', 'aria-label': W.close, tabIndex: -1, onClick: onClose }),
     h('div', { className: 'ex-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': name, 'data-sheet': id },
-      h(Splash, { photo }), h(Top, { id: name, title, why, photo, of, stacked, onBack }),
-      h('div', { className: 'ex-sheet-in', onFocus: seen }, children))), document.body);
+      own ? h(Out, { stacked, onBack, over: true }) : h(React.Fragment, null, h(Splash, { photo }), h(Top, { id: name, title, why, photo, of, stacked, onBack })),
+      h('div', { className: 'ex-sheet-in', onFocus: seen }, typeof children === 'function' ? children(name) : children))), document.body);
 }
 
 export const ExploreKit = {
-  IC, Ico, Pic, seen, Face, Head, Soon, Note, Btn, Lines, lineOf, Dates, Faces, Pills, Spot, Pops, Days, Media, Sites, Cols, Acts, Find, Field, Send, Card, Cover, Open, Bubbles, NearCard, Portrait, cardSub, AsCard, Splash, Top, Levels, Sheet, colourOf, iconOf,
+  IC, Ico, Pic, seen, Face, Head, Soon, Note, Btn, Lines, lineOf, Dates, Faces, Pills, Spot, Pops, Days, Media, Sites, Cols, Acts, Find, Field, Send, Card, Cover, Open, Bubbles, NearCard, Portrait, cardSub, AsCard, Splash, Top, Out, Hero, Levels, Sheet, colourOf, iconOf,
 };
 window.ExploreKit = ExploreKit;

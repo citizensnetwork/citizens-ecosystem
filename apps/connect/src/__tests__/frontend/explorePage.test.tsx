@@ -5,7 +5,7 @@
 import React from "react";
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
 import { render, screen, fireEvent, cleanup, act, within } from "@testing-library/react";
-import { answers, asked, loadExplore, setApp, setPopUps, setWide, appStub, NOW, places, events, w } from "./support/exploreScreens";
+import { answers, asked, loadExplore, setApp, setPopUps, setWide, appStub, NOW, places, contributors, events, w } from "./support/exploreScreens";
 import type { AppStub, Any } from "./support/exploreScreens";
 
 let app: AppStub;
@@ -109,6 +109,29 @@ describe("a listing's sheet", () => {
     expect(JSON.parse(window.sessionStorage.getItem("cc_ex_show")!)).toEqual({ key: "place:p-cafe", back: { page: "explore" } });
   });
 
+  it("a Contributor with a spot of their own but no place has no pin, so no way to the map; out today, or with a place, they have (founder, 2026-12-28)", async () => {
+    const [church] = contributors;
+    const named = async (over: Any) => {
+      cleanup();
+      start({ contributors: [{ ...church, lat: -25.75, lng: 28.23 }], events: [], places: [], ...over });
+      await page();
+      fireEvent.change(screen.getByRole("searchbox", { name: "Search everything in Connect" }), { target: { value: "hillside" } });
+      await act(async () => { fireEvent.click(screen.getAllByRole("button", { name: /Hillside Church/ })[0]); });
+      for (let i = 0; i < 5; i++) await act(async () => { await Promise.resolve(); });
+      return within(sheet()!).queryAllByText("Show on map");
+    };
+    expect(await named({})).toEqual([]);
+    const theirs = await named({ places: [{ ...places[0], name: "Their hall", organizerId: church.id }] });
+    expect(theirs).toHaveLength(1);
+    fireEvent.click(theirs[0]);
+    expect(JSON.parse(window.sessionStorage.getItem("cc_ex_show")!).key).toBe("place:p-cafe");
+    popUps.push({ id: "x1", contributorId: church.id, lat: -25.75, lng: 28.23, spot: "Church Square", endsAt: new Date(NOW + 7200000).toISOString() });
+    const [out] = await named({});
+    popUps.length = 0;
+    fireEvent.click(out);
+    expect(JSON.parse(window.sessionStorage.getItem("cc_ex_show")!).key).toBe("contributor:" + church.id);
+  });
+
   it("a listing with no pin has no way to the map", async () => {
     start({ places: [{ ...places[0], lat: null, lng: null }] });
     await openCafe();
@@ -175,11 +198,14 @@ describe("the founder's notes of 26 December 2026", () => {
     await act(async () => { fireEvent.click(screen.getAllByRole("button", { name: /Carols in the park/ })[0]); });
     const own = document.querySelector("[data-own='event']") as HTMLElement;
     for (let i = 0; i < 5; i++) await act(async () => { await Promise.resolve(); });
-    expect(own.textContent).toContain("Songs under the trees.");
+    expect(sheet()!.querySelector(".ex-hero [data-mv2='pull-words']")!.textContent).toBe("Songs under the trees.");      // on its cover photo
     expect(own.textContent).toContain("What to bring");
     expect(own.textContent).toContain("A blanket, Something to drink");
     expect(own.querySelector("[data-updates='strip']")!.textContent).toContain("Bring a torch");
-    expect(own.querySelector("[data-social='youtube']")!.textContent).toContain("Last year's carols");
+    // its accounts stand right under the buttons, each with its own icon
+    const tube = document.querySelector("[data-rows='first'] [data-social='youtube']")!;
+    expect(tube.textContent).toContain("Last year's carols");
+    expect(tube.querySelector("h3 [data-mv2='row-brand'] svg")).not.toBeNull();
     // the way there is Show on map here, so the address is not a link to directions
     expect(own.querySelector("a[data-fact='where']")).toBeNull();
     cleanup();

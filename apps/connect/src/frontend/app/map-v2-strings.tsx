@@ -790,7 +790,7 @@ export const MapV2Strings = {
     near: { title: 'Near you', all: 'All of Explore', open: 'Open the whole Explore page', show: 'Show what is near', lower: 'Lower this and see the map', kinds: 'What kind', nothing: 'Nothing is listed near here yet', now: (n: number) => n + ' open or on today', within: (n: number, km: number) => n + ' within ' + km + ' km', here: (n: number) => n + ' around here', again: ', press again to open', later: 'Later this week' },
     kinds: { now: 'Now', eat: 'Eat and coffee', worship: 'Worship', serve: 'Serve', learn: 'Learn', meet: 'Meet', biz: 'Business' },
     word: { event: 'Event', place: 'Place', ministry: 'Ministry', organization: 'Organisation', business: 'Business', individual: 'Artist or individual' },
-    km: (n: string) => n + ' km', away: (n: string) => n + ' km away', centre: (n: string, city: string) => n + ' km from the middle of ' + (city || 'the map'),
+    km: (n: string) => n + ' km', away: (n: string) => n + ' km away', centre: (n: string, city: string) => n + ' km from the middle of ' + city,
     inPlace: (what: string, where: string) => what + ' in ' + where,
     time: {
       open24: 'Open all day', closesAt: (t: string) => 'Open until ' + t, opensAt: (t: string) => 'Opens at ' + t, opensTomorrow: (t: string) => 'Opens tomorrow, ' + t,
