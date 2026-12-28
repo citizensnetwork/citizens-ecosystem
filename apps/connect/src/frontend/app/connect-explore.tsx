@@ -17,6 +17,7 @@
 //  Also here, for the map and the shell: the swipe helpers, the right-edge handle and the picture of the map (MapSnapshot).
 //  Parts: explore-kit. Sheets: explore-sheets. Words: MapV2Strings.ex. Styles: assets/explore.css.
 // ════════════════════════════════════════════════════════════════════
+import type { ReactElement } from 'react';
 import type { Row, Reason, Room, RoomId, TopicId } from './explore-lib';
 import type { Bubble, Chip, IconName, Line, Pop } from './explore-kit';
 import type { Explore } from './explore-sheets';
@@ -33,6 +34,20 @@ function fairTurn(id, day: number) {
 }
 
 // ── the page ────────────────────────────────────────────────────────
+/**
+ * The page on a computer: two sections beside each other, and the ones that are one long row across the whole page. When an odd number
+ * stand between two of those, the first of them takes the whole width too, so nothing stands beside a hole.
+ */
+const ACROSS = ['top', 'watch'];
+interface Cell { key: string; wide: boolean; card: ReactElement }
+function cellsOf(cards: ReactElement[]): Cell[] {
+  const cells = cards.map((card) => ({ key: String(card.key), wide: ACROSS.indexOf(String(card.key)) !== -1, card }));
+  let run: Cell[] = [];
+  const close = () => { if (run.length % 2) run[0].wide = true; run = []; };
+  cells.forEach((c) => { if (c.wide) close(); else run.push(c); });
+  close();
+  return cells;
+}
 const DAY = 86400000;
 const POPS = 3;                                     // of each kind of card at the top
 const FEW = 5;                                      // lines in a section before it would be a list
@@ -219,6 +234,8 @@ function Page() {
   // The end of the page, the very same quiet corner as Me's (founder, 2026-12-26): what somebody kept, and a word to the team.
   const quiet = h(K.Open, { key: 'quiet', id: 'quiet' }, h(window.QuietCorner.Corner, { onSaved: () => s.open('saved'), onSuggest: () => s.open('suggest') }));
   const kingdom = h(Kingdom, { key: 'kingdom', x, s, room: openRoom });
+  const watch = x.watch.length ? h(K.Open, { key: 'watch', id: 'watch' }, h(K.Head, { title: W.watch, sub: W.watchWhy }), h(K.Media, { list: x.watch.slice(0, 12) })) : null;
+  const desk = window.MapV2Explore.useDesk();
   const cards = !rows.length ? [
     x.loaded ? h(K.Open, { key: 'empty', id: 'empty' }, h(K.Spot, { title: x.city ? W.empty(x.city) : W.emptyAll, text: W.emptyWhy, words: W.emptyGo, quiet: true, go: () => app.go('do') })) : null,
     x.loaded ? kingdom : null,
@@ -232,8 +249,8 @@ function Page() {
     chosen ? h(K.Open, { key: 'days', id: 'days', days: true }, h(K.Head, { title: W.on, dates: true, link: W.allDates, go: () => s.open('cal') }), h(K.Days, { days, on: chosen.at, pick: (d) => set({ day: d }) }),
       h(K.Lines, { rows: chosen.rows.map((r) => ({ ...K.lineOf(r, L.under(r, now, true), () => open(r)), time: window.MapV2Time.clockTime(r.start) || '' })) })) : null,
     home('artists'),
-    x.watch.length ? h(K.Open, { key: 'watch', id: 'watch' }, h(K.Head, { title: W.watch, sub: W.watchWhy }), h(K.Media, { list: x.watch.slice(0, 12) })) : null,
-    home('biz'),
+    // a row across the page follows the two that stand beside each other
+    ...(desk ? [home('biz'), watch] : [watch, home('biz')]),
     more.length || kept.off.length ? h(K.Bubbles, { key: 'more', id: 'more', title: W.more, list: more, choose: () => s.open('mine') }) : null,
     at.up.filter(live).map(topic),
     joins.length ? h(K.Open, { key: 'join', id: 'join' }, h(K.Head, { title: W.join, sub: W.joinWhy }), lines(joins)) : null,
@@ -254,7 +271,9 @@ function Page() {
           h('button', { type: 'button', className: 'ex-pill', 'data-city': x.city, onClick: () => s.open('city') }, h(K.Ico, { n: 'pin', s: 18 }), h('span', null, x.city || W.allSA))),
         h('h1', { className: 'ex-h1' }, W.title),
         h(K.Find, { label: W.search, hint: W.searchHint, value: at.q, type: (q) => set({ q }), big: true }),
-        asking ? h(Found, { x, s, q: at.q, room: openRoom }) : h('div', { className: 'ex-cards' }, cards))),
+        asking ? h(Found, { x, s, q: at.q, room: openRoom }) : desk
+          ? h('div', { className: 'ex-cards' }, cellsOf(cards.flat().filter(Boolean) as ReactElement[]).map((c) => h('div', { key: c.key, className: 'ex-cell', 'data-wide': c.wide ? '' : undefined }, c.card)))
+          : h('div', { className: 'ex-cards' }, cards))),
     h('div', { className: 'ex ex-melt', 'aria-hidden': 'true' }), s.node);
 }
 

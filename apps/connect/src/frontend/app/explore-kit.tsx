@@ -58,6 +58,7 @@ const IC = {
   chat: 'M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092 10 10 0 1 0-4.777-4.719',
   x: 'M18 6 6 18M6 6l12 12',
   back: 'm15 18-6-6 6-6',
+  fwd: 'm9 18 6-6-6-6',
   minus: 'M5 12h14',
   play: 'M8 5v14l11-7z',
 };
@@ -137,9 +138,45 @@ function lineOf(r: Row, sub: string, go: () => void, time?: string): Line {
 }
 
 // ── cards in a row ──────────────────────────────────────────────────
+/**
+ * A row that goes on sideways. A finger swipes it. A mouse cannot, so on a computer it gets an arrow at each end, there only while
+ * the row goes on that way (founder, 2026-12-28). They are the mouse's own: Tab brings each card into sight (`seen`), clear of them, and
+ * a screen reader walks the cards, so to both the row is what it was.
+ */
+function Side({ className, children, ...rest }: { className?: string; children?: ReactNode; role?: string; 'aria-label'?: string; 'data-many'?: string }) {
+  const mouse = window.MapV2Explore.useDeskMouse();
+  const row = useRef<HTMLDivElement>(null);
+  const [ends, setEnds] = useState({ prev: false, next: false });
+  const n = React.Children.count(children);
+  useEffect(() => {
+    const el = row.current;
+    if (!el || !mouse) return undefined;
+    const look = () => {
+      const e = window.MapV2Row.edgesOf(el.scrollLeft, el.clientWidth, el.scrollWidth);
+      setEnds((was) => (was.prev === !e.start && was.next === !e.end ? was : { prev: !e.start, next: !e.end }));
+    };
+    look();
+    el.addEventListener('scroll', look, { passive: true });
+    const watch = new ResizeObserver(look);
+    watch.observe(el);
+    return () => { el.removeEventListener('scroll', look); watch.disconnect(); };
+  }, [mouse, n]);
+  const line = h('div', { ...rest, ref: row, className: 'ex-hs' + (className ? ' ' + className : '') }, children);
+  if (!mouse) return line;
+  const go = (way: number) => () => {
+    const el = row.current;
+    if (!el) return;
+    const [a, b] = Array.from(el.children) as HTMLElement[];
+    const step = a && b ? b.offsetLeft - a.offsetLeft : el.clientWidth;
+    el.scrollBy({ left: way * window.MapV2Row.pageStep(step, el.clientWidth), behavior: window.MapV2.prefersReducedMotion() ? 'auto' : 'smooth' });
+  };
+  const arrow = (way: 'prev' | 'next') => (ends[way] ? h('button', { key: way, type: 'button', className: 'ex-side-go', 'data-way': way, 'aria-hidden': true, tabIndex: -1,
+    onMouseDown: (e: { preventDefault: () => void }) => e.preventDefault(), onClick: go(way === 'prev' ? -1 : 1) }, h(Ico, { n: way === 'prev' ? 'back' : 'fwd', s: 20, w: 2.2 })) : null);
+  return h('div', { className: 'ex-side', 'data-prev': ends.prev ? '' : undefined, 'data-next': ends.next ? '' : undefined }, line, arrow('prev'), arrow('next'));
+}
 function Dates({ rows, open }: { rows: Row[]; open: (r: Row) => void }) {
   const M = window.MapV2Time;
-  return h('div', { className: 'ex-hs' }, rows.map((r) => {
+  return h(Side, null, rows.map((r) => {
     const p = M.dateParts(r.start);
     const words = [M.clockTime(r.start), r.where].filter(Boolean).join(' in ');
     return h('button', { key: r.key, type: 'button', className: 'ex-date', onClick: () => open(r) },
@@ -148,21 +185,21 @@ function Dates({ rows, open }: { rows: Row[]; open: (r: Row) => void }) {
   }));
 }
 function Faces({ rows, open }: { rows: Row[]; open: (r: Row) => void }) {
-  return h('div', { className: 'ex-hs ex-faces' }, rows.map((r) => h('button', { key: r.key, type: 'button', className: 'ex-who', onClick: () => open(r) },
+  return h(Side, { className: 'ex-faces' }, rows.map((r) => h('button', { key: r.key, type: 'button', className: 'ex-who', onClick: () => open(r) },
     h('span', { className: 'ex-ring', 'data-ring': r.moment || undefined }, h(Face, { name: r.title, photo: r.photo, size: 68, font: '--cn-fs-20', colour: 'var(--grp-serve)' })),
     h('span', null, h('b', null, r.title), r.what ? h('small', null, r.what) : null), r.soon ? h(Soon, null) : null)));
 }
 export interface Chip { id: string; label: string; on?: boolean; go: () => void }
 function Pills({ label, list, wrap }: { label: string; list: Chip[]; wrap?: boolean }) {
-  return h('div', { className: wrap ? 'ex-chips' : 'ex-hs ex-pills', role: 'group', 'aria-label': label },
-    list.map((o) => h('button', { key: o.id, type: 'button', className: 'ex-pill', 'aria-pressed': o.on, onClick: o.go }, o.label)));
+  const pills = list.map((o) => h('button', { key: o.id, type: 'button', className: 'ex-pill', 'aria-pressed': o.on, onClick: o.go }, o.label));
+  return wrap ? h('div', { className: 'ex-chips', role: 'group', 'aria-label': label }, pills) : h(Side, { className: 'ex-pills', role: 'group', 'aria-label': label }, pills);
 }
 function Spot({ title, text, words, go, quiet }: { title: string; text: string; words: string; go: () => void; quiet?: boolean }) {
   return h('div', { className: 'ex-spot' }, h('div', null, h('h3', null, title), h('p', null, text)), h(Btn, { words, go, quiet }));
 }
 export interface Pop { row: Row; why: string; sub: string }
 function Pops({ list, open, tell }: { list: Pop[]; open: (r: Row) => void; tell: () => void }) {
-  return h('div', { className: 'ex-hs' },
+  return h(Side, { className: 'ex-pops' },
     list.map((p) => h('button', { key: p.row.key, type: 'button', className: 'ex-pop', style: style({ backgroundColor: p.row.photo ? undefined : colourOf(p.row) }), onClick: () => open(p.row) },
       h(Pic, { src: p.row.photo, className: 'ex-fill', eager: true }), h('span', { className: 'ex-pop-veil' }), h('span', { className: 'ex-pop-why' }, p.why),
       h('span', { className: 'ex-pop-words' }, h('b', null, p.row.title), p.sub ? h('span', null, p.sub) : null))),
@@ -182,7 +219,7 @@ function Days({ days, on, pick }: { days: { at: number; day: string; wd: string 
 /** Something to watch or listen to: it opens where it was posted. Nothing of theirs is copied here or played inside another site's frame. */
 export interface Watch { id: string; title: string; sub: string; pic: string; href: string; owner: string }
 function Media({ list }: { list: Watch[] }) {
-  return h('div', { className: 'ex-hs ex-medias' }, list.map((m) => h('a', { key: m.id, className: 'ex-media', href: m.href, target: '_blank', rel: 'noopener noreferrer', 'data-listing': 'contributor:' + m.owner },
+  return h(Side, { className: 'ex-medias' }, list.map((m) => h('a', { key: m.id, className: 'ex-media', href: m.href, target: '_blank', rel: 'noopener noreferrer', 'data-listing': 'contributor:' + m.owner },
     h('span', { className: 'ex-media-pic' }, h(Pic, { src: m.pic, className: 'ex-fill' }), h('span', { className: 'ex-media-play', 'aria-hidden': 'true' }, h(Ico, { n: 'play', s: 18 }))),
     h('span', { className: 'ex-t' }, h('b', null, m.title), h('small', null, m.sub)))));
 }
@@ -193,7 +230,7 @@ function Sites({ list }: { list: { row: Row; site: { href: string; host: string 
 function Cols({ rows, sub, open }: { rows: Row[]; sub: (r: Row) => string; open: (r: Row) => void }) {
   const cols: Row[][] = [];
   rows.forEach((r, i) => { if (i % 3 === 0) cols.push([]); cols[cols.length - 1].push(r); });
-  return h('div', { className: 'ex-hs ex-cols' }, cols.map((c, i) => h('div', { key: i }, c.map((r) => h('button', { key: r.key, type: 'button', className: 'ex-ln', onClick: () => open(r) },
+  return h(Side, { className: 'ex-cols' }, cols.map((c, i) => h('div', { key: i }, c.map((r) => h('button', { key: r.key, type: 'button', className: 'ex-ln', onClick: () => open(r) },
     h(Face, { name: r.title, photo: r.photo, size: 48, font: '--ex-fs-15', colour: 'var(--ex-business)', corner: '16px' }),
     h('span', { className: 'ex-t' }, h('b', null, r.title), h('small', null, sub(r))))))));
 }
@@ -203,13 +240,14 @@ function Cols({ rows, sub, open }: { rows: Row[]; sub: (r: Row) => string; open:
 export interface Act { id: string; label: string; icon?: IconName; glyph?: string; on?: boolean; go?: (from: HTMLElement) => void; href?: string; dialog?: boolean; wait?: boolean }
 /** Four stand side by side; with more, the row goes on sideways and the fifth shows its edge. */
 function Acts({ list }: { list: Act[] }) {
-  return h('div', { className: list.length > 4 ? 'ex-hs ex-acts' : 'ex-acts', 'data-many': list.length > 4 ? '' : undefined }, list.map((a) => {
+  const tiles = list.map((a) => {
     const inner = [a.icon ? h(Ico, { key: 'i', n: a.icon }) : h(window.Icon, { key: 'i', name: a.glyph, size: 20 }), h('span', { key: 'w' }, a.label)];
     // which buttons its Contributor chose is still on its way: its place is held, so nothing moves under a finger
     if (a.wait) return h('span', { key: a.id, className: 'ex-tile', 'data-wait': '', 'aria-hidden': 'true' });
     return a.href ? h('a', { key: a.id, className: 'ex-tile', 'data-act': a.id, href: a.href, target: '_blank', rel: 'noopener noreferrer' }, inner)
       : h('button', { key: a.id, type: 'button', className: 'ex-tile', 'data-act': a.id, 'aria-pressed': a.on, 'aria-haspopup': a.dialog ? 'dialog' : undefined, onClick: (e: { currentTarget: HTMLElement }) => { if (a.go) a.go(e.currentTarget); } }, inner);
-  }));
+  });
+  return list.length > 4 ? h(Side, { className: 'ex-acts', 'data-many': '' }, tiles) : h('div', { className: 'ex-acts' }, tiles);
 }
 function Find({ label, hint, value, type, big }: { label: string; hint: string; value: string; type: (v: string) => void; big?: boolean }) {
   return h('label', { className: big ? 'ex-search' : 'ex-find' }, h(Ico, { n: 'search', s: big ? 22 : 18 }),
@@ -252,7 +290,7 @@ const Open = ({ id, days, children }: { id: string; days?: boolean; children?: R
 export interface Bubble { id: string; label: string; say: string; go: () => void; pic?: string; icon: IconName; colour: string; n?: number }
 function Bubbles({ id, title, list, choose }: { id: string; title: string; list: Bubble[]; choose?: () => void }) {
   return h('section', { className: 'ex-card ex-row', 'data-card': id }, h('h2', { className: 'ex-h2' }, title),
-    h('div', { className: 'ex-hs', role: 'group', 'aria-label': title }, list.map((b) => h('button', { key: b.id, type: 'button', className: 'ex-bub', 'data-bubble': b.id, 'aria-label': b.say, onClick: b.go, style: style({ '--who': b.colour }) },
+    h(Side, { role: 'group', 'aria-label': title }, list.map((b) => h('button', { key: b.id, type: 'button', className: 'ex-bub', 'data-bubble': b.id, 'aria-label': b.say, onClick: b.go, style: style({ '--who': b.colour }) },
       h(BubblePic, { pic: b.pic, icon: b.icon, n: b.n }), h('span', null, b.label))),
     choose ? h('button', { type: 'button', className: 'ex-bub', 'data-choose': '', onClick: choose }, h('span', null, h(Ico, { n: 'sliders', s: 24 })), h('span', null, W.choose)) : null));
 }
@@ -355,6 +393,6 @@ function Sheet({ id, title, why, photo, of, stacked, onBack, onClose, children }
 }
 
 export const ExploreKit = {
-  IC, Ico, Pic, seen, Face, Head, Soon, Note, Btn, Lines, lineOf, Dates, Faces, Pills, Spot, Pops, Days, Media, Sites, Cols, Acts, Find, Field, Send, Card, Cover, Open, Bubbles, NearCard, Portrait, cardSub, AsCard, Splash, Top, Out, Hero, Levels, Sheet, colourOf, iconOf,
+  IC, Ico, Pic, seen, Face, Head, Soon, Note, Btn, Lines, lineOf, Side, Dates, Faces, Pills, Spot, Pops, Days, Media, Sites, Cols, Acts, Find, Field, Send, Card, Cover, Open, Bubbles, NearCard, Portrait, cardSub, AsCard, Splash, Top, Out, Hero, Levels, Sheet, colourOf, iconOf,
 };
 window.ExploreKit = ExploreKit;

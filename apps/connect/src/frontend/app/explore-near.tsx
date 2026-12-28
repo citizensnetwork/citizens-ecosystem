@@ -73,6 +73,7 @@ function Panel(props: Props) {
   const x = window.ExploreSheets.useExplore(from);
   const radius = window.MapV2Nearby.useRadiusKm() as number;
   const wide = window.ConnectChrome.useWide();
+  const desk = window.MapV2Explore.useDesk();          // up, it is a panel beside the map: nothing to pull there, and an X puts it away
   const floor: Level = wide ? 'low' : 'rest';
   const [chosen, setChosen] = useState<Level>(floor);
   const level: Level = peek || hidden ? 'rest' : chosen === 'rest' ? floor : chosen;
@@ -203,8 +204,8 @@ function Panel(props: Props) {
   // ── a pull ──
   // The panel follows the finger, then settles: a flick or a real pull moves it one height. On the cards the browser scrolls; a finger
   // pulls the panel there only downward, from the top of its rows. The handle and its name pull both ways.
-  const steps = useRef({ up, down, level });
-  steps.current = { up, down, level };
+  const steps = useRef({ up, down, level, still: false });
+  steps.current = { up, down, level, still: desk && open };
   const pulled = useRef(false);
   useEffect(() => {
     const el = box.current;
@@ -212,6 +213,7 @@ function Panel(props: Props) {
     let p: { x: number; y: number; id: number; grab: boolean; on: boolean; dy: number; trail: [number, number][] } | null = null;
     const move = (dy: number) => { el.style.setProperty('--near-pull', dy + 'px'); };
     const start = (px: number, py: number, id: number, target: EventTarget | null, t: number) => {
+      if (steps.current.still) return;
       const at = target instanceof Element ? target : null;
       const grab = steps.current.level === 'low' || !!(at && at.closest('[data-pull]'));
       if (!grab && body.current && body.current.scrollTop > 0) return;
@@ -315,11 +317,12 @@ function Panel(props: Props) {
           onKeyDown: (e: Key<HTMLElement>) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); if (e.key === 'ArrowUp') up(); else down(); } } }, h('span')),
         h('div', { ref: body, className: 'ex-near-in', onFocus: K.seen },
           h('div', { className: 'ex-near-top' }, h('button', { type: 'button', className: 'ex-near-tuck', 'data-pull': '', title: low ? W.near.show : W.near.lower, onClick: tap(() => to(low ? 'up' : 'low')) }, h('b', null, W.near.title), h('small', { 'aria-live': 'polite' }, x.loaded ? count : '')),
-            h('button', { type: 'button', className: 'ex-link', onClick: full }, W.near.all)),
-          kinds.length ? h('div', { className: 'ex-hs ex-kinds', role: 'group', 'aria-label': W.near.kinds }, kinds.map((k): Chip & { icon: IconName } => ({ id: k.id, label: (W.kinds as Record<string, string>)[k.id] || window.ExploreSheets.whereName(k.id as WhereId), on: now === k, icon: k.icon as IconName, go: tap(() => { setKind(k.id); setSel(''); to('up'); }) }))
+            h('button', { type: 'button', className: 'ex-link', onClick: full }, W.near.all),
+            desk && open ? h('button', { type: 'button', className: 'ex-rd', 'data-quiet': '', 'aria-label': W.near.lower, onClick: () => to('low') }, h(K.Ico, { n: 'x', s: 18 })) : null),
+          kinds.length ? h(K.Side, { className: 'ex-kinds', role: 'group', 'aria-label': W.near.kinds }, kinds.map((k): Chip & { icon: IconName } => ({ id: k.id, label: (W.kinds as Record<string, string>)[k.id] || window.ExploreSheets.whereName(k.id as WhereId), on: now === k, icon: k.icon as IconName, go: tap(() => { setKind(k.id); setSel(''); to('up'); }) }))
             .map((k) => h('button', { key: k.id, type: 'button', className: 'ex-pill', 'data-kind': k.id, 'aria-pressed': k.on, onClick: k.go }, h(K.Ico, { n: k.icon, s: 18 }), k.label))) : null,
           low ? null : h(React.Fragment, null,
-            cards.length ? h('div', { key: (now ? now.id : '') + (mine ? ':near' : ''), className: 'ex-hs ex-near-cards' }, cards.map((r) => h(K.NearCard, { key: r.key, row: r, stat: L.stat(r, x.now), on: r === first, go: () => press(r),
+            cards.length ? h(K.Side, { key: (now ? now.id : '') + (mine ? ':near' : ''), className: 'ex-near-cards' }, cards.map((r) => h(K.NearCard, { key: r.key, row: r, stat: L.stat(r, x.now), on: r === first, go: () => press(r),
               sub: K.cardSub(r, mine) }))) : null,
             later.length ? h(React.Fragment, null, h(K.Head, { title: W.near.later, tight: true }), h(K.Lines, { rows: later.map((r) => K.lineOf(r, L.under(r, x.now), () => show(r))) })) : null)))),
     level === 'rest' ? null : h('div', { className: 'ex ex-melt', 'aria-hidden': 'true' }),

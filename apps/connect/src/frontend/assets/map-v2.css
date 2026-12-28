@@ -292,6 +292,9 @@
   --grp-audiences: #b33272;
   --grp-business: #687d20;
   --cp-max: 720px;                          /* the full Contributor profile page: reading width */
+  --cp-wide: 1200px;                        /* the same page on a computer, in two columns... */
+  --cp-side: 368px;                         /* ...who it is, on the left... */
+  --cp-band-h: clamp(240px, 36vh, 380px);   /* ...under its cover, a band across the top there */
   --cp-bg-h: 72vh;                          /* its backdrop photo, fading out from the top to about the middle of the page */
   --lp-circle: 40px;                        /* a circular social button */
   --lp-popup-w: 720px;                      /* the Event pop-up on a wide window */
@@ -443,6 +446,8 @@
   --ex-sheet-max: 560px;
   --ex-near-w: 480px;                       /* the pull-up on a wide screen... */
   --ex-near-left: 40px;                     /* ...in from the map's edge */
+  --ex-beside-w: clamp(420px, 36vw, 520px); /* on a computer: the panel beside the map, as tall as the screen */
+  --home-find-max: 720px;                   /* ...and the longest the map's search bar gets there */
   --z-ex-near: 1;                           /* inside the map's Explore host: the pull-up and its fade, under the nav */
   --z-ex-back: 46;                          /* "Back to Explore" over the map */
   --z-ex-sheet: 130;                        /* over the nav */
@@ -3501,6 +3506,42 @@ button[data-mv2='quiet-main'] {
   [data-mv2='home']:has([data-mv2='explore-host']:not([hidden]):is([data-mode='low'], [data-mode='up'])) [data-mv2='home-corner'] {
     left: calc(var(--ex-near-left) + min(var(--ex-near-w), 52%) + var(--space-3));
   }
+  /* MapLibre shows its credits again by itself: under Explore, Do or Me there is no map to credit */
+  [data-mv2='map-stage'][data-over] .maplibregl-ctrl-attrib {
+    visibility: hidden;
+  }
+}
+/* A computer (founder, 2026-12-28): what is near and an opened listing stand at the map's left edge, as tall as the screen
+   (explore.css), so the search, the credit and the way back start beside them. */
+@media (min-width: 64rem) {
+  [data-mv2='home']:has([data-mv2='explore-host']:not([hidden])[data-mode='up']),
+  [data-mv2='home']:has([data-mv2='pinpeek'][data-raised]:not([hidden])) {
+    --home-beside: var(--ex-beside-w);
+  }
+  [data-mv2='home'] [data-mv2='home-top'] {
+    left: var(--home-beside, 0px);
+    transition: left var(--dur-slow) var(--ease-enter);
+  }
+  [data-mv2='home'] [data-mv2='home-bar'] {
+    max-width: var(--home-find-max);
+  }
+  /* the categories start under the search field and go on as far as the map does */
+  [data-mv2='home'][data-crown] [data-mv2='home-filters'] {
+    justify-content: flex-start;
+  }
+  [data-mv2='home']:has([data-mv2='explore-host']:not([hidden])[data-mode='up']) [data-mv2='home-corner'],
+  [data-mv2='home']:has([data-mv2='pinpeek'][data-raised]:not([hidden])) [data-mv2='home-corner'] {
+    left: calc(var(--ex-beside-w) + var(--space-3));
+  }
+  /* the listing stands beside the map, so nothing at the map's foot has to clear it */
+  [data-mv2='home'][data-crown]:has([data-mv2='pinpeek'][data-raised]:not([hidden])) {
+    --explore-h: 0px;
+  }
+}
+@media (min-width: 64rem) and (prefers-reduced-motion: reduce) {
+  [data-mv2='home'] [data-mv2='home-top'] {
+    transition: none;
+  }
 }
 [data-mv2='explore-host'] {
   position: absolute;
@@ -4870,6 +4911,58 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   [data-mv2='cp-bg'] {
     -webkit-mask-image: linear-gradient(to bottom, transparent 0, black var(--space-8));
     mask-image: linear-gradient(to bottom, transparent 0, black var(--space-8));
+  }
+}
+/* A computer (founder, 2026-12-28): the cover is a band across the top, and under it who it is stands on the left and what there is on
+   the right. The Event pop-up and the portal's preview of a phone keep the one column. */
+@media (min-width: 75rem) {
+  [data-mv2='cp']:not([data-lp='popup'] *, [data-preview] *) {
+    display: grid;
+    grid-template-columns: minmax(var(--cp-side), 1fr) minmax(0, 2fr);
+    align-content: start;
+    column-gap: var(--space-7);
+    padding-inline: max(var(--space-7), calc((100% - var(--cp-wide)) / 2));
+  }
+  [data-mv2='cp']:not([data-lp='popup'] *, [data-preview] *) > :where(:not([data-mv2='cp-bg'], [data-mv2='cp-back'])) {
+    grid-column: 2;
+  }
+  [data-mv2='cp']:not([data-lp='popup'] *, [data-preview] *) > [data-mv2='cp-hero'] {
+    grid-area: 1 / 1 / 2 / -1;
+    padding: calc(var(--cp-band-h) - var(--space-8)) 0 0;
+  }
+  /* it spans every row on the right, so nothing there waits for it */
+  [data-mv2='cp']:not([data-lp='popup'] *, [data-preview] *) > [data-mv2='cp-head'] {
+    grid-area: 2 / 1 / span 24;
+    align-self: start;
+    padding-inline: 0;
+  }
+  [data-mv2='cp']:not([data-lp='popup'] *, [data-preview] *) > [data-mv2='cp-tabs'] {
+    grid-row: 2;
+    align-self: start;
+    margin-inline: 0;
+  }
+  [data-mv2='cp']:not([data-lp='popup'] *, [data-preview] *) > [data-mv2='cp-tabs'][data-sticky] {
+    max-width: none;
+  }
+  [data-mv2='cp']:not([data-lp='popup'] *, [data-preview] *) > [data-mv2='cp-panel'] {
+    padding-inline: 0;
+  }
+  [data-mv2='cp']:not([data-lp='popup'] *, [data-preview] *) > [data-mv2='cp-bg'] {
+    height: calc(var(--cp-band-h) + var(--space-7));
+  }
+  [data-mv2='cp']:not([data-lp='popup'] *, [data-preview] *) > [data-mv2='cp-bg']::after {
+    background: linear-gradient(180deg, transparent 45%, color-mix(in srgb, var(--surface-0) 72%, transparent) 78%, var(--surface-0) 100%);
+  }
+  /* they stand on the page here, not on the photo */
+  [data-mv2='cp']:not([data-lp='popup'] *, [data-preview] *) > [data-mv2='cp-head'] [data-mv2='hero-tile']:not([data-primary], [data-on]) {
+    padding-inline: 0;
+    border-color: var(--divider);
+    background: var(--surface-1);
+  }
+  [data-mv2='cp']:not([data-lp='popup'] *, [data-preview] *) [data-mv2='cp-title'] h1 {
+    font-family: var(--font-display);
+    font-size: var(--fs-4);
+    line-height: var(--lh-4);
   }
 }
 /* only the picture's colours (a Citizen's page), blurred like the pull-up's */
