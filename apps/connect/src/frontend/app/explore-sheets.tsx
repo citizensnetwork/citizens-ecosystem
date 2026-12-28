@@ -3,6 +3,7 @@
 //  ------------------------------------------------------------------
 //    useExplore   everything Explore and its pull-up are drawn from: the listings around the chosen city, the running pop-ups, the
 //                 watch-and-listen items of connected channels, the live services, and what this device remembers
+//    answersTo    what answers the words somebody typed, kind by kind, and what is only close to them
 //    useSheets    a stack of sheets over whatever is open: a listing, a message, all businesses, the artists, a post, what belongs on
 //                 your Explore, what you are looking for, what to look out for, the city, the calendar and who offers a service
 //
@@ -12,7 +13,7 @@
 //  What is shown is decided in explore-lib, how it looks in explore-kit. Words: MapV2Strings.ex. Public surface: window.ExploreSheets.
 // ════════════════════════════════════════════════════════════════════
 import type { ReactNode } from 'react';
-import type { WhereId, Row, Point, From, Kept, Eye, Sources, PopUpIn, PostIn, EventIn, PersonIn, TopicId, RoomId, Room, Reason } from './explore-lib';
+import type { Family, WhereId, Row, Point, From, Kept, Eye, Sources, PopUpIn, PostIn, EventIn, PersonIn, TopicId, RoomId, Room, Reason } from './explore-lib';
 import type { Watch, Line, Act, Chip, Sender, IconName } from './explore-kit';
 
 const h = React.createElement;
@@ -26,7 +27,7 @@ const Q = window.MapV2Strings.quietCorner;
 export interface App {
   events: EventIn[]; places: Sources['places']; contributors: PersonIn[]; newsPosts: PostIn[];
   feedsSettled: { events: boolean; places: boolean; contributors: boolean };
-  user: { name?: string; profilePhoto?: string } | null; realUser: { id: string } | null; ownListings: PersonIn[]; isContributor: boolean;
+  user: { name?: string; profilePhoto?: string } | null; realUser: { id: string } | null; ownListings: PersonIn[]; isContributor: boolean; isAdmin?: boolean;
   connected: Set<string>; considering: Set<string>; followedOrgs: Set<string>; followedPlaces: Set<string>; savedContributors: Set<string>; savedPlaces: Set<string>;
   toggleConsider: (id: string) => void; toggleFollow: (id: string, name: string) => void; togglePlaceFollow: (id: string, name: string) => void;
   toggleSave: (kind: string, id: string, name: string) => void; shareLink: (n: { page: string; params: { id: string } }) => void;
@@ -38,7 +39,7 @@ interface Service { id: string; providerId: string; name: string; photo: string;
 interface Group { id: string; name: string; icon: IconName; list: Service[] }
 export interface Explore {
   app: App; now: number; city: string; middle: string; whole: boolean; from: From | null; loaded: boolean; setCity: (name: string) => void; cities: string[];
-  all: Row[]; rows: Row[]; find: (key: string) => Row | null; watch: Watch[]; services: Group[]; kept: Kept; keep: (k: Partial<Kept>) => void;
+  all: Row[]; rows: Row[]; find: (key: string) => Row | null; watch: Watch[]; services: Group[]; families: Family[]; kept: Kept; keep: (k: Partial<Kept>) => void;
 }
 
 const WHOLE = '*';                    // "All of South Africa", chosen for this visit
@@ -49,21 +50,22 @@ const SERVICE_ICON: Record<string, IconName> = { 'sound-av': 'speaker', 'food-dr
 const readPick = () => { try { return window.sessionStorage.getItem(PICK) || ''; } catch { return ''; } };
 
 // ── channels and services: read once for whoever shows them ─────────
-interface Extra { posts: SocialRow[]; services: Service[]; at: number }
+interface Extra { posts: SocialRow[]; services: Service[]; families: Family[]; at: number }
 interface SocialRow { id: string; contributor_id: string; kind: string; title: string; url: string; thumbnail_url: string | null; published_at: string | null; account: { platform: string } | { platform: string }[] | null }
-let extra: Extra = { posts: [], services: [], at: 0 };
+let extra: Extra = { posts: [], services: [], families: [], at: 0 };
 let reading: Promise<Extra> | null = null;
 async function readExtra(): Promise<Extra> {
   const sb = window.CC_SUPABASE;
   if (!sb) return extra;
   const S = window.CCServicesLib;
   const niches = S.CATEGORIES.flatMap((c) => c.niches.map((n) => n.id));
-  const [posts, services] = await Promise.all([
+  const [posts, services, families] = await Promise.all([
     Promise.resolve(sb.from('contributor_social_posts').select('id, contributor_id, kind, title, url, thumbnail_url, published_at, account:contributor_social_accounts!contributor_social_posts_account_fk(platform)')
       .eq('show_in_explore', true).order('published_at', { ascending: false }).limit(60)).then((r) => (r.error ? extra.posts : (r.data as unknown as SocialRow[]) || [])).catch(() => extra.posts),
     S.listLive(sb, niches).then((r) => r.list as Service[]).catch(() => extra.services),
+    Promise.resolve(sb.from('search_words').select('id, icon, words').order('sort')).then((r) => (r.error ? extra.families : (r.data as unknown as Family[]) || [])).catch(() => extra.families),
   ]);
-  extra = { posts, services, at: Date.now() };
+  extra = { posts, services, families, at: Date.now() };
   return extra;
 }
 function useExtra() {
@@ -141,11 +143,28 @@ function useExplore(at?: From | null, spot?: Point | null): Explore {
     if (c) window.dispatchEvent(new CustomEvent('cc-set-area', { detail: { name: c.name, lat: c.lat, lng: c.lng } }));
   }, [Loc]);
   const f = app.feedsSettled;
-  return { app, now, city: city ? city.name : '', middle: at || !city ? '' : city.name, whole: !city, from, loaded: f.events && f.places && f.contributors, setCity, cities, all, rows, find, watch, services, kept, keep };
+  return { app, now, city: city ? city.name : '', middle: at || !city ? '' : city.name, whole: !city, from, loaded: f.events && f.places && f.contributors, setCity, cities, all, rows, find, watch, services, families: more.families, kept, keep };
 }
 
+// ── what answers a search ───────────────────────────────────────────
+/** Everything that says the words, kind by kind. `close`: what says a word of the same family. `none`: nothing says them, whatever is close. */
+function answersTo(x: Explore, q: string) {
+  const words = L.wordsOf(q);
+  const said = q.trim() ? L.reasonsFor(q, x.families) : { own: [], close: [] };
+  const open = (r: { room: Room; reason: Reason }) => reasonsIn(x, r.room).indexOf(r.reason) !== -1;
+  const niches: string[] = words.length ? window.CCServicesLib.matchQuery(q) : [];
+  const starts = said.own.filter(open);
+  const rows = L.once(L.searchRows(x.rows, q)).slice(0, 30);
+  const watch = words.length ? x.watch.filter((m) => L.hits(words, m.title + ' ' + m.sub)) : [];
+  const posts = words.length ? x.app.newsPosts.filter((p) => !!p.title && x.rows.some((r) => r.type === 'contributor' && r.id === p.contributorId) && L.hits(words, p.title + ' ' + (p.body || ''))).slice(0, 10) : [];
+  const services = words.length ? x.services.filter((g) => L.hits(words, g.name) || g.list.some((o) => niches.indexOf(o.nicheId) !== -1 || L.hits(words, o.headline))) : [];
+  return { words, starts, rows, watch, posts, services, none: !starts.length && !rows.length && !watch.length && !posts.length && !services.length,
+    close: { rows: L.once(L.closeRows(x.rows, q, x.families)).slice(0, 12), starts: said.close.filter(open) } };
+}
+export type Answers = ReturnType<typeof answersTo>;
+
 // ── who a message can go to, and as whom ────────────────────────────
-interface To { id: string; name: string; photo: string; isOrg: boolean }
+export interface To { id: string; name: string; photo: string; isOrg: boolean }
 /** Who runs a listing, when somebody reads what is written to them. Never yourself, and never a demo listing. */
 function runs(x: Explore, r: Row): To | null {
   const id = r.type === 'contributor' ? r.id : r.ownerId;
@@ -160,8 +179,9 @@ function sendersFor(app: App, to: To): Sender[] {
   const me: Sender = { id: '', name: name.trim().split(/\s+/)[0], full: name, role: W.msg.you, photo: (app.user && app.user.profilePhoto) || '', person: true, colour: 'var(--ex-person)' };
   return [me].concat(to.isOrg ? [] : (app.ownListings || []).map((o): Sender => ({ id: o.id, name: o.name || '', full: o.name || '', role: W.msg.run, photo: o.profilePhoto || '', person: false, colour: 'var(--ex-business)' })));
 }
-function MessageBody({ x, to, done }: { x: Explore; to: To; done: () => void }) {
-  const [text, setText] = useState('');
+/** `first`: words to start from, theirs to change. */
+function MessageBody({ x, to, done, first }: { x: Explore; to: To; done: () => void; first?: string }) {
+  const [text, setText] = useState(first || '');
   const [as, setAs] = useState('');
   const [busy, setBusy] = useState(false);
   const list = sendersFor(x.app, to);
@@ -248,6 +268,7 @@ export interface PageDoors { room?: (id: RoomId, reason?: string) => void; topic
 export type Sheets = ReturnType<typeof useSheets>;
 function useSheets(x: Explore, page: PageDoors) {
   const [stack, setStack] = useState<string[]>([]);
+  const [help, setHelp] = useState<{ to: To; what: string } | null>(null);       // the public ask somebody answers
   const [fb, setFb] = useState('');            // the business somebody looks for: the same words in the block and in the list
   const [where, setWhere] = useState<WhereId | ''>('');       // ...and where to: '' is every business
   const [eye, setEye] = useState<Eye | null>(null);
@@ -275,7 +296,9 @@ function useSheets(x: Explore, page: PageDoors) {
   const look = (id: string) => x.keep({ look: x.kept.look.indexOf(id) === -1 ? x.kept.look.concat(id) : x.kept.look.filter((o) => o !== id) });
 
   const write = (r: Row) => (app.realUser || !window.CC_AUTH ? open('msg:' + r.key) : app.toast(W.msg.signIn, 'gold', { label: W.msg.signInGo, onClick: app.showSignIn }));
-  const sheets = { open, only, close, back, top, line, write, doors, fb, setFb, where, setWhere, node: null as ReactNode };
+  /** Answer a public ask: a message to whoever posted it, or a way to sign in first. */
+  const offer = (to: To, what: string) => { if (app.realUser) { setHelp({ to, what }); open('help'); } else app.toast(W.msg.signIn, 'gold', { label: W.msg.signInGo, onClick: app.showSignIn }); };
+  const sheets = { offer, open, only, close, back, top, line, write, doors, fb, setFb, where, setWhere, node: null as ReactNode };
 
   interface View { title: string; why?: ReactNode; of?: Row; photo?: string; body: ReactNode }
   const view = (): View | null => {
@@ -295,6 +318,8 @@ function useSheets(x: Explore, page: PageDoors) {
       const s = x.services.flatMap((g) => g.list).find((o) => o.id === a);
       return s ? { title: W.msg.to(s.name), why: W.msg.about(s.headline), body: h(MessageBody, { x, to: { id: s.providerId, name: s.name, photo: s.photo, isOrg: false }, done: close }) } : null;
     }
+    if (k === 'help') return help ? { title: W.msg.to(help.to.name), why: W.msg.about(help.what), body: h(MessageBody, { x, to: help.to, first: W.kingdom.canHelp(help.what), done: close }) } : null;
+    if (k === 'ask') return { title: W.kingdom.needs, why: W.kingdom.askWhy, body: h(window.CCLater.Page, { name: 'KingdomAsk', group: 'find', props: { x, first: a, done: close } }) };
     if (k === 'biz') {
       const at = outings(x, where);
       const found = L.findIn(at.rows, fb);
@@ -389,5 +414,5 @@ function Calendar({ x, line }: { x: Explore; line: (r: Row) => Line }) {
   mine.length ? h(K.Lines, { rows: mine.map(line) }) : null);
 }
 
-export const ExploreSheets = { useExplore, useSheets, reasonsIn, watchFor, businesses, outings, whereName, spotOf, runs, sendersFor, hostedBy, withHosts, postLine, actsOf, factsOf };
+export const ExploreSheets = { useExplore, useSheets, answersTo, reasonsIn, watchFor, businesses, outings, whereName, spotOf, runs, sendersFor, hostedBy, withHosts, postLine, actsOf, factsOf };
 window.ExploreSheets = ExploreSheets;

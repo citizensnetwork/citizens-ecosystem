@@ -78,6 +78,9 @@ declare global {
     EventExtras: typeof import('./app/event-extras').EventExtras;
     // event-updates.tsx
     EventUpdates: typeof import('./app/event-updates').EventUpdates;
+    // explore-kingdom.tsx
+    KingdomFind: typeof import('./app/explore-kingdom').KingdomFind;
+    KingdomAsk: typeof import('./app/explore-kingdom').KingdomAsk;
     // explore-kit.tsx
     ExploreKit: typeof import('./app/explore-kit').ExploreKit;
     // explore-lib.tsx

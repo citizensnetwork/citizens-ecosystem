@@ -5,7 +5,7 @@
 //  (founder, 2026-12-22). Organisers find them from event creation, the "Planning an event?" card in Explore and search.
 //  Offering a service does not make anyone a Contributor; that still comes only with a place or an event.
 //
-//  CATEGORIES mirrors supabase/migrations/222_offered_services.sql (a test pins the two together). The database is the
+//  CATEGORIES mirrors supabase/migrations/222_offered_services.sql and what 233 adds to it (a test pins them together). The database is the
 //  wall (RLS): anyone reads LIVE services, only the provider writes theirs, and Kids & care waits for an admin check.
 //  This file holds the list, the text rules, the search match, the ranking and the reads and writes; services.tsx paints.
 // ════════════════════════════════════════════════════════════════════
@@ -57,6 +57,7 @@ const CATEGORIES = [
     { id: 'face-painting', name: 'Face painting', words: ['face', 'painting', 'kids'] },
     { id: 'childminding', name: 'Childminding', words: ['childcare', 'nanny', 'babysitting', 'creche'] },
     { id: 'first-aid', name: 'First aid', words: ['medic', 'medics', 'paramedic', 'nurse'] },
+    { id: 'tutoring', name: 'Tutoring & lessons', words: ['tutor', 'tutors', 'teacher', 'teaching', 'lesson', 'maths', 'homework'] },
   ] },
   { id: 'speakers-hosts', name: 'Speakers & hosts', icon: 'Mic', niches: [
     { id: 'speakers', name: 'Speakers', words: ['speaker', 'preacher', 'keynote'] },

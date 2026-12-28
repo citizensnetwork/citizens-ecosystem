@@ -130,8 +130,10 @@ async function main() {
     // so a visitor's phone never reads or parses them before its first button (e2e/cold-entry.spec.ts holds the budget).
     laterFiles: ['me-edit.tsx', 'serving-areas.tsx', 'apply.tsx', 'pending-application.tsx', 'intake-upgrade.tsx', 'admin.tsx', 'portal-kit.tsx', 'dashboard.tsx', 'studio.tsx', 'create.tsx', 'portal-items.tsx', 'portal.tsx', 'automation.tsx', 'insights.tsx'],
 
+    // Find it in the Kingdom, inside Explore: fetched when Explore opens (group 'find').
     // Do and the pages it opens: fetched once somebody is past the landing, or when one of them opens (app/later.tsx, group 'do').
     laterGroups: {
+      find: ['explore-kingdom.tsx'],
       do: ['do-kit.tsx', 'lets-room.tsx', 'do.tsx', 'lets.tsx', 'projects.tsx'],
     },
 

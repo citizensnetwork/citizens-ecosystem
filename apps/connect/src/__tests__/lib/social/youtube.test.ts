@@ -1,10 +1,11 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import {
   MAX_ITEMS,
   YouTubeError,
   channelUrl,
   cleanText,
   errorCodeFor,
+  googleReasons,
   itemFromVideo,
   latestItems,
   orderItems,
@@ -71,7 +72,28 @@ describe("parseYouTubeInput: whatever the organiser pastes", () => {
   });
 });
 
+/** Google's answers as the API really sends them: a broad reason in errors[], the exact one in details[]. */
+const refusal = (reason: string, exact: string) => ({
+  error: { message: "Google's own sentence.", errors: [{ message: "Google's own sentence.", reason }], details: [{ reason: exact }, { locale: "en-US" }] },
+});
+
+afterEach(() => vi.restoreAllMocks());
+
 describe("small helpers", () => {
+  it("errorCodeFor: a key Google does not know, or whose settings block a server, is key_rejected", () => {
+    expect(errorCodeFor(400, refusal("badRequest", "API_KEY_INVALID"))).toBe("key_rejected");
+    expect(errorCodeFor(403, refusal("forbidden", "API_KEY_HTTP_REFERRER_BLOCKED"))).toBe("key_rejected");
+    expect(errorCodeFor(403, refusal("forbidden", "API_KEY_SERVICE_BLOCKED"))).toBe("key_rejected");
+    expect(errorCodeFor(403, refusal("rateLimitExceeded", "RATE_LIMIT_EXCEEDED"))).toBe("quota");
+    expect(errorCodeFor(400, refusal("badRequest", "SOMETHING_ELSE"))).toBe("unavailable");
+  });
+
+  it("googleReasons: keeps reason codes only, never sentences or odd shapes", () => {
+    expect(googleReasons(refusal("forbidden", "API_KEY_HTTP_REFERRER_BLOCKED"))).toEqual(["forbidden", "API_KEY_HTTP_REFERRER_BLOCKED"]);
+    expect(googleReasons({ error: { errors: [{ reason: "two words" }, null], details: "text" } })).toEqual([]);
+    expect(googleReasons(null)).toEqual([]);
+  });
+
   it("errorCodeFor: Google's reasons become fixed codes", () => {
     expect(errorCodeFor(403, { error: { errors: [{ reason: "quotaExceeded" }] } })).toBe("quota");
     expect(errorCodeFor(403, { error: { errors: [{ reason: "dailyLimitExceeded" }] } })).toBe("quota");
@@ -205,6 +227,22 @@ describe("resolveChannel", () => {
     expect(err).toBeInstanceOf(YouTubeError);
     expect(err.code).toBe("unavailable");
     expect(String(err.message)).not.toContain(KEY);
+  });
+
+  it("a refusal is logged with Google's reason codes and never the key; a missing channel is not logged", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const blocked = fakeApi({ channels: { status: 403, body: refusal("forbidden", "API_KEY_HTTP_REFERRER_BLOCKED") } });
+    await expect(resolveChannel({ by: "id", value: CH }, KEY, blocked.fetcher)).rejects.toMatchObject({ code: "key_rejected" });
+    expect(log).toHaveBeenCalledTimes(1);
+    expect(log).toHaveBeenCalledWith("[youtube] refused", {
+      path: "channels", status: 403, code: "key_rejected", reasons: ["forbidden", "API_KEY_HTTP_REFERRER_BLOCKED"],
+    });
+    expect(JSON.stringify(log.mock.calls)).not.toContain(KEY);
+
+    log.mockClear();
+    const missing = fakeApi({ channels: { status: 404, body: refusal("channelNotFound", "NOT_FOUND") } });
+    await expect(resolveChannel({ by: "id", value: CH }, KEY, missing.fetcher)).rejects.toMatchObject({ code: "not_found" });
+    expect(log).not.toHaveBeenCalled();
   });
 
   it("a channel without a handle gets its /channel/ address, and a missing uploads id is derived", async () => {

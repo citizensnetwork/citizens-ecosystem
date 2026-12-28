@@ -51,6 +51,7 @@ const STR = {
     event_update: 'update',
     lets_activity: 'Let\u2019s',
     lets_poll: 'poll',
+    ask: 'ask',
   },
   details: 'Tell us more (optional, 1000 max)',
   counter: (n) => n + '/1000',

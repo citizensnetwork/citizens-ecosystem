@@ -220,7 +220,8 @@ function Field({ label, hint, value, type }: { label: string; hint: string; valu
 }
 /** Who a message goes out as: yourself always; an organisation of yours when it may write to them. */
 export interface Sender { id: string; name: string; full: string; role: string; photo: string; person: boolean; colour: string }
-function Send({ who, list, pick, go, busy }: { who: Sender; list: Sender[]; pick: (id: string) => void; go: () => void; busy: boolean }) {
+/** `say`: other words on the button than Send as. */
+function Send({ who, list, pick, go, busy, say }: { who: Sender; list: Sender[]; pick: (id: string) => void; go: () => void; busy: boolean; say?: (name: string) => string }) {
   const [menu, setMenu] = useState(false);
   const many = list.length > 1;
   return h('div', { className: 'ex-send' },
@@ -228,7 +229,7 @@ function Send({ who, list, pick, go, busy }: { who: Sender; list: Sender[]; pick
       h(Face, { name: x.full, photo: x.photo, size: 44, font: '--fs-2', colour: x.colour, corner: x.person ? undefined : '14px' }),
       h('span', { className: 'ex-t' }, h('b', null, x.full), h('small', null, x.role)), x.id === who.id ? h(Ico, { n: 'check', w: 2.6 }) : null))) : null,
     h('div', { className: 'ex-send-bar' },
-      h('button', { type: 'button', className: 'ex-send-go', disabled: busy, onClick: go }, h(Face, { name: who.full, photo: who.photo, size: 28, font: '--cn-fs-11', colour: who.colour, corner: who.person ? undefined : '10px' }), W.msg.send(who.name)),
+      h('button', { type: 'button', className: 'ex-send-go', disabled: busy, onClick: go }, h(Face, { name: who.full, photo: who.photo, size: 28, font: '--cn-fs-11', colour: who.colour, corner: who.person ? undefined : '10px' }), (say || W.msg.send)(who.name)),
       many ? h('button', { type: 'button', className: 'ex-send-more', 'aria-label': W.msg.other, 'aria-expanded': menu, onClick: () => setMenu(!menu) }, h(Ico, { n: 'down', w: 2.2 })) : null));
 }
 

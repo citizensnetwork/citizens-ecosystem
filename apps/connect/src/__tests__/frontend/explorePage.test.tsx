@@ -34,7 +34,7 @@ describe("the page", () => {
     expect(screen.getByRole("heading", { level: 1, name: "What are you looking for?" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Pretoria" })).toBeTruthy();
     const titles = [...document.querySelectorAll("h2")].map((t) => t.textContent);
-    expect(titles).toEqual(["What do you need?", "What’s on", "Business", "More that’s new", "Join in", "Worth a visit", "More from Citizens", "The quiet corner"]);
+    expect(titles).toEqual(["What do you need?", "What’s on", "Business", "More that’s new", "Join in", "Find it in the Kingdom", "Worth a visit", "More from Citizens", "The quiet corner"]);
     // no channel is connected, nobody is an artist, nothing near is a course: not one of those is drawn
     for (const gone of ["Watch and listen", "Artists", "Learn something"]) expect(document.body.textContent).not.toContain(gone);
   });

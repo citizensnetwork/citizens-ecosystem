@@ -11,7 +11,11 @@
  * uploads playlist, and videos.list says which ones they are.
  *
  * The key travels only as the `key` query parameter to www.googleapis.com, and no URL that holds
- * it is ever logged or returned. Errors become fixed codes; no platform text reaches a caller.
+ * it is ever logged or returned. Errors become fixed codes; no platform text reaches a caller. A
+ * refusal is logged with Google's own reason codes, so a wrong key setting can be told from an outage.
+ *
+ * In Google Cloud the key needs "Application restrictions: None" and "API restrictions: YouTube Data
+ * API v3". A website (HTTP referrer) restriction refuses every call: a server sends no referrer.
  */
 
 export const YOUTUBE_API_BASE = "https://www.googleapis.com/youtube/v3";
@@ -142,12 +146,26 @@ export function parseYouTubeInput(input: unknown): YouTubeRef | null {
 
 // ── the API ───────────────────────────────────────────────────────────
 
-/** Which fixed code an API failure is. Google puts the reason in error.errors[0].reason. */
+/** Google's reason codes are single words; anything else in their place is not kept. */
+const REASON = /^[A-Za-z_]{1,64}$/;
+
+/**
+ * Google's reason codes for a failure: error.errors[].reason (an old, broad one such as "forbidden" or
+ * "badRequest") and error.details[].reason (the exact one, such as "API_KEY_INVALID" or
+ * "API_KEY_HTTP_REFERRER_BLOCKED"). Codes only, never Google's sentences.
+ */
+export function googleReasons(body: unknown): string[] {
+  const error = (body as { error?: { errors?: unknown; details?: unknown } } | null)?.error;
+  return [error?.errors, error?.details]
+    .flatMap((list) => (Array.isArray(list) ? list : []))
+    .map((entry) => String((entry as { reason?: unknown } | null)?.reason ?? ""))
+    .filter((reason) => REASON.test(reason));
+}
+
+/** Which fixed code an API failure is. */
 export function errorCodeFor(status: number, body: unknown): YouTubeErrorCode {
-  const reason = String(
-    (body as { error?: { errors?: { reason?: unknown }[] } } | null)?.error?.errors?.[0]?.reason ?? "",
-  );
-  if (/quota|dailyLimit|rateLimit/i.test(reason)) return "quota";
+  const reason = googleReasons(body).join(" ");
+  if (/quota|dailyLimit|rate_?limit/i.test(reason)) return "quota";
   if (/keyInvalid|keyExpired|accessNotConfigured|forbidden|ipRefererBlocked|API_KEY/i.test(reason)) return "key_rejected";
   if (status === 400 && /key/i.test(reason)) return "key_rejected";
   if (status === 404) return "not_found";
@@ -179,7 +197,12 @@ async function call(
   } catch {
     body = null;
   }
-  if (!res.ok) throw new YouTubeError(errorCodeFor(res.status, body));
+  if (!res.ok) {
+    const code = errorCodeFor(res.status, body);
+    // A channel or playlist that does not exist is an ordinary answer; every other refusal is ours to look into.
+    if (code !== "not_found") console.error("[youtube] refused", { path, status: res.status, code, reasons: googleReasons(body) });
+    throw new YouTubeError(code);
+  }
   if (!body || typeof body !== "object") throw new YouTubeError("unavailable");
   return body as Record<string, unknown>;
 }
