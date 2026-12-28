@@ -139,9 +139,18 @@ describe("a listing in the panel of a pin", () => {
     await peek([bare]);
     expect(pic()).toBe(cover);
     cleanup();
+    await peek([bare], { raised: false });                          // its card shows the very same one
+    expect($(".ex-ncard .ex-fill")!.getAttribute("src")).toBe(cover);
+    expect($(".ex-ncard-none")).toBeNull();
+    cleanup();
     start({ places: [bare], contributors: runs({ coverPhoto: "", profilePhoto: "https://pics.test/logo.png" }) });
     await peek([bare]);
     expect(pic()).toBe("");
+    cleanup();
+    await peek([bare], { raised: false });
+    expect($(".ex-ncard-none")).not.toBeNull();                     // a logo is no cover on the card either
+    cleanup();
+    await peek([bare]);
     expect($(".ex-hero")!.hasAttribute("data-cover")).toBe(false);
   });
 

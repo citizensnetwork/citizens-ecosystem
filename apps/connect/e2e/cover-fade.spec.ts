@@ -135,6 +135,7 @@ test("pressing the photo shows all of it; one photo makes no row; a place withou
   const bare = await setUp(page, baseURL!, { photo: false });
   await openPin(page, bare.places[0]);
   await expect(peek(page).locator(".ex-hero-pic img")).toHaveAttribute("src", /cover\.svg$/);
+  await expect(peek(page).locator(`.ex-ncard[data-near$='${bare.places[0].id}'] .ex-fill`)).toHaveAttribute("src", /cover\.svg$/);     // and so does its card
   await expect(page.locator("[data-row-kind='gallery'] [data-mv2='shot']").first()).toBeVisible();
 });
 

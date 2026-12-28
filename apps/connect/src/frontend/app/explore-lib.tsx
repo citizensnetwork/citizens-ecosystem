@@ -99,10 +99,12 @@ export function rowsOf(src: Sources, popUps: PopUpIn[], now: number, from: From 
     const found = D.getItemCategory({ category: cat, type }) as { name?: string } | null;
     const what = cat && found && found.name ? found.name : '';
     const runs = type === 'contributor' ? x as PersonIn : who.get(x.organizerId || '');
+    // one choice for its card and its listing, so the two always match: its own photo, else a place shows its organisation's (founder, 2026-12-28)
+    const cover = safe(x.coverPhoto || (x.gallery || [])[0] || (type === 'place' && runs ? runs.coverPhoto : ''));
     const row: Row = {
       pic: safe(runs && runs.profilePhoto), whole: !!runs && window.UI.logoFit(runs.kind) === 'contain', moment: x.moment || '',
       key: type + ':' + x.id, id: x.id, type, what: type === 'event' ? '' : what, kindWord: what, cat, group: groupOf(cat), where: areaName(more.address),
-      start: 0, end: 0, hours: '', photo: safe(x.coverPhoto), cover: safe(x.coverPhoto || (x.gallery || [])[0] || (type === 'place' && runs ? runs.coverPhoto : '')), ownerId: x.organizerId || '', ownerName: names.get(x.organizerId || '') || x.organizerName || '',
+      start: 0, end: 0, hours: '', photo: cover, cover, ownerId: x.organizerId || '', ownerName: names.get(x.organizerId || '') || x.organizerName || '',
       site: x.website || '', helps: !!x.volunteeringEnabled, born: ms(x.createdAt), series: '', placeId: '', online: false, roams: false, collab: false,
       lat, lng, pinned, km: from && pinned ? window.MapV2Nearby.metersBetween(from, { lat, lng }) / 1000 : NaN, out: null, blob: '', says: '', soon: false, ...more,
     };
