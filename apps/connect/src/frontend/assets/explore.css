@@ -492,6 +492,8 @@ body:has(.ex-backto) .cn-phone-crown{visibility:hidden}
 .ex-page .ex-media{width:270px}
 .ex-page .ex-media-pic{height:152px}
 .ex-page .ex-cover{height:300px}
+.ex-cell:not([data-wide]):has(>.ex-card>.ex-cover){align-self:stretch}                /* a photo is as tall as what stands beside it */
+.ex-cell:not([data-wide])>.ex-card:has(>.ex-cover),.ex-page .ex-cell:not([data-wide])>.ex-card>.ex-cover{height:100%;min-height:300px}
 /* a sheet stands at the right, as tall as the screen, and the page beside it stays in sight */
 .ex-over{align-items:flex-end}
 .ex .ex-dim{background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--ex-ink) 26%,transparent))}

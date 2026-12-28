@@ -49,6 +49,13 @@ for (const size of [{ width: 1366, height: 768 }, { width: 1920, height: 1080 }]
       // sections stand two beside each other, and none beside a hole: between two that take the whole width there is an even number
       const cells = await page.locator(".ex-cell").evaluateAll((all) => all.map((e) => e.hasAttribute("data-wide")));
       expect(cells.join("|").split("true").every((run) => run.split("|").filter(Boolean).length % 2 === 0)).toBe(true);
+      // a photo is as tall as the section beside it
+      const short = await screen.locator(".ex-cell:not([data-wide]):has(.ex-cover)").evaluateAll((all) => all.map((e) => {
+        const mine = e.getBoundingClientRect();
+        const beside = Array.from(e.parentElement!.children).find((o) => o !== e && Math.abs(o.getBoundingClientRect().top - mine.top) < 2)!;
+        return beside.getBoundingClientRect().height - e.querySelector(".ex-cover")!.getBoundingClientRect().height;
+      }));
+      expect(short.filter((px) => px > 2)).toEqual([]);
       expect(await screen.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
       await clean(page, "[data-screen='explore']");
 

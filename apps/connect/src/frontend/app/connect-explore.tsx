@@ -225,7 +225,7 @@ function Page() {
   const chosen = days.find((d) => d.at === at.day) || days[0];
   const joins = L.meetsAgain(rows);
   const learn = L.learning(L.once(rows));
-  const sites = L.sites(L.once(rows), day);
+  const visit = L.sites(L.once(rows), day);
   const glow = (pops[0] && pops[0].row.photo) || (rows.find((r) => !!r.photo) || { photo: '' }).photo;
   const lines = (list: Row[]) => h(K.Lines, { rows: list.slice(0, FEW).map(s.line) });
 
@@ -236,6 +236,13 @@ function Page() {
   const kingdom = h(Kingdom, { key: 'kingdom', x, s, room: openRoom });
   const watch = x.watch.length ? h(K.Open, { key: 'watch', id: 'watch' }, h(K.Head, { title: W.watch, sub: W.watchWhy }), h(K.Media, { list: x.watch.slice(0, 12) })) : null;
   const desk = window.MapV2Explore.useDesk();
+  const bubbles = more.length || kept.off.length ? h(K.Bubbles, { key: 'more', id: 'more', title: W.more, list: more, choose: () => s.open('mine') }) : null;
+  const added = at.up.filter(live).map(topic);
+  const lists = [
+    joins.length ? h(K.Open, { key: 'join', id: 'join' }, h(K.Head, { title: W.join, sub: W.joinWhy }), lines(joins)) : null,
+    learn.length ? h(K.Open, { key: 'learn', id: 'learn' }, h(K.Head, { title: W.learn }), lines(learn)) : null,
+  ];
+  const sites = visit.length ? h(K.Open, { key: 'sites', id: 'sites' }, h(K.Head, { title: W.visit, sub: W.visitWhy }), h(K.Sites, { list: visit })) : null;
   const cards = !rows.length ? [
     x.loaded ? h(K.Open, { key: 'empty', id: 'empty' }, h(K.Spot, { title: x.city ? W.empty(x.city) : W.emptyAll, text: W.emptyWhy, words: W.emptyGo, quiet: true, go: () => app.go('do') })) : null,
     x.loaded ? kingdom : null,
@@ -249,16 +256,9 @@ function Page() {
     chosen ? h(K.Open, { key: 'days', id: 'days', days: true }, h(K.Head, { title: W.on, dates: true, link: W.allDates, go: () => s.open('cal') }), h(K.Days, { days, on: chosen.at, pick: (d) => set({ day: d }) }),
       h(K.Lines, { rows: chosen.rows.map((r) => ({ ...K.lineOf(r, L.under(r, now, true), () => open(r)), time: window.MapV2Time.clockTime(r.start) || '' })) })) : null,
     home('artists'),
-    // a row across the page follows the two that stand beside each other
+    // on a computer a row across the page follows the two that stand beside each other, and the short ones stand together, as the lists do
     ...(desk ? [home('biz'), watch] : [watch, home('biz')]),
-    more.length || kept.off.length ? h(K.Bubbles, { key: 'more', id: 'more', title: W.more, list: more, choose: () => s.open('mine') }) : null,
-    at.up.filter(live).map(topic),
-    joins.length ? h(K.Open, { key: 'join', id: 'join' }, h(K.Head, { title: W.join, sub: W.joinWhy }), lines(joins)) : null,
-    learn.length ? h(K.Open, { key: 'learn', id: 'learn' }, h(K.Head, { title: W.learn }), lines(learn)) : null,
-    kingdom,
-    sites.length ? h(K.Open, { key: 'sites', id: 'sites' }, h(K.Head, { title: W.visit, sub: W.visitWhy }), h(K.Sites, { list: sites })) : null,
-    family,
-    quiet,
+    ...(desk ? [bubbles, kingdom, added, ...lists, sites, family, quiet] : [bubbles, added, ...lists, kingdom, sites, family, quiet]),
   ];
 
   // A swipe (or flick) to the right puts Explore away and shows the map again (founder, 2026-11-26).
