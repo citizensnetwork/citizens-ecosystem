@@ -1,0 +1,91 @@
+name: Connect isolated permissions QA
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/connect-permissions-qa.yml'
+      - 'docs/audit/probes/200_lock_anon_secdef_execute.probe.sql'
+      - 'supabase/config.toml'
+      - 'supabase/migrations/**'
+      - 'pnpm-lock.yaml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  permissions:
+    name: Run the Connect permissions probe on a disposable database
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      QA_NETWORK: connect-qa-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Boot the checked-in migrations with forwarded traffic blocked
+        shell: bash
+        run: |
+          # Supabase CLI must reach the published PostgreSQL port from the runner.
+          # Bind that port to loopback and drop forwarding from the QA bridge.
+          docker network create --driver bridge \
+            --opt com.docker.network.bridge.name=ccqa0 \
+            --opt com.docker.network.bridge.host_binding_ipv4=127.0.0.1 "$QA_NETWORK" >/dev/null
+          test "$(docker network inspect --format='{{.EnableIPv6}}' "$QA_NETWORK")" = false
+          sudo iptables -I DOCKER-USER -i ccqa0 -j DROP
+          if ! pnpm --filter citizens-connect exec supabase db start \
+            --workdir "$GITHUB_WORKSPACE" --network-id "$QA_NETWORK" \
+            >"$RUNNER_TEMP/connect-db-start.log" 2>&1; then
+            grep -oE 'Applying migration [a-zA-Z0-9_.-]+|SQLSTATE [0-9A-Z]{5}|Error response from daemon|failed to [a-zA-Z ]{1,60}|[Hh]ealth check|connection refused|[Tt]oo [Mm]any [Rr]equests|[Pp]ermission denied|[Tt]imed out|[Ii]nvalid config|[Uu]nknown flag|context deadline exceeded|duplicate key|[Pp]ulling image|[Mm]anifest unknown|[Nn]o such image|[Nn]etwork [a-zA-Z0-9_.-]+ not found' \
+              "$RUNNER_TEMP/connect-db-start.log" | tail -n 12 || true
+            echo "::error::Unable to initialize the local migration lineage."
+            exit 1
+          fi
+          sudo iptables -C DOCKER-USER -i ccqa0 -j DROP
+          test "$(docker port supabase_db_citizens-connect 5432/tcp)" = 127.0.0.1:54322
+          test "$(docker inspect --format='{{range $name, $network := .NetworkSettings.Networks}}{{$name}}{{end}}' supabase_db_citizens-connect)" = "$QA_NETWORK"
+
+      - name: Check the existing rollback-only permissions contract
+        shell: bash
+        run: |
+          probe=docs/audit/probes/200_lock_anon_secdef_execute.probe.sql
+          result="$RUNNER_TEMP/connect-permissions.log"
+          # The existing probe raises a final exception to roll all fixtures back.
+          # Require its complete expected report as well as psql's error exit.
+          status=0
+          docker exec -i supabase_db_citizens-connect psql -X -U postgres -d postgres \
+            --set ON_ERROR_STOP=1 <"$probe" >"$result" 2>&1 || status=$?
+          expected=15
+          passed="$(grep -cE '^(ERROR:  )?PASS ' "$result" || true)"
+          failed="$(grep -cE '^(ERROR:  )?FAIL ' "$result" || true)"
+          printf 'Permissions contract: %s passed, %s failed, %s expected.\n' "$passed" "$failed" "$expected" | tee -a "$GITHUB_STEP_SUMMARY"
+          test "$status" -eq 3 && test "$passed" -eq "$expected" && test "$failed" -eq 0
+
+      - name: Release the disposable database and its network
+        if: always()
+        shell: bash
+        run: |
+          if docker container inspect supabase_db_citizens-connect >/dev/null 2>&1; then
+            pnpm --filter citizens-connect exec supabase stop --no-backup \
+              --workdir "$GITHUB_WORKSPACE" >/dev/null
+          fi
+          if docker network inspect "$QA_NETWORK" >/dev/null 2>&1; then
+            docker network rm "$QA_NETWORK" >/dev/null
+          fi
+          if sudo iptables -C DOCKER-USER -i ccqa0 -j DROP 2>/dev/null; then
+            sudo iptables -D DOCKER-USER -i ccqa0 -j DROP
+          fi
