@@ -17,7 +17,7 @@
 export type Kind = 'event' | 'place' | 'contributor';
 export interface Point { lat: number; lng: number }
 type Ring = import('./moments-lib').Ring;
-interface Listed { moment?: Ring; kind?: string | null; id: string; category?: string; status?: string; visibility?: string; coverPhoto?: string; website?: string; createdAt?: string; lat?: number | null; lng?: number | null; organizerId?: string | null; organizerName?: string; volunteeringEnabled?: boolean }
+interface Listed { moment?: Ring; kind?: string | null; id: string; category?: string; status?: string; visibility?: string; coverPhoto?: string; gallery?: string[]; website?: string; createdAt?: string; lat?: number | null; lng?: number | null; organizerId?: string | null; organizerName?: string; volunteeringEnabled?: boolean; description?: string }
 export interface EventIn extends Listed { coHostIds?: string[]; title?: string; startsAt?: string; endsAt?: string; location?: string; seriesId?: string; placeId?: string }
 export interface PlaceIn extends Listed { name?: string; address?: string; openHours?: string }
 export interface PersonIn extends Listed { name?: string; kind?: string | null; profilePhoto?: string; location?: string; noFixedLocation?: boolean; openToCollaborate?: boolean; slug?: string | null; bio?: string }
@@ -30,7 +30,9 @@ export interface Row {
   key: string; id: string; type: Kind; title: string; what: string; kindWord: string; cat: string; group: string; where: string; address: string;
   start: number; end: number; hours: string; photo: string; ownerId: string; ownerName: string; site: string; helps: boolean; born: number;
   series: string; placeId: string; online: boolean; roams: boolean; collab: boolean; lat: number; lng: number; pinned: boolean; km: number; out: { until: number } | null; blob: string;
+  says: string;                  // its name, what it is and its own words about itself: what search reads beside the blob
   pic: string; whole: boolean;   // the profile picture of whoever runs it, and whether all of it is to be seen (a logo)
+  cover: string;                 // the photo its listing opens with: its own, or for a place without one its organisation's. Never a logo
   moment: Ring;                  // the ring round that picture
   soon: boolean;                 // something is coming up there: an event at this place, or one this Contributor runs or runs with somebody
 }
@@ -97,14 +99,17 @@ export function rowsOf(src: Sources, popUps: PopUpIn[], now: number, from: From 
     const found = D.getItemCategory({ category: cat, type }) as { name?: string } | null;
     const what = cat && found && found.name ? found.name : '';
     const runs = type === 'contributor' ? x as PersonIn : who.get(x.organizerId || '');
+    // one choice for its card and its listing, so the two always match: its own photo, else a place shows its organisation's (founder, 2026-12-28)
+    const cover = safe(x.coverPhoto || (x.gallery || [])[0] || (type === 'place' && runs ? runs.coverPhoto : ''));
     const row: Row = {
       pic: safe(runs && runs.profilePhoto), whole: !!runs && window.UI.logoFit(runs.kind) === 'contain', moment: x.moment || '',
       key: type + ':' + x.id, id: x.id, type, what: type === 'event' ? '' : what, kindWord: what, cat, group: groupOf(cat), where: areaName(more.address),
-      start: 0, end: 0, hours: '', photo: safe(x.coverPhoto), ownerId: x.organizerId || '', ownerName: names.get(x.organizerId || '') || x.organizerName || '',
+      start: 0, end: 0, hours: '', photo: cover, cover, ownerId: x.organizerId || '', ownerName: names.get(x.organizerId || '') || x.organizerName || '',
       site: x.website || '', helps: !!x.volunteeringEnabled, born: ms(x.createdAt), series: '', placeId: '', online: false, roams: false, collab: false,
-      lat, lng, pinned, km: from && pinned ? window.MapV2Nearby.metersBetween(from, { lat, lng }) / 1000 : NaN, out: null, blob: '', soon: false, ...more,
+      lat, lng, pinned, km: from && pinned ? window.MapV2Nearby.metersBetween(from, { lat, lng }) / 1000 : NaN, out: null, blob: '', says: '', soon: false, ...more,
     };
     row.blob = fold([row.title, what, row.address, row.ownerName, type === 'contributor' ? row.what : W.word[type], row.hours].join(' '));
+    row.says = fold([row.title, row.what, (type === 'contributor' ? (x as PersonIn).bio : x.description) || ''].join(' '));
     out.push(row);
   };
   (src.events || []).forEach((e) => {
@@ -118,6 +123,7 @@ export function rowsOf(src: Sources, popUps: PopUpIn[], now: number, from: From 
     const at = popUps.find((p) => p.contributorId === c.id && ms(p.endsAt) > now) || null;
     const seen: Listed = at ? { ...c, lat: at.lat, lng: at.lng } : c;
     add('contributor', { ...seen, coverPhoto: c.coverPhoto || c.profilePhoto }, {
+      cover: safe(c.coverPhoto),
       title: c.name || '', address: (at && at.spot) || c.location || '', roams: !!c.noFixedLocation, collab: !!c.openToCollaborate, out: at ? { until: ms(at.endsAt) } : null,
       ...(c.category ? {} : { what: kindWord(c.kind) }), ...(c.kind === 'business' && !groupOf(c.category) ? { group: 'business' } : {}),
     });
@@ -182,9 +188,9 @@ export function under(r: Row, now: number, timed?: boolean) {
   const s = timed ? null : r.type === 'event' ? (r.start ? { text: whenLine(r.start) } : null) : stat(r, now);
   return [s ? s.text : '', r.where, isNum(r.km) ? W.km(kmText(r.km)) : ''].filter(Boolean).join(', ');
 }
-/** The line under its name on its own sheet: what it is, where, and how far, said the way it was measured. */
+/** The line under its name on its own sheet: what it is, where, and how far, said the way it was measured. Measured from nowhere a person would know, it is not said. */
 export function about(r: Row, from: From | null, city: string) {
-  const far = !isNum(r.km) || !from ? '' : from.mine ? W.away(kmText(r.km)) : W.centre(kmText(r.km), city);
+  const far = !isNum(r.km) || !from ? '' : from.mine ? W.away(kmText(r.km)) : city ? W.centre(kmText(r.km), city) : '';
   return [r.what, r.where, far].filter(Boolean).join(', ');
 }
 
@@ -354,12 +360,39 @@ export function newsFrom(r: Row, rows: Row[], posts: PostIn[], now: number) {
 // ── search ──────────────────────────────────────────────────────────
 const SMALL = ['the', 'for', 'and', 'with', 'near', 'place', 'somewhere', 'something'];
 export const wordsOf = (q: string) => fold(q).split(/[^a-z0-9]+/).filter((w) => w.length > 2 && SMALL.indexOf(w) === -1).map((w) => (w.length > 3 ? w.replace(/s$/, '') : w));
-export const hits = (words: string[], text: string) => { const t = fold(text); return words.some((w) => t.indexOf(w) !== -1); };
-/** Listings that answer the words, best answer first: more of the words, then nearer. */
+/** "tutoring", "tutors" and "tutor" are one word to a search, as long as enough of it is left to mean something. */
+const rootOf = (w: string) => { const r = w.replace(/(?:ing|er|or)$/, ''); return r.length >= 5 ? r : w; };
+const LONG = 5;                // a word this long is found at the start of another ("teach" in "teacher"); a shorter one only as itself ("rest", never "restaurant")
+const plain = (w: string) => w.replace(/[^a-z0-9 -]/g, '');
+const finder = (words: string[]) => (words.length ? new RegExp('(?:^|[^a-z0-9])(?:' + words.map((w) => (w.length >= LONG ? plain(w) : plain(w) + '(?:s|es|ing)?(?![a-z0-9])')).join('|') + ')') : null);
+/** Whether a text says one of the words, in any of its forms. */
+export const hits = (words: string[], text: string) => { const t = fold(text); return words.some((w) => t.indexOf(w) !== -1) || !!finder(words.map(rootOf))?.test(t); };
+/** Listings that say the words, best answer first: more of the words, those in its name or address before those in its description, then nearer. */
 export function searchRows(rows: Row[], q: string) {
-  const words = wordsOf(q);
-  const score = (r: Row) => words.filter((w) => r.blob.indexOf(w) !== -1).length;
+  const words = wordsOf(q).map((w) => ({ w, own: finder([rootOf(w)]) }));
+  const score = (r: Row) => words.reduce((n, { w, own }) => n + (r.blob.indexOf(w) !== -1 || own?.test(r.blob) ? 3 : own?.test(r.says) ? 2 : 0), 0);
   return nearest(rows).map((r) => ({ r, n: score(r) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n).map((x) => x.r);
+}
+/** Words that belong together (search_words, migration 233): rows an admin keeps, none of them here. */
+export interface Family { id: string; icon: string; words: string[] }
+/** The families somebody's words belong to: "tutoring" belongs to teaching. */
+export function familiesOf(families: Family[], q: string) {
+  return wordsOf(q).length ? families.filter((f) => !!finder(f.words)?.test(fold(q))) : [];
+}
+/** What says another word of the same family. It is close to what was asked, not the answer, so it is shown as that. */
+export function closeRows(rows: Row[], q: string, families: Family[]) {
+  const near = finder(familiesOf(families, q).flatMap((f) => f.words));
+  if (!near) return [];
+  const answers = new Set(searchRows(rows, q));
+  return nearest(rows.filter((r) => !answers.has(r) && near.test(r.says)));
+}
+/** The rooms a search leads to: the ones that say the words, and the ones that are close. */
+export function reasonsFor(q: string, families: Family[]) {
+  const words = wordsOf(q);
+  const near = finder(familiesOf(families, q).flatMap((f) => f.words));
+  const says = (r: { reason: Reason }) => r.reason.title + ' ' + r.reason.note;
+  const own = words.length ? REASONS.filter((r) => hits(words, says(r))) : [];
+  return { own, close: near ? REASONS.filter((r) => own.indexOf(r) === -1 && near.test(fold(says(r)))) : [] };
 }
 
 // ── what somebody asked Explore to look out for ─────────────────────
@@ -416,6 +449,6 @@ export function writeKept(k: Kept) { try { window.localStorage.setItem(KEY, JSON
 
 export const ExploreLib = {
   W, areaName, siteOf, kmText, rowsOf, rowFor, BELOW, around, like, comingUp, newsFrom, nearest, soonest, once, whenLine, stat, under, about, daysOf, fair, artistItems, monthOf, dayIn, isBusiness, isArtist, findIn, WHERE_TO, whereTo, newHere, meetsAgain, learning, sites,
-  ROOMS, REASONS, reasonOf, reasonRows, roomPics, KINDS, NEAR_CARDS, nearKinds, laterThisWeek, wordsOf, hits, searchRows, WHENS, FARS, NO_EYE, lookOuts, readKept, writeKept,
+  ROOMS, REASONS, reasonOf, reasonRows, roomPics, KINDS, NEAR_CARDS, nearKinds, laterThisWeek, wordsOf, hits, searchRows, familiesOf, closeRows, reasonsFor, WHENS, FARS, NO_EYE, lookOuts, readKept, writeKept,
 };
 window.ExploreLib = ExploreLib;

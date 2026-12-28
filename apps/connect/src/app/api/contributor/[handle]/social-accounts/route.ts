@@ -76,7 +76,7 @@ const json = (body: unknown, status = 200, headers?: Record<string, string>) =>
 const CONNECT_ERRORS: Record<string, { status: number; message: string }> = {
   not_found: { status: 422, message: "We could not find that YouTube channel. Paste the link of your channel or of one of your videos." },
   quota: { status: 503, message: "YouTube is busy right now. Please try again later today." },
-  key_rejected: { status: 503, message: "Connecting YouTube is not available right now. Please try again later." },
+  key_rejected: { status: 503, message: "YouTube is refusing Citizens' connection, so no channel can be connected at the moment. The problem is on our side, not with your channel." },
   unavailable: { status: 502, message: "YouTube could not be reached. Please try again in a minute." },
   store_failed: { status: 500, message: "Something went wrong while saving. Please try again." },
 };

@@ -4,7 +4,7 @@
 //  Explore has two sizes. The pull-up over the map (explore-near) is "a quick select and scroll glimpse"; this page digs deeper.
 //
 //  The page, top to bottom: the search, what popped up, What do you need? (six rooms, as bubbles), What's on, Artists, Watch and
-//  listen, Business, More that's new (more bubbles, and Choose), Join in, Learn something, Worth a visit, More from Citizens. A
+//  listen, Business, More that's new (more bubbles, and Choose), Join in, Learn something, Find it in the Kingdom, Worth a visit, More from Citizens. A
 //  bubble pressed opens as a card in the page; the minus on a card makes it a bubble again.
 //
 //  "Can it please only be there if we have anything listed for it. Nothing must ever be hard coded or made up." (founder, 2026-12-26):
@@ -104,26 +104,34 @@ function Outings({ x, s, shrink }: { x: Explore; s: Sheets; shrink?: () => void 
     h(K.Btn, { words: name ? W.biz.seeWhere(name, out.rows.length) : W.biz.see(out.rows.length), quiet: true, go: () => s.open('biz') }));
 }
 
-/** What answers the words in the search field, kind by kind. Nothing found: Explore can keep looking. */
+/** What answers the words in the search field, kind by kind. Nothing found: ask for it in public, or Explore keeps looking. */
 function Found({ x, s, q, room }: { x: Explore; s: Sheets; q: string; room: (id: RoomId, reason: string) => void }) {
-  const L = window.ExploreLib;
   const K = window.ExploreKit;
-  const W = L.W;
-  const words = L.wordsOf(q);
-  const starts = L.REASONS.filter((r) => L.hits(words, r.reason.title + ' ' + r.reason.note) && window.ExploreSheets.reasonsIn(x, r.room).indexOf(r.reason) !== -1);
-  const rows = L.once(L.searchRows(x.rows, q)).slice(0, 30);
-  const watch = x.watch.filter((m) => L.hits(words, m.title + ' ' + m.sub));
-  const posts = x.app.newsPosts.filter((p) => !!p.title && x.rows.some((r) => r.type === 'contributor' && r.id === p.contributorId) && L.hits(words, p.title + ' ' + (p.body || ''))).slice(0, 10);
-  const services = x.services.filter((g) => L.hits(words, g.name) || g.list.some((o) => L.hits(words, o.headline)));
-  const none = !starts.length && !rows.length && !watch.length && !posts.length && !services.length;
-  if (!words.length) return null;
+  const W = window.ExploreLib.W;
+  const a = window.ExploreSheets.answersTo(x, q);
+  if (!a.words.length) return null;
+  const said = q.trim().slice(0, 60);
+  const rooms = (list: typeof a.starts) => h(K.Pills, { label: W.startRooms, wrap: true, list: list.map((r): Chip => ({ id: r.reason.id, label: r.reason.title, go: () => room(r.room.id, r.reason.id) })) });
   return h(React.Fragment, null,
-    starts.length ? h(React.Fragment, null, h(K.Head, { title: W.start }), h(K.Pills, { label: W.startRooms, wrap: true, list: starts.map((r): Chip => ({ id: r.reason.id, label: r.reason.title, go: () => room(r.room.id, r.reason.id) })) })) : null,
-    rows.length ? h(React.Fragment, null, h(K.Head, { title: W.found }), h(K.Lines, { rows: rows.map(s.line) })) : null,
-    watch.length ? h(React.Fragment, null, h(K.Head, { title: W.watch }), h(K.Media, { list: watch })) : null,
-    posts.length ? h(React.Fragment, null, h(K.Head, { title: W.updates }), h(K.Lines, { rows: posts.map((p): Line => ({ key: p.id, icon: 'horn', title: p.title || '', sub: (x.find('contributor:' + p.contributorId) || { title: '' }).title, go: () => s.open('post:' + p.id) })) })) : null,
-    services.length ? h(React.Fragment, null, h(K.Head, { title: W.services }), h(K.Lines, { rows: services.map((g): Line => ({ key: g.id, icon: g.icon, title: g.name, sub: W.servicesWhy, go: () => s.open('svc:' + g.id) })) })) : null,
-    none ? h(React.Fragment, null, h(K.Head, { title: W.none }), h(K.Note, null, W.noneWhy), h(K.Btn, { words: W.noneGo, go: () => s.open('eye:' + q.trim().slice(0, 60)) })) : null);
+    a.none ? h(React.Fragment, null, h(K.Head, { title: W.none }), h(K.Note, null, W.kingdom.noneWhy), h(K.Btn, { words: W.kingdom.ask, go: () => s.open('ask:' + said) }), h(K.Btn, { words: W.noneGo, quiet: true, go: () => s.open('eye:' + said) })) : null,
+    a.starts.length ? h(React.Fragment, null, h(K.Head, { title: W.start }), rooms(a.starts)) : null,
+    a.rows.length ? h(React.Fragment, null, h(K.Head, { title: W.found }), h(K.Lines, { rows: a.rows.map(s.line) })) : null,
+    a.watch.length ? h(React.Fragment, null, h(K.Head, { title: W.watch }), h(K.Media, { list: a.watch })) : null,
+    a.posts.length ? h(React.Fragment, null, h(K.Head, { title: W.updates }), h(K.Lines, { rows: a.posts.map((p): Line => ({ key: p.id, icon: 'horn', title: p.title || '', sub: (x.find('contributor:' + p.contributorId) || { title: '' }).title, go: () => s.open('post:' + p.id) })) })) : null,
+    a.services.length ? h(React.Fragment, null, h(K.Head, { title: W.services }), h(K.Lines, { rows: a.services.map((g): Line => ({ key: g.id, icon: g.icon, title: g.name, sub: W.servicesWhy, go: () => s.open('svc:' + g.id) })) })) : null,
+    a.close.rows.length || a.close.starts.length ? h(React.Fragment, null, h(K.Head, { title: W.kingdom.close }), a.close.starts.length ? rooms(a.close.starts) : null, a.close.rows.length ? h(K.Lines, { rows: a.close.rows.map(s.line) }) : null) : null,
+    a.none ? null : h(K.Head, { title: W.kingdom.notIt, link: W.kingdom.ask, go: () => s.open('ask:' + said) }));
+}
+
+/** "Find it in the Kingdom": its script is fetched when Explore opens (later.tsx, group 'find'), and nothing stands there until it is here. */
+function Kingdom(props: { x: Explore; s: Sheets; room: (id: RoomId, reason: string) => void }) {
+  const [here, setHere] = useState(!!window.KingdomFind);
+  useEffect(() => {
+    let on = true;
+    if (!here) window.CCLater.load('find').then(() => { if (on) setHere(!!window.KingdomFind); }, () => {});
+    return () => { on = false; };
+  }, [here]);
+  return here ? h(window.KingdomFind, props) : null;
 }
 
 function Page() {
@@ -210,8 +218,10 @@ function Page() {
     h(K.Lines, { rows: [{ key: 'wear', icon: 'shirt', title: W.wear, sub: W.wearWhy, href: (window.CITIZENS.apps.find((a) => a.slug === 'wear') || { href: '' }).href }] }));
   // The end of the page, the very same quiet corner as Me's (founder, 2026-12-26): what somebody kept, and a word to the team.
   const quiet = h(K.Open, { key: 'quiet', id: 'quiet' }, h(window.QuietCorner.Corner, { onSaved: () => s.open('saved'), onSuggest: () => s.open('suggest') }));
+  const kingdom = h(Kingdom, { key: 'kingdom', x, s, room: openRoom });
   const cards = !rows.length ? [
     x.loaded ? h(K.Open, { key: 'empty', id: 'empty' }, h(K.Spot, { title: x.city ? W.empty(x.city) : W.emptyAll, text: W.emptyWhy, words: W.emptyGo, quiet: true, go: () => app.go('do') })) : null,
+    x.loaded ? kingdom : null,
     family,
     quiet,
   ] : [
@@ -228,6 +238,7 @@ function Page() {
     at.up.filter(live).map(topic),
     joins.length ? h(K.Open, { key: 'join', id: 'join' }, h(K.Head, { title: W.join, sub: W.joinWhy }), lines(joins)) : null,
     learn.length ? h(K.Open, { key: 'learn', id: 'learn' }, h(K.Head, { title: W.learn }), lines(learn)) : null,
+    kingdom,
     sites.length ? h(K.Open, { key: 'sites', id: 'sites' }, h(K.Head, { title: W.visit, sub: W.visitWhy }), h(K.Sites, { list: sites })) : null,
     family,
     quiet,

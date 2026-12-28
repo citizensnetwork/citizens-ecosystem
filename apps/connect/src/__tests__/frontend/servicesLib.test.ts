@@ -1,5 +1,5 @@
 /**
- * Offer services (migration 222, `src/frontend/app/services-lib.tsx`): the category list matches the migration's seed,
+ * Offer services (migrations 222 and 233, `src/frontend/app/services-lib.tsx`): the category list matches the migration's seed,
  * search words find the right niches, texts are cleaned the way the database checks them, and the finder ranks one row
  * per service, nearest first.
  */
@@ -28,7 +28,7 @@ beforeAll(() => {
   S = loadFrontend("services-lib.tsx", { UI: { safeUrl: (u: string) => (/^https:\/\//.test(u) ? u : "") } }).CCServicesLib as Lib;
 });
 
-const sql = readFileSync(join(process.cwd(), "../../supabase/migrations/222_offered_services.sql"), "utf8");
+const sql = ["222_offered_services.sql", "233_public_asks.sql"].map((f) => readFileSync(join(process.cwd(), "../../supabase/migrations", f), "utf8")).join("\n");
 /** The seeded rows: (id, parent_id, name, icon, sort, needs_review). */
 const seed = [...sql.matchAll(/\('([a-z0-9-]+)',\s*(null|'([a-z0-9-]+)'),\s*'((?:[^']|'')+)',\s*'[A-Za-z0-9]+',\s*\d+,\s*(true|false)\)/g)].map((m) => ({
   id: m[1], parent: m[3] || null, name: m[4].replace(/''/g, "'"), review: m[5] === "true",
@@ -47,7 +47,7 @@ describe("the category list", () => {
   });
 
   it("holds Kids & care, and only it, for a check", () => {
-    expect(seed.filter((r) => r.review).map((r) => r.id).sort()).toEqual(["childminding", "face-painting", "first-aid", "kids-care", "kids-programmes"]);
+    expect(seed.filter((r) => r.review).map((r) => r.id).sort()).toEqual(["childminding", "face-painting", "first-aid", "kids-care", "kids-programmes", "tutoring"]);
     expect(S.needsReview("face-painting")).toBe(true);
     expect(S.needsReview("pa-hire")).toBe(false);
   });

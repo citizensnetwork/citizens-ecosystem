@@ -3,17 +3,20 @@
  * there if we have anything listed for it. Nothing must ever be hard coded or made up").
  */
 import { describe, it, expect, beforeAll, beforeEach } from "vitest";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { loadExplore, NOW, events, places, contributors, w } from "./support/exploreScreens";
 
 type Row = { id: string; where: string; pinned: boolean; start: number };
 type Reason = { id: string };
+type Family = { id: string; icon: string; words: string[] };
 type Kept = { look: string[]; eye: Record<string, unknown>; off: string[] };
 type Lib = {
   rowsOf: (src: unknown, popUps: unknown[], now: number, from: unknown) => Row[]; once: (r: Row[]) => Row[]; areaName: (a: string) => string;
   stat: (r: Row, now: number) => { text: string; day?: number } | null; about: (r: Row, from: unknown, city: string) => string; daysOf: (r: Row[], now: number) => { rows: Row[] }[];
   whereTo: (r: Row[]) => { id: string; rows: Row[] }[]; nearKinds: (r: Row[], now: number, km: number) => { id: string; rows: Row[] }[]; ROOMS: { id: string }[]; reasonOf: (id: string) => { reason: Reason } | null;
   reasonRows: (o: Reason, r: Row[], all: Row[], now: number) => Row[]; meetsAgain: (r: Row[]) => Row[]; newHere: (r: Row[], now: number) => Row[];
-  sites: (r: Row[], day: number) => { site: unknown }[]; siteOf: (u: string) => unknown; searchRows: (r: Row[], q: string) => Row[]; NO_EYE: Record<string, unknown>;
+  sites: (r: Row[], day: number) => { site: unknown }[]; siteOf: (u: string) => unknown; searchRows: (r: Row[], q: string) => Row[]; closeRows: (r: Row[], q: string, f: Family[]) => Row[]; familiesOf: (f: Family[], q: string) => Family[]; reasonsFor: (q: string, f: Family[]) => { own: { reason: Reason }[]; close: { reason: Reason }[] }; NO_EYE: Record<string, unknown>;
   lookOuts: (eye: unknown, r: Row[], now: number) => Row[]; readKept: () => Kept; writeKept: (k: unknown) => void;
 };
 let L: Lib;
@@ -119,6 +122,37 @@ describe("search and look-outs", () => {
     expect(ids(L.searchRows(rows(), "café in Hatfield"))[0]).toBe("p-cafe");
     expect(L.searchRows(rows(), "the")).toEqual([]);
     expect(L.searchRows(rows(), "submarine")).toEqual([]);
+  });
+
+  describe("words people really type (founder, 2026-12-28)", () => {
+    const seed = readFileSync(join(process.cwd(), "../../supabase/migrations/233_public_asks.sql"), "utf8");
+    const families = [...seed.matchAll(/^ {2}\('([a-z-]+)',\s*\d+,\s*'([a-z]+)',\s*array\[([^\]]+)\]\)/gm)].map((m) => ({ id: m[1], icon: m[2], words: [...m[3].matchAll(/'([^']+)'/g)].map((x) => x[1]) }));
+    const event = (id: string, title: string, description: string) => ({ ...events[1], id, title, description, category: "culture-social" });
+    const list = () => L.rowsOf({ events: [event("e-maths", "Saturday maths", "With a patient tutor"), event("e-budget", "Budget basics", "A short workshop"), event("e-eat", "Sunday lunch", "At a restaurant in town")], places: [], contributors }, [], NOW, FROM);
+
+    it("reads a listing's own description, in any form of the word, after what its name says", () => {
+      for (const q of ["tutor", "tutors", "tutoring"]) expect(ids(L.searchRows(list(), q)), q).toEqual(["e-maths"]);
+      expect(ids(L.searchRows([...list()].reverse(), "lunch workshop"))[0]).toBe("e-eat");
+    });
+
+    it("a short word is only itself: rest is not a restaurant", () => {
+      expect(L.searchRows(list(), "rest")).toEqual([]);
+    });
+
+    it("what belongs with the word is close, not the answer", () => {
+      expect(families.length).toBeGreaterThan(20);
+      expect(L.familiesOf(families, "maths tutoring").map((f) => f.id)).toEqual(["learning"]);
+      expect(L.familiesOf(families, "restaurant").map((f) => f.id)).toEqual(["food"]);
+      expect(ids(L.closeRows(list(), "tutor", families))).toEqual(["e-budget"]);
+      expect(L.closeRows(list(), "submarine", families)).toEqual([]);
+      expect(L.reasonsFor("tutor", families).close.map((r) => r.reason.id)).toContain("learn");
+      expect(L.reasonsFor("teach", families).own.map((r) => r.reason.id)).toContain("faith");
+    });
+
+    it("every family has an icon the app really has", () => {
+      const icons = Object.keys((w.ExploreKit as { IC: object }).IC);
+      expect(families.filter((f) => !icons.includes(f.icon))).toEqual([]);
+    });
   });
 
   it("nothing asked finds nothing; what is asked keeps to its days and its distance", () => {

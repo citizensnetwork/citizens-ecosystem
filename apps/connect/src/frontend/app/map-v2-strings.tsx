@@ -756,7 +756,17 @@ export const MapV2Strings = {
     tell: 'Looking for something?', tellWhy: 'It pops up here when it\u2019s listed', tellGo: 'Tell Explore', tellCard: 'Tell Explore what to look out for',
     asked: 'You asked for this', newWeek: 'New this week',
     start: 'Start here', startRooms: 'Rooms', found: 'Events, places and people', updates: 'News and updates', services: 'Services', servicesWhy: 'People near you who offer this',
-    none: 'Nothing yet', noneWhy: 'Not listed yet, but we can keep looking', noneGo: 'Let me know when someone does',
+    none: 'Nothing yet', noneGo: 'Let me know when someone does',
+    // Find it in the Kingdom: the search further down, and what people ask for in public (explore-kingdom.tsx; founder, 2026-12-28)
+    kingdom: {
+      title: 'Find it in the Kingdom', label: 'Find it in the Kingdom', hint: 'A choir, a plumber, a friend', clear: 'Clear', results: 'What we found',
+      none: (q: string) => (q.split(/\s+/).length > 3 ? 'Not here yet' : 'No ' + q + ' here yet'), noneWhy: 'Somebody out there might have it', close: 'Close to it', notIt: 'Not it?', ask: 'Ask for it', more: (n: number) => 'See ' + n + ' more',
+      // Kingdom Needs is what the asks are called anywhere outside that block; inside it their title is "What people are looking for" (founder, 2026-12-28)
+      needs: 'Kingdom Needs', askWhy: 'Everyone on Connect can see it', what: 'What are you looking for?', whatHint: 'A maths tutor', say: 'Say a bit more', sayHint: 'Twice a week, afternoons', where: 'Where', anywhere: 'Anywhere',
+      send: (n: string) => 'Ask everyone as ' + n, short: 'Write what you\u2019re looking for first.', posted: 'It\u2019s up. Answers come in your messages.', failed: 'Not posted. Try again.', limit: 'That\u2019s enough asks for now. Close one first.', signIn: 'Sign in to ask.', noEmails: 'Leave out phone numbers and emails. People answer in your messages.',
+      people: 'What people are looking for', open: (n: number) => 'What people are looking for, ' + n + ' open', shrink: 'Make it smaller', of: (what: string, where: string) => [what, where].filter(Boolean).join(', '), until: (d: string) => 'Until ' + d,
+      help: 'I can help', canHelp: (what: string) => 'Hello! I can help with this: ' + what, found: 'Found it', down: 'Take it down', yours: 'Yours', thanks: 'Glad you found it', gone: 'Taken down', notSaved: 'That didn\u2019t save. Try again.',
+    },
     goTo: 'Go to', meet: 'Meet', sit: 'Go and sit', brings: 'What brings you here', people: 'People who can help', seeWho: 'See who offers it near you',
     missing: 'Don\u2019t see what you\u2019re looking for?', missingWhy: 'We can look out for it, or start it yourself', lookFor: 'Look out for this', lookingFor: 'We\u2019re looking out for you',
     added: 'Added to what you\u2019re looking for', dropped: 'Taken off your list',
@@ -780,7 +790,7 @@ export const MapV2Strings = {
     near: { title: 'Near you', all: 'All of Explore', open: 'Open the whole Explore page', show: 'Show what is near', lower: 'Lower this and see the map', kinds: 'What kind', nothing: 'Nothing is listed near here yet', now: (n: number) => n + ' open or on today', within: (n: number, km: number) => n + ' within ' + km + ' km', here: (n: number) => n + ' around here', again: ', press again to open', later: 'Later this week' },
     kinds: { now: 'Now', eat: 'Eat and coffee', worship: 'Worship', serve: 'Serve', learn: 'Learn', meet: 'Meet', biz: 'Business' },
     word: { event: 'Event', place: 'Place', ministry: 'Ministry', organization: 'Organisation', business: 'Business', individual: 'Artist or individual' },
-    km: (n: string) => n + ' km', away: (n: string) => n + ' km away', centre: (n: string, city: string) => n + ' km from the middle of ' + (city || 'the map'),
+    km: (n: string) => n + ' km', away: (n: string) => n + ' km away', centre: (n: string, city: string) => n + ' km from the middle of ' + city,
     inPlace: (what: string, where: string) => what + ' in ' + where,
     time: {
       open24: 'Open all day', closesAt: (t: string) => 'Open until ' + t, opensAt: (t: string) => 'Opens at ' + t, opensTomorrow: (t: string) => 'Opens tomorrow, ' + t,
@@ -913,6 +923,7 @@ export const MapV2Strings = {
       event_update: 'update',
       lets_activity: 'Let\u2019s',
       lets_poll: 'poll',
+      ask: 'ask',
     },
     details: 'Tell us more (optional, 1000 max)',
     counter: (n) => n + '/1000',

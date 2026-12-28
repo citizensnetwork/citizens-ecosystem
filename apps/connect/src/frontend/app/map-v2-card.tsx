@@ -173,11 +173,11 @@ function Card(props) {
   const titleEl = title ? h('span', { id: titleId, 'data-mv2': 'row-title' }, title) : null;
   const metaKids = [];
   parts.forEach((p, i) => {
-    if (i) metaKids.push(h('span', { key: 'd' + i, 'aria-hidden': 'true' }, ' · '));
+    if (i) metaKids.push(h('span', { key: 'd' + i }, ' · '));      // part of its name, as it is part of what is read (axe: label-content-name-mismatch)
     metaKids.push(h('span', { key: 'm' + i, 'data-mv2': 'row-meta', 'data-host': p.host ? '' : undefined }, p.text));
   });
   if (liveWord) {
-    if (parts.length) metaKids.push(h('span', { key: 'ld', 'aria-hidden': 'true' }, ' · '));
+    if (parts.length) metaKids.push(h('span', { key: 'ld' }, ' · '));
     metaKids.push(h('span', { key: 'live', 'data-mv2': 'card-live' },
       h('span', { 'data-mv2': 'card-live-dot', 'aria-hidden': 'true' }),
       h('span', null, liveWord)));
@@ -190,6 +190,7 @@ function Card(props) {
     variant === 'event' ? null : line,
     titleEl,
     variant === 'event' ? line : null,
+    titleEl && metaEl ? ' ' : null,      // two lines, so two words; the column does not draw it
     metaEl,
     excerptEl,
     moreEl);

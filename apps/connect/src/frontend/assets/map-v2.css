@@ -286,6 +286,7 @@
   --pin-lit-scale: 1.25;                    /* the pin a card has chosen */
   --grp-worship: #7040b5;
   --grp-serve: #087d69;
+  --grp-serve-deep: #076352;                /* the same, deep enough for white words on a lighter pill of it (Find it in the Kingdom) */
   --grp-culture: #c14f2a;
   --grp-learn: #245fba;
   --grp-audiences: #b33272;

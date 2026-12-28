@@ -126,6 +126,42 @@ describe("a listing in the panel of a pin", () => {
     expect($(".ex-portrait-go")).toBeNull();                         // nothing to open
   });
 
+  it("opens with its cover, sharp; a place without one shows its organisation's; a logo is no cover (founder, 2026-12-28)", async () => {
+    const cover = "https://pics.test/hall.jpg";
+    const pic = () => $(".ex-hero-pic img")?.getAttribute("src") || "";
+    await peek([places[0]]);
+    expect(pic()).toBe(places[0].coverPhoto);
+    expect($("[data-row-kind='gallery']")).toBeNull();              // one photo is the cover, not a row as well
+    cleanup();
+    const bare = { ...places[0], coverPhoto: "" };
+    const runs = (over: Any) => contributors.map((c) => (c.id === places[0].organizerId ? { ...c, ...over } : c));
+    start({ places: [bare], contributors: runs({ coverPhoto: cover }) });
+    await peek([bare]);
+    expect(pic()).toBe(cover);
+    cleanup();
+    await peek([bare], { raised: false });                          // its card shows the very same one
+    expect($(".ex-ncard .ex-fill")!.getAttribute("src")).toBe(cover);
+    expect($(".ex-ncard-none")).toBeNull();
+    cleanup();
+    start({ places: [bare], contributors: runs({ coverPhoto: "", profilePhoto: "https://pics.test/logo.png" }) });
+    await peek([bare]);
+    expect(pic()).toBe("");
+    cleanup();
+    await peek([bare], { raised: false });
+    expect($(".ex-ncard-none")).not.toBeNull();                     // a logo is no cover on the card either
+    cleanup();
+    await peek([bare]);
+    expect($(".ex-hero")!.hasAttribute("data-cover")).toBe(false);
+  });
+
+  it("says no distance on the map while nobody knows where the person is, and from them when they share it", async () => {
+    await peek([places[0]], { view: { centre: { lat: -33.9, lng: 18.4 }, user: null } });
+    expect($(".ex-sheet-top p")!.textContent).toBe("Hospitality & Cafés, Hatfield");
+    cleanup();
+    await peek([places[0]], { view: { centre: { lat: -33.9, lng: 18.4 }, user: PTA } });
+    expect($(".ex-sheet-top p")!.textContent).toMatch(/1 km away$/);
+  });
+
   it("has the top of a sheet: its name takes the focus, and the way out closes it all, or goes back to the listing it came from", async () => {
     await peek([places[0]]);
     const name = screen.getByRole("heading", { level: 2, name: "Olive Cafe" });

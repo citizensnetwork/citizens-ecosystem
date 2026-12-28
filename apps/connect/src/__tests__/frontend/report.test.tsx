@@ -381,7 +381,7 @@ describe("where the button is wired", () => {
     expect(html.indexOf("app/report.tsx")).toBeLessThan(html.indexOf("app/auth.tsx"));
     expect(build.indexOf("'ui.tsx'")).toBeLessThan(build.indexOf("'report.tsx'"));
     expect(build.indexOf("'report.tsx'")).toBeLessThan(build.indexOf("'auth.tsx'"));
-    expect(html).toContain("app/report.tsx?v=20261227p");
+    expect(html).toContain("app/report.tsx?v=20261228a");
     // its stylesheet is joined into the page's one compiled stylesheet, in its old place (QA plan PR F3)
     expect(read("scripts/frontend-styles.js")).toContain("'assets/report.css'");
     expect(html).not.toContain('href="assets/report.css');

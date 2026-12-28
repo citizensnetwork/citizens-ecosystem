@@ -4,7 +4,7 @@
 //  The portal, the admin screens and the application for a listing are for the few who have one or ask for one, and their code was read and parsed before every
 //  visitor's first button (the budget: e2e/cold-entry.spec.ts). The build puts them in a script of their own
 //  (`laterFiles` in scripts/build-frontend.js) and names it on the app's own script tag as data-later. Do and its pages are a group of their
-//  own (`laterGroups`, data-later-do): everybody may open them, nobody needs them for the first button.
+//  own (`laterGroups`, data-later-do): everybody may open them, nobody needs them for the first button. Find it in the Kingdom is the group 'find', fetched when Explore opens.
 //
 //    window.CCLater.load(group)       fetches it once; a failed fetch may be asked for again. No group: the first script
 //    window.CCLater.Page({ name, group, props })    window[name] with those props, and a waiting line until it is here
@@ -15,7 +15,7 @@ const h = React.createElement;
 const { useState, useEffect } = React;
 const asked = new Map<string, Promise<void>>();
 /** The groups there are, and the data attribute each one's address stands in. */
-const HOLDS = { first: 'later', do: 'laterDo' } as const;
+const HOLDS = { first: 'later', do: 'laterDo', find: 'laterFind' } as const;
 /** The only addresses the build writes there (packages/frontend-build): nothing else is ever run. */
 const OURS = /^app\/later(?:-[a-z]+)?\.[0-9a-f]{10}\.js$/;
 
