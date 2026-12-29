@@ -529,12 +529,22 @@ const TABS: { id: Tab; icon: string }[] = [{ id: 'look', icon: 'Sparkles' }, { i
 const takes = (kind: string, part?: string) => (kind === 'contributor' || (kind === 'place' && !!part)) && (!part || part === LOOK || !!TAB_OF[part]);
 const LOOK = 'look';
 
+/**
+ * Until its choices are here. A dialog like the editor it makes room for: on the way from one page to another each takes over the other's step of
+ * the browser's history and the place focus goes back to, so one Back still leaves them all.
+ */
+function Waiting({ onClose }: { onClose: () => void }) {
+  const { card, heading } = K.useDialog({ onClose, onBack: onClose, guarded: true, covered: false });
+  return ReactDOM.createPortal(h('div', { ref: card, 'data-mv2': 'wz', 'data-look': '', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'pl-w' },
+    h('p', { id: 'pl-w', ref: heading, tabIndex: -1, 'data-mv2': 'pl-wait' }, window.MapV2Strings.later.waiting)), document.body);
+}
+
 interface EditorProps { kind: Kind; item: Org; part?: string; view?: string; onClose: () => void }
 function Editor({ kind, item: asked, part, view: firstView, onClose }: EditorProps) {
   const app = window.useApp() as unknown as App;
   const role = app.listingRole || (app.isContributor ? 'owner' : '');
   const display = K.useDisplay(role === 'owner' || role === 'editor' ? app.activeContributorId : '');
-  if (display.status === 'loading') return ReactDOM.createPortal(h('div', { 'data-mv2': 'wz', 'data-look': '', role: 'status' }, h('p', { 'data-mv2': 'pl-wait' }, window.MapV2Strings.later.waiting)), document.body);
+  if (display.status === 'loading') return h(Waiting, { onClose });
   // an organisation's cover and colour are its owner's; whoever may change a place may change how it looks
   return h(Open, { app, kind, asked, owns: kind === 'place' || role === 'owner', display, part, firstView, onClose });
 }

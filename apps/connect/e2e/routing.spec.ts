@@ -603,6 +603,10 @@ test.describe("Back is built from taps only (Chrome's history-manipulation inter
     await expect(page.locator('[data-screen="settings"]')).toBeVisible({ timeout: 15_000 });
     const scroller = page.locator("[data-screen='settings']");
     const scrolled = () => scroller.evaluate((e) => e.scrollTop);
+    // The screen fills in as its data comes. Scrolled before that, the browser moves it along with what grows above (scroll anchoring).
+    const height = () => scroller.evaluate((e) => e.scrollHeight);
+    await page.evaluate(() => document.fonts.ready);
+    await expect.poll(async () => { const was = await height(); await page.waitForTimeout(400); return (await height()) - was; }, { message: "the screen has settled" }).toBe(0);
     await scroller.evaluate((e) => {
       const pad = document.createElement("div");
       pad.style.height = "4000px";

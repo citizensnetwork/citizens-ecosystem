@@ -9,7 +9,7 @@
 //  Facebook + Instagram: "Connect with Facebook" logs the owner in at Facebook (no password ever reaches us); they then
 //  pick the Page, and its linked Instagram account comes with it. Both are marked verified, because logging in proves
 //  the owner manages them. The round trip is lib/social/metaFlow.ts; Facebook sends the browser back here with
-//  ?social=pick|none|cancelled|error, read once when this file loads.
+//  ?social=pick|none|cancelled|error, read once as the app opens (portal-lib.tsx).
 //
 //  TikTok: "Connect with TikTok" logs the owner in at TikTok the same way (lib/social/tiktokFlow.ts). There is no Page to
 //  pick, so TikTok's return trip connects the account directly and says ?social=tiktok|tiktok-scopes|tiktok-cancelled|
@@ -23,7 +23,7 @@
 //  enforces it (GET /api/contributor/<slug>/social-accounts says can_manage); this file only hides what would be refused.
 //  Nothing here is HTML from YouTube, Meta or TikTok: titles render as text and links go through window.UI.safeUrl.
 //
-//  Pieces: portal-kit.tsx (looked up as it draws: that file comes with the portal). Public surface: window.ConnectedAccounts.
+//  It comes with the portal (the later script). Pieces: portal-kit.tsx. Public surface: window.ConnectedAccounts.
 // ════════════════════════════════════════════════════════════════════
 const h = React.createElement;
 const { useState, useEffect, useCallback, useRef } = React;
@@ -56,8 +56,8 @@ const platformOf = (id: string) => PLATFORMS.find((p) => p.id === id) || PLATFOR
 const isMeta = (id: string) => id === 'facebook' || id === 'instagram';
 const LOGIN = { meta: { name: 'Facebook', site: 'https://www.facebook.com/' }, tiktok: { name: 'TikTok', site: 'https://www.tiktok.com/' } };
 
-// What Facebook's return trip says (lib/social/metaFlow.ts). Read once and taken out of the address bar, so a
-// refresh or a shared link never repeats it.
+// What Facebook's return trip says (lib/social/metaFlow.ts). The first script takes it out of the address bar (portal-lib.tsx), because
+// this file only comes with the portal, and by then the address has moved on.
 const RETURN_MESSAGES: Record<string, [string, string | null]> = {
   pick: ['Facebook is connected. Now choose the Page for your listing.', 'green'],
   none: ['Facebook did not share any Pages with Citizens. Connect again and tick your Page when Facebook asks.', 'red'],
@@ -68,17 +68,7 @@ const RETURN_MESSAGES: Record<string, [string, string | null]> = {
   'tiktok-cancelled': ['TikTok was not connected.', null],
   'tiktok-error': ['Connecting TikTok did not work. Please try again.', 'red'],
 };
-let returned: string | null = null;
-try {
-  const q = new URLSearchParams(window.location.search);
-  const social = q.get('social');
-  if (social && Object.prototype.hasOwnProperty.call(RETURN_MESSAGES, social)) {
-    returned = social;
-    q.delete('social');
-    const rest = q.toString();
-    window.history.replaceState(window.history.state, '', window.location.pathname + (rest ? '?' + rest : '') + window.location.hash);
-  }
-} catch (e) { /* no history API: the note just stays in the address */ }
+let returned: string | null = window.CCPortal.takeSocialReturn();
 
 const isNative = () => !!(window.CapCore && window.CapCore.isNativePlatform && window.CapCore.isNativePlatform());
 
@@ -300,20 +290,14 @@ function AccountMenu({ id, acc, onItems, onChannel, onWhere, onAutomatic }: { id
   });
 }
 
-/** A legal page's address: beside the app on the web; on the public site from the phone app, which has no such page. */
-function legalHref(path: string) {
-  const R = window.CC_ROUTES;
-  if (!R) return path;
-  return (isNative() && R.publicUrl && R.publicUrl(path, { native: true })) || R.appUrl(path);
-}
 function LegalLinks() {
   const native = isNative();
-  const link = (path: string, label: string) => h('a', Object.assign({ href: legalHref(path), 'data-mv2': 'portal-link' }, native ? { target: '_blank', rel: 'noopener noreferrer' } : {}), label);
+  const link = (path: string, label: string) => h('a', Object.assign({ href: window.CC_ROUTES.legalHref(path), 'data-mv2': 'portal-link' }, native ? { target: '_blank', rel: 'noopener noreferrer' } : {}), label);
   return h('p', { 'data-mv2': 'cp-actions' }, link('/privacy', 'Privacy'), link('/terms', 'Terms'), link('/data-deletion', 'Deleting your data'));
 }
 
 export const ConnectedAccounts = {
-  useAccounts, Rows, AccountMenu, Items, Channel, LegalLinks, legalHref, labelOf: (id: string) => platformOf(id).label,
+  useAccounts, Rows, AccountMenu, Items, Channel, LegalLinks, labelOf: (id: string) => platformOf(id).label,
   // A sign-in at Facebook or TikTok just came back: the portal opens that account, which then says how it went.
   wanted: (): Platform | null => (!returned ? null : returned.indexOf('tiktok') === 0 ? 'tiktok' : 'facebook'),
 };

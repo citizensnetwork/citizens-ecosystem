@@ -820,6 +820,7 @@ export const RESERVED_ADDRESS_WORDS: ReadonlySet<string> = new Set([
   'push-token',
   'rsvp',
   'search',
+  'share',
   'shares',
   'social',
   'suggestions',

@@ -89,16 +89,19 @@ for (const look of ["dark", "light"] as const) {
       await seen("place pin");
     });
 
-    test("a wide screen: the page editor side by side", async ({ page }) => {
+    test("a wide screen: how a page looks, every part side by side with where it is seen", async ({ page }) => {
       await page.setViewportSize({ width: 1366, height: 820 });
-      await openPortalWorld(page);
+      await openPortalWorld(page, { looks: {} });
       await page.goto("/dashboard");
       await page.locator("[data-mv2='cp-follow']").first().click();
-      const studio = page.locator("[data-studio='contributor']");
-      await expect(studio.locator("[data-mv2='studio-stage'] [data-mv2='cp']")).toBeVisible();
-      // the editor covers the whole window; the sidebar under it (with the logo's own gold wordmark) is not on show
-      await follows(page, "page editor, wide", "[data-mv2='studio']");
-      await picture(page, `studio-${look}-wide`);
+      const editor = page.locator("[data-mv2='wz'][data-look]");
+      await expect(editor.locator("[data-mv2='pl-mini'][data-see='page'] [data-mv2='cp']")).toBeVisible();
+      for (const part of ["look", "photo", "colour", "words", "buttons", "order"]) {
+        await editor.locator(`[data-to='${part}']`).click();
+        // the editor covers the whole window; the sidebar under it (with the logo's own gold wordmark) is not on show
+        await follows(page, `how it looks, ${part}`, "[data-mv2='wz'][data-look]");
+        await picture(page, `look-${look}-wide-${part}`);
+      }
     });
 
     test("every item's menu", async ({ page }) => {

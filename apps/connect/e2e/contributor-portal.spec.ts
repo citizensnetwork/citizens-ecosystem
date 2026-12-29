@@ -52,23 +52,23 @@ test("the page others see is where it is changed: press a part, change it, and p
   await page.route("**/api/contributor/profile", (route) => { saves.push(route.request().postDataJSON() as Record<string, unknown>); return route.fulfill({ json: { ok: true } }); });
   await open(page);
   await page.getByRole("button", { name: "See and change your page" }).first().click();
-  const studio = page.locator("[data-studio='contributor']");
-  const stage = studio.locator("[data-mv2='studio-stage']");
+  const editor = page.locator("[data-mv2='wz'][data-look]");
+  await editor.locator("[data-mv2='wz-views'] [data-view='page']").click();
+  const stage = editor.locator("[data-mv2='studio-stage']");
   await expect(stage.getByRole("heading", { name: OWNER.fullName })).toBeVisible();
   expect(path(page)).toBe("/dashboard");
   await stage.locator("[data-mv2='cp-bio']").first().click();
-  const part = dialog(page, "In your words");
-  await part.getByRole("textbox").fill("Coffee from a blue trailer.");
-  await part.getByRole("button", { name: "Done" }).click();
+  await editor.getByRole("textbox", { name: `About ${OWNER.fullName}` }).fill("Coffee from a blue trailer.");
   await expect(stage).toContainText("Coffee from a blue trailer.");
   expect(saves).toHaveLength(0);
-  await studio.getByRole("button", { name: "Put 1 change live" }).click();
+  await editor.getByRole("button", { name: "Ready to go live?" }).click();
+  await editor.getByRole("button", { name: "Put it live" }).click();
   await expect.poll(() => saves.length).toBe(1);
   expect(saves[0]).toMatchObject({ bio: "Coffee from a blue trailer." });
-  await expect(studio.getByText("Everything you see here is live.")).toBeVisible();
+  await expect(editor.getByRole("heading", { name: "That’s you, everywhere" })).toBeVisible();
   // looking at the preview is not a visit: nothing was counted
   expect(world.calls.filter((c) => c.startsWith("listing-taps"))).toEqual([]);
-  await studio.getByRole("button", { name: "Close" }).click();
+  await editor.getByRole("button", { name: "Done", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
@@ -159,28 +159,28 @@ test("every smaller item is a row with a menu: a post, a service, a connected ac
   await expect(profile).toContainText("The queue moves twice as fast.");
 });
 
-test("How others see you: from their page to a place and an event, in the same look, asking first about what is not live", async ({ page }, info) => {
+test("How others see you: from their page to a place of theirs and back, asking first about what is not live", async ({ page }, info) => {
   await openPortalWorld(page);
   await open(page, "/dashboard/page");
   await page.locator("[data-section='look'] [data-mv2='portal-row']").click();
-  const which = page.getByRole("group", { name: "Which page to look at" });
-  await expect(which.getByRole("button")).toHaveText(["My page", "The roastery", "Carols and coffee"]);
-  await info.attach("studio-switch", { body: await page.screenshot(), contentType: "image/png" });
-  await which.getByRole("button", { name: "The roastery" }).click();
-  const place = page.locator("[data-studio='place']");
-  await expect(place.getByRole("button", { name: "Full page", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(place.locator("[data-mv2='studio-stage']")).toContainText("Watch the beans go in.");
-  await place.locator("[data-part='name']").click();
-  await dialog(page).getByRole("textbox", { name: "What is it called?" }).fill("The old roastery");
-  await dialog(page).getByRole("button", { name: "Done" }).click();
-  await which.getByRole("button", { name: "Carols and coffee" }).click();
+  const editor = page.locator("[data-mv2='wz'][data-look]");
+  const which = editor.locator("[data-whose]");
+  await expect(which).toHaveText([OWNER.fullName, "The roastery"]);
+  await info.attach("look-switch", { body: await page.screenshot(), contentType: "image/png" });
+  await which.nth(1).click();
+  await expect(which.nth(1)).toHaveAttribute("aria-pressed", "true");
+  await editor.locator("[data-to='words']").click();
+  const words = editor.getByRole("textbox", { name: "About The roastery" });
+  await expect(words).toHaveValue("Watch the beans go in.");
+  await words.fill("Smell the beans.");
+  await editor.locator("[data-to='look']").click();
+  await which.nth(0).click();
   await expect(page.getByRole("heading", { name: "Your changes are not live yet" })).toBeVisible();
   await page.goBack();                                             // Back takes the question away, and they are still here
-  await expect(place).toBeVisible();
-  await which.getByRole("button", { name: "Carols and coffee" }).click();
+  await expect(which.nth(1)).toHaveAttribute("aria-pressed", "true");
+  await which.nth(0).click();
   await dialog(page).getByRole("button", { name: "Leave them out" }).click();
-  const event = page.locator("[data-studio='event']");
-  await expect(event).toBeVisible();
+  await expect(which.nth(0)).toHaveAttribute("aria-pressed", "true");
   // however many were looked at, one Back leaves them all, and focus is where it started
   await page.goBack();
   await expect(page.getByRole("dialog")).toHaveCount(0);

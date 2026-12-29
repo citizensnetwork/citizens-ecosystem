@@ -591,7 +591,7 @@ function PostPull({ ctx, id }: { ctx: any; id: string }) {
 
 function Gear({ ctx }: { ctx: any }) {
   const G = S().gear;
-  const legal = window.ConnectedAccounts && window.ConnectedAccounts.legalHref;
+  const legal = window.CC_ROUTES.legalHref;
   const page = (path: string) => { window.open(legal(path), '_blank', 'noopener,noreferrer'); };
   return h('div', { 'data-mv2': 'portal-list' },
     h(Row, { icon: 'SlidersHorizontal', title: S().look.title, sub: S().look.pullUpWhy, onClick: () => ctx.open('look') }),

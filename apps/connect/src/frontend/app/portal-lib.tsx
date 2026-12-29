@@ -270,7 +270,26 @@ async function readTaps(sb, contributorId, sinceDay: string, entityId) {
 }
 const sinceDay = (period, now: number) => new Date(now - period * 86400000).toISOString().slice(0, 10);
 
+/**
+ * How a sign-in at Facebook or TikTok went (?social=…, lib/social/metaFlow.ts and tiktokFlow.ts): read as the app opens and taken out of the
+ * address bar, so a refresh or a shared link never repeats it. connected-accounts.tsx, which says it, takes it from here once.
+ */
+const SOCIAL_RETURN = /^(pick|none|cancelled|error|tiktok(-(scopes|cancelled|error))?)$/;
+let socialReturn: string | null = null;
+try {
+  const q = new URLSearchParams(window.location.search);
+  const social = q.get('social') || '';
+  if (SOCIAL_RETURN.test(social)) {
+    socialReturn = social;
+    q.delete('social');
+    const rest = q.toString();
+    window.history.replaceState(window.history.state, '', window.location.pathname + (rest ? '?' + rest : '') + window.location.hash);
+  }
+} catch (e) { /* no history API: the note just stays in the address */ }
+function takeSocialReturn(): string | null { const said = socialReturn; socialReturn = null; return said; }
+
 export const CCPortal = {
+  takeSocialReturn,
   SECTIONS, DESTINATIONS, resolve, shows, chosenOrder, withPlace, showsButton, pick, buttons, shownSocials, toggled, displayGroups, displayOf,
   eventState, splitEvents, monthKey, shiftMonth, monthCells, eventsInMonth, backdrops,
   PERIODS, SPLITS, rowsFor, socialRows, bars, readTaps, sinceDay,

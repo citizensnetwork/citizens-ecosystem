@@ -4,7 +4,7 @@ import { cleanColour, cleanFocus, ownUpload, readWithLook, readWithPlaceLook } f
 describe("reading a look (migration 235)", () => {
   const answer = (code?: string) => ({ data: code ? null : [1], error: code ? { code } : null });
   it("asks once when the database has it", async () => {
-    const ask = vi.fn(async (_columns: string) => answer());
+    const ask = vi.fn(async (columns: string) => (columns ? answer() : answer("42601")));
     expect((await readWithLook(["id"], ask)).data).toEqual([1]);
     expect(ask.mock.calls).toEqual([["id,page_colour,page_plain"]]);
   });
