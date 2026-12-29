@@ -154,9 +154,10 @@ function Looks({ a }: { a: Ask }) {
     a.org && own.length ? h(Chips, { label: N.whose, row: true }, [a.org].concat(own).map((x, i) => h(Chip, { key: x.id, label: x.name, icon: i ? 'MapPin' : 'House', on: x.id === a.item.id, go: () => { if (x.id !== a.item.id) a.see(i ? 'place' : 'contributor', x); }, hook: { 'data-whose': x.id } }))) : null,
     list.length ? h('div', { 'data-mv2': 'pl-looks', role: 'group', 'aria-label': N.q.look }, list.map((l, i) => {
       const seen = a.preview({ ...l.draft, words: a.d.words, logo: a.d.logo, gallery: a.d.gallery });
-      return h('button', { key: round + ':' + i, type: 'button', 'data-mv2': 'pl-look', 'data-look': l.id, 'aria-pressed': P.wears(a.d, l) ? 'true' : 'false', onClick: () => wear(l) },
+      return h('div', { key: round + ':' + i, 'data-mv2': 'pl-look', 'data-look': l.id },
         h(Small, { w: 390, tall: 700, fill: true }, h(S.Preview, { type: a.kind, item: seen.item, display: seen.display }, h(S.Shown, { type: a.kind, item: seen.item, view: 'page' }))),
-        N.looks[l.id as 'events']);
+        // the picture is only to look at: the button is its name, and reaches over all of it
+        h('button', { type: 'button', 'aria-pressed': P.wears(a.d, l) ? 'true' : 'false', onClick: () => wear(l) }, N.looks[l.id as 'events']));
     })) : h('p', { 'data-mv2': 'wz-fine' }, N.noLooks),
     other || a.hints.length ? h(Chips, { label: N.better }, other ? h(Chip, { label: N.others, icon: 'RefreshCw', go: () => setRound(round + 1) }) : null,
       a.hints.map((x) => h(Chip, { key: x.id, label: N.hint[x.id], icon: 'Sparkles', go: () => a.go(x.part), hook: { 'data-own': '' } }))) : null);
@@ -469,9 +470,9 @@ function Wall({ s, open, lit, still }: { s: SeenAt; open?: (v: Place) => void; l
   return h('div', { ref: box, 'data-mv2': 'pl-wall', 'data-still': still ? '' : undefined }, k > 0 ? h('div', { style: { width: WALL.w, height: WALL.tall, transform: 'translate(-50%,-50%) scale(' + k + ')' } },
     WALL.cols.map((c, i) => h('div', { key: i }, c.list.filter((m) => isThere(m, s)).map((m) => {
       const to = m === 'face' ? 60 : m === 'link' ? 118 : c.to;
-      const inside = [h(Small, { key: 's', w: SIZE[m][0], tall: SIZE[m][1], to }, h(At, { place: m, s })), h('span', { key: 'n' }, N.places[m])];
+      const inside = [h(Small, { key: 's', w: SIZE[m][0], tall: SIZE[m][1], to }, h(At, { place: m, s })), open ? h('button', { key: 'n', type: 'button', onClick: () => open(view[m]) }, N.places[m]) : h('span', { key: 'n' }, N.places[m])];
       const own = { key: m, 'data-mv2': 'pl-mini', 'data-see': m, 'data-lit': lit.indexOf(m) !== -1 ? '' : undefined };
-      return open ? h('button', { ...own, type: 'button', onClick: () => open(view[m]) }, inside) : h('div', own, inside);
+      return h('div', own, inside);
     })))) : null);
 }
 

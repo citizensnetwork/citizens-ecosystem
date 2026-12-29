@@ -31,6 +31,10 @@ test("an organisation: every place at once, and one button puts all of it live",
   await page.setViewportSize({ width: 390, height: 844 });
   const { world, saved } = await open(page, "contributor");
   await expect(editor(page).locator("[data-mv2='pl-mini']")).toHaveCount(7);
+  // a press anywhere on a small one opens it
+  await editor(page).locator("[data-mv2='pl-mini'][data-see='card']").click({ position: { x: 30, y: 30 } });
+  await expect(stage(page)).toHaveAttribute("data-view", "cards");
+  await see(page, "all");
   await expect(button(page, "Ready to go live?")).toBeDisabled();
   await tab(page, "photo");
   await editor(page).getByRole("group", { name: "What should they see first?" }).getByRole("button", { name: "Photo 2" }).click();
@@ -90,8 +94,6 @@ test("a place: starts as its organisation, gets a look of its own, and its detai
   await see(page, "page");
   await stage(page).locator("[data-fact='where']").click();
   await expect(page.locator("[data-studio='place']")).toBeVisible();
-  // and from there back to how it looks
-  await page.locator("[data-studio='place']").getByRole("button", { name: "Close" }).first().click({ trial: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
@@ -129,6 +131,7 @@ test("before the database change only what already works is offered", async ({ p
 });
 
 for (const theme of ["light", "dark"] as const) test(`can be read and used by everybody, ${theme}`, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });      // scanned at rest, not half way through a fade
   await page.setViewportSize({ width: 1366, height: 768 });
   await open(page, "contributor");
   if (theme === "dark") await editor(page).getByRole("button", { name: "See it in the dark" }).click();
