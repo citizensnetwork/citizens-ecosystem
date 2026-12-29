@@ -1,6 +1,7 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
 import { FAKE_PROJECT, FAKE_PROJECT_CORS } from "./support/fake-project";
 import { EVENTS, OWNER, PERSON, PLACE, SLUG, openPortalWorld } from "./support/portal-world";
+import { onward, sentence, wizard } from "./support/wizard";
 
 // ════════════════════════════════════════════════════════════════════
 //  The Contributor portal (founder, 2026-12-23): five sections under the
@@ -250,8 +251,9 @@ test("the calendar walks back to a past event and offers to add one on a day to 
   for (let i = 0; i < 3 && !(await day(soon).count()); i++) await cal.getByRole("button", { name: "Next month" }).click();
   await day(soon).click();
   await cal.getByRole("button", { name: "Add an event on this day" }).click();
-  await page.getByRole("button", { name: /^Start from scratch/ }).click();
-  await expect(dialog(page, "The essentials").getByLabel("Day")).toHaveValue(soon);
+  await sentence(page).fill("Supper");
+  await onward(page, "when");       // the time is still to be said, and the day is the one that was pressed
+  await expect(wizard(page).getByLabel("Day", { exact: true })).toHaveValue(soon);
 });
 
 test("Preferences: events start with only their gallery, places with everything; a choice is saved and the pull-up follows it", async ({ page }) => {

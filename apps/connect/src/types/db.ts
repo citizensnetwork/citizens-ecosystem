@@ -530,6 +530,7 @@ export type EventInterestTag = {
 
 export type NotificationType =
   | "event_reminder"
+  | "event_host_nudge"
   | "new_event_match"
   | "event_cancelled"
   | "new_follower"

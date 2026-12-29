@@ -10,6 +10,7 @@ const time = loadFrontend("map-v2-time.tsx").MapV2Time;
 const L = loadFrontend("studio-lib.tsx", {
   MapV2Time: time,
   EventExtras: loadFrontend("event-extras.tsx").EventExtras,
+  CCTags: loadFrontend("tags-lib.tsx").CCTags,
   CCDetails: loadFrontend("listing-details.tsx").CCDetails,
 }).CCStudio as Any;
 

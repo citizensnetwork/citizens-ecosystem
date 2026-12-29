@@ -98,10 +98,13 @@ function useDetails(type: string, item) {
   const stored = useStored(type, own ? '' : item && item.id);
   const choices = useChoices(type);
   const d = own ? clean(own) : stored || EMPTY;
+  // what its owner adds in their own words stands beside the choices (tags-lib.tsx, migration 234)
+  const more = window.CCTags ? window.CCTags.useWords() : null;
+  const theirs = item && window.CCTags ? (item.words ? window.CCTags.clean(item.words) : window.CCTags.wordsOf(more.get(type + ':' + item.id))).know.map((w) => w.slice(1)) : [];
   const label = (list, id) => (list.find((c) => c.id === id) || {}).label || '';
   return {
     live: choices.live, cost: label(choices.cost, d.cost), costWords: d.cost ? d.costWords : '', booking: bookingUrl(d.booking),
-    know: choices.know.filter((c) => d.know.indexOf(c.id) !== -1).map((c) => c.label),
+    know: choices.know.filter((c) => d.know.indexOf(c.id) !== -1).map((c) => c.label).concat(theirs),
   };
 }
 

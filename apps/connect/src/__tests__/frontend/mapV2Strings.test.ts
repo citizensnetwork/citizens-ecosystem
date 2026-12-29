@@ -14,6 +14,7 @@ let S: Record<string, unknown>;
 
 beforeAll(() => {
   S = loadFrontend("map-v2-strings.tsx").MapV2Strings as Record<string, unknown>;
+  loadFrontend("map-v2-strings-later.tsx", { MapV2Strings: S });      // the words that come with the later script
 });
 
 /** Every string the file can produce: literals as they are, templates called with sample arguments. */
@@ -26,7 +27,7 @@ function collect(node: unknown, path: string, out: { path: string; text: string 
 
 describe("the strings file", () => {
   it("has the pin, sheet and time groups, the serving-areas groups, and no empty string", () => {
-    expect(Object.keys(S).sort()).toEqual(["card", "crown", "ex", "explore", "later", "lets", "me", "nav", "online", "pin", "popUp", "portal", "quietCorner", "report", "serving", "sheet", "studio", "time"]);
+    expect(Object.keys(S).sort()).toEqual(["card", "crown", "desk", "ex", "explore", "later", "lets", "me", "nav", "online", "pin", "popUp", "portal", "quietCorner", "report", "serving", "sheet", "studio", "tags", "time", "wizard"]);
     const all: { path: string; text: string }[] = [];
     collect(S, "", all);
     expect(all.length).toBeGreaterThan(60);

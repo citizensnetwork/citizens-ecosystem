@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
+import { onward, sentence } from "./support/wizard";
 import { mockMapNetwork, openMap, openPinSheet, smallSeed, FIXED_NOW, type MapSeed } from "./support/map-v2";
 
 // ════════════════════════════════════════════════════════════════════
@@ -52,12 +53,8 @@ test.describe("event location truth", () => {
       cc.openCreate("event");
     });
 
-    await page.getByRole("button", { name: /^Start from scratch/ }).click();
-    const form = page.getByRole("dialog", { name: "The essentials" });
-    await form.getByLabel("What is it called?").fill("Evening of worship");
-    await form.getByLabel("Day").fill("2027-02-05");
-    await form.getByLabel("Starts").fill("18:00");
-    await form.locator("[data-kind='worship-prayer']").click();
+    await sentence(page).fill("Evening of worship 5 February 2027 6pm");
+    await onward(page, "where");
     await page.getByPlaceholder("Where is it held?").fill("Woodlands Mall");
     await page.getByPlaceholder("Street, suburb, city").fill("Olympus, Pretoria");
 
@@ -66,16 +63,17 @@ test.describe("event location truth", () => {
     await expect(box).toContainText("Is this the right spot?");
     await expect(box).toContainText(/The pin is 5\d\d km from Pretoria, which the address names\./);
     expect(asked.some((u) => new URL(u).searchParams.get("limit") === "5")).toBe(true);
-    // It goes no further, and so cannot reach the map, while the pin is in doubt.
-    const next = form.getByRole("button", { name: "See your event" });
-    await next.click();
-    await expect(form.getByRole("alert")).toHaveText("Check the pin on the map first.");
-
+    // It cannot reach the map while the pin is in doubt, and the last question leads back to it.
+    await onward(page, "ready");
+    const go = page.getByRole("button", { name: "Put it on the map now" });
+    await expect(go).toBeDisabled();
+    await page.getByRole("button", { name: "Check the pin on the map first." }).click();
     await box.getByRole("button", { name: "This is the right spot" }).click();
     await expect(box).toHaveCount(0);
-    await next.click();
-    await page.getByRole("button", { name: "Put it on the map" }).click();
-    await expect(page.getByRole("button", { name: "Put it on the map now" })).toBeEnabled();
+    await onward(page, "find");
+    if (await page.locator("[data-kind='worship-prayer']").count()) await page.locator("[data-kind='worship-prayer']").click();
+    await onward(page, "ready");
+    await expect(go).toBeEnabled();
   });
 
   test("editing an event whose saved pin is far starts with the question, and new words that find nothing drop the guess", async ({ page }) => {

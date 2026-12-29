@@ -256,6 +256,17 @@ declare global {
     viewCentre: typeof import('./app/store').viewCentre;
     // studio.tsx
     Studio: typeof import('./app/studio').StudioApi;
+    // tags-lib.tsx
+    CCTags: typeof import('./app/tags-lib').CCTags;
+    // tags.tsx
+    TagPick: typeof import('./app/tags').TagPick;
+    // wizard-lib.tsx
+    CCWizard: typeof import('./app/wizard-lib').CCWizard;
+    // explore-moments.tsx
+    ExploreMoments: typeof import('./app/explore-moments').ExploreMoments;
+    // desk-lib.tsx, listings-desk.tsx
+    DeskLib: typeof import('./app/desk-lib').DeskLib;
+    ListingsDesk: typeof import('./app/listings-desk').ListingsDesk;
     // studio-lib.tsx
     CCStudio: typeof import('./app/studio-lib').CCStudio;
     // taps.tsx

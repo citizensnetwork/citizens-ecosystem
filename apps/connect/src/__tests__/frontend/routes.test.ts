@@ -113,7 +113,7 @@ describe("pathFor ↔ navFromPath: every row of the route table", () => {
     expect([...R.DASHBOARD_TABS].sort()).toEqual(Object.keys(P.DESTINATIONS).sort());
     // every tab of the dashboard before the portal still opens: e-mails and bookmarks hold them ("overview" was /dashboard itself)
     for (const old of ["events", "news", "suggestions", "profile", "messages", "tools"]) expect(R.DASHBOARD_TABS).toContain(old);
-    expect(R.ADMIN_TABS).toEqual(["applications", "overview", "contributors", "citizens", "reports"]);
+    expect(R.ADMIN_TABS).toEqual(["applications", "overview", "contributors", "explore", "citizens", "reports"]);
   });
 });
 

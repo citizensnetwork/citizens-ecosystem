@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { onward, sentence, wizard } from "./support/wizard";
 import { FAKE_PROJECT, mockAppShell, signInToFakeProject } from "./support/fake-project";
 import { EVENTS, PLACE, openPortalWorld } from "./support/portal-world";
 import { scanTheme, setLook } from "./support/theme-scan";
@@ -34,24 +35,34 @@ for (const look of ["dark", "light"] as const) {
       await setLook(page, look);
     });
 
-    test("the event and place forms, every step", async ({ page }) => {
+    test("a new event, every step", async ({ page }) => {
       await openPortalWorld(page);
       await page.goto("/dashboard");
       await expect(hero(page)).toBeVisible({ timeout: 20_000 });
       await create(page, "event");
       const seen = async (name: string) => { await follows(page, name); await picture(page, `new-${look}-${name.replace(/\W+/g, "-")}`); };
-      const top = () => page.getByRole("dialog").last();
-      await expect(page.getByRole("heading", { name: "A new event" })).toBeVisible();
+      await expect(wizard(page)).toBeVisible();
       await seen("start");
       await page.locator(`[data-copy="${EVENTS.past}"]`).click();
-      await top().getByLabel("Day").fill("2099-02-05");
-      await seen("essentials");
-      await top().getByRole("button", { name: "See your event" }).click();
-      const studio = page.locator("[data-studio='event']");
-      for (const view of ["Full page", "Card", "On the map"]) {
-        await studio.getByLabel("How it looks").getByRole("button", { name: view, exact: true }).click();
-        await seen(`studio ${view}`);
+      for (const step of ["when", "photo", "words", "find", "extras", "ready"]) {
+        await onward(page, step);
+        if (step === "when") await wizard(page).getByLabel("Day", { exact: true }).fill("2099-02-05");
+        await seen(step);
       }
+      for (const view of ["On the map", "Full page", "In Explore"]) {
+        await wizard(page).locator("[data-mv2='wz-views']").getByRole("button", { name: view, exact: true }).click();
+        await seen(`preview ${view}`);
+      }
+    });
+
+    test("the page editor, every part", async ({ page }) => {
+      await openPortalWorld(page);
+      await page.goto("/dashboard");
+      await expect(hero(page)).toBeVisible({ timeout: 20_000 });
+      const seen = async (name: string) => { await follows(page, name); await picture(page, `edit-${look}-${name.replace(/\W+/g, "-")}`); };
+      const top = () => page.getByRole("dialog").last();
+      await page.evaluate((id) => { const cc = (window as unknown as { __cc: { openCreate: (k: string, e: object) => void } }).__cc; cc.openCreate("event", { id, title: "Latte art evening", category: "church-services", date: "2099-02-05", time24: "18:00", startsAt: "2099-02-05T16:00:00Z", location: "Hatfield, Pretoria", lat: -25.75, lng: 28.23 }); }, EVENTS.soon);
+      const studio = page.locator("[data-studio='event']");
       const parts = await studio.locator("[data-part]").evaluateAll((l) => l.map((x) => (x as HTMLElement).dataset.part ?? ""));
       expect(parts.length).toBeGreaterThan(8);
       for (const part of parts) {
@@ -61,16 +72,21 @@ for (const look of ["dark", "light"] as const) {
         await top().getByRole("button", { name: "Done", exact: true }).click();
         await expect(page.locator("[data-mv2='portal-scrim'][data-over]")).toHaveCount(0);
       }
-      await studio.getByRole("button", { name: "Put it on the map" }).click();
-      await expect(page.getByRole("heading", { name: "Ready to go?" })).toBeVisible();
-      await seen("ready");
-      await page.reload();
+    });
+
+    test("a new place, every step", async ({ page }) => {
+      await openPortalWorld(page);
+      await page.goto("/dashboard");
       await expect(hero(page)).toBeVisible({ timeout: 20_000 });
+      const seen = async (name: string) => { await follows(page, name); await picture(page, `place-${look}-${name.replace(/\W+/g, "-")}`); };
       await create(page, "place");
-      await expect(page.getByRole("heading", { name: "A new place" })).toBeVisible();
+      await expect(wizard(page)).toBeVisible();
       await seen("place start");
-      await top().getByRole("button", { name: /^People can visit it/ }).click();
-      await seen("place essentials");
+      await sentence(page).fill("Our tea garden at 12 Burnett Street, Hatfield");
+      await onward(page, "when");
+      await seen("place hours");
+      await onward(page, "where");
+      await seen("place pin");
     });
 
     test("a wide screen: the page editor side by side", async ({ page }) => {

@@ -17,7 +17,7 @@ function world(answer: { made?: Row; listed?: (ids: string[]) => Row }) {
     delete: () => ({ in: async (_: string, ids: string[]) => { calls.push(["delete", ids]); return { error: null }; } }),
   });
   const save = vi.fn(async () => true);
-  const win = { CCDetails: { save }, CC_SUPABASE: { from }, DATA: { SOCIAL_COLUMNS: { event: { instagram: "instagram_url" } } } };
+  const win = { CCDetails: { save }, CCTags: { save: vi.fn(async () => true) }, CC_SUPABASE: { from }, DATA: { SOCIAL_COLUMNS: { event: { instagram: "instagram_url" } } } };
   const to24 = (d: Date) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
   const add = new Function("window", "to24", "syncListingGallery", "adaptEvent", "console", `${browserJs(part)}\nreturn addDates;`)(win, to24, async () => ["g"], (r: Row) => r, { warn: vi.fn() });
   return { add: add as (first: Row, days: string[], form: Row, user: string) => Promise<Row[]>, calls, save };

@@ -994,7 +994,7 @@ function AdminPage() {
           .map(([l, v, c]) => h('div', { key: l, className: 'bg-card rounded-xl p-2.5 border border-border text-center' },
             h('p', { className: 'text-base font-bold', style: { color: c } }, v),
             h('p', { className: 'text-[9px] text-muted-foreground' }, l)))),
-      h(Segmented, { options: [{ value: 'applications', label: 'Applications' + (pending ? ' (' + pending + ')' : '') }, { value: 'overview', label: 'Overview' }, { value: 'contributors', label: W.t('screen.admin.tab.partners') }, { value: 'citizens', label: W.t('screen.admin.tab.users') }, { value: 'reports', label: 'Reports' }], value: tab, onChange: setTab })),
+      h(Segmented, { options: [{ value: 'applications', label: 'Applications' + (pending ? ' (' + pending + ')' : '') }, { value: 'overview', label: 'Overview' }, { value: 'contributors', label: W.t('screen.admin.tab.partners') }, { value: 'explore', label: window.MapV2Strings.desk.tab }, { value: 'citizens', label: W.t('screen.admin.tab.users') }, { value: 'reports', label: 'Reports' }], value: tab, onChange: setTab })),
 
     h('div', { id: 'main-scroll', className: 'flex-1 overflow-y-auto pb-28 md:pb-8' },
       tab === 'applications' && h('div', { className: 'px-4 sm:px-5 py-4 space-y-4 fade-in' },
@@ -1013,6 +1013,8 @@ function AdminPage() {
       tab === 'overview' && window.CCServices && h(window.CCServices.AdminReview),
 
       tab === 'contributors' && h(AdminListings, { createOpen: createOpen, onCreateOpenChange: setCreateOpen }),
+
+      tab === 'explore' && h(window.ListingsDesk),
 
       tab === 'citizens' && h(AdminCitizens),
 

@@ -994,7 +994,8 @@ function StylizedMap({ markers, filterCategory, selectedId, litId, apiRef, few, 
 //  presses "This is the right spot". Without confirmMode only a confident hit moves the pin (location-lib.tsx).
 //  An existing pin is never replaced by re-placing the SAME words (on an edit, or when a wizard step remounts this).
 const STILL_DEG = 0.00001;       // about a metre: the pin has not moved
-function LocationPicker({ value, onChange, onReading, height, confirmMode }: { value: any; onChange: Fn; onReading?: (on: boolean) => void; height?: number; confirmMode?: boolean }) {
+/** fill: as tall as the box it is in. */
+function LocationPicker({ value, onChange, onReading, height, confirmMode, fill }: { value: any; onChange: Fn; onReading?: (on: boolean) => void; height?: number; confirmMode?: boolean; fill?: boolean }) {
   const h = React.createElement;
   const { useRef, useEffect, useState } = React;
   const hasPin = typeof value.lat === 'number' && typeof value.lng === 'number';
@@ -1153,7 +1154,7 @@ function LocationPicker({ value, onChange, onReading, height, confirmMode }: { v
       + 'Drag the map until the pin sits on the venue, or confirm it.'),
     h('button', { type: 'button', 'data-cc': 'pin-confirm-yes', onClick: () => onChangeRef.current({ needsConfirm: false }),
       className: 'mt-2 min-h-[44px] px-4 rounded-full border border-border bg-card text-foreground font-semibold hover:bg-muted' }, 'This is the right spot'));
-  return h(React.Fragment, null, h('div', { className: 'rounded-2xl overflow-hidden border border-border relative', style: { height: height || 190 } },
+  return h(React.Fragment, null, h('div', { className: 'rounded-2xl overflow-hidden border border-border relative', 'data-fill': fill ? '' : undefined, style: { height: fill ? undefined : height || 190 } },
     h('div', { ref: containerRef, className: 'absolute inset-0', style: { background: 'var(--map-bg)' } }),
     !styleUrl() && h('div', { className: 'absolute inset-0 flex items-center justify-center text-center text-xs text-muted-foreground bg-muted px-4' }, 'Map unavailable — MapTiler key not configured.'),
     // fixed center pin (the map moves under it, not the other way round)

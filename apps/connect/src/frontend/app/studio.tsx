@@ -15,6 +15,8 @@
 //  Rules: studio-lib.tsx. Pieces: portal-kit.tsx. A new listing's first and last steps: create.tsx. Words: MapV2Strings.studio.
 //  Public surface: window.Studio.
 // ════════════════════════════════════════════════════════════════════
+import type { Kind, Words } from './tags-lib';
+
 const h = React.createElement;
 const { useState, useMemo, useRef, useEffect } = React;
 const K = window.PortalKit;
@@ -193,7 +195,8 @@ const MyPlaces = ({ f, set, ctx }: { f: any; set: any; ctx: any }) => (ctx.place
       set(f.placeId === id ? { placeId: '' } : { placeId: id, location: p.name, address: p.address || '', lat: p.lat, lng: p.lng, needsConfirm: false });
     },
   })) : null);
-function WhereEdit({ f, set, type, ctx, onWait }: { f: any; set: Fn; type: any; ctx: any; onWait?: OnWait }) {
+/** words: without the map, for a screen that shows the pin somewhere else (create.tsx). */
+function WhereEdit({ f, set, type, ctx, onWait, words }: { f: any; set: Fn; type: any; ctx: any; onWait?: OnWait; words?: boolean }) {
   const W = F();
   const wait = useWait(onWait);
   if (type === 'contributor') {
@@ -208,7 +211,7 @@ function WhereEdit({ f, set, type, ctx, onWait }: { f: any; set: Fn; type: any; 
     event ? h(MyPlaces, { f, set, ctx }) : null,
     event ? h(Field, { label: W.venue, placeholder: W.venueHint, value: f.location, onChange: (e) => set({ location: e.target.value, placeId: '' }) }) : null,
     h(Field, { label: W.address, placeholder: W.addressHint, value: f.address, onChange: (e) => set({ address: e.target.value }) }),
-    h('div', { 'data-mv2': 'portal-group' },
+    words ? null : h('div', { 'data-mv2': 'portal-group' },
       h(window.LocationPicker, { value: { address: f.address || (event ? f.location : ''), lat: f.lat, lng: f.lng, needsConfirm: f.needsConfirm },
         // moving the pin writes the address of the new spot, and the owner can still change its words (founder, 2026-12-26)
         onChange: set, onReading: wait, confirmMode: true, height: 190 }),
@@ -266,13 +269,30 @@ function CostEdit({ f, set, type }) {
     h(Field, { label: W.booking, inputMode: 'url', placeholder: W.bookingHint, value: d.booking, onChange: (e) => put({ booking: e.target.value }) }),
     wrong ? h('small', { role: 'status' }, W.bookingWrong) : null);
 }
+/** Their own words under Good to know (migration 234), beside the choices. Nothing until the words of this listing are read. */
+function OwnKnow({ f, set, type }: { f: { words?: Words | null }; set: Fn; type: Kind }) {
+  const book = window.CCTags.useBook();
+  const P = window.TagPick;
+  if (!book.live || !f.words) return null;
+  const has = f.words.know;
+  const put = (list: string[]) => set({ words: P.withPart(f.words, 'know', list) });
+  return h('div', { 'data-mv2': 'wz-chips', role: 'group', 'aria-label': T().fields.ownKnow },
+    has.map((v) => h(P.Chip, { key: v, label: v.slice(1), on: true, go: () => put(has.filter((x) => x !== v)) })),
+    has.length < book.most.know ? h(P.Own, { max: 30, add: (t) => { const v = window.CCTags.own(book, type, 'know', t); if (!v) return false; if (has.indexOf(v) === -1) put(has.concat(v)); return true; } }) : null);
+}
+/** The words it is found by. */
+function TagsEdit({ f, set, type }: { f: { words?: Words | null; category?: string; title?: string; name?: string; description?: string; bio?: string }; set: Fn; type: Kind }) {
+  if (!f.words) return null;
+  return h(window.TagPick.Pick, { kind: type, text: [f.title, f.name, f.description, f.bio].filter(Boolean).join('. '), category: f.category || '', value: f.words.find,
+    change: (list) => set({ words: window.TagPick.withPart(f.words, 'find', list) }) });
+}
 function KnowEdit({ f, set, type }) {
   const { know } = window.CCDetails.useChoices(type);
   const has = f.details.know;
-  return h('div', { 'data-mv2': 'portal-card' }, know.map((c) => h(Tog, {
+  return h('div', { 'data-mv2': 'portal-stack' }, h(OwnKnow, { f, set, type }), h('div', { 'data-mv2': 'portal-card' }, know.map((c) => h(Tog, {
     key: c.id, label: c.label, on: has.indexOf(c.id) !== -1,
     onChange: (on) => set({ details: Object.assign({}, f.details, { know: on ? has.concat(c.id) : has.filter((k) => k !== c.id) }) }),
-  })));
+  }))));
 }
 
 const GuestsEdit = ({ f, set, type, ctx }) => h('div', { 'data-mv2': 'portal-stack' },
@@ -336,7 +356,7 @@ function DisplayEdit({ ctx, type, part, view }) {
 }
 
 const EDITORS = {
-  photos: PhotosEdit, name: NameEdit, words: WordsEdit, when: WhenEdit, where: WhereEdit, kind: KindEdit, bring: BringEdit, reach: ReachEdit, guests: GuestsEdit, hours: HoursEdit, cost: CostEdit, booking: CostEdit, know: KnowEdit,
+  photos: PhotosEdit, name: NameEdit, words: WordsEdit, when: WhenEdit, where: WhereEdit, kind: KindEdit, bring: BringEdit, reach: ReachEdit, guests: GuestsEdit, hours: HoursEdit, cost: CostEdit, booking: CostEdit, know: KnowEdit, tags: TagsEdit,
   cohosts: ({ ctx }) => h(Plate, null, h(window.CohostPanel, { sb: window.CC_SUPABASE, event: ctx.item, contributors: ctx.app.contributors, selfId: ctx.app.activeContributorId, toast: ctx.app.toast })),
   about: ({ ctx, type }) => h(Plate, null, h(window.AboutSections.Card, { contributorId: ctx.app.activeContributorId, places: type === 'place' ? [ctx.item] : ctx.places, only: type === 'place' ? ctx.item.id : undefined, canEdit: true })),
   services: ({ ctx }) => h(Plate, null, h(window.CCServices.MyServices, { app: ctx.app })),
@@ -347,7 +367,7 @@ const OWN_SAVE = ['cohosts', 'about', 'services', 'buttons', 'rows'];
 const ICONS = {
   name: 'Type', photos: 'Image', words: 'PenSquare', when: 'Clock', where: 'MapPin', kind: 'LayoutGrid', bring: 'ListChecks', reach: 'Phone', guests: 'Users', cohosts: 'Handshake',
   hours: 'Clock', about: 'BookOpen', services: 'HandHeart', buttons: 'SquareMousePointer', rows: 'Rows3',
-  cost: 'Ticket', booking: 'Ticket', know: 'Info',
+  cost: 'Ticket', booking: 'Ticket', know: 'Info', tags: 'Tag',
 };
 
 /**
@@ -404,7 +424,8 @@ function summary(part, type, form, item, choices) {
     case 'hours': return form.openHours;
     case 'cost': { const c = choices.cost.find((x) => x.id === form.details.cost); return [c && c.label, c && form.details.costWords, form.details.booking].filter(Boolean).join(', '); }
     case 'booking': return form.details.booking;
-    case 'know': return choices.know.filter((c) => form.details.know.indexOf(c.id) !== -1).map((c) => c.label).join(', ');
+    case 'know': return choices.know.filter((c) => form.details.know.indexOf(c.id) !== -1).map((c) => c.label).concat(((form.words && form.words.know) || []).map((v: string) => v.slice(1))).join(', ');
+    case 'tags': return form.words.find.map((v: string) => window.CCTags.labelOf(choices.book, v)).filter(Boolean).join(', ');
     default: return W.why[part] || '';
   }
 }
@@ -456,6 +477,14 @@ function Studio({ type, item, form, part: firstPart, view: firstView, fresh, ask
     const join = (x) => (x.details ? x : Object.assign({}, x, { details: stored }));
     setF(join); setSaved((x) => x && join(x)); setPast((list) => list.map(join));
   }, [stored]);
+  // the words it carries, the same way (migration 234)
+  const book = window.CCTags.useBook();
+  const said = window.CCTags.useStored(type, fresh ? f.copyId || '' : item.id);
+  useEffect(() => {
+    if (!said) return;
+    const join = (x) => (x.words ? x : Object.assign({}, x, { words: said }));
+    setF(join); setSaved((x) => x && join(x)); setPast((list) => list.map(join));
+  }, [said]);
 
   const base = useMemo(() => {
     if (fresh) return Object.assign({ organizerId: (!asMe && app.activeContributorId) || (app.realUser && app.realUser.id) || null, organizerName: manages ? '' : (app.user && app.user.name) || '' }, item);
@@ -476,6 +505,7 @@ function Studio({ type, item, form, part: firstPart, view: firstView, fresh, ask
     if (p === 'about') return manages && !fresh && !!window.AboutSections;
     if (p === 'services') return isOwner && !!window.CCServices;
     if (p === 'buttons' || p === 'rows') return manages;
+    if (p === 'tags') return book.live && !!f.words;                             // migration 234, and read
     if (p === 'cost' || p === 'booking' || p === 'know') return choices.live && !!f.details;      // migration 227, and read
     if (p === 'kind' && type === 'contributor') return role === 'editor';      // the owner's own kind was agreed when they joined
     return true;
@@ -539,7 +569,7 @@ function Studio({ type, item, form, part: firstPart, view: firstView, fresh, ask
         h('div', { 'data-mv2': 'portal-card' }, h(Tog, { label: W.visitor, why: W.visitorWhy, on: looking, onChange: setLooking })),
         h('h3', { 'data-mv2': 'cp-h' }, W.change),
         h('div', { 'data-mv2': 'portal-list' }, parts.map((p) => {
-          const text = summary(p, type, f, now, choices);
+          const text = summary(p, type, f, now, { ...choices, book });
           return h(Row, { key: p, icon: ICONS[p], title: W.parts[p], sub: text || W.add[p], hook: { 'data-part': p, 'data-empty': text ? undefined : '' }, onClick: () => setOpen(p) });
         })))),
     h('footer', { 'data-mv2': 'studio-foot' }, fresh
@@ -554,5 +584,5 @@ function Studio({ type, item, form, part: firstPart, view: firstView, fresh, ask
         h('button', { type: 'button', 'data-mv2': 'cp-action', 'data-tone': 'stop', onClick: go }, W.leave.no))) : null), document.body);
 }
 
-export const StudioApi = { Editor: Studio, NameEdit, WhereEdit, KindEdit };
+export const StudioApi = { Editor: Studio, NameEdit, WhereEdit, KindEdit, WhenEdit, HoursEdit, CostEdit, Photos, MyPlaces, OwnKnow, Part, Stage, summary };
 window.Studio = StudioApi;
