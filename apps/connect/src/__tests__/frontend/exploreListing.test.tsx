@@ -126,6 +126,20 @@ describe("a listing in the panel of a pin", () => {
     expect($(".ex-portrait-go")).toBeNull();                         // nothing to open
   });
 
+  it("has the same colour behind its cover as its card, for a see-through one (founder, 2026-12-29)", async () => {
+    await peek([places[0]], { raised: false });
+    const card = $(".ex-ncard")!.style.getPropertyValue("--who");
+    expect(card).toMatch(/^var\(--/);
+    cleanup();
+    await peek([places[0]]);
+    expect($(".ex-hero-pic")!.style.backgroundColor).toBe(card);
+    // a page takes it by category, and an organisation in business with none is a business on its card too
+    const { toneOf, colourOf } = w.ExploreKit as { toneOf: (x: Any) => string; colourOf: (r: Any) => string };
+    expect(toneOf(places[0])).toBe(card);
+    expect(toneOf({ kind: "business" })).toBe(colourOf({ group: "business" }));
+    expect(toneOf({ kind: "ministry" })).toBe(colourOf({ group: "" }));
+  });
+
   it("opens with its cover, sharp; a place without one shows its organisation's; a logo is no cover (founder, 2026-12-28)", async () => {
     const cover = "https://pics.test/hall.jpg";
     const pic = () => $(".ex-hero-pic img")?.getAttribute("src") || "";

@@ -243,16 +243,25 @@ for (const size of [{ name: "phone", width: 390, height: 844 }, { name: "desktop
       await expect(page.locator("[data-mv2='pinpeek-close']")).toBeVisible();
       await expect(page.locator("[data-mv2='pinpeek-back']")).toHaveCount(0);
       expect((await depth(page)).idx).toBe(start.idx + 2);
-      // raised, the panel rests with a third of the map in view above it (founder, 2026-12-23); the handle opens it to most of the
-      // screen and back. Neighbour preview cards hide so only details show
       const restTop = await still(page);
-      expect(restTop).toBeGreaterThan(size.height * 0.3);
-      expect(restTop).toBeLessThan(size.height * 0.4);
       const handle = page.locator("[data-mv2='pinpeek-bar'] [data-mv2='handle']");
-      await expect(handle).toHaveAttribute("aria-expanded", "false");
-      await handle.click();
-      await expect(handle).toHaveAttribute("aria-expanded", "true");
-      expect(await still(page)).toBeLessThan(size.height * 0.2);
+      if (size.width >= 1024) {
+        // on a computer it stands beside the map, as tall as the screen, and there is nothing to pull (founder, 2026-12-28)
+        expect(restTop).toBe(0);
+        const side = (await peek(page).boundingBox())!;
+        expect(side.height).toBe(size.height);
+        expect(side.width).toBeLessThan(size.width / 2);
+        await expect(handle).toBeHidden();
+      } else {
+        // raised, the panel rests with a third of the map in view above it (founder, 2026-12-23); the handle opens it to most of the
+        // screen and back. Neighbour preview cards hide so only details show
+        expect(restTop).toBeGreaterThan(size.height * 0.3);
+        expect(restTop).toBeLessThan(size.height * 0.4);
+        await expect(handle).toHaveAttribute("aria-expanded", "false");
+        await handle.click();
+        await expect(handle).toHaveAttribute("aria-expanded", "true");
+        expect(await still(page)).toBeLessThan(size.height * 0.2);
+      }
       // a change of height is not a level: no entry of its own
       expect((await depth(page)).idx).toBe(start.idx + 2);
       await expect(page.locator("[data-mv2='pinpeek'][data-raised] [data-mv2='xrow-wrap'][data-peek]")).toBeHidden();

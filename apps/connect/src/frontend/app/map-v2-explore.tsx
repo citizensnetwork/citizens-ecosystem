@@ -20,6 +20,8 @@ const { useState, useEffect, useLayoutEffect, useRef } = React;
 
 const REDUCED_MQ = '(prefers-reduced-motion: reduce)';
 const NARROW_MQ = '(max-width: 767px)';
+const DESK_MQ = '(min-width: 64rem)';                 // a computer's width: the wide rules of explore.css and map-v2.css begin here
+const DESK_MOUSE_MQ = DESK_MQ + ' and (pointer: fine)';
 const ROW_CAP = 20;                // cards in the row of a pin, unless told otherwise
 const S = () => (window.MapV2Strings && window.MapV2Strings.explore) || ({} as any);
 const matches = (q: string) => !!(window.matchMedia && window.matchMedia(q).matches);
@@ -253,7 +255,11 @@ function PinCarousel(props: CarouselProps) {
   const lastId = useRef('');
   // Raised, the panel has two heights (founder, 2026-12-23): it rests with the listing's top, its facts and the start of its
   // photos in view and the map above them, and opens to the full height with a pull up, a tap on the handle or the wheel.
-  const [opened, setOpened] = useState(false);
+  // On a computer it is a panel beside the map, as tall as the screen: one height, and nothing to pull.
+  const desk = useMedia(DESK_MQ);
+  const side = desk && raised;
+  const [openedUp, setOpened] = useState(false);
+  const opened = openedUp || side;
   const str = S();
   const P = str.peek || {};
   const pullWords = window.MapV2Strings.sheet.pull;
@@ -392,7 +398,7 @@ function PinCarousel(props: CarouselProps) {
     el.removeAttribute('data-drag');
   };
   const onPullDown = (e) => {
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (side || (e.pointerType === 'mouse' && e.button !== 0)) return;
     // Back / Close / arrows / social chips / focus chrome own their clicks.
     if (e.target.closest && e.target.closest(
       "[data-mv2='pinpeek-back'], [data-mv2='pinpeek-close'], [data-mv2='xarrow']",
@@ -493,7 +499,7 @@ function PinCarousel(props: CarouselProps) {
   // keeps its pointer pull, and the buttons keep their taps.
   const touchApi = useRef<any>({});
   touchApi.current = {
-    raised: raised, opened: opened, setOpened: setOpened, restY: restY, land: land,
+    raised: raised, side: side, opened: opened, setOpened: setOpened, restY: restY, land: land,
     peekPx: peekPx, clear: clearPeekDrag, onBack: props.onBack, onRaise: props.onRaise,
   };
   useEffect(() => {
@@ -506,7 +512,7 @@ function PinCarousel(props: CarouselProps) {
       if (e.touches.length !== 1 || (e.target.closest && e.target.closest(SKIP))) return;
       const api = touchApi.current;
       const sc = body.current;
-      if (api.raised && sc && sc.scrollTop > 0) return;
+      if (api.side || (api.raised && sc && sc.scrollTop > 0)) return;
       const inner = innerScroll(e.target);
       if (inner && inner.scrollTop > 0) return;   // the posts of an event scroll by themselves
       const p0 = e.touches[0];
@@ -575,7 +581,7 @@ function PinCarousel(props: CarouselProps) {
     const onWheel = (e) => {
       const api = touchApi.current;
       const dy = e.deltaY;
-      if (!dy || Math.abs(e.deltaX) > Math.abs(dy)) return;
+      if (api.side || !dy || Math.abs(e.deltaX) > Math.abs(dy)) return;   // beside the map the wheel only scrolls the listing
       const sc = body.current;
       const inner = innerScroll(e.target);
       if (inner && (dy < 0 ? inner.scrollTop > 0 : api.opened)) return;
@@ -678,9 +684,13 @@ function PinCarousel(props: CarouselProps) {
 
 /** True on a phone-width screen, where the folding nav sits at the foot (the home screen clears room for it). */
 const useNarrow = () => useMedia(NARROW_MQ);
+/** True on a computer-width screen, where what opens stands beside the page or the map (founder, 2026-12-28). */
+const useDesk = () => useMedia(DESK_MQ);
+/** The same, with a mouse: a row that goes on sideways gets its arrows. */
+const useDeskMouse = () => useMedia(DESK_MOUSE_MQ);
 
 export const MapV2Explore = {
-  GROUPS, GROUP_OF, categoryChoices, GroupChips, TILES, NO_TILE, groupOf, tileMatches, tileFor, useNarrow,
+  GROUPS, GROUP_OF, categoryChoices, GroupChips, TILES, NO_TILE, groupOf, tileMatches, tileFor, useNarrow, useDesk, useDeskMouse,
   peekOrder, nearestIndex, PinCarousel, looksStreet,
   lastView: () => lastView,
   /** The pull-up (explore-near.tsx) says where the map looks each time it settles; Me and Explore measure from it off the map. */
