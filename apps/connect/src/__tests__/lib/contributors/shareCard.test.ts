@@ -4,8 +4,9 @@ import { oneLine, shareHtml, shareImage } from "@/lib/contributors/shareCard";
 describe("the card of a shared link", () => {
   it("cannot be broken out of by a name or by words", () => {
     const html = shareHtml({ title: `"><script>x</script>`, words: `Tea & 'cake' <b>`, image: "https://a.example/x.jpg?a=1&b=2", wide: true, url: "https://a.example/c/x" });
-    expect(html).not.toMatch(/<script|<b>|content="">/);
     const page = new DOMParser().parseFromString(html, "text/html");
+    expect(page.querySelectorAll("script, b, [content='']")).toHaveLength(0);
+    expect(page.body.children).toHaveLength(2);
     const meta = (k: string) => page.querySelector(`meta[property='${k}'],meta[name='${k}']`)?.getAttribute("content");
     expect(meta("og:title")).toBe(`"><script>x</script>`);
     expect(meta("og:description")).toBe(`Tea & 'cake' <b>`);
