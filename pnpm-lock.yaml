@@ -6,7 +6,7 @@ settings:
 
 overrides:
   esbuild: '>=0.28.2'
-  '@capacitor/cli>tar': ^8.0.5
+  '@capacitor/cli>tar': ~8.1.6
   cross-spawn@>=7.0.0 <7.1.0: ^7.1.2
   postcss: 8.5.23
   eslint-config-next>@typescript-eslint/parser: ^8.58.0
@@ -4635,8 +4635,8 @@ packages:
     engines: {node: '>=14.0.0'}
     hasBin: true
 
-  tar@8.0.5:
-    resolution: {integrity: sha512-iYroSHv/iVs5Bfy7uXCZVTye64oecqEETP3jvxksDcJlf8E3hreHYyhT+Qu7b+JgniditLaQbk4ZujNAnPEX9w==}
+  tar@8.1.12:
+    resolution: {integrity: sha512-4XjYPYgLAbjmPxcXv/3CNUO3aNJ17yVhYGbGLlI7ZUnT9BU8Jy24Vs1+6IhLzx3DGPdTom1SNkuvvXblX4CH2w==}
     engines: {node: '>=22'}
 
   thenify-all@1.6.0:
@@ -5194,7 +5194,7 @@ snapshots:
       prompts: 2.4.2
       rimraf: 6.1.3
       semver: 7.8.6
-      tar: 8.0.5
+      tar: 8.1.12
       tslib: 2.9.1
       xcode: 4.0.0
       xml2js: 0.6.2
@@ -9226,7 +9226,7 @@ snapshots:
     transitivePeerDependencies:
       - ts-node
 
-  tar@8.0.5: {}
+  tar@8.1.12: {}
 
   thenify-all@1.6.0:
     dependencies:

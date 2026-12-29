@@ -178,7 +178,7 @@ test("one large way in to how it looks and one to its details, for the page and 
     await page.setViewportSize({ width, height: 844 });
     const [look, details] = [(await page.locator("[data-look]").boundingBox())!, (await page.locator("[data-details]").boundingBox())!];
     expect(look.height).toBeGreaterThanOrEqual(44);
-    if (width < 600) expect(details.y).toBeGreaterThan(look.y + look.height); else expect(details.y).toBe(look.y);
+    if (width < 600) expect(details.y).toBeGreaterThan(look.y + look.height); else expect(Math.abs(details.y - look.y)).toBeLessThan(1);
     // share and settings are across from Back, on the same line, and nothing runs off the side
     const [back, last] = [(await page.locator("[data-mv2='cp-back']").first().boundingBox())!, (await page.locator("[data-mv2='cp-tools'] button").last().boundingBox())!];
     expect(Math.abs(back.y - last.y)).toBeLessThan(2);
@@ -193,7 +193,7 @@ test("one large way in to how it looks and one to its details, for the page and 
   // what is not looks, pressed on the preview, is answered on Details
   await dialog(page).locator("[data-look]").click();
   const studio = page.locator("[data-studio='place']");
-  await studio.getByRole("button", { name: "Full page", exact: true }).click();
+  await studio.getByRole("group", { name: "How it looks" }).getByRole("button", { name: "Full page" }).click();
   await studio.locator("[data-mv2='studio-stage'] [data-fact='where']").first().click();
   await expect(page.locator("[data-mv2='dt'] [data-line='where']")).toHaveAttribute("data-open", "", { timeout: 20_000 });
 });

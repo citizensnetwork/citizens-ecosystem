@@ -53,7 +53,8 @@ test("the portal says which organisation is on screen, and changing it changes w
   await expect(heading(page, HOPE.full_name)).toBeVisible();
   await expect.poll(() => world.reads).toContain(`eq.${HOPE.id}`);
   await expect.poll(() => world.asked.some((a) => a.path === "/api/contributor/hope-kitchen/dashboard" && a.as === HOPE.id)).toBe(true);
-  expect(world.asked.some((a) => a.path.includes("hope-kitchen") && a.as !== HOPE.id)).toBe(false);
+  // the page itself (/api/v1) is read as any visitor reads it; everything kept for its team is asked for in its name
+  expect(world.asked.some((a) => a.path.includes("hope-kitchen") && !a.path.startsWith("/api/v1/") && a.as !== HOPE.id)).toBe(false);
 
   // still the same one after a reload
   await page.reload();
