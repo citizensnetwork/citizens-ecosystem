@@ -73,14 +73,16 @@ const GROUP: Record<string, { colour: string; icon: IconName }> = {
   learn: { colour: 'var(--grp-learn)', icon: 'book' }, audiences: { colour: 'var(--grp-audiences)', icon: 'users' }, business: { colour: 'var(--ex-business)', icon: 'store' },
 };
 const colourOf = (r: Row) => (GROUP[r.group] ? GROUP[r.group].colour : 'var(--ex-brown)');
+/** The same colour for a listing that is not a Row: what stands behind its cover on its card, its listing and its page, so a see-through one looks alike on all. */
+const toneOf = (x: { category?: string; kind?: string }) => colourOf({ group: window.MapV2Explore.groupOf(x) || (x.kind === 'business' ? 'business' : '') } as Row);
 const iconOf = (r: Row): IconName => (GROUP[r.group] ? GROUP[r.group].icon : r.type === 'event' ? 'cal' : 'pin');
 const style = (v: Record<string, string | undefined>) => v as CSSProperties;
 
 /** A picture that is simply not there when it does not load, so a broken image is never shown. */
-function Pic({ src, className, eager }: { src: string; className?: string; eager?: boolean }) {
+function Pic({ src, className, eager, colour }: { src: string; className?: string; eager?: boolean; colour?: string }) {
   const [bad, setBad] = useState('');
   if (!src || bad === src) return null;
-  return h('img', { src, alt: '', className, loading: eager ? undefined : 'lazy', decoding: 'async', onError: () => setBad(src) });
+  return h('img', { src, alt: '', className, style: colour ? style({ backgroundColor: colour }) : undefined, loading: eager ? undefined : 'lazy', decoding: 'async', onError: () => setBad(src) });
 }
 function Face({ name, photo, size, font, colour, corner }: { name: string; photo?: string; size: number; font: string; colour?: string; corner?: string }) {
   return h('span', { className: 'ex-face', 'aria-hidden': 'true', style: style({ '--face': size + 'px', '--who': colour || 'var(--ex-person)', fontSize: 'var(' + font + ')', borderRadius: corner }) },
@@ -112,12 +114,13 @@ const Btn = ({ words, go, quiet, disabled }: { words: string; go: () => void; qu
 export interface Line {
   key: string; title: string; sub?: string; time?: string; pic?: string; icon?: IconName; face?: { name: string; photo?: string; colour?: string };
   tag?: string; on?: boolean; go?: () => void; href?: string;
+  colour?: string;                // behind a see-through picture
   soon?: boolean;                 // it has an event coming up
   gold?: boolean;                 // its icon stands for an event
 }
 const inLine = (l: Line) => [
   l.time ? h('span', { key: 't', className: 'ex-ln-time' }, l.time) : null,
-  l.pic ? h(Pic, { key: 'p', src: l.pic, className: 'ex-ln-pic' }) : null,
+  l.pic ? h(Pic, { key: 'p', src: l.pic, colour: l.colour, className: 'ex-ln-pic' }) : null,
   l.icon && !l.pic ? h('span', { key: 'i', className: 'ex-ln-icon', 'data-gold': l.gold ? '' : undefined }, h(Ico, { n: l.icon })) : null,
   l.face && !l.pic ? h(Face, Object.assign({ key: 'f', size: 48, font: '--ex-fs-15' }, l.face)) : null,
   h('span', { key: 'w', className: 'ex-t' }, h('b', null, l.title, l.soon ? h(Soon, null) : null), l.sub ? h('small', null, l.sub) : null),
@@ -133,7 +136,7 @@ function Lines({ rows }: { rows: Line[] }) {
 /** A listing as a line: its picture, or its logo, or the icon of what it is. */
 function lineOf(r: Row, sub: string, go: () => void, time?: string): Line {
   const face = r.type === 'contributor' || r.group === 'business';
-  return { key: r.key, title: r.title, sub, time, go, soon: r.soon, gold: r.type === 'event', pic: r.photo && r.type !== 'contributor' ? r.photo : undefined,
+  return { key: r.key, title: r.title, sub, time, go, colour: colourOf(r), soon: r.soon, gold: r.type === 'event', pic: r.photo && r.type !== 'contributor' ? r.photo : undefined,
     face: face ? { name: r.title, photo: r.photo, colour: colourOf(r) } : undefined, icon: face ? undefined : iconOf(r) };
 }
 
@@ -200,7 +203,7 @@ function Spot({ title, text, words, go, quiet }: { title: string; text: string; 
 export interface Pop { row: Row; why: string; sub: string }
 function Pops({ list, open, tell }: { list: Pop[]; open: (r: Row) => void; tell: () => void }) {
   return h(Side, { className: 'ex-pops' },
-    list.map((p) => h('button', { key: p.row.key, type: 'button', className: 'ex-pop', style: style({ backgroundColor: p.row.photo ? undefined : colourOf(p.row) }), onClick: () => open(p.row) },
+    list.map((p) => h('button', { key: p.row.key, type: 'button', className: 'ex-pop', style: style({ backgroundColor: colourOf(p.row) }), onClick: () => open(p.row) },
       h(Pic, { src: p.row.photo, className: 'ex-fill', eager: true }), h('span', { className: 'ex-pop-veil' }), h('span', { className: 'ex-pop-why' }, p.why),
       h('span', { className: 'ex-pop-words' }, h('b', null, p.row.title), p.sub ? h('span', null, p.sub) : null))),
     h('button', { type: 'button', className: 'ex-pop-tell', onClick: tell }, h(Ico, { n: 'plus', s: 28 }), h('b', null, W.tellCard)));
@@ -279,9 +282,9 @@ function Card({ id, title, shrink, children, icon, photo, wash, gold }: CardProp
     h('div', null, h('div', { className: 'ex-std-top' }, photo ? h(Pic, { src: photo }) : icon ? h(Ico, { n: icon, s: 22 }) : null, h('h2', null, title),
       shrink ? h('button', { type: 'button', className: 'ex-rd ex-minus', 'aria-label': W.bubble(title), onClick: shrink }, h(Ico, { n: 'minus', s: 18 })) : null), children));
 }
-function Cover({ id, title, head, sub, pic, open, shrink, half }: { id: string; title: string; head: string; sub: string; pic: string; open: () => void; shrink: () => void; half?: boolean }) {
+function Cover({ id, title, head, sub, pic, colour, open, shrink, half }: { id: string; title: string; head: string; sub: string; pic: string; colour?: string; open: () => void; shrink: () => void; half?: boolean }) {
   return h('section', { className: 'ex-card', 'data-card': id, 'data-half': half ? '' : undefined, 'aria-label': title }, h('div', { className: 'ex-cover' },
-    h('button', { type: 'button', className: 'ex-cover-go', onClick: open }, h(Pic, { src: pic, className: 'ex-fill' }), h('span', { className: 'ex-cover-veil' }), h('b', { className: 'ex-cover-title' }, title),
+    h('button', { type: 'button', className: 'ex-cover-go', onClick: open }, h(Pic, { src: pic, colour, className: 'ex-fill' }), h('span', { className: 'ex-cover-veil' }), h('b', { className: 'ex-cover-title' }, title),
       h('span', { className: 'ex-cover-words' }, h('b', null, head), h('span', null, sub))),
     h('button', { type: 'button', className: 'ex-rd ex-minus', 'aria-label': W.bubble(title), onClick: shrink }, h(Ico, { n: 'minus', s: 18 }))));
 }
@@ -361,7 +364,7 @@ function Hero({ id, why, still, head, own, of, words, see }: HeroTop & { of: Row
   const [bad, setBad] = useState('');
   const cover = of.cover && of.cover !== bad ? of.cover : '';
   return h('div', { className: 'ex-hero', 'data-cover': cover ? '' : undefined, ...own },
-    cover ? h('div', { className: 'ex-hero-pic', 'aria-hidden': 'true' }, h('img', { src: cover, alt: '', decoding: 'async', onError: () => setBad(cover) })) : h(Splash, { photo: of.photo }),
+    cover ? h('div', { className: 'ex-hero-pic', 'aria-hidden': 'true', style: style({ backgroundColor: colourOf(of) }) }, h('img', { src: cover, alt: '', decoding: 'async', onError: () => setBad(cover) })) : h(Splash, { photo: of.photo }),
     cover && see ? h('button', { type: 'button', className: 'ex-hero-see', 'aria-label': see.label, onClick: (e: { currentTarget: HTMLElement }) => see.go(e.currentTarget) }) : null,
     h('div', { className: 'ex-hero-in' }, h(Top, { id, title: of.title, why, of, still, head }), words ? h('p', { 'data-mv2': 'pull-words' }, words) : null));
 }
@@ -393,6 +396,6 @@ function Sheet({ id, title, why, photo, of, stacked, onBack, onClose, children }
 }
 
 export const ExploreKit = {
-  IC, Ico, Pic, seen, Face, Head, Soon, Note, Btn, Lines, lineOf, Side, Dates, Faces, Pills, Spot, Pops, Days, Media, Sites, Cols, Acts, Find, Field, Send, Card, Cover, Open, Bubbles, NearCard, Portrait, cardSub, AsCard, Splash, Top, Out, Hero, Levels, Sheet, colourOf, iconOf,
+  IC, Ico, Pic, toneOf, seen, Face, Head, Soon, Note, Btn, Lines, lineOf, Side, Dates, Faces, Pills, Spot, Pops, Days, Media, Sites, Cols, Acts, Find, Field, Send, Card, Cover, Open, Bubbles, NearCard, Portrait, cardSub, AsCard, Splash, Top, Out, Hero, Levels, Sheet, colourOf, iconOf,
 };
 window.ExploreKit = ExploreKit;

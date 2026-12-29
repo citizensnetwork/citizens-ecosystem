@@ -198,7 +198,7 @@ function Page() {
     if (t === 'artists') {
       const first = artists[0];
       const pic = (first.post && window.UI.safeUrl(first.post.image)) || first.row.photo;
-      return h(K.Cover, { key: t, id: t, title: W.topics.artists, head: (first.post && first.post.title) || first.row.title, sub: first.post ? first.row.title : [first.row.what, first.row.where].filter(Boolean).join(', '), pic, open: () => s.open('artists'), shrink: shrink(t) });
+      return h(K.Cover, { key: t, id: t, title: W.topics.artists, head: (first.post && first.post.title) || first.row.title, sub: first.post ? first.row.title : [first.row.what, first.row.where].filter(Boolean).join(', '), pic, colour: K.colourOf(first.row), open: () => s.open('artists'), shrink: shrink(t) });
     }
     if (t === 'fresh') {
       return h(K.Card, { key: t, id: t, title: W.topics.fresh, icon: 'pin', wash: 'color-mix(in srgb, var(--grp-serve) 15%, transparent)', shrink: shrink(t) },

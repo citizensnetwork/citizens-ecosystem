@@ -21,10 +21,10 @@ const h = React.createElement;
 const { useRef } = React;
 const Glyph = (props) => (window.Icon ? h(window.Icon, props) : null);
 
-/** layers: [{ id, src, cat }]; active: the id of the one showing (one layer needs neither id nor active); soft: only its colours, blurred. */
+/** layers: [{ id, src, cat, of }]; active: the id of the one showing (one layer needs neither id nor active); soft: only its colours, blurred. */
 function Backdrop({ layers, active, soft }: { layers: any; active?: any; soft?: boolean }) {
   const list = (layers || []).filter(Boolean);
-  const picture = (l) => h(window.UI.SmartImage, { src: l.src, cat: l.cat, alt: '', className: 'w-full h-full' });
+  const picture = (l) => h(window.UI.SmartImage, { src: l.src, cat: l.cat, of: l.of, alt: '', className: 'w-full h-full' });
   if (list.length < 2) return h('div', { 'data-mv2': 'cp-bg', 'data-soft': soft ? '' : undefined, 'aria-hidden': 'true' }, list[0] ? picture(list[0]) : null);
   return h('div', { 'data-mv2': 'cp-bg', 'data-layers': '', 'aria-hidden': 'true' },
     list.map((l) => h('div', { key: l.id, 'data-mv2': 'cp-bg-layer', 'data-on': l.id === active ? '' : undefined }, picture(l))));
