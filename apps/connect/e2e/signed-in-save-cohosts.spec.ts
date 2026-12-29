@@ -342,40 +342,35 @@ test.describe("Moments, signed in: Post a note", () => {
     await openMapSignedIn(page, 1);
     await goTo(page, "dashboard");
     await page.getByRole("tab", { name: "Social" }).click();
-    await page.locator("[data-choice='moment']").click();
-    await expect(page.locator("[data-moments-box]")).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator("form.me-share[data-kind-now='moment']")).toBeVisible({ timeout: 15_000 });
     return me;
   }
 
-  test("the box is in the Social section, counts what is left, and Post stays off for an empty or too-long note", async ({ page }) => {
-    await openBox(page, newDb());
-    const text = page.locator("[data-moments-text]");
-    const post = page.locator("[data-moments-post]");
-    await expect(page.locator("[data-moments-count]")).toHaveText("280 left");
-    await expect(post).toBeDisabled();
+  test("the share box is in the Social section, says when the words run out, and sends nothing empty or too long", async ({ page }) => {
+    const db = newDb();
+    await openBox(page, db);
+    const text = page.locator("form.me-share textarea");
+    const send = page.getByRole("button", { name: "Share moment" });
     await text.fill("   ");
-    await expect(post).toBeDisabled();
-    await text.fill("x".repeat(100));
-    await expect(page.locator("[data-moments-count]")).toHaveText("180 left");
-    await expect(post).toBeEnabled();
-    await text.fill("x".repeat(280));
-    await expect(page.locator("[data-moments-count]")).toHaveText("0 left");
-    await expect(post).toBeEnabled();
+    await expect(send).toHaveAttribute("aria-disabled", "true");
+    await text.fill("x".repeat(250));
+    await expect(page.locator(".me-share-left")).toHaveText("30 left");
+    await expect(send).not.toHaveAttribute("aria-disabled", "true");
     await text.fill("x".repeat(285));
-    await expect(page.locator("[data-moments-count]")).toHaveText("5 too many");
-    await expect(page.locator("[data-moments-count]")).toHaveAttribute("data-moments-count", "over");
-    await expect(post).toBeDisabled();
+    await expect(page.locator(".me-share-left")).toHaveText("5 too many");
+    await send.click({ force: true });
+    expect(db.log.filter((x) => x.startsWith("POST moments"))).toEqual([]);
   });
 
-  test("Post sends ONE row (my id, the text, no picture, no expiry), clears the box, lists the note and says it clears itself after a day", async ({ page }) => {
+  test("Post sends ONE row (my id, the text, no picture, no expiry), clears the box, lists the note and says how long it is up", async ({ page }) => {
     const db = newDb();
     const me = await openBox(page, db);
-    await page.locator("[data-moments-text]").fill("  Prayer walk tonight at the north gate.  ");
-    await page.locator("[data-moments-post]").click();
+    await page.locator("form.me-share textarea").fill("  Prayer walk tonight at the north gate.  ");
+    await page.getByRole("button", { name: "Share moment" }).click();
     await expect(page.locator("[data-moments-list] [data-moment-row] b")).toHaveText(["Prayer walk tonight at the north gate."]);
-    await expect(page.locator("[data-moments-text]")).toHaveValue("");
+    await expect(page.locator("form.me-share textarea")).toHaveValue("");
     expect(db.log.filter((l) => l.startsWith("POST moments"))).toEqual([`POST moments ${JSON.stringify({ contributor_id: me.id, body: "Prayer walk tonight at the north gate.", image_url: null })}`]);
-    await expect(page.getByText("Your note is up. It clears itself after a day.")).toBeVisible();
+    await expect(page.getByText("It\u2019s up for 24 hours.")).toBeVisible();
   });
 
   test("my own live notes are listed (only mine, only live), and taking one down deletes exactly that one", async ({ page }) => {
@@ -391,7 +386,6 @@ test.describe("Moments, signed in: Post a note", () => {
     await openMapSignedIn(page, 1);
     await goTo(page, "dashboard");
     await page.getByRole("tab", { name: "Social" }).click();
-    await page.locator("[data-choice='moment']").click();
     await expect(page.locator("[data-moments-list] [data-moment-row] b")).toHaveText(["Mine, newest", "Mine, older"]);
     expect(db.log.some((l) => l.startsWith("GET moments") && l.includes(`contributor_id=eq.${me.id}`) && l.includes("expires_at=gt."))).toBe(true);
     await page.locator(`[data-moment-row="${live(2, "", me.id).id}"]`).click();
@@ -402,7 +396,7 @@ test.describe("Moments, signed in: Post a note", () => {
     expect(db.moments.map((r) => r.id)).toContain(live(4, "", me.id).id);   // nobody else's note was touched
   });
 
-  test("the ceiling: with five notes up the box is replaced by the reason; if the database refuses a sixth the person is told", async ({ page }) => {
+  test("the ceiling: when the database refuses a sixth the person is told why, and keeps the words", async ({ page }) => {
     const db = newDb();
     const seed = seed0();
     const me = seed.contributors[0];
@@ -411,30 +405,22 @@ test.describe("Moments, signed in: Post a note", () => {
     await openMapSignedIn(page, 1);
     await goTo(page, "dashboard");
     await page.getByRole("tab", { name: "Social" }).click();
-    await page.locator("[data-choice='moment']").click();
     await expect(page.locator("[data-moments-list] [data-moment-row]")).toHaveCount(4);
     db.momentsFail = { status: 400, body: { code: "P0001", message: "moments_limit", details: null, hint: null } };   // another device filled the fifth slot meanwhile
-    await page.locator("[data-moments-text]").fill("A fifth note");
-    await page.locator("[data-moments-post]").click();
-    await expect(page.getByText("You already have 5 notes up. Take one down to post another.")).toBeVisible();
-    db.momentsFail = undefined;
-    db.moments.push(live(5, "Note 5", me.id));
-    await page.reload();                                         // the address is /dashboard/social: the portal comes back
-    await expect(page.locator('[data-screen="dashboard"]')).toBeVisible({ timeout: 20_000 });
-    await page.getByRole("tab", { name: "Social" }).click();
-    await page.locator("[data-choice='moment']").click();
-    await expect(page.locator("[data-moments-full]")).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator("[data-moments-text]")).toHaveCount(0);
+    await page.locator("form.me-share textarea").fill("A fifth note");
+    await page.getByRole("button", { name: "Share moment" }).click();
+    await expect(page.getByRole("alert")).toHaveText("There are already 5 up. Take one down to share another.");
+    await expect(page.locator("form.me-share textarea")).toHaveValue("A fifth note");
   });
 
   test("any other failure is said plainly and the typed note is kept", async ({ page }) => {
     const db = newDb();
     await openBox(page, db);
     db.momentsFail = { status: 500, body: { message: "boom" } };
-    await page.locator("[data-moments-text]").fill("Keep me");
-    await page.locator("[data-moments-post]").click();
-    await expect(page.getByText("We could not post your note. Please try again.")).toBeVisible();
-    await expect(page.locator("[data-moments-text]")).toHaveValue("Keep me");
+    await page.locator("form.me-share textarea").fill("Keep me");
+    await page.getByRole("button", { name: "Share moment" }).click();
+    await expect(page.getByText("That did not go through. Your words are still here. Try again.")).toBeVisible();
+    await expect(page.locator("form.me-share textarea")).toHaveValue("Keep me");
   });
 
   test("the attention test: the box never shows a time left, a countdown, a view count or who saw a note", async ({ page }) => {
@@ -446,9 +432,9 @@ test.describe("Moments, signed in: Post a note", () => {
     await openMapSignedIn(page, 1);
     await goTo(page, "dashboard");
     await page.getByRole("tab", { name: "Social" }).click();
-    await page.locator("[data-choice='moment']").click();
-    const box = page.locator("[data-moments-box]");
-    await expect(box).toContainText("This clears itself after a day.");
+    const box = page.locator("[data-atmosphere='social'] [data-mv2='portal-share']");
+    await page.locator("form.me-share textarea").focus();
+    await expect(box).toContainText("24h on your");
     const text = (await box.innerText()).toLowerCase().replace(/\d+ (left|too many)/g, "");   // the character counter is the one "left"
     expect(text).not.toMatch(/expire|countdown|remaining|\bseen\b|\bviews?\b|viewed|reach|hours? (left|to go)|ends in/);
     await expect(box.locator("[role='progressbar'], progress, time")).toHaveCount(0);

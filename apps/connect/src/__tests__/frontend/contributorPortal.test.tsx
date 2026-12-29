@@ -77,13 +77,13 @@ beforeAll(() => {
     LocationPicker: ({ onChange }: Any) => el("button", { type: "button", "data-testid": "pin", onClick: () => onChange({ lat: -25.7, lng: 28.2, address: "Somewhere the map guessed", needsConfirm: false }) }, "pin"),
     CohostPanel: () => el("div", { "data-testid": "cohosts" }),
     uploadImage: vi.fn(async () => pic("new")),
-    ConnectChrome: { useArea: () => "", useWide: () => false },
+    ConnectChrome: { useArea: () => "", useWide: () => false, groupHex: () => "" },
     ConnectExplore: { MapSnapshot: () => null }, MapV2Pins: { eventIcon: () => "" },
   });
   [
     "kept-lib.tsx", "photo-lib.tsx", "routes.tsx", "map-v2-lib.tsx", "cohost-lib.tsx", "moments-lib.tsx", "serving-areas-lib.tsx", "location-lib.tsx", "data.tsx", "lets-lib.tsx", "event-extras.tsx", "listing-details.tsx", "portal-lib.tsx", "tags-lib.tsx", "studio-lib.tsx", "pop-ups-lib.tsx", "services-lib.tsx", "map-v2-strings.tsx", "map-v2-strings-later.tsx", "map-v2-time.tsx",
     "map-v2-qr.tsx", "map-v2-gallery.tsx", "map-v2-news.tsx", "map-v2-card.tsx", "map-v2-row.tsx", "map-v2-nearby.tsx", "map-v2-sheet.tsx", "map-v2-switch.tsx", "page-hero.tsx", "engagement.tsx", "report.tsx", "moments.tsx", "posts-composer.tsx", "services.tsx", "connected-accounts.tsx", "place-posts.tsx", "event-updates.tsx",
-    "pop-ups.tsx", "listing-actions.tsx", "pull-up.tsx", "map-v2-explore.tsx", "me-photo.tsx", "connect-me.tsx", "contributor-profile.tsx", "contact-connect.tsx", "profiles.tsx", "listing-pages.tsx",
+    "pop-ups.tsx", "listing-actions.tsx", "pull-up.tsx", "map-v2-explore.tsx", "me-photo.tsx", "me-identity.tsx", "connect-me.tsx", "contributor-profile.tsx", "contact-connect.tsx", "profiles.tsx", "listing-pages.tsx",
     "services-lib.tsx", "explore-lib.tsx", "explore-kit.tsx", "explore-sheets.tsx", "explore-listing.tsx",
     "portal-kit.tsx", "dashboard.tsx", "tags.tsx", "studio.tsx", "wizard-lib.tsx", "create.tsx", "automation.tsx", "portal-items.tsx", "portal.tsx",
   ].forEach(load);
@@ -129,6 +129,11 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); document.body.innerHTML = ""; });
 
+/** A database that answers every question with nothing. */
+const quietDb = () => {
+  const chain: Any = new Proxy(() => {}, { get: (_, k) => (k === "then" ? (done: Any) => Promise.resolve({ data: [], error: null }).then(done) : () => chain), apply: () => chain });
+  return { from: () => chain, rpc: () => chain, channel: () => chain, removeChannel: () => {} };
+};
 const show = async (node: React.ReactNode) => { let out: ReturnType<typeof render>; await act(async () => { out = render(el(w.AppContext.Provider, { value: app }, node)); }); return out!; };
 const portal = async (tab?: string, change: Any = {}) => { Object.assign(app, change); app.nav = { page: "dashboard", params: tab ? { tab } : {} }; await show(el(w.DashboardPage)); };
 const q = (sel: string, root: ParentNode = document) => root.querySelector<HTMLElement>(sel);
@@ -222,11 +227,56 @@ describe("the other menus", () => {
     await press(row("Yes, remove it"));
     expect(app.deleteNewsPost).toHaveBeenCalledWith("n1");
   });
-  it("Update is the first thing the Social section offers, about an event of theirs", async () => {
+  it("two ways in under Today: Create opens the wizard, Share the one share box; a viewer has neither (founder, 2026-12-29)", async () => {
+    await portal();
+    expect([...document.querySelectorAll("[data-section='start'] button")].map((b) => b.textContent)).toEqual(["Create", "Share"]);
+    await press(screen.getByRole("button", { name: "Create" }));
+    expect(app.openCreate).toHaveBeenCalledWith("event");
+    await press(screen.getByRole("button", { name: "Share" }));
+    expect(app.go).toHaveBeenLastCalledWith("dashboard", { tab: "social" }, expect.anything());
+    cleanup();
     await portal("social");
-    const kinds = within(screen.getByRole("group", { name: "Kind of update" })).getAllByRole("button").map((b) => b.textContent);
-    expect(kinds).toEqual(["Update", "Moment", "Post"]);
-    expect(q("[data-updates-for='e1']")).not.toBeNull();
+    expect(q(`form.me-share[data-share-as='${C1}']`)).not.toBeNull();
+    cleanup();
+    await portal("social", { listingRole: "viewer" });
+    expect(q("form.me-share")).toBeNull();
+  });
+  it("a post takes several photos, its own day, and can be a Moment about one event", async () => {
+    w.URL.createObjectURL = () => "blob:x"; w.URL.revokeObjectURL = () => {};
+    w.CCPhoto.shrink = async (f: File) => f;
+    w.CC_SUPABASE = quietDb();
+    await portal("social");
+    const box = () => within(q("form.me-share")!);
+    const fill = (name: string | RegExp, value: string) => act(async () => { fireEvent.change(box().getByLabelText(name), { target: { value } }); });
+    await act(async () => { fireEvent.focus(box().getByRole("textbox")); });
+    await press(q("[data-turn='on']"));
+    expect(q("form.me-share")!.dataset.kindNow).toBe("post");
+    await act(async () => { fireEvent.change(q("form.me-share input[type='file']")!, { target: { files: [new File(["a"], "a.jpg", { type: "image/jpeg" }), new File(["b"], "b.jpg", { type: "image/jpeg" })] } }); });
+    await act(async () => { fireEvent.change(q("form.me-share textarea")!, { target: { value: "Thank you all" } }); });
+    await fill("Title", "The roof is on");
+    await fill("What\u2019s in photo 1?", "The roof");
+    await press(box().getByRole("button", { name: "Publish post" }));
+    expect(app.createNewsPost).not.toHaveBeenCalled();                       // the second photo has no words yet
+    await fill("What\u2019s in photo 2?", "The team");
+    await fill("Date", "2026-12-20");
+    await press(box().getByRole("button", { name: "Moment too, for today" }));
+    await fill("What is it about?", "event:e1");
+    await press(box().getByRole("button", { name: "Publish post" }));
+    const [form] = app.createNewsPost.mock.calls[0];
+    expect(form).toMatchObject({ title: "The roof is on", body: "Thank you all", date: "2026-12-20", asMoment: true, aboutPlaceId: null, aboutEventId: "e1" });
+    expect(form.photos.map((p: Any) => p.alt)).toEqual(["The roof", "The team"]);
+  });
+  it("a Moment can be about one place or event still to come", async () => {
+    w.CC_SUPABASE = quietDb();
+    const post = vi.fn(async () => ({ status: "posted" }));
+    w.CCMoments.post = post;
+    await portal("social");
+    await act(async () => { fireEvent.change(q("form.me-share textarea")!, { target: { value: "Soup at six" } }); });
+    const about = within(q("form.me-share")!).getByLabelText<HTMLSelectElement>("What is it about?");
+    expect([...about.options].map((o) => o.textContent)).toEqual(["About all of us", "About " + place.name, "About Open evening"]);
+    await act(async () => { fireEvent.change(about, { target: { value: "place:" + place.id } }); });
+    await press(within(q("form.me-share")!).getByRole("button", { name: "Share moment" }));
+    expect(post).toHaveBeenCalledWith(w.CC_SUPABASE, { contributorId: C1 }, "Soup at six", "", undefined, expect.objectContaining({ type: "place", id: place.id }));
   });
   it("says of every number how it is counted", async () => {
     await portal("numbers");

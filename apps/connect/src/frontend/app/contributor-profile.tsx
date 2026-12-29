@@ -276,12 +276,11 @@ function Contact({ c }: { c: any }) {
 
 function Page({ id }: { id: any }) {
   const app = window.useApp();
-  const { contributors, events, places, newsPosts, createNewsPost, followedOrgs, toggleFollow, go, startConversationWith } = app;
+  const { contributors, events, places, newsPosts, followedOrgs, toggleFollow, go, startConversationWith } = app;
   const Str = S();
   const Parts = window.ProfileParts;
   const [atmo, setAtmo] = useState(app.nav?.params?.part || 'profile');      // a link inside the app can name the part it is about
   const [reading, setReading] = useState(null);
-  const [composing, setComposing] = useState(false);
   const popUpNow = window.PopUps ? window.PopUps.useRunning(id) : null;
   const listed = contributors.find((x) => x.id === id);
   const c = useMemo(() => (listed && popUpNow ? Object.assign({}, listed, { popUp: popUpNow }) : listed), [listed, popUpNow]);
@@ -411,25 +410,11 @@ function Page({ id }: { id: any }) {
   };
 
   const socials = [
-    ownPage && window.PostsComposer ? h(Section, { key: 'compose', id: 'compose', title: Str.posts },
-      composing
-        ? h(window.PostsComposer.Form, {
-            onCancel: () => setComposing(false),
-            onSave: (form, cb) => {
-              if (!createNewsPost) { cb(false); return; }
-              createNewsPost(form, (ok) => {
-                cb(ok);
-                if (ok) {
-                  setComposing(false);
-                  if (window.MapV2Sheet && window.MapV2Sheet.forgetDetail && c.slug) window.MapV2Sheet.forgetDetail(c.slug);
-                }
-              });
-            },
-          })
-        : h('button', {
-            type: 'button', 'data-mv2': 'cp-compose', className: 'w-full min-h-[44px] rounded-xl border border-border text-sm font-bold',
-            onClick: () => setComposing(true),
-          }, '+ Post an update')) : null,
+    ownPage ? h(Section, { key: 'compose', id: 'compose', title: Str.posts },
+      h('button', {
+        type: 'button', 'data-mv2': 'cp-compose', className: 'w-full min-h-[44px] rounded-xl border border-border text-sm font-bold',
+        onClick: () => go('dashboard', { tab: 'social' }),
+      }, Str.sayIt)) : null,
     moments.length ? h(Section, { key: 'today', id: 'today', title: Str.notes },
       h('ul', { 'data-mv2': 'cp-notes', role: 'list' }, moments.map((m) => {
         const ago = T() ? T().postedAgo(m.created_at, now) : '';

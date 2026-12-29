@@ -119,7 +119,7 @@ describe.each(["the browser's Back", "the Android button"])("%s", (kind) => {
     const said = "Garden day 1 May 2099 9am at The garden";
     const step = () => top().getAttribute("data-step");
     const sentence = () => within(top()).getByRole("textbox", { name: "Say it in one sentence" });
-    await press(screen.getByRole("button", { name: "Event" }));
+    await press(screen.getByRole("button", { name: "Create" }));
     fireEvent.change(sentence(), { target: { value: said } });
     await settle();
     await press(button("Next"));

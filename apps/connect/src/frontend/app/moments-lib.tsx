@@ -95,11 +95,11 @@ async function listEarlier(sb, who, nowIso?: any) {
  * (nothing was sent) | { status: 'limit' } (5 are already live) | { status: 'not_allowed' } (RLS denied — usually signed out).
  * Throws on any other failure. The expiry is the database's: it sets it, the caller never can. newsPostId: the post it is about.
  */
-async function post(sb, who: string | { contributorId: string }, text, imageUrl, newsPostId?: string) {
+async function post(sb, who: string | { contributorId: string }, text, imageUrl, newsPostId?: string, about?: { type: 'place' | 'event'; id: string }) {
   const verdict = check(text);
   if (verdict !== 'ok') return { status: verdict };
   const image = typeof imageUrl === 'string' && imageUrl && imageUrl.length <= MAX_URL ? imageUrl : null;
-  const { data, error } = await sb.from(TABLE).insert(Object.assign({ [whose(who)[0]]: whose(who)[1], body: clean(text), image_url: image }, newsPostId ? { news_post_id: newsPostId } : null)).select(COLS).single();
+  const { data, error } = await sb.from(TABLE).insert(Object.assign({ [whose(who)[0]]: whose(who)[1], body: clean(text), image_url: image }, newsPostId ? { news_post_id: newsPostId } : null, about ? { ['about_' + about.type + '_id']: about.id } : null)).select(COLS).single();
   if (!error) {
     // the rings are on at once here, before the public list (cached for a minute) has it
     if (data && whose(who)[0] === 'contributor_id') { liveRows = [{ id: data.id, contributor_id: whose(who)[1] }].concat(liveRows); notify(); }

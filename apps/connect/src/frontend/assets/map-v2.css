@@ -6509,7 +6509,7 @@ a[data-mv2='pull-fact'] {
   border: 1px solid var(--theme-line);
   border-radius: var(--radius-card);
   box-shadow: var(--float-shadow);
-  overflow: hidden;
+  overflow: clip; /* hidden still scrolls when something in it is brought into view */
 }
 [data-mv2='portal-splash'] [data-mv2='portal-row'] {
   background: transparent;
