@@ -334,6 +334,10 @@
     "234_listing_tags.sql": {
       "verdict": "citizens-only",
       "reason": "Connect: words a listing carries, which fill Explore's sections, the hints behind the create wizard, and a word to whoever runs an event (founder 2026-12-27 and 2026-12-29). It leans on contributors (229) and listing_taps (225), and names parts of Connect's own Explore."
+    },
+    "236_listing_lines.sql": {
+      "verdict": "citizens-only",
+      "reason": "Connect: the Details list (founder 2026-12-29): the lines only some kinds of listing have, the days a place is closed, and what its owner set aside. It leans on contributors (229), listing_tags (234) and offered_services (222), and names Connect's own kinds of listing."
     }
   }
 }
