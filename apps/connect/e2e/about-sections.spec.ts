@@ -3,8 +3,8 @@ import { FAKE_PROJECT, FAKE_PROJECT_CORS, mockAppShell, signInToFakeProject } fr
 import { smallSeed, mockMapNetwork, mockContributorDetail, openMap, openPinSheet, FIXED_NOW, type MapSeed } from "./support/map-v2";
 
 // Founder, 2026-12-17: a Contributor page and each Place page can carry five optional About sections (History, Beliefs,
-// How to get involved, Vision, Schedules). A section with no text is never drawn. The owner writes them in the Dashboard's
-// Profile tab, for the Contributor page or for any of their places. (Migration 216, proposed.)
+// How to get involved, Vision, Schedules). A section with no text is never drawn. The owner writes them on the
+// Details list (details.tsx), for the Contributor page or for any of their places. (Migration 216, proposed.)
 
 test.use({ bypassCSP: true });
 
@@ -89,35 +89,41 @@ test.describe("The owner's editor", () => {
     await signInToFakeProject(page, { user: OWNER, profile: { role: "contributor", contributor_status: "approved" } });
     const writes = await install(page, []);
     await page.goto("/dashboard/about");
-    // the card shows the sections as visitors read them; its one button opens the editor
+    // the card shows the sections as visitors read them; its one button opens them on the Details list
     await page.getByRole("dialog").getByRole("button", { name: "Edit", exact: true }).click({ timeout: 20_000 });
-    const card = page.locator("[data-card='about-sections']");
-    await expect(card).toBeVisible({ timeout: 20_000 });
-    const scope = card.getByLabel("Which page are these sections for?");
-    await expect(scope.locator("option")).toHaveText(["My Contributor page", "Brooklyn Anchor Campus"]);
-
-    const save = card.getByRole("button", { name: "Save sections" });
+    const list = page.locator("[data-mv2='dt']");
+    const story = list.locator("[data-line='story']");
+    await expect(story).toHaveAttribute("data-open", "", { timeout: 20_000 });
+    const save = list.locator("[data-live]").last();
     await expect(save).toBeDisabled();
-    await card.getByRole("textbox", { name: "History" }).fill("  We began in 1990  ");
-    await card.getByRole("textbox", { name: "Schedules" }).fill("Sundays 9:00");
-    await card.scrollIntoViewIfNeeded();
+    // a section that is written has a tick in front of its name
+    const write = async (section: string, words: string) => {
+      await story.getByRole("button", { name: new RegExp(`${section}$`) }).click();
+      await story.getByRole("textbox", { name: section }).fill(words);
+    };
+    await write("History", "  We began in 1990  ");
+    await write("Schedules", "Sundays 9:00");
     await page.screenshot({ path: "test-results/e-owner-editor.png" });
     await save.click();
     await expect.poll(() => writes.length).toBe(1);
     expect(writes[0]).toMatchObject({ method: "POST", body: { contributor_id: OWNER.id, place_id: null, history: "We began in 1990", schedules: "Sundays 9:00" } });
     expect(Object.keys(writes[0].body as Row).sort()).toEqual(["contributor_id", "history", "place_id", "schedules"]);
 
-    // the save has come back: the box holds the words as they were saved, and only then are they cleared
-    await expect(card.getByRole("textbox", { name: "History" })).toHaveValue("We began in 1990");
-    await card.getByRole("textbox", { name: "History" }).fill("");
+    // the save has come back, and only then is a section cleared
+    await expect(save).toBeDisabled();
+    await write("History", "");
     await save.click();
     await expect.poll(() => writes.length).toBe(2);
     expect(writes[1]).toMatchObject({ method: "PATCH", body: { history: null } });
     expect(Object.keys(writes[1].body as Row)).toEqual(["history"]);
+    await expect(save).toBeDisabled();
 
-    await scope.selectOption(PLACE_ID);
-    await expect(card.getByRole("textbox", { name: "History" })).toHaveValue("");
-    await card.getByRole("textbox", { name: "Beliefs" }).fill("We hold to the Word.");
+    // the same list, on to one of their places
+    await list.locator("[data-mv2='dt-scroll'] [data-mv2='portal-choice']").first().getByRole("button", { name: PLACE.name, exact: true }).click();
+    await expect(story).not.toHaveAttribute("data-open", "");
+    await story.locator("[data-mv2='dt-head']").click();
+    await expect(story.getByRole("textbox", { name: "History" })).toHaveValue("");
+    await write("Beliefs", "We hold to the Word.");
     await save.click();
     await expect.poll(() => writes.length).toBe(3);
     expect(writes[2]).toMatchObject({ method: "POST", body: { contributor_id: OWNER.id, place_id: PLACE_ID, beliefs: "We hold to the Word." } });

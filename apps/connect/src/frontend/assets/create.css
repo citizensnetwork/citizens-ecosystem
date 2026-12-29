@@ -202,6 +202,8 @@
 /* ── Details: everything people ask, on one list (app/details.tsx): founder, 2026-12-29 ──
    The real listing on top, the list under it; on a wide screen the list, the listing and Explore stand side by side. */
 [data-mv2='dt']{position:fixed;inset:0 0 auto;height:var(--wz-h,100dvh);z-index:var(--z-sheet);display:flex;flex-direction:column;background:var(--ex-s0);color:var(--text-1);font:400 var(--ex-fs-15)/22px var(--font-body);overflow:hidden}
+/* the map's own buttons are 36 px on the map, to leave more of it; here they are among full-size ones */
+[data-mv2='dt']{--ctrl-btn:var(--hit)}
 [data-mv2^='dt']{box-sizing:border-box}
 [data-mv2='dt'] :where(button){touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 [data-mv2='dt'] :is(button,input,textarea,[tabindex='0']):focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px}

@@ -7,7 +7,7 @@
 //
 //  Row Level Security and the services route are the wall; this only asks. A part that could not be read is null, has no line, and is
 //  never saved. Everything from migration 236 is left alone until the database has it.
-//  Rules: details-lib.tsx. Drawn by details.tsx. Tests: detailsData.test.ts. Public surface: window.CCDetailsData.
+//  Rules: details-lib.tsx. Drawn by details.tsx. Tests: details.test.tsx. Public surface: window.CCDetailsData.
 // ════════════════════════════════════════════════════════════════════
 import type { Answer } from './listing-lines';
 import type { Book, Draft, Form, Item, Kind, Service } from './details-lib';

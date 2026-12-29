@@ -74,18 +74,20 @@ test.describe("on a phone", () => {
     test.slow();
     await page.setViewportSize({ width, height: 780 });
     await open(page, "place", { list: { skipped: ["book"], checked: { where: "2026-01-10" } } });
+    const wrong: string[] = [];          // all of it in one go: a run takes long
     for (const look of ["light", "dark"]) {
       if ((await page.locator("html").getAttribute("data-theme")) !== look) await list(page).getByRole("button", { name: look === "dark" ? "See it in the dark" : "See it in the light" }).click();
       for (const id of await list(page).locator("[data-line]:not(:has(> [role='switch']))").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.line!))) {
         if ((await line(page, id).getAttribute("data-open")) === null) await line(page, id).locator("[data-mv2='dt-head']").click();
         const wide = await line(page, id).evaluate((el) => Math.max(...[el, ...el.querySelectorAll("*")].map((e) => (e.closest("[data-mv2='portal-choice'], [data-mv2='wz-row']") && !e.matches("[data-mv2='portal-choice'], [data-mv2='wz-row']") ? 0 : e.getBoundingClientRect().right))));
-        expect(wide, `${id} at ${width}`).toBeLessThanOrEqual(width + 0.5);
+        if (wide > width + 0.5) wrong.push(`${look}, ${id}: ${Math.round(wide)} px wide`);
         const small = await line(page, id).evaluate((el) => [...el.querySelectorAll("button")].filter((b) => { const r = b.getBoundingClientRect(); return r.width > 0 && r.height < 43.5; }).map((b) => b.textContent || b.getAttribute("aria-label")));
-        expect(small, `${id}: big enough to press`).toEqual([]);
+        if (small.length) wrong.push(`${look}, ${id}: too small to press: ${small.join(", ")}`);
         if (width === 390 && look === "light") await shot(page, `line-${id}`);
       }
       await shot(page, `phone-${width}-${look}`);
     }
+    expect(wrong).toEqual([]);
   });
 });
 
