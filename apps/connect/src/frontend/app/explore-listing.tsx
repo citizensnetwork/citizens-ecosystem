@@ -34,6 +34,8 @@ const NEWS = 4;                       // posts and community projects shown befo
 interface Made { key: string; icon: string; label: string; on?: boolean; href?: string; dialog?: boolean; onClick?: (from: HTMLElement) => void }
 // Explore's own first four, by the name the portal has for them; a message has its own wide button below
 const NAMED: Record<string, string> = { follow: 'connect', connect: 'connect', consider: 'consider', save: 'save', directions: 'directions', map: 'directions', share: 'share' };
+/** The parts of a listing that can stand first in it. */
+const FIRST_ROWS = ['gallery', 'events', 'socials', 'posts'];
 /** The first four as the drawing has them, unless the Contributor chose two in the portal: those stand right after the first. */
 function inOrder(first: Act[], made: { chosen: Made[]; rest: Made[] } | null, chose: boolean): Act[] {
   if (!made) return first;
@@ -149,15 +151,21 @@ function Body({ x, r, s, onMap, top, onFull, alone }: BodyProps) {
   const to = about.runs(x, r);
   const events = r.type === 'event' || !window.CCPortal.shows(own.display, r.type, 'section', 'events') ? [] : about.hostedBy(x, r);
   const full = () => s.doors.page(r);
+  const here = events.length ? h('div', { className: 'ex-here', 'data-row-kind': 'events' }, h(K.Head, { title: (part.section && part.section.titles && part.section.titles.events) || W.here, dates: true }), h(K.Lines, { rows: events.map((e) => about.withHosts(x, r, e, s.line(e))) })) : null;
+  // what is on comes before the photos for whoever put it first
+  const order = window.CCPortal.chosenOrder(own.display, r.type);
+  const early = !!order && order.keys.indexOf('events') !== -1 && order.keys.filter((k) => FIRST_ROWS.indexOf(k) !== -1)[0] === 'events';
+  const brand = r.type !== 'event' && r.tone ? { 'data-brand': '', style: window.CCLook.colour(r.tone) } : {};
   const report = window.CCReport && !own.preview;
   return h(React.Fragment, null,
     h(K.Hero, { ...top, of: r, words, see: pics.photos.length ? { label: window.MapV2Strings.sheet.gallery.photoOf(1, pics.photos.length), go: (from) => pics.show(0, from) } : undefined }),
-    h(K.Acts, { list: acts }), r.type === 'event' ? lines : null,
+    h(K.Acts, { list: acts, own: r.type === 'event' ? undefined : r.tone }), r.type === 'event' ? lines : null,
+    early ? here : null,
     h(window.ListingPullUp.Block, { key: 'first:' + r.key, own, type: r.type, part: 'first', photos: pics.photos, covered: !!r.cover, onPhoto: pics.show, onPick: (id, type) => s.open('l:' + type + ':' + id) }),
     r.type === 'event' ? null : lines,
-    to ? h('div', { className: 'ex-pair' }, h(K.Btn, { words: W.message, go: () => s.write(r) }), h('button', { type: 'button', className: 'ex-pill', onClick: full }, W.full)) : h(K.Btn, { words: W.full, go: full }),
+    to ? h('div', { className: 'ex-pair', ...brand }, h(K.Btn, { words: W.message, go: () => s.write(r) }), h('button', { type: 'button', className: 'ex-pill', onClick: full }, W.full)) : h(K.Btn, { words: W.full, go: full }),
     host.length ? h(K.Lines, { rows: host }) : null,
-    events.length ? h('div', { className: 'ex-here', 'data-row-kind': 'events' }, h(K.Head, { title: (part.section && part.section.titles && part.section.titles.events) || W.here, dates: true }), h(K.Lines, { rows: events.map((e) => about.withHosts(x, r, e, s.line(e))) })) : null,
+    early ? null : here,
     h(window.ListingPullUp.More, { key: r.key, id: r.id, type: r.type, says: ['when', 'next'].concat(L.stat(r, x.now) ? 'hours' : []), ways: onMap, onFull,
       onPick: (id, type) => s.open('l:' + type + ':' + id), onPage: (tab) => s.doors.page(r, tab) }),
     report ? h('div', { 'data-mv2': 'report-compact' }, h(window.CCReport.Action, {
@@ -171,7 +179,7 @@ function Body({ x, r, s, onMap, top, onFull, alone }: BodyProps) {
 function Preview({ type, item }: { type: Kind; item: EventIn & PlaceIn & PersonIn }) {
   const x = window.ExploreSheets.useExplore(null);
   const s = window.ExploreSheets.useSheets(x, { onMap: true });
-  const r = L.rowFor(type, item, x.now, x.app.contributors);
+  const r = L.rowFor(type, item, x.now, x.app.contributors, x.app.places);
   if (!r) return null;
   return h('div', { className: 'ex ex-pin', 'data-listing': r.key }, h('div', { className: 'ex-pin-in' }, h(Body, { x, r, s, onMap: true, alone: true, top: { id: 'preview-name', why: L.about(r, null, ''), still: true } })));
 }

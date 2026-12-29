@@ -72,9 +72,10 @@ const GROUP: Record<string, { colour: string; icon: IconName }> = {
   worship: { colour: 'var(--grp-worship)', icon: 'music' }, serve: { colour: 'var(--grp-serve)', icon: 'help' }, culture: { colour: 'var(--grp-culture)', icon: 'users' },
   learn: { colour: 'var(--grp-learn)', icon: 'book' }, audiences: { colour: 'var(--grp-audiences)', icon: 'users' }, business: { colour: 'var(--ex-business)', icon: 'store' },
 };
-const colourOf = (r: Row) => (GROUP[r.group] ? GROUP[r.group].colour : 'var(--ex-brown)');
+/** The organisation's own colour where it has one (look.tsx), else that of what it is. */
+const colourOf = (r: Row) => r.tone || (GROUP[r.group] ? GROUP[r.group].colour : 'var(--ex-brown)');
 /** The same colour for a listing that is not a Row: what stands behind its cover on its card, its listing and its page, so a see-through one looks alike on all. */
-const toneOf = (x: { category?: string; kind?: string }) => colourOf({ group: window.MapV2Explore.groupOf(x) || (x.kind === 'business' ? 'business' : '') } as Row);
+const toneOf = (x: { category?: string; kind?: string; pageColour?: string }) => colourOf({ tone: x.pageColour, group: window.MapV2Explore.groupOf(x) || (x.kind === 'business' ? 'business' : '') } as Row);
 const iconOf = (r: Row): IconName => (GROUP[r.group] ? GROUP[r.group].icon : r.type === 'event' ? 'cal' : 'pin');
 const style = (v: Record<string, string | undefined>) => v as CSSProperties;
 
@@ -189,7 +190,7 @@ function Dates({ rows, open }: { rows: Row[]; open: (r: Row) => void }) {
 }
 function Faces({ rows, open }: { rows: Row[]; open: (r: Row) => void }) {
   return h(Side, { className: 'ex-faces' }, rows.map((r) => h('button', { key: r.key, type: 'button', className: 'ex-who', onClick: () => open(r) },
-    h('span', { className: 'ex-ring', 'data-ring': r.moment || undefined }, h(Face, { name: r.title, photo: r.photo, size: 68, font: '--cn-fs-20', colour: 'var(--grp-serve)' })),
+    h('span', { className: 'ex-ring', 'data-ring': r.moment || undefined }, h(Face, { name: r.title, photo: r.photo, size: 68, font: '--cn-fs-20', colour: r.tone || 'var(--grp-serve)' })),
     h('span', null, h('b', null, r.title), r.what ? h('small', null, r.what) : null), r.soon ? h(Soon, null) : null)));
 }
 export interface Chip { id: string; label: string; on?: boolean; go: () => void }
@@ -242,7 +243,8 @@ function Cols({ rows, sub, open }: { rows: Row[]; sub: (r: Row) => string; open:
 /** `glyph`: an icon of the app's own set, for a button the drawing has no picture of. */
 export interface Act { id: string; label: string; icon?: IconName; glyph?: string; on?: boolean; go?: (from: HTMLElement) => void; href?: string; dialog?: boolean; wait?: boolean }
 /** Four stand side by side; with more, the row goes on sideways and the fifth shows its edge. */
-function Acts({ list }: { list: Act[] }) {
+/** `own`: the organisation's own colour, which its first button then has. */
+function Acts({ list, own }: { list: Act[]; own?: string }) {
   const tiles = list.map((a) => {
     const inner = [a.icon ? h(Ico, { key: 'i', n: a.icon }) : h(window.Icon, { key: 'i', name: a.glyph, size: 20 }), h('span', { key: 'w' }, a.label)];
     // which buttons its Contributor chose is still on its way: its place is held, so nothing moves under a finger
@@ -250,7 +252,8 @@ function Acts({ list }: { list: Act[] }) {
     return a.href ? h('a', { key: a.id, className: 'ex-tile', 'data-act': a.id, href: a.href, target: '_blank', rel: 'noopener noreferrer' }, inner)
       : h('button', { key: a.id, type: 'button', className: 'ex-tile', 'data-act': a.id, 'aria-pressed': a.on, 'aria-haspopup': a.dialog ? 'dialog' : undefined, onClick: (e: { currentTarget: HTMLElement }) => { if (a.go) a.go(e.currentTarget); } }, inner);
   });
-  return list.length > 4 ? h(Side, { className: 'ex-acts', 'data-many': '' }, tiles) : h('div', { className: 'ex-acts' }, tiles);
+  const look = { style: window.CCLook.colour(own), 'data-brand': own ? '' : undefined };
+  return list.length > 4 ? h(Side, { className: 'ex-acts', 'data-many': '', ...look }, tiles) : h('div', { className: 'ex-acts', ...look }, tiles);
 }
 function Find({ label, hint, value, type, big }: { label: string; hint: string; value: string; type: (v: string) => void; big?: boolean }) {
   return h('label', { className: big ? 'ex-search' : 'ex-find' }, h(Ico, { n: 'search', s: big ? 22 : 18 }),
@@ -309,7 +312,8 @@ const cardSub = (r: Row, mine?: boolean) => [r.what || (r.type === 'contributor'
 function AsCard({ type, item }: { type: Kind; item: Parameters<typeof import('./explore-lib').rowFor>[1] }) {
   const L = window.ExploreLib;
   const now = Date.now();
-  const row = L.rowFor(type, item, now, window.useApp().contributors);
+  const app = window.useApp();
+  const row = L.rowFor(type, item, now, app.contributors, app.places);
   return row ? h('div', { className: 'ex' }, h(NearCard, { row, stat: L.stat(row, now), sub: cardSub(row), go: () => {} })) : null;
 }
 /**
@@ -324,8 +328,10 @@ function NearCard({ row, stat, sub, on, go }: { row: Row; stat: Stat | null; sub
   // A short way for a finger: the picture opens the Moment from the card. By keyboard it is the pin pressed again, or the picture in the listing
   const face = row.pic || row.moment ? h('span', { className: 'ex-ncard-face', onClick: row.moment ? (e: { stopPropagation: () => void }) => { e.stopPropagation(); window.MomentView.face(row.type, row.id, row.ownerId); } : undefined },
     h(Portrait, portraitOf(row, 'small')), row.moment ? h('span', { 'data-mv2': 'sr' }, W.moment.ring[row.moment]) : null) : null;
-  return h('button', { type: 'button', className: 'ex-ncard', 'data-near': row.key, 'aria-pressed': on, onClick: go, style: style({ '--who': colourOf(row) }) },
-    row.photo ? h(Pic, { src: row.photo, className: 'ex-fill' }) : h('span', { className: 'ex-ncard-none' }, h(Ico, { n: iconOf(row), s: 40, w: 1.6 })), h('span', { className: 'ex-ncard-veil' }),
+  const spot = window.CCLook.focus(row.focus);
+  return h('button', { type: 'button', className: 'ex-ncard', 'data-near': row.key, 'aria-pressed': on, onClick: go, 'data-spot': spot ? '' : undefined, 'data-brand': row.tone ? '' : undefined,
+    style: { ...style({ '--who': colourOf(row) }), ...window.CCLook.colour(row.tone), ...spot } },
+    row.type !== 'event' && row.tone && !row.cover ? h(window.CCLook.Ground, { colour: row.tone, logo: row.pic, whole: row.whole }) : row.photo ? h(Pic, { src: row.photo, className: 'ex-fill' }) : h('span', { className: 'ex-ncard-none' }, h(Ico, { n: iconOf(row), s: 40, w: 1.6 })), h('span', { className: 'ex-ncard-veil' }),
     day ? h('span', { className: 'ex-ncard-day' }, h('b', null, day.day), ' ', day.month)
       : stat ? h('span', { className: 'ex-ncard-stat', 'data-tone': stat.tone }, h('i'), h('span', null, stat.text)) : null,
     row.soon ? h('span', { className: 'ex-ncard-soon', role: 'img', 'aria-label': W.soon }, h(Ico, { n: 'cal', s: 16, w: 2.2 })) : null,
@@ -363,8 +369,11 @@ export interface HeroTop { id: string; why: string; still?: boolean; head?: RefO
 function Hero({ id, why, still, head, own, of, words, see }: HeroTop & { of: Row; words: string; see?: { label: string; go: (from: HTMLElement) => void } }) {
   const [bad, setBad] = useState('');
   const cover = of.cover && of.cover !== bad ? of.cover : '';
-  return h('div', { className: 'ex-hero', 'data-cover': cover ? '' : undefined, ...own },
-    cover ? h('div', { className: 'ex-hero-pic', 'aria-hidden': 'true', style: style({ backgroundColor: colourOf(of) }) }, h('img', { src: cover, alt: '', decoding: 'async', onError: () => setBad(cover) })) : h(Splash, { photo: of.photo }),
+  const ground = !cover && !!of.tone && of.type !== 'event';
+  const spot = window.CCLook.focus(of.focus);
+  return h('div', { className: 'ex-hero', 'data-cover': cover || ground ? '' : undefined, ...own },
+    cover ? h('div', { className: 'ex-hero-pic', 'aria-hidden': 'true', 'data-spot': spot ? '' : undefined, style: { ...style({ backgroundColor: colourOf(of) }), ...spot } }, h('img', { src: cover, alt: '', decoding: 'async', onError: () => setBad(cover) }))
+      : ground ? h('div', { className: 'ex-hero-pic', 'aria-hidden': 'true' }, h(window.CCLook.Ground, { colour: of.tone, logo: of.pic, whole: of.whole })) : h(Splash, { photo: of.photo }),
     cover && see ? h('button', { type: 'button', className: 'ex-hero-see', 'aria-label': see.label, onClick: (e: { currentTarget: HTMLElement }) => see.go(e.currentTarget) }) : null,
     h('div', { className: 'ex-hero-in' }, h(Top, { id, title: of.title, why, of, still, head }), words ? h('p', { 'data-mv2': 'pull-words' }, words) : null));
 }

@@ -334,6 +334,10 @@
     "234_listing_tags.sql": {
       "verdict": "citizens-only",
       "reason": "Connect: words a listing carries, which fill Explore's sections, the hints behind the create wizard, and a word to whoever runs an event (founder 2026-12-27 and 2026-12-29). It leans on contributors (229) and listing_taps (225), and names parts of Connect's own Explore."
+    },
+    "235_page_look.sql": {
+      "verdict": "citizens-only",
+      "reason": "Connect: how an organisation's page looks: its own colour, a page without a photo, and the order of the full page (founder 2026-12-29). It leans on contributors (228) and the display tables of 225, which the engine line does not have."
     }
   }
 }

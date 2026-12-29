@@ -431,7 +431,7 @@ function summary(part, type, form, item, choices) {
 }
 
 /** Another listing of theirs, to see instead of this one: id is its type and its own id. */
-interface Other { id: string; type: 'contributor' | 'place' | 'event'; name: string; item: { id: string } }
+interface Other { id: string; type: 'contributor' | 'place' | 'event'; name: string; item: { id: string }; part?: string }
 interface Own { id: string; name?: string; title?: string; status?: string; startsAt?: string; endsAt?: string }
 /** Their own page, their places and what is coming up; the one that is open is always among them. */
 function othersOf(app: ReturnType<typeof window.useApp>, type: Other['type'], item: Own): Other[] {
@@ -500,7 +500,10 @@ function Studio({ type, item, form, part: firstPart, view: firstView, fresh, ask
   const slug = app.activeContributor && app.activeContributor.slug;
   const forget = () => { if (slug && window.MapV2Sheet && window.MapV2Sheet.forgetDetail) window.MapV2Sheet.forgetDetail(slug); };
   const ctx = { app, item: now, places: (asMe ? [] : app.ownPlaces || []).filter((p) => p.status !== 'cancelled'), display, manages, isOwner, saved: !fresh, forget, detailsLive: choices.live };
+  // how an organisation or a place looks is changed in an editor of its own (page-look.tsx), once it is up
+  const looks = (p: string) => !fresh && window.PageLook.takes(type, p);
   const parts = L.PARTS[type].filter((p) => {
+    if (looks(p)) return false;
     if (p === 'cohosts') return isOwner && !fresh && now.status !== 'cancelled';
     if (p === 'about') return manages && !fresh && !!window.AboutSections;
     if (p === 'services') return isOwner && !!window.CCServices;
@@ -523,7 +526,8 @@ function Studio({ type, item, form, part: firstPart, view: firstView, fresh, ask
   };
   // from here to another of their listings, looked at the same way; changes that are not live are asked about first
   const others = useMemo(() => (fresh || !manages ? [] : othersOf(app, type, item)), [fresh, manages, app.ownPlaces, app.ownEvents, app.activeContributor, type, item]);     // eslint-disable-line react-hooks/exhaustive-deps
-  const see = (o: Other) => app.openCreate(o.type, o.item, { view });
+  const see = (o: Other) => app.openCreate(o.type, o.item, o.part ? { part: o.part } : { view });
+  const look = (part: string) => { const o = { id: type + ':' + item.id, type, name: '', item, part }; if (dirty) { setNext(o); setLeaving(true); } else see(o); };
   const pick = (id: string) => {
     const o = others.find((x) => x.id === id);
     if (!o || id === type + ':' + item.id) return;
@@ -564,11 +568,11 @@ function Studio({ type, item, form, part: firstPart, view: firstView, fresh, ask
         others.length > 1 ? h(Choice, { label: W.which, value: type + ':' + item.id, onPick: pick, options: others.map((o) => ({ id: o.id, label: o.name })), scroll: true }) : null,
         h(Choice, { label: W.views.label, value: view, onPick: setView, options: ['pull', 'page', 'card'].map((id) => ({ id, label: W.views[id] })) }),
         h('small', null, looking ? W.visitorWhy : W.pressIt),
-        h(Stage, { key: drawn, type, item: seen, view, display: display.value, onPart: looking ? null : (p) => { if (parts.indexOf(p) !== -1) setOpen(p); } })),
+        h(Stage, { key: drawn, type, item: seen, view, display: display.value, onPart: looking ? null : (p) => { if (parts.indexOf(p) !== -1) setOpen(p); else if (looks(p)) look(p); } })),
       h('div', { 'data-mv2': 'studio-parts' },
         h('div', { 'data-mv2': 'portal-card' }, h(Tog, { label: W.visitor, why: W.visitorWhy, on: looking, onChange: setLooking })),
         h('h3', { 'data-mv2': 'cp-h' }, W.change),
-        h('div', { 'data-mv2': 'portal-list' }, parts.map((p) => {
+        h('div', { 'data-mv2': 'portal-list' }, looks('look') ? h(Row, { key: 'look', icon: 'Palette', title: window.MapV2Strings.pageLook.look, sub: window.MapV2Strings.pageLook.lookWhy, hook: { 'data-part': 'look' }, onClick: () => look('look') }) : null, parts.map((p) => {
           const text = summary(p, type, f, now, { ...choices, book });
           return h(Row, { key: p, icon: ICONS[p], title: W.parts[p], sub: text || W.add[p], hook: { 'data-part': p, 'data-empty': text ? undefined : '' }, onClick: () => setOpen(p) });
         })))),
@@ -584,5 +588,5 @@ function Studio({ type, item, form, part: firstPart, view: firstView, fresh, ask
         h('button', { type: 'button', 'data-mv2': 'cp-action', 'data-tone': 'stop', onClick: go }, W.leave.no))) : null), document.body);
 }
 
-export const StudioApi = { Editor: Studio, NameEdit, WhereEdit, KindEdit, WhenEdit, HoursEdit, CostEdit, Photos, MyPlaces, OwnKnow, Part, Stage, summary };
+export const StudioApi = { Editor: Studio, NameEdit, WhereEdit, KindEdit, WhenEdit, HoursEdit, CostEdit, Photos, MyPlaces, OwnKnow, Part, Stage, Preview, Shown, ICONS, lacksFor, summary };
 window.Studio = StudioApi;

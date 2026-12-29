@@ -22,10 +22,13 @@ const { useRef } = React;
 const Glyph = (props) => (window.Icon ? h(window.Icon, props) : null);
 
 /** layers: [{ id, src, cat, of }]; active: the id of the one showing (one layer needs neither id nor active); soft: only its colours, blurred. */
-function Backdrop({ layers, active, soft }: { layers: any; active?: any; soft?: boolean }) {
-  const list = (layers || []).filter(Boolean);
-  const picture = (l) => h(window.UI.SmartImage, { src: l.src, cat: l.cat, of: l.of, alt: '', className: 'w-full h-full' });
-  if (list.length < 2) return h('div', { 'data-mv2': 'cp-bg', 'data-soft': soft ? '' : undefined, 'aria-hidden': 'true' }, list[0] ? picture(list[0]) : null);
+interface Layer { id?: string; src?: string; cat?: unknown; of?: { category?: string; kind?: string; pageColour?: string }; focus?: import('./look').Focus | null; own?: { colour?: string; logo?: string; whole?: boolean } }
+function Backdrop({ layers, active, soft }: { layers: (Layer | null | undefined | false)[]; active?: string; soft?: boolean }) {
+  const list = (layers || []).filter((l): l is Layer => !!l);
+  // focus: what matters in the one photo; own: { colour, logo, whole }, what stands there without a photo when they have a colour (look.tsx)
+  const spot = list.length === 1 && list[0].src ? window.CCLook.focus(list[0].focus) : undefined;
+  const picture = (l: Layer) => (!l.src && l.own && l.own.colour ? h(window.CCLook.Ground, l.own) : h(window.UI.SmartImage, { src: l.src || '', cat: l.cat, of: l.of, alt: '', className: 'w-full h-full' }));
+  if (list.length < 2) return h('div', { 'data-mv2': 'cp-bg', 'data-soft': soft ? '' : undefined, 'data-spot': spot ? '' : undefined, style: spot, 'aria-hidden': 'true' }, list[0] ? picture(list[0]) : null);
   return h('div', { 'data-mv2': 'cp-bg', 'data-layers': '', 'aria-hidden': 'true' },
     list.map((l) => h('div', { key: l.id, 'data-mv2': 'cp-bg-layer', 'data-on': l.id === active ? '' : undefined }, picture(l))));
 }

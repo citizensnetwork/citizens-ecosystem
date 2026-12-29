@@ -24,6 +24,8 @@
 //  Text: MapV2Strings.sheet.lp. Styles: assets/map-v2.css, "Place and Event pages". Pure helpers are unit-tested in
 //  src/__tests__/frontend/listingPages.test.tsx.
 // ════════════════════════════════════════════════════════════════════
+import type { ReactNode } from 'react';
+
 const h = React.createElement;
 const { useState, useEffect, useRef, useMemo } = React;
 
@@ -174,22 +176,30 @@ function hostOf(item, contributors) {
  * `plate`, `live`, `note`: see PageHero.Hero. `start`: the part it opens at; `onPart`: a ref that is given the way to open one. A page in the pop-up closes (onClose), any other goes back (onBack).
  */
 function Shell({ type, id, item, plate, meta, live, chips, actions, parts, photos, onBack, onClose, start, onPart }: { type: string; id: any; item: any; plate: any; meta: any; live: any; chips?: any; actions: any; parts: any; photos: any; onBack: any; onClose?: any; start?: any; onPart?: any }) {
-  const { go, contributors, preview } = window.useApp();
+  const { go, contributors, places, preview } = window.useApp();
   const [at, setAt] = useState(start || '');
   useEffect(() => { if (start) setAt(start); }, [start]);
   if (onPart) onPart.current = setAt;
   const Str = L();
   const Hero = window.PageHero;
   const { org, name } = hostOf(item, contributors);
-  // a place wears the picture of whoever runs it (founder, 2026-12-27); an event keeps its day there, and that picture beside "By"
-  const logo = type === 'place' && org && org.profilePhoto ? { src: org.profilePhoto, name, fit: window.UI.logoFit(org.kind) } : null;
+  // a place wears its own logo, else the picture of whoever runs it (founder, 2026-12-27 and 2026-12-29); an event keeps its day there, and that picture beside "By"
+  const logo = type === 'place' && item.logo ? { src: item.logo, name: item.name, fit: 'contain' } : type === 'place' && org && org.profilePhoto ? { src: org.profilePhoto, name, fit: window.UI.logoFit(org.kind) } : null;
   const active = parts.some((p) => p.id === at) ? at : parts[0].id;
   const cat = window.DATA.getCategory(item.category);
   // Each part has a picture of its own while there are enough; the cover stands behind the rest.
   // With no photo of its own, its Contributor's cover stands there, as in the pull-up.
   const src = (i: number) => (photos[i] || photos[0] || {}).url || (org && org.coverPhoto) || '';
-  const layers = photos.length > 1 ? parts.map((p, i) => ({ id: p.id, src: src(i), cat })) : [{ src: src(0), cat }];
-  return h('article', { 'data-mv2': 'cp', 'data-lp': 'page', 'data-listing': type + ':' + id, 'data-cat': groupOf(item) || undefined, 'data-atmosphere': active },
+  // its own colour, or that of the place an event is at when the same people run both, or of whoever runs it (look.tsx)
+  const stands = type === 'event' ? placeOfEvent(item, places) : item;
+  const tone = window.CCLook.toneOf(stands && (type === 'place' || stands.organizerId === item.organizerId) ? stands : null, org);
+  const own = { colour: tone, logo: window.UI.safeUrl(item.logo || (org && org.profilePhoto)), whole: !!item.logo || (!!org && window.UI.logoFit(org.kind) === 'contain') };
+  const covered = (photos[0] || {}).url ? item : org;
+  // somebody chose what matters in the cover: then the cover is what stands there, on every part
+  const spot = covered && covered.coverFocus;
+  const layers = item.pagePlain && type === 'place' ? [{ src: '', cat, own }]
+    : photos.length > 1 && !spot ? parts.map((p, i) => ({ id: p.id, src: src(i), cat })) : [{ src: src(0), cat, focus: spot, own: type === 'place' ? own : undefined }];
+  return h('article', { 'data-mv2': 'cp', 'data-lp': 'page', 'data-listing': type + ':' + id, 'data-brand': tone ? '' : undefined, style: window.CCLook.colour(tone), 'data-cat': groupOf(item) || undefined, 'data-atmosphere': active },
     h(Hero.Backdrop, { layers, active }),
     onClose ? h('button', { type: 'button', 'data-lp': 'close', 'aria-label': Str.close, onClick: onClose }, h(window.Icon, { name: 'X', size: 18 })) : null,
     h(Hero.Hero, {
@@ -217,8 +227,9 @@ function useHost(type: string, item) {
   const { contributors } = app;
   const org = item ? hostOf(item, contributors).org : null;
   const detail = window.ContributorProfile.useDetail(org && org.slug);
-  const actions = window.ListingActions.useActions({ type, item, owner: org, display: app.previewDisplay || (detail.data ? detail.data.display : null), waiting: !app.preview && detail.status === 'loading', page: true });
-  return { org, detail: detail.data || {}, actions };
+  const display = window.CCPortal.withPlace(app.previewDisplay || (detail.data ? detail.data.display : null), type === 'place' ? item : null);
+  const actions = window.ListingActions.useActions({ type, item, owner: org, display, waiting: !app.preview && detail.status === 'loading', page: true });
+  return { org, detail: detail.data || {}, actions, display };
 }
 
 function PlaceBody({ id, pl, onBack }: { id: any; pl: any; onBack?: any }) {
@@ -227,7 +238,9 @@ function PlaceBody({ id, pl, onBack }: { id: any; pl: any; onBack?: any }) {
   const Str = L();
   const CP = window.ContributorProfile;
   const [reading, setReading] = useState(null);
-  const { org, detail, actions } = useHost('place', pl);
+  const { org, detail, actions, display } = useHost('place', pl);
+  // the order this one place was given (place_looks): its rows then stand on the first part, as they do on the map
+  const order = pl.look && pl.look.sections ? window.CCPortal.chosenOrder(display, 'place') : null;
   const says = window.CCDetails.useDetails('place', pl);
   const cat = window.DATA.getCategory(pl.category);
   // A post belongs to its owner, not to one of their places (news_posts has no place_id), so a Place shows its owner's
@@ -245,6 +258,13 @@ function PlaceBody({ id, pl, onBack }: { id: any; pl: any; onBack?: any }) {
   const followers = window.UI.followerBucket(pl.followerCount);
   const eventCards = (list) => h('div', { 'data-mv2': 'cp-grid' }, list.map((e) => h(CP.EventTile, { key: e.id, e, go })));
 
+  const said = (key: string, usual: string) => (order && order.titles[key]) || usual;
+  const rows: Record<string, ReactNode> = {
+    gallery: h(Photos, { key: 'gallery', images: photos, title: said('gallery', Str.gallery) }),
+    events: here.upcoming.length ? h(Block, { key: 'events', id: 'events-here', title: said('events', Str.upcoming) }, eventCards(here.upcoming)) : null,
+    socials: accounts.length ? h(CP.SocialStrip, { key: 'socials', items: accounts, title: order ? order.titles.socials : undefined }) : null,
+    posts: posts.length ? h(Block, { key: 'posts', id: 'posts', title: said('posts', Str.posts) }, h(PostCards, { posts, onRead: (pid, from) => setReading({ id: pid, from }) })) : null,
+  };
   const visit = h(React.Fragment, null,
     closed ? h(Cancelled, { text: Str.cancelledPlace }) : null,
     demo ? h(DemoNote, { text: Str.demoPlace }) : null,
@@ -260,14 +280,13 @@ function PlaceBody({ id, pl, onBack }: { id: any; pl: any; onBack?: any }) {
       h('p', null, Str.servePlace),
       h(window.PageHero.Button, { icon: 'HandHeart', label: Str.volunteer, onClick: () => app.applyToVolunteer('place', id, org && org.slug) })) : null,
     window.AboutSections ? h(window.AboutSections.View, { contributorId: pl.organizerId, placeId: id, Wrap: Block }) : null,
-    h(Photos, { images: photos, title: Str.gallery }));
-  const on = here.upcoming.length || here.past.length ? h(React.Fragment, null,
-    here.upcoming.length ? h(Block, { id: 'events-here', title: Str.upcoming }, eventCards(here.upcoming)) : null,
+    order ? order.keys.map((k) => rows[k]) : rows.gallery);
+  const on = (here.upcoming.length && !order) || here.past.length ? h(React.Fragment, null,
+    here.upcoming.length && !order ? rows.events : null,
     here.past.length ? h(Block, { id: 'events-past', title: Str.past }, eventCards(here.past)) : null) : null;
   const visitors = !!window.CCPlacePosts && !closed;   // visitors can share here, so the part is never empty
-  const socials = accounts.length || posts.length || visitors ? h(React.Fragment, null,
-    accounts.length ? h(CP.SocialStrip, { items: accounts }) : null,
-    posts.length ? h(Block, { id: 'posts', title: Str.posts }, h(PostCards, { posts, onRead: (pid, from) => setReading({ id: pid, from }) })) : null,
+  const socials = (!order && (accounts.length || posts.length)) || visitors ? h(React.Fragment, null,
+    order ? null : rows.socials, order ? null : rows.posts,
     visitors ? h(window.CCPlacePosts.Section, { placeId: id, ownerId: pl.organizerId, demo, closed, Wrap: Block }) : null) : null;
 
   return h(React.Fragment, null,

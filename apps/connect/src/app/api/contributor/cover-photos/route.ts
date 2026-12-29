@@ -5,7 +5,9 @@
  *                                                FormData: file (required), caption (optional, ≤140 chars),
  *                                                first=1 (optional): it takes the place of the first one, the cover.
  *   PATCH  /api/contributor/cover-photos       — replace the ordered list (used for
- *                                                reorder + caption edits). JSON: { photos: [{url, caption?}] }.
+ *                                                reorder, captions, what matters in each picture, and new ones).
+ *                                                JSON: { photos: [{url, caption?, focus?: {x, y, r}}] }. A url is one the page
+ *                                                already has (cover or gallery), or one this person uploaded to Connect.
  *   DELETE /api/contributor/cover-photos?index=N — remove a single entry by index.
  *
  * All routes require an approved contributor session (role = 'contributor').
@@ -22,6 +24,7 @@ import { NextResponse } from "next/server";
 import { checkRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 import { validateImageFile, safeImageExtension } from "@/lib/validation";
 import { ownContributor } from "@/lib/contributors/own";
+import { cleanFocus, ownUpload } from "@/lib/contributors/look";
 import {
   COVER_PHOTOS_MAX,
   COVER_PHOTO_CAPTION_MAX,
@@ -42,6 +45,7 @@ type ActorOk = {
   user: { id: string };
   contributorId: string;
   existing: CoverPhoto[];
+  gallery: string[];
 };
 type ActorErr = { error: NextResponse };
 
@@ -52,7 +56,7 @@ async function loadActor(request: Request): Promise<ActorOk | ActorErr> {
   }
   const own = await ownContributor(request, supabase, user.id);
   const { data: profile } = own
-    ? await supabase.from("contributors").select("id, cover_photo_urls").eq("id", own.id).maybeSingle()
+    ? await supabase.from("contributors").select("id, cover_photo_urls, gallery_urls").eq("id", own.id).maybeSingle()
     : { data: null };
   if (!own || !profile) {
     return {
@@ -65,7 +69,8 @@ async function loadActor(request: Request): Promise<ActorOk | ActorErr> {
   const existing: CoverPhoto[] = Array.isArray(profile.cover_photo_urls)
     ? (profile.cover_photo_urls as CoverPhoto[])
     : [];
-  return { supabase, user, contributorId: own.id, existing };
+  const gallery = Array.isArray(profile.gallery_urls) ? (profile.gallery_urls as unknown[]).filter((u): u is string => typeof u === "string") : [];
+  return { supabase, user, contributorId: own.id, existing, gallery };
 }
 
 export async function POST(request: Request): Promise<NextResponse> {
@@ -171,7 +176,7 @@ export async function POST(request: Request): Promise<NextResponse> {
 export async function PATCH(request: Request): Promise<NextResponse> {
   const actor = await loadActor(request);
   if ("error" in actor) return actor.error;
-  const { user, contributorId, existing } = actor;
+  const { user, contributorId, existing, gallery } = actor;
 
   const rl = await checkRateLimit(`cover-photo:${user.id}`, RATE_LIMITS.mutation);
   if (!rl.success) {
@@ -198,10 +203,10 @@ export async function PATCH(request: Request): Promise<NextResponse> {
     );
   }
 
-  // Only allow URLs that already exist in the contributor's stored array.
-  // This prevents PATCH from being abused to inject arbitrary URLs (XSS /
-  // SSRF via off-platform images) — uploads must go through POST.
-  const allowedUrls = new Set(existing.map((p) => p.url));
+  // Only a picture the page already has, or one this person uploaded to
+  // Connect themselves. This prevents PATCH from being abused to inject
+  // arbitrary URLs (XSS / SSRF via off-platform images).
+  const allowedUrls = new Set(existing.map((p) => p.url).concat(gallery));
   const seen = new Set<string>();
   const sanitised: CoverPhoto[] = [];
   for (const entry of incoming) {
@@ -209,7 +214,7 @@ export async function PATCH(request: Request): Promise<NextResponse> {
       return NextResponse.json({ error: "Invalid photo entry" }, { status: 400 });
     }
     const url = (entry as { url?: unknown }).url;
-    if (typeof url !== "string" || !allowedUrls.has(url)) {
+    if (typeof url !== "string" || !(allowedUrls.has(url) || ownUpload(url, user.id))) {
       return NextResponse.json(
         { error: "Unknown photo URL — upload via POST first." },
         { status: 400 },
@@ -222,9 +227,11 @@ export async function PATCH(request: Request): Promise<NextResponse> {
       );
     }
     seen.add(url);
+    const focus = cleanFocus((entry as { focus?: unknown }).focus);
     sanitised.push({
       url,
       caption: sanitizeCaption((entry as { caption?: unknown }).caption),
+      ...(focus ? { focus } : {}),
     });
   }
 
@@ -242,8 +249,8 @@ export async function PATCH(request: Request): Promise<NextResponse> {
 
   // Best-effort orphan cleanup: any URL that was in `existing` but not in
   // `sanitised` (i.e. dropped by the PATCH) has its storage object removed,
-  // scoped to the authenticated user's folder.
-  const retained = new Set(sanitised.map((p) => p.url));
+  // scoped to the authenticated user's folder. One the gallery still shows stays.
+  const retained = new Set(sanitised.map((p) => p.url).concat(gallery));
   const orphaned = existing.filter((p) => !retained.has(p.url));
   if (orphaned.length > 0) {
     try {

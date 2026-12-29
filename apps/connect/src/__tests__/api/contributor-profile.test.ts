@@ -54,6 +54,14 @@ describe("POST /api/contributor/profile", () => {
     expect(res.status).toBe(403);
   });
 
+  it("keeps the page's own colour, and refuses anything that is none (migration 235)", async () => {
+    mockApprovedContributor();
+    expect((await POST(req({ page_colour: "red;}" }))).status).toBe(400);
+    mockApprovedContributor();
+    expect((await POST(req({ page_colour: "#1F5F66", page_plain: true }))).status).toBe(200);
+    expect(mockClient._chain.update).toHaveBeenCalledWith(expect.objectContaining({ page_colour: "#1f5f66", page_plain: true }));
+  });
+
   it("400 when contributor_contact_email is not a valid email", async () => {
     mockApprovedContributor();
     const res = await POST(req({ contributor_contact_email: "not-an-email" }));

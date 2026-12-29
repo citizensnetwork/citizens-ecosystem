@@ -30,6 +30,7 @@
 import { ownedByOrIn, withOwner } from "@/lib/events/cohosts";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { readWithPlaceLook } from "@/lib/contributors/look";
 import { gateV1 } from "@/lib/v1Gate";
 import { isValidUUID } from "@/lib/validation";
 import { attachGalleryUrls } from "@/lib/listingGallery";
@@ -47,6 +48,39 @@ function clampInt(raw: string | null, def: number, min: number, max: number) {
   return Math.min(max, Math.max(min, n));
 }
 
+/** What a place in the list is made of; its look is asked for beside it (lib/contributors/look). */
+const ROW_COLUMNS = [
+  "id",
+  "name",
+  "description",
+  "address",
+  "custom_category",
+  "image_url",
+  "phone",
+  "website",
+  // Places gained social columns in migration 172 — before it, the
+  // create form collected handles and the insert dropped them.
+  "instagram_url",
+  "facebook_url",
+  "tiktok_url",
+  "youtube_url",
+  "x_url",
+  "linkedin_url",
+  "whatsapp_url",
+  "open_hours",
+  "status",
+  "latitude",
+  "longitude",
+  "created_by",
+  "contributor_id",
+  "verified",
+  "volunteer_openings",
+  "created_at",
+  // Embed the category so consumers get slug + pin styling without
+  // a second request. category_id may be null (custom_category).
+  "categories(slug,emoji,color)",
+];
+
 export async function GET(request: Request) {
   const gate = await gateV1(request, { bucket: "v1-places" });
   if (gate.deny) return gate.deny;
@@ -60,58 +94,27 @@ export async function GET(request: Request) {
 
   const supabase = await createClient();
 
-  let query = supabase
-    .from("places")
-    .select(
-      [
-        "id",
-        "name",
-        "description",
-        "address",
-        "custom_category",
-        "image_url",
-        "phone",
-        "website",
-        // Places gained social columns in migration 172 — before it, the
-        // create form collected handles and the insert dropped them.
-        "instagram_url",
-        "facebook_url",
-        "tiktok_url",
-        "youtube_url",
-        "x_url",
-        "linkedin_url",
-        "whatsapp_url",
-        "open_hours",
-        "status",
-        "latitude",
-        "longitude",
-        "created_by",
-        "contributor_id",
-        "verified",
-        "volunteer_openings",
-        "created_at",
-        // Embed the category so consumers get slug + pin styling without
-        // a second request. category_id may be null (custom_category).
-        "categories(slug,emoji,color)",
-      ].join(","),
-      { count: "exact" },
-    )
-    .eq("status", "published");
+  const { data, error, count } = await readWithPlaceLook(ROW_COLUMNS, (columns) => {
+    let query = supabase
+      .from("places")
+      .select(columns, { count: "exact" })
+      .eq("status", "published");
 
-  if (createdBy) query = query.or(ownedByOrIn(createdBy, []));
-  if (q) {
-    // Allowlist letters/digits/space/hyphen/apostrophe — strips PostgREST
-    // operator metacharacters so `or()` can't be steered (mirrors the
-    // /api/v1/contributors hardening).
-    const safe = q.replace(/[^a-zA-Z0-9 \-']/g, " ").trim();
-    if (safe) {
-      query = query.or(`name.ilike.%${safe}%,description.ilike.%${safe}%`);
+    if (createdBy) query = query.or(ownedByOrIn(createdBy, []));
+    if (q) {
+      // Allowlist letters/digits/space/hyphen/apostrophe — strips PostgREST
+      // operator metacharacters so `or()` can't be steered (mirrors the
+      // /api/v1/contributors hardening).
+      const safe = q.replace(/[^a-zA-Z0-9 \-']/g, " ").trim();
+      if (safe) {
+        query = query.or(`name.ilike.%${safe}%,description.ilike.%${safe}%`);
+      }
     }
-  }
 
-  const { data, error, count } = await query
-    .order("name", { ascending: true })
-    .range(offset, offset + limit - 1);
+    return query
+      .order("name", { ascending: true })
+      .range(offset, offset + limit - 1);
+  });
 
   if (error) {
     console.error("[v1/places]", error);

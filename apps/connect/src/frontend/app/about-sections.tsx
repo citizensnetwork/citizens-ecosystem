@@ -56,6 +56,14 @@ async function readRow(sb, contributorId, placeId) {
 
 function S() { return window.MapV2Strings.sheet.lp.about; }
 
+/** Did they write any? For the page's editor, which only offers to move what is there. */
+async function written(sb, contributorId: string): Promise<boolean> {
+  if (!sb || !isUuid(contributorId)) return false;
+  const { data, error } = await readRow(sb, contributorId, null);
+  const v = fromRow(error ? null : data);
+  return KINDS.some((k) => !!v[k]);
+}
+
 /** empty: what to draw once they are read and there are none (the portal says so; the public page draws nothing). */
 function View({ contributorId, placeId, Wrap, empty }: { contributorId: any; placeId?: any; Wrap?: Fn; empty?: any }) {
   const [row, setRow] = useState(null);
@@ -169,5 +177,5 @@ function Card({ contributorId, places, canEdit, only }: { contributorId: any; pl
     canEdit && state === 'ready' ? h(Button, { variant: 'primary', type: 'submit', icon: 'Save', disabled: busy || !dirty, className: 'w-full' }, busy ? 'Saving…' : 'Save sections') : null));
 }
 
-export const AboutSections = { KINDS, MAX, clean, fromRow, patchFor, isUuid, View, Card };
+export const AboutSections = { KINDS, MAX, clean, fromRow, patchFor, isUuid, written, View, Card };
 window.AboutSections = AboutSections;

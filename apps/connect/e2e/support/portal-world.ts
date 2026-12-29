@@ -30,6 +30,8 @@ export type World = {
   applied: boolean;                                   // is migration 225 live in this world?
   choices: { surface: string; part: string; keys: string[]; titles?: Record<string, string> }[];
   details: Record<string, Record<string, unknown>> | null;   // what each listing says (migration 227), or null before it is live
+  /** Does the database hold how a page looks (migration 235)? The row of each place that has a look of its own, or null before it is live. */
+  looks: Record<string, Record<string, unknown>> | null;
   updates: { id: string; body: string; image_url: string | null; image_alt: string | null; comments_open: boolean; created_at: string }[];
   calls: string[];
   events: Record<string, unknown>[];
@@ -37,6 +39,7 @@ export type World = {
 
 const OPTIONS: Record<string, { most: number | null; keys: string[]; off?: string[] }> = {
   "profile.button": { most: null, keys: ["message", "volunteer", "apply", "share"] },
+  "profile.section": { most: null, keys: ["places", "events", "past", "services", "activity", "about", "serve", "contact", "gallery", "socials", "posts"] },
   "profile.social": { most: null, keys: ["youtube", "instagram", "facebook", "tiktok"] },
   "pull_up.social": { most: 2, keys: ["youtube", "instagram", "facebook", "tiktok"] },
   "contributor.section": { most: null, keys: ["gallery", "events", "posts", "socials"] },
@@ -52,12 +55,14 @@ const DETAIL_OPTIONS = [
   ...detail("event", "know", [["parking", "Parking"], ["step_free", "Step-free"], ["kids", "Kids welcome"]]),
   ...detail("place", "know", [["parking", "Parking"], ["wifi", "Wi-Fi"], ["toilets", "Toilets"]]),
 ];
+/** What the database offers: the order of the full page is there once migration 235 is. */
+const offered = (world: World) => Object.entries(OPTIONS).filter(([k]) => k !== "profile.section" || !!world.looks);
 const split = (k: string) => { const [surface, part] = k.split("."); return { surface, part }; };
 
 /** What display_for(contributor) answers. */
 export function displayFor(world: World) {
   const out: Record<string, Record<string, unknown>> = {};
-  for (const [k, g] of Object.entries(OPTIONS)) {
+  for (const [k, g] of offered(world)) {
     const { surface, part } = split(k);
     const own = world.choices.find((c) => c.surface === surface && c.part === part);
     (out[surface] ??= {})[part] = { show: own ? own.keys : g.keys.filter((x) => !g.off?.includes(x)), most: g.most, chosen: !!own, ...(world.details ? { titles: own?.titles ?? {} } : {}) };
@@ -72,7 +77,7 @@ export async function openPortalWorld(page: Page, patch: Partial<World> = {}): P
     created_at: at(-40), status, visibility: "public", volunteering_enabled: true, ...extra,
   });
   const world: World = {
-    popUp: null, applied: true, choices: [], details: null, updates: [], calls: [],
+    popUp: null, applied: true, choices: [], details: null, looks: null, updates: [], calls: [],
     events: [event(EVENTS.soon, "Carols and coffee", 2, "published"), event(EVENTS.past, "Latte art evening", -20, "published"), event(EVENTS.cancelled, "Rained-out brunch", 5, "cancelled")],
     ...patch,
   };
@@ -81,12 +86,14 @@ export async function openPortalWorld(page: Page, patch: Partial<World> = {}): P
     custom_category: "churches-ministries", image_url: "https://img.example/place.svg", latitude: -25.755, longitude: 28.24, created_by: OWNER.id,
     created_at: at(-60), status: "published", categories: null,
   };
+  const placeNow = () => (world.looks ? { ...place, place_looks: world.looks[PLACE] ?? null } : place);
   const profile = {
     id: OWNER.id, full_name: OWNER.fullName, role: "contributor", contributor_kind: "business", category: "food-hospitality", contributor_slug: SLUG,
     bio: "Small-batch coffee from a trailer.", avatar_url: "https://img.example/logo.svg", logo_url: null, website_url: "https://kettle.example/",
     physical_address: "Hatfield, Pretoria", physical_latitude: -25.75, physical_longitude: 28.23, no_fixed_location: false, open_to_collaborate: true,
     gallery_urls: ["https://img.example/g1.svg", "https://img.example/g2.svg"], cover_photo_urls: [{ url: "https://img.example/cover.svg" }],
     contact_email: "hello@kettle.example", created_at: at(-90), contributor_status: "approved",
+    ...(world.looks ? { page_colour: null, page_plain: false } : {}),
   };
 
   await mockAppShell(page, { supabaseUrl: FAKE_PROJECT, anonKey: "e2e-anon-key" });
@@ -112,7 +119,7 @@ export async function openPortalWorld(page: Page, patch: Partial<World> = {}): P
   });
   await page.route("**/api/contributor/claim", (route: Route) => route.fulfill({ status: 404, json: { error: "nothing_to_claim" } }));
   await page.route("**/api/v1/events**", (route: Route) => route.fulfill({ json: { data: world.events.filter((e) => e.status === "published") } }));
-  await page.route("**/api/v1/places**", (route: Route) => route.fulfill({ json: { data: [place] } }));
+  await page.route("**/api/v1/places**", (route: Route) => route.fulfill({ json: { data: [placeNow()] } }));
   await page.route(/\/api\/v1\/contributors(\?|$)/, (route: Route) => route.fulfill({ json: { data: [profile] } }));
   await page.route(new RegExp(`/api/v1/contributors/${SLUG}`), (route: Route) => route.fulfill({
     json: { data: { profile, upcoming_events: [], past_events: [], places: [place], services: ["Coffee cart"], moments: [], posts: [], social: {}, display: world.applied ? displayFor(world) : null, counts: { followers: 0, events_total: 2, places_total: 1 } } },
@@ -154,10 +161,29 @@ export async function openPortalWorld(page: Page, patch: Partial<World> = {}): P
     const row = world.events.find((e) => e.id === id);
     if (row) Object.assign(row, route.request().postDataJSON());
   });
-  await table("places", mine([place]));
+  await page.route((url) => url.origin + url.pathname === `${FAKE_PROJECT}/rest/v1/places`, (route: Route) => {
+    const r = route.request();
+    if (r.method() === "OPTIONS") return route.fallback();
+    const url = new URL(r.url());
+    if (!world.looks && (url.searchParams.get("select") ?? "").includes("place_looks")) return route.fulfill({ status: 400, headers: FAKE_PROJECT_CORS, json: { code: "PGRST200", message: "no relationship" } });
+    if (r.method() !== "GET") {
+      world.calls.push(`${r.method()} places ${r.postData() ?? ""}`);
+      Object.assign(place, r.postDataJSON());
+      return route.fulfill({ headers: FAKE_PROJECT_CORS, json: { ...place, created_by: PERSON.id, contributor_id: OWNER.id } });
+    }
+    return route.fulfill({ headers: FAKE_PROJECT_CORS, json: mine([placeNow()])(url) });
+  });
+  await page.route(`${FAKE_PROJECT}/rest/v1/place_looks**`, (route: Route) => {
+    const r = route.request();
+    if (r.method() === "OPTIONS") return route.fallback();
+    if (!world.looks) return route.fulfill(missing);
+    world.calls.push(`${r.method()} place_looks ${r.postData() ?? ""}`);
+    if (r.method() === "POST") { const row = r.postDataJSON() as Record<string, unknown>; world.looks[String(row.place_id)] = row; }
+    return route.fulfill({ status: 201, headers: FAKE_PROJECT_CORS, json: [] });
+  });
   await table("contributor_pop_ups", () => (world.popUp ? [world.popUp] : []));
-  await table("display_groups", () => Object.entries(OPTIONS).map(([k, g]) => ({ ...split(k), most: g.most })));
-  await table("display_options", () => Object.entries(OPTIONS).flatMap(([k, g]) => g.keys.map((key, sort) => ({ ...split(k), key, sort, is_default: !g.off?.includes(key) }))));
+  await table("display_groups", () => offered(world).map(([k, g]) => ({ ...split(k), most: g.most })));
+  await table("display_options", () => offered(world).flatMap(([k, g]) => g.keys.map((key, sort) => ({ ...split(k), key, sort, is_default: !g.off?.includes(key) }))));
   await table("contributor_display", () => world.choices, (route) => {
     if (route.request().method() === "DELETE") { world.choices = []; return; }
     const row = route.request().postDataJSON() as World["choices"][number];

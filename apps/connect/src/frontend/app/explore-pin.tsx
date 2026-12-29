@@ -42,7 +42,7 @@ function Peek({ items, index, raised, hidden, focusCard, stacked, view, onIndex,
     if (row) return row;
     const list = (m.type === 'event' ? x.app.events : m.type === 'place' ? x.app.places : x.app.contributors) as { id: string }[];
     const item = list.find((o) => o.id === m.id);
-    return item ? L.rowFor(m.type as Kind, item as EventIn & PlaceIn & PersonIn, x.now, x.app.contributors) : null;
+    return item ? L.rowFor(m.type as Kind, item as EventIn & PlaceIn & PersonIn, x.now, x.app.contributors, x.app.places) : null;
   };
   const r = raised && current ? rowOf(current) : null;
   const head = useRef<HTMLHeadingElement>(null);

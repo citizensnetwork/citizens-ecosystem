@@ -255,7 +255,7 @@ body:has(.ex-backto) .cn-phone-crown{visibility:hidden}
    stand where it has. It lies behind what follows it, because the photo is taller than the words are when there are few of them */
 .ex-hero{position:relative;z-index:-1;margin:-6px -24px 0}
 .ex-hero-pic{position:absolute;left:0;right:0;top:0;height:290px;overflow:hidden;pointer-events:none}
-.ex-hero-pic img{display:block;width:100%;height:100%;object-fit:cover}
+.ex-hero-pic>img{display:block;width:100%;height:100%;object-fit:cover}
 .ex-hero-pic::after{content:'';position:absolute;inset:0;background:linear-gradient(transparent 34%,color-mix(in srgb,var(--ex-s0) 76%,transparent) 54%,color-mix(in srgb,var(--ex-s0) 92%,transparent) 70%,var(--ex-s0) 98%)}
 .ex .ex-hero-see{position:absolute;left:0;right:0;top:0;height:140px;border-radius:36px 36px 0 0}
 .ex .ex-hero-see:focus-visible{outline-offset:-4px}
@@ -305,6 +305,10 @@ body:has(.ex-backto) .cn-phone-crown{visibility:hidden}
 .ex .ex-ncard[aria-pressed='true']{box-shadow:0 0 0 3px var(--ex-gold),0 8px 24px color-mix(in srgb,var(--ex-shade) 14%,transparent)}
 .ex-ncard-none{position:absolute;inset:0 0 44px;display:flex;align-items:center;justify-content:center;opacity:.5}
 .ex-ncard-veil{position:absolute;inset:40% 0 0;background:linear-gradient(transparent,color-mix(in srgb,var(--ex-ink) 58%,transparent) 48%,color-mix(in srgb,var(--ex-ink) 84%,transparent))}
+/* theirs: the colour their page has, deep enough for white words, and behind their first button (look.tsx) */
+.ex-ncard[data-brand] .ex-ncard-veil{background:linear-gradient(transparent,color-mix(in srgb,var(--own-deep) 62%,transparent) 46%,var(--own-deep))}
+.ex .ex-acts[data-brand]>.ex-tile:first-child:not([aria-pressed='true']),.ex .ex-acts[data-brand] .ex-tile:first-child:not([aria-pressed='true']){background:var(--own);color:var(--own-on)}
+.ex .ex-pair[data-brand]>.ex-btn{background:var(--own);color:var(--own-on)}
 .ex-ncard-words{position:absolute;left:14px;right:14px;bottom:13px;display:flex;flex-direction:column;gap:3px;font-size:var(--cn-fs-13);line-height:18px}
 .ex-ncard-words b{font:600 var(--cn-fs-16)/20px var(--font-display);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .ex .ex-ncard-name{display:flex;align-items:center;gap:9px;overflow:visible;white-space:normal}

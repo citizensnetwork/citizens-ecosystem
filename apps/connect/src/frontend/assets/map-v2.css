@@ -4871,6 +4871,44 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   border-radius: var(--radius-full);
 }
 
+/* ── 4o-1. How an organisation looks (app/look.tsx): its own colour, and the part of its cover that stays in sight ── */
+[data-brand] {
+  --own-ink: var(--own-l);
+}
+[data-theme='dark'] [data-brand] {
+  --own-ink: var(--own-d);
+}
+/* Somebody chose what matters in this photo (--fx, --fy: where it is, 0 to 1; --fr: the photo's width by its height). The frame shows
+   the photo from edge to edge, moved so that spot stands in the middle across and --sight of the way down, above the words. */
+[data-spot] {
+  --sight: 0.38;
+  container-type: size;
+}
+[data-spot] > img {
+  object-position:
+    calc(-1 * clamp(0px, var(--fx) * max(100cqw, 100cqh * var(--fr)) - 50cqw, max(100cqw, 100cqh * var(--fr)) - 100cqw))
+    calc(-1 * clamp(0px, var(--fy) * max(100cqh, 100cqw / var(--fr)) - var(--sight) * 100cqh, max(100cqh, 100cqw / var(--fr)) - 100cqh));
+}
+[data-mv2='own-ground'] {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 6fr) minmax(0, 1fr);
+  place-items: center;
+  background: radial-gradient(120% 100% at 30% 0, color-mix(in srgb, var(--own) 78%, var(--ex-white)), var(--own) 60%, color-mix(in srgb, var(--own) 80%, var(--ex-ink)));
+}
+[data-mv2='own-ground'] img {
+  width: auto;
+  height: 44%;
+  aspect-ratio: 1;
+  border-radius: var(--radius-md);
+  object-fit: cover;
+  background: var(--logo-bg);
+}
+[data-mv2='own-ground'] img[data-whole] {
+  object-fit: contain;
+}
+
 /* ── 4o. Contributor profile page (app/contributor-profile.tsx): the one page behind every "View full profile" ── */
 /* The page paints itself from the Map v2 tokens, so the dark look reaches the whole screen (the older pages keep their own cream). */
 [data-mv2='cp-screen'] > div {
@@ -4905,6 +4943,10 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
     color-mix(in srgb, var(--surface-0) 30%, transparent) 0%,
     color-mix(in srgb, var(--surface-0) 78%, transparent) 45%,
     var(--surface-0) 100%);
+}
+/* the picture ends a hair before its fade does: at an uneven height its last line of pixels showed as a thin rule across the page */
+[data-mv2='cp-bg'] > :is(*, [data-mv2='cp-bg-layer']) {
+  height: calc(100% - 1px);
 }
 /* on a phone the app's top bar sits above the page: the picture fades into it, as it does in the pull-up */
 @media (max-width: 47.9375rem) {
@@ -5098,6 +5140,19 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-contrast);
+}
+[data-mv2='cp'][data-brand] [data-mv2='cp-follow'][data-primary] {
+  background: var(--own);
+  border-color: var(--own);
+  color: var(--own-on);
+}
+[data-mv2='cp'][data-lp='page'][data-brand] [data-mv2='hero-tile'][data-primary] {
+  background: var(--own);
+  border-color: var(--own);
+  color: var(--own-on);
+}
+[data-mv2='cp'][data-brand] [data-mv2='cp-row-ico'] {
+  color: var(--own-ink);
 }
 [data-mv2='cp-share'] {
   width: var(--hit);

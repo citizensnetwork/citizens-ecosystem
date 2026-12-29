@@ -50,7 +50,7 @@ interface Org { id: string; name: string; slug?: string; category?: string; cove
 /** What the wizard asks of the app's store (store.tsx), which has no type of its own yet. */
 interface App {
   listingRole: string | null; isContributor: boolean; realUser: { id: string } | null; user: { id?: string; name?: string } | null;
-  activeContributorId: string | null; activeContributor: Org | null; contributors: Org[]; ownEvents: Listed[]; ownPlaces: Listed[];
+  activeContributorId: string | null; activeContributor: Org | null; contributors: Org[]; ownEvents: Listed[]; ownPlaces: Listed[]; places: import('./explore-lib').PlaceIn[];
   createPreset: Form | null; nav: { page: string };
   openCreate: (kind: string, item?: unknown, preset?: Form) => void; closeCreate: () => void; go: (page: string, params?: Form) => void; toast: (words: string, tone?: string) => void;
   createEvent: (form: Form, done: (ok: boolean, row?: { id: string }) => void) => void; createPlace: (form: Form, done: (ok: boolean, row?: { id: string }) => void) => void;
@@ -574,7 +574,7 @@ function New({ kind: asked }: { kind: Kind }) {
   // ── what it looks like ──
   const base = useMemo(() => ({ id: L.NEW_ID, organizerId: (!asMe && manages && app.activeContributorId) || (app.realUser && app.realUser.id) || null, organizerName: manages ? '' : (app.user && app.user.name) || '', ...(kind === 'event' ? { connectCount: null, considerCount: null } : {}) }), [asMe, manages, kind, app.activeContributorId, app.realUser, app.user]);
   const item: Form = useMemo(() => L.itemOf(kind, form, base), [kind, form, base]);
-  const row: Row | null = useMemo(() => window.ExploreLib.rowFor(kind, item as Item, now, app.contributors), [kind, item, now, app.contributors, book]);
+  const row: Row | null = useMemo(() => window.ExploreLib.rowFor(kind, item as Item, now, app.contributors, app.places), [kind, item, now, app.contributors, app.places, book]);
   const parts = useMemo(() => (row && form[nameOf(kind)] ? window.ExploreLib.partsOf(row, now, L.datesOf(form).length > 0) : []), [row, form, kind, now]);
 
   if (made) return h(Made, { kind, id: made, form, app, isOwner, dates: L.datesOf(form).length + 1, onDone: finish });
@@ -635,12 +635,17 @@ function Made({ kind, id, form, app, isOwner, dates, onDone }: { kind: Kind; id:
     kind === 'event' && isOwner ? h('p', { 'data-mv2': 'wz-fine' }, W().nudge) : null));
 }
 
-function CreateFlow({ kind, editing }: { kind: string; editing: { id: string } | null }) {
+function CreateFlow({ kind, editing }: { kind: string; editing: { id: string; name: string } | null }) {
   const app: App = window.useApp();
   const preset = app.createPreset || {};
+  // how an organisation or a place looks has an editor of its own: everywhere it is seen, at once
+  if (editing && window.PageLook.takes(kind, preset.part)) return h(window.PageLook.Editor, { key: kind + editing.id, kind: kind as 'contributor' | 'place', item: editing, part: preset.part, view: preset.view, onClose: app.closeCreate });
   if (editing) return h(window.Studio.Editor, { key: kind + editing.id, type: kind, item: editing, part: preset.part, view: preset.view, onClose: app.closeCreate });
   return h(New, { kind: kind === 'place' ? 'place' : 'event' });
 }
 
+/** What the page's own editor (page-look.tsx) shares with the wizard. */
+export const WizardKit = { useRoom, useWide, Area, Chip, Chips, Head };
+window.WizardKit = WizardKit;
 window.CreateFlow = CreateFlow;
 export { CreateFlow };

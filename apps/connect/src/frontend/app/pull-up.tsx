@@ -213,7 +213,7 @@ function Updates({ ev, onFull, onPage }: { ev: any; onFull: any; onPage: Fn }) {
 
 // ── what the owner added ──────────────────────────────────────────
 
-interface Listed { id: string; name?: string; title?: string; slug?: string; bio?: string; description?: string; organizerId?: string; openToCollaborate?: boolean }
+interface Listed { look?: import('./look').PlaceLook | null; id: string; name?: string; title?: string; slug?: string; bio?: string; description?: string; organizerId?: string; openToCollaborate?: boolean }
 interface Post { id: string }
 interface Fact1 { key: string }
 interface Account { platform: string; items: unknown[] }
@@ -231,7 +231,7 @@ function useOwn(id: string, type: string) {
   const who = contributor ? item : owner;
   const [detail] = window.MapV2Sheet.useDetail(who && who.slug, !!(who && who.slug));
   const data = detail.data || null;
-  return { app, item, stored, popUp, owner, who, data, display: app.previewDisplay || (data ? data.display : null), waiting: !app.preview && detail.status === 'loading', preview: !!app.preview };
+  return { app, item, stored, popUp, owner, who, data, display: window.CCPortal.withPlace(app.previewDisplay || (data ? data.display : null), type === 'place' ? stored : null), waiting: !app.preview && detail.status === 'loading', preview: !!app.preview };
 }
 
 type Own = ReturnType<typeof useOwn>;

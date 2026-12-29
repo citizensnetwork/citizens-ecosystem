@@ -22,6 +22,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { gateV1 } from "@/lib/v1Gate";
+import { readWithLook } from "@/lib/contributors/look";
 import { acceptedCohostEventIds, ownedByOrIn } from "@/lib/events/cohosts";
 import { ACCOUNT_COLUMNS, SHOWN_PLATFORMS, publicSocial, readPosts, type AccountRow } from "@/lib/social/accounts";
 
@@ -42,6 +43,35 @@ const SERVICES_CAP = 24;
 /** At most a dozen cached items per connected account (lib/social), for the three platforms a listing shows. */
 const SOCIAL_POSTS_CAP = 12 * SHOWN_PLATFORMS.length;
 
+/** What a page is made of; its look is asked for beside it (lib/contributors/look). */
+const PROFILE_COLUMNS = [
+  "id",
+  "full_name",
+  "contributor_kind",
+  "category:contributor_category",
+  "contributor_slug",
+  "bio",
+  "avatar_url",
+  "logo_url",
+  "website_url",
+  "instagram_handle",
+  "facebook_url",
+  "tiktok_handle",
+  "youtube_url",
+  "x_handle",
+  "linkedin_url",
+  "whatsapp_number",
+  "physical_address",
+  "physical_latitude",
+  "physical_longitude",
+  "no_fixed_location:contributor_no_fixed_location",
+  "open_to_collaborate",
+  "gallery_urls",
+  "cover_photo_urls",
+  "contact_email:contributor_contact_email",
+  "created_at",
+];
+
 export async function GET(
   request: Request,
   context: { params: Promise<{ slug: string }> },
@@ -60,42 +90,14 @@ export async function GET(
 
   const supabase = await createClient();
 
-  const { data: profile } = await supabase
+  const { data: profile } = await readWithLook(PROFILE_COLUMNS, (columns) => supabase
     .from("contributors")
-    .select(
-      [
-        "id",
-        "full_name",
-        "contributor_kind",
-        "category:contributor_category",
-        "contributor_slug",
-        "bio",
-        "avatar_url",
-        "logo_url",
-        "website_url",
-        "instagram_handle",
-        "facebook_url",
-        "tiktok_handle",
-        "youtube_url",
-        "x_handle",
-        "linkedin_url",
-        "whatsapp_number",
-        "physical_address",
-        "physical_latitude",
-        "physical_longitude",
-        "no_fixed_location:contributor_no_fixed_location",
-        "open_to_collaborate",
-        "gallery_urls",
-        "cover_photo_urls",
-        "contact_email:contributor_contact_email",
-        "created_at",
-      ].join(","),
-    )
+    .select(columns)
     .eq("contributor_slug", slug)
     .eq("contributor_status", "approved")
     .eq("contributor_hidden", false)
     .is("deleted_at", null)
-    .maybeSingle();
+    .maybeSingle());
 
   if (!profile) {
     return NextResponse.json(

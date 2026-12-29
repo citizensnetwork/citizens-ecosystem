@@ -39,17 +39,36 @@ function resolve(tab) {
 // ── what a Contributor shows (display_groups, display_options and contributor_display, migration 225) ──
 //  `display` is the database's answer (display_for): { surface: { part: { show: [keys], most, chosen } } }. Which keys exist, their
 //  order, the defaults and the limits all come from there. No answer (the change is not live yet) = everything shows, as before.
-const group = (display, surface, part: string) => {
+export interface Choice { show: string[]; most?: number | null; chosen?: boolean; titles?: Record<string, string> }
+export type Choices = Record<string, Record<string, Choice>>;
+type Asked = Choices | null | undefined;
+const group = (display: Asked, surface: string, part: string) => {
   const g = display && display[surface] && display[surface][part];
   return g && Array.isArray(g.show) ? g : null;
 };
-function shows(display, surface: string, part: string, key) {
+function shows(display: Asked, surface: string, part: string, key: string) {
   const g = group(display, surface, part);
   return !g || g.show.indexOf(key) !== -1;
 }
-const showsButton = (display, button) => shows(display, 'profile', 'button', button);
+/** What a Contributor put in an order of their own, and what they call it: { keys, titles }. null when they never did, so the usual order stands. */
+function chosenOrder(display: Asked, surface: string): { keys: string[]; titles: Record<string, string> } | null {
+  const g = group(display, surface, 'section');
+  return g && g.chosen ? { keys: g.show, titles: g.titles || {} } : null;
+}
+/** The choices with a place's own on top of what its organisation chose for all of its places (place_looks, migration 235). */
+function withPlace(display: Asked, item?: { look?: import('./look').PlaceLook | null } | null) {
+  const own = item && item.look;
+  if (!own || !(own.sections || own.buttons)) return display;
+  const was: Record<string, Choice> = (display && display.place) || {};
+  return { ...display, place: {
+    ...was,
+    ...(own.sections ? { section: { ...was.section, show: own.sections, chosen: true, titles: own.titles || {} } } : {}),
+    ...(own.buttons ? { button: { ...was.button, show: own.buttons, chosen: true } } : {}),
+  } };
+}
+const showsButton = (display: Asked, button: string) => shows(display, 'profile', 'button', button);
 /** What to draw of `available` (keys with something behind them): the chosen ones, in the chosen order, up to the limit. */
-function pick(display, surface: string, part: string, available) {
+function pick(display: Asked, surface: string, part: string, available: string[]) {
   const g = group(display, surface, part);
   if (!g) return available;
   const list = g.show.filter((k) => available.indexOf(k) !== -1);
@@ -60,12 +79,12 @@ function pick(display, surface: string, part: string, available) {
  * database's limit; with no answer to go by (the read failed, or nobody runs the listing) the first UNSET_MOST there are.
  */
 const UNSET_MOST = 2;
-function buttons(display, surface, available) {
+function buttons(display: Asked, surface: string, available: string[]) {
   const first = group(display, surface, 'button') ? pick(display, surface, 'button', available) : available.slice(0, UNSET_MOST);
   return { first, rest: available.filter((k) => first.indexOf(k) === -1) };
 }
 /** The connected accounts to draw on a surface: { platform: account } with only the picked platforms. */
-function shownSocials(social, display, surface: string) {
+function shownSocials(social, display: Asked, surface: string) {
   if (!social || typeof social !== 'object') return null;
   const out = {};
   pick(display, surface, 'social', Object.keys(social).filter((k) => social[k])).forEach((k) => { out[k] = social[k]; });
@@ -252,7 +271,7 @@ async function readTaps(sb, contributorId, sinceDay: string, entityId) {
 const sinceDay = (period, now: number) => new Date(now - period * 86400000).toISOString().slice(0, 10);
 
 export const CCPortal = {
-  SECTIONS, DESTINATIONS, resolve, shows, showsButton, pick, buttons, shownSocials, toggled, displayGroups, displayOf,
+  SECTIONS, DESTINATIONS, resolve, shows, chosenOrder, withPlace, showsButton, pick, buttons, shownSocials, toggled, displayGroups, displayOf,
   eventState, splitEvents, monthKey, shiftMonth, monthCells, eventsInMonth, backdrops,
   PERIODS, SPLITS, rowsFor, socialRows, bars, readTaps, sinceDay,
 };

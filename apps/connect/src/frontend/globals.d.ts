@@ -65,6 +65,7 @@ declare global {
     CCConvince: typeof import('./app/convince-lib').CCConvince;
     // create.tsx
     CreateFlow: typeof import('./app/create').CreateFlow;
+    WizardKit: typeof import('./app/create').WizardKit;
     // dashboard.tsx
     PortalTools: typeof import('./app/dashboard').PortalTools;
     // data.tsx
@@ -217,6 +218,7 @@ declare global {
     PortalItems: typeof import('./app/portal-items').PortalItems;
     // portal-lib.tsx
     CCPortal: typeof import('./app/portal-lib').CCPortal;
+    CCLook: typeof import('./app/look').CCLook;
     // posts-composer.tsx
     PostsComposer: typeof import('./app/posts-composer').PostsComposer;
     // profiles.tsx
@@ -269,6 +271,9 @@ declare global {
     ListingsDesk: typeof import('./app/listings-desk').ListingsDesk;
     // studio-lib.tsx
     CCStudio: typeof import('./app/studio-lib').CCStudio;
+    // page-look-lib.tsx, page-look.tsx
+    PageLookLib: typeof import('./app/page-look-lib').PageLookLib;
+    PageLook: typeof import('./app/page-look').PageLook;
     // taps.tsx
     CCTaps: typeof import('./app/taps').CCTaps;
     // ui.tsx
