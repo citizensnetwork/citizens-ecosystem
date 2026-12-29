@@ -4,20 +4,24 @@
 //  Every choice, its words and its order come from the database (listing_detail_options), so there is no list of them here. That same
 //  read says whether migration 227 is live: without it nothing is asked for, drawn or saved, and no empty place is left for it.
 //
-//    { cost, costWords, booking, know: [keys] }   the shape the app holds; EMPTY says nothing
+//    { cost, costWords, booking, know: [keys], sections, buttons, rest }   the shape the app holds; EMPTY says nothing. The last three are how one
+//                              event is set out (migration 237); null: as its organisation's events are
 //    useChoices(kind)          { live, cost: [{ id, label }], know: [{ id, label }] }
 //    useDetails(type, item)    what a listing says, as words ready to draw: { cost, booking, know: [labels], live }
 //    useStored(type, id)       the saved ones, for the editor; null until they are known
+//    useSetOut(item)           how an event is set out: { own, waiting }
 //    save(type, id, details)   true when they are stored
 //
 //  An item can carry its own `details` (the page editor's preview, studio.tsx); then nothing is read. Tests: listingDetails.test.tsx.
 // ════════════════════════════════════════════════════════════════════
 const { useState, useEffect } = React;
+export interface Details { cost: string; costWords: string; booking: string; know: string[]; sections: string[] | null; buttons: string[] | null; rest: string[] | null }
 const COST_MAX = 40;
-const EMPTY = { cost: '', costWords: '', booking: '', know: [] };
+const EMPTY: Details = { cost: '', costWords: '', booking: '', know: [], sections: null, buttons: null, rest: null };
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MISSING = ['42P01', 'PGRST205'];      // the table is not there: migration 227 is not live
-const text = (v) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '');
+const NO_COLUMN = 'PGRST204';               // nor are the columns of migration 237
+const text = (v: unknown) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '');
 
 /** A booking page as saved: https:// in front of a bare address, '' when it is not one that can be opened safely. */
 function bookingUrl(v: string) {
@@ -28,17 +32,20 @@ function bookingUrl(v: string) {
     return url.protocol === 'https:' && url.hostname.indexOf('.') > 0 && !url.username ? url.href.slice(0, 500) : '';
   } catch (e) { return ''; }
 }
-/** Any value as details: only the four fields, each of the kind it should be. */
-function clean(v) {
-  const d = v && typeof v === 'object' ? v : {};
+const keys = (v: unknown[]): string[] => v.filter((k, i, all): k is string => typeof k === 'string' && all.indexOf(k) === i);
+const keysOrNot = (v: unknown) => (Array.isArray(v) ? keys(v) : null);
+/** Any value as details: only the fields there are, each of the kind it should be. */
+function clean(v: unknown): Details {
+  const d: { [K in keyof Details]?: unknown } = v && typeof v === 'object' ? v : {};
   return {
     cost: text(d.cost), costWords: text(d.costWords).slice(0, COST_MAX), booking: text(d.booking),
-    know: Array.isArray(d.know) ? d.know.filter((k, i, all) => typeof k === 'string' && all.indexOf(k) === i) : [],
+    know: Array.isArray(d.know) ? keys(d.know) : [], sections: keysOrNot(d.sections), buttons: keysOrNot(d.buttons), rest: keysOrNot(d.rest),
   };
 }
-const isEmpty = (d) => !d || (!d.cost && !d.costWords && !d.booking && !d.know.length);
-const fromRow = (r) => (r ? clean({ cost: r.cost, costWords: r.cost_words, booking: r.booking_url, know: r.know }) : EMPTY);
-const column = (type) => (type === 'event' ? 'event_id' : 'place_id');
+const isSetOut = (d: Details) => !!(d.sections || d.buttons || d.rest);
+const isEmpty = (d: Details | null) => !d || (!d.cost && !d.costWords && !d.booking && !d.know.length && !isSetOut(d));
+const fromRow = (r) => (r ? clean({ cost: r.cost, costWords: r.cost_words, booking: r.booking_url, know: r.know, sections: r.sections, buttons: r.buttons, rest: r.rest }) : EMPTY);
+const column = (type: string) => (type === 'event' ? 'event_id' : 'place_id');
 
 let asked = null;
 /** The choices of both kinds, read once. [] when migration 227 is not live; a read that failed is tried again by the next page. */
@@ -69,27 +76,38 @@ function useChoices(kind: string) {
 }
 
 const kept = new Map();      // 'event:<id>' → a promise of its details
-function load(type, id) {
+function load(type: string, id: string) {
   const key = type + ':' + id;
   if (!kept.has(key)) {
     kept.set(key, loadChoices().then((rows) => {
       if (!rows.length || !UUID_RE.test(id)) { kept.delete(key); return rows.length ? EMPTY : null; }
-      return window.CC_SUPABASE.from('listing_details').select('cost,cost_words,booking_url,know').eq(column(type), id).maybeSingle()
+      return window.CC_SUPABASE.from('listing_details').select('*').eq(column(type), id).maybeSingle()
         .then((r) => { if (r.error) { kept.delete(key); return null; } return fromRow(r.data); });
     }).catch(() => { kept.delete(key); return null; }));
   }
   return kept.get(key);
 }
-/** The saved details of a listing; null while they are being read, when they cannot be, and before migration 227. */
-function useStored(type, id) {
-  const [d, setD] = useState(null);
+/** { of, d }: whose answer it is, and the saved details; d is null when they cannot be read, and before migration 227. */
+function useAnswer(type: string, id: string | undefined): { of: string; d: Details | null } {
+  const [a, setA] = useState<{ of: string; d: Details | null }>({ of: '', d: null });
   useEffect(() => {
     let on = true;
-    setD(null);
-    if (id && (type === 'event' || type === 'place')) load(type, id).then((v) => { if (on) setD(v); });
+    if (id && (type === 'event' || type === 'place')) load(type, id).then((d: Details | null) => { if (on) setA({ of: type + ':' + id, d }); });
     return () => { on = false; };
   }, [type, id]);
-  return d;
+  return a;
+}
+/** The saved details of a listing; null while they are being read, when they cannot be, and before migration 227. */
+function useStored(type, id) {
+  const a = useAnswer(type, id);
+  return a.of === type + ':' + id ? a.d : null;
+}
+/** How an event is set out itself. Any other listing has no such answer to wait for: a place's is in its look. */
+function useSetOut(type: string, item?: { id: string; details?: unknown } | null): { own: Details | null; waiting: boolean } {
+  const here = item && item.details ? clean(item.details) : null;
+  const id = type === 'event' && item && !here ? item.id : '';
+  const a = useAnswer('event', id);
+  return here ? { own: here, waiting: false } : { own: id && a.of === 'event:' + id ? a.d : null, waiting: !!id && a.of !== 'event:' + id };
 }
 
 /** What a page draws. A choice the database no longer offers is left out rather than guessed at. */
@@ -115,13 +133,18 @@ async function save(type: string, id, details) {
   const d = clean(details);
   const table = () => window.CC_SUPABASE.from('listing_details');
   const row = { cost: d.cost, cost_words: d.cost ? d.costWords : '', booking_url: bookingUrl(d.booking), know: d.know };
+  const all = type === 'event' ? { ...row, sections: d.sections, buttons: d.buttons, rest: d.rest } : row;
   kept.delete(type + ':' + id);
   if (isEmpty(d)) return !(await table().delete().eq(column(type), id)).error;
-  const changed = await table().update(row).eq(column(type), id).select('id');
-  if (changed.error) return false;
-  if ((changed.data || []).length) return true;
-  return !(await table().insert(Object.assign({ [column(type)]: id }, row))).error;
+  const put = async (fields: object) => {
+    const changed = await table().update(fields).eq(column(type), id).select('id');
+    if (changed.error || (changed.data || []).length) return changed.error;
+    return (await table().insert(Object.assign({ [column(type)]: id }, fields))).error;
+  };
+  let error = await put(all);
+  if (error && error.code === NO_COLUMN && !isSetOut(d)) error = await put(row);      // before migration 237 there was no order to keep
+  return !error;
 }
 
-export const CCDetails = { COST_MAX, EMPTY, clean, isEmpty, bookingUrl, fromRow, choicesOf, useChoices, useStored, read: load, useDetails, save, forget: () => { asked = null; kept.clear(); } };
+export const CCDetails = { COST_MAX, EMPTY, clean, isEmpty, bookingUrl, fromRow, choicesOf, useChoices, useStored, useSetOut, read: load, useDetails, save, forget: () => { asked = null; kept.clear(); } };
 window.CCDetails = CCDetails;

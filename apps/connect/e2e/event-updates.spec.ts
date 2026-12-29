@@ -1,6 +1,7 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
 import { FAKE_PROJECT, FAKE_PROJECT_CORS, mockAppShell, signInToFakeProject } from "./support/fake-project";
-import { mockMapNetwork, mockContributorDetail, openMap, openListing, smallSeed, FIXED_NOW, type MapSeed, PIN_LISTING } from "./support/map-v2";
+import { openPortalWorld, EVENTS } from "./support/portal-world";
+import { mockMapNetwork, mockContributorDetail, openMap, openListing, smallSeed, FIXED_NOW, type MapSeed, PIN_LISTING, PIN_CHOSEN } from "./support/map-v2";
 
 // Founder, 2026-12-24 (migration 226): an event's Updates, as a strip after "What to bring" in the pull-up that opens a frame with its own
 // scroll, and first in the Socials part of the full page. The database (RLS) is the wall; this proves the screen: reading, reacting,
@@ -113,6 +114,35 @@ test("the pull-up: a strip right after what to bring, and a frame that scrolls o
   await expect(sheet).toBeVisible();
   await test.info().attach("event-updates-frame", { body: await page.screenshot(), contentType: "image/png" });
 
-  await strip.click();
-  await expect(frame).toHaveCount(0);
+  // the way to all of them lands on them, not on the top of the event's page (founder, 2026-12-29)
+  await sheet.getByRole("button", { name: "See all 5 updates" }).click();
+  await expect(page.getByRole("tab", { name: "Socials" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("[data-lp='page'] [data-section='updates'] [data-updates='post']").first()).toBeInViewport();
+});
+
+// Founder, 2026-12-29: "Broadcasts on map, when tapped, show a full circular edged preview spanned to fit text. Highest layer."
+test("a note over a pin opens whole, over everything, and closes without leaving the map", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openPortalWorld(page);
+  const words = "We moved the long table inside because of the rain. Bring a mug, a friend and something warm. Doors open at nine.";
+  await page.route(`${FAKE_PROJECT}/rest/v1/rpc/get_active_map_bubbles**`, (r: Route) => (r.request().method() === "OPTIONS" ? r.fallback()
+    : r.fulfill({ headers: FAKE_PROJECT_CORS, json: [{ id: "77777777-7777-4777-8777-777777777777", event_id: EVENTS.soon, body: words, created_at: new Date().toISOString() }] })));
+  await openMap(page, "/", 1);
+  const note = page.locator("[data-mv2='bubble-text']");
+  const whole = page.getByRole("dialog", { name: /Carols and coffee/ });
+  for (const shut of ["Escape", "beside", "Back"]) {
+    await note.click();
+    await expect(whole).toContainText(words);
+    const box = (await whole.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(390);
+    // nothing on the screen lies over it
+    expect(await whole.evaluate((el) => { const b = el.getBoundingClientRect(); return [0.1, 0.5, 0.9].every((x) => el.contains(document.elementFromPoint(b.left + b.width * x, b.top + b.height / 2))); })).toBe(true);
+    if (shut === "Escape") await page.keyboard.press("Escape"); else if (shut === "Back") await page.goBack(); else await page.mouse.click(20, 780);
+    await expect(whole).toHaveCount(0);
+    await expect(page.locator('[data-screen="discover"]')).toBeVisible();
+  }
+  await note.click();
+  await whole.getByRole("button", { name: "Carols and coffee" }).click();
+  await expect(page.locator(PIN_CHOSEN)).toContainText("Carols and coffee");      // as a press on its pin
 });

@@ -24,7 +24,7 @@ const useBackGuard = window.useBackGuard || function () {};
 const L = window.CCDetailsList;
 const K = window.PortalKit;
 const S = window.Studio;
-const C = window.CreateParts;
+const C = window.WizardKit;
 const W = () => window.MapV2Strings.details;
 const Glyph = (p: { name: string; size: number }) => h(window.Icon, { ...p, 'aria-hidden': true });
 

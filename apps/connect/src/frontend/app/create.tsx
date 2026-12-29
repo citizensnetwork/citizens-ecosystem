@@ -9,7 +9,7 @@
 //    what is left      a question only for what the sentence did not settle, then a photo, a few more words, what it is found by, anything
 //                      else, and one button. Any of them can be passed over; nothing is demanded but a name, a day, a place and a kind
 //    the preview       the real card, pull-up and page of Connect with this listing in it (studio.tsx), or the parts of Explore it will be
-//                      in. It follows the question, a press on it opens the question it belongs to, and it folds away
+//                      in. It follows the question, a press on it opens the question it belongs to. It folds away, and goes all the way up
 //
 //  Back goes one question at a time, with everything typed still there. Leaving altogether keeps a draft, or asks when there is none to
 //  keep. What goes up is exactly what the page editor's form holds (studio-lib.tsx), so a draft, a copy and an edit are one thing.
@@ -50,7 +50,7 @@ interface Org { id: string; name: string; slug?: string; category?: string; cove
 /** What the wizard asks of the app's store (store.tsx), which has no type of its own yet. */
 interface App {
   listingRole: string | null; isContributor: boolean; realUser: { id: string } | null; user: { id?: string; name?: string } | null;
-  activeContributorId: string | null; activeContributor: Org | null; contributors: Org[]; ownEvents: Listed[]; ownPlaces: Listed[];
+  activeContributorId: string | null; activeContributor: Org | null; contributors: Org[]; ownEvents: Listed[]; ownPlaces: Listed[]; places: import('./explore-lib').PlaceIn[];
   createPreset: Form | null; nav: { page: string };
   openCreate: (kind: string, item?: unknown, preset?: Form) => void; closeCreate: () => void; go: (page: string, params?: Form) => void; toast: (words: string, tone?: string) => void;
   createEvent: (form: Form, done: (ok: boolean, row?: { id: string }) => void) => void; createPlace: (form: Form, done: (ok: boolean, row?: { id: string }) => void) => void;
@@ -112,6 +112,7 @@ function Area({ big, field, ...more }: { big?: boolean; field?: { current: HTMLT
 /** Everything a question can read and change. */
 interface Ask {
   kind: Kind; form: Form; set: (patch: Form) => void; text: string; say: (t: string) => void; said: Said; guess: string[]; go: (s: Step) => void; open: (part: string) => void;
+  item: Form; groups: Parameters<typeof window.Arrange.live>[0];
   known: Known; app: App; manages: boolean; isOwner: boolean; asMe: boolean; wait: (by: 1 | -1) => void; begin: (preset: Form) => void; turn: (kind: Kind) => void;
 }
 
@@ -274,11 +275,14 @@ function Ready({ a, g }: { a: Ask; g: Going }) {
     g.draft ? h('button', { type: 'button', 'data-mv2': 'cp-action', disabled: g.busy, onClick: g.draft }, T().draft.keep) : null);
 }
 
-const QUESTION: Record<Exclude<Step, 'ready' | 'say' | 'where'>, (p: { a: Ask }) => ReturnType<typeof h> | null> = { when: When, photo: Photo, words: More, find: Find, extras: Extras };
+/** What stands first in it and its buttons, with the end result right under it (founder, 2026-12-29). */
+const Order = ({ a }: { a: Ask }) => h(window.Arrange.Event, { details: a.form.details, groups: a.groups, item: a.item as { id: string }, set: (details) => a.set({ details }) });
+
+const QUESTION: Record<Exclude<Step, 'ready' | 'say' | 'where'>, (p: { a: Ask }) => ReturnType<typeof h> | null> = { when: When, photo: Photo, words: More, find: Find, extras: Extras, arrange: Order };
 
 // ── the preview ─────────────────────────────────────────────────────
 const VIEWS: { id: View; icon: string }[] = [{ id: 'map', icon: 'Map' }, { id: 'pull', icon: 'PanelBottom' }, { id: 'page', icon: 'FileText' }, { id: 'find', icon: 'Compass' }];
-const VIEW_OF: Record<Step, View> = { say: 'map', when: 'map', where: 'map', photo: 'pull', words: 'pull', find: 'find', extras: 'page', ready: 'pull' };
+const VIEW_OF: Record<Step, View> = { say: 'map', when: 'map', where: 'map', photo: 'pull', words: 'pull', find: 'find', extras: 'page', arrange: 'pull', ready: 'pull' };
 /** Which part of the page a changed field is on, so the preview goes there. */
 const PART_OF: Record<string, string> = { title: 'name', name: 'name', date: 'when', time: 'when', endTime: 'when', location: 'where', address: 'where', openHours: 'hours', coverPhoto: 'photos', gallery: 'photos', description: 'words', details: 'know', words: 'know', bring: 'bring', volunteeringEnabled: 'guests', socials: 'reach', website: 'reach', phone: 'reach' };
 
@@ -303,8 +307,8 @@ function InExplore({ row, parts }: { row: Row | null; parts: string[] }) {
     h('div', { 'data-mv2': 'wz-parts' }, parts.map((p) => h('span', { key: p }, E.partName(p)))));
 }
 
-interface SeenProps { kind: Kind; item: Form; form: Form; view: View; hold: (v: View) => void; small: boolean; setSmall: (on: boolean) => void; parts: string[]; row: Row | null; onPart: (part: string) => void; display: unknown; next: ReactNode; wide: boolean }
-function Seen({ kind, item, form, view, hold, small, setSmall, parts, row, onPart, display, next, wide }: SeenProps) {
+interface SeenProps { kind: Kind; item: Form; form: Form; view: View; hold: (v: View) => void; small: boolean; setSmall: (on: boolean) => void; full: boolean; setFull: (on: boolean) => void; parts: string[]; row: Row | null; onPart: (part: string) => void; display: unknown; next: ReactNode; wide: boolean }
+function Seen({ kind, item, form, view, hold, small, setSmall, full, setFull, parts, row, onPart, display, next, wide }: SeenProps) {
   const N = W();
   const stage = useRef<HTMLDivElement>(null);
   const was = useRef(form);
@@ -325,13 +329,15 @@ function Seen({ kind, item, form, view, hold, small, setSmall, parts, row, onPar
     if (!calm && el.animate) el.animate([{ boxShadow: '0 0 0 0 var(--accent)' }, { boxShadow: '0 0 0 4px var(--accent)', offset: 0.3 }, { boxShadow: '0 0 0 10px transparent' }], { duration: 900, easing: 'ease-out' });
   }, [form, view]);
   const name = item.title || item.name || '';
+  const called = (v: View) => N.views[v === 'page' && kind === 'event' ? 'event' : v];
   const folded = small && !wide;
+  const pull = usePull({ small, setSmall, full, setFull, wide });
   const sub = [item.startsAt ? window.MapV2Time.dateLine(item.startsAt) : '', form.location || form.address].filter(Boolean).join(', ');
-  return h('section', { 'data-mv2': 'wz-seen', 'data-small': folded ? '' : undefined, 'aria-label': N.preview },
-    h('div', { 'data-mv2': 'wz-bar' },
-      h('button', { type: 'button', 'data-mv2': 'wz-fold', 'aria-expanded': folded ? 'false' : 'true', 'aria-label': folded ? undefined : N.preview + ', ' + N.views[view], disabled: wide, onClick: () => setSmall(!small) },
-        folded ? h('span', null, h('b', null, name || N.preview), h('small', null, sub || N.unfold)) : h('span', null, N.views[view]), wide ? null : h(Glyph, { name: folded ? 'ChevronUp' : 'ChevronDown', size: 18 })),
-      folded ? null : h('div', { 'data-mv2': 'wz-views', role: 'group', 'aria-label': T().views.label }, VIEWS.map((v) => h('button', { key: v.id, type: 'button', 'aria-pressed': view === v.id ? 'true' : 'false', 'aria-label': N.views[v.id], title: N.views[v.id], onClick: () => hold(v.id) }, h(Glyph, { name: v.icon, size: 18 })))),
+  return h('section', { 'data-mv2': 'wz-seen', 'data-small': folded ? '' : undefined, 'aria-label': N.preview, ...pull.seen },
+    h('div', { 'data-mv2': 'wz-bar', ...pull.bar }, pull.handle,
+      h('button', { type: 'button', 'data-mv2': 'wz-fold', 'aria-expanded': folded ? 'false' : 'true', 'aria-label': folded ? undefined : N.preview + ', ' + called(view), disabled: wide, onClick: () => setSmall(!small) },
+        folded ? h('span', null, h('b', null, name || N.preview), h('small', null, sub || N.unfold)) : h('span', null, called(view)), wide ? null : h(Glyph, { name: folded ? 'ChevronUp' : 'ChevronDown', size: 18 })),
+      folded ? null : h('div', { 'data-mv2': 'wz-views', role: 'group', 'aria-label': T().views.label }, VIEWS.map((v) => h('button', { key: v.id, type: 'button', 'aria-pressed': view === v.id ? 'true' : 'false', 'aria-label': called(v.id), title: called(v.id), onClick: () => hold(v.id) }, h(Glyph, { name: v.icon, size: 18 })))),
       next),
     folded ? null : h('div', { ref: stage, 'data-mv2': 'wz-stage', 'data-view': view },
       view === 'map' ? h(OnMap, { kind, item, pinned: typeof form.lat === 'number' }) : view === 'find' ? h(InExplore, { row, parts })
@@ -388,6 +394,56 @@ function useAreas() {
   return list;
 }
 
+const PULLED = 6;                 // px before a finger on the bar means to pull it
+const FAR = 56;                   // px of a pull that takes it to the next height
+interface Pulling { small: boolean; setSmall: (on: boolean) => void; full: boolean; setFull: (on: boolean) => void; wide: boolean }
+/**
+ * The preview goes all the way up (founder, 2026-12-29): pull its bar, or press the handle on it. Three heights: folded, under the question, and the
+ * whole screen. `seen` goes on the section, `bar` on its bar and `handle` first in that. Beside the question on a computer it is always whole.
+ */
+function usePull({ small, setSmall, full, setFull, wide }: Pulling) {
+  const box = useRef<HTMLElement>(null);
+  const from = useRef<{ y: number; id: number; tall: number; on: boolean } | null>(null);
+  const pulled = useRef(false);
+  const [px, setPx] = useState(0);
+  const up = () => { const at = document.activeElement as HTMLElement | null; if (at && at.blur && box.current && !box.current.contains(at)) at.blur(); setSmall(false); setFull(true); };
+  useBackGuard(full && !wide, () => setFull(false));
+  const down = (e: React.PointerEvent<HTMLElement>) => {
+    pulled.current = false;
+    if (wide || !box.current || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    from.current = { y: e.clientY, id: e.pointerId, tall: box.current.offsetHeight, on: false };
+    // what was pressed keeps the finger, so a quick pull is not lost as it leaves the bar, and a press on a button of it stays one
+    const at = e.target as Element;
+    if (at.setPointerCapture) at.setPointerCapture(e.pointerId);
+  };
+  const move = (e: React.PointerEvent<HTMLElement>) => {
+    const f = from.current;
+    if (!f || f.id !== e.pointerId) return;
+    const by = f.y - e.clientY;
+    if (!f.on) {
+      if (Math.abs(by) < PULLED) return;
+      f.on = true;
+      pulled.current = true;
+    }
+    setPx(Math.max(64, Math.min((box.current && box.current.parentElement ? box.current.parentElement.clientHeight : window.innerHeight), f.tall + by)));
+  };
+  const drop = (e: React.PointerEvent<HTMLElement>) => {
+    const f = from.current;
+    from.current = null;
+    setPx(0);
+    if (!f || !f.on || e.type === 'pointercancel') return;
+    const by = f.y - e.clientY;
+    if (by > FAR) { if (small) setSmall(false); else up(); } else if (by < -FAR) { if (full) setFull(false); else setSmall(true); }
+  };
+  const N = W();
+  return {
+    seen: { ref: box, 'data-full': full && !wide ? '' : undefined, 'data-pulling': px ? '' : undefined, style: px ? { height: px } : undefined },
+    // a pull that ends on a button is no press on it
+    bar: { onPointerDown: down, onPointerMove: move, onPointerUp: drop, onPointerCancel: drop, onClickCapture: (e: React.MouseEvent) => { if (pulled.current) { pulled.current = false; e.preventDefault(); e.stopPropagation(); } } },
+    handle: wide ? null : h('button', { type: 'button', 'data-mv2': 'wz-grab', 'aria-label': full ? N.half : N.whole, 'aria-expanded': full ? 'true' : 'false', onClick: () => (full ? setFull(false) : up()) }, h('i')),
+  };
+}
+
 function New({ kind: asked }: { kind: Kind }) {
   const app: App = window.useApp();
   const { closeCreate, createPreset } = app;
@@ -407,6 +463,7 @@ function New({ kind: asked }: { kind: Kind }) {
   const [shown, setShown] = useState<Step[]>([]);
   const [held, setHeld] = useState<View | ''>('');
   const [small, setSmall] = useState(false);
+  const [full, setFull] = useState(false);         // the preview is the whole screen
   const [part, setPart] = useState('');            // a part of the page editor, open over this
   const [busy, setBusy] = useState(false);
   const [waiting, setWaiting] = useState(0);       // photos on their way, or a spot whose address is being read
@@ -496,9 +553,9 @@ function New({ kind: asked }: { kind: Kind }) {
     return () => { here = false; clearTimeout(t); };
   }, [query, form.lat, step]);     // eslint-disable-line react-hooks/exhaustive-deps
 
-  const steps = Z.stepsFor(kind, form, shown);
+  const steps = Z.stepsFor(kind, form, shown, manages && !!form.details && window.Arrange.live(display.groups));
   const at = made ? 0 : Math.max(0, steps.indexOf(step));
-  const go = (s: Step) => { setHeld(''); setPart(''); if (s === 'when' || s === 'where') setShown((l) => (l.indexOf(s) === -1 ? l.concat(s) : l)); setStep(s); };
+  const go = (s: Step) => { setHeld(''); setFull(false); setPart(''); if (s === 'when' || s === 'where') setShown((l) => (l.indexOf(s) === -1 ? l.concat(s) : l)); setStep(s); };
   const next = () => { const s = steps[at + 1]; if (s) go(s); };
 
   // ── keeping it, and leaving ──
@@ -574,7 +631,7 @@ function New({ kind: asked }: { kind: Kind }) {
   // ── what it looks like ──
   const base = useMemo(() => ({ id: L.NEW_ID, organizerId: (!asMe && manages && app.activeContributorId) || (app.realUser && app.realUser.id) || null, organizerName: manages ? '' : (app.user && app.user.name) || '', ...(kind === 'event' ? { connectCount: null, considerCount: null } : {}) }), [asMe, manages, kind, app.activeContributorId, app.realUser, app.user]);
   const item: Form = useMemo(() => L.itemOf(kind, form, base), [kind, form, base]);
-  const row: Row | null = useMemo(() => window.ExploreLib.rowFor(kind, item as Item, now, app.contributors), [kind, item, now, app.contributors, book]);
+  const row: Row | null = useMemo(() => window.ExploreLib.rowFor(kind, item as Item, now, app.contributors, app.places), [kind, item, now, app.contributors, app.places, book]);
   const parts = useMemo(() => (row && form[nameOf(kind)] ? window.ExploreLib.partsOf(row, now, L.datesOf(form).length > 0) : []), [row, form, kind, now]);
 
   if (made) return h(Made, { kind, id: made, form, app, isOwner, dates: L.datesOf(form).length + 1, onDone: finish });
@@ -582,7 +639,7 @@ function New({ kind: asked }: { kind: Kind }) {
   const view: View = held || VIEW_OF[step];
   const pinning = step === 'where' && !held;
   const gaps = L.missing(kind, form);
-  const a: Ask = { kind, form, set, text, say, said, guess, go, open: setPart, known, app, manages, isOwner, asMe, wait: (by) => setWaiting((n) => n + by),
+  const a: Ask = { kind, form, set, item, groups: display.groups, text, say, said, guess, go, open: setPart, known, app, manages, isOwner, asMe, wait: (by) => setWaiting((n) => n + by),
     begin: (own) => { const f = beginning(kind, { ...preset, ...own }, places); begunAs.current = f; mine.current = already(kind, f); chose.current = true; setForm(f); setText(f[nameOf(kind)] || ''); setGuess([]); },
     turn: (k) => { chose.current = true; turn(k); } };
   const g: Going = { gaps, stop: form.needsConfirm ? T().first.pin : '', busy, places: parts.length, told, setTold, telling, setTelling, cohost, publish, draft: canDraft ? keep : null };
@@ -597,18 +654,18 @@ function New({ kind: asked }: { kind: Kind }) {
     style: room.px ? ({ '--wz-h': room.px + 'px' } as Record<string, string>) : undefined,
   },
     h(window.ExploreKit.Levels, { n: at, back }),
-    h('header', { 'data-mv2': 'wz-top' },
+    h('header', { 'data-mv2': 'wz-top', inert: full && !wide },
       h('button', { type: 'button', 'data-mv2': 'wz-round', 'aria-label': at ? N.back : T().close, onClick: () => (at ? window.history.back() : quit()) }, h(Glyph, { name: at ? 'ArrowLeft' : 'X', size: 20 })),
       h('div', { 'data-mv2': 'wz-steps', role: 'group', 'aria-label': N.steps }, steps.map((s, i) => h('button', { key: s, type: 'button', 'aria-label': N.step(i + 1, steps.length, N.names[s]), 'aria-current': i === at ? 'step' : undefined, 'data-done': i < at ? '' : undefined, disabled: i > at && !form[nameOf(kind)], onClick: () => go(s) }, h('i')))),
       at ? h('button', { type: 'button', 'data-mv2': 'wz-round', 'aria-label': T().close, onClick: quit }, h(Glyph, { name: 'X', size: 20 })) : null),
-    h('div', { ref: asks, 'data-mv2': 'wz-ask', 'data-question': step },
+    h('div', { ref: asks, 'data-mv2': 'wz-ask', 'data-question': step, inert: full && !wide && !pinning },
       h('h2', { id: 'wz-t', ref: heading, tabIndex: -1 }, title),
       step === 'say' ? h(Say, { a, typing }) : step === 'where' ? h(S.WhereEdit, { f: form, set, type: kind, ctx: { places, app, manages }, words: true }) : step === 'ready' ? h(Ready, { a, g }) : Q ? h(Q, { key: step, a }) : null),
     pinning ? h('section', { 'data-mv2': 'wz-seen', 'data-pinning': '', 'aria-label': T().parts.where },
       h('div', { 'data-mv2': 'wz-bar' }, h('span', { 'data-mv2': 'wz-fold' }, h('span', null, N.pin)), nextBtn),
       h('div', { 'data-mv2': 'wz-stage', 'data-view': 'where' }, h(window.LocationPicker, { value: pick, onChange: set, onReading: (on: boolean) => setWaiting((n) => Math.max(0, n + (on ? 1 : -1))), confirmMode: true, fill: true })))
-      : h(Seen, { kind, item, form, view, hold: setHeld, small, setSmall, parts, row, display: display.value, wide, next: nextBtn,
-        onPart: (p: string) => { const s = Z.STEP_OF[p]; if (s && steps.indexOf(s) !== -1) go(s); else if (s) go(s); } }),
+      : h(Seen, { kind, item, form, view, hold: setHeld, small, setSmall, full, setFull, parts, row, display: display.value, wide, next: nextBtn,
+        onPart: (p: string) => { const s = Z.STEP_OF[p]; if (s && (s === 'when' || s === 'where' || steps.indexOf(s) !== -1)) go(s); } }),
     part ? h(S.Part, { key: part, part, type: kind, form, ctx: { app, item, places, display, manages, isOwner, saved: false, forget: () => {}, detailsLive: choices.live }, view: 'pull',
       onDone: (f: Form) => { const patch: Form = {}; Object.keys(f).forEach((k) => { if (!L.same(f[k], form[k])) patch[k] = f[k]; }); setPart(''); if (Object.keys(patch).length) set(patch); }, onClose: () => setPart('') }) : null,
     losing ? h(Pull, { title: T().leave.loseTitle, over: true, guarded: false, onClose: () => setLosing(false) }, h('div', { 'data-mv2': 'portal-stack' },
@@ -635,18 +692,20 @@ function Made({ kind, id, form, app, isOwner, dates, onDone }: { kind: Kind; id:
     kind === 'event' && isOwner ? h('p', { 'data-mv2': 'wz-fine' }, W().nudge) : null));
 }
 
-function CreateFlow({ kind, editing }: { kind: string; editing: { id: string } | null }) {
+function CreateFlow({ kind, editing }: { kind: string; editing: { id: string; name: string } | null }) {
   const app: App = window.useApp();
   const preset = app.createPreset || {};
   // everything about a page or a place that is not looks has one home, whoever asks for it
   const line = preset.line || window.CCDetailsList.lineOf(kind, preset.part);
   if (editing && (preset.details || line)) return h(window.DetailsList.Screen, { key: 'details' + kind + editing.id, type: kind === 'place' ? 'place' : 'contributor', item: editing, line, onClose: app.closeCreate });
+  // how an organisation or a place looks has an editor of its own: everywhere it is seen, at once
+  if (editing && window.PageLook.takes(kind, preset.part)) return h(window.PageLook.Editor, { key: kind + editing.id, kind: kind as 'contributor' | 'place', item: editing, part: preset.part, view: preset.view, onClose: app.closeCreate });
   if (editing) return h(window.Studio.Editor, { key: kind + editing.id, type: kind, item: editing, part: preset.part, view: preset.view, onClose: app.closeCreate });
   return h(New, { kind: kind === 'place' ? 'place' : 'event' });
 }
 
-/** What the Details list (details.tsx) shares with the wizard. */
-export const CreateParts = { InExplore, useRoom, useWide, Area };
-window.CreateParts = CreateParts;
+/** What the page's own editor (page-look.tsx) and the Details list (details.tsx) share with the wizard. */
+export const WizardKit = { InExplore, useRoom, useWide, usePull, Area, Chip, Chips, Head };
+window.WizardKit = WizardKit;
 window.CreateFlow = CreateFlow;
 export { CreateFlow };

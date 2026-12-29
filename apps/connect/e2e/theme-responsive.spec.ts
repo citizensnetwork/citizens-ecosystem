@@ -38,7 +38,7 @@ for (const look of ["dark", "light"] as const) {
     });
 
     test("a new event, every step", async ({ page }) => {
-      await openPortalWorld(page);
+      await openPortalWorld(page, { details: {}, orders: true });
       await page.goto("/dashboard");
       await expect(hero(page)).toBeVisible({ timeout: 20_000 });
       await create(page, "event");
@@ -46,12 +46,12 @@ for (const look of ["dark", "light"] as const) {
       await expect(wizard(page)).toBeVisible();
       await seen("start");
       await page.locator(`[data-copy="${EVENTS.past}"]`).click();
-      for (const step of ["when", "photo", "words", "find", "extras", "ready"]) {
+      for (const step of ["when", "photo", "words", "find", "extras", "arrange", "ready"]) {
         await onward(page, step);
         if (step === "when") await wizard(page).getByLabel("Day", { exact: true }).fill("2099-02-05");
         await seen(step);
       }
-      for (const view of ["On the map", "Full page", "In Explore"]) {
+      for (const view of ["On the map", "Full event", "In Explore"]) {
         await wizard(page).locator("[data-mv2='wz-views']").getByRole("button", { name: view, exact: true }).click();
         await seen(`preview ${view}`);
       }
@@ -91,16 +91,19 @@ for (const look of ["dark", "light"] as const) {
       await seen("place pin");
     });
 
-    test("a wide screen: the page editor side by side", async ({ page }) => {
+    test("a wide screen: how a page looks, every part side by side with where it is seen", async ({ page }) => {
       await page.setViewportSize({ width: 1366, height: 820 });
-      await openPortalWorld(page);
+      await openPortalWorld(page, { looks: {} });
       await page.goto("/dashboard/page");
-      await page.locator("[data-look]").click();
-      const studio = page.locator("[data-studio='contributor']");
-      await expect(studio.locator("[data-mv2='studio-stage'] [data-mv2='cp']")).toBeVisible();
-      // the editor covers the whole window; the sidebar under it (with the logo's own gold wordmark) is not on show
-      await follows(page, "page editor, wide", "[data-mv2='studio']");
-      await picture(page, `studio-${look}-wide`);
+      await page.locator("[data-section='look'] [data-look]").click();
+      const editor = page.locator("[data-mv2='wz'][data-look]");
+      await expect(editor.locator("[data-mv2='pl-mini'][data-see='page'] [data-mv2='cp']")).toBeVisible();
+      for (const part of ["look", "photo", "colour", "words", "buttons", "order"]) {
+        await editor.locator(`[data-to='${part}']`).click();
+        // the editor covers the whole window; the sidebar under it (with the logo's own gold wordmark) is not on show
+        await follows(page, `how it looks, ${part}`, "[data-mv2='wz'][data-look]");
+        await picture(page, `look-${look}-wide-${part}`);
+      }
     });
 
     for (const [size, viewport] of [["phone", { width: 390, height: 844 }], ["wide", { width: 1366, height: 820 }]] as const) {

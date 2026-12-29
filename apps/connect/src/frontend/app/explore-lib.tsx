@@ -17,10 +17,13 @@
 export type Kind = 'event' | 'place' | 'contributor';
 export interface Point { lat: number; lng: number }
 type Ring = import('./moments-lib').Ring;
+type Focus = import('./look').Focus;
 interface Listed { words?: import('./tags-lib').Words | null; moment?: Ring; kind?: string | null; id: string; category?: string; status?: string; visibility?: string; coverPhoto?: string; gallery?: string[]; website?: string; createdAt?: string; lat?: number | null; lng?: number | null; organizerId?: string | null; organizerName?: string; volunteeringEnabled?: boolean; description?: string }
 export interface EventIn extends Listed { coHostIds?: string[]; title?: string; startsAt?: string; endsAt?: string; location?: string; seriesId?: string; placeId?: string }
-export interface PlaceIn extends Listed { name?: string; address?: string; openHours?: string; closedOn?: string[] }
-export interface PersonIn extends Listed { name?: string; kind?: string | null; profilePhoto?: string; location?: string; noFixedLocation?: boolean; openToCollaborate?: boolean; slug?: string | null; bio?: string }
+/** How something looks (look.tsx): an organisation's page, or a place's own. */
+interface Looked { pageColour?: string; pagePlain?: boolean; coverFocus?: Focus | null }
+export interface PlaceIn extends Listed, Looked { name?: string; address?: string; openHours?: string; closedOn?: string[]; logo?: string }
+export interface PersonIn extends Listed, Looked { name?: string; kind?: string | null; profilePhoto?: string; location?: string; noFixedLocation?: boolean; openToCollaborate?: boolean; slug?: string | null; bio?: string }
 export interface PostIn { id: string; contributorId: string; title?: string; body?: string; image?: string; date?: string; createdAt?: string }
 export interface PopUpIn { contributorId: string; lat: number; lng: number; spot?: string; endsAt: string }
 export interface Sources { events?: EventIn[]; places?: PlaceIn[]; contributors?: PersonIn[] }
@@ -33,6 +36,8 @@ export interface Row {
   says: string;                  // its name, what it is and its own words about itself: what search reads beside the blob
   pic: string; whole: boolean;   // the profile picture of whoever runs it, and whether all of it is to be seen (a logo)
   cover: string;                 // the photo its listing opens with: its own, or for a place without one its organisation's. Never a logo
+  tone: string;                  // its own colour, or that of the place it is at or whoever runs it (look.tsx); '' for none
+  focus: Focus | null;           // what matters in the cover
   moment: Ring;                  // the ring round that picture
   fills: string[];               // the parts of Explore its tags bring it to (tags-lib.tsx, migration 234)
   soon: boolean;                 // something is coming up there: an event at this place, or one this Contributor runs or runs with somebody
@@ -92,6 +97,7 @@ export function rowsOf(src: Sources, popUps: PopUpIn[], now: number, from: From 
   const people = src.contributors || [];
   const names = new Map(people.map((c) => [c.id, c.name || '']));
   const who = new Map(people.map((c) => [c.id, c]));
+  const spots = new Map((src.places || []).map((p) => [p.id, p]));
   const out: Row[] = [];
   const add = (type: Kind, x: Listed, more: Partial<Row> & { title: string; address: string }) => {
     const pinned = isNum(x.lat) && isNum(x.lng);
@@ -102,11 +108,18 @@ export function rowsOf(src: Sources, popUps: PopUpIn[], now: number, from: From 
     const what = cat && found && found.name ? found.name : '';
     const runs = type === 'contributor' ? x as PersonIn : who.get(x.organizerId || '');
     // one choice for its card and its listing, so the two always match: its own photo, else a place shows its organisation's (founder, 2026-12-28)
-    const cover = safe(x.coverPhoto || (x.gallery || [])[0] || (type === 'place' && runs ? runs.coverPhoto : ''));
+    // an event borrows the look of the place it is at when the same people run both, else theirs (founder, 2026-12-29)
+    const spot = type === 'place' ? x as PlaceIn : type === 'event' ? spots.get((x as EventIn).placeId || '') : undefined;
+    const at = spot && (type === 'place' || spot.organizerId === x.organizerId) ? spot : undefined;
+    const styled = [type === 'event' ? undefined : (x as PlaceIn), type === 'contributor' ? undefined : runs].filter((o): o is PlaceIn & PersonIn => !!o);
+    const own = !!styled[0] && !!styled[0].pagePlain;
+    const cover = own ? '' : safe(x.coverPhoto || (x.gallery || [])[0] || (type === 'place' && runs ? runs.coverPhoto : ''));
+    const pictured = cover ? styled.find((o) => safe(o.coverPhoto) === cover) : undefined;
     const has = window.CCTags ? window.CCTags.carry(type, x) : NO_TAGS;
     const row: Row = {
       fills: has.fills,
-      pic: safe(runs && runs.profilePhoto), whole: !!runs && window.UI.logoFit(runs.kind) === 'contain', moment: x.moment || '',
+      pic: safe((at && at.logo) || (runs && runs.profilePhoto)), whole: !!(at && at.logo) || (!!runs && window.UI.logoFit(runs.kind) === 'contain'),
+      tone: window.CCLook.toneOf(at, runs), focus: (pictured && pictured.coverFocus) || null, moment: x.moment || '',
       key: type + ':' + x.id, id: x.id, type, what: type === 'event' ? '' : what, kindWord: what, cat, group: groupOf(cat), where: areaName(more.address),
       start: 0, end: 0, hours: '', photo: cover, cover, ownerId: x.organizerId || '', ownerName: names.get(x.organizerId || '') || x.organizerName || '',
       site: x.website || '', helps: !!x.volunteeringEnabled, born: ms(x.createdAt), series: '', placeId: '', online: false, roams: false, collab: false,
@@ -139,9 +152,9 @@ export function rowsOf(src: Sources, popUps: PopUpIn[], now: number, from: From 
 }
 
 /** One listing as a row, whatever state it is in: what its owner is making or has put away is drawn like any other. */
-export function rowFor(type: Kind, item: EventIn & PlaceIn & PersonIn, now: number, people?: PersonIn[]): Row | null {
+export function rowFor(type: Kind, item: EventIn & PlaceIn & PersonIn, now: number, people?: PersonIn[], spots?: PlaceIn[]): Row | null {
   const contributors = (people || []).filter((c) => c.id === item.organizerId);
-  return rowsOf(type === 'event' ? { events: [item], contributors } : type === 'place' ? { places: [item], contributors } : { contributors: [item] }, [], now, null, true)[0] || null;
+  return rowsOf(type === 'event' ? { events: [item], places: (spots || []).filter((p) => p.id === item.placeId), contributors } : type === 'place' ? { places: [item], contributors } : { contributors: [item] }, [], now, null, true).find((x) => x.type === type) || null;
 }
 
 /** Nearest first, then by name. What has no spot comes last. */

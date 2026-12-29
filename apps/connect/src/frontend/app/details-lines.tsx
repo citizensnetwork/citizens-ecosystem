@@ -197,7 +197,7 @@ function Story(a: Ask) {
   const [part, setPart] = useState<string>(() => About.KINDS.find((k: string) => (said[k] || '').trim()) || About.KINDS[0]);
   return h(React.Fragment, null,
     h(K.Choice, { scroll: true, label: W().storyParts, value: part, onPick: setPart, options: About.KINDS.map((k: string) => ({ id: k, label: ((said[k] || '').trim() ? '\u2713 ' : '') + T.kinds[k] })) }),
-    h(window.CreateParts.Area, { key: part, rows: 4, value: said[part] || '', maxLength: About.MAX, 'aria-label': T.kinds[part], placeholder: T.hints[part], onChange: (e: Typed) => a.set({ story: { ...said, [part]: e.target.value } }, 'story:' + part) }));
+    h(window.WizardKit.Area, { key: part, rows: 4, value: said[part] || '', maxLength: About.MAX, 'aria-label': T.kinds[part], placeholder: T.hints[part], onChange: (e: Typed) => a.set({ story: { ...said, [part]: e.target.value } }, 'story:' + part) }));
 }
 
 // ── the lines of one kind ───────────────────────────────────────────

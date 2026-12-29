@@ -81,11 +81,11 @@ beforeAll(() => {
     ConnectExplore: { MapSnapshot: () => null }, MapV2Pins: { eventIcon: () => "" },
   });
   [
-    "kept-lib.tsx", "photo-lib.tsx", "routes.tsx", "map-v2-lib.tsx", "cohost-lib.tsx", "moments-lib.tsx", "serving-areas-lib.tsx", "location-lib.tsx", "data.tsx", "lets-lib.tsx", "event-extras.tsx", "listing-details.tsx", "listing-lines.tsx", "portal-lib.tsx", "tags-lib.tsx", "studio-lib.tsx", "pop-ups-lib.tsx", "services-lib.tsx", "map-v2-strings.tsx", "map-v2-strings-later.tsx", "map-v2-time.tsx",
+    "kept-lib.tsx", "photo-lib.tsx", "routes.tsx", "map-v2-lib.tsx", "look.tsx", "cohost-lib.tsx", "moments-lib.tsx", "serving-areas-lib.tsx", "location-lib.tsx", "data.tsx", "lets-lib.tsx", "event-extras.tsx", "listing-details.tsx", "listing-lines.tsx", "portal-lib.tsx", "tags-lib.tsx", "studio-lib.tsx", "pop-ups-lib.tsx", "services-lib.tsx", "map-v2-strings.tsx", "map-v2-strings-later.tsx", "map-v2-time.tsx",
     "map-v2-qr.tsx", "map-v2-gallery.tsx", "map-v2-news.tsx", "map-v2-card.tsx", "map-v2-row.tsx", "map-v2-nearby.tsx", "map-v2-sheet.tsx", "map-v2-switch.tsx", "page-hero.tsx", "engagement.tsx", "report.tsx", "moments.tsx", "posts-composer.tsx", "services.tsx", "connected-accounts.tsx", "place-posts.tsx", "event-updates.tsx",
     "pop-ups.tsx", "listing-actions.tsx", "pull-up.tsx", "map-v2-explore.tsx", "me-photo.tsx", "me-identity.tsx", "connect-me.tsx", "about-sections.tsx", "contributor-profile.tsx", "contact-connect.tsx", "profiles.tsx", "listing-pages.tsx",
     "services-lib.tsx", "explore-lib.tsx", "explore-kit.tsx", "explore-sheets.tsx", "explore-listing.tsx",
-    "portal-kit.tsx", "dashboard.tsx", "tags.tsx", "studio.tsx", "wizard-lib.tsx", "create.tsx", "details-lib.tsx", "details-read-lib.tsx", "details-data.tsx", "details-lines.tsx", "details.tsx", "automation.tsx", "portal-items.tsx", "portal.tsx",
+    "portal-kit.tsx", "dashboard.tsx", "tags.tsx", "studio.tsx", "wizard-lib.tsx", "create.tsx", "details-lib.tsx", "details-read-lib.tsx", "details-data.tsx", "details-lines.tsx", "details.tsx", "page-look-lib.tsx", "arrange.tsx", "page-look.tsx", "automation.tsx", "portal-items.tsx", "portal.tsx",
   ].forEach(load);
   // what the reads of these answer; what is asked of them is what a press is worth
   w.useAutomation = () => auto;
@@ -210,7 +210,7 @@ describe("the other menus", () => {
     await press(q("[data-section='places'] [data-manage-card='p1']"));
     expect(titles()).toEqual(["See this place and change it there", "Details", "Share", "Event here", "Posts from visitors", "Numbers for this place"]);
     await press(row(/^See this place/));
-    expect(app.openCreate).toHaveBeenLastCalledWith("place", place, {});
+    expect(app.openCreate).toHaveBeenLastCalledWith("place", place, { part: "look" });
     await press(row(/^Details/));
     expect(app.openCreate).toHaveBeenCalledWith("place", place, { details: true });
     await press(row("Event here"));
@@ -320,7 +320,7 @@ describe("every smaller item has its own menu (founder, 2026-12-26)", () => {
     await press(q("[data-post='n1']"));
     expect(titles().slice(0, 3)).toEqual(["Edit", "See it", "Share"]);
     await press(row("See it"));
-    expect(app.go).toHaveBeenCalledWith("profile", { id: C1, part: "socials" });
+    expect(app.go).toHaveBeenCalledWith("profile", { id: C1, part: "posts" });
     await press(row(/^Share it as a moment too/));
     expect(w.CCMoments.post).toHaveBeenCalledWith(undefined, { contributorId: C1 }, "Roof is up", undefined, "n1");
     cleanup();
@@ -532,9 +532,9 @@ describe("changing a listing on the page itself", () => {
     expect(app.closeCreate).toHaveBeenCalled();
     expect(app.updatePlace).not.toHaveBeenCalled();
   });
-  it("keeps to looks for a place: what is not looks opens on Details, at its line, after the question about changes", async () => {
+  it("keeps to a place's name: its looks have an editor of their own, and the rest opens on Details, at its line, after the question about changes", async () => {
     await editor({ kind: "place", editing: place });
-    expect([...document.querySelectorAll("[data-mv2='studio-parts'] [data-part]")].map((x) => (x as HTMLElement).dataset.part)).toEqual(["name", "photos", "words", "buttons", "rows"]);
+    expect([...document.querySelectorAll("[data-mv2='studio-parts'] [data-part]")].map((x) => (x as HTMLElement).dataset.part)).toEqual(["look", "name"]);
     await press(q("[data-part='name']"));
     fireEvent.change(within(top()).getByRole("textbox", { name: "What is it called?" }), { target: { value: "Hope House" } });
     await press(row("Done"));
@@ -565,7 +565,7 @@ describe("changing a listing on the page itself", () => {
     beforeEach(() => { sent = []; w.uploadImage = vi.fn(() => new Promise((done, no) => { sent.push({ done: done as (url: string) => void, fail: () => no(new Error("no")) }); })); });
     afterEach(() => { w.uploadImage = vi.fn(async () => pic("new")); });
     const add = async (...names: string[]) => {
-      await editor({ kind: "place", editing: place });
+      await editor({ kind: "event", editing: app.ownEvents[0] });
       await press(q("[data-part='photos']"));
       await act(async () => { fireEvent.change(q("[data-photo-input]", top())!, { target: { files: names.map(file) } }); });
     };
@@ -579,7 +579,7 @@ describe("changing a listing on the page itself", () => {
       await act(async () => { sent[1].done(pic("b")); });
       await press(row("Done"));
       await press(screen.getByRole("button", { name: "Put 1 change live" }));
-      expect(app.updatePlace.mock.calls[0][1]).toMatchObject({ coverPhoto: pic("p1"), gallery: [pic("a"), pic("b")] });
+      expect(app.updateEvent.mock.calls[0][1]).toMatchObject({ coverPhoto: pic("e1"), gallery: [pic("a"), pic("b")] });
     });
     it("Back and Close say so once and stay; a second press leaves without them", async () => {
       await add("a");
@@ -599,7 +599,7 @@ describe("changing a listing on the page itself", () => {
       expect(app.toast).toHaveBeenLastCalledWith("That photo did not upload. Please try again.", "red");
       await press(row("Done"));
       await press(screen.getByRole("button", { name: "Put 1 change live" }));
-      expect(app.updatePlace.mock.calls[0][1]).toMatchObject({ coverPhoto: pic("b"), gallery: [] });
+      expect(app.updateEvent.mock.calls[0][1]).toMatchObject({ coverPhoto: pic("b"), gallery: [] });
     });
   });
   it("opening hours are set day by day, and a place's page gets them as the text it always had", async () => {
@@ -614,9 +614,9 @@ describe("changing a listing on the page itself", () => {
   it("the Contributor's own page saves every field together, so changing one clears none", async () => {
     app.createPreset = { part: "words", view: "page" };
     await editor({ kind: "contributor", editing: owner });
-    fireEvent.change(within(top()).getByRole("textbox"), { target: { value: "We serve Hatfield and Sunnyside." } });
-    await press(row("Done"));
-    await press(screen.getByRole("button", { name: "Put 1 change live" }));
+    fireEvent.change(within(top()).getByRole("textbox", { name: "About Hope Centre" }), { target: { value: "We serve Hatfield and Sunnyside." } });
+    await press(row("Ready to go live?"));
+    await press(row("Put it live"));
     expect(app.updateContributorProfile.mock.calls[0][0]).toMatchObject({ bio: "We serve Hatfield and Sunnyside.", website: "hope.example.org", contactEmail: "hi@hope.example.org", gallery: [pic("g1")], socials: { instagram: "hope" } });
   });
 });
@@ -646,13 +646,13 @@ describe("from one page to another in the editor", () => {
     const Flow = () => {
       const [at, setAt] = React.useState<Any | null>(null);
       Object.assign(app, { openCreate: (kind: string, editing: Any) => setAt({ kind, editing }), closeCreate: () => setAt(null) });
-      return el("div", null, el("button", { onClick: () => setAt({ kind: "contributor", editing: owner }) }, "See and change"), at ? el(w.CreateFlow, at) : null);
+      return el("div", null, el("button", { onClick: () => setAt({ kind: "place", editing: place }) }, "See and change"), at ? el(w.CreateFlow, at) : null);
     };
     await show(el(Flow));
     const opener = screen.getByRole("button", { name: "See and change" });
     opener.focus();
     await press(opener);
-    for (const name of ["Hope Hall", "Open evening"]) {
+    for (const name of ["Open evening", "Hope Hall", "Open evening"]) {
       const chip = within(screen.getByRole("group", { name: "Which page to look at" })).getByRole("button", { name });
       chip.focus();
       await press(chip);

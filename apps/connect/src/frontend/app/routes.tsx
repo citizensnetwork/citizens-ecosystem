@@ -328,6 +328,12 @@ function publicUrl(path: string, opts) {
   return typeof o.webOrigin === 'string' && o.webOrigin !== '' ? o.webOrigin + appUrl(path) : null;
 }
 
+/** A legal page's address: beside the app on the web; on the public site from the phone app, which has no such page. */
+function legalHref(path: string): string {
+  const native = !!(window.CapCore && window.CapCore.isNativePlatform && window.CapCore.isNativePlatform());
+  return (native && publicUrl(path, { native: true })) || appUrl(path);
+}
+
 // The address Android opens the app for: the App Link in android/app/src/main/AndroidManifest.xml (its autoVerify
 // intent filter; src/__tests__/frontend/appLinks.test.ts checks they agree). A build's own public address (the
 // mobile-only PUBLIC_ORIGIN + PUBLIC_BASE_PATH) is accepted too, so a link it shared opens it.
@@ -381,7 +387,7 @@ function titleFor(nav, name) {
 export const CC_ROUTES = {
   pathFor, navFromPath, safeReturnPath, accessFor, isEntityRoute, titleFor,
   stripBase, withBase, appUrl, BASE_PATH,
-  publicUrl, PUBLIC_ORIGIN, PUBLIC_BASE_PATH, routeFromAppLink,
+  publicUrl, legalHref, PUBLIC_ORIGIN, PUBLIC_BASE_PATH, routeFromAppLink,
   DASHBOARD_TABS, ADMIN_TABS, PREFIXES, PAGES, isUuid, isSlug, isHandle,
 };
 window.CC_ROUTES = CC_ROUTES;

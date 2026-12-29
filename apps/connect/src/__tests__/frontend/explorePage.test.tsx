@@ -196,14 +196,17 @@ describe("the founder's notes of 26 December 2026", () => {
     await page();
     fireEvent.change(screen.getByRole("searchbox", { name: "Search everything in Connect" }), { target: { value: "carols" } });
     await act(async () => { fireEvent.click(screen.getAllByRole("button", { name: /Carols in the park/ })[0]); });
-    const own = document.querySelector("[data-own='event']") as HTMLElement;
     for (let i = 0; i < 5; i++) await act(async () => { await Promise.resolve(); });
+    const own = document.querySelector("[data-own='event']") as HTMLElement;
     expect(sheet()!.querySelector(".ex-hero [data-mv2='pull-words']")!.textContent).toBe("Songs under the trees.");      // on its cover photo
     expect(own.textContent).toContain("What to bring");
     expect(own.textContent).toContain("A blanket, Something to drink");
     expect(own.querySelector("[data-updates='strip']")!.textContent).toContain("Bring a torch");
-    // its accounts stand right under the buttons, each with its own icon
-    const tube = document.querySelector("[data-rows='first'] [data-social='youtube']")!;
+    // its accounts come after all it says about itself, each folded away behind its icon and its name (founder, 2026-12-29)
+    const tube = document.querySelector("[data-rows='all'] [data-social='youtube']")!;
+    expect(own.compareDocumentPosition(tube) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(tube.textContent).not.toContain("Last year's carols");
+    fireEvent.click(tube.querySelector("h3 button")!);
     expect(tube.textContent).toContain("Last year's carols");
     expect(tube.querySelector("h3 [data-mv2='row-brand'] svg")).not.toBeNull();
     // the way there is Show on map here, so the address is not a link to directions

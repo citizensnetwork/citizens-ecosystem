@@ -77,7 +77,7 @@ const logoFit = (kind) => (kind === 'individual' ? 'cover' : 'contain');
 // placeholder (its colour + icon), never a generic stock photo standing in for
 // a real place/event. `cat` is an optional DATA category {hex,icon,name}.
 /** Behind a see-through picture stands the colour its listing has on a card: the category's, or that of `of` when more than the category decides it. */
-function SmartImage({ src, alt, className, cat, of, label, style }: { src: string; alt: string; className: string; cat?: any; of?: { category?: string; kind?: string }; label?: string; style?: React.CSSProperties }) {
+function SmartImage({ src, alt, className, cat, of, label, style }: { src: string; alt: string; className: string; cat?: any; of?: { category?: string; kind?: string; pageColour?: string }; label?: string; style?: React.CSSProperties }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [src]);
   if (src && !failed) {

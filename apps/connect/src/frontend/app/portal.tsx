@@ -191,7 +191,7 @@ function PlaceMenu({ place, ctx }: { place: any; ctx: any }) {
     hook: { 'data-manage-place': place.id, 'data-status': place.status || 'published' },
     show: h('div', { 'data-mv2': 'portal-group' }, h(AsSeen, { type: 'place', item: place }),
       h('p', { 'data-mv2': 'cp-meta' }, h('span', null, place.address), off ? h('span', { 'data-mv2': 'portal-tag', 'data-state': 'cancelled' }, T.off) : null)),
-    ways: canEdit ? [looksWay(seen, T, () => app.openCreate('place', place, {})), detailsWay(seen, 'place', () => app.openCreate('place', place, { details: true }))] : [],
+    ways: canEdit ? [looksWay(seen, T, () => app.openCreate('place', place, { part: 'look' })), detailsWay(seen, 'place', () => app.openCreate('place', place, { details: true }))] : [],
     tiles: [
       off ? null : { icon: 'Share2', label: E.share, onClick: () => app.shareLink({ page: 'place', params: { id: place.id } }) },
       canEdit && !off ? { icon: 'CalendarPlus', label: T.eventHere, onClick: () => app.openCreate('event', null, { placeId: place.id }) } : null,
@@ -566,7 +566,7 @@ function PostPull({ ctx, id }: { ctx: any; id: string }) {
 
 function Gear({ ctx }: { ctx: any }) {
   const G = S().gear;
-  const legal = window.ConnectedAccounts && window.ConnectedAccounts.legalHref;
+  const legal = window.CC_ROUTES.legalHref;
   const page = (path: string) => { window.open(legal(path), '_blank', 'noopener,noreferrer'); };
   return h('div', { 'data-mv2': 'portal-list' },
     h(Row, { icon: 'SlidersHorizontal', title: S().look.title, sub: S().look.pullUpWhy, onClick: () => ctx.open('look') }),

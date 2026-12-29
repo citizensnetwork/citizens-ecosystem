@@ -473,6 +473,11 @@ function adaptReport(r) {
 // contributor shape. The public directory is sparse, so anything it doesn't
 // expose (follower counts, niche) gets honest, crash-safe
 // defaults — never fabricated numbers (VISION: honour the small honestly).
+// cover_photo_urls is an ordered [{url, caption, focus}] array (POST/PATCH/DELETE /api/contributor/cover-photos): the first is the public
+// hero image, and coverFocus is what matters in it. A page can also open on its colour and logo (pagePlain); its photos stay, in coverPhotos.
+const coverOf = (coverPhotos: import('./look').Cover[], pagePlain: boolean) => ({
+  coverPhotos, pagePlain, coverPhoto: pagePlain ? '' : (coverPhotos[0] && coverPhotos[0].url) || '', coverFocus: pagePlain ? null : (coverPhotos[0] && coverPhotos[0].focus) || null,
+});
 function adaptContributor(r) {
   const socials = window.DATA.socialsFromRow(r, window.DATA.SOCIAL_COLUMNS.contributor);
   return {
@@ -485,12 +490,9 @@ function adaptContributor(r) {
     slug: r.contributor_slug || null,
     createdAt: r.created_at || '',   // "new this week" (INNOV-03, connect-quiet.tsx); /api/v1 returns it
     profilePhoto: r.logo_url || r.avatar_url || '',
-    // cover_photo_urls is an ordered [{url, caption}] array (POST/PATCH/
-    // DELETE /api/contributor/cover-photos) — the first entry is the
-    // public hero image; the full array is kept as coverPhotos for the
-    // dashboard's cover-photo manager.
-    coverPhoto: (Array.isArray(r.cover_photo_urls) && r.cover_photo_urls[0] && r.cover_photo_urls[0].url) || '',
-    coverPhotos: Array.isArray(r.cover_photo_urls) ? r.cover_photo_urls : [],
+    ...coverOf(Array.isArray(r.cover_photo_urls) ? r.cover_photo_urls : [], r.page_plain === true),
+    // Its own colour (migration 235). undefined: the database does not have one to give yet, so the editor does not offer it.
+    pageColour: r.page_colour === undefined ? undefined : r.page_colour || '',
     bio: r.bio || '',
     website: r.website_url || '',
     // Public-facing contact email a contributor chooses to display —
@@ -559,6 +561,28 @@ const CONTRIBUTOR_SELECT = 'id, full_name, contributor_slug, contributor_kind, b
   'no_fixed_location:contributor_no_fixed_location, open_to_collaborate, instagram_handle, facebook_url, tiktok_handle, youtube_url, ' +
   'x_handle, linkedin_url, whatsapp_number, ' +
   'gallery_urls, cover_photo_urls, contact_email:contributor_contact_email';
+// How a page looks (migration 235). Until that is applied, asking for it fails the read, so it is then left out, once and for all.
+const LOOK_SELECT = ', page_colour, page_plain';
+const UNDEFINED_COLUMN = '42703';
+let lookThere = true;
+async function readOrganisations<A extends { error: { code?: string } | null }>(ask: (columns: string) => PromiseLike<A>): Promise<A> {
+  const answer = await ask(CONTRIBUTOR_SELECT + (lookThere ? LOOK_SELECT : ''));
+  if (!lookThere || !answer.error || answer.error.code !== UNDEFINED_COLUMN) return answer;
+  lookThere = false;
+  return ask(CONTRIBUTOR_SELECT);
+}
+
+// The same for places: their look is a table of its own, read along with them. Without that table PostgREST knows no such relation.
+const PLACE_LOOK = ', place_looks(*)';
+const UNKNOWN_RELATION = 'PGRST200';
+let placeLooksThere = true;
+async function readPlaces<A extends { error: { code?: string } | null }>(ask: (columns: string) => PromiseLike<A>): Promise<A> {
+  const columns = '*, categories(slug)';
+  const answer = await ask(columns + (placeLooksThere ? PLACE_LOOK : ''));
+  if (!placeLooksThere || !answer.error || answer.error.code !== UNKNOWN_RELATION) return answer;
+  placeLooksThere = false;
+  return ask(columns);
+}
 
 // API place row (public /api/v1/places) → app place shape. Places carry real
 // lat/lng (NOT NULL in the DB) so they anchor on the map directly. The public
@@ -574,6 +598,8 @@ function adaptPlace(r) {
     address: r.address || '',
     organizerName: '', organizerId: r.contributor_id || r.created_by || null,
     coverPhoto: r.image_url || '',
+    // its own look; one row or none (migration 235)
+    ...window.CCLook.ofPlace(Array.isArray(r.place_looks) ? r.place_looks[0] || null : r.place_looks, r.image_url || ''),
     gallery: Array.isArray(r.gallery_urls) ? r.gallery_urls.filter((u) => typeof u === 'string' && /^https?:\/\//i.test(u)).slice(0, 8)
       : (Array.isArray(r.gallery) ? r.gallery.filter((u) => typeof u === 'string' && /^https?:\/\//i.test(u)).slice(0, 8) : []),
     openHours: r.open_hours || '',
@@ -1845,8 +1871,8 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
         const { data, error } = await window.CC_SUPABASE.from('places').update(row).eq('id', id).select('*').single();
         if (error) throw error;
         const gallery = await syncListingGallery(window.CC_SUPABASE, 'place', id, form.gallery, realUser.id);
-        setPlaces((prev) => prev.map((p) => (p.id === id ? { ...adaptPlace(data), category: form.category || p.category, status: p.status, gallery } : p)));
-        if ((await Promise.all([window.CCDetails.save('place', id, form.details), window.CCTags.save('place', id, form.words)])).every(Boolean)) toast('Place updated.', 'green');
+        setPlaces((prev) => prev.map((p) => (p.id === id ? { ...adaptPlace(data), ...window.CCLook.ofPlace(p.look, data.image_url || ''), category: form.category || p.category, status: p.status, gallery } : p)));
+        if ((await Promise.all([window.CCDetails.save('place', id, form.details), window.CCTags.save('place', id, form.words)])).every(Boolean)) { if (!form.quiet) toast('Place updated.', 'green'); }
         else toast(DETAILS_LOST, 'red');
         finish(true);
       } catch (e) {
@@ -1856,6 +1882,15 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
       }
     })();
   }, [placeRows, realUser, listingRole, toast]);
+
+  /** How a place looks, where it differs from its organisation (page-look.tsx; place_looks, migration 235). Answers whether it was kept. */
+  const savePlaceLook = useCallback(async (id: string, look: import('./look').PlaceLook) => {
+    if (!realUser || !window.CC_SUPABASE) return false;
+    const { error } = await window.CC_SUPABASE.from('place_looks').upsert({ place_id: id, ...look }, { onConflict: 'place_id' });
+    if (error) { console.warn('[savePlaceLook]', error); return false; }
+    setPlaces((prev) => prev.map((p) => (p.id === id ? { ...p, ...window.CCLook.ofPlace(look, p.coverPhoto) } : p)));
+    return true;
+  }, [realUser]);
 
   const setPlaceStatus = useCallback((id, status, done) => {
     const finish = (ok: boolean) => { if (done) done(ok); };
@@ -1961,11 +1996,11 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
           }),
         }).catch(() => {});
         // Refresh identity from the DB (slug included) so the dashboard is real.
-        const { data: prof } = await window.CC_SUPABASE
+        const { data: prof } = await readOrganisations((columns) => window.CC_SUPABASE
           .from('contributors')
-          .select(CONTRIBUTOR_SELECT)
+          .select<string, any>(columns)
           .eq('id', activeContributorId)
-          .maybeSingle();
+          .maybeSingle());
         const org = prof ? { ...adaptContributor(prof), isMine: true } : localOrg;
         setContributors((prev) => {
           const byId = new Map(prev.map((c) => [c.id, c]));
@@ -2007,6 +2042,8 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
       gallery_urls: fields.gallery ?? undefined,
       contributor_contact_email: fields.contactEmail !== undefined ? (fields.contactEmail || null) : undefined,
     };
+    // the owner's alone, and only once the database has them (migration 235)
+    if (listingRole !== 'editor' && fields.pageColour !== undefined) Object.assign(payload, { page_colour: fields.pageColour || null, page_plain: !!fields.pagePlain });
     if (listingRole === 'editor' && fields.category !== undefined) payload.contributor_category = fields.category || null;
     if (!realUser) {
       setMyContributor((prev) => prev ? { ...prev, bio: fields.bio, website: fields.website, contactEmail: fields.contactEmail !== undefined ? fields.contactEmail : prev.contactEmail, location: fields.noFixedLocation ? '' : fields.location, noFixedLocation: !!fields.noFixedLocation, openToCollaborate: fields.openToCollaborate !== undefined ? !!fields.openToCollaborate : !!prev.openToCollaborate, profilePhoto: fields.profilePhoto || prev.profilePhoto, socials: fields.socials || prev.socials, gallery: fields.gallery || prev.gallery } : prev);
@@ -2043,18 +2080,18 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
           finish(false);
           return;
         }
-        const { data: prof } = await window.CC_SUPABASE
+        const { data: prof } = await readOrganisations((columns) => window.CC_SUPABASE
           .from('contributors')
-          .select(CONTRIBUTOR_SELECT)
+          .select<string, any>(columns)
           .eq('id', activeContributorId)
-          .maybeSingle();
+          .maybeSingle());
         if (prof) {
           const org = { ...adaptContributor(prof), isMine: !editorSave };
           setContributors((prev) => { const byId = new Map(prev.map((c) => [c.id, c])); byId.set(org.id, org); return [...byId.values()]; });
           if (editorSave) setTeamListings((prev) => prev.map((t) => (t.id === org.id ? { ...t, contributor: org } : t)));
           else { setMyContributor(org); setOwnListings((prev) => prev.map((o) => (o.id === org.id ? org : o))); }
         }
-        if (await window.CCTags.save('contributor', activeContributorId, fields.words)) toast('Profile updated.', 'green');
+        if (await window.CCTags.save('contributor', activeContributorId, fields.words)) { if (!fields.quiet) toast('Profile updated.', 'green'); }
         else toast(TAGS_LOST, 'red');
         finish(true);
       } catch (e) {
@@ -2070,10 +2107,10 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
   // caption, DELETE by index; up to 5, first = the public hero image). This
   // had no dashboard UI at all until now.
   const applyCoverPhotos = useCallback((photos) => {
-    const patch = { coverPhotos: photos, coverPhoto: (photos[0] && photos[0].url) || '' };
-    setMyContributor((prev) => (prev ? { ...prev, ...patch } : prev));
-    setContributors((prev) => prev.map((c) => (c.id === activeContributorId ? { ...c, ...patch } : c)));
-    setOwnListings((prev) => prev.map((c) => (c.id === activeContributorId ? { ...c, ...patch } : c)));
+    const put = (c) => ({ ...c, ...coverOf(photos, !!c.pagePlain) });
+    setMyContributor((prev) => (prev ? put(prev) : prev));
+    setContributors((prev) => prev.map((c) => (c.id === activeContributorId ? put(c) : c)));
+    setOwnListings((prev) => prev.map((c) => (c.id === activeContributorId ? put(c) : c)));
   }, [activeContributorId]);
 
   /** A new picture in place of the first one, which is the cover people see. The others stay as they are. */
@@ -2122,6 +2159,16 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
       }
     })();
   }, [realUser, toast, applyCoverPhotos]);
+
+  /** The covers as one list, in one go: their order, their words, and what matters in each (page-look.tsx). Answers whether it went through. */
+  const saveCoverPhotos = useCallback(async (photos: import('./look').Cover[]) => {
+    try {
+      const res = await authedFetch('/api/contributor/cover-photos', { method: 'PATCH', body: JSON.stringify({ photos }) });
+      if (!res.ok) return false;
+      applyCoverPhotos((await res.json()).photos);
+      return true;
+    } catch (e) { return false; }
+  }, [applyCoverPhotos]);
 
   const updateCoverPhotoCaption = useCallback((index, caption, done) => {
     const finish = (ok: boolean) => { if (done) done(ok); };
@@ -3149,10 +3196,10 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
         if (error) throw error;
         const ids = [...new Set((rows || []).map((r) => r.contributor_id).filter(Boolean))];
         if (!ids.length) { setTeamListings([]); setOwnListings([]); return; }
-        const { data: orgs, error: orgError } = await sb
+        const { data: orgs, error: orgError } = await readOrganisations((columns) => sb
           .from('contributors')
-          .select<string, any>(CONTRIBUTOR_SELECT + ', contributor_status, contributor_hidden, deleted_at')
-          .in('id', ids);
+          .select<string, any>(columns + ', contributor_status, contributor_hidden, deleted_at')
+          .in('id', ids));
         if (!active) return;
         if (orgError) throw orgError;
         const byId = new Map((orgs || []).map((p) => [p.id, p]));
@@ -3472,7 +3519,7 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
         const [ev, pl, news] = await Promise.all([
           sb.from('events').select('*').eq('contributor_id', ownerId).limit(500),
           // A raw places row carries category_id, not the slug the API embeds.
-          sb.from('places').select('*, categories(slug)').eq('contributor_id', ownerId).limit(500),
+          readPlaces((columns) => sb.from('places').select<string, any>(columns).eq('contributor_id', ownerId).limit(500)),
           teamNews
             ? sb.from('news_posts').select('*').eq('contributor_id', ownerId).order('post_date', { ascending: false }).limit(100)
             : Promise.resolve({ data: null, error: null }),
@@ -3957,7 +4004,7 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
           const json = res.ok ? await res.json() : null;
           if (json && json.data && json.data.id === id) setEvents((prev) => window.DATA.mergeRowsById(prev, [adaptEvent(json.data)]));
         } else if (window.CC_SUPABASE) {
-          const { data } = await window.CC_SUPABASE.from('places').select('*, categories(slug)').eq('id', id).eq('status', 'published').maybeSingle();
+          const { data } = await readPlaces((columns) => window.CC_SUPABASE.from('places').select<string, any>(columns).eq('id', id).eq('status', 'published').maybeSingle());
           if (data) setPlaces((prev) => window.DATA.mergeRowsById(prev, [adaptPlace({ ...data, category: data.categories ? data.categories.slug : null })]));
         }
       } catch (e) { /* shown as not found below */ }
@@ -4011,8 +4058,8 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
     unreadNotifs, unreadMsgs, toasts, toast,
     pendingListing, clearPendingListing, snoozePendingListing, askAboutListing,
     createKind, createEditing, createPreset, openCreate, closeCreate, readClosedDays, updateAvatar, updateCover, updateProfileVideo, clearProfileVideo,
-    updateEvent, setEventStatus, updatePlace, setPlaceStatus,
-    updateContributorProfile, addCoverPhoto, changeCoverPhoto, deleteCoverPhoto, updateCoverPhotoCaption,
+    updateEvent, setEventStatus, updatePlace, savePlaceLook, setPlaceStatus,
+    updateContributorProfile, addCoverPhoto, saveCoverPhotos, changeCoverPhoto, deleteCoverPhoto, updateCoverPhotoCaption,
     newsPosts, createNewsPost, updateNewsPost, deleteNewsPost,
     adminStats, myProfileMeta, saveProfile, setDiscoverable, saveNotificationPref,
     creationStyle, setCreationStyle, bubbleStyle, setBubbleStyle,

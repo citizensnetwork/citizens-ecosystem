@@ -17,7 +17,7 @@ const asked = new Map<string, Promise<void>>();
 /** The groups there are, and the data attribute each one's address stands in. */
 const HOLDS = { first: 'later', do: 'laterDo', find: 'laterFind' } as const;
 /** The styles only these screens wear (the wizard and the admin's table), fetched with their script so they never open bare. Bump ?v= when they change. */
-const SHEET = '/assets/create.css?v=20261229c';
+const SHEET = '/assets/create.css?v=20261229f';
 /** The only addresses the build writes there (packages/frontend-build): nothing else is ever run. */
 const OURS = /^app\/later(?:-[a-z]+)?\.[0-9a-f]{10}\.js$/;
 

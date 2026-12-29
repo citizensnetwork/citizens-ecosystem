@@ -4,10 +4,12 @@
 //  Part of the one body a listing has (explore-listing.tsx), on the map and in Explore. Its words stand on its cover photo there.
 //
 //    Rows   the rows this listing's Contributor chose to show (the portal's Preferences, migration 225): gallery, events, posts, and at
-//           most two social accounts, each with its own icon. A row with nothing in it is not drawn. Photos and accounts come first,
-//           right under the buttons (founder, 2026-12-28); the organiser's other events and posts stay last. Where a Contributor chose
-//           an order of their own, all of them stand first, in that order
-//    More   everything else, always in this order:
+//           most two social accounts, each with its own icon and folded until it is opened (founder, 2026-12-29). A row with nothing in it is
+//           not drawn. Photos and accounts come first, right under the buttons (founder, 2026-12-28); the organiser's other events and posts
+//           stay last. Where a Contributor chose an order of their own, all of them stand first, in that order
+//    EventParts  an event is about when, where and what to bring, so that and its Updates come first, then its rows, its accounts at the very
+//           end; each event can have an order of its own (listing_details, migration 237; founder, 2026-12-29)
+//    More   everything else of a Contributor or a place, always in this order:
 //    1. "Here now until", for a Contributor who is out right now
 //    2. the facts a person needs: where, what it costs, what to bring, what is good to know, what is next. An event's Updates follow
 //       "What to bring" and open in place (EventUpdates.Strip and Feed; founder, 2026-12-24)
@@ -121,17 +123,17 @@ function Fact({ f }: { f: any }) {
 }
 
 /** A titled sideways row. `kind` names it for the styles and the tests. */
-function Row({ kind, title, icon, count, items, render, extra }: { kind: string; title: any; icon?: string; count?: string; items: any; render: Fn; extra?: any }) {
+function Row({ kind, title, icon, count, items, render, extra, fold }: { kind: string; title: any; icon?: string; count?: string; items: any; render: Fn; extra?: any; fold?: boolean }) {
   const P = window.MapV2Strings.explore.panel;
+  const cards = () => h(window.MapV2Row.Row, {
+    items, idPrefix: 'pull-' + kind, nav: 'float', keyOf: (x) => x.id,
+    strings: { label: title, scrollLeft: P.scrollLeft, scrollRight: P.scrollRight }, render,
+  });
   return h('section', Object.assign({ 'data-mv2': 'profile-row', 'data-row-kind': kind, 'aria-label': title }, extra),
-    h('h3', { 'data-mv2': 'profile-row-title' }, icon ? h('span', { 'data-mv2': 'row-brand' }, Glyph({ name: icon, size: 21, 'aria-hidden': true }), title) : title, count ? h('small', null, count) : null),
-    h(window.MapV2Row.Row, {
-      items, idPrefix: 'pull-' + kind, nav: 'float', keyOf: (x) => x.id,
-      strings: { label: title, scrollLeft: P.scrollLeft, scrollRight: P.scrollRight }, render,
-    }));
+    fold ? h(window.MapV2Row.Fold, { icon, title, children: cards }) : h(React.Fragment, null, h('h3', { 'data-mv2': 'profile-row-title' }, title, count ? h('small', null, count) : null), cards()));
 }
 
-type Part = 'first' | 'last';
+type Part = 'first' | 'last' | 'all';
 const LAST = ['events', 'posts'];
 /** The rows, in the order the Contributor chose. shows(part): whether they chose it; order: their choice as a list, or null for the usual one; titles: their own words above a row; part: which of them. */
 function Rows({ part, covered, type, item, own, photos, socials, shows, order, titles, onPick, onPhoto, onPost, now }: { part: Part; covered: boolean; type: any; item: any; own: any; photos: any; socials: any; shows: Fn; order: any; titles: any; onPick: any; onPhoto: Fn; onPost: Fn; now: number }) {
@@ -161,7 +163,7 @@ function Rows({ part, covered, type, item, own, photos, socials, shows, order, t
   }
   if (shows('posts') && own.posts.length) {
     out.push(h(Row, {
-      key: 'posts', kind: 'posts', title: titles.posts || Str.tabs.posts, items: own.posts,
+      key: 'posts', kind: 'posts', title: titles.posts || Str.tabs.posts, icon: 'Newspaper', items: own.posts, fold: true,
       render: (p) => {
         const img = window.UI.safeUrl(p.image || p.image_url);
         const ago = T().postedAgo(p.createdAt || p.date, now);
@@ -176,7 +178,7 @@ function Rows({ part, covered, type, item, own, photos, socials, shows, order, t
   (shows('socials') ? socials : []).forEach((acc: Account) => {
     const words = Str.socials[acc.platform];
     out.push(h(Row, {
-      key: acc.platform, kind: acc.platform, title: words.row, icon: window.MapV2Sheet.SOCIAL_ICONS[acc.platform], items: V.exploreItems(acc), extra: { 'data-videos': '', 'data-social': acc.platform },
+      key: acc.platform, kind: acc.platform, title: words.row, icon: window.MapV2Sheet.SOCIAL_ICONS[acc.platform], items: V.exploreItems(acc), extra: { 'data-videos': '', 'data-social': acc.platform }, fold: true,
       render: (v) => V.card(v, now, 'pull-' + acc.platform + '-', words.source),
     }));
   });
@@ -184,7 +186,7 @@ function Rows({ part, covered, type, item, own, photos, socials, shows, order, t
   const place = (row: { key: React.Key | null }) => { const i = order.indexOf(row.key); return i === -1 ? order.indexOf('socials') : i; };
   if (order) out.sort((a, b) => place(a) - place(b));
   const last = (row: { key: React.Key | null }) => !order && LAST.indexOf(String(row.key)) !== -1;
-  const mine = out.filter((row) => last(row) === (part === 'last'));
+  const mine = part === 'all' ? out : out.filter((row) => last(row) === (part === 'last'));
   return mine.length ? h('div', { 'data-mv2': 'profile-carousels' }, mine) : null;
 }
 
@@ -213,7 +215,7 @@ function Updates({ ev, onFull, onPage }: { ev: any; onFull: any; onPage: Fn }) {
 
 // ── what the owner added ──────────────────────────────────────────
 
-interface Listed { id: string; name?: string; title?: string; slug?: string; bio?: string; description?: string; organizerId?: string; openToCollaborate?: boolean }
+interface Listed { look?: import('./look').PlaceLook | null; details?: unknown; id: string; name?: string; title?: string; slug?: string; bio?: string; description?: string; organizerId?: string; openToCollaborate?: boolean }
 interface Post { id: string }
 interface Fact1 { key: string }
 interface Account { platform: string; items: unknown[] }
@@ -231,7 +233,9 @@ function useOwn(id: string, type: string) {
   const who = contributor ? item : owner;
   const [detail] = window.MapV2Sheet.useDetail(who && who.slug, !!(who && who.slug));
   const data = detail.data || null;
-  return { app, item, stored, popUp, owner, who, data, display: app.previewDisplay || (data ? data.display : null), waiting: !app.preview && detail.status === 'loading', preview: !!app.preview };
+  const event = window.CCDetails.useSetOut(type, stored);
+  const own = type === 'place' && stored ? stored.look : event.own;
+  return { app, item, stored, popUp, owner, who, data, display: window.CCPortal.withOwn(app.previewDisplay || (data ? data.display : null), type, own), waiting: event.waiting || (!app.preview && detail.status === 'loading'), preview: !!app.preview };
 }
 
 type Own = ReturnType<typeof useOwn>;
@@ -250,8 +254,8 @@ function usePhotos({ item, who, data }: Own, type: string) {
   return { photos, show: (index: number, from?: Element) => setViewer({ index, from }), node };
 }
 
-/** The rows of a listing that stand in this part of it, and the post somebody opened from one. `covered`: its first photo is its cover. */
-function Block({ own: o, type, part, photos, covered, onPhoto, onPick }: { own: Own; type: string; part: Part; photos: Photo[]; covered: boolean; onPhoto?: (index: number, from: Element) => void; onPick: (id: string, type: string) => void }) {
+/** The rows of a listing that stand in this part of it, and the post somebody opened from one. `covered`: its first photo is its cover; `only`: these rows, in this order. */
+function Block({ own: o, type, part, only, photos, covered, onPhoto, onPick }: { own: Own; type: string; part: Part; only?: string[]; photos: Photo[]; covered: boolean; onPhoto?: (index: number, from: Element) => void; onPick: (id: string, type: string) => void }) {
   const { app, item, who, data, display, waiting } = o;
   const { events, places, newsPosts } = app;
   const Sheet = window.MapV2Sheet;
@@ -265,8 +269,8 @@ function Block({ own: o, type, part, photos, covered, onPhoto, onPick }: { own: 
   return h('div', { className: 'ex-own', 'data-rows': part },
     h(Rows, {
       part, covered, type, item, own: type === 'event' ? own : { events: [], posts: own.posts }, photos, socials, now, onPick,
-      shows: (row: string) => (waiting ? row === 'gallery' : window.CCPortal.shows(display, type, 'section', row)),
-      order: chose && chose.chosen ? chose.show : null, titles: (chose && chose.titles) || {},
+      shows: (row: string) => (!only || only.indexOf(row) !== -1) && (waiting ? row === 'gallery' : window.CCPortal.shows(display, type, 'section', row)),
+      order: only || (chose && chose.chosen ? chose.show : null), titles: (chose && chose.titles) || {},
       onPhoto: onPhoto || (() => {}), onPost: (pid: string, from: Element) => setReading({ id: pid, from }),
     }),
     // a post taken down in the portal while it is open here simply closes
@@ -275,15 +279,55 @@ function Block({ own: o, type, part, photos, covered, onPhoto, onPick }: { own: 
     }), document.body) : null);
 }
 
+/** Counts that this listing was opened: once, and never from a preview. */
+function useOpened(type: string, id: string, { item, preview }: Own) {
+  useEffect(() => { if (item && window.CCTaps && !preview) window.CCTaps.opened(type, id); }, [type, id, !!item]);
+}
+const wayTo = (item: Listed) => (window.CCLocation ? window.CCLocation.directionsFor(item).url as string : '');
+
+interface PartsOfEvent { id: string; own: Own; photos: Photo[]; covered: boolean; ways: boolean; host: React.ReactNode; onPhoto: (index: number, from: Element) => void; onPick: (id: string, type: string) => void; onPage: (part?: string) => void; onFull?: () => void }
 /**
- * Everything an owner chose to add to a listing (founder, 2026-12-26: "don't leave out the other options orgs can still decide to
- * add"). What the listing's body says itself is left out: when it is or how long it is open, and what is coming up there.
- * says: the facts already said; ways: whether an address leads to directions (only over the map); onFull: the panel's full height.
+ * What an event is made of under its buttons and its day, each part where its organiser put it: what people need to know with who runs it, the
+ * Updates, the photos, their other events and posts, and their accounts. Updates that follow the facts keep the place they have always had
+ * among them, right after what to bring (founder, 2026-12-24).
  */
-function More({ id, type, says: said, ways, onPick, onPage, onFull }: { id: string; type: string; says: string[]; ways: boolean; onPick: (id: string, type: string) => void; onPage: (part?: string) => void; onFull?: () => void }) {
+function EventParts({ id, own: mine, photos, covered, ways, host, onPhoto, onPick, onPage, onFull }: PartsOfEvent) {
+  const { app, item, display, waiting } = mine;
+  const says = window.CCDetails.useDetails('event', item);
+  useOpened('event', id, mine);
+  if (!item) return null;
+  const order: string[] = window.CCPortal.eventParts(display, waiting);
+  const facts: Fact1[] = factsFor({ type: 'event', item, own: { events: [], posts: [] }, places: app.places, now: Date.now(), way: ways ? wayTo(item) : '', says, onPick, onPage: () => onPage() }).filter((f: Fact1) => f.key !== 'when');
+  const among = order.indexOf('updates') === order.indexOf('details') + 1;
+  const updates = h(Updates, { key: 'updates', ev: item, onFull: onFull || null, onPage: () => onPage('updates') });
+  const lead = facts.filter((f) => f.key !== 'know' && f.key !== 'who');
+  const out: React.ReactNode[] = [];
+  let rows: string[] = [];
+  const flush = () => {
+    if (rows.length) out.push(h(Block, { key: 'rows:' + rows.join(), own: mine, type: 'event', part: 'all', only: rows, photos, covered, onPhoto, onPick }));
+    rows = [];
+  };
+  order.forEach((k) => {
+    if (k === 'details') {
+      flush();
+      out.push(h('div', { key: 'details', className: 'ex-own', 'data-own': 'event' }, h('div', { 'data-mv2': 'pull-facts' }, lead.map((f) => h(Fact, { key: f.key, f })), among ? updates : null, facts.slice(lead.length).map((f) => h(Fact, { key: f.key, f })))), host);
+    } else if (k === 'updates') {
+      if (!among) { flush(); out.push(h('div', { key: 'updates', className: 'ex-own' }, h('div', { 'data-mv2': 'pull-facts' }, updates))); }
+    } else rows.push(k);
+  });
+  flush();
+  return h(React.Fragment, null, out);
+}
+
+/**
+ * Everything the owner of a Contributor's page or a place chose to add to it (founder, 2026-12-26: "don't leave out the other options orgs can
+ * still decide to add"). What the listing's body says itself is left out: how long it is open, and what is coming up there.
+ * says: the facts already said; ways: whether an address leads to directions (only over the map).
+ */
+function More({ id, type, says: said, ways, onPick, onPage }: { id: string; type: string; says: string[]; ways: boolean; onPick: (id: string, type: string) => void; onPage: (part?: string) => void }) {
   const mine = useOwn(id, type);
   const { app, item, stored, popUp, who, data } = mine;
-  const { events, places, newsPosts, preview } = app;
+  const { events, places, newsPosts } = app;
   const Sheet = window.MapV2Sheet;
   const Str = S();
   const contributor = type === 'contributor';
@@ -291,25 +335,20 @@ function More({ id, type, says: said, ways, onPick, onPage, onFull }: { id: stri
   const says = window.CCDetails.useDetails(type, item);
   const own = useMemo(() => ownRows(item, type, who ? who.id : item && item.organizerId, events, newsPosts, places, now), [item, type, who, events, newsPosts, places]);
   const moments: { id?: string }[] = contributor && data && window.CCMoments ? window.CCMoments.live(data.moments, now) : [];
-  useEffect(() => { if (item && window.CCTaps && !preview) window.CCTaps.opened(type, id); }, [type, id, !!item]);
+  useOpened(type, id, mine);
   if (!item) return null;
-  const way = ways && window.CCLocation ? window.CCLocation.directionsFor(item).url : '';
   const tube: Account | undefined = contributor && data ? data.socials.find((a: Account) => a.platform === 'youtube') : undefined;
   const live = tube ? tube.items.find((v) => Sheet.videos.isLiveNow(v, now)) as { url: string } | undefined : undefined;
   const facts: Fact1[] = (live ? [{ key: 'live', icon: 'Radio', title: Str.videos.liveNow, href: live.url }] : [])
-    .concat(factsFor({ type, item, own, places, now, way: way || '', says, onPick, onPage: () => onPage() }).filter((f: Fact1) => said.indexOf(f.key) === -1));
-  // Updates stand right after what to bring (founder, 2026-12-24); what is good to know and the count of people going follow them
-  const lead = type === 'event' ? facts.filter((f) => f.key !== 'know' && f.key !== 'who') : facts;
+    .concat(factsFor({ type, item, own, places, now, way: ways ? wayTo(item) : '', says, onPick, onPage: () => onPage() }).filter((f: Fact1) => said.indexOf(f.key) === -1));
   return h('div', { className: 'ex-own', 'data-own': type },
     popUp ? h(window.PopUps.SpotCard, { popUp, contributor: stored, compact: true }) : null,
     contributor && item.openToCollaborate ? h('span', { 'data-mv2': 'collab-chip' }, Glyph({ name: 'Handshake', size: 14, 'aria-hidden': true }), Str.collaborate) : null,
-    facts.length || type === 'event' ? h('div', { 'data-mv2': 'pull-facts' }, lead.map((f) => h(Fact, { key: f.key, f })),
-      type === 'event' ? h(Updates, { key: 'updates', ev: item, onFull: onFull || null, onPage: () => onPage('socials') }) : null,
-      facts.slice(lead.length).map((f) => h(Fact, { key: f.key, f }))) : null,
+    facts.length ? h('div', { 'data-mv2': 'pull-facts' }, facts.map((f) => h(Fact, { key: f.key, f }))) : null,
     moments.length ? h('section', { 'data-mv2': 'profile-row', 'data-row-kind': 'today', 'aria-label': Str.tabs.today },
       h('h3', { 'data-mv2': 'profile-row-title' }, Str.tabs.today), h(Sheet.Moments, { moments, ownerId: id, now })) : null,
     h(Block, { own: mine, type, part: 'last', photos: [], covered: false, onPick }));
 }
 
-export const ListingPullUp = { More, Block, usePhotos, useOwn, ownRows, factsFor };
+export const ListingPullUp = { More, EventParts, Block, usePhotos, useOwn, ownRows, factsFor };
 window.ListingPullUp = ListingPullUp;

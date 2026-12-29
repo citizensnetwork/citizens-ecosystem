@@ -159,7 +159,7 @@ describe("the posts", () => {
     const onFull = vi.fn();
     await feed({ frame: true, onFull });
     expect(posts()).toHaveLength(5);
-    await press(by("See all 5 on the full page"));
+    await press(by("See all 5 updates"));
     expect(onFull).toHaveBeenCalled();
   });
 

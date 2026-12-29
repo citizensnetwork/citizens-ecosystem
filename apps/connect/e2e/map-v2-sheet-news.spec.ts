@@ -246,6 +246,7 @@ test.describe("the same reader on the profile page", () => {
     const profile = page.locator("[data-screen='profile']");
     await expect(profile.getByRole("heading", { level: 1, name: c.full_name })).toBeVisible({ timeout: 15_000 });
     await profile.getByRole("tab", { name: "Socials" }).click();
+    await profile.locator("[data-section='blog'] [data-mv2='row-fold']").click();
     const button = profile.getByRole("button", { name: /Fresh update/ });
     await expect(button).toBeVisible();
     await expect(button.locator("p").last()).toHaveClass(/line-clamp-3/);
