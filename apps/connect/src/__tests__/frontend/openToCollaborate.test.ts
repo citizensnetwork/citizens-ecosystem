@@ -37,8 +37,9 @@ describe("open to collaborate", () => {
   });
 
   it("puts a disabled-for-viewers switch on the edit form and sends a boolean", () => {
-    const portal = read("src/frontend/app/portal.tsx");
-    expect(portal).toContain("on: !!c.openToCollaborate, disabled: !canEdit");
+    // the switch is a line of the Details list, which only somebody who may change the listing can open
+    expect(read("src/frontend/app/details.tsx")).toContain("openToCollaborate: !d.form.openToCollaborate");
+    expect(read("src/frontend/app/portal.tsx")).toContain("canEdit ? h(Row, detailsRow(app, 'contributor', c))");
     const store = read("src/frontend/app/store.tsx");
     expect(store).toContain("openToCollaborate: r.open_to_collaborate === true");
     expect(store).toContain(

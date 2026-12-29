@@ -4,7 +4,7 @@
 //  It looks like the Contributor's own full profile: the same hero (page-hero.tsx) over the same kind of backdrop, and the same
 //  pill switch. Five sections, each with its own atmosphere, whose picture is always one of the Contributor's own:
 //    Today     where we are now, what waits for an answer, start something, the calendar, this week
-//    Page      how others see you, events, places, your story, the services you offer
+//    Page      how others see you, events, places, your story. Everything that is not looks is one row: Details (details.tsx)
 //    Social    an update on an event, a Moment or a post; what is up now; posts; every connected account
 //    People    messages, people who want to help, what you are open to, who you host with, the team
 //    Numbers   what the database counted, by kind and by period, how each is counted, and a file to take along
@@ -27,7 +27,7 @@ const h = React.createElement;
 const { useState, useEffect, useMemo, useRef, useCallback } = React;
 const P = window.CCPortal;
 const S = () => window.MapV2Strings.portal;
-const { Glyph, Section, LinkButton, Row, Tog, Splash, Choice, Pull, PullPicture, Plate, Menu, DisplayGroup, useDisplay, Drafts, num } = window.PortalKit;
+const { Glyph, Section, LinkButton, Row, Splash, Choice, Pull, PullPicture, Plate, Menu, DisplayGroup, useDisplay, Drafts, num } = window.PortalKit;
 const I = window.PortalItems;
 
 // ── data ──────────────────────────────────────────────────────────
@@ -142,6 +142,12 @@ function NumberRows({ rows, label, onHow }: { rows: any; label: Fn; onHow?: any 
 /** The listing as the map shows it, by the component the map uses: what this menu is about, not a way out of it. */
 const AsSeen = ({ type, item }: { type: 'event' | 'place'; item: any }) => h('div', { 'data-mv2': 'studio-card', 'data-preview': '', inert: '' }, h(window.ExploreKit.AsCard, { type, item }));
 
+/** One row for everything people ask: contact, hours, services, tags, the story (founder, 2026-12-29: "a check list ... more than another wizard"). */
+const detailsRow = (app: { openCreate: (kind: string, item: unknown, preset: { details: true; line?: string }) => void }, type: 'contributor' | 'place', item: { id: string }) => {
+  const D = window.MapV2Strings.details.portal;
+  return { icon: 'ListChecks', title: D.row, sub: D.why[type], hook: { 'data-details': type }, onClick: () => app.openCreate(type, item, { details: true }) };
+};
+
 function EventMenu({ ev, ctx }: { ev: any; ctx: any }) {
   const { app, canEdit, isOwner, open } = ctx;
   const E = S().event;
@@ -188,7 +194,6 @@ function PlaceMenu({ place, ctx }: { place: any; ctx: any }) {
   const off = place.status === 'cancelled';
   const edit = (part?: string) => app.openCreate('place', place, { part });
   const waiting = visitorPosts.waiting.filter((p) => p.placeId === place.id).length;
-  const reach = [place.phone, place.website].filter(Boolean).join(', ');
   return h(Menu, {
     hook: { 'data-manage-place': place.id, 'data-status': place.status || 'published' },
     show: h('div', { 'data-mv2': 'portal-group' }, h(AsSeen, { type: 'place', item: place }),
@@ -200,12 +205,9 @@ function PlaceMenu({ place, ctx }: { place: any; ctx: any }) {
     ],
     groups: [
       canEdit ? { title: E.change, rows: [
-        { icon: 'Clock', title: T.hours, sub: place.openHours || T.hoursNone, onClick: () => edit('hours') },
-        { icon: 'Phone', title: T.reach, sub: reach || S().page.nothingYet, onClick: () => edit('reach') },
-        { icon: 'Image', title: E.photos, sub: E.photosAdded(window.CCStudio.photosOf(place).length), onClick: () => edit('photos') },
-        window.AboutSections ? { icon: 'BookOpen', title: T.about, sub: S().page.aboutWhy, onClick: () => edit('about') } : null] } : null,
+        detailsRow(app, 'place', place),
+        { icon: 'Image', title: E.photos, sub: E.photosAdded(window.CCStudio.photosOf(place).length), onClick: () => edit('photos') }] } : null,
       { title: E.people, rows: [
-        canEdit ? { icon: 'HandHeart', title: T.helpers, sub: place.volunteeringEnabled ? T.helpersOn : T.helpersOff, onClick: () => edit('guests') } : null,
         isOwner ? { icon: 'Image', title: T.visitors, sub: waiting ? T.visitorsWaiting(waiting) : T.visitorsNone, onClick: () => open('visits', place.id) } : null] },
       { title: E.numbers, rows: [{ icon: 'ChartNoAxesColumn', title: T.numbersFor, onClick: () => open('counts', 'place:' + place.id) }] },
     ],
@@ -266,11 +268,13 @@ const STORY = {
   },
   about: ({ ctx, none }) => h(Plain, null, h(window.AboutSections.View, { contributorId: ctx.contributorId, empty: none })),
 };
+/** The cards whose words are changed on the Details list, and its line for each. */
+const ASKED: Record<string, string> = { where: 'where', reach: 'contact', about: 'story' };
 function StoryCard({ id, ctx }: { id: string; ctx: any }) {
   const { contributor: c, app, canEdit } = ctx;
   const none = h('p', { 'data-mv2': 'portal-empty' }, S().page.nothingYet);
   return h('div', { 'data-mv2': 'portal-stack', 'data-story': id }, STORY[id]({ c, ctx, none }) || none,
-    canEdit ? h(window.PageHero.Button, { primary: true, icon: 'Pencil', label: S().event.edit, onClick: () => { ctx.close(); app.openCreate('contributor', c, { part: id, view: 'page' }); } }) : null);
+    canEdit ? h(window.PageHero.Button, { primary: true, icon: 'Pencil', label: S().event.edit, onClick: () => { ctx.close(); app.openCreate('contributor', c, ASKED[id] ? { details: true, line: ASKED[id] } : { part: id, view: 'page' }); } }) : null);
 }
 
 // ── people ────────────────────────────────────────────────────────
@@ -356,7 +360,7 @@ function EventHeaps({ ctx }: { ctx: any }) {
 }
 
 function PageSection({ ctx }) {
-  const { app, open, canEdit, isOwner, contributor: c, picture, cat, places, drafts } = ctx;
+  const { app, open, canEdit, contributor: c, picture, cat, places, drafts } = ctx;
   const T = S().page;
   const reach = [c.contactEmail, c.website].filter(Boolean).join(', ');
   const story = (id: string, icon: string, title: string, sub: string) => h(Row, { key: id, icon, title, sub, hook: { 'data-story-row': id }, onClick: () => open(id) });
@@ -369,15 +373,12 @@ function PageSection({ ctx }) {
       places.length ? null : h('p', { 'data-mv2': 'portal-empty' }, T.noPlaces),
       h('div', { 'data-mv2': 'portal-list' }, places.map((p) => h(PlaceRow, { key: p.id, place: p, onOpen: ctx.openPlace })),
         drafts.filter((d) => d.type === 'place').map((d) => h(DraftRow, { key: d.id, draft: d, ctx })))),
-    window.CCServices && isOwner ? h(Section, { key: 'serve', id: 'services', title: T.services, link: ['ready', 'preview'].indexOf(ctx.services.state) !== -1 && ctx.services.list.length < window.CCServicesLib.MAX_SERVICES ? h(LinkButton, { label: S().service.add, onClick: () => open('serviceForm') }) : null, why: T.servicesWhy },
-      ctx.services.list.length ? h('div', { 'data-mv2': 'portal-list' }, ctx.services.list.map((s) => h(I.ServiceLine, { key: s.id, s, ctx })))
-        : ctx.services.state === 'loading' ? null : h('p', { 'data-mv2': 'portal-empty' }, ctx.services.state === 'error' ? S().service.error : S().service.none)) : null,
     h(Section, { key: 'read', id: 'read', title: T.read }, h('div', { 'data-mv2': 'portal-list' },
       story('photos', 'Image', T.photos, T.photosCount((c.coverPhotos || []).length, (c.gallery || []).length)),
       story('words', 'PenSquare', T.words, c.bio || T.nothingYet),
-      story('where', 'MapPin', T.where, c.noFixedLocation ? T.onlineOnly : c.location || T.nothingYet),
-      story('reach', 'Phone', T.reach, reach || T.nothingYet),
-      window.AboutSections ? story('about', 'BookOpen', T.about, T.aboutWhy) : null)),
+      // somebody who may only look reads them one by one
+      canEdit ? h(Row, detailsRow(app, 'contributor', c)) : [story('where', 'MapPin', T.where, c.noFixedLocation ? T.onlineOnly : c.location || T.nothingYet),
+        story('reach', 'Phone', T.reach, reach || T.nothingYet), story('about', 'BookOpen', T.about, T.aboutWhy)])),
   ];
 }
 
@@ -464,11 +465,9 @@ function InvitePull({ ctx }: { ctx: any }) {
 }
 
 function People({ ctx }) {
-  const { app, open, isOwner, canEdit, waiting, display, contributor: c } = ctx;
+  const { app, open, isOwner, canEdit, waiting, contributor: c } = ctx;
   const T = S().people;
-  const shows = (b: string) => P.showsButton(display.value, b);
   const talks = (app.conversations || []).slice(0, 3);
-  const locked = !canEdit || display.status !== 'ok';
   const hosting = hostsOf(ctx);
   return [
     isOwner ? null : h('p', { key: 'no', 'data-mv2': 'portal-empty' }, T.ownerOnly),
@@ -479,11 +478,7 @@ function People({ ctx }) {
     isOwner ? h(Section, { key: 'help', id: 'helpers', title: T.helpers, link: h(LinkButton, { label: T.manageHelpers, onClick: () => open('volunteers') }) }, waiting.helpers.length
       ? h('div', { 'data-mv2': 'portal-list' }, waiting.helpers.slice(0, 4).map((v) => h(I.HelperLine, { key: v.id, v, ctx })))
       : h('p', { 'data-mv2': 'portal-empty' }, T.noHelpers)) : null,
-    h(Section, { key: 'open', id: 'open-to', title: T.openTo }, h('div', { 'data-mv2': 'portal-card' },
-      h(Tog, { label: T.volunteers, why: T.volunteersWhy, on: shows('volunteer'), disabled: locked, onChange: () => ctx.setButton('volunteer') }),
-      h(Tog, { label: T.team, why: T.teamWhy, on: shows('apply'), disabled: locked, onChange: () => ctx.setButton('apply') }),
-      h(Tog, { label: T.together, why: T.togetherWhy, on: !!c.openToCollaborate, disabled: !canEdit, onChange: (v) => app.updateContributorProfile(Object.assign(window.CCStudio.formOf('contributor', c), { openToCollaborate: v })) })),
-    display.status === 'missing' ? h('small', null, S().look.soon) : null),
+    canEdit ? h(Section, { key: 'open', id: 'open-to', title: T.openTo }, h('div', { 'data-mv2': 'portal-list' }, h(Row, { icon: 'HandHeart', title: T.openToTitle, sub: T.openToWhy, hook: { 'data-details': 'helps' }, onClick: () => app.openCreate('contributor', c, { details: true, line: 'helps' }) }))) : null,
     hosting.length ? h(Section, { key: 'host', id: 'hosting', title: T.hosting }, h('div', { 'data-mv2': 'portal-list' }, hosting.map((p) => h(Row, {
       key: p.key, title: p.host.name, sub: T.hostsWith(p.event.title), menu: true, onClick: () => open('host', p.key), hook: { 'data-host': p.host.id },
       media: h(window.UI.Avatar, { src: p.host.profilePhoto, name: p.host.name, size: 40, rounded: 'full', fit: window.UI.logoFit(p.host.kind) }),
@@ -630,8 +625,6 @@ function pullFor(pull, ctx) {
     case 'found': { const s = of(auto.pending); return s ? { title: window.CC_AUTOMATION_HELPERS.suggestionTitle(s), why: T.found.why[s.kind], body: h(I.FoundMenu, { s, ctx }) } : null; }
     case 'foundEdit': return auto.pending.some((s) => s.id === pull.of) ? { title: T.found.change, body: h(Plate, null, h(window.SuggestionsTab, { auto, only: pull.of, onOpenSettings: () => ctx.open('automatic'), onViewEvent: () => {} })) } : null;
     case 'suggestions': return { title: T.today.found, why: T.today.foundWhy, body: h(Plate, null, h(window.SuggestionsTab, { auto, onOpenSettings: () => ctx.open('automatic'), onViewEvent: (id) => app.go('event', { id }) })) };
-    case 'service': { const s = of(ctx.services.list); return s ? { title: s.headline, body: h(I.ServiceMenu, { s, ctx }) } : null; }
-    case 'serviceForm': { const was = of(ctx.services.list); return { title: was ? T.service.edit : T.service.add, why: ctx.services.state === 'preview' ? window.CCServices.STR.preview : T.page.servicesWhy, body: h(window.CCServices.ServiceForm, { was, mine: ctx.services, onDone: ctx.close }) }; }
     case 'look': return { title: T.look.title, why: T.look.pullUpWhy, body: h(Look, { ctx }) };
     case 'accounts': return { title: T.social.accounts, why: T.social.accountsWhy, body: c.slug ? h('div', { 'data-mv2': 'portal-stack' }, h(window.ConnectedAccounts.Rows, { acc: ctx.accounts, onOpen: (id) => ctx.open('account', id) }), h(window.ConnectedAccounts.LegalLinks)) : h('p', { 'data-mv2': 'portal-empty' }, T.social.accountsNone) };
     case 'account': return { title: window.ConnectedAccounts.labelOf(pull.of), body: ctx.accounts.status === 'ready' ? h(window.ConnectedAccounts.AccountMenu, {
@@ -649,7 +642,7 @@ function pullFor(pull, ctx) {
     default: return null;
   }
 }
-const OWNER_ONLY = ['inbox', 'volunteers', 'team', 'service', 'serviceForm', 'draft', 'chat', 'helper', 'member', 'note', 'moment'];
+const OWNER_ONLY = ['inbox', 'volunteers', 'team', 'draft', 'chat', 'helper', 'member', 'note', 'moment'];
 const EDITORS = ['automatic', 'popup', 'post'];   // a viewer looks: these would have nothing to show them
 
 // ── the page ──────────────────────────────────────────────────────
@@ -693,7 +686,6 @@ function PortalPage() {
 
   const auto = window.useAutomation(app);
   const visitorPosts = window.CCPlacePosts.useWaiting(contributorId);
-  const services = window.CCServices.useMine(app);
   const moments = window.MomentsBox.useMine(window.CC_SUPABASE, app.realUser ? app.realUser.id : '', contributorId);
   const forget = () => { if (window.MapV2Sheet && window.MapV2Sheet.forgetDetail && slug) window.MapV2Sheet.forgetDetail(slug); };
   // read once they can be seen: the Social section shows them, and so does a sign-in that just came back
@@ -726,10 +718,9 @@ function PortalPage() {
     section('social');
   };
   const ctx = {
-    app, contributor: c, contributorId, slug, role, canEdit, isOwner, events, places, posts, split, cat, waiting, auto, visitorPosts, pops, display, numbersWeek, drafts, services, moments, accounts, forget, saying, setSaying, voice: window.MeIdentity.asIdentity(c, role),
+    app, contributor: c, contributorId, slug, role, canEdit, isOwner, events, places, posts, split, cat, waiting, auto, visitorPosts, pops, display, numbersWeek, drafts, moments, accounts, forget, saying, setSaying, voice: window.MeIdentity.asIdentity(c, role),
     picture: (layers.find((l) => l.id === to.section) || {}).src, open, close, section, saveDisplay, saveTitle, teamVersion,
     usualDisplay: async () => told(await display.usual()),
-    setButton: (b) => saveDisplay('profile', 'button', P.toggled(display.value.profile.button.show, b)),
     teamChanged: () => setTeamVersion((n) => n + 1),
     openEvent: (ev) => open('event', ev.id), openPlace: (p) => open('place', p.id),
     // the share box, on that kind and with those words when nothing else is written there yet

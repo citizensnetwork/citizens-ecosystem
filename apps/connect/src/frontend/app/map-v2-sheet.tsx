@@ -644,7 +644,7 @@ function MapV2Sheet({ id, type, onClose, onOccupy, nearby, onPick }: { id: any; 
   const avatarSrc = isContributor ? item.profilePhoto : org && org.profilePhoto;
   const avatarName = isContributor ? name : org && org.name;
   let state = null;     // { status, text } or null
-  if (type === 'place') { const o = T().openState(item.openHours, now); state = o.status === 'unknown' ? null : o; }
+  if (type === 'place') { const o = T().openState(item.openHours, now, undefined, item.closedOn); state = o.status === 'unknown' ? null : o; }
   if (type === 'event') { const t = T().eventStartsIn(item.startsAt, now, item.endsAt); state = t ? { status: 'info', text: t } : null; }
 
   const dir = directionsUrl(item);
@@ -916,7 +916,7 @@ function MapV2Sheet({ id, type, onClose, onOccupy, nearby, onPick }: { id: any; 
     let openState = null;
     if (m.type === 'place') {
       const pl = places.find((p) => p.id === m.id);
-      const o = pl && T().openState(pl.openHours, now);
+      const o = pl && T().openState(pl.openHours, now, undefined, pl.closedOn);
       if (o && o.status !== 'unknown') openState = { status: o.status, text: o.text };
     }
     return {

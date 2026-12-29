@@ -81,11 +81,11 @@ beforeAll(() => {
     ConnectExplore: { MapSnapshot: () => null }, MapV2Pins: { eventIcon: () => "" },
   });
   [
-    "kept-lib.tsx", "photo-lib.tsx", "routes.tsx", "map-v2-lib.tsx", "cohost-lib.tsx", "moments-lib.tsx", "serving-areas-lib.tsx", "location-lib.tsx", "data.tsx", "lets-lib.tsx", "event-extras.tsx", "listing-details.tsx", "portal-lib.tsx", "tags-lib.tsx", "studio-lib.tsx", "pop-ups-lib.tsx", "services-lib.tsx", "map-v2-strings.tsx", "map-v2-strings-later.tsx", "map-v2-time.tsx",
+    "kept-lib.tsx", "photo-lib.tsx", "routes.tsx", "map-v2-lib.tsx", "cohost-lib.tsx", "moments-lib.tsx", "serving-areas-lib.tsx", "location-lib.tsx", "data.tsx", "lets-lib.tsx", "event-extras.tsx", "listing-details.tsx", "listing-lines.tsx", "portal-lib.tsx", "tags-lib.tsx", "studio-lib.tsx", "pop-ups-lib.tsx", "services-lib.tsx", "map-v2-strings.tsx", "map-v2-strings-later.tsx", "map-v2-time.tsx",
     "map-v2-qr.tsx", "map-v2-gallery.tsx", "map-v2-news.tsx", "map-v2-card.tsx", "map-v2-row.tsx", "map-v2-nearby.tsx", "map-v2-sheet.tsx", "map-v2-switch.tsx", "page-hero.tsx", "engagement.tsx", "report.tsx", "moments.tsx", "posts-composer.tsx", "services.tsx", "connected-accounts.tsx", "place-posts.tsx", "event-updates.tsx",
-    "pop-ups.tsx", "listing-actions.tsx", "pull-up.tsx", "map-v2-explore.tsx", "me-photo.tsx", "me-identity.tsx", "connect-me.tsx", "contributor-profile.tsx", "contact-connect.tsx", "profiles.tsx", "listing-pages.tsx",
+    "pop-ups.tsx", "listing-actions.tsx", "pull-up.tsx", "map-v2-explore.tsx", "me-photo.tsx", "me-identity.tsx", "connect-me.tsx", "about-sections.tsx", "contributor-profile.tsx", "contact-connect.tsx", "profiles.tsx", "listing-pages.tsx",
     "services-lib.tsx", "explore-lib.tsx", "explore-kit.tsx", "explore-sheets.tsx", "explore-listing.tsx",
-    "portal-kit.tsx", "dashboard.tsx", "tags.tsx", "studio.tsx", "wizard-lib.tsx", "create.tsx", "automation.tsx", "portal-items.tsx", "portal.tsx",
+    "portal-kit.tsx", "dashboard.tsx", "tags.tsx", "studio.tsx", "wizard-lib.tsx", "create.tsx", "details-lib.tsx", "details-read-lib.tsx", "details-data.tsx", "details-lines.tsx", "details.tsx", "automation.tsx", "portal-items.tsx", "portal.tsx",
   ].forEach(load);
   // what the reads of these answer; what is asked of them is what a press is worth
   w.useAutomation = () => auto;
@@ -203,9 +203,9 @@ describe("the other menus", () => {
   it("a place: what can be changed, its people, its numbers, and off the map after a question", async () => {
     await portal("page");
     await press(q("[data-section='places'] [data-manage-card='p1']"));
-    expect(titles()).toEqual(["Edit", "Share", "Event here", "Opening hours", "How to reach you", "Photos", "Helpers", "Posts from visitors", "Numbers for this place"]);
-    await press(row(/^Opening hours/));
-    expect(app.openCreate).toHaveBeenCalledWith("place", place, { part: "hours" });
+    expect(titles()).toEqual(["Edit", "Share", "Event here", "Details", "Photos", "Posts from visitors", "Numbers for this place"]);
+    await press(row(/^Details/));
+    expect(app.openCreate).toHaveBeenCalledWith("place", place, { details: true });
     await press(row("Event here"));
     expect(app.openCreate).toHaveBeenCalledWith("event", null, { placeId: "p1" });
   });
@@ -293,8 +293,6 @@ describe("every smaller item has its own menu (founder, 2026-12-26)", () => {
   const moment = { id: "m1", body: "Soup is on.\nCome in.", image_url: null, created_at: at(0, 1).toISOString(), expires_at: at(1).toISOString(), news_post_id: null };
   const visit = (id: string, more: Any = {}) => ({ id, placeId: "p1", placeName: "Hope Hall", authorId: C2, name: "Sipho Example", photo: "", body: "Lovely welcome.", image: "", alt: "", status: "pending", createdAt: at(-1).toISOString(), ...more });
   const found = { id: "s1", kind: "event", source_url: "https://hope.example.org/diary", status: "pending", payload: { title: "Carol evening", start: at(9).toISOString(), location: "Hope Hall", description: "Bring a candle." } };
-  const service = (more: Any = {}) => ({ id: "v1", nicheId: w.CCServicesLib.CATEGORIES[0].niches[0].id, headline: "Sound for 300 people", details: "With an engineer.", areaId: "", areaName: "Pretoria", status: "live", ...more });
-
   it("a Moment: kept as a post, or taken down after a question", async () => {
     moments.list = [moment];
     w.CCMoments.takeDown = vi.fn(async () => {});
@@ -324,27 +322,7 @@ describe("every smaller item has its own menu (founder, 2026-12-26)", () => {
     await press(q("[data-post='n1']"));
     expect(titles()).not.toContain("Share it as a moment too");
   });
-  it("a service: off for a while, on again, and gone after a question", async () => {
-    services.list = [service()];
-    await portal("page");
-    await press(q("[data-section='services'] [data-service='v1']"));
-    await press(row(/^Stop offering it for now/));
-    expect(services.show).toHaveBeenCalledWith([services.list[0]], false);
-    await press(row("Remove this service"));
-    expect(services.remove).not.toHaveBeenCalled();
-    await press(row("Yes, remove it"));
-    expect(services.remove).toHaveBeenCalledWith(services.list[0]);
-    cleanup();
-    services.list = [service({ status: "paused" })];
-    await portal("page");
-    await press(q("[data-service='v1']"));
-    expect(titles()).toEqual(["Edit"]);
-    await press(row("Offer it again"));
-    expect(services.show).toHaveBeenLastCalledWith([services.list[0]], true);
-    cleanup();
-    await portal("page", { listingRole: "editor", realUser: { id: C2 } });     // a service is a person's, not the listing's
-    expect(q("[data-section='services']")).toBeNull();
-  });
+
   it("a visitor's post waits under Today with its two answers, and can be reported", async () => {
     visits.waiting = [visit("w1")];
     await portal();
@@ -446,7 +424,7 @@ describe("every smaller item has its own menu (founder, 2026-12-26)", () => {
 });
 
 describe("your story", () => {
-  it.each([["photos", "Logo and photos"], ["words", "In your words"], ["where", "Where you are"], ["reach", "How to reach you"]])(
+  it.each([["photos", "Logo and photos"], ["words", "In your words"]])(
     "%s: its title and what it is about stay on top, the section itself is on the card, and one button edits it", async (id, title) => {
       await portal("page");
       await press(q(`[data-story-row='${id}']`));
@@ -458,6 +436,27 @@ describe("your story", () => {
       await press(row("Edit"));
       expect(app.openCreate).toHaveBeenCalledWith("contributor", owner, { part: id, view: "page" });
     });
+  it("what is not looks is one row, Details; whoever may only look reads it part by part", async () => {
+    await portal("page");
+    expect(q("[data-section='services']")).toBeNull();
+    await press(q("[data-section='read'] [data-details='contributor']"));
+    expect(app.openCreate).toHaveBeenCalledWith("contributor", owner, { details: true });
+    cleanup();
+    await portal("people");
+    await press(q("[data-details='helps']"));
+    expect(app.openCreate).toHaveBeenLastCalledWith("contributor", owner, { details: true, line: "helps" });
+    cleanup();
+    await portal("page", { listingRole: "viewer" });
+    expect(q("[data-details]")).toBeNull();
+    await press(q("[data-story-row='reach']"));
+    expect(top().textContent).toContain("hi@hope.example.org");
+    expect(q("[data-story]", top())!.textContent).not.toContain("Edit");
+  });
+  it("a part that has its own address is changed on Details", async () => {
+    await portal("about");
+    await press(row("Edit"));
+    expect(app.openCreate).toHaveBeenCalledWith("contributor", owner, { details: true, line: "story" });
+  });
   it("shows a part with nothing in it as empty, never as an example", async () => {
     await portal("page", { activeContributor: { ...owner, bio: "" } });
     await press(q("[data-story-row='words']"));
@@ -782,7 +781,7 @@ describe("Back, one step at a time (founder, 2026-12-24)", () => {
     await press(row(/^Numbers for this place/));
     expect(document.querySelectorAll("[role='dialog']")).toHaveLength(2);
     await back();
-    expect(titles()).toContain("Opening hours");
+    expect(titles()).toContain("Details");
     await back();
     expect(q("[role='dialog']")).toBeNull();
     expect(guards).toHaveLength(0);

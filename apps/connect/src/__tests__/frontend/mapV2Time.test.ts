@@ -13,7 +13,7 @@ import { loadFrontend } from "./support/loadFrontend";
 
 type OpenState = { status: "open" | "closed" | "unknown"; text: string };
 type Time = {
-  openState: (hours: unknown, now: number) => OpenState;
+  openState: (hours: unknown, now: number, strings?: unknown, closed?: string[]) => OpenState;
   eventStartsIn: (start: unknown, now: number, end?: unknown) => string | null;
   postedAgo: (time: unknown, now: number) => string | null;
   parseHours: (text: unknown) => { days: [number, number][][] } | null;
@@ -32,6 +32,19 @@ beforeAll(() => {
 /** An instant given as Johannesburg wall-clock time. */
 const sast = (y: number, mo: number, d: number, h = 0, mi = 0) => Date.UTC(y, mo - 1, d, h - 2, mi);
 const WORKWEEK = "Mon-Fri 08:00-17:00";
+
+describe("openState: a day the place is closed (migration 236)", () => {
+  const says = (at: number, closed: string[]) => T.openState(WORKWEEK, at, undefined, closed);
+  it("is never open on it, whatever the week says, and names the next day it is", () => {
+    expect(says(sast(2026, 10, 14, 10), ["2026-10-14"]).status).toBe("closed");
+    expect(says(sast(2026, 10, 14, 10), ["2026-10-14"]).text).not.toMatch(/17:00/);
+    expect(says(sast(2026, 10, 14, 10), ["2026-10-15"]).status).toBe("open");
+  });
+  it("goes by the day it is in Johannesburg, not by UTC", () => {
+    expect(T.openState("Mon-Sun 00:30-23:30", sast(2026, 10, 14, 1), undefined, ["2026-10-13"]).status).toBe("open");
+    expect(T.openState("Mon-Sun 00:30-23:30", sast(2026, 10, 14, 1), undefined, ["2026-10-14"]).status).toBe("closed");
+  });
+});
 
 describe("openState: a weekday range", () => {
   it("is open inside the hours and says when it closes", () => {

@@ -3,7 +3,6 @@
 //  ------------------------------------------------------------------
 //    Moments     the ones that are up now
 //    Posts       written by the Contributor
-//    Services    what this person offers for events (services.tsx)
 //    Visitors    what people posted about a place, answered one by one
 //    Found       what Automatic updates found, answered one by one (automation.tsx)
 //    The spot    "Catch us here" while it runs (pop-ups.tsx)
@@ -16,7 +15,6 @@
 //  Words: MapV2Strings.portal. Styles: assets/map-v2.css, "Contributor portal". Public surface: window.PortalItems.
 // ════════════════════════════════════════════════════════════════════
 import type { MomentRow } from './moments';
-import type { Service } from './services';
 
 const h = React.createElement;
 const { useState } = React;
@@ -52,7 +50,6 @@ export interface Ctx {
   /** Drop the copy of the public page the map keeps. */
   forget: () => void;
   moments: Mine<MomentRow>;
-  services: ReturnType<typeof window.CCServices.useMine>;
   visitorPosts: { waiting: VisitorPost[]; showing: VisitorPost[]; busy: boolean; act: (post: VisitorPost, action: 'approve' | 'decline') => Promise<void> };
   auto: { pending: Found[]; busy: boolean; publish: (s: Found) => Promise<boolean>; dismiss: (id: string) => Promise<boolean> };
   pops: ReturnType<typeof window.PopUps.useMine>;
@@ -118,25 +115,6 @@ function PostMenu({ post, ctx }: { post: Post; ctx: Ctx }) {
       { icon: 'Share2', label: S().event.share, onClick: () => myPage(ctx) }],
     groups: ctx.isOwner ? [{ title: S().event.tell, rows: [up ? null : { icon: 'CircleFadingPlus', title: T.postMoment, sub: T.momentWhy, onClick: asMoment }] }] : [],
     end: ctx.canEdit ? { label: T.removePost, ask: T.removeSure, yes: T.removeYes, no: S().event.keep, onYes: () => ctx.app.deleteNewsPost(post.id) } : null,
-  });
-}
-
-// ── services ──────────────────────────────────────────────────────
-
-const ServiceLine = ({ s, ctx }: { s: Service; ctx: Ctx }) => h(Row, {
-  icon: 'HandHeart', title: s.headline, sub: window.CCServices.lineOf(s), tag: s.status === 'live' ? '' : window.CCServices.statusWord(s), menu: true,
-  hook: { 'data-service': s.id }, onClick: () => ctx.open('service', s.id),
-});
-function ServiceMenu({ s, ctx }: { s: Service; ctx: Ctx }) {
-  const T = S().service;
-  const off = s.status === 'paused';
-  return h(Menu, {
-    hook: { 'data-service-menu': s.id, 'data-status': s.status },
-    show: h('div', { 'data-mv2': 'portal-group' }, h('p', null, window.CCServices.lineOf(s)), s.details ? h(Words, null, s.details) : null, s.status === 'review' ? h('small', null, window.CCServices.STR.reviewHint) : null),
-    tiles: [{ icon: 'Pencil', label: S().event.edit, primary: true, onClick: () => ctx.open('serviceForm', s.id) }],
-    groups: [{ title: S().event.change, rows: [off ? null : { icon: 'EyeOff', title: T.pause, sub: T.pauseWhy, onClick: () => ctx.services.show([s], false) }] }],
-    main: off ? { icon: 'RotateCcw', label: T.again, onClick: () => ctx.services.show([s], true) } : null,
-    end: { label: T.remove, ask: T.removeSure, yes: T.removeYes, no: S().event.keep, onYes: () => ctx.services.remove(s) },
   });
 }
 
@@ -303,6 +281,6 @@ function InboxPull({ ctx }: { ctx: Ctx }) {
 }
 
 export const PortalItems = {
-  titleFrom, notesOf, MomentLine, MomentMenu, PostLine, PostMenu, ServiceLine, ServiceMenu, VisitLine, VisitMenu, VisitsPull, FoundLine, FoundMenu, SpotMenu, ChatLine, ChatMenu, HelperLine, HelperMenu, HelpersPull, NoteMenu, InboxPull,
+  titleFrom, notesOf, MomentLine, MomentMenu, PostLine, PostMenu, VisitLine, VisitMenu, VisitsPull, FoundLine, FoundMenu, SpotMenu, ChatLine, ChatMenu, HelperLine, HelperMenu, HelpersPull, NoteMenu, InboxPull,
 };
 window.PortalItems = PortalItems;

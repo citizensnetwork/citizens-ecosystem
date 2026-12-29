@@ -2,6 +2,8 @@ import { test, expect, type Page } from "@playwright/test";
 import { onward, sentence, wizard } from "./support/wizard";
 import { FAKE_PROJECT, mockAppShell, signInToFakeProject } from "./support/fake-project";
 import { EVENTS, PLACE, openPortalWorld } from "./support/portal-world";
+import { tagWorld } from "./support/tag-world";
+import { lineWorld } from "./support/line-world";
 import { scanTheme, setLook } from "./support/theme-scan";
 
 // ════════════════════════════════════════════════════════════════════
@@ -101,6 +103,27 @@ for (const look of ["dark", "light"] as const) {
       await picture(page, `studio-${look}-wide`);
     });
 
+    for (const [size, viewport] of [["phone", { width: 390, height: 844 }], ["wide", { width: 1366, height: 820 }]] as const) {
+      test(`Details, every line open, ${size}`, async ({ page }) => {
+        test.slow();
+        await page.setViewportSize(viewport);
+        await openPortalWorld(page, { details: {} });
+        await tagWorld(page);
+        await lineWorld(page, { list: { skipped: ["book"], checked: { where: "2026-01-10" } } });
+        await page.goto("/dashboard/events");
+        await page.getByRole("dialog").last().locator(`[data-manage-card="${PLACE}"]`).click();
+        await page.locator("[data-details='place']").click();
+        const list = page.locator("[data-mv2='dt-list']");
+        await expect(list.locator("[data-line='contact']")).toBeVisible({ timeout: 20_000 });
+        await follows(page, `Details, ${size}`, "[data-mv2='dt']");
+        for (const id of await list.locator("[data-line]:not(:has(> [role='switch']))").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.line!))) {
+          await list.locator(`[data-line='${id}'] > [data-mv2='dt-head']`).click();
+          await follows(page, `Details, ${id}, ${size}`, "[data-mv2='dt-list']");
+        }
+        await picture(page, `details-${look}-${size}`);
+      });
+    }
+
     test("every item's menu", async ({ page }) => {
       await openPortalWorld(page);
       for (const [address, item] of [["events", EVENTS.soon], ["events", EVENTS.past], ["events", EVENTS.cancelled], ["events", PLACE]] as const) {
@@ -122,7 +145,7 @@ for (const look of ["dark", "light"] as const) {
       await openPortalWorld(page);
       await page.goto("/dashboard/page");
       await expect(hero(page)).toBeVisible({ timeout: 20_000 });
-      for (const name of ["Logo and photos", "In your words", "Where you are", "How to reach you", "Your longer story", "Add a service"]) {
+      for (const name of ["Logo and photos", "In your words"]) {
         await page.locator("[data-mv2='portal-row'], [data-mv2='portal-link']").filter({ hasText: name }).first().click();
         const pull = page.getByRole("dialog").last();
         await expect(pull).toBeVisible();

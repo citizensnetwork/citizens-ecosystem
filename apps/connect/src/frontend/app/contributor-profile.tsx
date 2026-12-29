@@ -239,7 +239,7 @@ function EventTile({ e, go }: { e: any; go: any }) {
 
 function PlaceRow({ p, go, now }: { p: any; go: any; now: number }) {
   const Icon = window.Icon;
-  const o = T() && p.openHours ? T().openState(p.openHours, now) : { status: 'unknown', text: '' };
+  const o = T() && p.openHours ? T().openState(p.openHours, now, undefined, p.closedOn) : { status: 'unknown', text: '' };
   return h('button', { type: 'button', 'data-mv2': 'cp-place', onClick: () => go('place', { id: p.id }) },
     h(window.UI.Avatar, { src: p.coverPhoto, name: p.name, size: 48, rounded: 'xl' }),
     h('span', { 'data-mv2': 'cp-place-body' },
@@ -314,7 +314,11 @@ function Page({ id }: { id: any }) {
   const photos = c ? (Array.isArray(c.gallery) ? c.gallery : []).map((u) => window.UI.safeUrl(u)).filter(Boolean).map((url) => ({ url })) : [];
   const stripItems = useMemo(() => socialGalleryFrom(connected), [connected]);
   const links = useMemo(() => (c ? socialLinks(c.socials, connected) : []), [c, connected]);
-  const services = d.services || [];
+  // what its places offer, and the services its owner shows here (listing-lines.tsx)
+  const X = window.ListingLines;
+  const extras = X.useExtras('contributor', c || null);
+  const services = useMemo(() => servicesFrom(extras.offers.concat(d.services || [])), [extras, d.services]);
+  const gap = X.useGap();          // the empty spots of the Details list
   const moments = useMemo(() => (window.CCMoments ? window.CCMoments.live(d.moments, Date.now()) : []), [d.moments]);
   const serve = useMemo(() => serveFrom(cPlaces, upcoming), [cPlaces, upcoming]);
   // Owner always gets Socials so they can open the Posts composer even with an empty feed.
@@ -369,13 +373,15 @@ function Page({ id }: { id: any }) {
   const eventGrid = (list) => h('div', { 'data-mv2': 'cp-grid' }, list.map((e) => h(EventTile, { key: e.id, e, go })));
   const profile = [
     popUp && window.PopUps ? h(window.PopUps.SpotCard, { key: 'popup', popUp, contributor: c }) : null,
-    links.length ? h(SocialLogos, { key: 'logos', links }) : null,
+    h(X.First, { key: 'first', x: extras }),
+    links.length ? h(SocialLogos, { key: 'logos', links }) : null, gap('web'), gap('contact'), gap('where'),
+    h(X.Rest, { key: 'lines', x: extras }, gap('lines')),
     cPlaces.length ? h(Section, { key: 'places', id: 'places', title: Str.placesTitle(cPlaces.length) },
       h('div', { 'data-mv2': 'cp-list' }, cPlaces.map((p) => h(PlaceRow, { key: p.id, p, go, now })))) : null,
     upcoming.length ? h(Section, { key: 'up', id: 'upcoming', title: Str.upcomingEvents(upcoming.length) }, eventGrid(upcoming)) : null,
     past.length ? h(Section, { key: 'past', id: 'past', title: Str.pastEvents(past.length) }, eventGrid(past)) : null,
     services.length ? h(Section, { key: 'svc', id: 'services', title: Str.services },
-      h('ul', { 'data-mv2': 'cp-chips', role: 'list' }, services.map((s) => h('li', { key: s }, s)))) : null,
+      h('ul', { 'data-mv2': 'cp-chips', role: 'list' }, services.map((s) => h('li', { key: s }, s)))) : gap('offers'),
     collabs.length ? h(Section, { key: 'collab', id: 'collaborates', title: Str.collaboratesWith },
       h('div', { 'data-mv2': 'cp-people' }, collabs.map((cc) => h('button', { key: cc.id, type: 'button', onClick: () => go('profile', { id: cc.id }) },
         h(window.UI.Avatar, { src: cc.profilePhoto, name: cc.name, size: 28, rounded: 'full', fit: window.UI.logoFit(cc.kind) }), h('span', null, cc.name))))) : null,
@@ -384,7 +390,7 @@ function Page({ id }: { id: any }) {
     badges.length ? h(Section, { key: 'contrib', id: 'contributions', title: Str.activity },
       h('ul', { 'data-mv2': 'cp-badges', role: 'list' }, badges.map((b) => h('li', { key: b.id, 'data-badge': b.id },
         h(window.Icon, { name: b.icon, size: 16, 'aria-hidden': true }), h('span', null, b.label))))) : null,
-    window.AboutSections ? h(window.AboutSections.View, { key: 'about', contributorId: c.id, Wrap: Section }) : null,
+    window.AboutSections ? h(window.AboutSections.View, { key: 'about', contributorId: c.id, said: c.about, Wrap: Section }) : null, gap('story'),
     serve.length && !isMe ? h(Section, { key: 'serve', id: 'serve', title: Str.serveWhere },
       h('div', { 'data-mv2': 'cp-serves' }, serve.map((sv) => h(ServeRow, { key: sv.type + sv.id, s: sv, go, onApply: (x) => app.applyToVolunteer(x.type, x.id, c.slug) })))) : null,
     h(Contact, { key: 'contact', c }),

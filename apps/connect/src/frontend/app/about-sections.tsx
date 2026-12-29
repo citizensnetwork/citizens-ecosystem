@@ -56,14 +56,17 @@ async function readRow(sb, contributorId, placeId) {
 
 function S() { return window.MapV2Strings.sheet.lp.about; }
 
-/** empty: what to draw once they are read and there are none (the portal says so; the public page draws nothing). */
-function View({ contributorId, placeId, Wrap, empty }: { contributorId: any; placeId?: any; Wrap?: Fn; empty?: any }) {
+/**
+ * empty: what to draw once they are read and there are none (the portal says so; the public page draws nothing).
+ * said: the sections as they are being written (details.tsx); then nothing is read.
+ */
+function View({ contributorId, placeId, Wrap, empty, said }: { contributorId: any; placeId?: any; Wrap?: Fn; empty?: any; said?: Record<string, string> }) {
   const [row, setRow] = useState(null);
   const [read, setRead] = useState(false);
   useEffect(() => {
     let live = true;
     const sb = window.CC_SUPABASE;
-    if (!sb || !isUuid(contributorId) || (placeId && !isUuid(placeId))) return undefined;
+    if (said || !sb || !isUuid(contributorId) || (placeId && !isUuid(placeId))) return undefined;
     (async () => {
       try {
         const { data, error } = await readRow(sb, contributorId, placeId || null);
@@ -72,9 +75,9 @@ function View({ contributorId, placeId, Wrap, empty }: { contributorId: any; pla
       if (live) setRead(true);
     })();
     return () => { live = false; };
-  }, [contributorId, placeId]);
+  }, [contributorId, placeId, !said]);     // eslint-disable-line react-hooks/exhaustive-deps
 
-  const v = fromRow(row);
+  const v = fromRow(said || row);
   const shown = KINDS.filter((k) => v[k]);
   if (!shown.length) return (read && empty) || null;
   const T = S();
@@ -169,5 +172,5 @@ function Card({ contributorId, places, canEdit, only }: { contributorId: any; pl
     canEdit && state === 'ready' ? h(Button, { variant: 'primary', type: 'submit', icon: 'Save', disabled: busy || !dirty, className: 'w-full' }, busy ? 'Saving…' : 'Save sections') : null));
 }
 
-export const AboutSections = { KINDS, MAX, clean, fromRow, patchFor, isUuid, View, Card };
+export const AboutSections = { KINDS, MAX, clean, fromRow, patchFor, isUuid, readRow, View, Card };
 window.AboutSections = AboutSections;

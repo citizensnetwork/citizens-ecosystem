@@ -584,5 +584,5 @@ function Studio({ type, item, form, part: firstPart, view: firstView, fresh, ask
         h('button', { type: 'button', 'data-mv2': 'cp-action', 'data-tone': 'stop', onClick: go }, W.leave.no))) : null), document.body);
 }
 
-export const StudioApi = { Editor: Studio, NameEdit, WhereEdit, KindEdit, WhenEdit, HoursEdit, CostEdit, Photos, MyPlaces, OwnKnow, Part, Stage, summary };
+export const StudioApi = { Editor: Studio, Preview, Shown, NameEdit, WhereEdit, KindEdit, WhenEdit, HoursEdit, CostEdit, Photos, MyPlaces, OwnKnow, Part, Stage, summary };
 window.Studio = StudioApi;

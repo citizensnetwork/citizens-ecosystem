@@ -1,6 +1,6 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
 import { FAKE_PROJECT, FAKE_PROJECT_CORS } from "./support/fake-project";
-import { EVENTS, OWNER, PERSON, PLACE, SLUG, openPortalWorld } from "./support/portal-world";
+import { EVENTS, OWNER, PLACE, SLUG, openPortalWorld } from "./support/portal-world";
 import { onward, sentence, wizard } from "./support/wizard";
 
 // ════════════════════════════════════════════════════════════════════
@@ -111,36 +111,15 @@ test("the one share box is on Social: an event update goes out from it (founder,
   await test.info().attach("portal-share", { body: await page.screenshot(), contentType: "image/png" });
 });
 
-test("every smaller item is a row with a menu: a post, a service, a connected account (founder, 2026-12-26)", async ({ page }, info) => {
+test("every smaller item is a row with a menu: a post, a connected account (founder, 2026-12-26)", async ({ page }, info) => {
   await openPortalWorld(page);
-  const writes: string[] = [];
-  let service: Record<string, unknown> | null = {
-    id: "90000000-0000-4000-8000-000000000001", provider_id: PERSON.id, category_id: "pa-hire", headline: "Coffee cart for 200 people", details: "Two baristas.", status: "live",
-  };
-  const rest = (name: string, rows: () => unknown[], write?: (method: string, body: Record<string, unknown> | null) => void) => page.route(`${FAKE_PROJECT}/rest/v1/${name}**`, (route: Route) => {
-    const r = route.request();
-    if (r.method() === "OPTIONS") return route.fallback();
-    if (r.method() !== "GET") { writes.push(`${r.method()} ${name}`); write?.(r.method(), r.postData() ? r.postDataJSON() as Record<string, unknown> : null); }
-    return route.fulfill({ headers: FAKE_PROJECT_CORS, json: rows() });
-  });
-  await rest("news_posts", () => [{ id: "80000000-0000-4000-8000-000000000001", contributor_id: OWNER.id, title: "A second grinder", body: "The queue moves twice as fast.", image_url: "https://img.example/grinder.svg", post_date: "2026-12-01" }]);
-  await rest("offered_services", () => (service ? [service] : []), (method, body) => { if (method === "PATCH") service = { ...service, ...body }; if (method === "DELETE") service = null; });
+  await page.route(`${FAKE_PROJECT}/rest/v1/news_posts**`, (route: Route) => (route.request().method() === "OPTIONS" ? route.fallback() : route.fulfill({ headers: FAKE_PROJECT_CORS, json: [{ id: "80000000-0000-4000-8000-000000000001", contributor_id: OWNER.id, title: "A second grinder", body: "The queue moves twice as fast.", image_url: "https://img.example/grinder.svg", post_date: "2026-12-01" }] })));
   await page.route(`**/api/contributor/${SLUG}/social-accounts`, (route: Route) => route.fulfill({ json: {
     can_manage: true, configured: true, automation_on: false, meta_configured: true, tiktok_configured: false, facebook: null, instagram: null, tiktok: null,
     youtube: { title: "Copper Kettle", handle: "@copperkettle", url: "https://www.youtube.com/@copperkettle", status: "active", last_status: "2 recent videos", last_synced_at: new Date().toISOString(), livestreams: false, items: [] },
   } }));
 
   await open(page, "/dashboard/page");
-  await page.locator("[data-service]").click();
-  const menu = page.locator("[data-service-menu]");
-  await info.attach("menu-service", { body: await page.screenshot(), contentType: "image/png" });
-  await menu.getByRole("button", { name: /^Stop offering it for now/ }).click();
-  await expect(menu).toHaveAttribute("data-status", "paused");
-  await menu.getByRole("button", { name: "Remove this service" }).click();
-  await menu.getByRole("button", { name: "Yes, remove it" }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);           // what is gone takes its menu with it
-  expect(writes).toEqual(["PATCH offered_services", "DELETE offered_services"]);
-
   await page.getByRole("tab", { name: "Social" }).click();
   await page.locator("[data-account-row='youtube']").click();
   await expect(dialog(page, "YouTube")).toContainText("Copper Kettle");

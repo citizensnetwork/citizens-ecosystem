@@ -1,0 +1,112 @@
+import { test, expect, type Page } from "@playwright/test";
+import { PLACE, openPortalWorld } from "./support/portal-world";
+import { tagWorld } from "./support/tag-world";
+import { lineWorld, type Lined } from "./support/line-world";
+
+// ════════════════════════════════════════════════════════════════════
+//  Details (founder, 2026-12-29): everything people ask about a place or an organisation on one list, with the real page answering back.
+//  Migration 236 in a fake project (support/line-world.ts). A picture of every state is attached to the report.
+// ════════════════════════════════════════════════════════════════════
+
+const list = (page: Page) => page.locator("[data-mv2='dt']");
+const line = (page: Page, id: string) => list(page).locator(`[data-line='${id}']`);
+const stage = (page: Page) => list(page).locator("[data-mv2='studio-stage']");
+const go = (page: Page) => list(page).locator("[data-live]").last();
+const shot = async (page: Page, name: string) => { await page.waitForTimeout(350); await test.info().attach(name, { body: await page.screenshot(), contentType: "image/png" }); };
+
+async function open(page: Page, of: "place" | "contributor", patch: Partial<Lined> = {}) {
+  await openPortalWorld(page, { details: {} });
+  await tagWorld(page);
+  const world = await lineWorld(page, patch);
+  await page.goto(of === "place" ? "/dashboard/events" : "/dashboard/page");
+  if (of === "place") await page.getByRole("dialog").last().locator(`[data-manage-card="${PLACE}"]`).click();
+  await page.locator(`[data-details='${of}']`).click();
+  await expect(line(page, "contact")).toBeVisible({ timeout: 20_000 });
+  return world;
+}
+
+test.describe("on a phone", () => {
+  test.use({ bypassCSP: true, viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test("a church: paste it once, look it over, put it live", async ({ page }) => {
+    const world = await open(page, "place");
+    await shot(page, "phone-1-open");
+    await list(page).locator("[data-paste]").click();
+    await page.getByRole("textbox", { name: "Paste what you have" }).fill("Family service, Sundays at 09:00. Youth, Fridays 7pm. English and Afrikaans. Nursery and teens. Call or WhatsApp 012 555 0148. Parking and WiFi. We started in 2011 in a school hall.");
+    await shot(page, "phone-2-paste");
+    await page.getByRole("button", { name: "Sort it into the list" }).click();
+    await expect(line(page, "x-services")).toHaveAttribute("data-changed", "");
+    await shot(page, "phone-3-sorted");
+    await expect(stage(page)).toContainText("Family service");
+    await line(page, "x-services").getByRole("button").first().click();
+    await shot(page, "phone-4-times");
+    await list(page).getByRole("button", { name: /^Explore \d+/ }).click();
+    await shot(page, "phone-5-explore");
+    await go(page).click();
+    await expect(list(page).locator("[data-mv2='dt-made']")).toBeVisible();
+    await shot(page, "phone-6-live");
+    expect(world.saved).toHaveLength(1);
+    expect(world.saved[0]).toMatchObject({ _place: PLACE, _contributor: null, _lines: { services: { times: [{ n: "Family service", d: 6, t: "09:00" }, { n: "Youth", d: 4, t: "19:00" }] }, languages: { picks: ["English", "Afrikaans"] } } });
+    expect(world.about).toMatchObject({ history: "We started in 2011 in a school hall." });
+  });
+
+  test("the listing and the list: an empty spot opens its line, a holiday closes the day, Back closes the line first", async ({ page }) => {
+    const world = await open(page, "place");
+    await stage(page).locator("[data-gap='hours']").click();
+    const hours = line(page, "hours");
+    await expect(hours).toHaveAttribute("data-open", "");
+    await hours.getByRole("button", { name: "Mon to Fri" }).click();
+    await expect(stage(page).locator("[data-fact='hours']")).toContainText("Mon-Fri 08:00-17:00");
+    await hours.getByRole("button", { name: /New Year/ }).click();
+    await shot(page, "phone-7-hours");
+    await page.goBack();
+    await expect(hours).not.toHaveAttribute("data-open", "");
+    await expect(list(page)).toBeVisible();
+    await go(page).click();
+    await expect.poll(() => world.saved.length).toBe(1);
+    expect(world.saved[0]).toMatchObject({ _closed: ["2027-01-01"], _checked: ["hours"] });
+    await expect(go(page)).toHaveText("Everything here is live");
+    await page.goBack();
+    await expect(list(page)).toHaveCount(0);
+  });
+
+  for (const width of [320, 390]) test(`nothing is cut off or overlaps at ${width}, light and dark, with every line open`, async ({ page }) => {
+    test.slow();
+    await page.setViewportSize({ width, height: 780 });
+    await open(page, "place", { list: { skipped: ["book"], checked: { where: "2026-01-10" } } });
+    for (const look of ["light", "dark"]) {
+      if ((await page.locator("html").getAttribute("data-theme")) !== look) await list(page).getByRole("button", { name: look === "dark" ? "See it in the dark" : "See it in the light" }).click();
+      for (const id of await list(page).locator("[data-line]:not(:has(> [role='switch']))").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.line!))) {
+        if ((await line(page, id).getAttribute("data-open")) === null) await line(page, id).locator("[data-mv2='dt-head']").click();
+        const wide = await line(page, id).evaluate((el) => Math.max(...[el, ...el.querySelectorAll("*")].map((e) => (e.closest("[data-mv2='portal-choice'], [data-mv2='wz-row']") && !e.matches("[data-mv2='portal-choice'], [data-mv2='wz-row']") ? 0 : e.getBoundingClientRect().right))));
+        expect(wide, `${id} at ${width}`).toBeLessThanOrEqual(width + 0.5);
+        const small = await line(page, id).evaluate((el) => [...el.querySelectorAll("button")].filter((b) => { const r = b.getBoundingClientRect(); return r.width > 0 && r.height < 43.5; }).map((b) => b.textContent || b.getAttribute("aria-label")));
+        expect(small, `${id}: big enough to press`).toEqual([]);
+        if (width === 390 && look === "light") await shot(page, `line-${id}`);
+      }
+      await shot(page, `phone-${width}-${look}`);
+    }
+  });
+});
+
+test.describe("on a wide screen", () => {
+  test.use({ bypassCSP: true, viewport: { width: 1440, height: 900 } });
+  test("an organisation: the list, its page and Explore side by side; a service lands on the page", async ({ page }) => {
+    const world = await open(page, "contributor");
+    await expect(stage(page)).toBeVisible();
+    await expect(list(page).locator("[data-mv2='dt-explore']")).toBeVisible();
+    await shot(page, "wide-1-open");
+    await line(page, "offers").locator("[data-mv2='dt-head']").click();
+    const first = line(page, "offers").locator("[data-mv2='wz-chips'] [data-word]").first();
+    const name = (await first.textContent())!.trim();
+    await first.click();
+    await expect(stage(page).locator("[data-section='services']")).toContainText(name);
+    await shot(page, "wide-2-service");
+    await go(page).click();
+    await expect.poll(() => world.services).toHaveLength(1);
+    expect(world.services[0]).toMatchObject({ headline: name, status: "live" });
+    // leaving asks nothing when everything is live, and focus goes back to the row it came from
+    await list(page).getByRole("button", { name: "Close" }).click();
+    await expect(page.locator("[data-details='contributor']")).toBeFocused();
+  });
+});

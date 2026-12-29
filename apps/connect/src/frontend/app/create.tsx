@@ -638,9 +638,13 @@ function Made({ kind, id, form, app, isOwner, dates, onDone }: { kind: Kind; id:
 function CreateFlow({ kind, editing }: { kind: string; editing: { id: string } | null }) {
   const app: App = window.useApp();
   const preset = app.createPreset || {};
+  if (editing && preset.details) return h(window.DetailsList.Screen, { key: 'details' + kind + editing.id, type: kind === 'place' ? 'place' : 'contributor', item: editing, line: preset.line, onClose: app.closeCreate });
   if (editing) return h(window.Studio.Editor, { key: kind + editing.id, type: kind, item: editing, part: preset.part, view: preset.view, onClose: app.closeCreate });
   return h(New, { kind: kind === 'place' ? 'place' : 'event' });
 }
 
+/** What the Details list (details.tsx) shares with the wizard. */
+export const CreateParts = { InExplore, useRoom, useWide, Area };
+window.CreateParts = CreateParts;
 window.CreateFlow = CreateFlow;
 export { CreateFlow };

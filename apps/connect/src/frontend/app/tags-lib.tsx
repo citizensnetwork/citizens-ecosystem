@@ -195,17 +195,17 @@ async function rowsFor(type: Kind, id: string): Promise<Row[] | null> {
   const r = await window.CC_SUPABASE.from('listing_tags').select('id,part,key,own,state,created_at').eq(COLUMN[type], id).order('created_at');
   return r.error ? null : (r.data as Row[]) || [];
 }
-/** The words a listing carries now; null while they are read, when they can't be, and before migration 234. */
+/** The words a listing carries now; null when they can't be read, and before migration 234. */
+const readStored = (type: string, id: string): Promise<Words | null> => (isReal(type, id)
+  ? loadBook().then((b) => (b.live ? rowsFor(type, id) : null)).then((rows) => rows && wordsOf(rows.map((r) => ({ id: r.id, part: r.part, key: r.key || undefined, own: r.own || undefined, off: r.state === 'off' })))).catch((): null => null)
+  : Promise.resolve(null));
+/** The same for a screen: null while they are read, too. */
 function useStored(type: string, id: string): Words | null {
   const [w, setW] = useState<Words | null>(null);
   useEffect(() => {
     let on = true;
     setW(null);
-    if (isReal(type, id)) {
-      loadBook().then((b) => (b.live ? rowsFor(type, id) : null)).then((rows) => {
-        if (on && rows) setW(wordsOf(rows.map((r) => ({ id: r.id, part: r.part, key: r.key || undefined, own: r.own || undefined, off: r.state === 'off' }))));
-      }).catch(() => {});
-    }
+    readStored(type, id).then((x) => { if (on && x) setW(x); });
     return () => { on = false; };
   }, [type, id]);
   return w;
@@ -243,7 +243,7 @@ async function save(type: string, id: string, words: Words | null | undefined): 
 }
 
 export const CCTags = {
-  NO_BOOK, bookOf, fold, says, loadBook, useBook, wordOf, useWords, refresh, wordsOf, labelOf, isOwn, tied, carry, saidIn, find, own, flip, clean, useStored, changesTo, save, reload,
+  NO_BOOK, bookOf, fold, says, loadBook, useBook, wordOf, useWords, refresh, wordsOf, labelOf, isOwn, tied, carry, saidIn, find, own, flip, clean, useStored, readStored, changesTo, save, reload,
   /** For tests, and for the admin's Listings after the list itself changed. */
   forget: (b?: Book, words?: Map<string, Put[]>) => { asked = b ? Promise.resolve(b) : null; book = b || NO_BOOK; all = words || new Map(); readAt = words ? Date.now() : 0; tell(); },
 };

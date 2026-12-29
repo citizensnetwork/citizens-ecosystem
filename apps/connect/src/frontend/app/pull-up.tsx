@@ -84,7 +84,7 @@ function factsFor({ type, item, own, places, now, way, says, onPick, onPage }: {
     return out;
   }
   if (type === 'place') {
-    const open = placeWord(T().openState(item.openHours, now));
+    const open = placeWord(T().openState(item.openHours, now, undefined, item.closedOn));
     if (item.openHours) out.push({ key: 'hours', icon: 'Clock', title: open ? open.text : item.openHours, sub: open ? item.openHours : '', status: open ? open.status : undefined });
     if (item.address) out.push({ key: 'where', icon: 'MapPin', title: item.address, href: way });
     if (says && says.booking) out.push({ key: 'booking', icon: 'Ticket', title: Str.book, href: says.booking });
@@ -95,7 +95,7 @@ function factsFor({ type, item, own, places, now, way, says, onPick, onPage }: {
   if (next) out.push({ key: 'next', icon: 'CalendarDays', title: Str.nextUp(next.title), sub: T().eventStartsIn(next.startsAt, now, next.endsAt) || '', onClick: () => onPick(next.id, 'event') });
   const home = (places || []).filter((p) => p.organizerId === item.id && p.status !== 'cancelled');
   if (home.length) {
-    const open = placeWord(T().openState(home[0].openHours, now));
+    const open = placeWord(T().openState(home[0].openHours, now, undefined, home[0].closedOn));
     out.push({
       key: 'place', icon: 'MapPin', title: home[0].name, status: open ? open.status : undefined, onClick: () => onPick(home[0].id, 'place'),
       sub: [open ? open.text : '', home.length > 1 ? Str.morePlaces(home.length - 1) : ''].filter(Boolean).join(' · '),

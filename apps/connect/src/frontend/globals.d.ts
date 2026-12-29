@@ -65,6 +65,16 @@ declare global {
     CCConvince: typeof import('./app/convince-lib').CCConvince;
     // create.tsx
     CreateFlow: typeof import('./app/create').CreateFlow;
+    CreateParts: typeof import('./app/create').CreateParts;
+    // details.tsx
+    DetailsList: typeof import('./app/details').DetailsList;
+    // details-data.tsx, details-lines.tsx
+    CCDetailsData: typeof import('./app/details-data').CCDetailsData;
+    DetailsLines: typeof import('./app/details-lines').DetailsLines;
+    // details-lib.tsx
+    CCDetailsList: typeof import('./app/details-lib').CCDetailsList;
+    // details-read-lib.tsx
+    CCDetailsRead: typeof import('./app/details-read-lib').CCDetailsRead;
     // dashboard.tsx
     PortalTools: typeof import('./app/dashboard').PortalTools;
     // data.tsx
@@ -125,6 +135,8 @@ declare global {
     CCListingClaim: typeof import('./app/listing-claim').CCListingClaim;
     // listing-details.tsx
     CCDetails: typeof import('./app/listing-details').CCDetails;
+    // listing-lines.tsx
+    ListingLines: typeof import('./app/listing-lines').ListingLines;
     // listing-pages.tsx
     ListingPages: typeof import('./app/listing-pages').ListingPages;
     // location-lib.tsx

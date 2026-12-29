@@ -123,5 +123,5 @@ async function save(type: string, id, details) {
   return !(await table().insert(Object.assign({ [column(type)]: id }, row))).error;
 }
 
-export const CCDetails = { COST_MAX, EMPTY, clean, isEmpty, bookingUrl, fromRow, choicesOf, useChoices, useStored, useDetails, save, forget: () => { asked = null; kept.clear(); } };
+export const CCDetails = { COST_MAX, EMPTY, clean, isEmpty, bookingUrl, fromRow, choicesOf, useChoices, useStored, read: load, useDetails, save, forget: () => { asked = null; kept.clear(); } };
 window.CCDetails = CCDetails;
