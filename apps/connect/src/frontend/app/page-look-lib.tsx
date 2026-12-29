@@ -8,6 +8,8 @@
 //    moveTo      putting what stands on the page in another order, without losing the place of what is still empty
 //    arranged    the order of the parts and of the buttons of any kind of listing, an event too (arrange.tsx), and `asSetOut`: what of it is its own
 //    changed     which parts differ from what is live, and `putBack` for one of them
+//    toKeep      the parts that differ, to wait on this device, and `resume`: the look as it is live now with those parts in it again
+//    likeThis    another place with this one's colour, order and buttons, and its own photos and words
 //    hints       things worth fixing, each one read off their own page
 //
 //  Public surface: window.PageLookLib. Unit-tested in pageLookLib.test.ts.
@@ -250,6 +252,33 @@ const said = (d: Draft, k: keyof Draft) => (SETS.indexOf(k) !== -1 ? (d[k] as st
 const changed = (d: Draft, live: Draft): Part[] => FIELDS.filter((f) => f.keys.some((k) => !same(said(d, k), said(live, k)))).map((f) => f.id);
 const putBack = (part: Part, live: Draft): Partial<Draft> => Object.fromEntries((FIELDS.find((f) => f.id === part) || { keys: [] as (keyof Draft)[] }).keys.map((k) => [k, live[k]]));
 
+// ── what waits, and what is passed on ─────────────────────────────
+/** What a draft has that is not live, part by part. The rest is not kept, so it is as live when they come back. */
+const toKeep = (d: Draft, live: Draft) => ({ parts: Object.fromEntries(changed(d, live).map((p) => [p, Object.fromEntries((FIELDS.find((f) => f.id === p) as { keys: (keyof Draft)[] }).keys.map((k) => [k, d[k]]))])) });
+/** What was kept comes from outside this screen, so only what still has the right shape goes in, and an order holds exactly the parts there are now. */
+function resume(live: Draft, kept: unknown): Draft {
+  const parts = kept && typeof kept === 'object' ? (kept as { parts?: unknown }).parts : null;
+  if (!parts || typeof parts !== 'object') return live;
+  const next: Record<string, unknown> = { ...live };
+  FIELDS.forEach((f) => {
+    const had = (parts as Record<string, unknown>)[f.id];
+    if (!had || typeof had !== 'object') return;
+    f.keys.forEach((k) => {
+      const v = (had as Record<string, unknown>)[k];
+      const was = live[k];
+      if (k === 'covers') { if (Array.isArray(v) && v.every((c) => !!c && typeof c === 'object' && typeof (c as Cover).url === 'string')) next[k] = v; return; }
+      if (Array.isArray(was) ? !Array.isArray(v) || !v.every((x) => typeof x === 'string') : typeof v !== typeof was || v === null || Array.isArray(v)) return;
+      const all = k === 'order' || k === 'off' ? live.order : k === 'rest' || k === 'away' ? live.rest : null;
+      const known = all ? (v as string[]).filter((x) => all.indexOf(x) !== -1) : v;
+      next[k] = k === 'order' || k === 'rest' ? uniq((known as string[]).concat(was as string[])) : known;
+    });
+  });
+  return next as unknown as Draft;
+}
+function likeThis(d: Draft, other: Listing, groups: Groups[]): PlaceLook {
+  return asPlaceLook({ ...begin('place', other, groups), colour: d.colour, order: d.order, off: d.off, names: d.names, first: d.first, rest: d.rest, away: d.away }, other, groups);
+}
+
 // ── the photo ─────────────────────────────────────────────────────
 /** That one first, in sight where the eye goes unless they chose a spot themselves. The other photos stay behind it. */
 function coverFirst(covers: Cover[], url: string, s?: Study): Cover[] {
@@ -335,6 +364,6 @@ function hints(d: Draft, m: Material, cutOff: boolean): { part: Part; id: 'words
 }
 
 export const PageLookLib = {
-  FIRST_TWO, OF_LOGO, mostPhotos, styled, ordersAll, arranged, asSetOut, study, begin, asPlaceLook, asItem, asDisplay, choices, toSave, groupOf, changed, putBack, coverFirst, focusAt, framed, moveTo, looks, wears, hints, uniq, same,
+  FIRST_TWO, OF_LOGO, mostPhotos, styled, ordersAll, arranged, asSetOut, study, begin, asPlaceLook, asItem, asDisplay, choices, toSave, groupOf, changed, putBack, toKeep, resume, likeThis, coverFirst, focusAt, framed, moveTo, looks, wears, hints, uniq, same,
 };
 window.PageLookLib = PageLookLib;

@@ -387,7 +387,7 @@ function PhoneChrome() {
 }
 
 function Shell() {
-  const { createKind, createEditing, authed, guestMode, authResolved, nav, isContributor, listingRole } = window.useApp();
+  const { createKind, createEditing, closeCreate, authed, guestMode, authResolved, nav, isContributor, listingRole } = window.useApp();
   // whoever looks after a listing gets the portal's script ahead of the tap that opens it (later.tsx); a visitor never does
   const looksAfter = !!(authed && (isContributor || listingRole));
   useEffect(() => { if (looksAfter) window.CCLater.load().catch(() => {}); }, [looksAfter]);
@@ -411,7 +411,7 @@ function Shell() {
     React.createElement('main', { className: 'connect-app-main' },
       React.createElement(AssistBanner),
       React.createElement(CurrentPage)),
-    createKind && React.createElement(window.CCLater.Page, { key: createKind + ((createEditing && createEditing.id) || ''), name: 'CreateFlow', over: true, props: { kind: createKind, editing: createEditing } }),
+    createKind && React.createElement(window.CCLater.Page, { key: createKind + ((createEditing && createEditing.id) || ''), name: 'CreateFlow', over: true, onClose: closeCreate, props: { kind: createKind, editing: createEditing } }),
     window.MessagesPanelHost && React.createElement(window.MessagesPanelHost),
     window.CCListingClaim && React.createElement(window.CCListingClaim.Host),
     React.createElement(window.MomentView.Host),

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { PLACE, openPortalWorld } from "./support/portal-world";
+import { morePlace, openPortalWorld, OWNER, PLACE, type World } from "./support/portal-world";
 import { tagWorld } from "./support/tag-world";
 import { lineWorld, type Lined } from "./support/line-world";
 
@@ -14,8 +14,8 @@ const stage = (page: Page) => list(page).locator("[data-mv2='studio-stage']");
 const go = (page: Page) => list(page).locator("[data-live]").last();
 const shot = async (page: Page, name: string) => { await page.waitForTimeout(350); await test.info().attach(name, { body: await page.screenshot(), contentType: "image/png" }); };
 
-async function open(page: Page, of: "place" | "contributor", patch: Partial<Lined> = {}) {
-  await openPortalWorld(page, { details: {} });
+async function open(page: Page, of: "place" | "contributor", patch: Partial<Lined> = {}, owns: Partial<World> = {}) {
+  await openPortalWorld(page, { details: {}, ...owns });
   await tagWorld(page);
   const world = await lineWorld(page, patch);
   await page.goto("/dashboard/page");
@@ -107,6 +107,42 @@ test.describe("on a phone", () => {
     await expect(card.locator("[data-line]")).toHaveCount(said);
     await empty.click();
     expect(await card.locator("[data-line]").count()).toBeGreaterThan(said);
+  });
+
+  // founder, 2026-12-30: "some orgs may have only 1 location, but could also have even up to 50"
+  test("fifty places: one line says whose list it is, and opens their page and a list to search", async ({ page }) => {
+    await open(page, "place", {}, { more: Array.from({ length: 49 }, (_, i) => ({ name: `Kettle ${i + 1}`, address: `${i} Long Road, Menlyn, Pretoria` })) });
+    const whose = list(page).locator("[data-mv2='wo-open']");
+    await expect(whose).toHaveText("The roastery");
+    await whose.click();
+    const picker = page.getByRole("dialog", { name: "Which one?" });
+    await expect(picker.locator("[data-which]")).toHaveCount(50);
+    await shot(page, "phone-11-fifty-places");
+    await picker.getByRole("searchbox", { name: "Find a place" }).fill("kettle 48");
+    await picker.locator(`[data-which='${morePlace(47)}']`).click();
+    await expect(whose).toHaveText("Kettle 48");
+    await whose.click();
+    await picker.getByRole("button", { name: OWNER.fullName }).click();
+    await expect(whose).toHaveText(OWNER.fullName);
+    await page.goBack();                                               // one step leaves, however many were looked at
+    await expect(list(page)).toHaveCount(0);
+  });
+
+  test("the crown's wheel stands under the heading until the list is here", async ({ page }) => {
+    await openPortalWorld(page, { details: {} });
+    await tagWorld(page);
+    await lineWorld(page);
+    let letGo = () => {};
+    const held = new Promise<void>((done) => { letGo = done; });
+    await page.route("**/rest/v1/listing_line_kinds**", async (r) => { await held; await r.fallback(); });
+    await page.goto("/dashboard/page");
+    await page.locator("[data-details='contributor']").click();
+    const waiting = page.getByRole("dialog", { name: "All your details" });
+    await expect(waiting.getByRole("status", { name: "Opening" })).toBeVisible({ timeout: 20_000 });
+    await expect(waiting.getByRole("button", { name: "Close" })).toBeVisible();
+    await expect(waiting).not.toContainText("Opening");
+    letGo();
+    await expect(line(page, "contact")).toBeVisible();
   });
 
   test("a service on two days, from one time to another, stands on the place's own page in lines of its own", async ({ page }) => {

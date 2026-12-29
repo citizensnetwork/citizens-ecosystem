@@ -75,7 +75,7 @@ const LANDING_WASH = 'var(--boot-wash)';
 // ── Loading splash — shown instead of the landing while a session that is
 //    probably there is still being resolved (see `authResolved` in store.tsx),
 //    so a returning member never sees "sign in" flash past. Ported from Wear's
-//    auth-loading gate (app.tsx: crown 56 + ring spinner). Inline styles only, and
+//    auth-loading gate (app.tsx: crown 56 + ring spinner). The marks are wheel.tsx's, and
 //    the same crown, ring and wash as the boot screen in index.html (.cc-boot), which
 //    it replaces: change one, change the other, or the hand-over jumps.
 function LoadingSplash() {
@@ -86,11 +86,7 @@ function LoadingSplash() {
       alignItems: 'center', justifyContent: 'center', gap: 20, background: LANDING_WASH,
     },
   },
-    h(CrownMark, { size: 72 }),
-    h('div', {
-      className: 'spin',
-      style: { width: 24, height: 24, borderRadius: '50%', border: '2.5px solid var(--boot-ring)', borderTopColor: 'var(--gold)' },
-    }));
+    h(window.CrownWheel.Marks, { size: 72 }));
 }
 
 // ── Email-code sign-in ──

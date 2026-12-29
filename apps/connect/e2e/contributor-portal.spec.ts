@@ -61,8 +61,8 @@ test("the page others see is where it is changed: press a part, change it, and p
   await editor.getByRole("textbox", { name: `About ${OWNER.fullName}` }).fill("Coffee from a blue trailer.");
   await expect(stage).toContainText("Coffee from a blue trailer.");
   expect(saves).toHaveLength(0);
-  await editor.getByRole("button", { name: "Ready to go live?" }).click();
-  await editor.getByRole("button", { name: "Put it live" }).click();
+  await editor.getByRole("button", { name: "See what changed and put it live" }).click();
+  await editor.getByRole("button", { name: "Put it live", exact: true }).click();
   await expect.poll(() => saves.length).toBe(1);
   expect(saves[0]).toMatchObject({ bio: "Coffee from a blue trailer." });
   await expect(editor.getByRole("heading", { name: "That’s you, everywhere" })).toBeVisible();

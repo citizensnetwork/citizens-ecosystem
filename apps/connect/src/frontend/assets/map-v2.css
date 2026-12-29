@@ -6905,6 +6905,20 @@ a[data-mv2='pull-fact'] {
   z-index: var(--z-sheet);
   background: var(--surface-0);
 }
+/* the X stands where the tool's own will (assets/create.css, "The frame") */
+[data-mv2='later-close'] {
+  position: absolute;
+  inset: calc(var(--space-2) + env(safe-area-inset-top, 0px)) auto auto var(--space-2);
+  width: var(--hit);
+  height: var(--hit);
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: none;
+  color: var(--text-1);
+  cursor: pointer;
+}
 [data-mv2='portal-splash'] {
   position: relative;
   isolation: isolate;

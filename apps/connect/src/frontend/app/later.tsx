@@ -7,7 +7,7 @@
 //  own (`laterGroups`, data-later-do): everybody may open them, nobody needs them for the first button. Find it in the Kingdom is the group 'find', fetched when Explore opens.
 //
 //    window.CCLater.load(group)       fetches it once; a failed fetch may be asked for again. No group: the first script
-//    window.CCLater.Page({ name, group, props })    window[name] with those props, and a waiting line until it is here
+//    window.CCLater.Page({ name, group, props })    window[name] with those props, and the crown's wheel until it is here
 //
 //  Without the attribute (the page run from source) every file is already on the page, so there is nothing to fetch.
 // ════════════════════════════════════════════════════════════════════
@@ -17,7 +17,7 @@ const asked = new Map<string, Promise<void>>();
 /** The groups there are, and the data attribute each one's address stands in. */
 const HOLDS = { first: 'later', do: 'laterDo', find: 'laterFind' } as const;
 /** The styles only these screens wear (the wizard and the admin's table), fetched with their script so they never open bare. Bump ?v= when they change. */
-const SHEET = '/assets/create.css?v=20261230a';
+const SHEET = '/assets/create.css?v=20261230b';
 /** The only addresses the build writes there (packages/frontend-build): nothing else is ever run. */
 const OURS = /^app\/later(?:-[a-z]+)?\.[0-9a-f]{10}\.js$/;
 
@@ -53,8 +53,8 @@ function load(group: keyof typeof HOLDS = 'first'): Promise<void> {
   return both;
 }
 
-/** over: it opens on top of what is there, so its waiting line does too. */
-function Page({ name, group, props, over }: { name: string; group?: keyof typeof HOLDS; props?: any; over?: boolean }) {
+/** over: it opens on top of what is there, so what waits does too. onClose: its X stands there from the start. */
+function Page({ name, group, props, over, onClose }: { name: string; group?: keyof typeof HOLDS; props?: any; over?: boolean; onClose?: () => void }) {
   const [state, setState] = useState(window[name] ? 'here' : 'waiting');
   useEffect(() => {
     if (state !== 'waiting') return undefined;
@@ -64,9 +64,10 @@ function Page({ name, group, props, over }: { name: string; group?: keyof typeof
   }, [state, name, group]);
   if (state === 'here') return h(window[name], props);
   const T = window.MapV2Strings.later;
-  return h('div', { 'data-mv2': 'later', 'data-state': state, 'data-over': over ? '' : undefined, role: 'status' },
-    h('p', null, state === 'failed' ? T.failed : T.waiting),
-    state === 'failed' ? h('button', { type: 'button', 'data-mv2': 'cp-action', onClick: () => setState('waiting') }, T.retry) : null);
+  return h('div', { 'data-mv2': 'later', 'data-state': state, 'data-over': over ? '' : undefined },
+    onClose ? h('button', { type: 'button', 'data-mv2': 'later-close', 'aria-label': T.close, onClick: onClose }, h(window.Icon, { name: 'X', size: 20, 'aria-hidden': true })) : null,
+    state === 'failed' ? h(React.Fragment, null, h('p', { role: 'status' }, T.failed), h('button', { type: 'button', 'data-mv2': 'cp-action', onClick: () => setState('waiting') }, T.retry))
+      : h(window.CrownWheel, { label: T.waiting }));
 }
 
 export const CCLater = { load, Page };

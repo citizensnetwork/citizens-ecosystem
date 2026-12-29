@@ -17,6 +17,7 @@
 import type { Draft, Item, Kind } from './details-lib';
 import type { Stored, Who } from './details-data';
 import type { Ask, Page } from './details-lines';
+import type { Named } from './which-one';
 
 const h = React.createElement;
 const { useState, useEffect, useMemo, useRef } = React;
@@ -25,6 +26,8 @@ const L = window.CCDetailsList;
 const K = window.PortalKit;
 const S = window.Studio;
 const C = window.WizardKit;
+const F = window.ToolFrame;
+const { WhichOne } = window;
 const W = () => window.MapV2Strings.details;
 const Glyph = (p: { name: string; size: number }) => h(window.Icon, { ...p, 'aria-hidden': true });
 
@@ -151,14 +154,24 @@ function Screen(p: Props) {
     return () => { on = false; };
   }, [book, again]);     // eslint-disable-line react-hooks/exhaustive-deps -- one listing for as long as it is open
   if (state === 'here' && stored && book) return h(List, { ...p, app, book, stored, who, role, manages, display });
-  return h(Waiting, { failed: state === 'failed', again: () => { L.forget(); setAgain((n) => n + 1); }, onClose: p.onClose });
+  return h(F.Waiting, { title: W().all, about: called(app, p.item), failed: state === 'failed', again: () => { L.forget(); setAgain((n) => n + 1); }, onClose: p.onClose });
 }
-function Waiting({ failed, again, onClose }: { failed: boolean; again: () => void; onClose: () => void }) {
-  const N = W();
-  const { card, heading } = K.useDialog({ onClose, onBack: onClose, guarded: true, covered: false });
-  return ReactDOM.createPortal(h('div', { ref: card, 'data-mv2': 'dt', 'data-waiting': '', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'dt-t' },
-    h('header', { 'data-mv2': 'dt-top' }, h('button', { type: 'button', 'data-mv2': 'wz-round', 'aria-label': N.close, onClick: onClose }, Glyph({ name: 'X', size: 20 })), h('h2', { id: 'dt-t', ref: heading, tabIndex: -1 }, N.title)),
-    h('div', { 'data-mv2': 'dt-wait', role: 'status' }, h('p', null, failed ? N.failed : N.reading), failed ? h('button', { type: 'button', 'data-mv2': 'cp-action', onClick: again }, N.retry) : null)), document.body);
+/** Whose details these are. A place that is called like another one of theirs says where it is. */
+const called = (app: App, item: Item) => WhichOne.tellApart(item as Named, (app.activeContributor ? [app.activeContributor as Item] : []).concat(app.ownPlaces || []) as Named[]);
+
+/** Whose list it is, on one line whether there is one place or fifty: a press opens their page and every place, to search once there are many. */
+function Whose({ app, on, name, open, setOpen, pick }: { app: App; on: string; name: string; open: boolean; setOpen: (on: boolean) => void; pick: (kind: Kind, id: string) => void }) {
+  const N = window.MapV2Strings.which;
+  const page = app.activeContributor;
+  const places = WhichOne.inOrder((app.ownPlaces || []) as Named[]);
+  if (!places.length) return null;
+  const go = (kind: Kind, id: string) => { setOpen(false); if (id !== on) pick(kind, id); };
+  return h('div', { 'data-mv2': 'wo' },
+    h('button', { type: 'button', 'data-mv2': 'wo-open', 'aria-haspopup': 'dialog', 'aria-label': N.label + ' ' + name, onClick: () => setOpen(true) },
+      Glyph({ name: page && page.id === on ? 'House' : 'MapPin', size: 18 }), h('span', null, name), Glyph({ name: 'ChevronDown', size: 18 })),
+    open ? h(K.Pull, { title: N.label, over: true, onClose: () => setOpen(false) }, h('div', { 'data-mv2': 'wo' },
+      page ? h('section', { 'aria-label': N.page }, h('h3', null, N.page), h('div', { 'data-mv2': 'wz-row' }, h(C.Chip, { label: page.name || '', icon: 'House', on: page.id === on, go: () => go('contributor', page.id), hook: { 'data-whose': page.id } }))) : null,
+      h('section', { 'aria-label': N.places }, h('h3', null, N.places), h(WhichOne.List, { places, on: [on], pick: (id) => go('place', id) })))) : null);
 }
 
 interface ListProps extends Props { app: App; book: NonNullable<ReturnType<typeof L.useBook>>; stored: Stored; who: Who; role: string; manages: boolean; display: ReturnType<typeof K.useDisplay> }
@@ -181,11 +194,12 @@ function List({ type, item, line: asked, onClose, app, book, stored, who, role, 
   const [busy, setBusy] = useState(false);
   const [waits, setWaits] = useState(0);                             // a spot on the map whose address is being read
   const [made, setMade] = useState(false);
+  const [choosing, setChoosing] = useState(false);                   // whose list it is
   const [leaving, setLeaving] = useState<null | (() => void)>(null);
   const [told, setTold] = useState<{ words: string; n: number } | null>(null);
   const [dark, setDark] = useState(document.documentElement.getAttribute('data-theme') === 'dark');
-  const wide = C.useWide();
-  const room = C.useRoom();
+  const wide = F.useWide();
+  const room = F.useRoom();
   const tags = window.CCTags.useBook();
   const choices = window.CCDetails.useChoices(type);
   const list = useRef<HTMLDivElement>(null);
@@ -315,7 +329,7 @@ function List({ type, item, line: asked, onClose, app, book, stored, who, role, 
   };
   /** Changes that are not live are asked about before anything takes their place. */
   const away = (go: () => void) => { if (dirty.length && !busy) setLeaving(() => go); else if (!busy) go(); };
-  const pull = C.usePull({ small, setSmall, full, setFull, wide, words: N });
+  const pull = F.usePull(N.all, { small, setSmall, full, setFull, wide });
   const inner = pasting || !!open ? 1 : 0;
   const back = () => { if (pasting) { setPasting(false); setFull(false); } else setOpen(''); };
   useBackGuard(true, () => {
@@ -324,7 +338,7 @@ function List({ type, item, line: asked, onClose, app, book, stored, who, role, 
     if (dirty.length || busy) { away(onClose); return 'stay'; }
     return onClose();
   });
-  const { card, heading } = K.useDialog({ onClose: () => { if (made) setMade(false); else if (inner) window.history.back(); else away(onClose); }, onBack: () => {}, guarded: false, covered: !!leaving });
+  const { card, heading } = K.useDialog({ onClose: () => { if (made) setMade(false); else if (inner) window.history.back(); else away(onClose); }, onBack: () => {}, guarded: false, covered: !!leaving || choosing });
   // the other look, for as long as this is open
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
@@ -332,9 +346,10 @@ function List({ type, item, line: asked, onClose, app, book, stored, who, role, 
   }, [dark]);
 
   // their page and each of their places have a list of their own
-  const all: { id: string; label: string; type: Kind; item: Item }[] = (app.activeContributor ? [{ id: 'contributor:' + app.activeContributor.id, label: N.page, type: 'contributor' as Kind, item: app.activeContributor as Item }] : [])
-    .concat(((app.ownPlaces || []) as Place[]).filter((x) => x.status !== 'cancelled').map((x) => ({ id: 'place:' + x.id, label: x.name || '', type: 'place' as Kind, item: x })));
-  const pick = (id: string) => { const o = all.find((x) => x.id === id); if (o && id !== type + ':' + item.id) away(() => app.openCreate(o.type, o.item, { details: true })); };
+  const pick = (kind: Kind, id: string) => {
+    const next = kind === 'contributor' ? app.activeContributor : (app.ownPlaces || []).find((x) => x.id === id);
+    if (next) away(() => app.openCreate(kind, next, { details: true }));
+  };
 
   const gaps = useMemo(() => (visitor ? [] : lines.filter((l) => !L.filled(l, type, d) && !skipped(l)).map((l) => ({ line: l, label: nameOf(l), icon: L.iconOf(book, l) }))), [visitor, lines, d, type, book]);     // eslint-disable-line react-hooks/exhaustive-deps
   const ask = (l: string): Ask => ({
@@ -363,7 +378,7 @@ function List({ type, item, line: asked, onClose, app, book, stored, who, role, 
     h(window.ExploreKit.Levels, { n: inner, back }),
     h('header', { 'data-mv2': 'dt-top', inert: covering },
       h('button', { type: 'button', 'data-mv2': 'wz-round', 'aria-label': N.close, onClick: () => away(onClose) }, Glyph({ name: 'X', size: 20 })),
-      wide ? h('span', { 'data-mv2': 'dt-name' }, base.name || N.title) : h('div', { 'data-mv2': 'dt-faces', role: 'group', 'aria-label': N.faces.label },
+      wide ? h('span', { 'data-mv2': 'dt-name' }, called(app, base) || N.title) : h('div', { 'data-mv2': 'dt-faces', role: 'group', 'aria-label': N.faces.label },
         h('button', { type: 'button', 'aria-pressed': face === 'listing' ? 'true' : 'false', onClick: () => setFace('listing') }, N.faces.listing),
         h('button', { type: 'button', 'aria-pressed': face === 'explore' ? 'true' : 'false', onClick: () => setFace('explore') }, N.faces.explore(found.parts.length))),
       h('button', { type: 'button', 'data-mv2': 'wz-round', 'aria-label': N.visitor, 'aria-pressed': visitor ? 'true' : 'false', title: N.visitor, onClick: () => setVisitor(!visitor) }, Glyph({ name: 'Eye', size: 20 })),
@@ -386,7 +401,7 @@ function List({ type, item, line: asked, onClose, app, book, stored, who, role, 
         h(C.Area, { rows: 6, value: text, maxLength: PASTE_MAX, 'aria-label': N.pasteTitle, placeholder: N.pasteHint, onChange: (e) => setText(e.target.value) }),
         h('button', { type: 'button', 'data-mv2': 'wz-go', disabled: !text.trim(), onClick: sort }, N.pasteGo))
         : h('div', { ref: list, 'data-mv2': 'dt-scroll' },
-          all.length > 1 ? h(K.Choice, { scroll: true, label: N.which, value: type + ':' + item.id, onPick: pick, options: all }) : null,
+          h(Whose, { app, on: item.id, name: called(app, base), open: choosing, setOpen: setChoosing, pick }),
           groups.map((g) => h(React.Fragment, { key: g }, h('h3', { 'data-mv2': 'wz-h' }, g === 'yours' ? N.yours(cat ? cat.name : '') : N.groups[g as keyof typeof N.groups]),
             h('ul', { 'data-mv2': 'dt-lines', role: 'list' }, showing.filter((l) => L.groupOf(l) === g).map((l) => h(Line, {
               key: l, line: l, ask: ask(l), open: open === l, isNew: dirty.indexOf(l) !== -1, old: isOld(l), oldFrom: checked[l] ? new Date(checked[l] + 'T12:00:00Z').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : '',

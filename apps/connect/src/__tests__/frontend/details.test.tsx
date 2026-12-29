@@ -32,6 +32,7 @@ let fail: Set<string>;          // "insert listing_about"
 let sent: { url: string; method: string; body: Any }[];
 let missing = false;            // migration 236 is not there
 let noEnds = false;             // migration 238 is not there
+let held: Promise<unknown> = Promise.resolve();   // what every answer waits for
 let guards: { back: () => unknown }[] = [];
 const goBack = async () => { await act(async () => { const g = guards.pop(); if (g && g.back() === "stay") guards.push(g); }); };
 const NEW = ["listing_line_kinds", "listing_line_choices", "listing_rechecks", "public_holidays", "listing_lines", "place_closed_days", "listing_checklists"];
@@ -49,7 +50,7 @@ function client() {
       return { data: one ? rows[0] || null : rows, error: null };
     };
     const chain: Any = new Proxy({}, { get: (_t, key: string) => {
-      if (key === "then") return (ok: (x: unknown) => unknown, no: (e: unknown) => unknown) => Promise.resolve(answer()).then(ok, no);
+      if (key === "then") return (ok: (x: unknown) => unknown, no: (e: unknown) => unknown) => held.then(answer).then(ok, no);
       return (arg: Any) => {
         if (["insert", "update", "upsert", "delete"].includes(key)) { how = key; body = arg; }
         if (key === "select") cols = String(arg);
@@ -80,20 +81,20 @@ beforeAll(() => {
     WORLD: { term: () => "Citizen", t: () => "Citizen" }, CCConvince: { eligibleEvent: () => false },
     ProfileParts: { Scroll: ({ children }: Any) => el("div", null, children), Loading: () => null },
     LocationPicker: ({ onChange }: Any) => el("button", { type: "button", "data-testid": "pin", onClick: () => onChange({ lat: -25.7, lng: 28.2, needsConfirm: false }) }, "pin"),
-    CohostPanel: () => null, uploadImage: vi.fn(), ConnectChrome: { useArea: () => "", useWide: () => false, groupHex: () => "" }, ConnectExplore: { MapSnapshot: () => null }, MapV2Pins: { eventIcon: () => "" },
+    CohostPanel: () => null, uploadImage: vi.fn(), ConnectChrome: { useArea: () => "", useWide: () => false, groupHex: () => "" }, ConnectExplore: { MapSnapshot: () => null }, MapV2Pins: { eventIcon: () => "" }, CrownMark: () => null,
   });
   [
     "kept-lib.tsx", "photo-lib.tsx", "routes.tsx", "map-v2-lib.tsx", "look.tsx", "cohost-lib.tsx", "moments-lib.tsx", "serving-areas-lib.tsx", "location-lib.tsx", "data.tsx", "lets-lib.tsx", "event-extras.tsx", "listing-details.tsx", "listing-lines.tsx",
     "portal-lib.tsx", "tags-lib.tsx", "studio-lib.tsx", "pop-ups-lib.tsx", "services-lib.tsx", "map-v2-strings.tsx", "map-v2-strings-later.tsx", "map-v2-time.tsx",
     "map-v2-qr.tsx", "map-v2-gallery.tsx", "map-v2-news.tsx", "map-v2-card.tsx", "map-v2-row.tsx", "map-v2-nearby.tsx", "map-v2-sheet.tsx", "map-v2-switch.tsx", "page-hero.tsx", "engagement.tsx", "report.tsx", "moments.tsx",
     "pop-ups.tsx", "listing-actions.tsx", "pull-up.tsx", "map-v2-explore.tsx", "me-photo.tsx", "about-sections.tsx", "contributor-profile.tsx", "contact-connect.tsx", "profiles.tsx", "listing-pages.tsx", "services.tsx",
-    "explore-lib.tsx", "explore-kit.tsx", "explore-sheets.tsx", "explore-listing.tsx", "portal-kit.tsx", "tags.tsx", "studio.tsx", "wizard-lib.tsx", "create.tsx",
+    "explore-lib.tsx", "explore-kit.tsx", "explore-sheets.tsx", "explore-listing.tsx", "wheel.tsx", "portal-kit.tsx", "tool-frame.tsx", "tags.tsx", "studio.tsx", "wizard-lib.tsx", "create.tsx", "which-one.tsx",
     "details-lib.tsx", "details-read-lib.tsx", "details-data.tsx", "details-lines.tsx", "details.tsx",
   ].forEach(load);
 });
 
 beforeEach(() => {
-  asked = []; sent = []; fail = new Set(); missing = false; noEnds = false; guards = [];
+  asked = []; sent = []; fail = new Set(); missing = false; noEnds = false; guards = []; held = Promise.resolve();
   db = {
     ...TABLES, ...LINES, public_holidays: HOLIDAYS, listing_tags: [], listing_about: [], specialised_services: [], offered_services: [], listing_lines: [], place_closed_days: [], listing_checklists: [],
     listing_detail_options: [["parking", "Parking"], ["wifi", "Wi-Fi"]].map(([key, label], sort) => ({ kind: "place", part: "know", key, label, sort })), listing_details: [],
@@ -239,12 +240,44 @@ describe("the card", () => {
   });
   it("goes all the way up, where Back brings it down again before it leaves", async () => {
     await open();
-    await press(q("[aria-label='The list, all the way up']"));
+    await press(q("[aria-label='All your details, all the way up']"));
     expect(card().hasAttribute("data-full")).toBe(true);
     expect(q("[data-mv2='dt-stage']")!.hasAttribute("inert")).toBe(true);
     await goBack();
     expect(card().hasAttribute("data-full")).toBe(false);
     expect(closed).not.toHaveBeenCalled();
+  });
+});
+
+// founder, 2026-12-30: "some orgs may have only 1 location, but could also have even up to 50. Design needs to be simple and obvious, but also scalable"
+describe("whose list it is", () => {
+  const whose = () => q("[data-mv2='wo-open']");
+  const picker = () => within([...document.querySelectorAll<HTMLElement>("[role='dialog']")].pop()!);
+  it("one line says it, also with fifty places; pressed, it opens their page and a list to search", async () => {
+    app.ownPlaces = [cafe].concat(Array.from({ length: 49 }, (_, i) => ({ ...cafe, id: "p" + i, name: i ? "Branch " + i : cafe.name, address: "1 Main Road, Menlyn, Pretoria" })));
+    await open();
+    expect(document.querySelectorAll("[data-mv2='wo-open']")).toHaveLength(1);
+    expect(whose()!.textContent).toBe("Corner Oven, Arcadia");      // another one is called the same
+    await press(whose());
+    expect(picker().getByRole("heading", { name: "Your main page" })).toBeTruthy();
+    expect(document.querySelectorAll("[data-mv2='wo-list'] [data-which]")).toHaveLength(50);
+    await type(picker().getByRole("searchbox", { name: "Find a place" }), "branch 48");
+    await press(q("[data-which='p48']"));
+    expect(app.openCreate).toHaveBeenCalledWith("place", expect.objectContaining({ id: "p48" }), { details: true });
+  });
+  it("goes to their page too, and asks first when something is not live yet", async () => {
+    await open();
+    await press(inLine("helps").getByRole("switch"));
+    await press(whose());
+    await press(picker().getByRole("button", { name: owner.name }));
+    expect(app.openCreate).not.toHaveBeenCalled();
+    await press(picker().getByRole("button", { name: "Leave them out" }));
+    expect(app.openCreate).toHaveBeenCalledWith("contributor", expect.objectContaining({ id: ORG }), { details: true });
+  });
+  it("without a place there is nothing to choose", async () => {
+    app.ownPlaces = [];
+    await open({ type: "contributor", item: owner });
+    expect(whose()).toBeNull();
   });
 });
 
@@ -446,10 +479,21 @@ describe("before migration 236 is live", () => {
     expect(line("story").hasAttribute("data-open")).toBe(true);
     expect(q("[data-line='team']")).toBeNull();
   });
+  it("until it is here the crown's wheel stands under the heading, with the X to leave", async () => {
+    let letGo = () => {};
+    held = new Promise<void>((done) => { letGo = done; });
+    await open();
+    const waiting = within(document.querySelector<HTMLElement>("[role='dialog']")!);
+    expect(waiting.getByRole("heading", { name: "All your details" })).toBeTruthy();
+    expect(waiting.getByRole("status", { name: "Opening" }).textContent).toBe("");
+    expect(waiting.getByRole("button", { name: "Close" })).toBeTruthy();
+    await act(async () => { letGo(); await new Promise((r) => setTimeout(r, 20)); });
+    expect(line("hours")).toBeTruthy();
+  });
   it("a list that could not be read says so and can be asked for again", async () => {
     fail.add("select listing_lines");
     await open();
-    expect(document.body.textContent).toContain("Your list did not load.");
+    expect(document.body.textContent).toContain("This did not load. Check your connection.");
     fail.clear();
     await press(Array.from(document.querySelectorAll("button")).find((b) => b.textContent === "Try again"));
     await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
