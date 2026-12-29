@@ -1,6 +1,7 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
 import { FAKE_PROJECT, FAKE_PROJECT_CORS } from "./support/fake-project";
 import { EVENTS, OWNER, PERSON, PLACE, SLUG, openPortalWorld } from "./support/portal-world";
+import { onward, sentence, wizard } from "./support/wizard";
 
 // ════════════════════════════════════════════════════════════════════
 //  The Contributor portal (founder, 2026-12-23): five sections under the
@@ -98,16 +99,16 @@ test("cost, booking, good to know and room for so many: changed on the page, sav
   await info.attach("event-page-cost", { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
 });
 
-test("an update: first on Social, and in the event's own menu", async ({ page }) => {
+test("the one share box is on Social: an event update goes out from it (founder, 2026-12-29)", async ({ page }) => {
   const world = await openPortalWorld(page);
   await open(page, "/dashboard/social");
-  const box = page.locator(`[data-updates-for="${EVENTS.soon}"]`);
-  await expect(box).toBeVisible();
-  await box.getByLabel("Your update").fill("The kettle is on.");
-  await box.getByRole("button", { name: "Post update" }).click();
-  await expect(box.locator("[data-updates='post']")).toContainText("The kettle is on.");
-  expect(world.updates).toHaveLength(1);
-  await test.info().attach("portal-update", { body: await page.screenshot(), contentType: "image/png" });
+  const box = page.locator("form.me-share");
+  await box.locator("textarea").fill("The kettle is on.");
+  while ((await box.getAttribute("data-kind-now")) !== "update") await box.locator("[data-turn='on']").click();
+  await box.getByRole("button", { name: "Send event update" }).click();
+  await expect.poll(() => world.updates).toHaveLength(1);
+  await expect(box.locator("textarea")).toHaveValue("");
+  await test.info().attach("portal-share", { body: await page.screenshot(), contentType: "image/png" });
 });
 
 test("every smaller item is a row with a menu: a post, a service, a connected account (founder, 2026-12-26)", async ({ page }, info) => {
@@ -149,7 +150,7 @@ test("every smaller item is a row with a menu: a post, a service, a connected ac
   await expect(dialog(page, "A second grinder")).toContainText("The queue moves twice as fast.");
   await info.attach("menu-post", { body: await page.screenshot(), contentType: "image/png" });
   await dialog(page).getByRole("button", { name: "Edit", exact: true }).click();
-  await expect(dialog(page, "Edit this post").getByLabel("Post title")).toHaveValue("A second grinder");
+  await expect(dialog(page, "Edit this post").getByLabel("Title")).toHaveValue("A second grinder");
   await info.attach("form-post", { body: await page.screenshot(), contentType: "image/png" });
   await page.goBack();
   await dialog(page).getByRole("button", { name: "See it", exact: true }).click();
@@ -250,8 +251,9 @@ test("the calendar walks back to a past event and offers to add one on a day to 
   for (let i = 0; i < 3 && !(await day(soon).count()); i++) await cal.getByRole("button", { name: "Next month" }).click();
   await day(soon).click();
   await cal.getByRole("button", { name: "Add an event on this day" }).click();
-  await page.getByRole("button", { name: /^Start from scratch/ }).click();
-  await expect(dialog(page, "The essentials").getByLabel("Day")).toHaveValue(soon);
+  await sentence(page).fill("Supper");
+  await onward(page, "when");       // the time is still to be said, and the day is the one that was pressed
+  await expect(wizard(page).getByLabel("Day", { exact: true })).toHaveValue(soon);
 });
 
 test("Preferences: events start with only their gallery, places with everything; a choice is saved and the pull-up follows it", async ({ page }) => {
@@ -373,11 +375,11 @@ test("Back goes one step at a time through the portal, and what was typed is sti
   await expect(page.locator("[data-portal][data-atmosphere='page']")).toBeVisible();
   // words that were not posted wait for their form
   await page.getByRole("tab", { name: "Social" }).click();
-  await page.getByRole("textbox", { name: "Your update" }).fill("Bring a chair.");
+  await page.locator("form.me-share textarea").fill("Bring a chair.");
   await page.goBack();
   await expect(page.locator("[data-portal][data-atmosphere='page']")).toBeVisible();
   await page.getByRole("tab", { name: "Social" }).click();
-  await expect(page.getByRole("textbox", { name: "Your update" })).toHaveValue("Bring a chair.");
+  await expect(page.locator("form.me-share textarea")).toHaveValue("Bring a chair.");
   for (const id of ["page", "today"]) {
     await page.goBack();
     await expect(page.locator(`[data-portal][data-atmosphere="${id}"]`)).toBeVisible();

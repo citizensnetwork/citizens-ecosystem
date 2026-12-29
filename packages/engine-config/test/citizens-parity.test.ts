@@ -649,7 +649,7 @@ describe('addresses', () => {
       true,
     );
     expect(raw(`${APP}/routes.tsx`)).toContain(
-      `const ADMIN_TABS = ['applications', 'overview', '${world.address('partners')}', '${world.address('users')}', 'reports'];`,
+      `const ADMIN_TABS = ['applications', 'overview', '${world.address('partners')}', 'explore', '${world.address('users')}', 'reports'];`,
     );
   });
 

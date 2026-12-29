@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
+import { onward, sentence, wizard } from "./support/wizard";
 import { FAKE_PROJECT, FAKE_PROJECT_CORS, mockAppShell, signInToFakeProject } from "./support/fake-project";
 import { clearOfCrown, crownOf } from "./support/crown";
 
@@ -215,16 +216,12 @@ test("what the person plans is theirs, even with an organisation on screen a mom
   await expect(start).toBeVisible();
   await expect(start.locator("[data-copy]")).toHaveCount(0);  // the organisation's events are not hers to copy from here
   // the whole form, the way she would fill it in
-  await start.getByRole("button", { name: /^Start from scratch/ }).click();
-  await page.getByRole("textbox", { name: "What is it called?" }).fill("Picnic");
-  await page.locator("input[type='date']").fill(new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10));
-  await page.locator("input[type='time']").first().fill("10:00");
-  await page.getByPlaceholder("Where is it held?").fill("The botanical garden");
-  await page.getByRole("dialog").last().locator("[data-kind]").first().click();
-  await page.getByRole("button", { name: "See your event" }).click();
+  await sentence(page).fill("Picnic Friday 10am at The botanical garden");
+  await onward(page, "find");
+  if (await wizard(page).locator("[data-kind]").count()) await wizard(page).locator("[data-kind]").first().click();
+  await onward(page, "ready");
   await expect(page.locator("[data-mv2='studio-stage']")).toContainText("Bring a blanket.");
   await expect(page.locator("[data-mv2='studio-stage']")).not.toContainText(KETTLE.full_name);
-  await page.getByRole("button", { name: "Put it on the map", exact: true }).click();
   await expect(page.getByRole("dialog").last()).toContainText("It goes up under Ann Baker.");
   await page.getByRole("button", { name: "Put it on the map now" }).click();
   await expect.poll(() => world.wrote.filter((w) => w.table === "events").length).toBe(1);

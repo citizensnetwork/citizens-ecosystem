@@ -330,6 +330,10 @@
     "233_public_asks.sql": {
       "verdict": "citizens-only",
       "reason": "Connect: Find it in the Kingdom (founder 2026-12-28): public asks, the words that belong together in search, one more kind of offered service (222) and one more kind of report. The engine line has none of the tables it builds on."
+    },
+    "234_listing_tags.sql": {
+      "verdict": "citizens-only",
+      "reason": "Connect: words a listing carries, which fill Explore's sections, the hints behind the create wizard, and a word to whoever runs an event (founder 2026-12-27 and 2026-12-29). It leans on contributors (229) and listing_taps (225), and names parts of Connect's own Explore."
     }
   }
 }

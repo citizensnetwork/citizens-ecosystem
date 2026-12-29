@@ -76,19 +76,19 @@ async function signInAdmin(page: Page) {
 }
 
 test.describe("Admin tabs and old addresses", () => {
-  test("the bar is Applications, Overview, Contributors, Citizens, Reports", async ({ page }) => {
+  test("the bar is Applications, Overview, Contributors, Explore, Citizens, Reports", async ({ page }) => {
     await signInAdmin(page);
     await page.goto("/admin");
     const bar = page.locator('[data-screen="admin"]');
     await expect(bar).toBeVisible({ timeout: 15_000 });
     const labels = await bar.locator("button").evaluateAll((els) => {
-      const names = ["Applications", "Overview", "Contributors", "Citizens", "Reports"];
+      const names = ["Applications", "Overview", "Contributors", "Explore", "Citizens", "Reports"];
       return els
         .map((el) => (el.textContent || "").trim())
         .map((t) => names.find((n) => t === n || t.startsWith(n + " ")))
         .filter((n): n is string => !!n);
     });
-    expect(labels).toEqual(["Applications", "Overview", "Contributors", "Citizens", "Reports"]);
+    expect(labels).toEqual(["Applications", "Overview", "Contributors", "Explore", "Citizens", "Reports"]);
     await expect(bar.getByRole("button", { name: "Listings", exact: true })).toHaveCount(0);
     await expect(bar.getByRole("button", { name: "Create Contributor", exact: true })).toHaveCount(0);
   });

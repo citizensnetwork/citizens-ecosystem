@@ -360,7 +360,7 @@ describe("the stylesheet and the wiring", () => {
       expect(build.indexOf("'map-v2-sheet.tsx'")).toBeLessThan(build.indexOf(`'${f}'`));
       expect(build.indexOf(`'${f}'`)).toBeLessThan(build.indexOf("'home.tsx'"));
     }
-    expect(read("src/frontend/app/map-v2-lib.tsx")).toContain("/assets/map-v2.css?v=20261228b");
+    expect(read("src/frontend/app/map-v2-lib.tsx")).toContain("/assets/map-v2.css?v=20261229c");
     const sheetCss = read("src/frontend/assets/map-v2.css");
     // raised: body scrolls; every child restates pan-y (overflow ends the chain)
     expect(sheetCss).toMatch(

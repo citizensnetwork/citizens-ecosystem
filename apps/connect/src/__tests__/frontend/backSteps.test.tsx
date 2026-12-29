@@ -114,41 +114,33 @@ describe.each(["the browser's Back", "the Android button"])("%s", (kind) => {
     expect(app.nav.page).toBe("home");
   });
 
-  it("a new event: ready, the listing, the essentials, the start, and out; what was typed is there again each time", async () => {
+  it("a new event: one question at a time to the first, and out; what was typed is there again each time", async () => {
     const start = depth();
-    await press(screen.getByRole("button", { name: "Event" }));
-    await press(button(/^Start from scratch/));
-    const name = () => within(top()).getByRole("textbox", { name: "What is it called?" });
-    fireEvent.change(name(), { target: { value: "Garden day" } });
-    fireEvent.change(top().querySelector("input[type='date']")!, { target: { value: "2099-05-01" } });
-    fireEvent.change(top().querySelector("input[type='time']")!, { target: { value: "09:00" } });
-    fireEvent.change(within(top()).getByPlaceholderText("Where is it held?"), { target: { value: "The garden" } });
-    await press(top().querySelector("[data-kind]"));
-    await press(button("See your event"));
-    await press(button("Put it on the map"));
-    expect(heading()).toBe("Ready to go?");
-    expect(depth()).toBe(start + 4);
+    const said = "Garden day 1 May 2099 9am at The garden";
+    const step = () => top().getAttribute("data-step");
+    const sentence = () => within(top()).getByRole("textbox", { name: "Say it in one sentence" });
+    await press(screen.getByRole("button", { name: "Create" }));
+    fireEvent.change(sentence(), { target: { value: said } });
+    await settle();
+    await press(button("Next"));
+    expect(step()).toBe("where");                                       // "The garden" is no place of theirs: its pin is asked for
+    await press(button("Next"));
+    await press(button("Next"));
+    fireEvent.change(within(top()).getByRole("textbox", { name: "In your words" }), { target: { value: "Bring gloves." } });
+    await press(button("Next"));
+    expect(step()).toBe("find");
+    expect(depth()).toBe(start + 5);
     await back();
-    expect(heading()).toBe("Garden day");
-    await press(top().querySelector("[data-part='words']"));
-    fireEvent.change(within(top()).getAllByRole("textbox")[0], { target: { value: "Bring gloves." } });
+    expect(within(top()).getByRole("textbox", { name: "In your words" })).toHaveProperty("value", "Bring gloves.");
     await back();
-    expect(document.querySelector("[data-mv2='studio-stage']")!.textContent).toContain("Bring gloves.");
     await back();
-    expect(heading()).toBe("The essentials");
-    expect(name()).toHaveProperty("value", "Garden day");
+    expect(step()).toBe("where");
     await back();
-    expect(heading()).toBe("A new event");
+    expect(sentence()).toHaveProperty("value", said);
     await back();                                                       // it is no draft here, so it asks, as often as Back is pressed
     expect(heading()).toBe("This is not on the map yet");
     await back();
-    expect(heading()).toBe("A new event");
-    await press(button(/^Carry on where you were/));
-    expect(name()).toHaveProperty("value", "Garden day");
-    await press(button("See your event"));
-    expect(document.querySelector("[data-mv2='studio-stage']")!.textContent).toContain("Bring gloves.");
-    await back();
-    await back();
+    expect(step()).toBe("say");
     await back();
     await press(button("Leave without keeping it"));
     expect(dialogs()).toHaveLength(0);

@@ -16,15 +16,30 @@ const { useState, useEffect } = React;
 const asked = new Map<string, Promise<void>>();
 /** The groups there are, and the data attribute each one's address stands in. */
 const HOLDS = { first: 'later', do: 'laterDo', find: 'laterFind' } as const;
+/** The styles only these screens wear (the wizard and the admin's table), fetched with their script so they never open bare. Bump ?v= when they change. */
+const SHEET = '/assets/create.css?v=20261229a';
 /** The only addresses the build writes there (packages/frontend-build): nothing else is ever run. */
 const OURS = /^app\/later(?:-[a-z]+)?\.[0-9a-f]{10}\.js$/;
+
+/** Ready either way: a sheet that didn't come leaves plain screens that still work. */
+const dressed = () => new Promise<void>((done) => {
+  if (document.querySelector('link[data-later-sheet]')) { done(); return; }
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = window.CC_ROUTES ? window.CC_ROUTES.appUrl(SHEET) : SHEET;
+  link.dataset.laterSheet = '';
+  link.onload = () => done();
+  link.onerror = () => { link.remove(); done(); };      // asked for again with the next script
+  document.head.appendChild(link);
+});
 
 function load(group: keyof typeof HOLDS = 'first'): Promise<void> {
   const before = asked.get(group);
   if (before) return before;
   const tag = document.querySelector<HTMLElement>('script[data-later]');
   const address = tag && tag.dataset[HOLDS[group]];
-  if (!address) return Promise.resolve();
+  const sheet = group === 'first' ? dressed : () => Promise.resolve();
+  if (!address) { const worn = sheet(); asked.set(group, worn); return worn; }
   if (!OURS.test(address)) return Promise.reject(new Error('later: not an address of ours'));
   const fetching = new Promise<void>((done, failed) => {
     const script = document.createElement('script');
@@ -33,8 +48,9 @@ function load(group: keyof typeof HOLDS = 'first'): Promise<void> {
     script.onerror = () => { script.remove(); asked.delete(group); failed(new Error('later: not loaded')); };
     document.head.appendChild(script);
   });
-  asked.set(group, fetching);
-  return fetching;
+  const both = Promise.all([fetching, sheet()]).then(() => {});
+  asked.set(group, both);
+  return both;
 }
 
 /** over: it opens on top of what is there, so its waiting line does too. */

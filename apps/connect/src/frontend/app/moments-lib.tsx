@@ -16,7 +16,7 @@
 //
 //  Public surface: window.CCMoments = { MAX_CHARS, MAX_LIVE, KEEP_DAYS, SEEN_KEY, titleOf, clean, size, check, live, ended,
 //    listMine, listEarlier, post, takeDown, listViewed, markViewed, guestSeenIds, markGuestSeen,
-//    ringOf, idsOf, isSeen, read, drop, markSeen, refreshLive, onChange }.
+//    ringOf, idsOf, about, ringAbout, isSeen, read, drop, markSeen, refreshLive, onChange }.
 // ════════════════════════════════════════════════════════════════════
 const TABLE = 'moments';
 const VIEWS = 'moment_views';
@@ -95,11 +95,11 @@ async function listEarlier(sb, who, nowIso?: any) {
  * (nothing was sent) | { status: 'limit' } (5 are already live) | { status: 'not_allowed' } (RLS denied — usually signed out).
  * Throws on any other failure. The expiry is the database's: it sets it, the caller never can. newsPostId: the post it is about.
  */
-async function post(sb, who: string | { contributorId: string }, text, imageUrl, newsPostId?: string) {
+async function post(sb, who: string | { contributorId: string }, text, imageUrl, newsPostId?: string, about?: { type: 'place' | 'event'; id: string }) {
   const verdict = check(text);
   if (verdict !== 'ok') return { status: verdict };
   const image = typeof imageUrl === 'string' && imageUrl && imageUrl.length <= MAX_URL ? imageUrl : null;
-  const { data, error } = await sb.from(TABLE).insert(Object.assign({ [whose(who)[0]]: whose(who)[1], body: clean(text), image_url: image }, newsPostId ? { news_post_id: newsPostId } : null)).select(COLS).single();
+  const { data, error } = await sb.from(TABLE).insert(Object.assign({ [whose(who)[0]]: whose(who)[1], body: clean(text), image_url: image }, newsPostId ? { news_post_id: newsPostId } : null, about ? { ['about_' + about.type + '_id']: about.id } : null)).select(COLS).single();
   if (!error) {
     // the rings are on at once here, before the public list (cached for a minute) has it
     if (data && whose(who)[0] === 'contributor_id') { liveRows = [{ id: data.id, contributor_id: whose(who)[1] }].concat(liveRows); notify(); }
@@ -194,6 +194,10 @@ const rowsAbout = (id: string) => liveRows.filter((m) => !!id && (m.about_place_
 /** What a listing has to show: what is about it, and what its Contributor said about nothing in particular. For a Contributor both ids are theirs. */
 const idsOf = (listingId: string, contributorId: string): string[] => [...new Set(rowsAbout(listingId).concat(rowsOfContributor(contributorId)).map((m) => m.id))];
 const ringOf = (listingId: string, contributorId: string): Ring => ringOfRows(rowsAbout(listingId).concat(rowsOfContributor(contributorId)));
+/** Every listing that has something up, as "event:<id>", newest first, each once: what a Moment is about, else its Contributor. */
+const keyOf = (m: LiveRow) => (m.about_event_id ? 'event:' + m.about_event_id : m.about_place_id ? 'place:' + m.about_place_id : 'contributor:' + m.contributor_id);
+const about = (): string[] => [...new Set(liveRows.map(keyOf))];
+const ringAbout = (key: string): Ring => ringOfRows(liveRows.filter((m) => keyOf(m) === key));
 const isSeen = (id: string) => seenIds.has(id);
 
 interface MomentRow { id: string; body: string; image_url: string | null; created_at: string; expires_at: string }
@@ -264,6 +268,6 @@ export const CCMoments = {
   MAX_CHARS, MAX_LIVE, KEEP_DAYS, SEEN_KEY, titleOf,
   clean, size, check, live, ended, listMine, listEarlier, post, takeDown,
   listViewed, markViewed, guestSeenIds, markGuestSeen,
-  ringOf, idsOf, isSeen, read, drop, markSeen, refreshLive, onChange,
+  ringOf, idsOf, about, ringAbout, isSeen, read, drop, markSeen, refreshLive, onChange,
 };
 window.CCMoments = CCMoments;

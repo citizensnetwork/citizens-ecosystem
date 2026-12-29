@@ -17,7 +17,7 @@
 export type Kind = 'event' | 'place' | 'contributor';
 export interface Point { lat: number; lng: number }
 type Ring = import('./moments-lib').Ring;
-interface Listed { moment?: Ring; kind?: string | null; id: string; category?: string; status?: string; visibility?: string; coverPhoto?: string; gallery?: string[]; website?: string; createdAt?: string; lat?: number | null; lng?: number | null; organizerId?: string | null; organizerName?: string; volunteeringEnabled?: boolean; description?: string }
+interface Listed { words?: import('./tags-lib').Words | null; moment?: Ring; kind?: string | null; id: string; category?: string; status?: string; visibility?: string; coverPhoto?: string; gallery?: string[]; website?: string; createdAt?: string; lat?: number | null; lng?: number | null; organizerId?: string | null; organizerName?: string; volunteeringEnabled?: boolean; description?: string }
 export interface EventIn extends Listed { coHostIds?: string[]; title?: string; startsAt?: string; endsAt?: string; location?: string; seriesId?: string; placeId?: string }
 export interface PlaceIn extends Listed { name?: string; address?: string; openHours?: string }
 export interface PersonIn extends Listed { name?: string; kind?: string | null; profilePhoto?: string; location?: string; noFixedLocation?: boolean; openToCollaborate?: boolean; slug?: string | null; bio?: string }
@@ -34,6 +34,7 @@ export interface Row {
   pic: string; whole: boolean;   // the profile picture of whoever runs it, and whether all of it is to be seen (a logo)
   cover: string;                 // the photo its listing opens with: its own, or for a place without one its organisation's. Never a logo
   moment: Ring;                  // the ring round that picture
+  fills: string[];               // the parts of Explore its tags bring it to (tags-lib.tsx, migration 234)
   soon: boolean;                 // something is coming up there: an event at this place, or one this Contributor runs or runs with somebody
 }
 /** Where distances are measured from. `mine`: the person's own location, so "away" is true. */
@@ -77,6 +78,7 @@ export function siteOf(url: string) {
 /** "1.4", "12", "0.1": a distance for the eye, never finer than a pin is. */
 export const kmText = (km: number) => (km < 0.1 ? '0.1' : km < 10 ? String(Number(km.toFixed(1))) : String(Math.round(km)));
 
+const NO_TAGS = { labels: [] as string[], fills: [] as string[] };
 const ONLINE = /\b(?:online|zoom|live ?stream|google meet|microsoft teams)\b/i;
 
 /**
@@ -101,14 +103,16 @@ export function rowsOf(src: Sources, popUps: PopUpIn[], now: number, from: From 
     const runs = type === 'contributor' ? x as PersonIn : who.get(x.organizerId || '');
     // one choice for its card and its listing, so the two always match: its own photo, else a place shows its organisation's (founder, 2026-12-28)
     const cover = safe(x.coverPhoto || (x.gallery || [])[0] || (type === 'place' && runs ? runs.coverPhoto : ''));
+    const has = window.CCTags ? window.CCTags.carry(type, x) : NO_TAGS;
     const row: Row = {
+      fills: has.fills,
       pic: safe(runs && runs.profilePhoto), whole: !!runs && window.UI.logoFit(runs.kind) === 'contain', moment: x.moment || '',
       key: type + ':' + x.id, id: x.id, type, what: type === 'event' ? '' : what, kindWord: what, cat, group: groupOf(cat), where: areaName(more.address),
       start: 0, end: 0, hours: '', photo: cover, cover, ownerId: x.organizerId || '', ownerName: names.get(x.organizerId || '') || x.organizerName || '',
       site: x.website || '', helps: !!x.volunteeringEnabled, born: ms(x.createdAt), series: '', placeId: '', online: false, roams: false, collab: false,
       lat, lng, pinned, km: from && pinned ? window.MapV2Nearby.metersBetween(from, { lat, lng }) / 1000 : NaN, out: null, blob: '', says: '', soon: false, ...more,
     };
-    row.blob = fold([row.title, what, row.address, row.ownerName, type === 'contributor' ? row.what : W.word[type], row.hours].join(' '));
+    row.blob = fold([row.title, what, row.address, row.ownerName, type === 'contributor' ? row.what : W.word[type], row.hours].concat(has.labels).join(' '));
     row.says = fold([row.title, row.what, (type === 'contributor' ? (x as PersonIn).bio : x.description) || ''].join(' '));
     out.push(row);
   };
@@ -210,9 +214,12 @@ export function daysOf(rows: Row[], now: number) {
 // ── the sections ────────────────────────────────────────────────────
 /** A fair order that changes with `turn` (a day, a week) and never with size, age or name. */
 export const fair = (rows: Row[], turn: number) => { const f = window.ConnectExplore.fairTurn; return rows.slice().sort((a, b) => f(a.id, turn) - f(b.id, turn)); };
-export const isBusiness = (r: Row) => r.type !== 'event' && r.group === 'business';
+/** A part of Explore takes what is that kind of listing, and what wears a tag for it (founder, 2026-12-27: "no section is found withheld"). */
+const tagged = (r: Row, part: string) => r.fills.indexOf(part) !== -1;
+const or = <A extends unknown[]>(part: string, fits: (r: Row, ...more: A) => boolean) => (r: Row, ...more: A) => tagged(r, part) || fits(r, ...more);
+export const isBusiness = (r: Row) => r.type !== 'event' && (r.group === 'business' || tagged(r, 'biz'));
 const ARTS = ['arts-creative', 'arts-culture'];
-export const isArtist = (r: Row) => r.type !== 'event' && ARTS.indexOf(r.cat) !== -1;
+export const isArtist = (r: Row) => r.type !== 'event' && (ARTS.indexOf(r.cat) !== -1 || tagged(r, 'artists'));
 /**
  * Where to (founder, 2026-12-26: "include coffee and other where-to items"): the places and things people go out for, beside the
  * businesses and among the pull-up's kinds. Worship, serve, learn and meet have their own names there.
@@ -220,12 +227,12 @@ export const isArtist = (r: Row) => r.type !== 'event' && ARTS.indexOf(r.cat) !=
 const inCats = (...cats: string[]) => (r: Row) => cats.indexOf(r.cat) !== -1;
 export type WhereId = 'coffee' | 'shop' | 'market' | 'run' | 'create' | 'heal';
 export const WHERE_TO: { id: WhereId; icon: string; fits: (r: Row) => boolean }[] = [
-  { id: 'coffee', icon: 'coffee', fits: inCats('hospitality-cafes') },
-  { id: 'shop', icon: 'bag', fits: inCats('retail-shopping', 'christian-businesses') },
-  { id: 'market', icon: 'tent', fits: inCats('markets-expos') },
-  { id: 'run', icon: 'run', fits: inCats('sport-recreation', 'recreation-sport') },
-  { id: 'create', icon: 'palette', fits: inCats('arts-culture', 'arts-creative') },
-  { id: 'heal', icon: 'pulse', fits: inCats('care-recovery', 'health-wellness', 'safe-spaces', 'retreat-healing', 'clinic', 'rehab-development') },
+  { id: 'coffee', icon: 'coffee', fits: or('coffee', inCats('hospitality-cafes')) },
+  { id: 'shop', icon: 'bag', fits: or('shop', inCats('retail-shopping', 'christian-businesses')) },
+  { id: 'market', icon: 'tent', fits: or('market', inCats('markets-expos')) },
+  { id: 'run', icon: 'run', fits: or('run', inCats('sport-recreation', 'recreation-sport')) },
+  { id: 'create', icon: 'palette', fits: or('create', inCats('arts-culture', 'arts-creative')) },
+  { id: 'heal', icon: 'pulse', fits: or('heal', inCats('care-recovery', 'health-wellness', 'safe-spaces', 'retreat-healing', 'clinic', 'rehab-development')) },
 ];
 /** Only the ones with something behind them, each nearest first. */
 export const whereTo = (rows: Row[]) => { const list = nearest(once(rows)); return WHERE_TO.map((w) => ({ id: w.id, rows: list.filter(w.fits) })).filter((w) => w.rows.length); };
@@ -236,10 +243,11 @@ export const newHere = (rows: Row[], now: number) => rows.filter((r) => r.type !
 export function meetsAgain(all: Row[]) {
   const dates = new Map<string, number>();
   all.forEach((r) => { if (r.series) dates.set(r.series, (dates.get(r.series) || 0) + 1); });
-  return soonest(once(all).filter((r) => (dates.get(r.series) || 0) > 1));
+  return soonest(once(all).filter((r) => r.type === 'event' && ((dates.get(r.series) || 0) > 1 || tagged(r, 'joining'))));
 }
 const LEARN = ['education-equipping', 'education-training'];
-export const learning = (rows: Row[]) => soonest(rows.filter((r) => r.type === 'event' && LEARN.indexOf(r.cat) !== -1)).concat(nearest(rows.filter((r) => r.type !== 'event' && LEARN.indexOf(r.cat) !== -1)));
+const teaches = or('lessons', inCats(...LEARN));
+export const learning = (rows: Row[]) => soonest(rows.filter((r) => r.type === 'event' && teaches(r))).concat(nearest(rows.filter((r) => r.type !== 'event' && teaches(r))));
 export function sites(rows: Row[], day: number) {
   const seen = new Set<string>();
   return fair(rows.filter((r) => r.type !== 'event' && r.site), day).map((r) => ({ row: r, site: siteOf(r.site) }))
@@ -272,24 +280,24 @@ export interface Room { id: RoomId; title: string; sub: string; icon: string; re
 /** Each reason is a test on what a listing really says about itself: its category, whether it asks for helpers, whether it is online. */
 export const ROOMS: Room[] = [
   { id: 'belong', ...W.room.belong, icon: 'users', reasons: [
-    { id: 'friends', ...W.reason.friends, fits: inCats('social-gatherings', 'sport-recreation', 'mens-community', 'womens-community', 'youth-students') },
-    { id: 'community', ...W.reason.community, fits: inCats('churches-ministries', 'church-services', 'mens-community', 'womens-community', 'youth-students') }] },
+    { id: 'friends', ...W.reason.friends, fits: or('friends', inCats('social-gatherings', 'sport-recreation', 'mens-community', 'womens-community', 'youth-students')) },
+    { id: 'community', ...W.reason.community, fits: or('community', inCats('churches-ministries', 'church-services', 'mens-community', 'womens-community', 'youth-students')) }] },
   { id: 'grow', ...W.room.grow, icon: 'book', reasons: [
-    { id: 'learn', ...W.reason.learn, fits: inCats('education-equipping', 'education-training', 'conferences-summits') },
-    { id: 'faith', ...W.reason.faith, fits: inCats('worship-prayer', 'church-services', 'conferences-summits', 'churches-ministries') }] },
+    { id: 'learn', ...W.reason.learn, fits: or('learn', inCats('education-equipping', 'education-training', 'conferences-summits')) },
+    { id: 'faith', ...W.reason.faith, fits: or('faith', inCats('worship-prayer', 'church-services', 'conferences-summits', 'churches-ministries')) }] },
   { id: 'express', ...W.room.express, icon: 'music', reasons: [
-    { id: 'express', ...W.reason.express, fits: inCats('worship-prayer', 'arts-culture', 'arts-creative', 'outreach-missions') },
+    { id: 'express', ...W.reason.express, fits: or('express', inCats('worship-prayer', 'arts-culture', 'arts-creative', 'outreach-missions')) },
     { id: 'serve', ...W.reason.serve, fits: (r) => r.helps }] },
   { id: 'rest', ...W.room.rest, icon: 'heart', reasons: [
-    { id: 'quiet', ...W.reason.quiet, fits: inCats('retreat-healing', 'safe-spaces') },
-    { id: 'unwind', ...W.reason.unwind, fits: inCats('hospitality-cafes', 'recreation-sport', 'sport-recreation') }] },
+    { id: 'quiet', ...W.reason.quiet, fits: or('quiet', inCats('retreat-healing', 'safe-spaces')) },
+    { id: 'unwind', ...W.reason.unwind, fits: or('unwind', inCats('hospitality-cafes', 'recreation-sport', 'sport-recreation')) }] },
   { id: 'build', ...W.room.build, icon: 'store', reasons: [
     { id: 'service', ...W.reason.service, services: 'kinds' },
     { id: 'network', ...W.reason.network, fits: (r) => r.collab },
     { id: 'team', ...W.reason.team, services: 'people' }] },
   { id: 'wander', ...W.room.wander, icon: 'globe', reasons: [
-    { id: 'wider', ...W.reason.wider, fits: inCats('churches-ministries', 'media-broadcasting', 'outreach-missions'), wide: 'week' },
-    { id: 'online', ...W.reason.online, fits: (r) => r.online }] },
+    { id: 'wider', ...W.reason.wider, fits: or('wider', inCats('churches-ministries', 'media-broadcasting', 'outreach-missions')), wide: 'week' },
+    { id: 'online', ...W.reason.online, fits: or('online', (r) => r.online) }] },
 ];
 export const reasonOf = (id: string) => { for (const room of ROOMS) { const r = room.reasons.find((x) => x.id === id); if (r) return { room, reason: r }; } return null; };
 export const REASONS = ROOMS.flatMap((room) => room.reasons.map((reason) => ({ room, reason })));
@@ -299,6 +307,41 @@ export function reasonRows(reason: Reason, rows: Row[], all: Row[], now: number)
   if (!reason.fits) return [];
   if (reason.wide === 'week') return fair(all.filter((r) => r.type !== 'event' && reason.fits?.(r)), Math.floor(now / WEEK)).slice(0, WEEKLY);
   return rows.filter(reason.fits);
+}
+
+// ── where a listing is found ────────────────────────────────────────
+/** The parts of Explore that tags can fill, for the admin's Listings and the wizard. An event is never a business or an artist. */
+export const TAG_PARTS: string[] = ['friends', 'community', 'learn', 'faith', 'express', 'quiet', 'unwind', 'wider', 'online', 'artists', 'biz', 'joining', 'lessons',
+  ...WHERE_TO.map((w) => w.id), 'near-eat', 'near-worship', 'near-serve', 'near-meet'];
+/** ...and the ones only their owner can: helpers, services and working together, and a connected channel. */
+export const OWN_PARTS: string[] = ['serve', 'service', 'network', 'team'];
+/** What a part is called, the way Explore itself names it. */
+export function partName(id: string): string {
+  const reason = reasonOf(id);
+  if (reason) return reason.reason.title;
+  if (id === 'artists' || id === 'biz' || id === 'fresh') return W.topics[id];
+  const kind = id.indexOf('near-') === 0 ? id.slice(5) : '';
+  if (kind) return W.partNear(W.kinds[kind as keyof typeof W.kinds] || kind);
+  const own: Record<string, string> = { search: W.partSearch, map: W.partMap, days: W.on, joining: W.join, lessons: W.learn, sites: W.visit, watch: W.watch };
+  return own[id] || window.MapV2Strings.explore.tiles[id as WhereId] || id;
+}
+/** Every part of Explore that one listing is in, each once, by the very rules that fill them. `again`: it is one of several dates. */
+export function partsOf(r: Row, now: number, again?: boolean): string[] {
+  const out = ['search'];
+  const add = (id: string, on: boolean) => { if (on && out.indexOf(id) === -1) out.push(id); };
+  add('map', r.pinned);
+  add('days', r.type === 'event' && r.start > 0);
+  REASONS.forEach(({ reason }) => add(reason.id, !!reason.fits && !(reason.wide && r.type === 'event') && reason.fits(r)));
+  add('artists', isArtist(r));
+  add('biz', isBusiness(r));
+  WHERE_TO.forEach((w) => add(w.id, w.fits(r)));
+  add('joining', r.type === 'event' && (!!again || tagged(r, 'joining')));
+  add('lessons', teaches(r));
+  add('fresh', r.type !== 'event' && (!r.born || newHere([r], now).length > 0));
+  add('sites', r.type !== 'event' && !!siteOf(r.site));
+  // the pull-up's own kinds; the ones that carry the same listings under the same name are said once
+  KINDS.forEach((k) => add('near-' + k.id, r.pinned && ['worship', 'serve', 'meet'].indexOf(k.id) !== -1 && k.fits(r, now)));
+  return out;
 }
 
 /** A picture for each room: the first of its listings that has one, and not the same one twice while there is a choice. */
@@ -318,12 +361,12 @@ export function roomPics(rows: Row[], all: Row[], now: number) {
 export const NEAR_CARDS = 8;
 export const KINDS: { id: string; icon: string; fits: (r: Row, now: number) => boolean }[] = [
   { id: 'now', icon: 'clock', fits: (r, now) => { const s = stat(r, now); return !!s && s.now; } },
-  { id: 'eat', icon: 'food', fits: inCats('hospitality-cafes') },
-  { id: 'worship', icon: 'music', fits: (r) => r.group === 'worship' },
-  { id: 'serve', icon: 'help', fits: (r) => r.group === 'serve' || r.helps },
-  { id: 'learn', icon: 'book', fits: inCats(...LEARN) },
-  { id: 'meet', icon: 'users', fits: (r) => r.group === 'culture' || r.group === 'audiences' },
-  { id: 'biz', icon: 'store', fits: (r) => r.group === 'business' },
+  { id: 'eat', icon: 'food', fits: or('near-eat', inCats('hospitality-cafes')) },
+  { id: 'worship', icon: 'music', fits: or('near-worship', (r) => r.group === 'worship') },
+  { id: 'serve', icon: 'help', fits: or('near-serve', (r) => r.group === 'serve' || r.helps) },
+  { id: 'learn', icon: 'book', fits: teaches },
+  { id: 'meet', icon: 'users', fits: or('near-meet', (r) => r.group === 'culture' || r.group === 'audiences') },
+  { id: 'biz', icon: 'store', fits: isBusiness },
   ...WHERE_TO.filter((w) => w.id !== 'coffee'),      // coffee is the first kind, with everything to eat
 ];
 /** Only the kinds with something in them, each nearest first. `km`: how far "near" goes (Infinity: as far as there is anything). */
@@ -448,7 +491,7 @@ export function readKept(): Kept {
 export function writeKept(k: Kept) { try { window.localStorage.setItem(KEY, JSON.stringify(k)); } catch { /* private mode: it holds for this visit */ } }
 
 export const ExploreLib = {
-  W, areaName, siteOf, kmText, rowsOf, rowFor, BELOW, around, like, comingUp, newsFrom, nearest, soonest, once, whenLine, stat, under, about, daysOf, fair, artistItems, monthOf, dayIn, isBusiness, isArtist, findIn, WHERE_TO, whereTo, newHere, meetsAgain, learning, sites,
+  W, TAG_PARTS, OWN_PARTS, partName, partsOf, areaName, siteOf, kmText, rowsOf, rowFor, BELOW, around, like, comingUp, newsFrom, nearest, soonest, once, whenLine, stat, under, about, daysOf, fair, artistItems, monthOf, dayIn, isBusiness, isArtist, findIn, WHERE_TO, whereTo, newHere, meetsAgain, learning, sites,
   ROOMS, REASONS, reasonOf, reasonRows, roomPics, KINDS, NEAR_CARDS, nearKinds, laterThisWeek, wordsOf, hits, searchRows, familiesOf, closeRows, reasonsFor, WHENS, FARS, NO_EYE, lookOuts, readKept, writeKept,
 };
 window.ExploreLib = ExploreLib;

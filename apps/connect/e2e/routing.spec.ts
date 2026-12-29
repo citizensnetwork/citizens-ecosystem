@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
+import { onward, sentence, wizard } from "./support/wizard";
 import { openListing, PIN_LISTING } from "./support/map-v2";
 import {
   FAKE_PROJECT,
@@ -177,14 +178,14 @@ test.describe("Every public screen has its own URL and survives a reload", () =>
     await screen.locator("[data-slot='where']").click();
     await page.getByRole("dialog").getByRole("button", { name: "in a park" }).click();
     await screen.getByRole("button", { name: "Put it on the map" }).click();
-    const form = page.getByRole("dialog", { name: "The essentials" });
-    await expect(form.getByLabel("What is it called?")).toHaveValue("Let\u2019s worship in a park");
-    await expect(form.getByLabel("Day")).not.toHaveValue("");
-    await form.getByLabel("Day").fill("2099-02-05");
-    await form.getByLabel("Starts").fill("18:00");
-    await form.getByPlaceholder("Where is it held?").fill("Hatfield station");
-    await form.getByRole("button", { name: "See your event" }).click();
-    await page.locator("[data-studio='event']").getByRole("button", { name: "Put it on the map" }).click();
+    await expect(sentence(page)).toHaveValue("Let\u2019s worship in a park");
+    await expect(wizard(page).locator("[data-got='day']")).toBeVisible();
+    await wizard(page).locator("[data-got='day']").click();
+    await wizard(page).getByLabel("Day", { exact: true }).fill("2099-02-05");
+    await wizard(page).getByLabel("Starts").fill("18:00");
+    await onward(page, "where");
+    await page.getByPlaceholder("Where is it held?").fill("Hatfield station");
+    await onward(page, "ready");
     await page.getByRole("button", { name: "Put it on the map now" }).click();
     await page.getByRole("button", { name: "Done" }).click();
     // it lands on Let's, where the new one now stands, and Do shows it too
@@ -652,7 +653,7 @@ test.describe("Back is built from taps only (Chrome's history-manipulation inter
     await page.goto("/");
     await expect(page.locator('[data-cc-pin="event"]')).toHaveCount(1, { timeout: 15_000 });
     const card = page.locator(`${PIN_LISTING}[data-listing^='event:']`);
-    const sheet = page.getByRole("heading", { name: "A new event" });
+    const sheet = page.getByRole("heading", { name: "What are you adding?" });
 
     await openListing(page, EVENT_ID);
     await expect(card).toBeVisible();

@@ -182,7 +182,8 @@ async function uploadImage(file, opts) {
 /** A web address as saved: https:// put in front of a bare one, null when empty. */
 const webAddress = (v) => { const t = String(v == null ? '' : v).trim(); return t ? (/^https?:\/\//i.test(t) ? t : 'https://' + t) : null; };
 
-const DETAILS_LOST = 'It is saved, but not what it costs or what is good to know. Please try again.';
+const DETAILS_LOST = 'It is saved, but not its tags, what it costs or what is good to know. Please try again.';
+const TAGS_LOST = 'It is saved, but not its tags. Please try again.';
 
 // The columns the other dates of an event share with the first (addDates).
 const SAME_ON_EACH_DATE = ['title', 'description', 'category', 'location', 'created_by', 'contributor_id', 'image_url', 'website_url', 'volunteer_openings', 'attendees_visible',
@@ -216,6 +217,7 @@ async function addDates(first, days, form, userId) {
   }
   const photos = await Promise.all((listed.data || []).map((r) => syncListingGallery(sb, 'event', r.id, form.gallery, userId)));
   await Promise.all((listed.data || []).map((r) => window.CCDetails.save('event', r.id, form.details)));
+  await Promise.all((listed.data || []).map((r) => window.CCTags.save('event', r.id, form.words)));
   return (listed.data || []).map((r, i) => ({ ...adaptEvent(r), gallery: photos[i] }));
 }
 
@@ -636,6 +638,8 @@ const NOTIF_TYPE_MAP = {
   place_post_waiting: 'news', place_post_approved: 'news',
   // Migration 225: "Are you still there?" on a running Catch us here (opens the portal)
   pop_up_check: 'event',
+  // Migration 234: a word to whoever runs an event, the day before and as it starts (opens the event)
+  event_host_nudge: 'event',
   contributor_approved: 'admin', contributor_rejected: 'admin',
   admin_elevation_request: 'admin', admin_on_behalf_action: 'admin',
   spam_flag: 'admin', broadcast_flood: 'admin',
@@ -1610,7 +1614,7 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
         if (error) throw error;
         const gallery = await syncListingGallery(window.CC_SUPABASE, 'event', data.id, form.gallery, realUser.id);
         const rest = series ? await addDates(data, more, form, realUser.id) : [];
-        const told = await window.CCDetails.save('event', data.id, form.details);
+        const told = (await Promise.all([window.CCDetails.save('event', data.id, form.details), window.CCTags.save('event', data.id, form.words)])).every(Boolean);
         setEvents((prev) => [{ ...adaptEvent(data), gallery }, ...rest, ...prev]);
         if (rest.length < more.length) toast('The first date is on the map, but not the others. Open the event to add them.', 'red');
         else toast(geo ? (rest.length ? 'All ' + (rest.length + 1) + ' dates are on the map.' : 'Your event is on the map.') : 'Your event is published. We couldn’t place that address on the map with confidence, so edit it and set the pin.', 'green');
@@ -1693,7 +1697,7 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
         if (error) throw error;
         const gallery = await syncListingGallery(window.CC_SUPABASE, 'event', id, form.gallery, realUser.id);
         const rest = more.length ? await addDates(data, more, form, realUser.id) : [];
-        const told = await window.CCDetails.save('event', id, form.details);
+        const told = (await Promise.all([window.CCDetails.save('event', id, form.details), window.CCTags.save('event', id, form.words)])).every(Boolean);
         setEvents((prev) => rest.concat(prev.map((e) => (e.id === id ? { ...adaptEvent(data), status: e.status, gallery } : e))));
         if (rest.length < more.length) toast('Your changes are saved, but the extra dates are not. Please add them again.', 'red');
         else if (!told) toast(DETAILS_LOST, 'red');
@@ -1778,7 +1782,7 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
         const gallery = await syncListingGallery(window.CC_SUPABASE, 'place', data.id, form.gallery, realUser.id);
         // The insert returns a raw row (no category embed); resolve the slug locally.
         setPlaces((prev) => [{ ...adaptPlace(data), category: form.category || '', gallery }, ...prev]);
-        if (await window.CCDetails.save('place', data.id, form.details)) toast('Your place is on the map.', 'green');
+        if ((await Promise.all([window.CCDetails.save('place', data.id, form.details), window.CCTags.save('place', data.id, form.words)])).every(Boolean)) toast('Your place is on the map.', 'green');
         else toast(DETAILS_LOST, 'red');
         finish(true, data);
       } catch (e) {
@@ -1838,7 +1842,7 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
         if (error) throw error;
         const gallery = await syncListingGallery(window.CC_SUPABASE, 'place', id, form.gallery, realUser.id);
         setPlaces((prev) => prev.map((p) => (p.id === id ? { ...adaptPlace(data), category: form.category || p.category, status: p.status, gallery } : p)));
-        if (await window.CCDetails.save('place', id, form.details)) toast('Place updated.', 'green');
+        if ((await Promise.all([window.CCDetails.save('place', id, form.details), window.CCTags.save('place', id, form.words)])).every(Boolean)) toast('Place updated.', 'green');
         else toast(DETAILS_LOST, 'red');
         finish(true);
       } catch (e) {
@@ -2046,7 +2050,8 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
           if (editorSave) setTeamListings((prev) => prev.map((t) => (t.id === org.id ? { ...t, contributor: org } : t)));
           else { setMyContributor(org); setOwnListings((prev) => prev.map((o) => (o.id === org.id ? org : o))); }
         }
-        toast('Profile updated.', 'green');
+        if (await window.CCTags.save('contributor', activeContributorId, fields.words)) toast('Profile updated.', 'green');
+        else toast(TAGS_LOST, 'red');
         finish(true);
       } catch (e) {
         console.warn('[updateContributorProfile]', e);

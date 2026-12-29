@@ -89,7 +89,9 @@ describe("what a listing shows", () => {
     expect(on("place")).toEqual(all("place"));          // founder, 2026-12-23: places show everything
     expect(on("event")).toEqual(["gallery"]);           // ...events only their gallery
     // every key the database offers has a word in the app
-    const S = (loadFrontend("map-v2-strings.tsx").MapV2Strings as { portal: { look: Record<string, Record<string, string>> } }).portal.look;
+    const words = loadFrontend("map-v2-strings.tsx").MapV2Strings;
+    loadFrontend("map-v2-strings-later.tsx", { MapV2Strings: words });
+    const S = (words as { portal: { look: Record<string, Record<string, string>> } }).portal.look;
     for (const r of rows.filter((x) => x.part !== "social")) expect(S[r.part][r.key], `${r.part}.${r.key}`).toBeTruthy();
   });
 });

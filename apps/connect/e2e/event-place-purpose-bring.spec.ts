@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
+import { onward, sentence, wizard } from "./support/wizard";
 import { FAKE_PROJECT, FAKE_PROJECT_CORS, mockAppShell, signInToFakeProject } from "./support/fake-project";
 
 // Founder, 2026-12-17: an event can name the place it happens at, say what it is for, and list what to bring or prepare.
@@ -84,7 +85,7 @@ test.describe("Event pages show the place, purpose and what to bring", () => {
 });
 
 test.describe("Owner form", () => {
-  test("offers the owner's own places and sends place, purpose and bring items on publish", async ({ page }) => {
+  test("offers the owner's own places and sends the place and what to bring on publish", async ({ page }) => {
     const inserts: Record<string, unknown>[] = [];
     await mockAppShell(page, { supabaseUrl: FAKE_PROJECT, anonKey: "e2e-anon-key" });
     await signInToFakeProject(page, { user: { ...ME, id: ORG_ID, fullName: "Anchor Community Church" }, profile: { role: "contributor", contributor_status: "approved" } });
@@ -104,37 +105,40 @@ test.describe("Owner form", () => {
     await page.goto("/");
     await expect(page.locator('[data-screen="discover"]')).toBeVisible({ timeout: 15_000 });
     await page.evaluate(() => (window as unknown as { __cc: { openCreate: (k: string) => void } }).__cc.openCreate("event"));
-    await page.getByRole("button", { name: /^Start from scratch/ }).click();
-    const form = page.getByRole("dialog", { name: "The essentials" });
-    await form.getByLabel("What is it called?").fill("Prayer night");
-    await form.getByLabel("Day").fill(new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10));
-    await form.getByLabel("Starts").fill("18:00");
-    await form.getByRole("group", { name: "At one of your places" }).getByRole("button", { name: "Brooklyn Anchor Campus" }).click();
-    await expect(form.getByPlaceholder("Where is it held?")).toHaveValue("Brooklyn Anchor Campus");
-    await form.locator("[data-kind='church-services']").click();
-    await page.screenshot({ path: "test-results/b-owner-form.png" });
-    await form.getByRole("button", { name: "See your event" }).click();
-
-    // the page editor: purpose and what to bring are parts of the listing, and they show on it before it is up
-    const studio = page.locator("[data-studio='event']");
-    await studio.locator("[data-part='words']").click();
-    await page.getByLabel("What is it for?").fill("  To pray for our city  ");
-    await page.getByRole("button", { name: "Done" }).click();
-    await studio.locator("[data-part='bring']").click();
+    await sentence(page).fill("Prayer night");
+    await onward(page, "when");
+    await wizard(page).getByLabel("Day", { exact: true }).fill(new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10));
+    await wizard(page).getByLabel("Starts").fill("18:00");
+    // the only place she has is guessed, says that it is a guess, and is hers to change
+    await page.goBack();
+    const guessed = wizard(page).locator("[data-got='where']");
+    await expect(guessed).toHaveText("Brooklyn Anchor Campus");
+    await expect(guessed).toHaveAttribute("data-guess", "");
+    await guessed.click();
+    const chosen = wizard(page).getByRole("group", { name: "At one of your places" }).getByRole("button", { name: "Brooklyn Anchor Campus" });
+    await expect(chosen).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByPlaceholder("Where is it held?")).toHaveValue("Brooklyn Anchor Campus");
+    await onward(page, "find");
+    const change = wizard(page).getByRole("button", { name: "Change", exact: true });
+    if (await change.count()) await change.click();
+    await page.locator("[data-kind='church-services']").click();
+    const done = page.getByRole("button", { name: "Done" });
+    if (await done.count()) await done.click();
+    await onward(page, "extras");
+    await wizard(page).locator("[data-part='bring']").click();
     const bring = page.getByRole("dialog", { name: "What to bring" });
     for (const item of ["A Bible", "Water to share", "A Bible"]) {
       await bring.getByRole("textbox").fill(item);
       await bring.getByRole("textbox").press("Enter");
     }
     await bring.getByRole("button", { name: "Done" }).click();
-    await studio.locator("[data-choice='page']").click();
-    await expect(studio.locator("[data-mv2='studio-stage'] [data-lp='bring'] li")).toHaveText(["A Bible", "Water to share"]);
-    await page.screenshot({ path: "test-results/b-owner-studio.png" });
-    await studio.getByRole("button", { name: "Put it on the map" }).click();
+    await expect(wizard(page).locator("[data-mv2='studio-stage'] [data-lp='bring'] li")).toHaveText(["A Bible", "Water to share"]);
+    await onward(page, "ready");
+    await page.screenshot({ path: "test-results/b-owner-form.png" });
     await page.getByRole("button", { name: "Put it on the map now" }).click();
     await expect.poll(() => inserts.length, { timeout: 15_000 }).toBe(1);
     await expect(page.getByRole("dialog", { name: "It is on the map" })).toBeVisible();
-    expect(inserts[0]).toMatchObject({ place_id: PLACE_ID, purpose: "To pray for our city", bring_items: ["A Bible", "Water to share"] });
+    expect(inserts[0]).toMatchObject({ place_id: PLACE_ID, category: "church-services", bring_items: ["A Bible", "Water to share"] });
   });
 
   test("the place choice is hidden when the owner has no place", async ({ page }) => {
@@ -146,8 +150,9 @@ test.describe("Owner form", () => {
     await page.goto("/");
     await expect(page.locator('[data-screen="discover"]')).toBeVisible({ timeout: 15_000 });
     await page.evaluate(() => (window as unknown as { __cc: { openCreate: (k: string) => void } }).__cc.openCreate("event"));
-    await page.getByRole("button", { name: /^Start from scratch/ }).click();
-    await expect(page.getByRole("dialog", { name: "The essentials" }).getByPlaceholder("Where is it held?")).toBeVisible();
+    await sentence(page).fill("Prayer night Friday 6pm");
+    await onward(page, "where");
+    await expect(page.getByPlaceholder("Where is it held?")).toBeVisible();
     await expect(page.getByText("At one of your places")).toHaveCount(0);
   });
 });

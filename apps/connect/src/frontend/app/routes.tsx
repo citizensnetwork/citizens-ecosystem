@@ -48,7 +48,7 @@ const isHandle = (v) => typeof v === 'string' && HANDLE_RE.test(v);
 // news, suggestions, profile, messages, tools) keep working: e-mails and bookmarks hold them. Where each leads: CCPortal.DESTINATIONS.
 const DASHBOARD_TABS = ['today', 'page', 'social', 'people', 'numbers', 'events', 'news', 'suggestions', 'profile', 'messages', 'tools',
   'calendar', 'about', 'accounts', 'team', 'volunteers', 'preferences', 'automatic', 'settings', 'catch-us-here'];
-const ADMIN_TABS = ['applications', 'overview', 'contributors', 'citizens', 'reports'];
+const ADMIN_TABS = ['applications', 'overview', 'contributors', 'explore', 'citizens', 'reports'];
 // Old bookmarks. Replaced (legacy) with Contributors; Create also asks the screen to open its form.
 const ADMIN_LEGACY = { listings: false, create: true };
 

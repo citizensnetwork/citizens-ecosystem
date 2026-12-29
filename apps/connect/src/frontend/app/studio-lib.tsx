@@ -34,6 +34,8 @@ function pinOf(item) {
 // Cost, booking and good to know (listing-details.tsx). A listing that is not up yet starts empty; a saved one has null until they are
 // read, and null is never saved, so an edit made before that cannot empty them.
 const detailsOf = (it) => (it.details ? window.CCDetails.clean(it.details) : it.id && it.id !== NEW_ID ? null : window.CCDetails.clean(null));
+// The words it carries (tags-lib.tsx): the same rule. null until they are read, and null is never saved.
+const wordsOf = (it) => (it.words ? window.CCTags.clean(it.words) : it.id && it.id !== NEW_ID ? null : window.CCTags.clean(null));
 const guestList = (v) => (GUEST_LISTS.indexOf(v) !== -1 ? v : 'authenticated');
 
 function eventForm(e) {
@@ -44,7 +46,7 @@ function eventForm(e) {
     coverPhoto: text(it.coverPhoto), gallery: (it.gallery || []).slice(), socials: Object.assign({}, it.socials), website: text(it.website),
     bring: (it.bringItems || []).slice(), volunteeringEnabled: !!it.volunteeringEnabled, attendeesVisible: guestList(it.attendeesVisible),
     letsStarter: text(it.letsStarter), every: '', times: 4, dates: [], launchBroadcast: '',
-    maxGuests: window.EventExtras.guestLimit(it.maxGuests), details: detailsOf(it),
+    maxGuests: window.EventExtras.guestLimit(it.maxGuests), details: detailsOf(it), words: wordsOf(it),
   });
 }
 function placeForm(p) {
@@ -52,7 +54,7 @@ function placeForm(p) {
   return Object.assign(pinOf(it), {
     name: text(it.name), category: text(it.category), description: text(it.description), address: text(it.address), openHours: text(it.openHours),
     phone: text(it.phone), website: text(it.website), coverPhoto: text(it.coverPhoto), gallery: (it.gallery || []).slice(),
-    socials: Object.assign({}, it.socials), volunteeringEnabled: !!it.volunteeringEnabled, details: detailsOf(it),
+    socials: Object.assign({}, it.socials), volunteeringEnabled: !!it.volunteeringEnabled, details: detailsOf(it), words: wordsOf(it),
   });
 }
 /** The Contributor's own page: the fields the profile save takes, all of them, so saving one never clears another. */
@@ -61,7 +63,7 @@ function pageForm(c) {
   return {
     profilePhoto: text(it.profilePhoto), bio: text(it.bio), website: text(it.website), contactEmail: text(it.contactEmail), location: text(it.location),
     noFixedLocation: !!it.noFixedLocation, openToCollaborate: !!it.openToCollaborate, socials: Object.assign({}, it.socials),
-    gallery: (it.gallery || []).slice(), category: text(it.category),
+    gallery: (it.gallery || []).slice(), category: text(it.category), words: wordsOf(it),
   };
 }
 const formOf = (type: string, item) => (type === 'event' ? eventForm(item) : type === 'place' ? placeForm(item) : pageForm(item));
@@ -78,6 +80,7 @@ function fromDraft(type, data) {
     const v = saved[k];
     if (v === undefined || v === null) return;
     if (k === 'details') { form[k] = window.CCDetails.clean(v); return; }
+    if (k === 'words') { form[k] = window.CCTags.clean(v); return; }
     if (k === 'lat' || k === 'lng') { if (Number.isFinite(v)) form[k] = v; return; }
     if (Array.isArray(form[k])) { if (Array.isArray(v)) form[k] = v.filter((x) => typeof x === 'string'); return; }
     if (typeof v === typeof form[k] && !Array.isArray(v)) form[k] = v;
@@ -107,14 +110,14 @@ function itemOf(type, form, base) {
       isLive: !!(start && end && start.getTime() <= now && now <= end.getTime()),
       location: [form.location, form.address].filter(Boolean).join(', '), address: [form.location, form.address].filter(Boolean).join(', '),
       lat: form.lat, lng: form.lng, placeId: form.placeId, coverPhoto: form.coverPhoto, gallery: form.gallery, socials: form.socials, website: form.website,
-      volunteeringEnabled: form.volunteeringEnabled, attendeesVisible: form.attendeesVisible, letsStarter: form.letsStarter, maxGuests: window.EventExtras.guestLimit(form.maxGuests), details: form.details,
+      volunteeringEnabled: form.volunteeringEnabled, attendeesVisible: form.attendeesVisible, letsStarter: form.letsStarter, maxGuests: window.EventExtras.guestLimit(form.maxGuests), details: form.details, words: form.words,
     });
   }
   if (type === 'place') {
     return Object.assign({ id: NEW_ID, status: 'published', tags: [], associatedEventIds: [], followerCount: 0 }, was, {
       name: form.name, category: form.category, description: form.description, address: form.address, openHours: form.openHours, phone: form.phone,
       website: form.website, lat: form.lat, lng: form.lng, coverPhoto: form.coverPhoto, gallery: form.gallery, socials: form.socials,
-      volunteeringEnabled: form.volunteeringEnabled, details: form.details,
+      volunteeringEnabled: form.volunteeringEnabled, details: form.details, words: form.words,
     });
   }
   return Object.assign({}, was, form, { location: form.noFixedLocation ? '' : form.location });
@@ -153,7 +156,8 @@ function filled(part, type, form) {
     case 'kind': return has(form.category);
     case 'cost': return !!form.details && (has(form.details.cost) || has(form.details.booking));
     case 'booking': return !!form.details && has(form.details.booking);
-    case 'know': return !!form.details && form.details.know.length > 0;
+    case 'know': return (!!form.details && form.details.know.length > 0) || (!!form.words && form.words.know.length > 0);
+    case 'tags': return !!form.words && form.words.find.length > 0;
     default: return true;
   }
 }
@@ -229,9 +233,9 @@ function hoursOf(week) {
 
 /** The parts of each kind of listing, in the order the editor lists them. */
 const PARTS = {
-  event: ['name', 'photos', 'words', 'when', 'where', 'kind', 'cost', 'bring', 'know', 'reach', 'guests', 'cohosts', 'buttons', 'rows'],
-  place: ['name', 'photos', 'words', 'where', 'hours', 'kind', 'know', 'booking', 'reach', 'guests', 'about', 'buttons', 'rows'],
-  contributor: ['photos', 'words', 'kind', 'where', 'reach', 'about', 'services', 'buttons', 'rows'],
+  event: ['name', 'photos', 'words', 'when', 'where', 'kind', 'tags', 'cost', 'bring', 'know', 'reach', 'guests', 'cohosts', 'buttons', 'rows'],
+  place: ['name', 'photos', 'words', 'where', 'hours', 'kind', 'tags', 'know', 'booking', 'reach', 'guests', 'about', 'buttons', 'rows'],
+  contributor: ['photos', 'words', 'kind', 'tags', 'where', 'reach', 'about', 'services', 'buttons', 'rows'],
 };
 // What each part looks like on the pages of Connect. The first that holds the pressed element wins, so the narrow ones stand first.
 const SEEN_AS = [
@@ -255,6 +259,8 @@ const SEEN_AS = [
   ['rows', "[data-row-kind]"],
   ['photos', '.ex-ncard'],
 ];
+/** Where a part is on a page: the other way round. */
+const seenAs = (part: string) => SEEN_AS.filter((s) => s[0] === part).map((s) => s[1]).join(', ');
 const allParts = SEEN_AS.map((s) => s[1]).join(', ');
 /** The part of a page that holds this element, '' for none, or for one this kind of listing cannot change. */
 function partAt(el, type) {
@@ -277,6 +283,6 @@ const withPhotos = (list) => ({ coverPhoto: list[0] || '', gallery: list.slice(1
 
 export const CCStudio = {
   MOST_DATES, PHOTOS_MAX, GUEST_LISTS, EVERY, WEEK, PARTS, NEW_ID, allParts,
-  formOf, copyOf, fromDraft, itemOf, missing, filled, datesOf, seriesFor, otherDates, weekOf, hoursOf, partAt, same, moved, photosOf, withPhotos,
+  formOf, copyOf, fromDraft, itemOf, missing, filled, datesOf, seriesFor, otherDates, weekOf, hoursOf, partAt, seenAs, same, moved, photosOf, withPhotos,
 };
 window.CCStudio = CCStudio;

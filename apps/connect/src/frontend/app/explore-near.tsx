@@ -319,6 +319,7 @@ function Panel(props: Props) {
           h('div', { className: 'ex-near-top' }, h('button', { type: 'button', className: 'ex-near-tuck', 'data-pull': '', title: low ? W.near.show : W.near.lower, onClick: tap(() => to(low ? 'up' : 'low')) }, h('b', null, W.near.title), h('small', { 'aria-live': 'polite' }, x.loaded ? count : '')),
             h('button', { type: 'button', className: 'ex-link', onClick: full }, W.near.all),
             desk && open ? h('button', { type: 'button', className: 'ex-rd', 'data-quiet': '', 'aria-label': W.near.lower, onClick: () => to('low') }, h(K.Ico, { n: 'x', s: 18 })) : null),
+          low ? null : h(window.ExploreMoments.Row, { rows: x.rows, small: true }),
           kinds.length ? h(K.Side, { className: 'ex-kinds', role: 'group', 'aria-label': W.near.kinds }, kinds.map((k): Chip & { icon: IconName } => ({ id: k.id, label: (W.kinds as Record<string, string>)[k.id] || window.ExploreSheets.whereName(k.id as WhereId), on: now === k, icon: k.icon as IconName, go: tap(() => { setKind(k.id); setSel(''); to('up'); }) }))
             .map((k) => h('button', { key: k.id, type: 'button', className: 'ex-pill', 'data-kind': k.id, 'aria-pressed': k.on, onClick: k.go }, h(K.Ico, { n: k.icon, s: 18 }), k.label))) : null,
           low ? null : h(React.Fragment, null,

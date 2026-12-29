@@ -5,7 +5,7 @@
 const h = React.createElement;
 const { useState, useEffect, useRef } = React;
 
-const W = () => window.MapV2Strings.portal.door;
+const W = () => window.MapV2Strings.door;
 function initials(name) {
   const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
   return ((parts[0] || 'C')[0] + (parts[1] ? parts[1][0] : '')).toUpperCase();
@@ -296,7 +296,7 @@ function Page({ space }: { space?: string }) {
   const between = app.authed ? h(React.Fragment, null,
     h(As, { list: who, who: now, me, onPick: pick }),
     now === me ? h(window.MePerson.AboutMe, { app, onEdit: () => setPanel('About') }) : h(window.MeIdentity.AboutUs, { app, who: now }),
-    h(ShareBox, { key: now.id, app, who: now, me, up: notes.length > 0, version: gone, drafts, setDrafts, onUp, onSee: setSeen, onSelf: () => setAs(me.id) })) : null;
+    h(ShareBox, { key: now.id, app, who: now, up: notes.length > 0, version: gone, drafts, setDrafts, onUp, onSee: setSeen, onSelf: () => setAs(me.id) })) : null;
   const sheet = sheets[panel];
   const placing = facePhoto.sheet || coverPhoto.sheet;
   // what is behind an open sheet is out of reach until it is closed

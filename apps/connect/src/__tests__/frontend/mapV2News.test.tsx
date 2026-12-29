@@ -267,8 +267,8 @@ describe("where the reader is wired", () => {
     expect(build.indexOf("'map-v2-news.tsx'")).toBeLessThan(build.indexOf("'map-v2-sheet.tsx'"));
     expect(html).toContain("app/map-v2-news.tsx?v=20261217h");
     expect(html).toContain("app/profiles.tsx?v=20261226z");
-    expect(html).toContain("app/contributor-profile.tsx?v=20261229a");
-    expect(html).toContain("app/map-v2-strings.tsx?v=20261228a");
+    expect(html).toContain("app/contributor-profile.tsx?v=20261229c");
+    expect(html).toContain("app/map-v2-strings.tsx?v=20261229b");
   });
 
   it("adds only the scrim blur and the reading width, and the card motion follows the duration token", () => {

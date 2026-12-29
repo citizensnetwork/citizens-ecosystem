@@ -8,7 +8,9 @@
 //    identitiesOf(app)   the person first, then what they own, then what they help with. Only real seats (team_memberships, store.tsx)
 //    kindsOf(who, has)   what this one may share. The database decides again: a Moment is its owner's, a post and an update an editor's too
 //    Switch              "You're here as", drawn only when there is somebody else to be
-//    ShareBox            one line that opens; the kind decides where it goes. Every kind is a real way to share that existed before this page
+//    ShareBox            one line that opens; the kind decides where it goes. The one box for sharing: Me has it, and the portal's Social
+//                        section (founder, 2026-12-29). A post takes several photos, its own date and can be a Moment too; a Moment can be
+//                        about one place or event, whose pin then wears the ring
 //    NoteSheet           what is up now, opened: where it shows, and what can still be done with it
 //    Hero                the picture, the plate and the name of an organisation (the person's own is in connect-me.tsx: theirs can be changed)
 //    HeroTools           what stands on either picture: the settings (the crown is the shell's, over every screen: shell.tsx, PhoneChrome)
@@ -50,6 +52,7 @@ interface App {
   isContributor: boolean;
   assistMode: boolean;
   ownEvents: EventRow[];
+  ownPlaces?: PlaceRow[];
   places: PlaceRow[];
   volunteerApps: { status: string }[];
   toast: (words: string, tone?: string) => void;
@@ -61,15 +64,17 @@ interface App {
   newsPosts?: { contributorId?: string; body?: string }[];
   shareLink: (to: { page: string; params: Record<string, string> }) => void;
   leaveTeam: (id: string) => Promise<boolean>;
-  createNewsPost: (form: { title: string; body: string; image?: string; photos?: { file: File; alt: string }[] }, done: (ok: boolean) => void) => void;
+  createNewsPost: (form: { title: string; body: string; image?: string; date?: string; photos?: { file: File; alt: string }[]; asMoment?: boolean; aboutPlaceId?: string | null; aboutEventId?: string | null }, done: (ok: boolean) => void) => void;
 }
 /** What somebody has begun to share: kept while the app is open, one for each identity. */
-interface Draft { kind: Kind | ''; text: string; title: string; alt: string; photo: File | null; place: PlaceRow | null; event: string; gather: string }
+interface Draft { kind: Kind | ''; text: string; title: string; photos: Shot[]; place: PlaceRow | null; event: string; gather: string; day: string; also: boolean; about: string }
+interface Shot { file: File; alt: string }
 
 const ME = 'me';
-const EMPTY: Draft = { kind: '', text: '', title: '', alt: '', photo: null, place: null, event: '', gather: '' };
+const EMPTY: Draft = { kind: '', text: '', title: '', photos: [], place: null, event: '', gather: '', day: '', also: false, about: '' };
 const TITLE_MAX = 200;      // news_posts.title
 const POST_MAX = 5000;      // news_posts.body
+const POST_PHOTOS = 10;     // news_post_media, for one post
 const LEFT_FROM = 40;       // the count of characters left appears near the end only
 const FOUND = 3;            // places offered at a time
 const SOON = 6;             // events on the row under "What's next"
@@ -94,7 +99,7 @@ function shortName(name: string): string {
 }
 
 function asIdentity(c: Listing, role: Role): Identity {
-  const name = c.name || window.MapV2Strings.portal.door.mine;
+  const name = c.name || window.MapV2Strings.door.mine;
   const area = c.noFixedLocation || !window.ContributorProfile ? '' : window.ContributorProfile.areaOf(c.location) || '';
   return { id: c.id, role, name, short: shortName(name), photo: c.profilePhoto || '', cover: c.coverPhoto || '', colour: colourOf(c.category), bio: c.bio || '', slug: c.slug || '', kind: c.kind || '', area, verified: !!c.verified };
 }
@@ -176,16 +181,35 @@ function usePin(app: App, who: Identity): Pin | null {
   if (who.role === 'me') return null;
   const place = (app.places || []).find((p) => p.organizerId === who.id && Number.isFinite(p.lat) && Number.isFinite(p.lng) && (p.status || 'published') === 'published');
   if (!place) return out ? { key: 'contributor:' + who.id, icon: 'Store' } : null;
-  const as = Object.assign({}, place, { type: 'place' });
+  return pinOf('place', place);
+}
+function pinOf(type: 'place' | 'event', item: { id: string }): Pin {
+  const as = Object.assign({}, item, { type });
   const tile = window.MapV2Explore && window.MapV2Explore.tileFor(as);
   const cat = window.DATA.getItemCategory(as);
-  return { key: 'place:' + place.id, icon: (tile && tile.icon) || (cat && cat.icon) || 'MapPin' };
+  return { key: type + ':' + item.id, icon: (tile && tile.icon) || (cat && cat.icon) || 'MapPin' };
+}
+
+interface Topic { key: string; type: 'place' | 'event'; id: string; name: string; item: { id: string } }
+/** What a Moment of an organisation can be about: its places, and its events still to come. The ring goes round that one. */
+function topicsOf(places: PlaceRow[], ahead: EventRow[]): Topic[] {
+  return places.filter((p) => (p.status || 'published') === 'published').map((p): Topic => ({ key: 'place:' + p.id, type: 'place', id: p.id, name: p.name || '', item: p }))
+    .concat(ahead.map((e): Topic => ({ key: 'event:' + e.id, type: 'event', id: e.id, name: e.title || '', item: e }))).filter((t) => t.name);
+}
+
+/** One photo of a post: what it is, what is in it, and a way to leave it out. */
+function PostPhoto({ shot, n, onAlt, onOff }: { shot: Shot; n: number; onAlt: (alt: string) => void; onOff: () => void }) {
+  const W = T();
+  const thumb = useThumb(shot.file);
+  return h('li', null, thumb ? h('img', { src: thumb, alt: '', draggable: false }) : h('i'),
+    h('input', { type: 'text', className: 'me-share-field', 'data-gap': 'alt', 'aria-label': W.photoAltOf(n), placeholder: W.photoAlt, maxLength: window.EventUpdates.ALT_MAX, value: shot.alt, onChange: (e: React.ChangeEvent<HTMLInputElement>) => onAlt(e.target.value) }),
+    h('button', { type: 'button', className: 'me-share-photo-do', 'aria-label': W.photoOffOf(n), onClick: onOff }, h(Glyph, { name: 'X', size: 20 })));
 }
 
 /** The organisation's own pin wearing the ring, on plain ground: no made-up streets (founder, 2026-12-27). */
-function OnMap({ who, pin }: { who: Identity; pin: Pin }) {
+function OnMap({ who, pin, name }: { who: Identity; pin: Pin; name?: string }) {
   return h('span', { className: 'me-onmap', 'aria-hidden': 'true' },
-    h('span', null, h('span', { className: 'me-onmap-pin' }, h(Glyph, { name: pin.icon, size: 19 })), h('b', null, who.short)));
+    h('span', null, h('span', { className: 'me-onmap-pin' }, h(Glyph, { name: pin.icon, size: 19 })), h('b', null, name || who.short)));
 }
 
 const Said = ({ words }: { words: string }) => (words.trim() ? h('small', null, words.trim()) : h('i'));
@@ -217,12 +241,12 @@ const EXAMPLE: Partial<Record<Kind, string>> = { gather: 'Users', event: 'Calend
  * What the chosen kind will look like once it is out (founder, 2026-12-26). It is drawn from what is already chosen and typed;
  * what is still missing is a grey line, never a made-up example. A Moment of somebody with a pin shows the pin wearing the ring.
  */
-function Example({ who, kind, words, title, icon, photo, pin, event }: { who: Identity; kind: Kind; words: string; title: string; icon: string; photo: string; pin: Pin | null; event?: EventRow }) {
+function Example({ who, kind, words, title, icon, photo, pin, about, event }: { who: Identity; kind: Kind; words: string; title: string; icon: string; photo: string; pin: Pin | null; about?: string; event?: EventRow }) {
   const ring = kind === 'note' || kind === 'moment';
   const day = kind === 'update' && event ? window.MapV2Time.dateParts(event.startsAt || event.date || '') : null;
   const shot = photo ? h('img', { src: photo, alt: '', draggable: false }) : null;
   if (kind === 'moment' && pin) {
-    return h(React.Fragment, null, h(OnMap, { who, pin }), shot,
+    return h(React.Fragment, null, h(OnMap, { who, pin, name: about }), shot,
       h('span', { className: 'me-example-line', 'data-small': '' }, h('span', { className: 'me-ringed' }, h(Face, { who, size: 26 })), h('span', null, h(Said, { words }))));
   }
   const head = ring ? who.short : title;
@@ -343,7 +367,7 @@ const limitOf = (kind: Kind) => (kind === 'note' || kind === 'moment' ? window.C
  * One line until it is pressed or has something in it. Then the example of what goes out opens under the words, the button stands
  * right under it, and the arrows (or a swipe) change what it will be. The words stay where they are typed.
  */
-function ShareBox({ app, who, me, up, version, drafts, setDrafts, onSelf, onUp, onSee }: { app: App; who: Identity; me: Identity; up: boolean; version: number; drafts: Record<string, Draft>; setDrafts: (next: (was: Record<string, Draft>) => Record<string, Draft>) => void; onSelf: () => void; onUp: (id: string, notes: Note[]) => void; onSee: (n: Note) => void }) {
+function ShareBox({ app, who, up, version, drafts, setDrafts, onSelf, onUp, onSee, onSent }: { app: App; who: Identity; up: boolean; version?: number; drafts: Record<string, Draft>; setDrafts: (next: (was: Record<string, Draft>) => Record<string, Draft>) => void; onSelf?: () => void; onUp?: (id: string, notes: Note[]) => void; onSee?: (n: Note) => void; onSent?: (kind: Kind) => void }) {
   const W = T();
   const [touched, setTouched] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -364,11 +388,14 @@ function ShareBox({ app, who, me, up, version, drafts, setDrafts, onSelf, onUp, 
   const set = (patch: Partial<Draft>) => { setNote(''); setDrafts((was) => Object.assign({}, was, { [who.id]: Object.assign({}, was[who.id] || EMPTY, patch) })); };
   const next = (by: number) => kinds[(kinds.indexOf(kind) + by + kinds.length) % kinds.length];
   const { hold, turn } = useSwipe((by) => { if (!busy) set({ kind: next(by) }); });
+  const day = draft.day || new Date().toLocaleDateString('en-CA');              // YYYY-MM-DD where they are
   const planned = kind === 'event' || kind === 'gather';                       // the form that opens next asks for the rest
   const pictured = !planned && !(kind === 'post' && who.role !== 'owner');     // a post's photos are its owner's to add (migration 219)
-  const photo = pictured ? draft.photo : null;
+  const shots = pictured ? draft.photos : [];
+  const photo = shots.length ? shots[0].file : null;                          // every other kind carries one: the first
+  const many = kind === 'post';
   const thumb = useThumb(photo);
-  const open = touched || !!(draft.text || draft.title || draft.photo || draft.place || draft.gather);
+  const open = touched || !!(draft.text || draft.title || draft.photos.length || draft.place || draft.gather);
   // a browser that cannot size the box to its words is helped along
   useEffect(() => {
     const el = area.current;
@@ -377,10 +404,10 @@ function ShareBox({ app, who, me, up, version, drafts, setDrafts, onSelf, onUp, 
     el.style.height = el.scrollHeight + 'px';
   }, [draft.text, open]);
 
-  const self = (className: string) => h('button', { type: 'button', className, 'data-share': 'self', onClick: () => {
+  const self = (className: string) => !onSelf ? null : h('button', { type: 'button', className, 'data-share': 'self', onClick: () => {
     // the words come along, unless the person had begun something of their own
     const mine = drafts[ME] || EMPTY;
-    if (draft.text.trim() && !mine.text.trim()) setDrafts((was) => Object.assign({}, was, { [ME]: Object.assign({}, EMPTY, { text: draft.text, photo: draft.photo }), [who.id]: EMPTY }));
+    if (draft.text.trim() && !mine.text.trim()) setDrafts((was) => Object.assign({}, was, { [ME]: Object.assign({}, EMPTY, { text: draft.text, photos: draft.photos.slice(0, 1) }), [who.id]: EMPTY }));
     onSelf();
   } }, W.asSelf);
 
@@ -392,24 +419,30 @@ function ShareBox({ app, who, me, up, version, drafts, setDrafts, onSelf, onUp, 
   const described = kind === 'post' || kind === 'place' || kind === 'update';          // a note has no place for a photo's words
   const event = events.find((e) => e.id === draft.event) || events[0];
   const places: PlaceRow[] = (app.places || []).filter((p) => UUID.test(p.id) && p.name && (p.status || 'published') === 'published');
+  // a Moment is its owner's, so is a post that is a Moment too
+  const also = kind === 'post' && who.role === 'owner' && draft.also;
+  const topics = kind === 'moment' || also ? topicsOf(app.ownPlaces || [], split.upcoming) : [];
+  const topic = topics.find((t) => t.key === draft.about) || null;
   const starters = window.LETS.STARTERS;
   const starter = starters.find((s) => s.id === draft.gather);
   // what is still to be filled in, in the order it stands: pressing the button goes to the first of them
   const gaps = [
     [!planned && (!draft.text.trim() || left < 0), 'textarea'], [kind === 'post' && !draft.title.trim(), "[data-gap='title']"], [kind === 'gather' && !starter, '[data-starter]'],
-    [!!photo && described && !draft.alt.trim(), "[data-gap='alt']"], [kind === 'place' && !draft.place, '.me-share-place input'],
+    [described && (many ? shots : shots.slice(0, 1)).some((x) => !x.alt.trim()), "[data-gap='alt']"], [kind === 'place' && !draft.place, '.me-share-place input'],
   ].filter((g) => g[0]).map((g) => String(g[1]));
   const full = !gaps.length;
 
   const choose = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const picked = e.target.files && e.target.files[0];
+    const picked = Array.from<File>(e.target.files || []).slice(0, many ? POST_PHOTOS - draft.photos.length : 1);
     e.target.value = '';
-    if (!picked) return;
-    setPicking(true);                                   // nothing goes out without the photo that is on its way
-    const f = await window.CCPhoto.shrink(picked);      // a phone's photo, small enough to send, before its size is judged
+    if (!picked.length) return;
+    setPicking(true);                                                    // nothing goes out without the photo that is on its way
+    const small = await Promise.all(picked.map((f) => window.CCPhoto.shrink(f)));      // a phone's photo, small enough to send, before its size is judged
     setPicking(false);
-    const bad = window.CCPlacePosts.photoProblem(f);
-    if (bad) { setTouched(true); setNote(bad); } else set({ photo: f });
+    const bad = small.map((f) => window.CCPlacePosts.photoProblem(f)).filter(Boolean)[0];
+    const good = small.filter((f) => !window.CCPlacePosts.photoProblem(f)).map((f): Shot => ({ file: f, alt: '' }));
+    if (good.length) set({ photos: many ? draft.photos.concat(good) : good });
+    if (bad) { setTouched(true); setNote(bad); }
   };
   const finish = (words: string) => {
     if (words) app.toast(words, 'gold');
@@ -417,6 +450,7 @@ function ShareBox({ app, who, me, up, version, drafts, setDrafts, onSelf, onUp, 
     setTouched(false);
     setSent((n) => n + 1);
     forgetPage(who);
+    if (onSent) onSent(kind);
     if (form.current) form.current.focus({ preventScroll: true });      // the button that was pressed is gone
   };
   const send = async (e: React.FormEvent) => {
@@ -431,21 +465,22 @@ function ShareBox({ app, who, me, up, version, drafts, setDrafts, onSelf, onUp, 
     try {
       if (kind === 'note' || kind === 'moment') {
         const image = photo ? await window.uploadImage(photo, { scope: 'event-cover' }) : '';
-        const r = await window.CCMoments.post(sb, isMe ? app.realUser.id : { contributorId: who.id }, draft.text, image);
+        const r = await window.CCMoments.post(sb, isMe ? app.realUser.id : { contributorId: who.id }, draft.text, image, undefined, topic || undefined);
         if (r.status === 'posted') finish(W.done[kind]);
         else setNote(r.status === 'limit' ? W.full(window.CCMoments.MAX_LIVE) : r.status === 'not_allowed' ? W.notAllowed : W.failed);
       } else if (kind === 'place' && draft.place) {
         try {
-          const post = await window.CCPlacePosts.send(sb, draft.place.id, app.realUser.id, { body: draft.text, photo, alt: draft.alt });
+          const post = await window.CCPlacePosts.send(sb, draft.place.id, app.realUser.id, { body: draft.text, photo, alt: shots.length ? shots[0].alt : '' });
           finish(post && post.status === 'approved' ? window.CCPlacePosts.STR.posted : window.CCPlacePosts.STR.sent);
         } catch (err) { setNote(window.CCPlacePosts.reasonFor(err)); }
       } else if (kind === 'update' && event) {
-        const r = await window.EventUpdates.send(event.id, { text: draft.text, photo, alt: draft.alt });
+        const r = await window.EventUpdates.send(event.id, { text: draft.text, photo, alt: shots.length ? shots[0].alt : '' });
         app.noteUpdate(event.id, r.words);
         finish(window.MapV2Strings.sheet.updates.posted(r.told));
       } else if (kind === 'post') {
         // the store says how it went
-        const ok = await new Promise<boolean>((done) => { app.createNewsPost({ title: draft.title.trim(), body: draft.text.trim(), photos: photo ? [{ file: photo, alt: draft.alt.trim() }] : [] }, done); });
+        const ok = await new Promise<boolean>((done) => { app.createNewsPost({ title: draft.title.trim(), body: draft.text.trim(), date: day, photos: shots.map((x) => ({ file: x.file, alt: x.alt.trim() })),
+          asMoment: also, aboutPlaceId: also && topic && topic.type === 'place' ? topic.id : null, aboutEventId: also && topic && topic.type === 'event' ? topic.id : null }, done); });
         if (ok) finish('');
       }
     } catch (err) { setNote(W.failed); }
@@ -453,15 +488,16 @@ function ShareBox({ app, who, me, up, version, drafts, setDrafts, onSelf, onUp, 
   };
 
   const asks = isMe ? W.askMe(who.short) : W.askOrg(who.short);
-  const why = kind === 'moment' && pin ? W.whyPin : kind === 'post' && who.role !== 'owner' ? W.whyPostFor(who.short)
+  const rings = topic ? pinOf(topic.type, topic.item) : pin;
+  const why = kind === 'moment' && rings ? W.whyPin : kind === 'post' && who.role !== 'owner' ? W.whyPostFor(who.short)
     : kind === 'place' && draft.place ? (window.CCPlacePosts.looksAfter(app, draft.place.organizerId) ? W.whyPlaceMine : W.whyPlace(draft.place.name || '')) : W.why[kind];
-  const camera = pictured ? h('button', { type: 'button', className: 'me-share-photo-do', disabled: busy || picking, 'aria-label': draft.photo ? W.photoOff : W.photo, title: draft.photo ? W.photoOff : W.photo,
-    onClick: () => { if (draft.photo) set({ photo: null, alt: '' }); else if (file.current) file.current.click(); } }, h(Glyph, { name: draft.photo ? 'X' : 'Camera', size: 20 })) : null;
+  const camera = pictured ? h('button', { type: 'button', className: 'me-share-photo-do', disabled: busy || picking || (many && shots.length >= POST_PHOTOS), 'aria-label': photo && !many ? W.photoOff : W.photo, title: photo && !many ? W.photoOff : W.photo,
+    onClick: () => { if (photo && !many) set({ photos: [] }); else if (file.current) file.current.click(); } }, h(Glyph, { name: photo && !many ? 'X' : 'Camera', size: 20 })) : null;
   const arrow = (by: number) => h('button', { type: 'button', className: 'me-share-turn', 'data-turn': by < 0 ? 'back' : 'on', disabled: busy, 'aria-label': W.turnTo(W.kinds[next(by)]), onClick: () => turn(by) }, h(Glyph, { name: by < 0 ? 'ChevronLeft' : 'ChevronRight', size: 18 }));
   const titled = kind === 'post' ? draft.title.trim() : kind === 'update' && event ? event.title || '' : kind === 'gather' && starter ? starter.label : '';
   return h('div', { className: 'me-share-set' },
     h('form', { ref: form, noValidate: true, tabIndex: -1, className: 'me-share', 'aria-label': W.share, 'data-share-as': who.id, 'data-kind-now': kind, 'data-open': open ? '' : undefined, onSubmit: send },
-      h('input', { ref: file, type: 'file', accept: PHOTOS, hidden: true, 'aria-label': W.photo, onChange: choose }),
+      h('input', { ref: file, type: 'file', accept: PHOTOS, multiple: many, hidden: true, 'aria-label': W.photo, onChange: choose }),
       h('div', { className: 'me-share-top' }, h('span', { className: 'me-ringed', 'data-off': up ? undefined : '' }, h(Face, { who, size: 42 })),
         h('div', { className: 'me-share-words' }, open ? h('small', { 'aria-hidden': 'true' }, asks) : null,
           h('textarea', { ref: area, rows: 1, value: draft.text, 'aria-label': asks, placeholder: !open ? asks : isMe ? W.hintMe : W.hintOrg, 'aria-describedby': open ? 'me-share-why' : undefined,
@@ -471,12 +507,19 @@ function ShareBox({ app, who, me, up, version, drafts, setDrafts, onSelf, onUp, 
       open && kind === 'gather' ? h('div', { className: 'me-share-lets me-hs', 'data-hscroll': '', role: 'group', 'aria-label': W.whichGather }, starters.map((s) => h('button', { key: s.id, type: 'button', 'data-starter': s.id, 'aria-label': s.label, 'aria-pressed': s.id === draft.gather, onClick: () => set({ gather: s.id }) }, s.label.replace(/^let['\u2019]s\s+/i, '')))) : null,
       open && kind === 'update' && event && events.length > 1 ? h('select', { className: 'me-share-field', 'aria-label': W.whichEvent, value: event.id, onChange: (e: React.ChangeEvent<HTMLSelectElement>) => set({ event: e.target.value }) },
         events.map((e) => h('option', { key: e.id, value: e.id }, [e.title, e.startsAt ? window.MapV2Time.dateLine(e.startsAt) : ''].filter(Boolean).join(W.comma)))) : null,
-      open && photo && described ? h('input', { type: 'text', className: 'me-share-field', 'data-gap': 'alt', 'aria-label': W.photoAlt, placeholder: W.photoAlt, maxLength: window.EventUpdates.ALT_MAX, value: draft.alt, onChange: (e: React.ChangeEvent<HTMLInputElement>) => set({ alt: e.target.value }) }) : null,
+      open && photo && described && !many ? h('input', { type: 'text', className: 'me-share-field', 'data-gap': 'alt', 'aria-label': W.photoAlt, placeholder: W.photoAlt, maxLength: window.EventUpdates.ALT_MAX, value: shots[0].alt, onChange: (e: React.ChangeEvent<HTMLInputElement>) => set({ photos: [{ file: photo, alt: e.target.value }] }) }) : null,
+      open && many && shots.length ? h('ul', { className: 'me-share-shots', role: 'list' }, shots.map((x, i) => h(PostPhoto, { key: x.file.name + x.file.lastModified + i, shot: x, n: i + 1,
+        onAlt: (alt) => set({ photos: shots.map((y, k) => (k === i ? { file: y.file, alt } : y)) }), onOff: () => set({ photos: shots.filter((_, k) => k !== i) }) }))) : null,
+      open && kind === 'post' ? h('div', { className: 'me-share-extra' },
+        h('label', null, h('span', null, W.day), h('input', { type: 'date', value: day, onChange: (e: React.ChangeEvent<HTMLInputElement>) => set({ day: e.target.value }) })),
+        who.role === 'owner' ? h('button', { type: 'button', 'aria-pressed': also ? 'true' : 'false', onClick: () => set({ also: !also, about: '' }) }, W.also) : null) : null,
+      open && topics.length ? h('select', { className: 'me-share-field', 'aria-label': W.about, value: topic ? topic.key : '', onChange: (e: React.ChangeEvent<HTMLSelectElement>) => set({ about: e.target.value }) },
+        h('option', { value: '' }, W.aboutAll), topics.map((t) => h('option', { key: t.key, value: t.key }, W.aboutOne(t.name)))) : null,
       open ? h('div', { className: 'me-share-more' }, h('div', null, h('hr'),
         h('div', { className: 'me-share-act', 'data-hscroll': '' }, arrow(-1),
           h('div', Object.assign({ className: 'me-example', 'data-shape': kind, 'aria-hidden': kind === 'place' ? undefined : true }, hold),
             kind === 'place' ? h(React.Fragment, null, thumb ? h('img', { src: thumb, alt: '', draggable: false }) : null, h(PlacePart, { places, picked: draft.place, words: draft.text, onPick: (place) => set({ place }) }))
-              : h(Example, { who, kind, words: draft.text, title: titled, icon: starter && kind === 'gather' ? starter.icon : '', photo: thumb, pin, event })),
+              : h(Example, { who, kind, words: draft.text, title: titled, icon: starter && kind === 'gather' ? starter.icon : '', photo: thumb, pin: rings, about: topic ? topic.name : '', event })),
           arrow(1),
           h('div', Object.assign({ className: 'me-share-go' }, hold),
             h('button', { type: 'submit', className: 'me-share-send', disabled: busy || picking || !ready, 'aria-disabled': full ? undefined : true }, busy ? W.sending : W.send[kind]), camera)),
@@ -484,7 +527,7 @@ function ShareBox({ app, who, me, up, version, drafts, setDrafts, onSelf, onUp, 
         note ? h('p', { role: 'alert', className: 'me-share-note' }, note) : null,
         h('p', { id: 'me-share-why', className: 'me-share-why', 'aria-live': 'polite' }, why))) : null,
       open && !isMe ? self('me-share-self') : null),
-    kinds.indexOf('note') !== -1 || kinds.indexOf('moment') !== -1 ? h(UpNow, { who, app, version: sent + version, onUp, onSee }) : null);
+    (kinds.indexOf('note') !== -1 || kinds.indexOf('moment') !== -1) && onUp && onSee ? h(UpNow, { who, app, version: sent + (version || 0), onUp, onSee }) : null);
 }
 
 // ── an organisation's corner ──────────────────────────────────────
@@ -644,5 +687,5 @@ function Organisation({ app, who, onSelf }: { app: App; who: Identity; onSelf: (
     h('div', null, quiet));
 }
 
-export const MeIdentity = { ME, identitiesOf, kindsOf, Switch, ShareBox, NoteSheet, Hero, HeroTools, About, AboutUs, Organisation, Row, Part, Spot, Dates, Pic };
+export const MeIdentity = { ME, identitiesOf, kindsOf, Switch, ShareBox, asIdentity, EMPTY, NoteSheet, Hero, HeroTools, About, AboutUs, Organisation, Row, Part, Spot, Dates, Pic };
 window.MeIdentity = MeIdentity;

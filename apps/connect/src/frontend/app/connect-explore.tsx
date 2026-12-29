@@ -3,7 +3,7 @@
 //  ------------------------------------------------------------------
 //  Explore has two sizes. The pull-up over the map (explore-near) is "a quick select and scroll glimpse"; this page digs deeper.
 //
-//  The page, top to bottom: the search, what popped up, What do you need? (six rooms, as bubbles), What's on, Artists, Watch and
+//  The page, top to bottom: the search, the Moments (explore-moments.tsx), what popped up, What do you need? (six rooms, as bubbles), What's on, Artists, Watch and
 //  listen, Business, More that's new (more bubbles, and Choose), Join in, Learn something, Find it in the Kingdom, Worth a visit, More from Citizens. A
 //  bubble pressed opens as a card in the page; the minus on a card makes it a bubble again.
 //
@@ -271,9 +271,9 @@ function Page() {
           h('button', { type: 'button', className: 'ex-pill', 'data-city': x.city, onClick: () => s.open('city') }, h(K.Ico, { n: 'pin', s: 18 }), h('span', null, x.city || W.allSA))),
         h('h1', { className: 'ex-h1' }, W.title),
         h(K.Find, { label: W.search, hint: W.searchHint, value: at.q, type: (q) => set({ q }), big: true }),
-        asking ? h(Found, { x, s, q: at.q, room: openRoom }) : desk
+        asking ? h(Found, { x, s, q: at.q, room: openRoom }) : h(React.Fragment, null, h(window.ExploreMoments.Row, { rows }), desk
           ? h('div', { className: 'ex-cards' }, cellsOf(cards.flat().filter(Boolean) as ReactElement[]).map((c) => h('div', { key: c.key, className: 'ex-cell', 'data-wide': c.wide ? '' : undefined }, c.card)))
-          : h('div', { className: 'ex-cards' }, cards))),
+          : h('div', { className: 'ex-cards' }, cards)))),
     h('div', { className: 'ex ex-melt', 'aria-hidden': 'true' }), s.node);
 }
 

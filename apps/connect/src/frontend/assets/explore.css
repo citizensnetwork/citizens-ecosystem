@@ -514,6 +514,20 @@ body:has(.ex-backto) .cn-phone-crown{visibility:hidden}
 .ex-near,.ex-near[data-level],.ex :is(.ex-tile,.ex-btn,.ex-btn2,.ex-pill){transition:none}
 }
 
+/* ── Moments, in a row (explore-moments.tsx; founder, 2026-12-29) ── */
+.ex-moments{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+.ex-in>.ex-moments{margin:4px 0 10px}
+.ex .ex-moments-top{display:flex;align-items:center;gap:8px;min-height:44px;width:100%;text-align:left;font-size:var(--ex-fs-15);line-height:20px}
+.ex-moments-top b{font-weight:600}
+.ex-moments-top small{margin-left:auto;font-size:var(--cn-fs-13);color:var(--text-2);font-variant-numeric:tabular-nums}
+.ex-moments-top svg{flex:none;color:var(--text-2)}
+.ex-moments-peek{display:flex;padding-left:4px}
+.ex-moments-peek .ex-portrait+.ex-portrait{margin-left:-6px}
+.ex-moments .ex-portrait{--p-r:99px}
+.ex-moments-row{gap:14px;padding-top:4px;padding-bottom:8px}
+.ex .ex-moment{flex:none;width:72px;display:grid;justify-items:center;gap:7px;text-align:center}
+.ex-moment>span:last-child{width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:var(--cn-fs-12);line-height:16px}
+
 /* ── a Moment over everything (moment-view.tsx; founder, 2026-12-27) ── */
 .mo{position:fixed;inset:0;z-index:var(--z-viewer);display:flex;align-items:center;justify-content:center;padding:calc(20px + env(safe-area-inset-top)) 18px calc(20px + env(safe-area-inset-bottom))}
 .ex .mo-dim{position:absolute;inset:0;width:100%;height:100%;background:color-mix(in srgb,var(--ex-ink) 46%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.2);backdrop-filter:blur(18px) saturate(1.2);cursor:default;animation:ex-fade var(--dur-base) ease-out}

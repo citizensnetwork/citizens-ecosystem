@@ -112,7 +112,8 @@ function useExplore(at?: From | null, spot?: Point | null): Explore {
   }, [at, uLat, uLng, city, Loc]);
 
   const { events, places, contributors } = app;
-  const all = useMemo(() => L.rowsOf({ events, places, contributors }, popUps, now, from), [events, places, contributors, popUps, now, from]);
+  const words = window.CCTags.useWords();      // the tags every listing carries: a row reads its own (tags-lib.tsx)
+  const all = useMemo(() => L.rowsOf({ events, places, contributors }, popUps, now, from), [events, places, contributors, popUps, now, from, words]);     // eslint-disable-line react-hooks/exhaustive-deps
   const centre = spot || city;
   const rows = useMemo(() => L.around(all, centre, Loc.CITY_RADIUS_KM), [all, centre, Loc]);
   const byKey = useMemo(() => new Map(all.map((r) => [r.key, r])), [all]);
