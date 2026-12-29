@@ -1916,6 +1916,16 @@ section.me-share .me-share-self{align-self:center}
 .desktop-review .me-hero>.cn-cover,.desktop-review .me-hero>.me-hero-pic{height:318px}
 .desktop-review .me-hero::before{height:482px}
 .desktop-review .me-hero::before,.desktop-review .me-hero>.cn-cover,.desktop-review .me-hero>.me-hero-pic{left:-36px;right:-36px;width:auto}
+/* Admin on a wide screen: a line stays short enough to read across (founder, 2026-12-28) */
+[data-screen='admin']>:first-child>*,[data-screen='admin']>#main-scroll>*{width:100%;margin-inline:auto}
+[data-screen='admin']>:first-child>*{max-width:1140px}
+[data-screen='admin']>#main-scroll>*{max-width:1180px}
+/* a laptop's screen is wide and low: the picture leaves room for what is under it */
+@media(min-width:64rem) and (max-height:900px){
+.desktop-review .me-hero{padding-top:104px}
+.desktop-review .me-hero>.cn-cover,.desktop-review .me-hero>.me-hero-pic{height:236px}
+.desktop-review .me-hero::before{height:360px}
+}
 @media(prefers-reduced-motion:reduce){.me-as-list>button,.me-switch i,.me-example,.me-share-go{transition:none}.me-sheet-dim,.me-sheet-box,.me-share-more,.me-share-words small{animation:none}}
 
 /* ── The crown's block (app/crown-block.tsx, founder 2026-12-27) ──

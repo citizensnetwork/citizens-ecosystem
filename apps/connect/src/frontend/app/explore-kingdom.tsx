@@ -220,8 +220,8 @@ function useHeight(open: boolean) {
 function Cards({ x, s, rows }: { x: Explore; s: Sheets; rows: Row[] }) {
   return rows.length
     ? h(
-        'div',
-        { className: 'ex-hs kd-cards' },
+        K.Side,
+        { className: 'kd-cards' },
         rows.map((r) => h(K.NearCard, { key: r.key, row: r, stat: L.stat(r, x.now), sub: K.cardSub(r, !!x.from && x.from.mine), go: () => s.open('l:' + r.key) })),
       )
     : null;
@@ -336,8 +336,8 @@ function Asks({ x, s, asks, fresh, picked }: { x: Explore; s: Sheets; asks: Ask[
             'div',
             { className: 'kd-strip', role: 'group', 'aria-label': S.people },
             h(
-              'div',
-              { className: 'ex-hs' },
+              K.Side,
+              null,
               asks.map((a) =>
                 h(
                   'button',
@@ -358,8 +358,8 @@ function Asks({ x, s, asks, fresh, picked }: { x: Explore; s: Sheets; asks: Ask[
               'div',
               { className: 'kd-top' },
               h(
-                'div',
-                { className: 'ex-hs', role: 'group', 'aria-label': S.people },
+                K.Side,
+                { role: 'group', 'aria-label': S.people },
                 asks.map((a) =>
                   h(
                     'button',

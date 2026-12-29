@@ -76,13 +76,16 @@ const logoFit = (kind) => (kind === 'individual' ? 'cover' : 'contain');
 // Drop-in for cover <img>. Empty or broken src → an honest, category-tinted
 // placeholder (its colour + icon), never a generic stock photo standing in for
 // a real place/event. `cat` is an optional DATA category {hex,icon,name}.
-function SmartImage({ src, alt, className, cat, label, style }: { src: string; alt: string; className: string; cat?: any; label?: string; style?: React.CSSProperties }) {
+/** Behind a see-through picture stands the colour its listing has on a card: the category's, or that of `of` when more than the category decides it. */
+function SmartImage({ src, alt, className, cat, of, label, style }: { src: string; alt: string; className: string; cat?: any; of?: { category?: string; kind?: string }; label?: string; style?: React.CSSProperties }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [src]);
   if (src && !failed) {
+    const listing = of || (cat && cat.id ? { category: cat.id } : null);
+    const behind = listing && window.ExploreKit ? window.ExploreKit.toneOf(listing) : '';
     return React.createElement('img', {
       src, alt: alt || '', loading: 'lazy', onError: () => setFailed(true),
-      className: cx('object-cover', className), style,
+      className: cx('object-cover', className), style: behind ? Object.assign({ backgroundColor: behind }, style) : style,
     });
   }
   const hex = cat && cat.hex ? cat.hex : 'var(--accent)';

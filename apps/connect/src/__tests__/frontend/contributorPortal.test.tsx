@@ -131,7 +131,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); document.body.innerHTML = ""
 
 /** A database that answers every question with nothing. */
 const quietDb = () => {
-  const chain: Any = new Proxy(() => {}, { get: (_, k) => (k === "then" ? (done: Any) => Promise.resolve({ data: [], error: null }).then(done) : () => chain), apply: () => chain });
+  const chain: Any = new Proxy(() => {}, { get: (_, k) => (k === "then" ? (done: () => void) => Promise.resolve({ data: [], error: null }).then(done) : () => chain), apply: () => chain });
   return { from: () => chain, rpc: () => chain, channel: () => chain, removeChannel: () => {} };
 };
 const show = async (node: React.ReactNode) => { let out: ReturnType<typeof render>; await act(async () => { out = render(el(w.AppContext.Provider, { value: app }, node)); }); return out!; };

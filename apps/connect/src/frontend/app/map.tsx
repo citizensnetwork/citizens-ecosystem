@@ -273,12 +273,14 @@ function liftOffset(el) {
 // as before (its callers pass its resting cover, --pp-peek, as footPx).
 function nearPanel(el) {
   const home = (el.closest && el.closest("[data-mv2='home']")) || el;
+  // where its right side will stand: a panel that is still sliding in from the side is not there yet
+  const edge = (p: HTMLElement): number => home.getBoundingClientRect().left + p.offsetLeft + p.offsetWidth;
   // the cards of a pin, and the listing they open, stand where Explore's pull-up stands
   const pin = home.querySelector && home.querySelector("[data-mv2='pinpeek']:not([hidden])");
   if (pin) {
     if (!(pin.offsetWidth > 0) || pin.offsetWidth >= home.clientWidth * 0.9) return null;
     const at = pin.getBoundingClientRect();
-    return { top: at.top, right: at.right, beside: true };
+    return { top: at.top, right: edge(pin), beside: true };
   }
   const xp = home.querySelector && home.querySelector("[data-mv2='explore']");
   const host = xp && xp.parentElement;
@@ -286,7 +288,7 @@ function nearPanel(el) {
   const share = parseFloat(window.getComputedStyle(xp).getPropertyValue('--near-top')) / 100;
   if (!Number.isFinite(share) || share >= 1) return null;
   const box = host.getBoundingClientRect();
-  return { top: box.top + box.height * share, right: xp.getBoundingClientRect().right, beside: xp.offsetWidth < host.clientWidth * 0.9 };
+  return { top: box.top + box.height * share, right: edge(xp), beside: xp.offsetWidth < host.clientWidth * 0.9 };
 }
 function sideCover(el) {
   const near = nearPanel(el);

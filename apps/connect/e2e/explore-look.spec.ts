@@ -104,7 +104,7 @@ for (const scheme of ["light", "dark"] as const) {
 
 test.describe("on a wide screen", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
-  test("the pull-up stands beside the map, and the page keeps one column", async ({ page }, info) => {
+  test("the pull-up stands beside the map, and the page uses the width: two sections beside each other", async ({ page }, info) => {
     await mockMapNetwork(page, withCoverFixtures(makeCoverageSeed(FIXED_NOW)) as unknown as Seed, routeCoverFixtures);
     await openMap(page, "/", 3);
     await mapSettled(page);
@@ -114,11 +114,13 @@ test.describe("on a wide screen", () => {
     await page.waitForTimeout(700);
     await picture(page, info, "wide-pull-up");
     const near = (await page.locator("[data-mv2='explore']").boundingBox())!;
-    expect(near.width).toBeLessThanOrEqual(480);
+    expect(near.width).toBeLessThanOrEqual(520);
     await page.locator("[data-rail-item='explore']").click();
     await expect(page.locator("[data-screen='explore'] .ex-h1")).toBeVisible();
     await page.waitForTimeout(500);
     await picture(page, info, "wide-page");
-    expect((await page.locator(".ex-in").boundingBox())!.width).toBeLessThanOrEqual(720);
+    const [a, b] = await page.locator(".ex-cell:not([data-wide])").evaluateAll((all) => all.slice(0, 2).map((e) => e.getBoundingClientRect().toJSON()));
+    expect(Math.round(a.top)).toBe(Math.round(b.top));
+    expect(b.left).toBeGreaterThan(a.right);
   });
 });

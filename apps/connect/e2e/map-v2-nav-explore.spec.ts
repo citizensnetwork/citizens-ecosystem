@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { mockMapNetwork, openMap, makeSeed, FIXED_NOW, PIN_CHOSEN } from "./support/map-v2";
+import { mockMapNetwork, openMap, makeSeed, FIXED_NOW, PIN_CHOSEN, mapSettled } from "./support/map-v2";
 import { touchSession, swipe, flickTouch } from "./support/touch";
 import { clearOfCrown, crownOf } from "./support/crown";
 
@@ -354,12 +354,16 @@ test.describe("desktop", () => {
     expect(await page.locator("[data-rail-item]").evaluateAll((l) => l.map((x) => x.getAttribute("data-rail-item")))).toEqual(["me", "map", "do", "explore"]);
     await expect(page.getByRole("button", { name: "Your account" })).toHaveCount(0);
 
-    // a listing opened there stands where the pull-up stood
+    // up, it is a panel at the map's left edge, as tall as the screen (founder, 2026-12-28), and a listing opened there stands in its place
     await grab(page).click();
     await expect(sheet(page)).toHaveAttribute("data-level", "up");
+    await expect.poll(async () => (await sheet(page).boundingBox())!.x).toBeCloseTo(rail.x + rail.width, -1);
+    const side = (await sheet(page).boundingBox())!;
+    expect(side.height).toBe(800);
+    await mapSettled(page);
     await near(page).first().click();
     await expect(listing(page)).toBeVisible();
-    expect(Math.abs((await listing(page).boundingBox())!.x - panel.x)).toBeLessThan(3);
+    await expect.poll(async () => Math.abs((await listing(page).boundingBox())!.x - side.x)).toBeLessThan(3);
     await listing(page).getByRole("button", { name: "Close", exact: true }).click();
 
     await page.locator("[data-rail-item='me']").click();

@@ -709,7 +709,7 @@ function PortalPage() {
   const split = useMemo(() => P.splitEvents(events, Date.now()), [events]);
   const posts = useMemo(() => (app.newsPosts || []).filter((n) => n.contributorId === contributorId).sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))), [app.newsPosts, contributorId]);
   const cat = window.DATA.getItemCategory({ type: 'contributor', category: c.category });
-  const layers = useMemo(() => P.backdrops({ contributor: c, events, places, posts }).map((l) => Object.assign(l, { cat })), [c, events, places, posts, cat]);
+  const layers = useMemo(() => P.backdrops({ contributor: c, events, places, posts }).map((l) => Object.assign(l, { cat, of: c })), [c, events, places, posts, cat]);
   const told = (ok: boolean) => { toast(ok ? T.look.saved : T.look.failed, ok ? 'green' : 'red'); if (ok) forget(); };
   const saveDisplay = async (surface: string, part: string, keys) => told(await display.save(surface, part, keys));
   const saveTitle = async (surface, key, words) => told(await display.saveTitle(surface, key, words));

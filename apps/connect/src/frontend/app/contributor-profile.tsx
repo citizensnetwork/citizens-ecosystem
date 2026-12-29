@@ -444,7 +444,7 @@ function Page({ id }: { id: any }) {
   return h('div', { className: 'flex-1 flex flex-col min-h-0', 'data-screen': 'profile', 'data-mv2': 'cp-screen' },
     h(app.preview ? 'div' : Parts.Scroll, null,
       h('article', { 'data-mv2': 'cp', 'data-atmosphere': active, 'data-listing': 'contributor:' + c.id },
-        h(window.PageHero.Backdrop, { layers: [{ src: c.coverPhoto, cat }] }),
+        h(window.PageHero.Backdrop, { layers: [{ src: c.coverPhoto, cat, of: c }] }),
         h(window.PageHero.Hero, {
           back: { label: Str.back, onClick: app.goBack },
           logo: { src: c.profilePhoto, name: c.name, fit: window.UI.logoFit(c.kind) },

@@ -188,3 +188,23 @@ test("Moments are a row of bubbles that folds away, and stays folded", async ({ 
   await row.locator(`[data-moment-of='event:${EVENTS.soon}']`).click();
   await expect(page.getByRole("dialog", { name: /^Moment from/ })).toBeVisible();
 });
+
+test("on a computer the Moments row stands across Explore, and the portal's share box beside who they are", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await openPortalWorld(page, { details: {} });
+  await page.route("**/api/v1/moments/live", (r) => r.fulfill({ json: { data: { moments: [{ id: "a1", contributor_id: OWNER.id, about_event_id: EVENTS.soon }, { id: "a3", contributor_id: OWNER.id }] } } }));
+  await page.goto("/explore");
+  const row = page.locator("[data-moments]");
+  await expect(row.locator("[data-moment-of]")).toHaveCount(2, { timeout: 15_000 });
+  const [line, cards] = [(await row.boundingBox())!, (await page.locator(".ex-cards").boundingBox())!];
+  expect(line.width).toBeGreaterThan(cards.width * 0.9);
+  expect(line.y + line.height).toBeLessThanOrEqual(cards.y + 1);
+  await page.goto("/dashboard/social");
+  const box = page.locator("form.me-share");
+  await box.locator("textarea").fill("Soup at six");
+  await box.locator("[data-turn='on']").click();
+  await expect(box.getByLabel("Title")).toBeVisible();
+  const [form, name] = [(await box.boundingBox())!, (await page.locator("[data-portal] h1").first().boundingBox())!];
+  expect(form.x).toBeGreaterThan(name.x + name.width);
+  expect(form.x + form.width).toBeLessThanOrEqual(1366);
+});

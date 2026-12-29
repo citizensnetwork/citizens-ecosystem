@@ -111,7 +111,7 @@ function Below({ x, r, s, all }: { x: Explore; r: Row; s: Sheets; all?: () => vo
 
   const lists = [
     like.length ? h(K.Open, { key: 'like', id: 'like' }, h(K.Head, { title: W.below.like, tight: true }),
-      h('div', { className: 'ex-hs ex-near-cards' }, like.map((o) => h(K.NearCard, { key: o.key, row: o, stat: L.stat(o, now), sub: K.cardSub(o, !!x.from && x.from.mine), go: () => open(o) })))) : null,
+      h(K.Side, { className: 'ex-near-cards' }, like.map((o) => h(K.NearCard, { key: o.key, row: o, stat: L.stat(o, now), sub: K.cardSub(o, !!x.from && x.from.mine), go: () => open(o) })))) : null,
     next.length ? h(K.Open, { key: 'next', id: 'next' }, h(K.Head, { title: W.below.next, dates: true }), h(K.Dates, { rows: next, open })) : null,
     needs.list.length ? h(K.Bubbles, { key: 'needs', id: 'needs', title: W.need, list: needs.list }) : null,
     opened ? h(X.RoomCard, { key: opened.id, x, s, room: opened, pic: needs.pics[opened.id] || '', why, pick: setWhy, shrink: () => setRoom('') }) : null,
