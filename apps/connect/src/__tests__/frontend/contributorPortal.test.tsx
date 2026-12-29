@@ -204,6 +204,21 @@ describe("an event's menu", () => {
   });
 });
 
+// founder, 2026-12-30: "some orgs may have only 1 location, but could also have even up to 50"
+describe("fifty places", () => {
+  it("are eight rows and one that finds the rest, by name or area", async () => {
+    const was = app.ownPlaces;
+    app.ownPlaces = Array.from({ length: 50 }, (_, i) => ({ ...place, id: "p" + (i + 1), name: "Branch " + (i + 1), address: i === 41 ? "1 Main Road, Hatfield" : "2 Side Street, Arcadia" }));
+    await portal("page");
+    expect(document.querySelectorAll("[data-section='places'] [data-manage-card]")).toHaveLength(8);
+    await press(screen.getByRole("button", { name: /^All your places/ }));
+    expect(top().querySelectorAll("[data-manage-card]")).toHaveLength(50);
+    fireEvent.change(within(top()).getByRole("textbox", { name: "Find one by name or area" }), { target: { value: "hatfield" } });
+    expect([...top().querySelectorAll("[data-manage-card] b")].map((x) => x.textContent)).toEqual(["Branch 42"]);
+    app.ownPlaces = was;
+  });
+});
+
 describe("the other menus", () => {
   it("a place: the same two ways in as the page, its visitors, its numbers, and off the map after a question", async () => {
     await portal("page");

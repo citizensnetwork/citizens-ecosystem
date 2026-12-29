@@ -276,6 +276,14 @@ function PlaceRow({ p, go, now }: { p: any; go: any; now: number }) {
     h(Icon, { name: 'ChevronRight', size: 16, 'aria-hidden': true }));
 }
 
+const PLACES_FIRST = 6;           // of theirs, before the rest is folded: an organisation can have fifty
+function PlaceList({ list, go, now }: { list: { id: string }[]; go: Fn; now: number }) {
+  const rows = (some: { id: string }[]) => h('div', { 'data-mv2': 'cp-list' }, some.map((p) => h(PlaceRow, { key: p.id, p, go, now })));
+  if (list.length <= PLACES_FIRST + 1) return rows(list);
+  return h(React.Fragment, null, rows(list.slice(0, PLACES_FIRST)),
+    h('details', { 'data-mv2': 'line-rest' }, h('summary', null, window.MapV2Strings.sheet.lp.lines.more(list.length - PLACES_FIRST), h(window.Icon, { name: 'ChevronDown', size: 18, 'aria-hidden': true })), rows(list.slice(PLACES_FIRST))));
+}
+
 // ── the page ──────────────────────────────────────────────────────
 
 function ServeRow({ s, go, onApply }: { s: any; go: any; onApply: Fn }) {
@@ -411,7 +419,7 @@ function Page({ id }: { id: any }) {
   const socialStrip = h(SocialStrip, { key: 'strip', items: stripItems, title: said('socials', Str.socialPosts) });
   const parts: Record<string, ReactNode> = {
     places: cPlaces.length ? h(Section, { key: 'places', id: 'places', title: said('places', Str.placesTitle(cPlaces.length)) },
-      h('div', { 'data-mv2': 'cp-list' }, cPlaces.map((p) => h(PlaceRow, { key: p.id, p, go, now })))) : null,
+      h(PlaceList, { list: cPlaces, go, now })) : null,
     events: upcoming.length ? h(Section, { key: 'up', id: 'upcoming', title: said('events', Str.upcomingEvents(upcoming.length)) }, eventGrid(upcoming)) : null,
     past: past.length ? h(Section, { key: 'past', id: 'past', title: said('past', Str.pastEvents(past.length)) }, eventGrid(past)) : null,
     services: services.length ? h(Section, { key: 'svc', id: 'services', title: said('services', Str.services) },

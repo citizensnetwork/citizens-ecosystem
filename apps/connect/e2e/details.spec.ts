@@ -70,6 +70,70 @@ test.describe("on a phone", () => {
     await expect(list(page)).toHaveCount(0);
   });
 
+  // founder, 2026-12-30: "make pull-up expandable with swipe to whole screen as page editor has", "collapsible completely to bottom"
+  test("the list swipes to the whole screen and down to a strip, and its switches count what they show", async ({ page }) => {
+    await open(page, "place");
+    const card = list(page).locator("[data-mv2='dt-list']");
+    const swipe = async (by: number) => {
+      const at = (await card.locator("[data-mv2='dt-hed'] h2").boundingBox())!;
+      await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2 + by, { steps: 8 });
+      await page.mouse.up();
+      await page.waitForTimeout(350);
+    };
+    const top = async () => Math.round((await card.boundingBox())!.y);
+    const half = await top();
+    await swipe(-160);
+    await expect(card).toHaveAttribute("data-full", "");
+    expect(await top()).toBe(0);
+    await shot(page, "phone-8-whole-screen");
+    await page.goBack();
+    await expect(card).not.toHaveAttribute("data-full", "");
+    await expect.poll(top).toBe(half);
+    await swipe(160);
+    await expect(card).toHaveAttribute("data-small", "");
+    const strip = (await card.boundingBox())!;
+    expect(strip.height).toBeLessThan(110);
+    expect(Math.round(strip.y + strip.height)).toBe(844);
+    await expect(card).toContainText(/\d+ of \d+ complete/);
+    await expect(go(page)).toHaveCount(0);
+    await shot(page, "phone-9-strip");
+    await page.mouse.click(120, strip.y + strip.height - 20);          // all of the strip opens it
+    await expect(card).not.toHaveAttribute("data-small", "");
+    const empty = card.locator("[data-which='empty']");
+    const said = Number(/\d+/.exec((await empty.textContent())!)![0]);
+    await empty.click();
+    await expect(card.locator("[data-line]")).toHaveCount(said);
+    await empty.click();
+    expect(await card.locator("[data-line]").count()).toBeGreaterThan(said);
+  });
+
+  test("a service on two days, from one time to another, stands on the place's own page in lines of its own", async ({ page }) => {
+    const world = await open(page, "place");
+    const times = line(page, "x-services");
+    await times.locator("[data-mv2='dt-head']").click();
+    await times.getByRole("button", { name: "Add one" }).click();
+    await times.getByRole("textbox", { name: "What it\u2019s called" }).fill("Prayer evening");
+    await times.getByRole("button", { name: "Tuesday" }).click();
+    await times.getByRole("button", { name: "Thursday" }).click();
+    await times.getByLabel("Starts at").fill("18:00");
+    await times.getByLabel("Ends at").fill("19:30");
+    await expect(stage(page).locator("[data-line-of='services']")).toContainText("Tue and Thu, 18:00 to 19:30");
+    await shot(page, "phone-10-two-days");
+    await go(page).click();
+    await expect.poll(() => world.saved.length).toBe(1);
+    const saved = [{ n: "Prayer evening", d: 1, t: "18:00", e: "19:30" }, { n: "Prayer evening", d: 3, t: "18:00", e: "19:30" }];
+    expect(world.saved[0]).toMatchObject({ _lines: { services: { times: saved } } });
+    world.lines.push({ line: "services", times: saved }, { line: "languages", picks: ["English"] });
+    await page.goto(`/p/${PLACE}`);
+    const row = page.locator("[data-line-of='services'] li").first();
+    await expect(row).toBeVisible({ timeout: 20_000 });
+    const [name, when] = [(await row.locator("b").boundingBox())!, (await row.locator("span").boundingBox())!];
+    expect(when.y).toBeGreaterThanOrEqual(name.y + name.height - 1);
+    await shot(page, "phone-11-place-page");
+  });
+
   for (const width of [320, 390]) test(`nothing is cut off or overlaps at ${width}, light and dark, with every line open`, async ({ page }) => {
     test.slow();
     await page.setViewportSize({ width, height: 780 });

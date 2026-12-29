@@ -270,7 +270,7 @@ describe("what is on every week", () => {
     expect((inLine("x-shows").getByLabelText("Starts at") as HTMLInputElement).value).toBe("09:00");
     expect(inLine("x-shows").getByRole("button", { name: /^Morning Drive/ }).textContent).toBe("Morning DriveMon and Wed, 06:00 to 09:00");
     await putLive();
-    expect(saves()[0]._lines).toEqual({ shows: { times: [{ n: "Morning Drive", d: 0, t: "06:00", e: "09:00" }, { n: "Morning Drive", d: 2, t: "06:00", e: "09:00" }] } });
+    expect(saves()[0]!._lines).toEqual({ shows: { times: [{ n: "Morning Drive", d: 0, t: "06:00", e: "09:00" }, { n: "Morning Drive", d: 2, t: "06:00", e: "09:00" }] } });
   });
   it("what was saved before opens as it was, and before migration 238 no end is asked for", async () => {
     noEnds = true;
@@ -280,7 +280,7 @@ describe("what is on every week", () => {
     expect(inLine("x-shows").queryByLabelText("Ends at")).toBeNull();
     await press(day("Tue"));
     await putLive();
-    expect(saves()[0]._lines).toEqual({ shows: { times: [{ n: "Morning Drive", d: 0, t: "09:00" }, { n: "Morning Drive", d: 1, t: "09:00" }] } });
+    expect(saves()[0]!._lines).toEqual({ shows: { times: [{ n: "Morning Drive", d: 0, t: "09:00" }, { n: "Morning Drive", d: 1, t: "09:00" }] } });
   });
 });
 

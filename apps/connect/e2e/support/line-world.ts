@@ -4,7 +4,7 @@ import { HOLIDAYS, LINES } from "../../src/__tests__/frontend/support/lineBook";
 
 /** Migration 236 in a fake project: the lists as the migration fills them, what a listing says, and every save of it. */
 export type Lined = {
-  lines: { line: string; words?: string; picks?: string[]; times?: { n: string; d: number; t: string }[] }[];
+  lines: { line: string; words?: string; picks?: string[]; times?: { n: string; d: number; t: string; e?: string }[] }[];
   closed: { place_id: string; day: string }[];
   list: { skipped: string[]; checked: Record<string, string> } | null;
   about: Record<string, unknown> | null; offers: { id: string; service: string }[]; services: Record<string, unknown>[];

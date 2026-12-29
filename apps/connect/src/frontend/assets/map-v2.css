@@ -5769,8 +5769,8 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 }
 [data-mv2='line-link']:focus-visible,
 [data-mv2='line-rest'] summary:focus-visible {
-  outline: 2px solid var(--accent-ink);
-  outline-offset: 2px;
+  outline: var(--focus-w) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
 }
 [data-mv2='line-words'] {
   display: flex;

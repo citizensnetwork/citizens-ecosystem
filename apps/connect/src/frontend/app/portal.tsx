@@ -335,6 +335,7 @@ function Today({ ctx }) {
 }
 
 const STRIP = 6;      // the most a strip draws
+const PLACES = 8;     // rows of places before the rest is behind one row: some look after fifty
 /** The events, in the three heaps they fall in: coming up, drafts, past (and cancelled ones among all events). */
 function EventHeaps({ ctx }: { ctx: any }) {
   const T = S().page;
@@ -356,6 +357,7 @@ function PageSection({ ctx }) {
   const { app, open, canEdit, contributor: c, picture, cat, places, drafts, split, events } = ctx;
   const T = S().page;
   const seen = { src: picture, cat };
+  const many = places.length > PLACES + 1;
   // the heaps above hold all of them, unless one was cancelled or there are more than a strip draws
   const more = events.length > split.upcoming.length + split.past.length || split.upcoming.length > STRIP || split.past.length > STRIP;
   return [
@@ -368,8 +370,9 @@ function PageSection({ ctx }) {
       more ? h(Row, { icon: 'CalendarDays', title: T.allEvents, count: events.length, onClick: () => open('events') }) : null),
     h(Section, { key: 'pl', id: 'places', title: T.places, link: canEdit ? h(LinkButton, { label: T.newPlace, onClick: () => app.openCreate('place') }) : null },
       places.length ? null : h('p', { 'data-mv2': 'portal-empty' }, T.noPlaces),
-      h('div', { 'data-mv2': 'portal-list' }, places.map((p) => h(PlaceRow, { key: p.id, place: p, onOpen: ctx.openPlace })),
-        drafts.filter((d) => d.type === 'place').map((d) => h(DraftRow, { key: d.id, draft: d, ctx })))),
+      h('div', { 'data-mv2': 'portal-list' }, (many ? places.slice(0, PLACES) : places).map((p) => h(PlaceRow, { key: p.id, place: p, onOpen: ctx.openPlace })),
+        drafts.filter((d) => d.type === 'place').map((d) => h(DraftRow, { key: d.id, draft: d, ctx }))),
+      many ? h(Row, { icon: 'MapPin', title: T.allPlaces, count: places.length, onClick: () => open('places') }) : null),
   ];
 }
 
@@ -558,6 +561,17 @@ function EventsPull({ ctx }: { ctx: any }) {
     block(T.upcoming, ctx.split.upcoming), block(T.past, ctx.split.past), block(T.cancelled, ctx.split.cancelled));
 }
 
+/** Every place of theirs, found by its name or its address. */
+function PlacesPull({ ctx }: { ctx: { places: { id: string; name?: string; address?: string }[]; openPlace: Fn } }) {
+  const T = S().page;
+  const [find, setFind] = useState('');
+  const said = window.CCTags.fold(find);
+  const list = ctx.places.filter((p) => !said || window.CCTags.fold([p.name, p.address].join(' ')).indexOf(said) !== -1);
+  return h('div', { 'data-mv2': 'portal-stack' },
+    h(window.PortalKit.Field, { label: T.findPlace, value: find, autoComplete: 'off', onChange: (e: React.ChangeEvent<HTMLInputElement>) => setFind(e.target.value) }),
+    list.length ? h('div', { 'data-mv2': 'portal-list' }, list.map((p) => h(PlaceRow, { key: p.id, place: p, onOpen: ctx.openPlace }))) : h('p', { 'data-mv2': 'portal-empty', role: 'status' }, T.findNone));
+}
+
 function PostPull({ ctx, id }: { ctx: any; id: string }) {
   const post = ctx.posts.find((p) => p.id === id);
   if (!post) return null;
@@ -598,6 +612,7 @@ function pullFor(pull, ctx) {
     case 'postMenu': { const post = of(ctx.posts); return post ? { title: post.title, picture: post.image, body: h(I.PostMenu, { post, ctx }) } : null; }
     case 'moment': { const m = of(ctx.moments.list); return m ? { title: T.social.yourMoment, why: T.social.momentWhy, picture: m.image_url, body: h(I.MomentMenu, { m, ctx }) } : null; }
     case 'events': return { title: T.page.allEvents, body: h(EventsPull, { ctx }) };
+    case 'places': return { title: T.page.allPlaces, body: h(PlacesPull, { ctx }) };
     case 'popup': return { title: M.popUp.name, body: h(window.PopUps.Form, { mine: ctx.pops, contributor: c, toast: app.toast, onDone: ctx.close }) };
     case 'spot': return ctx.pops.popUp ? { title: M.popUp.name, body: h(I.SpotMenu, { ctx }) } : null;
     case 'visit': { const v = of(ctx.visitorPosts.waiting.concat(ctx.visitorPosts.showing)); return v ? { title: T.today.visitorPost(v.placeName), picture: v.image, body: h(I.VisitMenu, { v, ctx }) } : null; }
