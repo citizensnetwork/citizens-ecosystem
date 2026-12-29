@@ -124,13 +124,14 @@ test.describe("event location truth", () => {
     await page.evaluate(() => {
       const cc = (window as unknown as { __cc: Hooks & { openCreate: (k: string, e?: object) => void } }).__cc;
       cc.setRole("contributor");
-      cc.openCreate("place", { id: "e2e-place", name: "The old roastery", category: "coffee", address: "12 Park Street, Hatfield, Pretoria", lat: -25.75, lng: 28.23 });
     });
-    await page.locator("[data-studio='place'] [data-part='where']").click();
+    // whoever asks for that part of a place lands on its line of the Details list
+    await page.evaluate(() => { const cc = (window as unknown as { __cc: { openCreate: (k: string, e: object, p: object) => void } }).__cc; cc.openCreate("place", { id: "e2e-place", name: "The old roastery", category: "coffee", address: "12 Park Street, Hatfield, Pretoria", lat: -25.75, lng: 28.23 }, { part: "where" }); });
+    const line = page.locator("[data-mv2='dt'] [data-line='where']");
     const address = page.getByPlaceholder("Street, suburb, city");
     await expect(address).toHaveValue("12 Park Street, Hatfield, Pretoria");
 
-    const map = page.getByRole("dialog").last().locator(".maplibregl-map");
+    const map = line.locator(".maplibregl-map");
     await map.getByRole("button", { name: "Zoom in" }).click();
     await page.waitForTimeout(800);      // the zoom has ended, and nothing was asked
     expect(read).toHaveLength(0);
@@ -146,7 +147,6 @@ test.describe("event location truth", () => {
     await page.mouse.up();
     await expect(address).toHaveValue("9 Long Road, Hatfield, Pretoria");
     await address.fill("Unit 4, 9 Long Road, Hatfield, Pretoria");
-    await page.getByRole("button", { name: "Done" }).click();
-    await expect(page.locator("[data-studio='place'] [data-part='where']")).toContainText("Unit 4, 9 Long Road");
+    await expect(page.locator("[data-mv2='dt'] [data-mv2='studio-stage']")).toContainText("Unit 4, 9 Long Road");
   });
 });

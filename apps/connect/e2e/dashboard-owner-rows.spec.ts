@@ -119,8 +119,9 @@ async function openAsOwner(page: Page, db: { events: Row[]; places: Row[] }) {
 }
 
 const pins = (page: Page, kind: "event" | "place") => page.locator(`[data-cc-pin="${kind}"]`);
-/** The row in the portal's "All events" pull-up (events of every state, and the places). */
+/** The row in the portal's "All events" pull-up (events of every state), and a place's row under Page. */
 const card = (page: Page, id: string) => page.getByRole("dialog").locator(`[data-manage-card="${id}"]`);
+const placeCard = (page: Page, id: string) => page.locator(`[data-section="places"] [data-manage-card="${id}"]`);
 /** The listing's own pull-up, which opens over it: everything the owner can do with it. */
 const sheet = (page: Page, id: string) => page.locator(`[data-manage-event="${id}"], [data-manage-place="${id}"]`);
 
@@ -202,8 +203,8 @@ test.describe("Dashboard keeps every status; the map shows published only", () =
     await expect(page.locator('[data-screen="discover"]')).toBeVisible({ timeout: 15_000 });
     await expect(pins(page, "place")).toHaveCount(1, { timeout: 15_000 });
 
-    await page.evaluate(() => window.__cc.go("dashboard", { tab: "events" }));
-    await card(page, LIVE_PLACE).click();
+    await page.evaluate(() => window.__cc.go("dashboard", { tab: "page" }));
+    await placeCard(page, LIVE_PLACE).click();
     await sheet(page, LIVE_PLACE).getByRole("button", { name: "Take this place off the map" }).click();
     await sheet(page, LIVE_PLACE).getByRole("button", { name: "Yes, take it off" }).click();
     await expect(sheet(page, LIVE_PLACE)).toHaveAttribute("data-status", "cancelled");
@@ -214,10 +215,10 @@ test.describe("Dashboard keeps every status; the map shows published only", () =
     await page.reload();
     await expect(page.locator('[data-screen="discover"]')).toBeVisible({ timeout: 15_000 });
     await expect(pins(page, "place")).toHaveCount(0);
-    await page.evaluate(() => window.__cc.go("dashboard", { tab: "events" }));
-    await expect(card(page, LIVE_PLACE).getByText("Off the map", { exact: true })).toBeVisible({ timeout: 15_000 });
+    await page.evaluate(() => window.__cc.go("dashboard", { tab: "page" }));
+    await expect(placeCard(page, LIVE_PLACE).getByText("Off the map", { exact: true })).toBeVisible({ timeout: 15_000 });
 
-    await card(page, LIVE_PLACE).click();
+    await placeCard(page, LIVE_PLACE).click();
     await sheet(page, LIVE_PLACE).getByRole("button", { name: "Put it back on the map" }).click();
     await expect(sheet(page, LIVE_PLACE)).toHaveAttribute("data-status", "published");
     await page.evaluate(() => window.__cc.go("home"));

@@ -7,7 +7,7 @@
 //
 //    loadBook, useBook          the lines a kind has, the words to pick from, holidays, and after how long a line is asked again (rows of
 //                               migration 236). Without it `live` is false, and the lines everybody has still work
-//    linesFor, groupOf, iconOf  which lines a listing has, in order
+//    linesFor, groupOf, iconOf  which lines a listing has, in order; lineOf: the line a part of the page belongs to
 //    filled, valueOf, changed   what a line holds, and which lines differ between two drafts
 //    stale                      a line nobody has looked at for its number of months
 //    itemOf, worksOf            the listing a draft makes, in the shape the pages read, and the buttons that work with it
@@ -97,6 +97,9 @@ const BASE: Record<Kind, string[]> = {
 };
 const GROUP: Record<string, string> = { kind: 'is', where: 'there', hours: 'there', contact: 'reach', web: 'reach', book: 'reach', know: 'inside', offers: 'inside', helps: 'join', team: 'join', collab: 'join', tags: 'found', story: 'story' };
 const ICON: Record<string, string> = { kind: 'LayoutGrid', where: 'MapPin', hours: 'Clock', contact: 'Phone', web: 'Globe', book: 'Ticket', know: 'Info', offers: 'ShoppingBag', helps: 'HandHeart', team: 'UserPlus', collab: 'Handshake', tags: 'Tag', story: 'BookOpen' };
+/** The line that a part of the page belongs to (the parts are studio-lib.tsx's). A part that has none is looks, and stays in the page editor. */
+const LINE_OF: Record<string, string> = { kind: 'kind', where: 'where', hours: 'hours', booking: 'book', know: 'know', guests: 'helps', about: 'story', services: 'offers', reach: 'web', tags: 'tags' };
+const lineOf = (type: string, part?: string): string => (type === 'event' || !part ? '' : LINE_OF[part] || '');
 /** Answered with one press, so they never count as empty. */
 const SWITCHES = ['helps', 'team', 'collab'];
 /** Without these there is no listing, so they cannot be set aside. */
@@ -245,7 +248,7 @@ const weekFrom = (sets: HourSet[]): Week => [0, 1, 2, 3, 4, 5, 6].map((i) => { c
 const hoursFrom = (sets: HourSet[]) => window.CCStudio.hoursOf(weekFrom(sets));
 
 export const CCDetailsList = {
-  NO_BOOK, EMPTY, NEW, OFFERS_MAX, PICKS_MAX, TIMES_MAX, OWN_MAX, LINE_MAX, bookOf, loadBook, useBook, dayOf, own, kindOf, kindsFor, choicesFor, linesFor, groupOf, iconOf, isSwitch, isMust,
+  NO_BOOK, EMPTY, NEW, OFFERS_MAX, PICKS_MAX, TIMES_MAX, OWN_MAX, LINE_MAX, bookOf, loadBook, useBook, dayOf, own, kindOf, kindsFor, choicesFor, linesFor, groupOf, iconOf, lineOf, isSwitch, isMust,
   filled, valueOf, same, changed, seenOn, stale, saidOf, itemOf, worksOf, offerOf, lineToSave, wrongLinks, setsOf, weekFrom, hoursFrom, forget: () => { asked = null; },
 };
 window.CCDetailsList = CCDetailsList;

@@ -1001,7 +1001,7 @@ function MapV2Sheet({ id, type, onClose, onOccupy, nearby, onPick }: { id: any; 
 }
 
 // The Dashboard drops the cached copy of a Contributor's page after they post or take down a note, so the map shows it at once.
-MapV2Sheet.forgetDetail = (slug) => { DETAIL.delete(slug); };
+MapV2Sheet.forgetDetail = (slug) => { DETAIL.delete(slug); if (window.ContributorProfile) window.ContributorProfile.forget(slug); };
 // The connected channel's pure parts, for the tests (mapV2Videos.test.tsx).
 MapV2Sheet.circleLinks = circleLinks;
 // Shared with the pull-up (pull-up.tsx): one fetch, one list of accounts, one look for a note.

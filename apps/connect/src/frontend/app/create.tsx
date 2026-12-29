@@ -638,7 +638,9 @@ function Made({ kind, id, form, app, isOwner, dates, onDone }: { kind: Kind; id:
 function CreateFlow({ kind, editing }: { kind: string; editing: { id: string } | null }) {
   const app: App = window.useApp();
   const preset = app.createPreset || {};
-  if (editing && preset.details) return h(window.DetailsList.Screen, { key: 'details' + kind + editing.id, type: kind === 'place' ? 'place' : 'contributor', item: editing, line: preset.line, onClose: app.closeCreate });
+  // everything about a page or a place that is not looks has one home, whoever asks for it
+  const line = preset.line || window.CCDetailsList.lineOf(kind, preset.part);
+  if (editing && (preset.details || line)) return h(window.DetailsList.Screen, { key: 'details' + kind + editing.id, type: kind === 'place' ? 'place' : 'contributor', item: editing, line, onClose: app.closeCreate });
   if (editing) return h(window.Studio.Editor, { key: kind + editing.id, type: kind, item: editing, part: preset.part, view: preset.view, onClose: app.closeCreate });
   return h(New, { kind: kind === 'place' ? 'place' : 'event' });
 }

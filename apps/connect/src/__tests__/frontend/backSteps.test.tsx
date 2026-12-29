@@ -151,8 +151,9 @@ describe.each(["the browser's Back", "the Android button"])("%s", (kind) => {
   });
 
   it("the page editor asks before it gives changes up, and is still there after the question", async () => {
+    await press(screen.getByRole("tab", { name: "Page" }));
     const start = depth();
-    await press(screen.getByRole("button", { name: "See and change your page" }));
+    await press(screen.getByRole("button", { name: /^See your page and change it there/ }));
     await press(top().querySelector("[data-part='words']"));
     fireEvent.change(within(top()).getAllByRole("textbox")[0], { target: { value: "Coffee and company." } });
     await back();
@@ -167,7 +168,7 @@ describe.each(["the browser's Back", "the Android button"])("%s", (kind) => {
     await press(button("Leave them out"));
     expect(dialogs()).toHaveLength(0);
     await vi.waitFor(() => expect(depth()).toBe(start));                // two sheets closed: two steps back, one after the other
-    expect(section()).toBe("today");
+    expect(section()).toBe("page");
   });
 
   it("the application to become a Contributor goes back a step with everything filled in, and leaves only from the first", async () => {

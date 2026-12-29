@@ -80,7 +80,7 @@ function MomentMenu({ m, ctx }: { m: MomentRow; ctx: Ctx }) {
   const down = async () => { if (await window.MomentsBox.takeDown(window.CC_SUPABASE, m.id, ctx.app.toast)) { ctx.forget(); await ctx.moments.reload(); } };
   return h(Menu, {
     hook: { 'data-moment': m.id }, show: h('div', { 'data-mv2': 'portal-group' }, shot(m.image_url), h(Words, null, m.body)),
-    groups: [{ title: S().event.tell, rows: [
+    groups: [{ rows: [
       { icon: 'Share2', title: S().share, sub: T.shareMomentWhy, onClick: () => myPage(ctx) },
       m.news_post_id ? null : { icon: 'PenSquare', title: T.keepMoment, sub: T.keepMomentWhy, onClick: keep }] }],
     end: { label: T.downMoment, ask: T.downSure, yes: T.downYes, no: S().event.keep, onYes: down },
@@ -113,7 +113,7 @@ function PostMenu({ post, ctx }: { post: Post; ctx: Ctx }) {
       ctx.canEdit ? { icon: 'Pencil', label: S().event.edit, primary: true, onClick: () => ctx.open('post', post.id) } : null,
       { icon: 'Eye', label: T.seePost, onClick: () => ctx.app.go('profile', { id: ctx.contributorId, part: 'socials' }) },
       { icon: 'Share2', label: S().event.share, onClick: () => myPage(ctx) }],
-    groups: ctx.isOwner ? [{ title: S().event.tell, rows: [up ? null : { icon: 'CircleFadingPlus', title: T.postMoment, sub: T.momentWhy, onClick: asMoment }] }] : [],
+    groups: ctx.isOwner ? [{ rows: [up ? null : { icon: 'CircleFadingPlus', title: T.postMoment, sub: T.momentWhy, onClick: asMoment }] }] : [],
     end: ctx.canEdit ? { label: T.removePost, ask: T.removeSure, yes: T.removeYes, no: S().event.keep, onYes: () => ctx.app.deleteNewsPost(post.id) } : null,
   });
 }
@@ -133,7 +133,7 @@ function VisitMenu({ v, ctx }: { v: VisitorPost; ctx: Ctx }) {
     show: h('div', { 'data-mv2': 'portal-group' }, h('p', { 'data-mv2': 'cp-meta' }, h('span', null, T.by(v.name)), h('span', null, v.placeName), h('span', null, ago(v.createdAt))),
       v.image ? h('img', { 'data-mv2': 'portal-shot', src: v.image, alt: v.alt }) : null, h(Words, null, v.body)),
     two: ctx.canEdit && waits ? [{ label: T.show, primary: true, onClick: () => answer('approve') }, { label: T.leave, onClick: () => answer('decline') }] : undefined,
-    groups: [{ title: S().menu.more, rows: [
+    groups: [{ rows: [
       { icon: 'MapPin', title: T.place, sub: v.placeName, onClick: () => ctx.app.go('place', { id: v.placeId }) },
       { icon: 'Flag', title: T.report, onClick: () => ctx.report('place_post', v.id) }] }],
     end: ctx.canEdit && !waits ? { label: T.down, ask: T.downSure, yes: T.downYes, no: S().event.keep, onYes: () => answer('decline') } : null,
@@ -166,7 +166,7 @@ function FoundMenu({ s, ctx }: { s: Found; ctx: Ctx }) {
     hook: { 'data-found-menu': s.id },
     show: h('div', { 'data-mv2': 'portal-group' }, facts.length ? h('p', { 'data-mv2': 'cp-meta' }, facts.map((f) => h('span', { key: f }, f))) : null, words ? h(Words, null, words) : null),
     two: !ctx.canEdit ? undefined : [{ label: T.use[s.kind], primary: true, onClick: () => { ctx.auto.publish(s); } }, { label: T.skip, onClick: () => { ctx.auto.dismiss(s.id); } }],
-    groups: [{ title: S().menu.more, rows: [
+    groups: [{ rows: [
       ctx.canEdit ? { icon: 'Pencil', title: T.change, onClick: () => ctx.open('foundEdit', s.id) } : null,
       from ? { icon: 'Link', title: T.where, sub: A().sourceDomain(from), onClick: () => { window.open(from, '_blank', 'noopener,noreferrer'); } } : null,
       ctx.canEdit ? { icon: 'SlidersHorizontal', title: T.choose, onClick: () => ctx.open('automatic') } : null] }],
@@ -187,11 +187,9 @@ function SpotMenu({ ctx }: { ctx: Ctx }) {
   };
   return h(Menu, {
     hook: { 'data-spot-menu': p.id }, show: h('div', { 'data-mv2': 'portal-group' }, h('p', null, until), p.spot ? h('p', { 'data-mv2': 'spot-where' }, p.spot) : null),
-    groups: ctx.canEdit ? [
-      { title: S().event.change, rows: [
+    groups: ctx.canEdit ? [{ rows: [
         { icon: 'MapPin', title: T.moved, sub: p.spot, onClick: () => ctx.open('popup') },
-        { icon: 'Clock', title: T.finish, sub: window.CCPopUps.clock(p.endsAt), onClick: () => ctx.open('popup') }] },
-      { title: S().event.tell, rows: [
+        { icon: 'Clock', title: T.finish, sub: window.CCPopUps.clock(p.endsAt), onClick: () => ctx.open('popup') },
         ctx.isOwner ? { icon: 'CircleFadingPlus', title: T.moment, sub: S().social.momentWhy, onClick: () => ctx.sayMoment([until, p.spot].filter(Boolean).join('. ')) } : null,
         p.hidden ? null : { icon: 'Share2', title: T.share, sub: T.shareWhy, onClick: () => myPage(ctx) }] }] : [],
     end: ctx.canEdit ? { label: T.switchOff, ask: T.offSure, yes: T.offYes, no: S().event.keep, onYes: off } : null,
@@ -211,7 +209,7 @@ function ChatMenu({ chat, ctx }: { chat: Chat; ctx: Ctx }) {
     hook: { 'data-chat': chat.id }, show: h(Words, null, chat.lastMessage),
     tiles: [{ icon: 'MessageCircle', label: T.open, primary: true, onClick: () => { ctx.close(); app.openMessagesPanel(chat.id); } },
       chat.unread ? { icon: 'Check', label: T.markRead, onClick: () => app.openConversation(chat.id) } : null],
-    groups: [{ title: S().menu.who, rows: [
+    groups: [{ rows: [
       theirs ? { icon: 'User', title: T.profile, onClick: () => app.go('profile', { id: theirs.id }) } : null,
       chat.muted ? { icon: 'BellRing', title: T.unmute, onClick: () => app.unmuteConversation(chat.id) } : { icon: 'BellOff', title: T.mute, sub: T.muteWhy, onClick: () => app.muteConversation(chat.id) },
       { icon: 'Flag', title: T.reportChat, sub: T.reportWhy, onClick: () => ctx.report('conversation', chat.id) }] }],
@@ -263,7 +261,7 @@ function NoteMenu({ n, ctx }: { n: Note; ctx: Ctx }) {
   const convId = n.convId;
   return h(Menu, {
     show: h('div', { 'data-mv2': 'portal-group' }, n.body ? h(Words, null, n.body) : null, n.time ? h('small', null, n.time) : null),
-    groups: [{ title: S().menu.answer, rows: [
+    groups: [{ rows: [
       convId ? { icon: 'MessageCircle', title: T.open, onClick: () => { ctx.close(); ctx.app.openMessagesPanel(convId); } } : null,
       n.read ? null : { icon: 'Check', title: T.markRead, onClick: () => ctx.app.readNotification(n.id) }] }],
   });

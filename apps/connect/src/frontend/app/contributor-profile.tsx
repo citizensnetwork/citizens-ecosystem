@@ -151,7 +151,8 @@ function serveFrom(places, events) {
 
 // ── what the store does not carry ─────────────────────────────────
 
-function useDetail(slug) {
+/** again: a number that goes up when it has to be read once more (after forget). */
+function useDetail(slug, again = 0) {
   const [st, setSt] = useState(() => (slug && DETAIL.has(slug) ? { status: 'ok', data: DETAIL.get(slug) } : { status: slug ? 'loading' : 'idle', data: null }));
   useEffect(() => {
     if (!slug) { setSt({ status: 'idle', data: null }); return undefined; }
@@ -175,7 +176,7 @@ function useDetail(slug) {
       })
       .catch(() => { if (live) setSt({ status: 'error', data: null }); });
     return () => { live = false; };
-  }, [slug]);
+  }, [slug, again]);
   return st;
 }
 
@@ -486,5 +487,5 @@ function Page({ id }: { id: any }) {
         window.CCReport && h('div', { 'data-mv2': 'cp-report' }, h(window.CCReport.Action, { targetType: 'user', targetId: c.id, ownerId: c.id })))));
 }
 
-export const ContributorProfile = { Page, Contact, useDetail, Section, EventTile, SocialLogos, SocialStrip, httpsUrl, socialLinks, socialGalleryFrom, servicesFrom, areaOf, badgesFor, atmospheresFor, serveFrom };
+export const ContributorProfile = { Page, Contact, useDetail, forget: (slug: string) => { DETAIL.delete(slug); }, Section, EventTile, SocialLogos, SocialStrip, httpsUrl, socialLinks, socialGalleryFrom, servicesFrom, areaOf, badgesFor, atmospheresFor, serveFrom };
 window.ContributorProfile = ContributorProfile;

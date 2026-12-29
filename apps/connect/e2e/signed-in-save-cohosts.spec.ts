@@ -309,7 +309,8 @@ test.describe("Co-hosted events, signed in", () => {
     await goTo(page, "dashboard");
     await page.getByRole("tab", { name: "Page" }).click();
     await page.locator(`[data-manage-card="${EV}"]`).first().click();
-    await page.locator(`[data-manage-event="${EV}"]`).getByRole("button", { name: /^Co-hosts/ }).click();
+    await page.locator(`[data-manage-event="${EV}"] [data-look]`).click();
+    await page.locator("[data-studio='event'] [data-part='cohosts']").click();
     const panel = page.locator(`[data-cohosts-panel="${EV}"]`);
     await expect(panel).toBeVisible({ timeout: 15_000 });
     await expect(panel).toContainText("Co-hosts (0 of 3)");

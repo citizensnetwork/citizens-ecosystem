@@ -44,8 +44,7 @@ type Which = 'all' | 'empty' | 'old';
 type Place = Item & { status?: string };
 interface Props { type: Kind; item: Item; line?: string; onClose: () => void }
 
-/** The line that a part of the page belongs to (the parts are studio-lib.tsx's). */
-const LINE_OF: Record<string, string> = { kind: 'kind', where: 'where', hours: 'hours', booking: 'book', know: 'know', guests: 'helps', about: 'story', services: 'offers', reach: 'web' };
+/** Where each line is on the page: the parts are studio-lib.tsx's. */
 const PART_OF: Record<string, string> = { kind: 'kind', where: 'where', hours: 'hours', book: 'booking', know: 'know', helps: 'guests', story: 'about', offers: 'services', web: 'reach', contact: 'reach' };
 const OFFERS_AT = "[data-section='offers'], [data-section='services']";
 const CONTACT_AT = "[data-section='contact']";
@@ -57,7 +56,7 @@ function lineAt(el: Element, type: Kind): string {
   if (own) return 'x-' + own.dataset.lineOf;
   if (el.closest(OFFERS_AT)) return 'offers';
   if (el.closest(CONTACT_AT)) return 'contact';
-  return LINE_OF[window.CCStudio.partAt(el, type)] || '';
+  return L.lineOf(type, window.CCStudio.partAt(el, type));
 }
 /** Where a line is on the page: its empty spot, or what it says. */
 function seenAt(line: string): string {

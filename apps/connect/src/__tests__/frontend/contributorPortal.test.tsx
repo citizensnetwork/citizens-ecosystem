@@ -143,16 +143,18 @@ const row = (name: RegExp | string) => within(top()).getByRole("button", { name 
 const titles = (root: ParentNode = top()) => [...root.querySelectorAll("[data-mv2='portal-row-text'] > b, [data-mv2='portal-tile']")].map((n) => n.textContent);
 const headings = () => [...top().querySelectorAll("h3")].map((n) => n.textContent);
 
+const editor = (props: Any) => show(el(w.CreateFlow, props));
+
 describe("an event's menu", () => {
   it("opens from its row, shows the event as the map does, and puts posting an update first among what tells people", async () => {
     await portal("events");
     await press(q("[data-manage-card='e1']", top()));
     expect(q("[data-mv2='studio-card'][data-preview]", top())!.textContent).toContain("Open evening");
-    expect(titles().slice(0, 4)).toEqual(["Edit", "Share", "Copy it", "Add to my own calendar"]);
-    expect(headings()).toEqual(["Change", "Tell people", "People", "How it is going"]);
-    expect(titles()).toContain("Post an update");
+    expect(titles()).toEqual(["See this event and change it there", "Share", "Copy it", "Add to my own calendar", "Post an update", "Numbers for this event"]);
+    expect(headings()).toEqual([]);
+    await press(row(/^See this event/));
+    expect(app.openCreate).toHaveBeenLastCalledWith("event", app.ownEvents[0], {});
     expect(titles().join()).not.toMatch(/announce/i);   // one kind of update (migration 226)
-    expect(top().textContent).not.toMatch(/see it\b/i);
   });
   it("posts the update to the event itself and lists what was posted", async () => {
     await portal("events");
@@ -169,11 +171,11 @@ describe("an event's menu", () => {
   it("offers a past event thanks and photos, and a cancelled one only its way back", async () => {
     await portal("events");
     await press(q("[data-manage-card='e2']", top()));
-    expect(headings()).toEqual(["After the day", "How it went"]);
-    expect(titles()).toContain("Thank the people who came");
+    expect(titles()).toEqual(["See this event and change it there", "Share", "Copy it", "Add to my own calendar", "Thank the people who came", "Numbers for this event"]);
+    expect(row(/^See this event/).textContent).toContain("Add photos from the day");
     await press(within(top()).getByRole("button", { name: "Close" }));
     await press(q("[data-manage-card='e3']", top()));
-    expect(titles()).toEqual(["Edit", "Copy it", "Numbers for this event"]);
+    expect(titles()).toEqual(["See this event and change it there", "Copy it", "Numbers for this event"]);
     await press(row("Restore this event"));
     expect(app.setEventStatus).toHaveBeenCalledWith("e3", "published");
   });
@@ -188,9 +190,12 @@ describe("an event's menu", () => {
   it("lets an editor post an update (migration 226) but not choose co-hosts (the database would refuse them), and gives a viewer nothing to change", async () => {
     await portal("events", { listingRole: "editor", realUser: { id: C2 } });
     await press(q("[data-manage-card='e1']", top()));
-    expect(titles()).toContain("Edit");
+    expect(titles()).toContain("See this event and change it there");
     expect(titles()).toContain("Post an update");
-    expect(titles()).not.toContain("Co-hosts");
+    cleanup();
+    await editor({ kind: "event", editing: app.ownEvents[0] });
+    expect(q("[data-part='guests']")).not.toBeNull();
+    expect(q("[data-part='cohosts']")).toBeNull();
     cleanup();
     await portal("events", { listingRole: "viewer" });
     await press(q("[data-manage-card='e1']", top()));
@@ -200,10 +205,12 @@ describe("an event's menu", () => {
 });
 
 describe("the other menus", () => {
-  it("a place: what can be changed, its people, its numbers, and off the map after a question", async () => {
+  it("a place: the same two ways in as the page, its visitors, its numbers, and off the map after a question", async () => {
     await portal("page");
     await press(q("[data-section='places'] [data-manage-card='p1']"));
-    expect(titles()).toEqual(["Edit", "Share", "Event here", "Details", "Photos", "Posts from visitors", "Numbers for this place"]);
+    expect(titles()).toEqual(["See this place and change it there", "Details", "Share", "Event here", "Posts from visitors", "Numbers for this place"]);
+    await press(row(/^See this place/));
+    expect(app.openCreate).toHaveBeenLastCalledWith("place", place, {});
     await press(row(/^Details/));
     expect(app.openCreate).toHaveBeenCalledWith("place", place, { details: true });
     await press(row("Event here"));
@@ -423,48 +430,69 @@ describe("every smaller item has its own menu (founder, 2026-12-26)", () => {
   });
 });
 
-describe("your story", () => {
-  it.each([["photos", "Logo and photos"], ["words", "In your words"]])(
-    "%s: its title and what it is about stay on top, the section itself is on the card, and one button edits it", async (id, title) => {
-      await portal("page");
-      await press(q(`[data-story-row='${id}']`));
-      const bar = q("[data-mv2='portal-pull-bar']", top())!;
-      expect(within(bar).getByRole("heading").textContent).toBe(title);
-      expect(q("p", bar)!.textContent!.length).toBeGreaterThan(10);
-      expect(q("[data-mv2='portal-asis']", top())!.childElementCount).toBeGreaterThan(0);
-      expect([...q("[data-story]", top())!.querySelectorAll("[data-mv2='cp-action'], [data-mv2^='cp-act']")].map((b) => b.textContent)).toEqual(["Edit"]);
-      await press(row("Edit"));
-      expect(app.openCreate).toHaveBeenCalledWith("contributor", owner, { part: id, view: "page" });
-    });
-  it("what is not looks is one row, Details; whoever may only look reads it part by part", async () => {
+describe("the page: one way in to how it looks, one to its details (founder, 2026-12-29)", () => {
+  const ways = () => [...document.querySelectorAll("[data-section='look'] [data-mv2='portal-row']")];
+  it("two large buttons, and no other way to either on any section", async () => {
     await portal("page");
-    expect(q("[data-section='services']")).toBeNull();
-    await press(q("[data-section='read'] [data-details='contributor']"));
-    expect(app.openCreate).toHaveBeenCalledWith("contributor", owner, { details: true });
+    expect(ways().map((b) => b.querySelector("b")!.textContent)).toEqual(["See your page and change it there", "Details"]);
+    await press(ways()[0]);
+    expect(app.openCreate).toHaveBeenLastCalledWith("contributor", owner, { view: "page" });
+    await press(ways()[1]);
+    expect(app.openCreate).toHaveBeenLastCalledWith("contributor", owner, { details: true });
+    for (const tab of ["today", "social", "people", "numbers"]) {
+      cleanup();
+      await portal(tab);
+      expect(q("[data-details], [data-look]")).toBeNull();
+      expect(q("[data-mv2='portal-row'][disabled]:not([data-mv2='portal-list'] *)")).toBeNull();
+    }
+  });
+  it("the top holds their own words and their accounts, with share and settings across from Back", async () => {
+    await portal("page");
+    const head = q("[data-mv2='cp-head']")!;
+    expect(q("[data-mv2='cp-bio']", head)!.textContent).toBe(owner.bio);
+    expect([...head.querySelectorAll("[data-platform]")].map((a) => (a as HTMLElement).dataset.platform)).toEqual(["instagram"]);
+    expect(q("button", head)).toBeNull();
+    expect([...document.querySelectorAll("[data-mv2='cp-tools'] button")].map((b) => b.getAttribute("aria-label"))).toEqual(["Share your page", "Settings"]);
+  });
+  it("an account that was connected stands there too; with no words and no accounts nothing is made up", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => answer({ data: { social: { youtube: { url: "https://www.youtube.com/@hope", handle: "hope" } } } })));
+    w.MapV2Sheet.forgetDetail(owner.slug);
+    await portal("page", { activeContributor: { ...owner, bio: "", socials: {} } });
+    expect([...document.querySelectorAll("[data-mv2='cp-head'] [data-platform]")].map((a) => (a as HTMLElement).dataset.platform)).toEqual(["youtube"]);
     cleanup();
-    await portal("people");
-    await press(q("[data-details='helps']"));
-    expect(app.openCreate).toHaveBeenLastCalledWith("contributor", owner, { details: true, line: "helps" });
-    cleanup();
+    vi.stubGlobal("fetch", vi.fn(async () => answer({ data: { social: null } })));
+    w.MapV2Sheet.forgetDetail(owner.slug);
+    await portal("page", { activeContributor: { ...owner, bio: "", socials: {} } });
+    expect(q("[data-mv2='cp-head'] [data-mv2='cp-bio'], [data-mv2='cp-head'] [data-mv2='cp-socials']")).toBeNull();
+  });
+  it("whoever may only look has the same two, and reads every part in one place", async () => {
     await portal("page", { listingRole: "viewer" });
-    expect(q("[data-details]")).toBeNull();
-    await press(q("[data-story-row='reach']"));
+    await press(ways()[0]);
+    expect(app.go).toHaveBeenLastCalledWith("profile", { id: C1 });
+    await press(ways()[1]);
+    expect(app.openCreate).not.toHaveBeenCalled();
+    expect([...top().querySelectorAll("[data-story]")].map((x) => (x as HTMLElement).dataset.story)).toEqual(["photos", "words", "where", "reach", "about"]);
     expect(top().textContent).toContain("hi@hope.example.org");
-    expect(q("[data-story]", top())!.textContent).not.toContain("Edit");
+    expect(q("[data-details-read] [data-mv2^='cp-act'], [data-details-read] [data-mv2='cp-action']", top())).toBeNull();
+    cleanup();
+    await portal("page", { listingRole: "viewer", activeContributor: { ...owner, bio: "" } });
+    await press(ways()[1]);
+    expect(q("[data-story='words']", top())!.textContent).toContain("Nothing added yet");
   });
   it("a part that has its own address is changed on Details", async () => {
     await portal("about");
     await press(row("Edit"));
     expect(app.openCreate).toHaveBeenCalledWith("contributor", owner, { details: true, line: "story" });
   });
-  it("shows a part with nothing in it as empty, never as an example", async () => {
-    await portal("page", { activeContributor: { ...owner, bio: "" } });
-    await press(q("[data-story-row='words']"));
-    expect(top().textContent).toContain("Nothing added yet");
+  it("all events is offered only when the strips do not hold them all", async () => {
+    await portal("page");
+    expect(q("[data-section='events']")!.textContent).toContain("All events");        // one was cancelled
+    cleanup();
+    await portal("page", { ownEvents: app.ownEvents.slice(0, 2) });
+    expect(q("[data-section='events']")!.textContent).not.toContain("All events");
   });
 });
 
-const editor = (props: Any) => show(el(w.CreateFlow, props));
 describe("changing a listing on the page itself", () => {
   it("draws the real pull-up, page and card from what is being changed, and nothing in them acts or counts", async () => {
     w.CCTaps = { opened: vi.fn(), tapped: vi.fn() };
@@ -504,16 +532,25 @@ describe("changing a listing on the page itself", () => {
     expect(app.closeCreate).toHaveBeenCalled();
     expect(app.updatePlace).not.toHaveBeenCalled();
   });
-  it("a moved pin writes the address of its new spot, and the owner can still change the words (founder, 2026-12-26)", async () => {
+  it("keeps to looks for a place: what is not looks opens on Details, at its line, after the question about changes", async () => {
     await editor({ kind: "place", editing: place });
-    await press(q("[data-part='where']"));
-    await press(within(top()).getByTestId("pin"));
-    const address = within(top()).getByRole("textbox", { name: "Address" }) as HTMLInputElement;
+    expect([...document.querySelectorAll("[data-mv2='studio-parts'] [data-part]")].map((x) => (x as HTMLElement).dataset.part)).toEqual(["name", "photos", "words", "buttons", "rows"]);
+    await press(q("[data-part='name']"));
+    fireEvent.change(within(top()).getByRole("textbox", { name: "What is it called?" }), { target: { value: "Hope House" } });
+    await press(row("Done"));
+    await press(q("[data-mv2='studio-stage'] [data-line='hours'], [data-mv2='studio-stage'] [data-fact='hours'], [data-mv2='studio-stage'] [data-fact='where']"));
+    expect(app.openCreate).not.toHaveBeenCalled();
+    await press(row("Leave them out"));
+    expect(app.openCreate).toHaveBeenLastCalledWith("place", expect.objectContaining({ id: "p1" }), { details: true, line: expect.stringMatching(/^(hours|where)$/) });
+  });
+  it("a moved pin writes the address of its new spot, and the owner can still change the words (founder, 2026-12-26)", async () => {
+    app.createPreset = { part: "where" };                 // whoever still asks for the part lands on its line
+    await editor({ kind: "place", editing: place });
+    await press(within(q("[data-line='where']")!).getByTestId("pin"));
+    const address = within(q("[data-line='where']")!).getByRole("textbox", { name: "Address" }) as HTMLInputElement;
     expect(address.value).toBe("Somewhere the map guessed");
     fireEvent.change(address, { target: { value: "Unit 4, Somewhere the map guessed" } });
-    await press(row("Done"));
-    await press(screen.getByRole("button", { name: "Put 1 change live" }));
-    expect(app.updatePlace.mock.calls[0][1]).toMatchObject({ address: "Unit 4, Somewhere the map guessed", lat: -25.7, lng: 28.2 });
+    expect((within(q("[data-line='where']")!).getByRole("textbox", { name: "Address" }) as HTMLInputElement).value).toBe("Unit 4, Somewhere the map guessed");
   });
   it("does the same for an event, and leaves its venue's name alone", async () => {
     await editor({ kind: "event", editing: app.ownEvents[0] });
@@ -566,15 +603,13 @@ describe("changing a listing on the page itself", () => {
     });
   });
   it("opening hours are set day by day, and a place's page gets them as the text it always had", async () => {
-    await editor({ kind: "place", editing: place });
-    await press(q("[data-part='hours']"));
-    await press(within(top()).getByRole("switch", { name: /Mon/ }));
-    const times = [...top().querySelectorAll<HTMLInputElement>("input[type='time']")];
-    fireEvent.change(times[0], { target: { value: "08:00" } });
-    fireEvent.change([...top().querySelectorAll<HTMLInputElement>("input[type='time']")][1], { target: { value: "17:00" } });
-    await press(row("Done"));
-    await press(screen.getByRole("button", { name: "Put 1 change live" }));
-    expect(app.updatePlace.mock.calls[0][1].openHours).toMatch(/Mon.*08:00.*17:00/);
+    const set = vi.fn();
+    await show(el(w.Studio.HoursEdit, { f: { openHours: "" }, set }));
+    await press(screen.getByRole("switch", { name: /Mon/ }));
+    const times = () => [...document.querySelectorAll<HTMLInputElement>("input[type='time']")];
+    fireEvent.change(times()[0], { target: { value: "08:00" } });
+    fireEvent.change(times()[1], { target: { value: "17:00" } });
+    expect(set.mock.lastCall![0].openHours).toMatch(/Mon.*08:00.*17:00/);
   });
   it("the Contributor's own page saves every field together, so changing one clears none", async () => {
     app.createPreset = { part: "words", view: "page" };

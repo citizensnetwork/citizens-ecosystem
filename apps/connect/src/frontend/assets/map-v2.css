@@ -376,6 +376,7 @@
   --pt-pic: 44px;                           /* ...its picture */
   --pt-row: 56px;                           /* ...its height */
   --pt-tile: 76px;                          /* a Start tile */
+  --pt-door: 280px;                         /* a large way in, side by side from here */
   --pt-count: 24px;                         /* a waiting count */
   --pt-track-w: 46px;                       /* a switch */
   --pt-track-h: 28px;
@@ -4997,6 +4998,19 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   color: var(--text-1);
   cursor: pointer;
 }
+/* across from Back: share it, and its settings */
+[data-mv2='cp-tools'] {
+  position: absolute;
+  z-index: var(--z-sticky);
+  top: var(--space-3);
+  right: var(--space-3);
+  display: flex;
+  gap: var(--space-2);
+}
+[data-mv2='cp-tools'] > [data-mv2='cp-share'] {
+  border-color: var(--theme-line);
+  background: var(--glass-bg);
+}
 [data-mv2='cp-logo'] {
   display: inline-flex;
   border-radius: var(--radius-lg);
@@ -6603,6 +6617,25 @@ a[data-mv2='pull-fact'] {
   border-radius: var(--radius-card);
   box-shadow: var(--float-shadow);
   overflow: clip; /* hidden still scrolls when something in it is brought into view */
+}
+/* the large ways in: under each other on a phone, side by side where there is room */
+[data-mv2='portal-doors'] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--pt-door)), 1fr));
+  gap: var(--space-3);
+}
+[data-mv2='portal-doors'] [data-mv2='portal-row'] {
+  flex: 1;
+}
+[data-mv2='portal-doors'] [data-mv2='portal-row-text'] small {
+  white-space: normal;
+}
+/* the first lines of their own words: all of them are on the page itself */
+[data-portal] > [data-mv2='cp-head'] [data-mv2='cp-bio'] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
 }
 [data-mv2='portal-splash'] [data-mv2='portal-row'] {
   background: transparent;

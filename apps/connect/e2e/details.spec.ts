@@ -18,8 +18,8 @@ async function open(page: Page, of: "place" | "contributor", patch: Partial<Line
   await openPortalWorld(page, { details: {} });
   await tagWorld(page);
   const world = await lineWorld(page, patch);
-  await page.goto(of === "place" ? "/dashboard/events" : "/dashboard/page");
-  if (of === "place") await page.getByRole("dialog").last().locator(`[data-manage-card="${PLACE}"]`).click();
+  await page.goto("/dashboard/page");
+  if (of === "place") await page.locator(`[data-section='places'] [data-manage-card="${PLACE}"]`).click();
   await page.locator(`[data-details='${of}']`).click();
   await expect(line(page, "contact")).toBeVisible({ timeout: 20_000 });
   return world;
