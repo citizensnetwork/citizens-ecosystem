@@ -110,13 +110,13 @@ test.describe("The owner's editor", () => {
     expect(Object.keys(writes[0].body as Row).sort()).toEqual(["contributor_id", "history", "place_id", "schedules"]);
 
     // the save has come back, and only then is a section cleared
-    await expect(save).toBeDisabled();
+    await expect(save).toHaveText("Everything here is live");
     await write("History", "");
     await save.click();
     await expect.poll(() => writes.length).toBe(2);
     expect(writes[1]).toMatchObject({ method: "PATCH", body: { history: null } });
     expect(Object.keys(writes[1].body as Row)).toEqual(["history"]);
-    await expect(save).toBeDisabled();
+    await expect(save).toHaveText("Everything here is live");
 
     // the same list, on to one of their places
     await list.locator("[data-mv2='dt-scroll'] [data-mv2='portal-choice']").first().getByRole("button", { name: PLACE.name, exact: true }).click();

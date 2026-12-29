@@ -192,7 +192,8 @@ function List({ type, item, line: asked, onClose, app, book, stored, who, role, 
   const now = useRef(Date.now()).current;
 
   // the buttons on their page are read on their own (portal-kit.tsx); every step back gets them too
-  const shown: string[] | null = type === 'contributor' && display.value ? display.value.profile.button.show : null;
+  const page = type === 'contributor' && display.value && display.value.profile;
+  const shown: string[] | null = page && page.button ? page.button.show : null;
   useEffect(() => {
     if (!shown) return;
     const join = (x: Draft) => (x.buttons ? x : { ...x, buttons: shown });
@@ -367,7 +368,8 @@ function List({ type, item, line: asked, onClose, app, book, stored, who, role, 
       wide || face === 'listing' ? h(Stage, { type, item: seen, gaps, open, display: display.value, onLine: (l) => goTo(l, true) }) : null,
       wide || face === 'explore' ? explore : null),
     h('p', { 'data-mv2': 'dt-told', role: 'status' }, told ? h('span', { key: told.n }, Glyph({ name: 'Check', size: 18 }), told.words) : null),
-    h('section', { 'data-mv2': 'dt-list' },
+    // while it goes live nothing on it changes: a word typed now would be in neither draft
+    h('section', { 'data-mv2': 'dt-list', inert: busy },
       h('div', { 'data-mv2': 'dt-hed' },
         h('div', null, h('h2', { id: 'dt-t', ref: heading, tabIndex: -1 }, pasting ? N.pasteTitle : h(React.Fragment, null, h('span', { className: 'sr-only' }, N.title + ', '), say)),
           wide ? null : h('button', { type: 'button', 'data-mv2': 'dt-fold', 'aria-expanded': folded ? 'false' : 'true', 'aria-label': folded ? N.unfold : N.fold, onClick: () => setSmall(!small) }, Glyph({ name: folded ? 'ChevronDown' : 'ChevronUp', size: 20 }))),

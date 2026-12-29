@@ -274,12 +274,15 @@
 [data-mv2='dt-week']{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
 [data-mv2='dt-week'] button{height:48px;padding:0;border:0;border-radius:16px;background:var(--ex-s2);color:var(--text-2);font:600 var(--ex-fs-15)/20px var(--font-body);cursor:pointer}
 [data-mv2='dt-week'] [aria-pressed='true']{background:var(--ex-gold);color:var(--ex-ink)}
-[data-mv2='dt-set']{display:grid;gap:8px}
+/* two times beside each other fit the smallest phone, and long words go on to a second line */
+[data-mv2='dt-set']{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+[data-mv2='dt-edit'] input[type='time']{padding-inline:10px}
+[data-mv2='dt-edit'] [data-mv2='wz-chip']{max-width:100%;padding-block:6px;white-space:normal;overflow-wrap:anywhere;text-align:left}
 [data-mv2='dt-set']+[data-mv2='dt-set']{padding-top:11px;border-top:1px solid var(--ex-line)}
 [data-mv2='dt-times'],[data-mv2='dt-named'],[data-mv2='dt-service']>div{display:flex;align-items:center;gap:8px;color:var(--text-2)}
 [data-mv2='dt-times'] input,[data-mv2='dt-named'] input,[data-mv2='dt-service'] input{flex:1;min-width:0}
-[data-mv2='dt-service']{display:grid;gap:6px;padding-bottom:10px;border-bottom:1px solid var(--ex-line)}
-[data-mv2='dt-paste']{padding:4px 20px 20px;display:grid;gap:12px;overflow:auto}
+[data-mv2='dt-service']{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding-bottom:10px;border-bottom:1px solid var(--ex-line)}
+[data-mv2='dt-paste']{padding:4px 20px 20px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;overflow:auto}
 [data-mv2='dt-foot']{flex:none;position:relative;z-index:3;display:flex;gap:8px;padding:8px 14px calc(12px + env(safe-area-inset-bottom,0px));background:var(--ex-s0)}
 [data-mv2='dt-foot'] [data-mv2='wz-go'],[data-mv2='dt-foot'] [data-mv2='cp-action']{flex:1}
 [data-mv2='dt-foot'] [data-mv2='wz-round']{width:54px;height:54px}

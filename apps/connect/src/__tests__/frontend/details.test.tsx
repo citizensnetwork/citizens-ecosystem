@@ -327,6 +327,20 @@ describe("an organisation", () => {
   });
 });
 
+describe("while it goes live", () => {
+  it("nothing on the list can be changed until it is there", async () => {
+    let done: (ok: boolean) => void = () => {};
+    app.updatePlace = vi.fn((_id: string, _form: Any, ok: (v: boolean) => void) => { done = ok; });
+    await open({ line: "contact" });
+    await type(inLine("contact").getByLabelText("Phone"), "012 555 0148");
+    await putLive();
+    expect(q("[data-mv2='dt-list']")!.hasAttribute("inert")).toBe(true);
+    await act(async () => { done(true); await new Promise((r) => setTimeout(r, 20)); });
+    expect(q("[data-mv2='dt-list']")!.hasAttribute("inert")).toBe(false);
+    expect(live().textContent).toBe("Everything here is live");
+  });
+});
+
 describe("before migration 236 is live", () => {
   it("the lines everybody has work, and nothing of the new ones is shown or sent", async () => {
     missing = true;
@@ -338,6 +352,13 @@ describe("before migration 236 is live", () => {
     expect(app.updatePlace).toHaveBeenCalledTimes(1);
     expect(saves()).toHaveLength(0);
     expect(live().textContent).toBe("Everything here is live");
+  });
+  it("opens for an organisation when the choices of its buttons are not there", async () => {
+    missing = true;
+    Object.assign(db, { display_groups: [], display_options: [] });
+    await open({ type: "contributor", item: owner, line: "story" });
+    expect(line("story").hasAttribute("data-open")).toBe(true);
+    expect(q("[data-line='team']")).toBeNull();
   });
   it("a list that could not be read says so and can be asked for again", async () => {
     fail.add("select listing_lines");
