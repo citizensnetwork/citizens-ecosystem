@@ -7,7 +7,7 @@ export type Tagged = { words: Record<string, { part: string; key?: string; own?:
 
 export async function tagWorld(page: Page, words: Tagged["words"] = {}): Promise<Tagged> {
   const world: Tagged = { words, saved: [] };
-  const answer = (name: string, get: () => unknown, write?: (route: Route) => void) => page.route(new RegExp(`${FAKE_PROJECT.replace(/\./g, "\\.")}/rest/v1/${name}(\\?|$)`), (route: Route) => {
+  const answer = (name: string, get: () => unknown, write?: (route: Route) => void) => page.route((url) => url.origin + url.pathname === `${FAKE_PROJECT}/rest/v1/${name}`, (route: Route) => {
     const method = route.request().method();
     if (method === "OPTIONS") return route.fulfill({ status: 204, headers: FAKE_PROJECT_CORS });
     if (method !== "GET" && write) { write(route); return route.fulfill({ status: 201, headers: FAKE_PROJECT_CORS, json: [] }); }
