@@ -287,6 +287,12 @@
 [data-mv2='dt-set']{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 [data-mv2='dt-edit'] input[type='time']{padding-inline:10px}
 [data-mv2='dt-edit'] [data-mv2='wz-chip']{max-width:100%;padding-block:6px;white-space:normal;overflow-wrap:anywhere;text-align:left}
+[data-mv2='dt-show']{width:100%;min-height:52px;display:flex;align-items:center;gap:8px;padding:6px 0;border:0;border-bottom:1px solid var(--ex-line);background:none;color:inherit;text-align:left;cursor:pointer}
+[data-mv2='dt-show']>span{flex:1;min-width:0}
+[data-mv2='dt-show'] :is(b,small){display:block;overflow-wrap:anywhere}
+[data-mv2='dt-show'] b{font:600 var(--ex-fs-15)/20px var(--font-display)}
+[data-mv2='dt-show']>svg{color:var(--text-2)}
+[data-mv2='dt-set'][data-at]{padding-bottom:11px;border-bottom:1px solid var(--ex-line)}
 [data-mv2='dt-set']+[data-mv2='dt-set']{padding-top:11px;border-top:1px solid var(--ex-line)}
 [data-mv2='dt-times'],[data-mv2='dt-named'],[data-mv2='dt-service']>div{display:flex;align-items:center;gap:8px;color:var(--text-2)}
 [data-mv2='dt-times'] input,[data-mv2='dt-named'] input,[data-mv2='dt-service'] input{flex:1;min-width:0}

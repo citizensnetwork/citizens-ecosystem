@@ -19,7 +19,7 @@ function Header({ title, sub, right }: { title: string; sub?: string; right?: an
 
 // ── Notifications ──
 const NOTIF_ICON = {
-  broadcast: ['Radio', 'var(--accent-ink)'], friend: ['UserPlus', 'var(--info)'], convince: ['Sparkles', 'var(--plum)'],
+  broadcast: ['Megaphone', 'var(--accent-ink)'], friend: ['UserPlus', 'var(--info)'], convince: ['Sparkles', 'var(--plum)'],
   message: ['MessageCircle', 'var(--info)'], idea: ['Lightbulb', 'var(--ok)'], event: ['Calendar', 'var(--warn)'],
   volunteer: ['HeartHandshake', 'var(--ok)'], team: ['Users', 'var(--info)'], admin: ['ShieldCheck', 'var(--accent-ink)'],
   news: ['Newspaper', 'var(--accent-ink)'],

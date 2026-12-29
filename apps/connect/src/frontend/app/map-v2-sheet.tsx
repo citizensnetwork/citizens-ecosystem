@@ -715,7 +715,7 @@ function MapV2Sheet({ id, type, onClose, onOccupy, nearby, onPick }: { id: any; 
   const actions = [];
   // Connected accounts: a stream that is live right now leads the row (it opens on YouTube; see isLiveNow for how long it is believed).
   const liveNow = videos.find((v) => isLiveNow(v, now));
-  if (liveNow) actions.push(h(Action, { key: 'live', icon: 'Radio', label: Str.videos.liveNow, href: liveNow.url, external: true, primary: true }));
+  if (liveNow) actions.push(h(Action, { key: 'live', icon: 'Play', label: Str.videos.liveNow, href: liveNow.url, external: true, primary: true }));
   if (dir) actions.push(h(Action, { key: 'dir', icon: 'Navigation', label: Str.directions, href: dir, external: true, primary: !liveNow }));
   // P2-04: Follow, for a Contributor that is not you
   const following = isContributor && followedOrgs.has(item.id);

@@ -14,7 +14,7 @@ const CCDetails = loadFrontend("listing-details.tsx").CCDetails;
 const CCStudio = loadFrontend("studio-lib.tsx", { MapV2Time, EventExtras: loadFrontend("event-extras.tsx").EventExtras, CCTags, CCDetails }).CCStudio as Any;
 const ListingLines = loadFrontend("listing-lines.tsx", { CCDetails, MapV2Time }).ListingLines;
 const L = loadFrontend("details-lib.tsx", { CCStudio, CCDetails, MapV2Time, ListingLines, CCTags }).CCDetailsList as Any;
-const R = loadFrontend("details-read-lib.tsx", { CCStudio, CCDetails, CCTags, CCDetailsList: L }).CCDetailsRead as Any;
+const R = loadFrontend("details-read-lib.tsx", { CCStudio, CCDetails, CCTags, CCDetailsList: L, ListingLines }).CCDetailsRead as Any;
 
 const tags = CCTags.bookOf(TABLES.tag_groups, TABLES.tags, TABLES.tag_rules, TABLES.listing_hints);
 const book = L.bookOf(LINES.listing_line_kinds, LINES.listing_line_choices, LINES.listing_rechecks, HOLIDAYS);
@@ -78,14 +78,25 @@ describe("the rest", () => {
   it("a church's service times are times, not opening hours", () => {
     const x = read("Family service, Sundays at 09:00. Evening service Sunday 18:00. Youth on Fridays 7pm. English and Afrikaans. Nursery and teens.", "place", "churches-ministries");
     expect(x.hours).toBeUndefined();
-    expect(x.lines.services.times).toEqual([{ n: "Family service", d: 6, t: "09:00" }, { n: "Evening service", d: 6, t: "18:00" }, { n: "Youth", d: 4, t: "19:00" }]);
+    expect(x.lines.services.times).toEqual([{ n: "Family service", d: [6], t: "09:00", e: "" }, { n: "Evening service", d: [6], t: "18:00", e: "" }, { n: "Youth", d: [4], t: "19:00", e: "" }]);
     expect(x.lines.languages.picks).toEqual(["English", "Afrikaans"]);
     expect(x.lines.kids.picks).toEqual(["Nursery", "Teens"]);
   });
   it("a radio station's frequency, stream and shows", () => {
     const x = read("Hope FM. 98.2 FM in Pretoria, listen live at hopefm.co.za/stream or hopefm.co.za. Saturday Breakfast, Saturdays at 07:00.", "contributor", "media-broadcasting");
-    expect(x.lines).toMatchObject({ tune: { words: "98.2 FM in Pretoria" }, live: { words: "https://hopefm.co.za/stream" }, shows: { times: [{ n: "Saturday Breakfast", d: 5, t: "07:00" }] } });
+    expect(x.lines).toMatchObject({ tune: { words: "98.2 FM in Pretoria" }, live: { words: "https://hopefm.co.za/stream" }, shows: { times: [{ n: "Saturday Breakfast", d: [5], t: "07:00", e: "" }] } });
     expect(x.website).toBe("hopefm.co.za");
+  });
+  it("a show has its days and its end", () => {
+    const x = read("Morning Drive, weekdays 6 to 9am. The Midday Mix, Monday to Friday 12:00 to 14:00. Night Shift, Fridays and Saturdays 22:00 to 02:00. Sunday Songs, every Sunday 9am.", "contributor", "media-broadcasting");
+    expect(x.lines.shows.times).toEqual([
+      { n: "Morning Drive", d: [0, 1, 2, 3, 4], t: "06:00", e: "09:00" }, { n: "Midday Mix", d: [0, 1, 2, 3, 4], t: "12:00", e: "14:00" },
+      { n: "Night Shift", d: [4, 5], t: "22:00", e: "02:00" }, { n: "Sunday Songs", d: [6], t: "09:00", e: "" }]);
+  });
+  it("when something is on is not when the door is open, and the other way round", () => {
+    const x = read("Church office hours: Monday to Friday 8:00 to 16:00. Prayer evening, Wednesdays 18:00 to 19:30.", "place", "churches-ministries");
+    expect(x.hours).toBe("Mon-Fri 08:00-16:00");
+    expect(x.lines.services.times).toEqual([{ n: "Prayer evening", d: [2], t: "18:00", e: "19:30" }]);
   });
   it("asks nothing of a kind that has no such line", () => {
     expect(read("98.2 FM in Pretoria").lines).toBeUndefined();

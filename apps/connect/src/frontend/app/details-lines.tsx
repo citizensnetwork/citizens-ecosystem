@@ -14,7 +14,7 @@
 // ════════════════════════════════════════════════════════════════════
 import type { ReactNode } from 'react';
 import type { App } from './details';
-import type { Answer } from './listing-lines';
+import type { Answer, Time as Weekly } from './listing-lines';
 import type { Book, Draft, Form, HourSet, Item, Kind, LineKind, Service } from './details-lib';
 import type { Book as TagBook, Words } from './tags-lib';
 
@@ -201,16 +201,27 @@ function Story(a: Ask) {
 }
 
 // ── the lines of one kind ───────────────────────────────────────────
+/** What is on every week: one line for each, and the one that is being changed is open. A show can be on any number of days, and past midnight. */
 function Times({ a, k, now, put }: { a: Ask; k: LineKind; now: Answer; put: (x: Partial<Answer>, typed?: string) => void }) {
   const N = W();
-  const last = now.times[now.times.length - 1];
-  const change = (i: number, patch: Partial<Answer['times'][number]>, typed?: string) => put({ times: now.times.map((t, j) => (j === i ? { ...t, ...patch } : t)) }, typed);
-  const add = () => { if (now.times.length >= L.TIMES_MAX) a.full(N.full(L.TIMES_MAX)); else put({ times: now.times.concat({ n: '', d: last ? last.d : 6, t: last ? last.t : '09:00' }) }); };
-  return h(React.Fragment, null, now.times.map((t, i) => h('div', { key: i, 'data-mv2': 'dt-set' },
-    h('div', { 'data-mv2': 'dt-named' }, h('input', { type: 'text', 'data-mv2': 'wz-field', value: t.n, maxLength: 60, 'aria-label': N.timeName, placeholder: k.hint || N.timeName, onChange: (e: Typed) => change(i, { n: e.target.value }, 'n' + i) }), h(Out, { label: N.remove(t.n), go: () => put({ times: now.times.filter((_, j) => j !== i) }) })),
-    h(Week, { label: N.timeDay, on: (j) => t.d === j, go: (j) => change(i, { d: j }) }),
-    h('div', { 'data-mv2': 'dt-times' }, h(Time, { label: N.timeAt, value: t.t, change: (v) => { if (v) change(i, { t: v }, 't' + i); } })))),
-    h(Chips, { label: k.label }, h('button', { type: 'button', 'data-mv2': 'wz-chip', 'data-own': '', onClick: add }, Glyph({ name: 'Plus', size: 16 }), N.timeAdd)));
+  const list = now.times;
+  const last = list[list.length - 1];
+  const [at, setAt] = useState(list.length === 1 ? 0 : -1);
+  const save = (times: Weekly[], typed?: string) => { if (times.length >= list.length && !L.fits(times, k)) { a.full(N.fullWeek); return false; } put({ times }, typed); return true; };
+  const change = (i: number, patch: Partial<Weekly>, typed?: string) => save(list.map((x, j) => (j === i ? { ...x, ...patch } : x)), typed);
+  // the next one often begins where the last one ends
+  const add = () => { if (save(list.concat({ n: '', d: last ? last.d : [], t: last ? last.e || last.t : '09:00', e: '' }))) setAt(list.length); };
+  const quick: [string, number[]][] = [[N.quick.week, [0, 1, 2, 3, 4]], [N.quick.every, [0, 1, 2, 3, 4, 5, 6]]];
+  return h(React.Fragment, null, list.map((x, i) => (i !== at ? h('button', { key: i, type: 'button', 'data-mv2': 'dt-show', 'aria-expanded': 'false', onClick: () => setAt(i) },
+    h('span', null, h('b', null, x.n || N.timeName), h('small', null, x.d.length ? window.ListingLines.whenWords(x) : N.timeDay)), Glyph({ name: 'ChevronDown', size: 18 }))
+    : h('div', { key: i, 'data-mv2': 'dt-set', 'data-at': '' },
+      h('div', { 'data-mv2': 'dt-named' }, h('input', { type: 'text', 'data-mv2': 'wz-field', value: x.n, maxLength: 60, 'aria-label': N.timeName, placeholder: k.hint || N.timeName, onChange: (e: Typed) => change(i, { n: e.target.value }, 'n' + i) }),
+        h(Out, { label: N.remove(x.n), go: () => { save(list.filter((_, j) => j !== i)); setAt(-1); } })),
+      h(Week, { label: N.timeDay, on: (j) => x.d.indexOf(j) !== -1, go: (j) => change(i, { d: flip(x.d, j).sort() }) }),
+      x.d.length < 2 ? h(Chips, { label: N.timeDay }, quick.map(([label, d]) => h('button', { key: label, type: 'button', 'data-mv2': 'wz-chip', onClick: () => change(i, { d }) }, label))) : null,
+      h('div', { 'data-mv2': 'dt-times' }, h(Time, { label: N.timeAt, value: x.t, change: (v) => { if (v) change(i, { t: v }, 't' + i); } }),
+        k.ends ? h(React.Fragment, null, h('span', { 'aria-hidden': 'true' }, N.to), h(Time, { label: N.timeEnd, value: x.e, change: (v) => change(i, { e: v }, 'e' + i) })) : null)))),
+    h(Chips, { label: k.label }, h('button', { type: 'button', 'data-mv2': 'wz-chip', 'data-own': '', onClick: add }, Glyph({ name: 'Plus', size: 16 }), list.length ? N.timeMore : N.timeAdd)));
 }
 function Yours(a: Ask) {
   const k = L.kindOf(a.book, a.line);
@@ -236,8 +247,7 @@ function summary(line: string, a: Pick<Ask, 'type' | 'd' | 'book' | 'know' | 'ta
   const k = L.kindOf(a.book, line);
   if (k) {
     const x = d.lines[k.key];
-    const At = window.MapV2Strings.sheet.lp.lines;
-    return k.how === 'pick' ? x.picks.join(', ') : k.how === 'times' ? x.times.filter((t) => t.n.trim()).map((t) => t.n + ', ' + At.at(At.days[t.d], t.t)).join('. ') : x.words;
+    return k.how === 'pick' ? x.picks.join(', ') : k.how === 'times' ? x.times.filter((t) => t.n.trim()).map((t) => [t.n, t.d.length ? window.ListingLines.whenWords(t) : ''].filter(Boolean).join(', ')).join('. ') : x.words;
   }
   const names = (keys: string[]) => platforms().filter((p) => keys.indexOf(p.key) !== -1).map((p) => p.label);
   switch (line) {

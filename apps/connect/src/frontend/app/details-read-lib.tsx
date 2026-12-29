@@ -44,19 +44,21 @@ const unique = <T, >(list: T[]) => list.filter((x, i) => list.indexOf(x) === i);
 /** The days between two of them, across the weekend when it goes that way. */
 const between = (a: number, b: number) => { const out = [a]; for (let i = a; i !== b;) { i = (i + 1) % 7; out.push(i); } return out; };
 
+/** One day or several, in one group. */
+const days = '(weekdays|week days|weekends?|daily|every day|(?:' + DAY + ')(?:\\s*(?:-|to|,|&|and)\\s*(?:' + DAY + '))*)';
+function daysOf(w: string): number[] {
+  if (/^week ?days/.test(w)) return [0, 1, 2, 3, 4];
+  if (/^weekend/.test(w)) return [5, 6];
+  if (/^(?:daily|every)/.test(w)) return between(0, 6);
+  const out: number[] = [];
+  w.split(/\s*(?:,|&|\band\b)\s*/).forEach((part) => { const ends = part.split(/\s*(?:-|\bto\b)\s*/).filter(Boolean).map(dayAt); if (ends[0] >= 0) out.push(...(ends.length > 1 && ends[1] >= 0 ? between(ends[0], ends[1]) : [ends[0]])); });
+  return out;
+}
+
 /** The weekly hours a text says, or '' when it says none. */
 function hoursIn(low: string): string {
   if (/\b(?:open )?24\/7\b|\bopen 24 hours\b/.test(low)) return FULL_DAY;
   const week: ([string, string] | null)[] = [null, null, null, null, null, null, null];
-  const days = '(weekdays|week days|weekends?|daily|every day|(?:' + DAY + ')(?:\\s*(?:-|to|,|&|and)\\s*(?:' + DAY + '))*)';
-  const daysOf = (w: string) => {
-    if (/^week ?days/.test(w)) return [0, 1, 2, 3, 4];
-    if (/^weekend/.test(w)) return [5, 6];
-    if (/^(?:daily|every)/.test(w)) return between(0, 6);
-    const out: number[] = [];
-    w.split(/\s*(?:,|&|\band\b)\s*/).forEach((part) => { const ends = part.split(/\s*(?:-|\bto\b)\s*/).filter(Boolean).map(dayAt); if (ends[0] >= 0) out.push(...(ends.length > 1 && ends[1] >= 0 ? between(ends[0], ends[1]) : [ends[0]])); });
-    return out;
-  };
   const span = CLOCK + TO + CLOCK;
   const take = (which: number[], m: RegExpExecArray, i: number) => {
     const half = m[i + 5];
@@ -77,28 +79,46 @@ function hoursIn(low: string): string {
 }
 
 const PHONE = /(?:\+\d{1,3}[ -]?(?:\(0\))?|\b0)\d{1,2}(?:[ -]?\d){7}\b/g;
-/** Weekly times with a name: "Family service, Sundays at 09:00", "Sunday school 08:30". A time with an end is opening hours. */
-function timesIn(text: string): Time[] {
+/** "7 to 9pm", "22:00 to 02:00", "10 to 2": the start and the end of something that is on. */
+function spanOf(m: (string | undefined)[]): [string, string] {
+  const [h, min, half, h2, min2, half2] = m;
+  const start = clock(h || '', min, half || (half2 && Number(h) !== 12 && Number(h) < Number(h2) ? half2 : undefined));
+  if (!h2) return [start, ''];
+  const end = clock(h2, min2, half2 || half);
+  return [start, start && end && !half && !half2 && !min && !min2 && Number(h2) <= Number(h) && Number(h2) < 12 ? clock(h2, min2, 'pm') : end];
+}
+/** Names that say when a door is open, not what is on. */
+const DOOR = /\b(?:open|opens|opening|hours|office|closed|reception|trading)\b/i;
+/**
+ * Weekly times with a name: "Family service, Sundays at 09:00", "Sunday school 08:30", "Morning Drive, weekdays 6 to 9am".
+ * ends: a time can have an end here (migration 238). Where it can't, one that has an end is opening hours.
+ */
+function timesIn(text: string, ends: boolean): { times: Time[]; said: string[] } {
   const out: Time[] = [];
-  const at = ',?\\s*(?:at|@|:|-)?\\s*' + CLOCK + '(?!\\d)(?!' + TO + '\\d)';
-  const put = (name: string, day: string, h: string, m?: string, half?: string) => {
-    const t = clock(h, m, half);
+  const said: string[] = [];
+  const at = ',?\\s*(?:at|@|:|-|from)?\\s*' + CLOCK + '(?!\\d)' + (ends ? '(?:' + TO + CLOCK + '(?!\\d))?' : '(?!' + TO + '\\d)');
+  const put = (name: string, day: string, clocks: (string | undefined)[], whole: string) => {
+    const [t, end] = spanOf(clocks);
     const n = name.replace(/[\s,:-]+$/, '').replace(/^[\s,:-]+/, '').replace(/^(?:and|our|the|join us for|come to)\s+/i, '').trim();
-    const d = dayAt(day.toLowerCase());
-    if (t && n.length > 1 && n.length <= 60 && d >= 0 && !out.some((x) => x.d === d && x.t === t)) out.push({ n: upper(n), d, t });
+    if (!t || n.length < 2 || n.length > 60 || (clocks[3] && (!end || end === t || DOOR.test(n)))) return;
+    const d = daysOf(day.toLowerCase()).filter((x) => !out.some((o) => o.d.indexOf(x) !== -1 && o.t === t));
+    if (!d.length) return;
+    out.push({ n: upper(n), d: d.sort(), t, e: end });
+    said.push(whole);
   };
-  const named = new RegExp('([A-Za-z][A-Za-z\\u00c0-\\u024f\\u2019\' -]{1,48}?),?\\s+(?:on |every |each )?(' + DAY + ')' + at, 'gi');
+  const named = new RegExp('([A-Za-z][A-Za-z\\u00c0-\\u024f\\u2019\' -]{1,48}?),?\\s+(?:on |every (?!day)|each )?' + days + at, 'gi');
   const called = new RegExp('\\b(' + DAY + ')((?:\\s+[a-z][a-z\\u2019\'-]+){1,3})' + at, 'gi');
-  const cut = new RegExp('[\\n;|\\u2022]+|\\.(?=\\s|$)|,(?=\\s*(?!(?:' + DAY + ')\\b)[A-Za-z][a-z]+ [A-Za-z])', 'i');
+  const cut = new RegExp('[\\n;|\\u2022]+|\\.(?=\\s|$)|,(?=\\s*(?!(?:' + DAY + '|weekdays|week days|weekends?|daily|every|each|on)\\b)[A-Za-z][a-z]+ [A-Za-z])', 'i');
   text.split(cut).forEach((part) => {
     const was = out.length;
     let m: RegExpExecArray | null;
     named.lastIndex = 0;
-    while ((m = named.exec(part))) if (!new RegExp('^(?:(?:open|closed|from|and|to|' + DAY + ')[\\s,&-]*)+$', 'i').test(m[1].trim())) put(m[1], m[2], m[3], m[4], m[5]);
+    while ((m = named.exec(part))) if (!new RegExp('^(?:(?:open|closed|from|and|to|' + DAY + ')[\\s,&-]*)+$', 'i').test(m[1].trim())) put(m[1], m[2], m.slice(3, 9), m[0]);
     called.lastIndex = 0;
-    if (out.length === was) while ((m = called.exec(part))) if (!/^\s*(?:at|from|to|and|open|till|until)\b/i.test(m[2])) put(m[1].replace(/s$/i, '') + m[2], m[1], m[3], m[4], m[5]);
+    if (out.length === was) while ((m = called.exec(part))) if (!/^\s*(?:at|from|to|and|open|till|until)\b/i.test(m[2])) put(m[1].replace(/s$/i, '') + m[2], m[1], m.slice(3, 9), m[0]);
   });
-  return out;
+  // one name at one time is one thing, on all of its days
+  return { times: window.ListingLines.timesOf(window.ListingLines.rowsFrom(out)), said };
 }
 
 export function read(raw: string, known: Known): Found {
@@ -161,12 +181,13 @@ export function read(raw: string, known: Known): Found {
 
   // what is said elsewhere says nothing about what goes on there: "Church Street" is no church
   const blank = (t: string, x: string) => (x ? t.split(x).join(' '.repeat(x.length)) : t);
-  const times = timesIn(text);
+  const slot = kinds.find((k) => k.how === 'times');
+  const { times, said } = timesIn(text, !!slot && slot.ends);
   let rest = blank(noMail, out.address || '').replace(url, (x) => ' '.repeat(x.length)).replace(/@[a-z0-9._]{3,30}/gi, (x) => ' '.repeat(x.length));
+  if (slot && slot.ends) said.forEach((x) => { rest = blank(rest, x); });      // when a show is on is not when the door is open
   const hours = place ? hoursIn(T.fold(rest)) : '';
   if (hours) out.hours = hours;
 
-  const slot = kinds.find((k) => k.how === 'times');
   if (slot && times.length) { answer(slot.key, { times: times.slice(0, window.CCDetailsList.TIMES_MAX) }); times.forEach((t) => { rest = blank(rest, t.n); }); }
   rest = rest.replace(/\bbook(?:ings?)?(?= (?:a|an|at|by|for|here|now|on|online|us|via|with|your)\b)/gi, (x) => ' '.repeat(x.length));      // "book a table" sells no books
   const lowRest = T.fold(rest);
@@ -225,7 +246,7 @@ export function put(found: Found, was: Draft, type: Kind, most: { tags: number }
   Object.keys(found.lines || {}).forEach((k) => {
     const now = d.lines[k] || L.EMPTY;
     const a = (found.lines || {})[k];
-    d.lines[k] = { words: a.words || now.words, picks: unique(now.picks.concat(a.picks)).slice(0, L.PICKS_MAX), times: now.times.concat(a.times.filter((t) => !now.times.some((x) => x.d === t.d && x.t === t.t))).slice(0, L.TIMES_MAX) };
+    d.lines[k] = { words: a.words || now.words, picks: unique(now.picks.concat(a.picks)).slice(0, L.PICKS_MAX), times: window.ListingLines.timesOf(window.ListingLines.rowsFrom(now.times).concat(window.ListingLines.rowsFrom(a.times).filter((r) => !now.times.some((x) => x.d.indexOf(r.d) !== -1 && x.t === r.t)))).slice(0, L.TIMES_MAX) };
   });
   const every = Object.keys(d.lines).map((k) => 'x-' + k).concat(['where', 'hours', 'contact', 'web', 'book', 'know', 'offers', 'tags', 'story']);
   const lines = every.filter((l) => !L.same(L.valueOf(l, type, was), L.valueOf(l, type, d)));

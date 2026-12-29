@@ -289,6 +289,8 @@ function List({ type, item, line: asked, onClose, app, book, stored, who, role, 
   const putLive = async (then?: () => void) => {
     if (busy || waits > 0) return;
     if (d.form.needsConfirm) { setLeaving(null); app.toast(N.pin, 'gold'); goTo('where', true); return; }
+    const off = L.dayless(d, book, dirty);
+    if (off) { setLeaving(null); app.toast(N.dayFirst(off.name), 'gold'); goTo(off.line, true); return; }
     const bad = L.wrongLinks(d, book, dirty)[0];
     if (bad) { setLeaving(null); app.toast(N.fixLink, 'gold'); goTo(bad, true); return; }
     setBusy(true);

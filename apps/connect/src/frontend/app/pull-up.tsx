@@ -339,7 +339,7 @@ function More({ id, type, says: said, ways, onPick, onPage }: { id: string; type
   if (!item) return null;
   const tube: Account | undefined = contributor && data ? data.socials.find((a: Account) => a.platform === 'youtube') : undefined;
   const live = tube ? tube.items.find((v) => Sheet.videos.isLiveNow(v, now)) as { url: string } | undefined : undefined;
-  const facts: Fact1[] = (live ? [{ key: 'live', icon: 'Radio', title: Str.videos.liveNow, href: live.url }] : [])
+  const facts: Fact1[] = (live ? [{ key: 'live', icon: 'Play', title: Str.videos.liveNow, href: live.url }] : [])
     .concat(factsFor({ type, item, own, places, now, way: ways ? wayTo(item) : '', says, onPick, onPage: () => onPage() }).filter((f: Fact1) => said.indexOf(f.key) === -1));
   return h('div', { className: 'ex-own', 'data-own': type },
     popUp ? h(window.PopUps.SpotCard, { popUp, contributor: stored, compact: true }) : null,

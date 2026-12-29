@@ -139,7 +139,7 @@ function AdminOverview({ setTab }: { setTab: Fn }) {
 
 // ════════════════════════ ADMIN REPORTS ════════════════════════════
 const RSEV = { high: { c: 'var(--error)', l: 'High' }, medium: { c: 'var(--warn)', l: 'Medium' }, low: { c: 'var(--text-2)', l: 'Low' } };
-const RICON = { event: 'Calendar', place: 'MapPin', user: 'User', message: 'MessageCircle', broadcast: 'Radio' };
+const RICON = { event: 'Calendar', place: 'MapPin', user: 'User', message: 'MessageCircle', broadcast: 'Megaphone' };
 const RSTATUS = { open: { c: 'var(--warn)', bg: window.UI.tint('var(--warn)'), l: 'Open' }, resolved: { c: 'var(--ok)', bg: window.UI.tint('var(--ok)'), l: 'Resolved' }, removed: { c: 'var(--error)', bg: window.UI.tint('var(--error)'), l: 'Removed' }, dismissed: { c: 'var(--text-2)', bg: window.UI.tint('var(--text-2)'), l: 'Dismissed' } };
 
 function ReportCard({ r, onResolve, onRemoveComment }: { r: any; onResolve: any; onRemoveComment: any }) {

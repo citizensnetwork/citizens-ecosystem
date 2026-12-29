@@ -84,7 +84,7 @@ describe("what a line holds", () => {
     expect(L.stale("story", "place", { ...d, story: { history: "x" } }, book, {}, "2020-01-01", NOW)).toBe(false);
   });
   it("the listing it makes says only what its kind says, with safe links", () => {
-    const d = draft("place", {}, { lines: { menu: { words: "cafe.example.org/menu", picks: [], times: [] }, services: { words: "", picks: [], times: [{ n: "Early", d: 6, t: "09:00" }] } }, offers: ["Cakes"], closed: ["2027-01-01"] });
+    const d = draft("place", {}, { lines: { menu: { words: "cafe.example.org/menu", picks: [], times: [] }, services: { words: "", picks: [], times: [{ n: "Early", d: [6], t: "09:00", e: "" }] } }, offers: ["Cakes"], closed: ["2027-01-01"] });
     const it = L.itemOf("place", d, { id: "p1" }, book);
     expect(it.lines).toHaveLength(1);
     expect(it.lines[0]).toMatchObject({ line: "menu", words: "https://cafe.example.org/menu", how: "link" });
@@ -100,9 +100,27 @@ describe("what a line holds", () => {
 describe("as it is saved", () => {
   it("a link is an address, unnamed times stay behind, nothing is nothing", () => {
     expect(L.lineToSave({ words: "x.co.za/live", picks: [], times: [] }, "link")).toEqual({ words: "https://x.co.za/live" });
-    expect(L.lineToSave({ words: "", picks: [], times: [{ n: "", d: 1, t: "09:00" }, { n: " Early ", d: 6, t: "08:00" }] }, "times")).toEqual({ times: [{ n: "Early", d: 6, t: "08:00" }] });
+    expect(L.lineToSave({ words: "", picks: [], times: [{ n: "", d: [1], t: "09:00", e: "" }, { n: " Early ", d: [6], t: "08:00", e: "" }] }, "times")).toEqual({ times: [{ n: "Early", d: 6, t: "08:00" }] });
+    // a row for each day, as the database keeps it; an end that is the start is no end
+    expect(L.lineToSave({ words: "", picks: [], times: [{ n: "Drive", d: [0, 1], t: "06:00", e: "09:00" }, { n: "Off", d: [], t: "06:00", e: "" }, { n: "Late", d: [5], t: "22:00", e: "22:00" }] }, "times"))
+      .toEqual({ times: [{ n: "Drive", d: 0, t: "06:00", e: "09:00" }, { n: "Drive", d: 1, t: "06:00", e: "09:00" }, { n: "Late", d: 5, t: "22:00" }] });
     expect(L.lineToSave({ words: " ", picks: [], times: [] }, "line")).toBeNull();
     expect(L.lineToSave(undefined, "pick")).toBeNull();
+  });
+  it("a show on no day is a change, and is asked about before it would be lost", () => {
+    const was = draft("place", { category: "churches-ministries" });
+    const now = { ...was, lines: { services: { words: "", picks: [], times: [{ n: "Early", d: [], t: "09:00", e: "" }] } } };
+    const lines = L.linesFor("place", was, book, {});
+    expect(L.changed("place", was, now, lines)).toEqual(["x-services"]);
+    expect(L.filled("x-services", "place", now)).toBe(false);
+    expect(L.dayless(now, book, ["x-services"])).toEqual({ line: "x-services", name: "Early" });
+    expect(L.dayless(was, book, lines)).toBeNull();
+  });
+  it("knows how many weekly times fit, before migration 238 and since", () => {
+    const k = book.kinds.find((x: Any) => x.key === "shows");
+    const some = (n: number, days: number) => Array.from({ length: n }, (_, i) => ({ n: "Show " + i, d: [0, 1, 2, 3, 4, 5, 6].slice(0, days), t: "06:00", e: "" }));
+    expect([k.ends, L.fits(some(40, 7), k), L.fits(some(41, 1), k)]).toEqual([true, true, false]);
+    expect([L.fits(some(4, 5), { ...k, ends: false }), L.fits(some(3, 7), { ...k, ends: false })]).toEqual([true, false]);
   });
   it("says which links are none", () => {
     const d = draft("place", { details: { cost: "", costWords: "", booking: "not a link", know: [] } }, { lines: { menu: { words: "javascript:alert(1)", picks: [], times: [] } } });

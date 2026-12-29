@@ -1,8 +1,10 @@
-/** The lines of migration 236 as the database would answer them, read from the migration itself, so a test speaks of what ships. */
+/** The lines of migrations 236 and 238 as the database would answer them, read from the migration itself, so a test speaks of what ships. */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const sql = readFileSync(join(__dirname, "../../../../../../supabase/migrations/236_listing_lines.sql"), "utf8");
+/** The lines whose weekly times can say when they end (238). */
+const ends = /set ends = true where key in \(([^)]*)\)/.exec(readFileSync(join(__dirname, "../../../../../../supabase/migrations/238_show_ends.sql"), "utf8"))![1];
 type Value = string | number | boolean | null | string[];
 const LISTS = ["kinds", "categories", "look_for"];
 
@@ -27,7 +29,7 @@ function rowsOf(table: string): Record<string, Value>[] {
   return out;
 }
 export const LINES = {
-  listing_line_kinds: rowsOf("listing_line_kinds").map((k): Record<string, Value> => ({ ...k, kinds: k.kinds || ["place", "contributor"] })),
+  listing_line_kinds: rowsOf("listing_line_kinds").map((k): Record<string, Value> => ({ ...k, kinds: k.kinds || ["place", "contributor"], ends: ends.includes(`'${k.key}'`) })),
   listing_line_choices: rowsOf("listing_line_choices").map((c): Record<string, Value> => ({ ...c, category: c.category || "" })),
   listing_rechecks: rowsOf("listing_rechecks"),
 };

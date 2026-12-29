@@ -31,6 +31,7 @@ let asked: { table: string; how: string; body?: Any }[];
 let fail: Set<string>;          // "insert listing_about"
 let sent: { url: string; method: string; body: Any }[];
 let missing = false;            // migration 236 is not there
+let noEnds = false;             // migration 238 is not there
 let guards: { back: () => unknown }[] = [];
 const goBack = async () => { await act(async () => { const g = guards.pop(); if (g && g.back() === "stay") guards.push(g); }); };
 const NEW = ["listing_line_kinds", "listing_line_choices", "listing_rechecks", "public_holidays", "listing_lines", "place_closed_days", "listing_checklists"];
@@ -38,18 +39,20 @@ const NEW = ["listing_line_kinds", "listing_line_choices", "listing_rechecks", "
 /** As much of the client as these screens use: a chain that ends in the rows of its table. */
 function client() {
   const from = (table: string) => {
-    let how = "select"; let body: Any | undefined; let one = false;
+    let how = "select"; let body: Any | undefined; let one = false; let cols = "";
     const answer = () => {
       if (how !== "select") asked.push({ table, how, body });
       if (missing && NEW.includes(table)) return { data: null, error: { code: "PGRST205" } };
       if (fail.has(`${how} ${table}`)) return { data: null, error: { code: "42501" } };
-      const rows = db[table] || [];
+      if (noEnds && table === "listing_line_kinds" && /\bends\b/.test(cols)) return { data: null, error: { code: "42703" } };
+      const rows = noEnds && table === "listing_line_kinds" ? db[table].map((k: Any) => ({ ...k, ends: undefined })) : db[table] || [];
       return { data: one ? rows[0] || null : rows, error: null };
     };
     const chain: Any = new Proxy({}, { get: (_t, key: string) => {
       if (key === "then") return (ok: (x: unknown) => unknown, no: (e: unknown) => unknown) => Promise.resolve(answer()).then(ok, no);
       return (arg: Any) => {
         if (["insert", "update", "upsert", "delete"].includes(key)) { how = key; body = arg; }
+        if (key === "select") cols = String(arg);
         if (key === "maybeSingle" || key === "single") one = true;
         return chain;
       };
@@ -90,7 +93,7 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
-  asked = []; sent = []; fail = new Set(); missing = false; guards = [];
+  asked = []; sent = []; fail = new Set(); missing = false; noEnds = false; guards = [];
   db = {
     ...TABLES, ...LINES, public_holidays: HOLIDAYS, listing_tags: [], listing_about: [], specialised_services: [], offered_services: [], listing_lines: [], place_closed_days: [], listing_checklists: [],
     listing_detail_options: [["parking", "Parking"], ["wifi", "Wi-Fi"]].map(([key, label], sort) => ({ kind: "place", part: "know", key, label, sort })), listing_details: [],
@@ -195,6 +198,42 @@ describe("the list and the listing answer each other", () => {
     await press(church());
     expect(q("[data-line='x-menu']")).toBeNull();
     expect(q("[data-line='x-services']")).not.toBeNull();
+  });
+});
+
+describe("what is on every week", () => {
+  const radio = { type: "contributor", item: { ...owner, category: "media-broadcasting" } };
+  beforeEach(() => { app.activeContributor = radio.item; });
+  const day = (name: string) => inLine("x-shows").getByRole("button", { name: new RegExp("^" + name + "[a-z]*day$") });
+  it("a show is on several days, from one time to another, and is saved as a row for each day", async () => {
+    await open({ ...radio, line: "x-shows" });
+    await press(inLine("x-shows").getByRole("button", { name: "Add one" }));
+    await type(inLine("x-shows").getByLabelText("What it\u2019s called"), "Morning Drive");
+    // on no day it would be lost: it is asked about first
+    await putLive();
+    expect(app.toast).toHaveBeenCalledWith("Which days is Morning Drive on?", "gold");
+    expect(saves()).toHaveLength(0);
+    await press(day("Mon")); await press(day("Wed"));
+    expect([day("Mon"), day("Tue"), day("Wed")].map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "false", "true"]);
+    await type(inLine("x-shows").getByLabelText("Starts at"), "06:00");
+    await type(inLine("x-shows").getByLabelText("Ends at"), "09:00");
+    expect(q("[data-line-of='shows']", stage())!.textContent).toContain("Morning DriveMon and Wed, 06:00 to 09:00");
+    // the next one starts where this one ends, on the same days, and this one folds up to a line
+    await press(inLine("x-shows").getByRole("button", { name: "Add another" }));
+    expect((inLine("x-shows").getByLabelText("Starts at") as HTMLInputElement).value).toBe("09:00");
+    expect(inLine("x-shows").getByRole("button", { name: /^Morning Drive/ }).textContent).toBe("Morning DriveMon and Wed, 06:00 to 09:00");
+    await putLive();
+    expect(saves()[0]._lines).toEqual({ shows: { times: [{ n: "Morning Drive", d: 0, t: "06:00", e: "09:00" }, { n: "Morning Drive", d: 2, t: "06:00", e: "09:00" }] } });
+  });
+  it("what was saved before opens as it was, and before migration 238 no end is asked for", async () => {
+    noEnds = true;
+    db.listing_lines = [{ line: "shows", words: "", picks: [], times: [{ n: "Morning Drive", d: 0, t: "09:00" }] }];
+    await open({ ...radio, line: "x-shows" });
+    expect(day("Mon").getAttribute("aria-pressed")).toBe("true");
+    expect(inLine("x-shows").queryByLabelText("Ends at")).toBeNull();
+    await press(day("Tue"));
+    await putLive();
+    expect(saves()[0]._lines).toEqual({ shows: { times: [{ n: "Morning Drive", d: 0, t: "09:00" }, { n: "Morning Drive", d: 1, t: "09:00" }] } });
   });
 });
 

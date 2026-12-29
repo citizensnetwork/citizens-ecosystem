@@ -19,8 +19,10 @@ const { useState, useEffect, useMemo } = React;
 
 export type Listing = 'place' | 'contributor';
 export type How = 'link' | 'line' | 'pick' | 'times';
-/** One weekly time: its name, its day (0 is Monday) and when it starts. */
-export interface Time { n: string; d: number; t: string }
+/** Something that is on every week: its name, its days (0 is Monday), when it starts, and its end when it is said ('' when not; before the start it is the next morning). */
+export interface Time { n: string; d: number[]; t: string; e: string }
+/** The same as the database keeps it: a row for each day. The end came with migration 238. */
+export interface TimeRow { n: string; d: number; t: string; e?: string }
 export interface Answer { words: string; picks: string[]; times: Time[] }
 export interface Said extends Answer { line: string; label: string; how: How; icon: string; button: string; heading: string; first: boolean; sort: number; categories?: string[] }
 export interface Extras { lines: Said[]; offers: string[] }
@@ -40,9 +42,22 @@ const kept = new Map<string, Promise<Extras>>();
 interface Failed { code?: string }
 const gone = (e: Failed | null) => { if (e && MISSING.indexOf(e.code || '') !== -1) missing = true; };
 
-interface Row { line: string; words: string; picks: string[]; times: Time[]; kind: Omit<Said, 'line' | 'words' | 'picks' | 'times'> | null }
+/** What has one name and one time is one thing, on however many days. */
+export function timesOf(rows: TimeRow[] | null | undefined): Time[] {
+  const out: Time[] = [];
+  (Array.isArray(rows) ? rows : []).forEach((r) => {
+    const had = out.find((x) => x.n === r.n && x.t === r.t && x.e === (r.e || ''));
+    if (!had) out.push({ n: r.n, d: [r.d], t: r.t, e: r.e || '' });
+    else if (had.d.indexOf(r.d) === -1) had.d.push(r.d);
+  });
+  out.forEach((x) => x.d.sort());
+  return out;
+}
+export const rowsFrom = (times: Time[]): TimeRow[] => times.flatMap((x) => x.d.map((d) => ({ n: x.n, d, t: x.t, ...(x.e ? { e: x.e } : {}) })));
+
+interface Row { line: string; words: string; picks: string[]; times: TimeRow[]; kind: Omit<Said, 'line' | 'words' | 'picks' | 'times'> | null }
 /** The rows of a listing in the order of their list; one whose kind is gone is left out. */
-export const linesOf = (rows: Row[]): Said[] => rows.filter((r) => !!r.kind).map((r) => ({ ...(r.kind as Said), line: r.line, words: r.words || '', picks: r.picks || [], times: Array.isArray(r.times) ? r.times : [] }))
+export const linesOf = (rows: Row[]): Said[] => rows.filter((r) => !!r.kind).map((r) => ({ ...(r.kind as Said), line: r.line, words: r.words || '', picks: r.picks || [], times: timesOf(r.times) }))
   .sort((a, b) => a.sort - b.sort);
 
 function load(type: Listing, id: string): Promise<Extras> {
@@ -103,7 +118,19 @@ const Glyph = (p: { name: string; size: number }) => h(window.Icon, { ...p, 'ari
 const linkOf = (v: string) => window.CCDetails.bookingUrl(v);
 const today = (now: number) => (new Date(window.MapV2Time.todayRange(now).start + 12 * 3600000).getUTCDay() + 6) % 7;
 /** Weekly times from today on, so what comes next stands first. */
-export const inOrder = (times: Time[], day: number) => times.slice().sort((a, b) => ((a.d - day + 7) % 7) - ((b.d - day + 7) % 7) || a.t.localeCompare(b.t));
+export const inOrder = (times: Time[], day: number) => { const next = (x: Time) => Math.min(...x.d.map((d) => (d - day + 7) % 7)); return times.slice().sort((a, b) => next(a) - next(b) || a.t.localeCompare(b.t)); };
+/** "Sundays", "Sat and Sun", "Mon to Fri", "Mon to Wed and Sat", "Every day". */
+export function dayWords(days: number[]): string {
+  const T = S();
+  if (days.length === 7) return T.everyDay;
+  if (days.length === 1) return T.days[days[0]];
+  const runs: number[][] = [];
+  days.forEach((d) => { const last = runs[runs.length - 1]; if (last && last[last.length - 1] === d - 1) last.push(d); else runs.push([d]); });
+  const parts = runs.flatMap((r) => (r.length > 2 ? [T.span(T.short[r[0]], T.short[r[r.length - 1]])] : r.map((d) => T.short[d])));
+  return parts.length > 1 ? parts.slice(0, -1).join(', ') + T.and + parts[parts.length - 1] : parts.join('');
+}
+/** When it is on: "Mon to Fri, 06:00 to 09:00". */
+export const whenWords = (x: Time): string => S().at(dayWords(x.d), x.e ? S().span(x.t, x.e) : x.t);
 const says = (l: Said) => (l.how === 'link' ? !!linkOf(l.words) : l.how === 'line' ? !!l.words : l.how === 'pick' ? l.picks.length > 0 : l.times.length > 0);
 
 const Way = ({ l }: { l: Said }) => h('a', { 'data-mv2': 'line-link', 'data-first': l.first ? '' : undefined, 'data-line-of': l.line, href: linkOf(l.words), target: '_blank', rel: 'noopener noreferrer' },
@@ -113,7 +140,14 @@ function One({ l }: { l: Said }) {
   if (l.how === 'line') return h('p', { 'data-mv2': 'line-words', 'data-line-of': l.line }, h('span', { 'aria-hidden': 'true' }, Glyph({ name: iconOf(l.icon), size: 18 })), h('span', null, h('b', null, l.words), h('small', null, l.label)));
   return h('div', { 'data-mv2': 'line-group', 'data-line-of': l.line }, h('h3', null, l.heading || l.label),
     l.how === 'pick' ? h(Chips, { list: l.picks })
-      : h('ul', { 'data-mv2': 'line-times', role: 'list' }, inOrder(l.times, today(Date.now())).map((t, i) => h('li', { key: i }, h('b', null, t.n), h('span', null, S().at(S().days[t.d], t.t))))));
+      : h(Week, { times: inOrder(l.times, today(Date.now())) }));
+}
+const WEEK_FIRST = 6;             // weekly times before the rest is folded away: a station has forty
+function Week({ times }: { times: Time[] }) {
+  const list = (some: Time[]) => h('ul', { 'data-mv2': 'line-times', role: 'list' }, some.map((x, i) => h('li', { key: i }, h('b', null, x.n), h('span', null, whenWords(x)))));
+  const rest = times.length > WEEK_FIRST + 1 ? times.slice(WEEK_FIRST) : [];
+  return h(React.Fragment, null, list(rest.length ? times.slice(0, WEEK_FIRST) : times),
+    rest.length ? h('details', { 'data-mv2': 'line-rest' }, h('summary', null, S().more(rest.length), Glyph({ name: 'ChevronDown', size: 18 })), list(rest)) : null);
 }
 const Chips = ({ list }: { list: string[] }) => h('ul', { 'data-mv2': 'cp-chips', role: 'list' }, list.map((x) => h('li', { key: x }, x)));
 
@@ -123,5 +157,5 @@ const First = ({ x }: { x: Extras }) => { const list = x.lines.filter((l) => l.f
 const Rest = ({ x, children }: { x: Extras; children?: ReactNode }) => { const list = x.lines.filter((l) => !l.first && says(l)); return list.length || children ? h('div', { 'data-mv2': 'lines' }, list.map((l) => h(One, { key: l.line, l })), children) : null; };
 const Offers = Chips;
 
-export const ListingLines = { ICONS, iconOf, linesOf, inOrder, says, useExtras, useGap, readClosed, First, Rest, Offers, forget: () => { missing = false; kept.clear(); }, forgetOne: (type: Listing, id: string) => { kept.delete(type + ':' + id); } };
+export const ListingLines = { ICONS, iconOf, linesOf, timesOf, rowsFrom, inOrder, whenWords, says, useExtras, useGap, readClosed, First, Rest, Offers, forget: () => { missing = false; kept.clear(); }, forgetOne: (type: Listing, id: string) => { kept.delete(type + ':' + id); } };
 window.ListingLines = ListingLines;

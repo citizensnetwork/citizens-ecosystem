@@ -346,7 +346,7 @@ function EventBody({ id, ev, onBack, onClose, part, update }: { id: any; ev: any
     h(Know, { says }),
     // the note over the pin that is not an update: Connect's own line when the time or the place changed
     ev.broadcast && updates.state !== 'loading' && !updates.rows.some((u) => u.body.indexOf(ev.broadcast.message) === 0) ? h('div', { 'data-lp': 'broadcast' },
-      h('span', { 'data-lp': 'broadcast-ico', 'aria-hidden': 'true' }, h(window.Icon, { name: 'Radio', size: 14 })),
+      h('span', { 'data-lp': 'broadcast-ico', 'aria-hidden': 'true' }, h(window.Icon, { name: 'Megaphone', size: 14 })),
       h('div', null, h('small', null, Str.latestBroadcast), h('p', null, ev.broadcast.message))) : null,
     hosts.length ? h(Block, { id: 'hosts', title: Str.hostedBy }, h('div', { 'data-lp': 'hosts' }, hosts.map(({ c, word }, i) => h('button', {
       key: c.id, type: 'button', 'data-cohost-row': org && !i ? undefined : c.id, 'data-lp': 'host', onClick: () => go('profile', { id: c.id }),

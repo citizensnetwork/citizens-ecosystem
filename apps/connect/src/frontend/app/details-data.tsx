@@ -9,7 +9,7 @@
 //  never saved. Everything from migration 236 is left alone until the database has it.
 //  Rules: details-lib.tsx. Drawn by details.tsx. Tests: details.test.tsx. Public surface: window.CCDetailsData.
 // ════════════════════════════════════════════════════════════════════
-import type { Answer } from './listing-lines';
+import type { Answer, TimeRow } from './listing-lines';
 import type { Book, Draft, Form, Item, Kind, Service } from './details-lib';
 
 type Done = (ok: boolean) => void;
@@ -63,7 +63,7 @@ async function read(w: Who, book: Book): Promise<Stored> {
   // a line that can't be read would look empty and be written over, so the whole list is asked for again instead
   if ((lines && lines.error) || (closed && closed.error) || (list && list.error)) throw new Error('details: not read');
   const said: Record<string, Answer> = {};
-  rowsOf<{ line: string } & Answer>(lines).forEach((r) => { said[r.line] = { words: r.words || '', picks: r.picks || [], times: r.times || [] }; });
+  rowsOf<{ line: string; words: string; picks: string[]; times: TimeRow[] }>(lines).forEach((r) => { said[r.line] = { words: r.words || '', picks: r.picks || [], times: window.ListingLines.timesOf(r.times) }; });
   const mark = list && (list.data as unknown as { skipped?: string[]; checked?: Record<string, string> } | null);
   const form: Form = window.CCStudio.formOf(type, item);
   if (place) form.details = (details as Form['details']) || null;

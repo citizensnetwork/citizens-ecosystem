@@ -11,18 +11,19 @@
 //    filled, valueOf, changed   what a line holds, and which lines differ between two drafts
 //    stale                      a line nobody has looked at for its number of months
 //    itemOf, worksOf            the listing a draft makes, in the shape the pages read, and the buttons that work with it
+//    dayless, fits             what a weekly time still lacks, and how many there can be
 //    setsOf, weekFrom           opening hours as sets of days that share a time, and back
 //
 //  A draft is everything the list can change, in one object, so one Undo and one button hold for all of it. Drawn by details.tsx.
 //  Tests: detailsLib.test.ts. Public surface: window.CCDetailsList.
 // ════════════════════════════════════════════════════════════════════
-import type { Answer, How, Listing, Said } from './listing-lines';
+import type { Answer, How, Listing, Said, Time, TimeRow } from './listing-lines';
 import type { Words } from './tags-lib';
 
 const { useState, useEffect } = React;
 
 export type Kind = Listing;
-export interface LineKind { key: string; label: string; how: How; icon: string; kinds: Kind[]; categories: string[]; button: string; heading: string; hint: string; first: boolean; months: number; sort: number }
+export interface LineKind { key: string; label: string; how: How; icon: string; kinds: Kind[]; categories: string[]; button: string; heading: string; hint: string; first: boolean; months: number; sort: number; ends: boolean }
 export interface Choice { line: string; category: string; label: string; look: string[] }
 export interface Holiday { day: string; name: string }
 export interface Book { live: boolean; kinds: LineKind[]; choices: Choice[]; holidays: Holiday[]; months: Record<string, number> }
@@ -46,31 +47,35 @@ const EMPTY: Answer = { words: '', picks: [], times: [] };
 const HOLIDAYS_AHEAD = 30;                 // rows read: more than are ever offered at once
 export const OFFERS_MAX = 10;              // the most a place keeps (api/contributor/[handle]/places/[placeId]/services)
 export const PICKS_MAX = 12;               // the most listing_lines keeps
-export const TIMES_MAX = 20;
+export const TIMES_MAX = 40;               // shows of a station, on any days
+const ROWS = { now: 280, before: 20 };     // rows listing_lines keeps for them, one a day: since migration 238, and before it
 export const OWN_MAX = 40;
 /** Begins the id of a service that is not saved yet. */
 export const NEW = 'new:';
 export const LINE_MAX = 80;
 
 // ── the rows ────────────────────────────────────────────────────────
-interface KindRow { key: string; label: string; how: How; icon: string; kinds: Kind[]; categories: string[]; button: string; heading: string; hint: string; first: boolean; recheck_months: number | null; sort: number }
+interface KindRow { key: string; label: string; how: How; icon: string; kinds: Kind[]; categories: string[]; button: string; heading: string; hint: string; first: boolean; recheck_months: number | null; sort: number; ends?: boolean }
 export function bookOf(kinds: KindRow[], choices: { line: string; category: string; label: string; look_for: string[] }[], months: { line: string; months: number }[], holidays: Holiday[]): Book {
   const every: Record<string, number> = {};
   months.forEach((m) => { every[m.line] = m.months; });
   return {
     live: kinds.length > 0, holidays, months: every,
-    kinds: kinds.map(({ recheck_months, ...k }) => ({ ...k, months: recheck_months || 0 })).sort((a, b) => a.sort - b.sort),
+    kinds: kinds.map(({ recheck_months, ...k }) => ({ ...k, ends: !!k.ends, months: recheck_months || 0 })).sort((a, b) => a.sort - b.sort),
     choices: choices.map((c) => ({ line: c.line, category: c.category, label: c.label, look: c.look_for || [] })),
   };
 }
+const KIND = 'key,label,how,icon,kinds,categories,button,heading,hint,first,recheck_months,sort';
 let asked: Promise<Book> | null = null;
 /** Read once. A database without migration 236 answers with an empty book; a read that failed is tried again by the next screen. */
 function loadBook(now = Date.now()): Promise<Book> {
   const sb = window.CC_SUPABASE;
   if (!sb) return Promise.resolve(NO_BOOK);
   if (!asked) {
+    const kinds = (more: string) => sb.from('listing_line_kinds').select<string, KindRow>(KIND + more).order('sort');
     asked = Promise.all([
-      sb.from('listing_line_kinds').select('key,label,how,icon,kinds,categories,button,heading,hint,first,recheck_months,sort').order('sort'),
+      // before migration 238 no time has an end
+      kinds(',ends').then((r) => (r.error && r.error.code === '42703' ? kinds('') : r)),
       sb.from('listing_line_choices').select('line,category,label,look_for,sort').order('sort'),
       sb.from('listing_rechecks').select('line,months'),
       sb.from('public_holidays').select('day,name').gte('day', dayOf(now)).order('day').limit(HOLIDAYS_AHEAD),
@@ -128,7 +133,9 @@ const isMust = (line: string) => MUST.indexOf(line) !== -1;
 const text = (v: unknown) => String(v == null ? '' : v).trim();
 /** The social accounts, without WhatsApp: that is a way to reach somebody. */
 const accounts = (f: Form) => Object.keys(f.socials || {}).filter((k) => k !== 'whatsapp' && text(f.socials[k])).sort();
-const answered = (a: Answer | undefined) => !!a && (text(a.words) !== '' || a.picks.length > 0 || a.times.some((t) => text(t.n)));
+/** It has a name and a day: enough to turn up. */
+const told = (x: Time) => !!text(x.n) && x.d.length > 0 && !!x.t;
+const answered = (a: Answer | undefined) => !!a && (text(a.words) !== '' || a.picks.length > 0 || a.times.some(told));
 
 function filled(line: string, type: Kind, d: Draft): boolean {
   const f = d.form;
@@ -153,7 +160,7 @@ function filled(line: string, type: Kind, d: Draft): boolean {
 /** What a line holds, as plain data: two drafts whose lines hold the same are the same to everybody. */
 function valueOf(line: string, type: Kind, d: Draft): unknown {
   const f = d.form;
-  if (own(line)) { const a = d.lines[own(line)]; return answered(a) ? { w: text(a.words), p: a.picks, t: a.times.filter((t) => text(t.n)) } : null; }
+  if (own(line)) { const a = d.lines[own(line)]; return answered(a) || (a && a.times.some((x) => !!text(x.n))) ? { w: text(a.words), p: a.picks, t: a.times.filter((x) => !!text(x.n)) } : null; }
   switch (line) {
     case 'kind': return f.category;
     case 'where': return type === 'place' ? [text(f.address), f.lat, f.lng] : [f.noFixedLocation ? '' : text(f.location), !!f.noFixedLocation];
@@ -190,7 +197,7 @@ function stale(line: string, type: Kind, d: Draft, book: Book, checked: Record<s
 // ── the listing it makes ────────────────────────────────────────────
 function saidOf(d: Draft, book: Book, type: Kind): Said[] {
   return kindsFor(book, type, d.form.category).filter((k) => answered(d.lines[k.key])).map((k) => ({
-    ...(d.lines[k.key] || EMPTY), times: d.lines[k.key].times.filter((t) => text(t.n)), line: k.key, label: k.label, how: k.how, icon: k.icon, button: k.button, heading: k.heading, first: k.first, sort: k.sort,
+    ...(d.lines[k.key] || EMPTY), times: d.lines[k.key].times.filter(told), line: k.key, label: k.label, how: k.how, icon: k.icon, button: k.button, heading: k.heading, first: k.first, sort: k.sort,
     words: k.how === 'link' ? window.CCDetails.bookingUrl(d.lines[k.key].words) : text(d.lines[k.key].words),
   }));
 }
@@ -221,11 +228,21 @@ function offerOf(words: string) {
   return t.length > 1 ? t.charAt(0).toUpperCase() + t.slice(1) : '';
 }
 /** A line as it is saved: a safe address, no unnamed times, nothing twice; null when it says nothing. */
-function lineToSave(a: Answer | undefined, how: How): { words: string } | { picks: string[] } | { times: Answer['times'] } | null {
+function lineToSave(a: Answer | undefined, how: How): { words: string } | { picks: string[] } | { times: TimeRow[] } | null {
   if (!a || !answered(a)) return null;
-  if (how === 'times') return { times: a.times.filter((t) => text(t.n) && t.t).map((t) => ({ n: text(t.n).slice(0, 60), d: t.d, t: t.t })) };
+  if (how === 'times') return { times: window.ListingLines.rowsFrom(a.times.filter(told).map((x) => ({ ...x, n: text(x.n).slice(0, 60), e: x.e === x.t ? '' : x.e }))) };
   if (how === 'pick') return { picks: a.picks };
   return { words: how === 'link' ? window.CCDetails.bookingUrl(a.words) : text(a.words).slice(0, LINE_MAX) };
+}
+/** Whether these weekly times still fit where they are kept. */
+const fits = (times: Time[], k: LineKind) => times.length <= TIMES_MAX && times.reduce((n, x) => n + x.d.length, 0) <= (k.ends ? ROWS.now : ROWS.before);
+/** The first thing with a name that is on no day, by its line: it would be lost without a word. */
+function dayless(d: Draft, book: Book, lines: string[]): { line: string; name: string } | null {
+  for (const line of lines) {
+    const x = own(line) && kindOf(book, line) ? (d.lines[own(line)] || EMPTY).times.find((y) => !!text(y.n) && !y.d.length) : null;
+    if (x) return { line, name: text(x.n) };
+  }
+  return null;
 }
 /** The lines with a link in them that is no web address yet. */
 function wrongLinks(d: Draft, book: Book, lines: string[]): string[] {
@@ -249,6 +266,6 @@ const hoursFrom = (sets: HourSet[]) => window.CCStudio.hoursOf(weekFrom(sets));
 
 export const CCDetailsList = {
   NO_BOOK, EMPTY, NEW, OFFERS_MAX, PICKS_MAX, TIMES_MAX, OWN_MAX, LINE_MAX, bookOf, loadBook, useBook, dayOf, own, kindOf, kindsFor, choicesFor, linesFor, groupOf, iconOf, lineOf, isSwitch, isMust,
-  filled, valueOf, same, changed, seenOn, stale, saidOf, itemOf, worksOf, offerOf, lineToSave, wrongLinks, setsOf, weekFrom, hoursFrom, forget: () => { asked = null; },
+  filled, valueOf, same, changed, seenOn, stale, saidOf, itemOf, worksOf, offerOf, lineToSave, wrongLinks, dayless, fits, setsOf, weekFrom, hoursFrom, forget: () => { asked = null; },
 };
 window.CCDetailsList = CCDetailsList;

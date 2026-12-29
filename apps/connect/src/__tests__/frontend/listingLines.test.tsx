@@ -68,6 +68,31 @@ describe("the lines on a page", () => {
     expect(await w.ListingLines.readClosed(Date.now())).toEqual({ a: ["2027-01-01", "2027-03-26"], b: ["2027-01-01"] });
   });
   it("weekly times begin with what comes next", () => {
-    expect(w.ListingLines.inOrder([{ n: "a", d: 0, t: "09:00" }, { n: "b", d: 5, t: "09:00" }, { n: "c", d: 5, t: "07:00" }], 4).map((t: Any) => t.n)).toEqual(["c", "b", "a"]);
+    expect(w.ListingLines.inOrder([{ n: "a", d: [0, 1], t: "09:00" }, { n: "b", d: [5], t: "09:00" }, { n: "c", d: [0, 5], t: "07:00" }], 4).map((t: Any) => t.n)).toEqual(["c", "b", "a"]);
+  });
+  it("the same show on several days is said once, with its days and its end", async () => {
+    const drive = [0, 1, 2, 3, 4].map((d) => ({ n: "Morning Drive", d, t: "06:00", e: "09:00" }));
+    rows = [row("shows", { times: [...drive, { n: "Songs", d: 6, t: "09:00" }] })];
+    const box = await show({ id: ID, category: "media-broadcasting" });
+    expect([...box.querySelectorAll("[data-mv2='line-times'] li")].map((x) => [...x.children].map((y) => y.textContent)).sort()).toEqual([["Morning Drive", "Mon to Fri, 06:00 to 09:00"], ["Songs", "Sundays, 09:00"]]);
+    const back = w.ListingLines.rowsFrom(w.ListingLines.timesOf(rows[0].times));
+    expect(back).toEqual(rows[0].times);
+  });
+  it.each([[[0, 1, 2, 3, 4, 5, 6], "Every day"], [[5, 6], "Sat and Sun"], [[0, 2, 4], "Mon, Wed and Fri"], [[0, 1, 2, 3, 6], "Mon to Thu and Sun"], [[2], "Wednesdays"]])("days %j are \"%s\"", (d, words) => {
+    expect(w.ListingLines.whenWords({ n: "x", d, t: "09:00", e: "" })).toBe(words + ", 09:00");
+  });
+  it("a station with forty shows starts with the next six", async () => {
+    rows = [row("shows", { times: Array.from({ length: 40 }, (_, i) => ({ n: "Show " + i, d: i % 7, t: "06:00" })) })];
+    const box = await show({ id: ID, category: "media-broadcasting" });
+    expect(box.querySelectorAll("[data-mv2='line-group'] > ul li")).toHaveLength(6);
+    expect(box.querySelector("summary")!.textContent).toBe("34 more");
+    expect(box.querySelectorAll("details li")).toHaveLength(34);
+  });
+  // founder, 2026-12-30: "How to tune in" ran into "103FM", because not one of these names had a style
+  it.each([["listing-lines.tsx", ["map-v2.css"]], ["details.tsx", ["create.css", "map-v2.css"]], ["details-lines.tsx", ["create.css", "map-v2.css"]]])("every part that %s draws has a style", (file, sheets) => {
+    const css = (sheets as string[]).map((s) => readFileSync(join(process.cwd(), "src/frontend/assets", s), "utf8")).join("\n");
+    const names = [...new Set([...readFileSync(join(process.cwd(), "src/frontend/app", file as string), "utf8").matchAll(/'data-mv2': '([\w-]+)'/g)].map((m) => m[1]))];
+    expect(names.length).toBeGreaterThan(5);
+    expect(names.filter((n) => !css.includes(`[data-mv2='${n}']`))).toEqual([]);
   });
 });
