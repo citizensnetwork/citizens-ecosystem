@@ -53,7 +53,7 @@ function Shown({ type, item, view }: { type: any; item: any; view: any }) {
   return h('div', { 'data-mv2': 'studio-pull' }, h(window.ExploreListing.Preview, { type, item }));
 }
 // what still works inside a preview: turning its pages, scrolling a row, opening a fold
-const FREE = "[role='tab'], summary, [data-mv2='hrow'] [data-dir]";
+const FREE = "[role='tab'], summary, [data-mv2='row-fold'], [data-mv2='hrow'] [data-dir]";
 
 /** The stage: the listing, and a press on any part of it. onPart: null while only looking. */
 function Stage({ type, item, view, display, onPart }: { type: any; item: any; view: any; display: any; onPart: Fn }) {
@@ -333,12 +333,17 @@ function lacksFor(type, item, app) {
   return (key) => {
     if (key === 'website') return has(item.website) ? '' : N.website;
     if (key === 'contact') return has(item.phone) || has((item.socials || {}).whatsapp) ? '' : N.contact;
-    if (key === 'directions') return has(item.address) || has(item.location) ? '' : N.directions;
+    if (key === 'directions') return has(item.address) || has(item.location) || (type === 'contributor' && app.places.some((p: { organizerId?: string; address?: string }) => p.organizerId === item.id && has(p.address))) ? '' : N.directions;
+    if (key === 'email') return has(item.contactEmail) ? '' : N.email;
+    if (key === 'qr') return window.CC_ROUTES.isSlug(item.slug) ? '' : N.qr;
     if (key === 'volunteer') return (type === 'contributor' ? app.events.some(serves) || app.places.some(serves) : item.volunteeringEnabled) ? '' : N.volunteer;
     return '';
   };
 }
-function DisplayEdit({ ctx, type, part, view }) {
+/** Can this event be set out by itself (migration 237)? Then its order and its buttons are changed like the rest of it, and nothing of the others'. */
+const byItself = (type: string, f: { details?: unknown }, ctx: { display: { groups: Parameters<typeof window.Arrange.live>[0] } }) => type === 'event' && !!f.details && window.Arrange.live(ctx.display.groups);
+function DisplayEdit({ f, set, ctx, type, part, view }) {
+  if (byItself(type, f, ctx)) return h('div', { 'data-mv2': 'portal-stack' }, h(window.Arrange.Event, { details: f.details, groups: ctx.display.groups, item: ctx.item, only: part === 'buttons' ? 'buttons' : 'order', set: (details) => set({ details }) }));
   const Lk = window.MapV2Strings.portal.look;
   // the Contributor's full page has its own buttons and rows; places and events have one choice for the map and the page
   const surface = type === 'contributor' && view === 'page' ? 'profile' : type;
@@ -377,7 +382,7 @@ const ICONS = {
 function Part({ part, type, form, ctx, view, onDone, onClose }: { part: string; type: any; form: any; ctx: any; view: any; onDone: Fn; onClose: Fn }) {
   const [f, setF] = useState(form);
   const set = (patch) => setF((was) => Object.assign({}, was, patch));
-  const own = OWN_SAVE.indexOf(part) !== -1;
+  const own = OWN_SAVE.indexOf(part) !== -1 && !((part === 'buttons' || part === 'rows') && byItself(type, form, ctx));
   const W = T();
   const waits = part === 'where' && !!f.needsConfirm;
   const [sending, setSending] = useState(0);         // photos on their way, or a spot whose address is being read
@@ -566,7 +571,7 @@ function Studio({ type, item, form, part: firstPart, view: firstView, fresh, ask
     h('div', { 'data-mv2': 'studio-body' },
       h('div', { 'data-mv2': 'studio-look' },
         others.length > 1 ? h(Choice, { label: W.which, value: type + ':' + item.id, onPick: pick, options: others.map((o) => ({ id: o.id, label: o.name })), scroll: true }) : null,
-        h(Choice, { label: W.views.label, value: view, onPick: setView, options: ['pull', 'page', 'card'].map((id) => ({ id, label: W.views[id] })) }),
+        h(Choice, { label: W.views.label, value: view, onPick: setView, options: ['pull', 'page', 'card'].map((id) => ({ id, label: W.views[id === 'page' && type === 'event' ? 'event' : id] })) }),
         h('small', null, looking ? W.visitorWhy : W.pressIt),
         h(Stage, { key: drawn, type, item: seen, view, display: display.value, onPart: looking ? null : (p) => { if (parts.indexOf(p) !== -1) setOpen(p); else if (looks(p)) look(p); } })),
       h('div', { 'data-mv2': 'studio-parts' },

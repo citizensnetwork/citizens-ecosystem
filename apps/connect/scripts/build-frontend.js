@@ -128,7 +128,7 @@ async function main() {
 
     // Only somebody who looks after a listing, asks for one, or makes one, needs these: a script of their own, fetched when one of their pages opens (app/later.tsx),
     // so a visitor's phone never reads or parses them before its first button (e2e/cold-entry.spec.ts holds the budget).
-    laterFiles: ['map-v2-strings-later.tsx', 'moments.tsx', 'posts-composer.tsx', 'me-edit.tsx', 'serving-areas.tsx', 'apply.tsx', 'pending-application.tsx', 'intake-upgrade.tsx', 'admin.tsx', 'portal-kit.tsx', 'dashboard.tsx', 'tags.tsx', 'studio.tsx', 'wizard-lib.tsx', 'create.tsx', 'page-look-lib.tsx', 'page-look.tsx', 'desk-lib.tsx', 'listings-desk.tsx', 'portal-items.tsx', 'portal.tsx', 'automation.tsx', 'connected-accounts.tsx', 'insights.tsx'],
+    laterFiles: ['map-v2-strings-later.tsx', 'moments.tsx', 'posts-composer.tsx', 'me-edit.tsx', 'serving-areas.tsx', 'apply.tsx', 'pending-application.tsx', 'intake-upgrade.tsx', 'admin.tsx', 'portal-kit.tsx', 'dashboard.tsx', 'tags.tsx', 'studio.tsx', 'wizard-lib.tsx', 'create.tsx', 'map-bubble.tsx', 'page-look-lib.tsx', 'arrange.tsx', 'page-look.tsx', 'desk-lib.tsx', 'listings-desk.tsx', 'portal-items.tsx', 'portal.tsx', 'automation.tsx', 'connected-accounts.tsx', 'insights.tsx'],
 
     // Find it in the Kingdom, inside Explore: fetched when Explore opens (group 'find').
     // Do and the pages it opens: fetched once somebody is past the landing, or when one of them opens (app/later.tsx, group 'do').

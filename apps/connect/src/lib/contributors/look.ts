@@ -17,7 +17,7 @@ export async function readWithLook<A extends Answer>(columns: readonly string[],
 }
 
 /** The same for places, whose looks are a table of their own (place_looks): PostgREST answers that it knows no such relation until it is there. */
-const PLACE_LOOK = "place_looks(logo_url,colour,plain,focus,sections,titles,buttons)";
+const PLACE_LOOK = "place_looks(*)";
 const UNKNOWN_RELATION = "PGRST200";
 export async function readWithPlaceLook<A extends Answer>(columns: readonly string[], ask: (columns: string) => PromiseLike<A>): Promise<A> {
   const answer = await ask([...columns, PLACE_LOOK].join(","));

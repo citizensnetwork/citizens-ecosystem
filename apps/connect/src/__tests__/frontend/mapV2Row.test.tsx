@@ -385,7 +385,7 @@ describe("the stylesheet and the wiring", () => {
   it("is registered before Nearby, after the card, in the page and in the build, with the new version", () => {
     const html = read("src/frontend/index.html");
     const build = read("scripts/build-frontend.js");
-    expect(html).toContain('src="app/map-v2-row.tsx?v=20261122m"');
+    expect(html).toContain('src="app/map-v2-row.tsx?v=20261229f"');
     expect(html.indexOf("app/map-v2-card.tsx")).toBeLessThan(html.indexOf("app/map-v2-row.tsx"));
     expect(html.indexOf("app/map-v2-row.tsx")).toBeLessThan(html.indexOf("app/map-v2-nearby.tsx"));
     expect(build.indexOf("'map-v2-card.tsx'")).toBeLessThan(build.indexOf("'map-v2-row.tsx'"));

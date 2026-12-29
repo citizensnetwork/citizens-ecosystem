@@ -542,8 +542,8 @@ test.describe("Back is built from taps only (Chrome's history-manipulation inter
     expect((await pushes(page))[0]).toMatchObject({ active: true, guard: true });
     expect((await pushes(page))[1]).toMatchObject({ active: true, guard: true });
 
-    // "Full page" clears the peek (guards drop) and moves on: no extra push
-    await page.locator(PIN_LISTING).getByRole("button", { name: "Full page", exact: true }).click();
+    // "Full event" clears the peek (guards drop) and moves on: no extra push
+    await page.locator(PIN_LISTING).getByRole("button", { name: "Full event", exact: true }).click();
     await expect(page.locator('[data-screen="event"]')).toBeVisible();
     expect(path(page)).toBe(`/e/${EVENT_ID}`);
 

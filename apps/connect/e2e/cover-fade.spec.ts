@@ -109,7 +109,7 @@ for (const [look, colour] of [["light", "#000"], ["dark", "#fff"]] as const) {
     const order = await page.locator(PIN_LISTING).evaluate((el) => [".ex-hero", ".ex-acts", "[data-row-kind='youtube']", "[data-line='hours'], .ex-pair", "[data-line='host']"].map((s) => el.querySelector(s)?.getBoundingClientRect().top ?? NaN));
     expect(order, "the photo and the words, the buttons, the rows, the rest").toEqual([...order].sort((a, b) => a - b));
     expect(order.every(Number.isFinite)).toBe(true);
-    await expect(page.locator("[data-row-kind='youtube'] h3 svg")).toBeVisible();
+    await expect(page.locator("[data-row-kind='youtube'] h3 [data-mv2='row-brand'] svg")).toBeVisible();
     expect((await page.locator(".ex-acts").boundingBox())!.y).toBeLessThan(844 - 80);     // the buttons are in view without a pull
     await check("[data-mv2='pinpeek']", "map");
     await page.locator("[data-mv2='pinpeek-body']").evaluate((e) => { e.scrollTop = 260; });

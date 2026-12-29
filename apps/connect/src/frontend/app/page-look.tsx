@@ -299,20 +299,17 @@ function Words({ a }: { a: Ask }) {
     h(Chips, { label: N.lines, row: true }, lines.map((x) => { const on = bio.indexOf(x) !== -1; return h(Chip, { key: x, label: x, icon: on ? 'Check' : 'Plus', on, go: () => say(on ? bio.replace(x, '').replace(/ {2,}/g, ' ').trim() : (bio.trim() + ' ' + x).trim()) }); })));
 }
 
-const FACE: Record<string, string> = { directions: 'Navigation', contact: 'Phone', message: 'MessageCircle', volunteer: 'HandHeart', apply: 'UserPlus', website: 'Globe', share: 'Share2' };
 function Buttons({ a }: { a: Ask }) {
   const N = W();
   const { d, set, m, display } = a;
-  const name = (k: string) => (window.MapV2Strings.portal.look.button as Record<string, string>)[k] || '';
   const pull = P.groupOf(display.groups, a.kind, 'button');
-  const page = a.kind === 'place' ? null : P.groupOf(display.groups, 'profile', 'button');
-  const flip = (k: string) => set({ first: d.first.indexOf(k) === -1 ? d.first.concat(k).slice(-P.FIRST_TWO) : d.first.filter((x) => x !== k) });
+  const ordered = P.ordersAll(display.groups, a.kind);
+  const page = a.kind === 'place' || ordered ? null : P.groupOf(display.groups, 'profile', 'button');
   const show = (k: string) => set({ page: d.page.indexOf(k) === -1 ? d.page.concat(k) : d.page.filter((x) => x !== k) });
   if (!pull) return h('p', { 'data-mv2': 'wz-fine' }, N.notNow);
   return h(React.Fragment, null,
-    h(Chips, { label: N.q.buttons }, pull.options.filter((k) => m.can.indexOf(k) !== -1).map((k) => h(Chip, { key: k, label: name(k), icon: FACE[k], on: d.first.indexOf(k) !== -1, go: () => flip(k), hook: { 'data-button': k } }))),
-    h('p', { 'data-mv2': 'wz-fine' }, N.buttonsWhy),
-    page ? h(React.Fragment, null, h(Head, null, N.onPage), h(Chips, { label: N.onPage }, page.options.filter((k) => m.can.indexOf(k) !== -1).map((k) => h(Chip, { key: k, label: name(k), icon: d.page.indexOf(k) !== -1 ? 'Check' : 'Plus', on: d.page.indexOf(k) !== -1, go: () => show(k), hook: { 'data-page-button': k } })))) : null);
+    h(window.Arrange.Buttons, { value: d, set, can: m.can, main: pull.options, ordered }),
+    page ? h(React.Fragment, null, h(Head, null, N.onPage), h(Chips, { label: N.onPage }, page.options.filter((k) => m.can.indexOf(k) !== -1).map((k) => h(Chip, { key: k, label: window.Arrange.buttonName(k), icon: d.page.indexOf(k) !== -1 ? 'Check' : 'Plus', on: d.page.indexOf(k) !== -1, go: () => show(k), hook: { 'data-page-button': k } })))) : null);
 }
 
 /** What stands on their page: drag a row, or move it with the arrow keys; give it their own name; put it away. */
@@ -320,51 +317,13 @@ function Order({ a }: { a: Ask }) {
   const N = W();
   const { d, set, theirs } = a;
   const rows = d.order.filter((k) => theirs.seen.indexOf(k) !== -1);
-  const list = useRef<HTMLUListElement>(null);
-  const [drag, setDrag] = useState<{ k: string; from: number; dy: number } | null>(null);
-  const start = useRef({ y: 0, step: 1, turn: 0 });
   const usual = (k: string) => N.rows[k as 'events'] || k;
-  const to = (k: string, by: number, merge?: string) => {
-    const at = rows.indexOf(k);
-    set({ order: P.moveTo(d.order, theirs.seen, at, at + by) }, merge);
-  };
-  const down = (k: string) => (e: PointerEvent<HTMLButtonElement>) => {
-    const li = e.currentTarget.closest('li');
-    if (!li) return;
-    e.preventDefault();
-    e.currentTarget.focus({ preventScroll: true });
-    if (e.currentTarget.setPointerCapture) e.currentTarget.setPointerCapture(e.pointerId);
-    const gap = list.current ? parseFloat(getComputedStyle(list.current).rowGap) || 0 : 0;
-    start.current = { y: e.clientY, step: li.getBoundingClientRect().height + gap, turn: start.current.turn + 1 };
-    setDrag({ k, from: rows.indexOf(k), dy: 0 });
-  };
-  const move = (e: PointerEvent<HTMLButtonElement>) => {
-    if (!drag) return;
-    let dy = e.clientY - start.current.y;
-    const at = rows.indexOf(drag.k);
-    const by = Math.max(-at, Math.min(rows.length - 1 - at, Math.round(dy / start.current.step)));
-    if (by) { to(drag.k, by, 'drag' + start.current.turn); start.current.y += by * start.current.step; dy -= by * start.current.step; }
-    setDrag({ ...drag, dy });
-  };
-  const key = (k: string) => (e: KeyboardEvent<HTMLButtonElement>) => {
-    const by = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
-    if (!by) return;
-    e.preventDefault();
-    const at = rows.indexOf(k);
-    if (at + by >= 0 && at + by < rows.length) to(k, by);
-  };
   const name = (k: string) => window.DATA.getSocialPlatform(k).label;
   if (!rows.length) return h('p', { 'data-mv2': 'wz-fine' }, N.noRows);
   return h(React.Fragment, null,
-    h('ul', { ref: list, 'data-mv2': 'pl-order', role: 'list' }, rows.map((k) => {
-      const off = d.off.indexOf(k) !== -1;
-      const label = d.names[k] || usual(k);
-      return h('li', { key: k, 'data-row': k, 'data-off': off ? '' : undefined, 'data-held': drag && drag.k === k ? '' : undefined, style: drag && drag.k === k ? { transform: 'translateY(' + drag.dy + 'px)' } : undefined },
-        h('button', { type: 'button', 'data-mv2': 'pl-grip', 'aria-label': N.move(label), onPointerDown: down(k), onPointerMove: move, onPointerUp: () => setDrag(null), onPointerCancel: () => setDrag(null), onKeyDown: key(k) }, h(Glyph, { name: 'GripVertical', size: 20 })),
-        // the longer story has headings of its own
-        k === 'about' ? h('b', null, usual(k)) : h('input', { type: 'text', value: d.names[k] || '', placeholder: usual(k), maxLength: 30, 'aria-label': N.nameOf(usual(k)), onChange: (e: { target: { value: string } }) => set({ names: { ...d.names, [k]: e.target.value } }, 'name' + k) }),
-        h('button', { type: 'button', role: 'switch', 'aria-checked': off ? 'false' : 'true', 'aria-label': N.show(label), 'data-mv2': 'pl-switch', onClick: () => set({ off: off ? d.off.filter((x) => x !== k) : d.off.concat(k) }) }, h('i')));
-    })),
+    h(window.Arrange.Sorter, { rows, all: d.order, label: (k) => d.names[k] || usual(k), off: d.off, put: (order, merge) => set({ order }, merge), flip: (k) => set({ off: d.off.indexOf(k) === -1 ? d.off.concat(k) : d.off.filter((x) => x !== k) }),
+      // the longer story has headings of its own
+      middle: (k) => (k === 'about' ? h('b', null, usual(k)) : h('input', { type: 'text', value: d.names[k] || '', placeholder: usual(k), maxLength: 30, 'aria-label': N.nameOf(usual(k)), onChange: (e: { target: { value: string } }) => set({ names: { ...d.names, [k]: e.target.value } }, 'name' + k) })) }),
     a.kind === 'contributor' && theirs.accounts.length >= MOST_SOCIAL && d.off.indexOf('socials') === -1 ? h(React.Fragment, null, h(Head, null, N.accounts), h(Chips, { label: N.accounts }, theirs.accounts.map((k) => {
       const on = d.social.indexOf(k) !== -1;
       return h(Chip, { key: k, label: name(k), icon: on ? 'Check' : 'Plus', on, go: () => set({ social: on ? d.social.filter((x) => x !== k) : d.social.concat(k) }) });
@@ -484,11 +443,12 @@ const SEEN_IN: Record<Part, Mini[]> = { photo: ['page', 'pull', 'card', 'pc', 'l
 const TAB_OF: Record<string, Tab> = { photos: 'photo', words: 'words', buttons: 'buttons', rows: 'order' };
 const SEEN_AS: Partial<Record<Tab, string>> = { words: 'words', buttons: 'buttons', order: 'rows' };
 
-interface SeenProps { s: SeenAt; view: Place; hold: (v: Place) => void; small: boolean; setSmall: (on: boolean) => void; wide: boolean; tab: Tab | 'ready'; onPart: (part: string) => void; next: ReactNode; dirty: boolean; peek: (on: boolean) => void; peeking: boolean; dark: boolean; setDark: (on: boolean) => void; lit: Mini[]; told: number; cut: (yes: boolean) => void }
-function Seen({ s, view, hold, small, setSmall, wide, tab, onPart, next, dirty, peek, peeking, dark, setDark, lit, told, cut }: SeenProps) {
+interface SeenProps { s: SeenAt; view: Place; hold: (v: Place) => void; small: boolean; setSmall: (on: boolean) => void; full: boolean; setFull: (on: boolean) => void; wide: boolean; tab: Tab | 'ready'; onPart: (part: string) => void; next: ReactNode; dirty: boolean; peek: (on: boolean) => void; peeking: boolean; dark: boolean; setDark: (on: boolean) => void; lit: Mini[]; told: number; cut: (yes: boolean) => void }
+function Seen({ s, view, hold, small, setSmall, full, setFull, wide, tab, onPart, next, dirty, peek, peeking, dark, setDark, lit, told, cut }: SeenProps) {
   const N = W();
   const stage = useRef<HTMLDivElement>(null);
   const folded = small && !wide;
+  const pull = window.WizardKit.usePull({ small, setSmall, full, setFull, wide });
   // what is being changed comes into view
   useEffect(() => {
     const box = stage.current;
@@ -504,8 +464,8 @@ function Seen({ s, view, hold, small, setSmall, wide, tab, onPart, next, dirty, 
     if (el) cut(el.scrollHeight > el.clientHeight + 4);
   });
   const onKey = (on: boolean) => (e: KeyboardEvent<HTMLButtonElement>) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); peek(on); } };
-  return h('section', { 'data-mv2': 'wz-seen', 'data-small': folded ? '' : undefined, 'aria-label': N.preview },
-    h('div', { 'data-mv2': 'wz-bar' },
+  return h('section', { 'data-mv2': 'wz-seen', 'data-small': folded ? '' : undefined, 'aria-label': N.preview, ...pull.seen },
+    h('div', { 'data-mv2': 'wz-bar', ...pull.bar }, pull.handle,
       h('button', { type: 'button', 'data-mv2': 'wz-fold', 'aria-expanded': folded ? 'false' : 'true', 'aria-label': N.preview + ', ' + N.views[view], disabled: wide, onClick: () => setSmall(!small) },
         h('span', null, N.views[view]), wide ? null : h(Glyph, { name: folded ? 'ChevronUp' : 'ChevronDown', size: 18 })),
       folded ? null : h('div', { 'data-mv2': 'wz-views', role: 'group', 'aria-label': T().views.label }, PLACES.map((v) => h('button', { key: v.id, type: 'button', 'data-view': v.id, 'aria-pressed': view === v.id ? 'true' : 'false', 'aria-label': N.views[v.id], title: N.views[v.id], onClick: () => hold(v.id) }, h(Glyph, { name: v.icon, size: 18 })))),
@@ -566,6 +526,7 @@ function Open({ app, kind, asked, owns, display, part, firstView, onClose }: { a
   const [tab, setTab] = useState<Tab | 'ready'>(tabs.some((t) => t.id === wanted) ? wanted : tabs[0].id);
   const [held, setHeld] = useState<Place | ''>(firstView === 'pull' || (firstView === 'page' && !!part) ? firstView : '');
   const [small, setSmall] = useState(false);
+  const [full, setFull] = useState(false);         // the preview is the whole screen
   const [peeking, setPeeking] = useState(false);
   const [waiting, setWaiting] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -586,7 +547,7 @@ function Open({ app, kind, asked, owns, display, part, firstView, onClose }: { a
   const read = useMemo(() => [logo].concat(usable).filter((u) => !!u), [logo, usable]);
   const studies = useStudies(read, logo);
   const lacks = S.lacksFor(kind, P.asItem(kind, d, item, display.groups), app);
-  const can = Object.keys(FACE).filter((k) => !lacks(k) || (k === 'contact' && place && !!org && !!org.contactEmail)).join();
+  const can = Object.keys(window.Arrange.FACE).filter((k) => !lacks(k) || (k === 'contact' && place && !!org && !!org.contactEmail)).join();
   const m: Material = useMemo(() => ({
     photos: usable, studies, coloured, logo, seen: theirs.seen, can: can.split(','), most: P.mostPhotos(kind),
     colours: P.uniq((studies[logo] ? studies[logo].colours.slice(0, 2) : []).concat(usable.slice(0, 2).flatMap((u) => (studies[u] ? studies[u].colours.slice(0, 2) : [])))),
@@ -623,11 +584,11 @@ function Open({ app, kind, asked, owns, display, part, firstView, onClose }: { a
   const keep = (keys: (keyof Draft)[], from: Draft): Draft => ({ ...from, ...Object.fromEntries(keys.map((k) => [k, d[k]])) });
   const steps: { keys: (keyof Draft)[]; save: () => Promise<boolean> }[] = place ? [
     { keys: ['covers', 'words'], save: () => new Promise((go) => { app.updatePlace(item.id, { ...L.formOf('place', item), description: d.words, ...L.withPhotos(d.covers.map((c) => c.url)), quiet: true }, go); }) },
-    { keys: ['covers', 'logo', 'colour', 'plain', 'order', 'off', 'names', 'first'], save: async () => !coloured || app.savePlaceLook(item.id, P.asPlaceLook(d, item, display.groups)) },
+    { keys: ['covers', 'logo', 'colour', 'plain', 'order', 'off', 'names', 'first', 'rest', 'away'], save: async () => !coloured || app.savePlaceLook(item.id, P.asPlaceLook(d, item, display.groups)) },
   ] : [
     { keys: ['covers'], save: () => app.saveCoverPhotos(d.covers) },
     { keys: ['words', 'logo', 'gallery', 'colour', 'plain'], save: () => new Promise((go) => { app.updateContributorProfile({ ...L.formOf('contributor', item), bio: d.words, profilePhoto: d.logo, gallery: d.gallery, ...(coloured && owns ? { pageColour: d.colour, pagePlain: d.plain } : {}), quiet: true }, go); }) },
-    { keys: ['order', 'off', 'names', 'first', 'page', 'social'], save: async () => { const went: boolean[] = []; for (const c of P.toSave(d, live, display.groups)) went.push(await display.save(c.surface, c.part, c.keys, c.titles)); return went.every(Boolean); } },
+    { keys: ['order', 'off', 'names', 'first', 'rest', 'away', 'page', 'social'], save: async () => { const went: boolean[] = []; for (const c of P.toSave(d, live, display.groups)) went.push(await display.save(c.surface, c.part, c.keys, c.titles)); return went.every(Boolean); } },
   ];
   const putLive = async (then?: () => void) => {
     if (busy || waiting) return;
@@ -672,7 +633,7 @@ function Open({ app, kind, asked, owns, display, part, firstView, onClose }: { a
   }, [dark]);
 
   const asks = useRef<HTMLDivElement>(null);
-  const go = (t: Tab | 'ready') => { setHeld(''); setSmall(false); setTab(t); last.current = { key: '', at: 0 }; if (asks.current) asks.current.scrollTop = 0; };
+  const go = (t: Tab | 'ready') => { setHeld(''); setFull(false); setSmall(false); setTab(t); last.current = { key: '', at: 0 }; if (asks.current) asks.current.scrollTop = 0; };
   const hints = P.hints(d, m, cut).filter((x) => tabs.some((t) => t.id === x.part));
   const tone = window.CCLook.toneOf({ pageColour: d.colour }, place ? org : null);
   const a: Ask = { kind, d, live, set, app, item, org, theirs, m, display, go, owns, tone, wait: (by) => { told.current = false; setWaiting((n) => n + by); }, hints, preview, done, busy, waiting: waiting > 0,
@@ -689,15 +650,15 @@ function Open({ app, kind, asked, owns, display, part, firstView, onClose }: { a
     ref: card, 'data-mv2': 'wz', 'data-look': '', 'data-tab': tab, 'data-typing': typing ? '' : undefined, 'data-small': small && !wide ? '' : undefined, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'pl-t',
     style: { ...(room.px ? { '--wz-h': room.px + 'px' } : {}), ...window.CCLook.colour(tone) } as CSSProperties,
   },
-    h('header', { 'data-mv2': 'pl-top' },
+    h('header', { 'data-mv2': 'pl-top', inert: full && !wide },
       h('button', { type: 'button', 'data-mv2': 'wz-round', 'aria-label': T().close, onClick: () => leave(onClose) }, h(Glyph, { name: 'X', size: 20 })),
       h('nav', { 'data-mv2': 'pl-tabs', 'aria-label': T().change }, tabs.map((t) => h('button', { key: t.id, type: 'button', 'data-to': t.id, 'aria-current': tab === t.id ? 'true' : undefined, 'data-changed': done.some((p) => p === t.id) ? '' : undefined, onClick: () => go(t.id) }, h(Glyph, { name: t.icon, size: 20 }), h('span', null, N.tabs[t.id]))))),
-    h('div', { ref: asks, 'data-mv2': 'wz-ask', 'data-question': tab },
+    h('div', { ref: asks, 'data-mv2': 'wz-ask', 'data-question': tab, inert: full && !wide },
       h('div', { 'data-mv2': 'pl-title' }, h('h2', { id: 'pl-t', ref: heading, tabIndex: -1 }, tab === 'ready' ? (dirty ? N.q.ready : N.q.same) : N.q[tab]),
         past.length ? h('button', { type: 'button', 'data-mv2': 'wz-round', 'data-undo': '', 'aria-label': T().undo, onClick: undo }, h(Glyph, { name: 'Undo2', size: 20 })) : null),
       tab === 'look' ? h(Looks, { a }) : tab === 'photo' ? h(Photo, { a }) : tab === 'colour' ? h(Colour, { a }) : tab === 'words' ? h(Words, { a }) : tab === 'buttons' ? h(Buttons, { a })
         : tab === 'order' ? h(Order, { a }) : h(Ready, { a })),
-    h(Seen, { s, view, hold: setHeld, small, setSmall, wide, tab, dirty, peek: setPeeking, peeking, dark, setDark, lit, told: lit.length, cut: setCut, onPart: press,
+    h(Seen, { s, view, hold: setHeld, small, setSmall, full, setFull, wide, tab, dirty, peek: setPeeking, peeking, dark, setDark, lit, told: lit.length, cut: setCut, onPart: press,
       next: tab === 'ready' ? null : h('button', { type: 'button', 'data-mv2': 'wz-next', 'aria-label': N.q.ready, disabled: !dirty || waiting > 0, onClick: () => go('ready') }, h(Glyph, { name: 'Check', size: 20 })) }),
     made ? h('div', { 'data-mv2': 'pl-made', role: 'status' }, h(Wall, { s, lit: [], still: true }),
       h('div', null, h('h2', null, place ? N.made.place(item.name) : N.made.title), h('p', null, N.made.why),

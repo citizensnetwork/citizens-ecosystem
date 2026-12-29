@@ -148,6 +148,20 @@
 .ex-own [data-row-kind='gallery'] [data-mv2='hrow']>[data-layout='row']>[data-mv2='hrow-item']{width:auto}
 .ex-own [data-mv2='row-brand']{display:inline-flex;align-items:center;gap:9px}
 .ex-own [data-mv2='row-brand']>svg{flex:none}
+/* a row that folds: all of its line is the button */
+.ex .ex-own [data-mv2='profile-row-title'][data-fold]{margin:0}
+.ex .ex-own [data-mv2='profile-row-title'][data-fold='open']{margin-bottom:10px}
+/* updates on a card: a frame with room in it (founder, 2026-12-29). A button in Explore has no edges of its own (.ex :where(button)), so these say theirs again */
+.ex [data-updates='feed']{margin:14px 0;border-color:var(--ex-line);border-radius:26px;background:var(--ex-s1);font-size:var(--ex-fs-15);line-height:22px}
+.ex [data-updates='ask']{gap:12px;min-height:72px;padding:14px 16px;color:var(--ex-t2)}
+.ex [data-updates='ask']>b{min-height:44px;padding:0 18px}
+.ex [data-updates='post']{gap:0 12px;padding:18px 16px 12px}
+.ex [data-updates='top']{min-height:44px}
+.ex [data-updates='words']{padding:2px 6px 6px 0}
+.ex [data-updates='do']{margin:4px 0 0 -12px;gap:6px}
+.ex [data-updates='do'] button{min-width:44px;min-height:44px;padding:0 12px}
+.ex [data-updates='all']{justify-content:center;gap:6px;min-height:54px;padding:0 16px;border-top:1px solid var(--ex-line);background:var(--ex-s1);color:var(--accent-ink);font-weight:600}
+.ex [data-updates='feed'][data-more]::after{bottom:54px;background:linear-gradient(to bottom,transparent,var(--ex-s1))}
 .ex .ex-own [data-mv2='profile-row-title']{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 10px;padding:0;font:600 var(--fs-4)/28px var(--font-display);letter-spacing:normal}
 /* what else there is around a listing (explore-listing.tsx, Below) */
 .ex-below{display:flex;flex-direction:column;gap:28px}

@@ -27,6 +27,53 @@ async function open(page: Page, kind: "contributor" | "place", patch: Partial<Wo
 }
 const live = async (page: Page) => { await button(page, "Ready to go live?").click(); await button(page, "Put it live").click(); };
 
+// Founder, 2026-12-29: "two hero buttons ... and have the rest of the buttons interchangeable", and the preview "can go all the way up" (migration 237).
+test("two main buttons beside Connect, the others in any order, and the preview all the way up", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { world } = await open(page, "contributor", { orders: true });
+  await tab(page, "buttons");
+  const main = editor(page).locator("[data-mv2='pl-main']");
+  const acts = stage(page).locator(".ex-acts button, .ex-acts a");
+  const first = async (n: number) => (await acts.allInnerTexts()).slice(0, n).map((t) => t.trim());
+  await expect(main.locator("[data-main]")).toHaveText(["Save", "Directions"]);
+  expect((await first(3)).slice(1)).toEqual(["Save", "Directions"]);
+  // the first place, then the button that belongs there: what stood there goes back among the others
+  await main.locator("[data-main]").first().click();
+  await editor(page).locator("[data-mv2='pl-lift'][data-button='website']").click();
+  await expect(main.locator("[data-main]")).toHaveText(["Website", "Directions"]);
+  await expect.poll(async () => (await first(4)).slice(1)).toEqual(["Website", "Directions", "Save"]);
+  await editor(page).getByRole("button", { name: "Move Share" }).focus();
+  await page.keyboard.press("ArrowUp");
+  await expect.poll(async () => (await first(5)).slice(1)).toEqual(["Website", "Directions", "Share", "Save"]);
+  await editor(page).getByRole("switch", { name: "Show Save" }).click();
+  await expect.poll(() => first(20)).not.toContain("Save");
+
+  // all the way up and down again, by its handle, a pull and Back
+  const seen = editor(page).locator("[data-mv2='wz-seen']");
+  const grab = editor(page).locator("[data-mv2='wz-grab']");
+  await grab.click();
+  await expect(seen).toHaveAttribute("data-full", "");
+  await expect.poll(async () => Math.round((await seen.boundingBox())!.y)).toBe(0);
+  await page.goBack();
+  await expect(seen).not.toHaveAttribute("data-full");
+  await expect(editor(page)).toBeVisible();
+  await expect.poll(async () => { const a = (await grab.boundingBox())!.y; await page.waitForTimeout(120); return a > 200 && a === (await grab.boundingBox())!.y; }).toBe(true);     // down again, and still
+  const at = (await grab.boundingBox())!;
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(at.x + at.width / 2, at.y - 160, { steps: 8 });
+  await page.mouse.up();
+  await expect(seen).toHaveAttribute("data-full", "");
+  await grab.click();
+  await expect(seen).not.toHaveAttribute("data-full");
+
+  await live(page);
+  await expect.poll(() => sent(world, "POST contributor_display").map((c) => [c.surface, c.part].join())).toEqual(["contributor,button", "contributor,rest", "profile,button"]);
+  const [button, rest] = sent(world, "POST contributor_display");
+  expect(button.keys).toEqual(["website", "directions"]);
+  expect((rest.keys as string[]).indexOf("save")).toBe(-1);
+});
+
 test("an organisation: every place at once, and one button puts all of it live", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const { world, saved } = await open(page, "contributor");
@@ -87,7 +134,7 @@ test("a place: starts as its organisation, gets a look of its own, and its detai
   await expect(editor(page).getByRole("heading", { name: "That’s The roastery, everywhere" })).toBeVisible();
   // only the look was changed, so only the look is written; what is still the organisation's stays theirs
   expect(sent(world, "PATCH places")).toEqual([]);
-  expect(sent(world, "POST place_looks")).toEqual([{ place_id: PLACE, logo_url: null, colour: "#c83a2a", plain: false, focus: null, sections: null, titles: {}, buttons: ["contact", "message"] }]);
+  expect(sent(world, "POST place_looks")).toEqual([{ place_id: PLACE, logo_url: null, colour: "#c83a2a", plain: false, focus: null, sections: null, titles: {}, buttons: ["message", "contact"] }]);      // in the place that was waiting
   expect(sent(world, "POST contributor_display")).toEqual([]);
   // the address is a detail, not a look: a press on it goes to the editor for those
   await button(page, "Keep changing it").click();

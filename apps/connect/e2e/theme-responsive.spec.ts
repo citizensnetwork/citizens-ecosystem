@@ -36,7 +36,7 @@ for (const look of ["dark", "light"] as const) {
     });
 
     test("a new event, every step", async ({ page }) => {
-      await openPortalWorld(page);
+      await openPortalWorld(page, { details: {}, orders: true });
       await page.goto("/dashboard");
       await expect(hero(page)).toBeVisible({ timeout: 20_000 });
       await create(page, "event");
@@ -44,12 +44,12 @@ for (const look of ["dark", "light"] as const) {
       await expect(wizard(page)).toBeVisible();
       await seen("start");
       await page.locator(`[data-copy="${EVENTS.past}"]`).click();
-      for (const step of ["when", "photo", "words", "find", "extras", "ready"]) {
+      for (const step of ["when", "photo", "words", "find", "extras", "arrange", "ready"]) {
         await onward(page, step);
         if (step === "when") await wizard(page).getByLabel("Day", { exact: true }).fill("2099-02-05");
         await seen(step);
       }
-      for (const view of ["On the map", "Full page", "In Explore"]) {
+      for (const view of ["On the map", "Full event", "In Explore"]) {
         await wizard(page).locator("[data-mv2='wz-views']").getByRole("button", { name: view, exact: true }).click();
         await seen(`preview ${view}`);
       }

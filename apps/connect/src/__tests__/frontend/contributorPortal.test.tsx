@@ -85,7 +85,7 @@ beforeAll(() => {
     "map-v2-qr.tsx", "map-v2-gallery.tsx", "map-v2-news.tsx", "map-v2-card.tsx", "map-v2-row.tsx", "map-v2-nearby.tsx", "map-v2-sheet.tsx", "map-v2-switch.tsx", "page-hero.tsx", "engagement.tsx", "report.tsx", "moments.tsx", "posts-composer.tsx", "services.tsx", "connected-accounts.tsx", "place-posts.tsx", "event-updates.tsx",
     "pop-ups.tsx", "listing-actions.tsx", "pull-up.tsx", "map-v2-explore.tsx", "me-photo.tsx", "me-identity.tsx", "connect-me.tsx", "contributor-profile.tsx", "contact-connect.tsx", "profiles.tsx", "listing-pages.tsx",
     "services-lib.tsx", "explore-lib.tsx", "explore-kit.tsx", "explore-sheets.tsx", "explore-listing.tsx",
-    "portal-kit.tsx", "dashboard.tsx", "tags.tsx", "studio.tsx", "wizard-lib.tsx", "create.tsx", "page-look-lib.tsx", "page-look.tsx", "automation.tsx", "portal-items.tsx", "portal.tsx",
+    "portal-kit.tsx", "dashboard.tsx", "tags.tsx", "studio.tsx", "wizard-lib.tsx", "create.tsx", "page-look-lib.tsx", "arrange.tsx", "page-look.tsx", "automation.tsx", "portal-items.tsx", "portal.tsx",
   ].forEach(load);
   // what the reads of these answer; what is asked of them is what a press is worth
   w.useAutomation = () => auto;
@@ -315,7 +315,7 @@ describe("every smaller item has its own menu (founder, 2026-12-26)", () => {
     await press(q("[data-post='n1']"));
     expect(titles().slice(0, 3)).toEqual(["Edit", "See it", "Share"]);
     await press(row("See it"));
-    expect(app.go).toHaveBeenCalledWith("profile", { id: C1, part: "socials" });
+    expect(app.go).toHaveBeenCalledWith("profile", { id: C1, part: "posts" });
     await press(row(/^Share it as a moment too/));
     expect(w.CCMoments.post).toHaveBeenCalledWith(undefined, { contributorId: C1 }, "Roof is up", undefined, "n1");
     cleanup();

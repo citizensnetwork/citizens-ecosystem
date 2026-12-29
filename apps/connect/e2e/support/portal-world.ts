@@ -32,6 +32,12 @@ export type World = {
   details: Record<string, Record<string, unknown>> | null;   // what each listing says (migration 227), or null before it is live
   /** Does the database hold how a page looks (migration 235)? The row of each place that has a look of its own, or null before it is live. */
   looks: Record<string, Record<string, unknown>> | null;
+  /** Can every button be put in order, and an event have an order of its own (migration 237)? */
+  orders: boolean;
+  /** The accounts they connected, as the public page answers them. */
+  social: Record<string, unknown>;
+  /** What they posted themselves. */
+  news: { id: string; contributor_id: string; title: string; body: string; image_url: string | null; post_date: string }[];
   updates: { id: string; body: string; image_url: string | null; image_alt: string | null; comments_open: boolean; created_at: string }[];
   calls: string[];
   events: Record<string, unknown>[];
@@ -49,6 +55,17 @@ const OPTIONS: Record<string, { most: number | null; keys: string[]; off?: strin
   "event.section": { most: null, keys: ["gallery", "events", "posts", "socials"], off: ["events", "posts", "socials"] },
   "event.button": { most: 2, keys: ["consider", "directions", "volunteer", "message", "website"] },
 };
+/** What migration 237 adds: the buttons after the main ones, every one of them as a main one, and what an event says about itself. */
+const ORDERS: typeof OPTIONS = {
+  ...OPTIONS,
+  "contributor.button": { most: 2, keys: [...OPTIONS["contributor.button"].keys, "directions", "email", "save", "share", "qr"], off: ["directions", "email", "save", "share", "qr"] },
+  "place.button": { most: 2, keys: [...OPTIONS["place.button"].keys, "save", "share"], off: ["save", "share"] },
+  "event.button": { most: 2, keys: [...OPTIONS["event.button"].keys, "calendar", "share"], off: ["calendar", "share"] },
+  "event.section": { most: null, keys: ["details", "updates", ...OPTIONS["event.section"].keys], off: OPTIONS["event.section"].off },
+  "contributor.rest": { most: null, keys: ["save", "directions", "share", "message", "volunteer", "apply", "website", "email", "qr"] },
+  "place.rest": { most: null, keys: ["save", "directions", "share", "contact", "message", "volunteer", "website"] },
+  "event.rest": { most: null, keys: ["consider", "directions", "share", "message", "volunteer", "website", "calendar"] },
+};
 const detail = (kind: string, part: string, list: [string, string][]) => list.map(([key, label], sort) => ({ kind, part, key, label, sort }));
 const DETAIL_OPTIONS = [
   ...detail("event", "cost", [["free", "Free"], ["paid", "Costs money"], ["gift", "Donation"]]),
@@ -56,7 +73,7 @@ const DETAIL_OPTIONS = [
   ...detail("place", "know", [["parking", "Parking"], ["wifi", "Wi-Fi"], ["toilets", "Toilets"]]),
 ];
 /** What the database offers: the order of the full page is there once migration 235 is. */
-const offered = (world: World) => Object.entries(OPTIONS).filter(([k]) => k !== "page.section" || !!world.looks);
+const offered = (world: World) => Object.entries(world.orders ? ORDERS : OPTIONS).filter(([k]) => k !== "page.section" || !!world.looks);
 const split = (k: string) => { const [surface, part] = k.split("."); return { surface, part }; };
 
 /** What display_for(contributor) answers. */
@@ -77,7 +94,7 @@ export async function openPortalWorld(page: Page, patch: Partial<World> = {}): P
     created_at: at(-40), status, visibility: "public", volunteering_enabled: true, ...extra,
   });
   const world: World = {
-    popUp: null, applied: true, choices: [], details: null, looks: null, updates: [], calls: [],
+    popUp: null, applied: true, choices: [], details: null, looks: null, orders: false, social: {}, news: [], updates: [], calls: [],
     events: [event(EVENTS.soon, "Carols and coffee", 2, "published"), event(EVENTS.past, "Latte art evening", -20, "published"), event(EVENTS.cancelled, "Rained-out brunch", 5, "cancelled")],
     ...patch,
   };
@@ -122,7 +139,7 @@ export async function openPortalWorld(page: Page, patch: Partial<World> = {}): P
   await page.route("**/api/v1/places**", (route: Route) => route.fulfill({ json: { data: [placeNow()] } }));
   await page.route(/\/api\/v1\/contributors(\?|$)/, (route: Route) => route.fulfill({ json: { data: [profile] } }));
   await page.route(new RegExp(`/api/v1/contributors/${SLUG}`), (route: Route) => route.fulfill({
-    json: { data: { profile, upcoming_events: [], past_events: [], places: [place], services: ["Coffee cart"], moments: [], posts: [], social: {}, display: world.applied ? displayFor(world) : null, counts: { followers: 0, events_total: 2, places_total: 1 } } },
+    json: { data: { profile, upcoming_events: [], past_events: [], places: [place], services: ["Coffee cart"], moments: [], posts: [], social: world.social, display: world.applied ? displayFor(world) : null, counts: { followers: 0, events_total: 2, places_total: 1 } } },
   }));
   await page.route(/\/api\/contributor\/[^/]+\/analytics\?/, (route: Route) => {
     const kind = new URL(route.request().url()).searchParams.get("entity_type");
@@ -190,6 +207,7 @@ export async function openPortalWorld(page: Page, patch: Partial<World> = {}): P
     world.choices = world.choices.filter((c) => c.surface !== row.surface || c.part !== row.part).concat({ surface: row.surface, part: row.part, keys: row.keys, titles: row.titles });
   });
   await table("listing_detail_options", () => DETAIL_OPTIONS);
+  await table("news_posts", () => world.news);
   // one row for each listing that says something: an update finds it or answers with nothing, and then the app makes one
   await page.route(`${FAKE_PROJECT}/rest/v1/listing_details**`, (route: Route) => {
     const r = route.request();

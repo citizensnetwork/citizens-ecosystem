@@ -12,7 +12,7 @@ const C = w.CCLook as Any;
 const E = w.ExploreLib as Any;
 const Portal = w.CCPortal as Any;
 const L = loadFrontend("studio-lib.tsx", w).CCStudio as Any;
-const P = loadFrontend("page-look-lib.tsx", { CCLook: C, CCStudio: L }).PageLookLib as Any;
+const P = loadFrontend("page-look-lib.tsx", { CCLook: C, CCStudio: L, CCPortal: Portal }).PageLookLib as Any;
 
 const pic = (n: string) => `https://img.example.org/${n}.jpg`;
 const group = (surface: string, part: string, options: string[], more: Any = {}) => ({ surface, part, options, show: options, chosen: false, most: null, titles: {}, ...more });
@@ -67,8 +67,8 @@ describe("a place starts as its organisation looks", () => {
   });
   it("shows its rows and buttons in its own order, and follows its organisation where it chose none", () => {
     const theirs = { place: { section: { show: ["gallery", "events"], most: null }, button: { show: ["message"], most: 2 } } };
-    expect(Portal.withPlace(theirs, place)).toBe(theirs);
-    const own = Portal.withPlace(theirs, { look: { sections: ["events"], titles: { events: "On air" }, buttons: null } });
+    expect(Portal.withOwn(theirs, "place", place.look)).toBe(theirs);
+    const own = Portal.withOwn(theirs, "place", { sections: ["events"], titles: { events: "On air" }, buttons: null });
     expect(Portal.chosenOrder(own, "place")).toEqual({ keys: ["events"], titles: { events: "On air" } });
     expect(own.place.button).toBe(theirs.place.button);
   });
@@ -107,6 +107,43 @@ describe("the editor's draft", () => {
     expect(P.styled("contributor", { ...org, pageColour: undefined })).toBe(false);
     expect(P.styled("place", { ...place, look: undefined })).toBe(false);
     expect(P.styled("place", place)).toBe(true);
+  });
+});
+
+// Founder, 2026-12-29: "two hero buttons ... and have the rest of the buttons interchangeable", and an event's order chosen while it is made (migration 237).
+describe("once every button and an event can be put in order", () => {
+  const all = [
+    ...groups.filter((g) => g.surface !== "contributor" || g.part !== "button"),
+    group("contributor", "button", ["message", "volunteer", "website", "save", "directions"], { most: 2, show: ["message", "volunteer"] }), group("contributor", "rest", ["save", "directions", "message", "website"]),
+    group("place", "rest", ["directions", "contact", "message"]),
+    group("event", "section", ["details", "updates", "gallery", "events", "posts", "socials"], { show: ["details", "updates", "gallery"] }), group("event", "button", ["consider", "directions", "message"], { most: 2, show: ["consider", "directions"] }), group("event", "rest", ["consider", "directions", "message"]),
+  ];
+  const live = P.begin("contributor", org, all);
+  it("starts with the two that do stand first today", () => {
+    expect(live.first).toEqual(["save", "directions"]);
+    expect(P.arranged("event", null, all)).toMatchObject({ order: ["details", "updates", "gallery", "events", "posts", "socials"], off: ["events", "posts", "socials"], first: ["consider", "directions"], away: [] });
+    expect(P.toSave(live, live, all)).toEqual([]);
+  });
+  it("keeps the main two with an order of the others, on the map and on the page", () => {
+    const sent = P.toSave({ ...live, rest: ["website", "save", "directions", "message"], away: ["message"] }, live, all);
+    expect(sent).toEqual([
+      { surface: "contributor", part: "button", keys: ["save", "directions"] }, { surface: "contributor", part: "rest", keys: ["website", "save", "directions"] }, { surface: "profile", part: "button", keys: ["website"] },
+    ]);
+  });
+  it("keeps of an event only what is its own, and what it says about itself can't be put away", () => {
+    const usual = P.arranged("event", null, all);
+    expect(P.asSetOut(usual, "event", all)).toEqual({ sections: null, buttons: null, rest: null });
+    const own = P.asSetOut({ ...usual, order: ["gallery", "details", "updates", "events", "posts", "socials"], off: ["events", "posts"] }, "event", all);
+    expect(own).toEqual({ sections: ["gallery", "details", "updates", "socials"], buttons: null, rest: null });
+    expect(P.arranged("event", { sections: ["socials"] }, all).order.slice(0, 3)).toEqual(["details", "updates", "socials"]);
+  });
+  it("puts what an event says about itself over an order from before that was a choice, so it is never under a row of videos", () => {
+    expect(Portal.eventParts({ event: { section: { show: ["socials", "gallery"], chosen: true } } })).toEqual(["details", "updates", "socials", "gallery"]);
+    expect(Portal.eventParts(Portal.withOwn(null, "event", { sections: ["gallery", "updates", "details", "socials"] }))).toEqual(["gallery", "updates", "details", "socials"]);
+  });
+  it("shows a button only while it is in the order they gave them", () => {
+    const shown = { event: { button: { show: ["message"], most: 2, chosen: true }, rest: { show: ["website", "directions"], chosen: true } } };
+    expect(Portal.buttons(shown, "event", ["consider", "directions", "message", "website"])).toEqual({ first: ["message"], rest: ["website", "directions"] });
   });
 });
 

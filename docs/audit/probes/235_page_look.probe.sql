@@ -21,7 +21,8 @@ begin
   res := array_append(res, (case when n = 11 then 'PASS' else 'FAIL' end) || ' eleven parts of a page can be put in order');
 
   select m.contributor_id, m.member_id into org, boss from public.team_memberships m join public.contributors c on c.id = m.contributor_id
-   where m.role = 'owner' and m.status = 'active' and c.deleted_at is null and c.contributor_status = 'approved' order by m.contributor_id limit 1;
+   where m.role = 'owner' and m.status = 'active' and c.deleted_at is null and c.contributor_status = 'approved'
+   order by not exists (select 1 from public.places p where p.contributor_id = c.id), m.contributor_id limit 1;      -- one with a place, if there is one
   select p.id into other from public.profiles p where p.role <> 'admin' and p.deleted_at is null
      and not exists (select 1 from public.team_memberships m where m.contributor_id = org and m.member_id = p.id) order by p.id limit 1;
   if org is null or other is null then

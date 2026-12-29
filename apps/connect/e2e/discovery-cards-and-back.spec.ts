@@ -194,7 +194,7 @@ test.describe("Explore's lines render at full size, and the sheet carries the de
     const sheet = page.locator("[data-sheet][role='dialog']");
     await expect(sheet.getByRole("heading", { name: "Hatfield Sunday Celebration" })).toBeVisible();
     await expect(sheet.getByText(/Hatfield/).last()).toBeVisible();
-    for (const name of ["Connect", "Consider", "Show on map", "Share", "Full page"]) await expect(sheet.getByRole("button", { name, exact: true })).toBeVisible();
+    for (const name of ["Connect", "Consider", "Show on map", "Share", "Full event"]) await expect(sheet.getByRole("button", { name, exact: true })).toBeVisible();
     await sheet.getByRole("button", { name: "Close", exact: true }).click();
     await expect(sheet).toHaveCount(0);
 
@@ -247,11 +247,11 @@ test.describe("One card, both surfaces", () => {
     await openListing(page, (await page.locator('.maplibregl-marker:has([data-cc-pin="event"])').first().getAttribute("data-cc-id"))!);
     const panel = page.locator(`${PIN_LISTING}[data-listing^='event:']`);
     await expect(panel).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator(PIN_LISTING).getByRole("button", { name: "Full page", exact: true })).toBeVisible();
+    await expect(page.locator(PIN_LISTING).getByRole("button", { name: "Full event", exact: true })).toBeVisible();
     await expect(page.locator(PIN_NAME)).toContainText("Hatfield Sunday Celebration");
 
-    // "Full page" opens the event's own page (the same one a card opens).
-    await page.locator(PIN_LISTING).getByRole("button", { name: "Full page", exact: true }).click();
+    // "Full event" opens the event's own page (the same one a card opens).
+    await page.locator(PIN_LISTING).getByRole("button", { name: "Full event", exact: true }).click();
     await expect(page.locator('[data-screen="event"]')).toBeVisible({ timeout: 10_000 });
     await page.getByRole("tab", { name: "Socials" }).click();
     // The full profile lists every handle, with its brand mark. The chip shows

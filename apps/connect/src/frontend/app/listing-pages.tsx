@@ -140,18 +140,6 @@ function Photos({ images, title }: { images: any; title: string }) {
   return images.length ? h(Block, { id: 'gallery', title }, h(window.MapV2Gallery.Album, { images })) : null;
 }
 
-function PostCards({ posts, onRead }: { posts: any; onRead: Fn }) {
-  return h('div', { 'data-mv2': 'cp-posts' }, posts.map((n) => h('button', {
-    key: n.id, type: 'button', 'aria-haspopup': 'dialog', 'data-mv2': 'cp-post-card', onClick: (e: React.MouseEvent<HTMLButtonElement>) => onRead(n.id, e.currentTarget),
-  }, [
-    h('div', { key: 'h', 'data-mv2': 'cp-post-head' },
-      h('p', { 'data-mv2': 'cp-post-title' }, n.title),
-      h('span', null, n.date ? new Date(n.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '')),
-    n.image && window.UI.safeUrl(n.image) ? h('img', { key: 'i', src: window.UI.safeUrl(n.image), alt: '', loading: 'lazy' }) : null,
-    h('p', { key: 'b', 'data-mv2': 'cp-post-body', className: 'whitespace-pre-line line-clamp-3' }, n.body),
-  ])));
-}
-
 function Reader({ reading, posts, name, onClose }: { reading: any; posts: any; name: any; onClose: Fn }) {
   if (!reading || !window.MapV2News || !posts.some((p) => p.id === reading.id)) return null;
   return ReactDOM.createPortal(h(window.MapV2News.Reader, {
@@ -227,8 +215,9 @@ function useHost(type: string, item) {
   const { contributors } = app;
   const org = item ? hostOf(item, contributors).org : null;
   const detail = window.ContributorProfile.useDetail(org && org.slug);
-  const display = window.CCPortal.withPlace(app.previewDisplay || (detail.data ? detail.data.display : null), type === 'place' ? item : null);
-  const actions = window.ListingActions.useActions({ type, item, owner: org, display, waiting: !app.preview && detail.status === 'loading', page: true });
+  const event = window.CCDetails.useSetOut(type, item);
+  const display = window.CCPortal.withOwn(app.previewDisplay || (detail.data ? detail.data.display : null), type, type === 'place' ? item && item.look : event.own);
+  const actions = window.ListingActions.useActions({ type, item, owner: org, display, waiting: event.waiting || (!app.preview && detail.status === 'loading'), page: true });
   return { org, detail: detail.data || {}, actions, display };
 }
 
@@ -263,7 +252,7 @@ function PlaceBody({ id, pl, onBack }: { id: any; pl: any; onBack?: any }) {
     gallery: h(Photos, { key: 'gallery', images: photos, title: said('gallery', Str.gallery) }),
     events: here.upcoming.length ? h(Block, { key: 'events', id: 'events-here', title: said('events', Str.upcoming) }, eventCards(here.upcoming)) : null,
     socials: accounts.length ? h(CP.SocialStrip, { key: 'socials', items: accounts, title: order ? order.titles.socials : undefined }) : null,
-    posts: posts.length ? h(Block, { key: 'posts', id: 'posts', title: said('posts', Str.posts) }, h(PostCards, { posts, onRead: (pid, from) => setReading({ id: pid, from }) })) : null,
+    posts: posts.length ? h(Block, { key: 'posts', id: 'posts', title: '', label: said('posts', Str.posts) }, h(CP.PostStrip, { posts, title: said('posts', Str.posts), id: 'lp-posts', onRead: (pid: string, from: Element) => setReading({ id: pid, from }) })) : null,
   };
   const visit = h(React.Fragment, null,
     closed ? h(Cancelled, { text: Str.cancelledPlace }) : null,
@@ -302,7 +291,7 @@ function PlaceBody({ id, pl, onBack }: { id: any; pl: any; onBack?: any }) {
 
 // ── the Event ─────────────────────────────────────────────────────
 
-/** `part`: the part of the page to open at; `update`: the one update someone was sent a link to (it opens Socials). */
+/** `part`: the part of the page to open at, or 'updates' for those themselves; `update`: the one update someone was sent a link to (it opens Socials). */
 function EventBody({ id, ev, onBack, onClose, part, update }: { id: any; ev: any; onBack?: any; onClose?: Fn; part?: any; update?: any }) {
   const app = window.useApp();
   const { contributors, places, startConversationWith, realUser, myProfileMeta, user, toast, go } = app;
@@ -342,7 +331,7 @@ function EventBody({ id, ev, onBack, onClose, part, update }: { id: any; ev: any
     Array.isArray(ev.bringItems) && ev.bringItems.length ? h(Block, { id: 'bring', title: Str.bringTitle },
       h('ul', { 'data-lp': 'bring' }, ev.bringItems.map((b, i) => h('li', { key: i }, b))),
       real && window.CCEngagement && h(window.CCEngagement.Engagement, { type: 'event_bring', id: ev.id || id, ownerId: ev.organizerId })) : null,
-    h(window.EventUpdates.Strip, { updates, ownerId: ev.organizerId, onPress: () => { if (toPart.current) toPart.current('socials'); } }),
+    h(window.EventUpdates.Strip, { updates, ownerId: ev.organizerId, onPress: () => { if (toPart.current) toPart.current('socials'); setToPosts((n) => n + 1); } }),
     h(Know, { says }),
     // the note over the pin that is not an update: Connect's own line when the time or the place changed
     ev.broadcast && updates.state !== 'loading' && !updates.rows.some((u) => u.body.indexOf(ev.broadcast.message) === 0) ? h('div', { 'data-lp': 'broadcast' },
@@ -356,6 +345,17 @@ function EventBody({ id, ev, onBack, onClose, part, update }: { id: any; ev: any
     dates.length ? h(Block, { id: 'dates', title: Str.upcomingDates },
       h('ul', { 'data-lp': 'dates', role: 'list' }, dates.map((d) => h('li', { key: d.id }, h('button', { type: 'button', onClick: () => go('event', { id: d.id }) }, window.MapV2Time.dateLine(d.startsAt)))))) : null);
   const posts = updates.rows.length > 0 || updates.state === 'error' || window.EventUpdates.roleOn(app, ev.organizerId).runs;
+  // somebody who asked for the updates sees them, not the top of the page they are on (founder, 2026-12-29)
+  const [toPosts, setToPosts] = useState(part === 'updates' ? 1 : 0);
+  const here = posts && updates.state !== 'loading';
+  useEffect(() => {
+    if (!toPosts || !here) return undefined;
+    const frame = window.requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLElement>("[data-lp='page'][data-listing='event:" + id + "'] [data-section='updates']");
+      if (el && el.scrollIntoView) el.scrollIntoView({ block: 'start' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [toPosts, here, id]);
   const links = Object.keys(ev.socials || {}).some((k) => ev.socials[k]);
   const socials = updates.state !== 'loading' && ((posts && updates.state !== 'off') || accounts.length || links) ? h(React.Fragment, null,
     posts ? h(Block, { id: 'updates', title: window.MapV2Strings.sheet.updates.heading }, h(window.EventUpdates.Feed, { eventId: id, ownerId: ev.organizerId, updates, focusId: update })) : null,
@@ -374,7 +374,7 @@ function EventBody({ id, ev, onBack, onClose, part, update }: { id: any; ev: any
     meta: [{ id: 'kind', text: Str.eventLabel }, { id: 'cat', text: cat ? cat.name : '' }],
     live: ev.isLive ? { text: Str.live } : null,
     chips: [ev.isMobile ? { id: 'route', icon: 'Route', label: Str.route } : null],
-    start: update ? 'socials' : part, onPart: toPart,
+    start: update || part === 'updates' ? 'socials' : part, onPart: toPart,
     parts: [{ id: 'details', label: page().details, body: details }, socials && { id: 'socials', label: page().socials, body: socials }, { id: 'people', label: page().people, body: people },
       photos.length ? { id: 'photos', label: page().photos, body: h(Photos, { images: photos, title: Str.gallery }) } : null].filter(Boolean),
   });

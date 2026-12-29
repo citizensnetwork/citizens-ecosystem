@@ -70,7 +70,7 @@ test.describe("P2-09 an accepted co-host shows on both Contributors, the card an
     const seed = withCoHost();
     await openMapWith(page, seed);
     await pickEvent(page, seed.events[0]);
-    await sheet(page).getByRole("button", { name: "Full page", exact: true }).click();
+    await sheet(page).getByRole("button", { name: "Full event", exact: true }).click();
     await expect(page.locator("[data-screen='event']")).toBeVisible();
     const row = page.locator(`[data-cohost-row='${seed.contributors[2].id}']`);
     await expect(row).toContainText("Fixture Fellowship 3");

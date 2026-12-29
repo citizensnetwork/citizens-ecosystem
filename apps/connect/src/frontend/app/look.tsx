@@ -72,7 +72,7 @@ function focus(f?: Focus | null): Names | undefined {
 }
 
 /** A place's own look as the database keeps it. null in one of them: its organisation's. */
-export interface PlaceLook { logo_url?: string | null; colour?: string | null; plain?: boolean; focus?: (Focus & { url: string }) | null; sections?: string[] | null; titles?: Record<string, string>; buttons?: string[] | null }
+export interface PlaceLook { logo_url?: string | null; colour?: string | null; plain?: boolean; focus?: (Focus & { url: string }) | null; sections?: string[] | null; titles?: Record<string, string>; buttons?: string[] | null; rest?: string[] | null }
 interface Styled { look?: PlaceLook | null; logo: string; pageColour: string; pagePlain: boolean; coverFocus: Focus | null }
 /** undefined: the database has no such looks yet, so the editor does not offer them. The spot belongs to one photo: another cover starts without. */
 function ofPlace(look: PlaceLook | null | undefined, cover: string): Styled {

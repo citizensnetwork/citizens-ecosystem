@@ -209,5 +209,20 @@ function Row(props) {
       ? arrow(1, edges.end, words.next || str.scrollRight || '', 'ChevronRight', 'float') : null);
 }
 
-export const MapV2Row = { ROW_MAX, visibleItems, edgesOf, pageStep, focusShift, Row };
+/**
+ * A row that is folded until somebody opens it: its icon and its name always show (founder, 2026-12-29, for social accounts and posts).
+ * Nothing in it is drawn, or fetched, before that. `begin`: open from the start, for somebody who asked for it. It stands inside the row's own heading.
+ */
+function Fold({ icon, title, className, level, begin, children }: { icon?: string; title: string; className?: string; level?: 'h2' | 'h3'; begin?: boolean; children: () => React.ReactNode }) {
+  const [open, setOpen] = useState(!!begin);
+  const id = React.useId();
+  const Glyph = (name: string, size: number) => (window.Icon ? h(window.Icon, { name, size, 'aria-hidden': true }) : null);
+  return h(React.Fragment, null,
+    h(level || 'h3', { 'data-mv2': 'profile-row-title', className, 'data-fold': open ? 'open' : '' },
+      h('button', { type: 'button', 'data-mv2': 'row-fold', 'aria-expanded': open ? 'true' : 'false', 'aria-controls': open ? id : undefined, onClick: () => setOpen(!open) },
+        h('span', { 'data-mv2': 'row-brand' }, icon ? Glyph(icon, 21) : null, title), Glyph('ChevronDown', 20))),
+    open ? h('div', { id }, children()) : null);
+}
+
+export const MapV2Row = { ROW_MAX, visibleItems, edgesOf, pageStep, focusShift, Row, Fold };
 window.MapV2Row = MapV2Row;

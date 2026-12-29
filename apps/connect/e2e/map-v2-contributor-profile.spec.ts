@@ -77,6 +77,10 @@ test.describe("Contributor profile page", () => {
     await profile.getByRole("tab", { name: "Socials" }).click();
     await expect(panel.locator("[data-section='today']")).toContainText("Open air service tonight");
     const strip = panel.locator("[data-section='social-posts']");
+    // each account is folded away behind its own icon and name until somebody opens it (founder, 2026-12-29)
+    await expect(strip.locator("[data-mv2='row-fold'][aria-expanded='false'] svg").first()).toBeVisible();
+    await expect(strip).not.toContainText("Sunday sermon 1");
+    await strip.locator("[data-mv2='row-fold']").first().click();
     await expect(strip).toContainText("Sunday sermon 1");
     await expect(strip.locator("a[href^='https://www.youtube.com/watch']").first()).toHaveAttribute("rel", /noopener/);
     await expect(strip.locator("iframe")).toHaveCount(0);

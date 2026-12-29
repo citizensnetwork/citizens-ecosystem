@@ -573,7 +573,7 @@ async function readOrganisations<A extends { error: { code?: string } | null }>(
 }
 
 // The same for places: their look is a table of its own, read along with them. Without that table PostgREST knows no such relation.
-const PLACE_LOOK = ', place_looks(logo_url, colour, plain, focus, sections, titles, buttons)';
+const PLACE_LOOK = ', place_looks(*)';
 const UNKNOWN_RELATION = 'PGRST200';
 let placeLooksThere = true;
 async function readPlaces<A extends { error: { code?: string } | null }>(ask: (columns: string) => PromiseLike<A>): Promise<A> {

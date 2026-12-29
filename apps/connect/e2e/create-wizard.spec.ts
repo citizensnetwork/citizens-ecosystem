@@ -97,6 +97,43 @@ test("one sentence makes an event: what it says is filled in, a guess says so, a
   expect(tags.saved.every((t) => t.event_id === NEW)).toBe(true);
 });
 
+// Founder, 2026-12-29: an event's order is chosen while it is made, with the end result under it, "not determined by another default preference" (migration 237).
+test("an event says in what order it shows, sees it at once, and keeps it to itself", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const item = (n: number) => ({ id: "vid" + n, kind: "video", title: "Latte class " + n, url: "https://www.youtube.com/watch?v=vid" + n, thumbnail: `https://i.ytimg.com/vi/vid${n}/mqdefault.jpg`, published_at: new Date(Date.now() - n * 86_400_000).toISOString() });
+  const world = await openPortalWorld(page, { details: {}, looks: {}, orders: true, choices: [{ surface: "event", part: "section", keys: ["socials", "events", "gallery"] }],
+    social: { youtube: { title: "Kettle", url: "https://www.youtube.com/@kettle", handle: "kettle", verified: true, items: [item(1), item(2)] } } });
+  await tagWorld(page);
+  await sent(page);
+  await open(page);
+  await page.getByLabel("Say it in one sentence").fill("Friday games night at The roastery 6pm, bring snacks");
+  for (const name of ["photo", "words", "find", "extras", "arrange"]) { await next(page); await step(page, name); }
+  const rows = wizard(page).locator("[data-mv2='pl-order'] > li");
+  // what it says about itself comes first, though their other events open with their videos
+  await expect.poll(() => rows.evaluateAll((els) => els.map((e) => e.getAttribute("data-row")))).toEqual(["details", "updates", "socials", "events"]);
+  const stage = wizard(page).locator("[data-mv2='wz-stage']");
+  const tops = () => stage.evaluate((el) => ["[data-own='event']", "[data-social='youtube']", ".ex-pair"].map((s) => el.querySelector(s)?.getBoundingClientRect().top ?? NaN));
+  const inOrder = async () => { const t = await tops(); return t.every(Number.isFinite) && t.every((v, i) => !i || t[i - 1] < v); };
+  await expect.poll(inOrder).toBe(true);
+  await expect(stage.getByRole("button", { name: "Full event" })).toBeVisible();
+  // the social row is folded away behind its icon and name
+  await expect(stage.locator("[data-social='youtube'] [data-mv2='row-fold']")).toHaveAttribute("aria-expanded", "false");
+  await wizard(page).getByRole("button", { name: /^Move .*social/i }).focus();
+  await page.keyboard.press("ArrowDown");
+  await expect.poll(() => rows.evaluateAll((els) => els.map((e) => e.getAttribute("data-row")))).toEqual(["details", "updates", "events", "socials"]);
+  await wizard(page).locator("[data-show='buttons']").click();
+  await wizard(page).locator("[data-mv2='pl-main'] [data-main]").first().click();
+  await wizard(page).locator("[data-mv2='pl-lift'][data-button='message']").click();
+  await expect(stage.locator(".ex-acts")).toContainText(/Message/);
+  await next(page);
+  await step(page, "ready");
+  await wizard(page).getByRole("button", { name: "Put it on the map now" }).click();
+  await expect(page.getByRole("dialog", { name: "It is on the map" })).toBeVisible({ timeout: 15_000 });
+  await expect.poll(() => world.details![NEW]).toMatchObject({ event_id: NEW, sections: ["details", "updates", "events", "gallery", "socials"], buttons: ["message", "directions"] });
+  // what their other events do is untouched
+  expect(world.calls.filter((c) => c.startsWith("POST contributor_display"))).toEqual([]);
+});
+
 test("what the sentence leaves out is asked, Back finds everything, and the preview folds away", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 780 });
   await openPortalWorld(page, { details: {} });

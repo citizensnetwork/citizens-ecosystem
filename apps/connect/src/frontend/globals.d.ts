@@ -274,6 +274,9 @@ declare global {
     // page-look-lib.tsx, page-look.tsx
     PageLookLib: typeof import('./app/page-look-lib').PageLookLib;
     PageLook: typeof import('./app/page-look').PageLook;
+    // arrange.tsx, map-bubble.tsx
+    Arrange: typeof import('./app/arrange').Arrange;
+    MapBubble: typeof import('./app/map-bubble').MapBubble;
     // taps.tsx
     CCTaps: typeof import('./app/taps').CCTaps;
     // ui.tsx

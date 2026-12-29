@@ -6,12 +6,14 @@
 //                draft's changes in them, so the preview is the real thing
 //    looks       whole looks from their own photos, logo and what they have to show. Never a look for something they do not have
 //    moveTo      putting what stands on the page in another order, without losing the place of what is still empty
+//    arranged    the order of the parts and of the buttons of any kind of listing, an event too (arrange.tsx), and `asSetOut`: what of it is its own
 //    changed     which parts differ from what is live, and `putBack` for one of them
 //    hints       things worth fixing, each one read off their own page
 //
 //  Public surface: window.PageLookLib. Unit-tested in pageLookLib.test.ts.
 // ════════════════════════════════════════════════════════════════════
 import type { Cover, Focus, PlaceLook, Rgb } from './look';
+import type { SetOut } from './portal-lib';
 
 const C = window.CCLook;
 const COVERS_MAX = 5;            // of an organisation: the server's own limit (types/db.ts COVER_PHOTOS_MAX)
@@ -98,9 +100,11 @@ export interface Draft {
   words: string; logo: string; gallery: string[]; covers: Cover[]; colour: string; plain: boolean;
   /** Every part of the page, in order; `off`: the ones put away; `names`: their own words above one. */
   order: string[]; off: string[]; names: Record<string, string>;
-  /** first: the two beside Connect. page: the ones on an organisation's full page. social: its accounts with a row. */
-  first: string[]; page: string[]; social: string[];
+  /** first: the main two, beside Connect. rest: every button in order, the main ones too; `away`: the ones put away. page: the ones on an
+   *  organisation's full page, before migration 237. social: its accounts with a row. */
+  first: string[]; rest: string[]; away: string[]; page: string[]; social: string[];
 }
+export type Arranged = Pick<Draft, 'order' | 'off' | 'first' | 'rest' | 'away'>;
 export type Part = 'photo' | 'colour' | 'words' | 'buttons' | 'order';
 interface Group { show: string[]; most?: number | null; chosen?: boolean; titles?: Record<string, string>; options?: string[] }
 type Shown = Record<string, Record<string, Group>>;
@@ -120,34 +124,63 @@ const mostPhotos = (kind: Kind) => (kind === 'place' ? window.CCStudio.PHOTOS_MA
 /** Is there room in the database for its colour, and for the order and buttons of a place (migration 235)? What there is no room for is not offered. */
 const styled = (kind: Kind, item: Listing) => (kind === 'place' ? item.look !== undefined : item.pageColour !== undefined);
 
+/** Can the buttons after the main two be put in order, and an event have an order of its own (migration 237)? */
+const ordersAll = (groups: Groups[], surface: string) => !!groupOf(groups, surface, 'rest');
+const parts = (shown: string[], options: string[], always: string[] = []) => ({ order: uniq(shown.concat(options)), off: options.filter((k) => shown.indexOf(k) === -1 && always.indexOf(k) === -1) });
+/** How a listing is set out: as it says itself, else as its organisation's are, else as Connect has them. */
+function arranged(surface: string, own: SetOut | null | undefined, groups: Groups[]): Arranged {
+  const section = groupOf(groups, surface, 'section');
+  const button = groupOf(groups, surface, 'button');
+  const rest = groupOf(groups, surface, 'rest');
+  const always: string[] = window.CCPortal.always(surface);
+  const after = (own && own.rest) || (rest ? rest.show : []);
+  const list = parts(after, rest ? rest.options : []);
+  // while nobody chose the main two, they are the ones that do stand first
+  const first = (own && own.buttons) || (button && rest && !button.chosen ? rest.show.filter((k) => button.options.indexOf(k) !== -1) : button ? button.show : []);
+  return {
+    ...parts(window.CCPortal.withAlways(surface, (own && own.sections) || (section ? section.show : [])), section ? section.options : [], always),
+    first: first.slice(0, (button && button.most) || FIRST_TWO), rest: list.order, away: list.off,
+  };
+}
+const onOf = (all: string[], off: string[]) => all.filter((k) => off.indexOf(k) === -1);
+/** What of it is its own. The rest stays as its organisation's are, so it follows when they change. */
+function asSetOut(a: Arranged, surface: string, groups: Groups[]): { sections: string[] | null; buttons: string[] | null; rest: string[] | null } {
+  const usual = arranged(surface, null, groups);
+  const unless = (mine: string[], theirs: string[]) => (same(mine, theirs) ? null : mine);
+  const rest = unless(onOf(a.rest, a.away), onOf(usual.rest, usual.away));
+  const button = groupOf(groups, surface, 'button');
+  // an order of the others is kept with the two it follows
+  return { sections: unless(onOf(a.order, a.off), onOf(usual.order, usual.off)), buttons: rest && button && !button.chosen ? a.first : unless(a.first, usual.first), rest };
+}
+
 /** The look as it is live. A place that chose nothing itself starts as its organisation's places do. */
 function begin(kind: Kind, item: Listing, groups: Groups[]): Draft {
   const place = kind === 'place';
   const own = (place && item.look) || null;
-  const pull = groupOf(groups, kind, 'section');
-  const from: { show: string[]; options: string[]; titles?: Record<string, string> } = (!place && groupOf(groups, 'page', 'section')) || pull || { show: [], options: [] };
-  const buttons = groupOf(groups, kind, 'button');
+  const set = arranged(kind, own, groups);
+  const from: { show: string[]; options: string[]; titles?: Record<string, string> } = (!place && groupOf(groups, 'page', 'section')) || groupOf(groups, kind, 'section') || { show: [], options: [] };
   const social = place ? null : groupOf(groups, 'profile', 'social');
   const all = place ? null : groupOf(groups, 'profile', 'button');
-  const shown = (own && own.sections) || from.show;
+  const after = groupOf(groups, kind, 'rest');
+  // a button they took off their full page before there was one list for all of them is off in that list too
+  const gone = all && after && !after.chosen ? all.options.filter((k) => all.show.indexOf(k) === -1 && set.first.indexOf(k) === -1) : [];
   const covers: Cover[] = place ? window.CCStudio.photosOf(item).map((url: string, i: number) => ({ url, ...(!i && item.coverFocus ? { focus: item.coverFocus } : {}) })) : (item.coverPhotos || []).slice();
   return {
     words: (place ? item.description : item.bio) || '', logo: (place ? item.logo : item.profilePhoto) || '', gallery: place ? [] : (item.gallery || []).slice(), covers, colour: item.pageColour || '', plain: !!item.pagePlain,
-    order: uniq(shown.concat(from.options)), off: from.options.filter((k) => shown.indexOf(k) === -1), names: { ...(own && own.sections ? own.titles : from.titles) },
-    first: ((own && own.buttons) || (buttons ? buttons.show : [])).slice(0, (buttons && buttons.most) || FIRST_TWO), page: all ? all.show.slice() : [], social: social ? social.show.slice() : [],
+    ...set, ...(place ? {} : parts(from.show, from.options)), away: uniq(set.away.concat(gone)), names: { ...(own && own.sections ? own.titles : from.titles) }, page: all ? all.show.slice() : [], social: social ? social.show.slice() : [],
   };
 }
 
 /** A place's own look as it is kept. What still is as its organisation's places are stays theirs, so it follows when they change. */
 function asPlaceLook(d: Draft, item: Listing, groups: Groups[]): PlaceLook {
   const theirs = begin('place', { ...item, look: null }, groups);
-  const on = d.order.filter((k) => d.off.indexOf(k) === -1);
   const names = Object.fromEntries(Object.entries(d.names).filter(([, v]) => v.trim()));
-  const usual = same([on, names], [theirs.order.filter((k) => theirs.off.indexOf(k) === -1), theirs.names]);
+  const set = asSetOut(d, 'place', groups);
+  const usual = !set.sections && same(names, theirs.names);
   const cover = d.covers[0];
   return {
     logo_url: d.logo || null, colour: d.colour || null, plain: d.plain, focus: cover && cover.focus ? { url: cover.url, x: cover.focus.x, y: cover.focus.y, r: cover.focus.r } : null,
-    sections: usual ? null : on, titles: usual ? {} : names, buttons: same(d.first, theirs.first) ? null : d.first,
+    sections: usual ? null : onOf(d.order, d.off), titles: usual ? {} : names, buttons: set.buttons, ...(ordersAll(groups, 'place') ? { rest: set.rest } : {}),
   };
 }
 
@@ -163,7 +196,8 @@ function asItem<T extends Listing>(kind: Kind, d: Draft, was: T, groups: Groups[
 
 /** What a draft makes of each choice an organisation has: [{ surface, part, keys, titles }], one for each group the database has. */
 function choices(d: Draft, groups: Groups[]) {
-  const on = d.order.filter((k) => d.off.indexOf(k) === -1);
+  const on = onOf(d.order, d.off);
+  const buttons = onOf(d.rest, d.away);
   const out: { surface: string; part: string; keys: string[]; titles?: Record<string, string> }[] = [];
   const put = (surface: string, part: string, keys: string[], titles?: Record<string, string>) => {
     const g = groupOf(groups, surface, part);
@@ -174,7 +208,9 @@ function choices(d: Draft, groups: Groups[]) {
   put('page', 'section', on, d.names);
   put('contributor', 'section', on, d.names);
   put('contributor', 'button', d.first);
-  put('profile', 'button', uniq(d.first.filter((k) => d.page.indexOf(k) !== -1).concat(d.page)));
+  put('contributor', 'rest', buttons);
+  // one list for the map and the page, once there is one
+  put('profile', 'button', ordersAll(groups, 'contributor') ? uniq(d.first.concat(buttons)) : uniq(d.first.filter((k) => d.page.indexOf(k) !== -1).concat(d.page)));
   put('profile', 'social', d.social);
   put('pull_up', 'social', d.social);
   return out;
@@ -186,7 +222,12 @@ function toSave(d: Draft, live: Draft, groups: Groups[]) {
   const other = now.map((c, i) => !same(c, was[i]));
   // one order for all of it: once it changes, the page and the map both get it, also where they stood apart before
   const ordered = now.some((c, i) => c.part === 'section' && other[i]);
-  return now.filter((c, i) => other[i] || (ordered && c.part === 'section' && !same(c.keys, (groupOf(groups, c.surface, c.part) || { show: [] }).show)));
+  const shown = (c: { surface: string; part: string }) => (groupOf(groups, c.surface, c.part) || { show: [] as string[], chosen: true });
+  // and the same for the buttons: the main two go along with an order of the others, and the page follows the map
+  const moved = (part: string) => now.some((c, i) => c.surface === 'contributor' && c.part === part && other[i]);
+  const goes = (c: { surface: string; part: string; keys: string[] }) => (c.part === 'section' ? ordered && !same(c.keys, shown(c).show)
+    : c.part !== 'button' || !ordersAll(groups, 'contributor') ? false : c.surface === 'profile' ? (moved('button') || moved('rest')) && !same(c.keys, shown(c).show) : moved('rest') && !shown(c).chosen);
+  return now.filter((c, i) => other[i] || goes(c));
 }
 /** An organisation's choices as a page reads them, with the draft's changes in them. A place carries its own (asItem). */
 function asDisplay(kind: Kind, value: Shown | null, d: Draft, live: Draft, groups: Groups[]): Shown | null {
@@ -202,9 +243,9 @@ function asDisplay(kind: Kind, value: Shown | null, d: Draft, live: Draft, group
 // ── what changed ──────────────────────────────────────────────────
 const FIELDS: { id: Part; keys: (keyof Draft)[] }[] = [
   { id: 'photo', keys: ['covers', 'plain', 'logo', 'gallery'] }, { id: 'colour', keys: ['colour'] }, { id: 'words', keys: ['words'] },
-  { id: 'buttons', keys: ['first', 'page'] }, { id: 'order', keys: ['order', 'off', 'names', 'social'] },
+  { id: 'buttons', keys: ['first', 'rest', 'away', 'page'] }, { id: 'order', keys: ['order', 'off', 'names', 'social'] },
 ];
-const SETS = ['page', 'off'];           // the order these were pressed in says nothing
+const SETS = ['page', 'off', 'away'];           // the order these were pressed in says nothing
 const said = (d: Draft, k: keyof Draft) => (SETS.indexOf(k) !== -1 ? (d[k] as string[]).slice().sort() : d[k]);
 const changed = (d: Draft, live: Draft): Part[] => FIELDS.filter((f) => f.keys.some((k) => !same(said(d, k), said(live, k)))).map((f) => f.id);
 const putBack = (part: Part, live: Draft): Partial<Draft> => Object.fromEntries((FIELDS.find((f) => f.id === part) || { keys: [] as (keyof Draft)[] }).keys.map((k) => [k, live[k]]));
@@ -269,6 +310,7 @@ function looks(d: Draft, m: Material, round: number, count = 3): Look[] {
       next.order = uniq([lead.id].concat(lead.then, d.order)).filter((k) => d.order.indexOf(k) !== -1);
       next.off = d.off.filter((k) => k !== lead.id);
       next.first = uniq(lead.buttons.concat(d.first)).filter((b) => m.can.indexOf(b) !== -1).slice(0, FIRST_TWO);
+      next.away = d.away.filter((k) => next.first.indexOf(k) === -1);
     }
     // a second look that opens with the same thing is told apart by what else is new about it
     const again = !lead || out.some((l) => l.id === lead.id);
@@ -293,6 +335,6 @@ function hints(d: Draft, m: Material, cutOff: boolean): { part: Part; id: 'words
 }
 
 export const PageLookLib = {
-  FIRST_TWO, OF_LOGO, mostPhotos, styled, study, begin, asPlaceLook, asItem, asDisplay, choices, toSave, groupOf, changed, putBack, coverFirst, focusAt, framed, moveTo, looks, wears, hints, uniq, same,
+  FIRST_TWO, OF_LOGO, mostPhotos, styled, ordersAll, arranged, asSetOut, study, begin, asPlaceLook, asItem, asDisplay, choices, toSave, groupOf, changed, putBack, coverFirst, focusAt, framed, moveTo, looks, wears, hints, uniq, same,
 };
 window.PageLookLib = PageLookLib;

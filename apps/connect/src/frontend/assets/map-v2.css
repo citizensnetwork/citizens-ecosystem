@@ -190,6 +190,7 @@
   --hit: 44px;                   /* minimum tap target */
   --focus-w: 2px;
   --focus-offset: 2px;
+  --said-max-w: 340px;           /* a broadcast, read whole */
   --pin-size: 48px;              /* the logo / glyph pin body */
   --pin-selected-scale: 1.6;
   --pin-selected-scale-shape: 1.3;  /* place / event silhouettes grow less than the organisation pin */
@@ -1097,6 +1098,95 @@
   width: var(--hit);
   height: var(--hit);
   transform: translate(-50%, -50%);
+}
+
+/* a chosen pin stands taller, so its note stands higher */
+.mv2-pin--disc.is-selected [data-mv2='bubble'] {
+  margin-bottom: calc(var(--space-2) + var(--pin-size) * (var(--pin-selected-scale) - 1));
+}
+/* the same note, whole: over everything, as large as its words (map-bubble.tsx) */
+[data-mv2='said-veil'] {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-viewer);
+}
+[data-mv2='said'] {
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: max-content;
+  max-width: min(var(--said-max-w), calc(100vw - 2 * var(--space-4)));
+  max-height: calc(100dvh - 2 * var(--space-4));
+  padding: var(--space-5) var(--space-5) var(--space-3);
+  background: var(--surface-1);
+  color: var(--text-1);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-card);
+  box-shadow: var(--elev-2);
+  font-family: var(--font-body);
+  outline: 0;
+}
+[data-mv2='said'] p {
+  margin: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  font-size: var(--fs-3);
+  line-height: var(--lh-3);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+[data-mv2='said'] > div {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+[data-mv2='said'] button {
+  min-height: var(--hit);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-ink);
+  font: var(--fw-semibold) var(--fs-2) / var(--lh-2) var(--font-body);
+  cursor: pointer;
+}
+[data-mv2='said'] [data-mv2='said-open'] {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  text-align: left;
+}
+[data-mv2='said'] [data-mv2='said-close'] {
+  flex: none;
+  width: var(--hit);
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-full);
+  background: var(--surface-2);
+  color: var(--text-1);
+}
+[data-mv2='said'] button:focus-visible {
+  outline: var(--focus-w) solid var(--accent-ink);
+  outline-offset: var(--focus-w);
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-mv2='said'] {
+    transform-origin: var(--from, 50%) 100%;
+    animation: mv2-said var(--dur-base) var(--ease-enter);
+  }
+}
+@keyframes mv2-said {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
 }
 
 /* Motion waits for the stylesheet. This file arrives after the screen has mounted (map-v2-lib.tsx adds it), so the
@@ -4050,8 +4140,8 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
    in the middle; the crown rides on its top edge. Level 3, the chosen card tapped again: the same box rises (transform
    only) and the listing takes the cards' place, as Explore's sheet draws it (explore.css; founder, 2026-12-27). */
 [data-mv2='home'] {
-  /* raised: it stops below the top bar's buttons, so a slice of map and the Search button stay in view */
-  --pp-full: calc(100% - var(--hit) - var(--space-7) - env(safe-area-inset-top, 0px));
+  /* raised it goes all the way up (founder, 2026-12-29); at rest a third of the map stays in view (--pp-rest) */
+  --pp-full: calc(100% - env(safe-area-inset-top, 0px));
 }
 
 [data-mv2='pinpeek'] {
@@ -5394,8 +5484,7 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   line-height: var(--lh-1);
   color: var(--text-2);
 }
-[data-mv2='cp-list'],
-[data-mv2='cp-posts'] {
+[data-mv2='cp-list'] {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -5449,9 +5538,20 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   color: var(--text-1);
   font-weight: var(--fw-semibold);
 }
+[data-mv2='hrow-item'] > [data-mv2='cp-post-card'] {
+  flex: 1 1 auto;
+  min-width: 0;
+}
 [data-mv2='cp-post-card'] img {
   width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
   border-radius: var(--radius-sm);
+}
+[data-mv2='cp-post-grid'] {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-1);
 }
 [data-mv2='cp-post-body'] {
   margin: 0;
@@ -5463,13 +5563,6 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 }
 [data-mv2='cp-strip'] + [data-mv2='cp-strip'] {
   margin-top: var(--space-3);
-}
-[data-mv2='cp-strip-h'] {
-  margin: 0 0 var(--space-2);
-  font-size: var(--fs-2);
-  line-height: var(--lh-2);
-  font-weight: var(--fw-semibold);
-  color: var(--text-1);
 }
 [data-mv2='cp-serves'] {
   display: flex;
@@ -6379,6 +6472,43 @@ a[data-mv2='pull-fact'] {
   color: var(--closed);
 }
 
+/* one that folds: its icon, its name and an arrow are one button (MapV2Row.Fold) */
+[data-mv2='row-fold'] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--hit);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+[data-mv2='row-fold'] [data-mv2='row-brand'] {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+[data-mv2='row-fold'] > svg {
+  flex: none;
+  color: var(--text-2);
+  transition: transform var(--dur-base) var(--ease-enter);
+}
+[data-mv2='row-fold'][aria-expanded='true'] > svg {
+  transform: rotate(180deg);
+}
+[data-mv2='row-fold']:focus-visible {
+  outline: var(--focus-w) solid var(--accent-ink);
+  outline-offset: var(--focus-w);
+}
+[data-lp='page'] [data-section='updates'] {
+  scroll-margin-top: calc(var(--hit) + var(--space-6));
+}
 [data-mv2='profile-row-title'] small {
   flex: none;
   color: var(--text-2);
