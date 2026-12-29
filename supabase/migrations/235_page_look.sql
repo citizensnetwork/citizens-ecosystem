@@ -13,8 +13,10 @@
 --    contributors.page_colour   the organisation's own colour (#rrggbb), or null for Connect's gold. The app works out what is readable
 --                               on it; dates, Moments, the tick and the navigation stay gold
 --    contributors.page_plain    true: the page opens on its colour and logo, without a photo. The photos it has are kept
---    ('profile', 'section')     what stands on the full page, in which order and by which name. Rows, not code: the same three tables
---                               the pull-up already uses (display_groups, display_options, contributor_display; migrations 225 and 227)
+--    ('page', 'section')        what stands on the full page, in which order and by which name. Rows, not code: the same three tables
+--                               the pull-up already uses (display_groups, display_options, contributor_display; migrations 225 and 227).
+--                               A surface of its own, not 'profile': the editor that was live before this one asks for the rows of
+--                               'profile' and would have offered a list that did nothing yet
 --    place_looks                a place's own look: logo, colour, which part of its photo shows, buttons, rows. No row, or null in one of
 --                               them: the place has its organisation's. An event has no look of its own: it borrows its place's or
 --                               its organisation's
@@ -41,15 +43,17 @@ comment on column public.contributors.page_colour is 'Mig 235: the organisation'
 comment on column public.contributors.page_plain is 'Mig 235: open the page on its colour and logo instead of the first cover photo.';
 grant select (page_colour, page_plain) on public.contributors to anon, authenticated;
 
-insert into public.display_groups (surface, part, most) values ('profile', 'section', null) on conflict do nothing;
+alter table public.display_groups drop constraint display_groups_surface_check,
+  add constraint display_groups_surface_check check (surface in ('profile', 'pull_up', 'contributor', 'place', 'event', 'page'));
+insert into public.display_groups (surface, part, most) values ('page', 'section', null) on conflict do nothing;
 -- in the order the page has always had; posts and social rows were on their own tab and come onto the page once an order is chosen
 insert into public.display_options (surface, part, key, sort, is_default) values
-  ('profile', 'section', 'places', 1, true), ('profile', 'section', 'events', 2, true),
-  ('profile', 'section', 'past', 3, true), ('profile', 'section', 'services', 4, true),
-  ('profile', 'section', 'activity', 5, true), ('profile', 'section', 'about', 6, true),
-  ('profile', 'section', 'serve', 7, true), ('profile', 'section', 'contact', 8, true),
-  ('profile', 'section', 'gallery', 9, true), ('profile', 'section', 'socials', 10, true),
-  ('profile', 'section', 'posts', 11, true)
+  ('page', 'section', 'places', 1, true), ('page', 'section', 'events', 2, true),
+  ('page', 'section', 'past', 3, true), ('page', 'section', 'services', 4, true),
+  ('page', 'section', 'activity', 5, true), ('page', 'section', 'about', 6, true),
+  ('page', 'section', 'serve', 7, true), ('page', 'section', 'contact', 8, true),
+  ('page', 'section', 'gallery', 9, true), ('page', 'section', 'socials', 10, true),
+  ('page', 'section', 'posts', 11, true)
 on conflict do nothing;
 
 -- ── a place's own look ────────────────────────────────────────────────
@@ -133,6 +137,8 @@ commit;
 -- begin;
 -- drop table if exists public.place_looks;
 -- drop function if exists public.check_place_look();
--- delete from public.display_groups where surface = 'profile' and part = 'section';   -- its options and choices go with it
+-- delete from public.display_groups where surface = 'page';   -- its options and choices go with it
+-- alter table public.display_groups drop constraint display_groups_surface_check,
+--   add constraint display_groups_surface_check check (surface in ('profile', 'pull_up', 'contributor', 'place', 'event'));
 -- alter table public.contributors drop column if exists page_colour, drop column if exists page_plain;
 -- commit;

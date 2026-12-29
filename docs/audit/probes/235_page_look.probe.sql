@@ -17,7 +17,7 @@ begin
     then 'PASS' else 'FAIL' end) || ' a place''s look has RLS and a guest only reads it');
   select count(*) into n from public.contributors where page_colour is not null or page_plain;
   res := array_append(res, (case when n = 0 then 'PASS' else 'NOTE' end) || ' no page changed its look by itself (' || n || ' have one)');
-  select count(*) into n from public.display_options where surface = 'profile' and part = 'section' and is_default;
+  select count(*) into n from public.display_options where surface = 'page' and part = 'section' and is_default;
   res := array_append(res, (case when n = 11 then 'PASS' else 'FAIL' end) || ' eleven parts of a page can be put in order');
 
   select m.contributor_id, m.member_id into org, boss from public.team_memberships m join public.contributors c on c.id = m.contributor_id
@@ -35,15 +35,15 @@ begin
   exception when check_violation then res := array_append(res, 'PASS only a colour is kept');
   end;
   update public.contributors set page_colour = '#1f5f66', page_plain = true where id = org;
-  delete from public.contributor_display where contributor_id = org and surface = 'profile' and part = 'section';
+  delete from public.contributor_display where contributor_id = org and surface = 'page' and part = 'section';
 
   perform set_config('request.jwt.claims', json_build_object('sub', boss, 'role', 'authenticated')::text, true);
   execute 'set local role authenticated';
-  insert into public.contributor_display (contributor_id, surface, part, keys, titles) values (org, 'profile', 'section', array['gallery', 'events'], '{"events":"On air"}');
-  d := public.display_for(org) -> 'profile' -> 'section';
+  insert into public.contributor_display (contributor_id, surface, part, keys, titles) values (org, 'page', 'section', array['gallery', 'events'], '{"events":"On air"}');
+  d := public.display_for(org) -> 'page' -> 'section';
   res := array_append(res, (case when d -> 'show' = '["gallery","events"]'::jsonb and (d ->> 'chosen')::boolean and d -> 'titles' ->> 'events' = 'On air' then 'PASS' else 'FAIL' end) || ' an owner puts the page in order, and the page reads it');
   begin
-    update public.contributor_display set keys = array['gallery', 'nonsense'] where contributor_id = org and surface = 'profile' and part = 'section';
+    update public.contributor_display set keys = array['gallery', 'nonsense'] where contributor_id = org and surface = 'page' and part = 'section';
     res := array_append(res, 'FAIL an unknown part was kept');
   exception when check_violation then res := array_append(res, 'PASS an unknown part is refused');
   end;
@@ -75,7 +75,7 @@ begin
   end if;
 
   perform set_config('request.jwt.claims', json_build_object('sub', other, 'role', 'authenticated')::text, true);
-  update public.contributor_display set keys = array['gallery'] where contributor_id = org and surface = 'profile' and part = 'section';
+  update public.contributor_display set keys = array['gallery'] where contributor_id = org and surface = 'page' and part = 'section';
   get diagnostics n = row_count;
   res := array_append(res, (case when n = 0 then 'PASS' else 'FAIL' end) || ' a stranger changes nothing');
   if spot is not null then

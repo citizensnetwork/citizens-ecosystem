@@ -17,7 +17,7 @@ const P = loadFrontend("page-look-lib.tsx", { CCLook: C, CCStudio: L }).PageLook
 const pic = (n: string) => `https://img.example.org/${n}.jpg`;
 const group = (surface: string, part: string, options: string[], more: Any = {}) => ({ surface, part, options, show: options, chosen: false, most: null, titles: {}, ...more });
 const groups = [
-  group("profile", "section", ["places", "events", "about", "gallery"]), group("contributor", "section", ["gallery", "events"]),
+  group("page", "section", ["places", "events", "about", "gallery"]), group("contributor", "section", ["gallery", "events"]),
   group("contributor", "button", ["message", "volunteer", "website"], { most: 2, show: ["message", "volunteer"] }), group("profile", "button", ["message", "website"]),
   group("place", "section", ["gallery", "events", "posts"]), group("place", "button", ["directions", "contact", "message"], { most: 2, show: ["directions", "contact"] }),
 ];
@@ -92,7 +92,7 @@ describe("the editor's draft", () => {
     expect(P.toSave(live, live, groups)).toEqual([]);
     const d = { ...live, order: ["events", "places", "about", "gallery"] };
     expect(P.toSave(d, live, groups)).toEqual([
-      { surface: "profile", part: "section", keys: ["events", "places", "about", "gallery"], titles: {} }, { surface: "contributor", part: "section", keys: ["events", "gallery"], titles: {} },
+      { surface: "page", part: "section", keys: ["events", "places", "about", "gallery"], titles: {} }, { surface: "contributor", part: "section", keys: ["events", "gallery"], titles: {} },
     ]);
   });
   it("is drawn from what every page reads, and Before is the live one", () => {

@@ -125,7 +125,7 @@ function begin(kind: Kind, item: Listing, groups: Groups[]): Draft {
   const place = kind === 'place';
   const own = (place && item.look) || null;
   const pull = groupOf(groups, kind, 'section');
-  const from: { show: string[]; options: string[]; titles?: Record<string, string> } = (!place && groupOf(groups, 'profile', 'section')) || pull || { show: [], options: [] };
+  const from: { show: string[]; options: string[]; titles?: Record<string, string> } = (!place && groupOf(groups, 'page', 'section')) || pull || { show: [], options: [] };
   const buttons = groupOf(groups, kind, 'button');
   const social = place ? null : groupOf(groups, 'profile', 'social');
   const all = place ? null : groupOf(groups, 'profile', 'button');
@@ -171,7 +171,7 @@ function choices(d: Draft, groups: Groups[]) {
     const known = keys.filter((k) => g.options.indexOf(k) !== -1);
     out.push({ surface, part, keys: g.most ? known.slice(0, g.most) : known, ...(titles ? { titles: Object.fromEntries(Object.entries(titles).filter(([k, v]) => g.options.indexOf(k) !== -1 && v.trim())) } : {}) });
   };
-  put('profile', 'section', on, d.names);
+  put('page', 'section', on, d.names);
   put('contributor', 'section', on, d.names);
   put('contributor', 'button', d.first);
   put('profile', 'button', uniq(d.first.filter((k) => d.page.indexOf(k) !== -1).concat(d.page)));

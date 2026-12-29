@@ -39,7 +39,7 @@ export type World = {
 
 const OPTIONS: Record<string, { most: number | null; keys: string[]; off?: string[] }> = {
   "profile.button": { most: null, keys: ["message", "volunteer", "apply", "share"] },
-  "profile.section": { most: null, keys: ["places", "events", "past", "services", "activity", "about", "serve", "contact", "gallery", "socials", "posts"] },
+  "page.section": { most: null, keys: ["places", "events", "past", "services", "activity", "about", "serve", "contact", "gallery", "socials", "posts"] },
   "profile.social": { most: null, keys: ["youtube", "instagram", "facebook", "tiktok"] },
   "pull_up.social": { most: 2, keys: ["youtube", "instagram", "facebook", "tiktok"] },
   "contributor.section": { most: null, keys: ["gallery", "events", "posts", "socials"] },
@@ -56,7 +56,7 @@ const DETAIL_OPTIONS = [
   ...detail("place", "know", [["parking", "Parking"], ["wifi", "Wi-Fi"], ["toilets", "Toilets"]]),
 ];
 /** What the database offers: the order of the full page is there once migration 235 is. */
-const offered = (world: World) => Object.entries(OPTIONS).filter(([k]) => k !== "profile.section" || !!world.looks);
+const offered = (world: World) => Object.entries(OPTIONS).filter(([k]) => k !== "page.section" || !!world.looks);
 const split = (k: string) => { const [surface, part] = k.split("."); return { surface, part }; };
 
 /** What display_for(contributor) answers. */

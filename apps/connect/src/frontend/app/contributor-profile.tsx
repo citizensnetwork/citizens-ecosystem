@@ -320,7 +320,7 @@ function Page({ id }: { id: any }) {
   const moments = useMemo(() => (window.CCMoments ? window.CCMoments.live(d.moments, Date.now()) : []), [d.moments]);
   const serve = useMemo(() => serveFrom(cPlaces, upcoming), [cPlaces, upcoming]);
   // Their own order for the page (migration 235), or null for the usual one. With one, posts and social rows stand where they put them, on the page itself.
-  const order = window.CCPortal.chosenOrder(d.display, 'profile');
+  const order = window.CCPortal.chosenOrder(d.display, 'page');
   // Owner always gets Socials so they can open the Posts composer even with an empty feed.
   const atmos = atmospheresFor({
     notes: moments.length + earlier.length,

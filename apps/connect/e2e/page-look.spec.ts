@@ -65,7 +65,7 @@ test("an organisation: every place at once, and one button puts all of it live",
   expect(saved[0].body.photos).toMatchObject([{ url: "https://img.example/g1.svg", focus: { y: expect.any(Number) } }, { url: "https://img.example/cover.svg" }]);
   expect(saved[1].body).toMatchObject({ bio: "Come for coffee.", page_colour: "#1f5f66", page_plain: false, contributor_contact_email: "hello@kettle.example" });
   const rows = sent(world, "POST contributor_display");
-  expect(rows.map((r) => r.surface)).toEqual(["profile", "contributor"]);
+  expect(rows.map((r) => r.surface)).toEqual(["page", "contributor"]);
   expect(rows[0]).toMatchObject({ keys: expect.arrayContaining(["events", "places"]), titles: { events: "On the stove" } });
   expect((rows[0].keys as string[])[0]).toBe("events");
 });
