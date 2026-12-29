@@ -40,7 +40,7 @@ export interface App {
   contributors: { id: string }[]; ownPlaces: Place[] | null; updatePlace: Who['updatePlace']; updateContributorProfile: Who['updatePage']; readClosedDays: () => void;
   openCreate: (kind: string, item?: unknown, preset?: Record<string, unknown>) => void; toast: (words: string, tone?: string) => void;
 }
-type Which = 'all' | 'empty' | 'old';
+type Which = '' | 'full' | 'empty' | 'old';
 type Place = Item & { status?: string };
 interface Props { type: Kind; item: Item; line?: string; onClose: () => void }
 
@@ -171,10 +171,11 @@ function List({ type, item, line: asked, onClose, app, book, stored, who, role, 
   const [past, setPast] = useState<Draft[]>([]);
   const typing = useRef('');                                         // the field that is being typed in: a whole word is one step back
   const [open, setOpen] = useState('');
-  const [which, setWhich] = useState<Which>('all');
+  const [which, setWhich] = useState<Which>('');                    // '' is the whole list
   const [face, setFace] = useState<'listing' | 'explore'>('listing');
   const [visitor, setVisitor] = useState(false);
-  const [small, setSmall] = useState(false);
+  const [small, setSmall] = useState(false);                         // the list is a strip at the bottom
+  const [full, setFull] = useState(false);                           // or the whole screen
   const [pasting, setPasting] = useState(false);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -262,7 +263,7 @@ function List({ type, item, line: asked, onClose, app, book, stored, who, role, 
     if (lines.indexOf(l) === -1) return;
     typing.current = '';
     const next = open === l && !from ? '' : l;
-    if (from) { setWhich('all'); setSmall(false); setPasting(false); }
+    if (from) { setWhich(''); setSmall(false); setPasting(false); }
     if (L.isSwitch(l)) setOpen(''); else setOpen(next);
     if (next && !wide) setFace(l === 'tags' ? 'explore' : 'listing');
     if (next) into(l);
@@ -276,11 +277,11 @@ function List({ type, item, line: asked, onClose, app, book, stored, who, role, 
     const known = { type, category: d.form.category, tags, know: choices.know, book, accounts: window.DATA.SOCIAL_PLATFORMS };
     const { draft, lines: got } = window.CCDetailsRead.put(window.CCDetailsRead.read(text.slice(0, PASTE_MAX), known), d, type, { tags: tags.most.find });
     const real = got.filter((l) => lines.indexOf(l) !== -1);
-    setPasting(false); setOpen(''); setWhich('all');
+    setPasting(false); setOpen(''); setWhich(''); setFull(false);
     if (!real.length) { tell(N.pasteNone); return; }
     typing.current = '';
     setPast((p) => p.concat(d).slice(-UNDO_MAX));
-    setD(draft); setText(''); setSmall(false);
+    setD(draft); setText('');
     tell(N.pasteDone(real.length));
     if (list.current) list.current.scrollTop = 0;
   };
@@ -314,8 +315,9 @@ function List({ type, item, line: asked, onClose, app, book, stored, who, role, 
   };
   /** Changes that are not live are asked about before anything takes their place. */
   const away = (go: () => void) => { if (dirty.length && !busy) setLeaving(() => go); else if (!busy) go(); };
+  const pull = C.usePull({ small, setSmall, full, setFull, wide, words: N });
   const inner = pasting || !!open ? 1 : 0;
-  const back = () => { if (pasting) setPasting(false); else setOpen(''); };
+  const back = () => { if (pasting) { setPasting(false); setFull(false); } else setOpen(''); };
   useBackGuard(true, () => {
     if (leaving) { setLeaving(null); return 'stay'; }
     if (made) { setMade(false); return 'stay'; }
@@ -345,55 +347,58 @@ function List({ type, item, line: asked, onClose, app, book, stored, who, role, 
   if (made) return ReactDOM.createPortal(h('div', { ref: card, 'data-mv2': 'dt', 'data-done': '', role: 'dialog', 'aria-modal': 'true', 'aria-label': N.title },
     h(Made, { type, item: seen, answered: lines.filter((l) => L.filled(l, type, d)).length, works: L.worksOf(type, d).length, parts: found.parts.length, back: () => setMade(false), close: onClose })), document.body);
 
-  const showing = which === 'empty' ? lines.filter((l) => empty.indexOf(l) !== -1 || l === open) : which === 'old' ? lines.filter((l) => old.indexOf(l) !== -1 || l === open) : lines;
+  const done = counted.filter((l) => empty.indexOf(l) === -1);
+  const showing = which === 'full' ? lines.filter((l) => done.indexOf(l) !== -1 || l === open) : which === 'empty' ? lines.filter((l) => empty.indexOf(l) !== -1 || l === open) : which === 'old' ? lines.filter((l) => old.indexOf(l) !== -1 || l === open) : lines;
   const groups = Array.from(new Set(showing.map(L.groupOf)));
   const cat = window.DATA.getItemCategory({ type, category: d.form.category });
-  const filters: [Which, string, number][] = [['all', N.filter.all(lines.length), lines.length], ['empty', N.filter.empty(empty.length), empty.length], ['old', N.filter.old(old.length), old.length]];
+  const filters: [Which, string, number][] = [['full', N.filter.full(done.length), done.length], ['empty', N.filter.empty(empty.length), empty.length], ['old', N.filter.old(old.length), old.length]];
   const folded = small && !wide;
-  const say = empty.length ? N.done(counted.length - empty.length, counted.length) : old.length ? N.check(old.length) : N.all;
+  const covering = full && !wide;
   const explore = h('div', { 'data-mv2': 'dt-explore', role: 'group', 'aria-label': N.exploreLabel }, h(C.InExplore, found));
 
   return ReactDOM.createPortal(h('div', {
-    ref: card, 'data-mv2': 'dt', 'data-small': folded ? '' : undefined, 'data-typing': room.typing && !wide ? '' : undefined, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'dt-t',
+    ref: card, 'data-mv2': 'dt', 'data-typing': room.typing && !wide ? '' : undefined, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'dt-t',
     style: room.px && !wide ? ({ '--wz-h': room.px + 'px' } as Record<string, string>) : undefined,
   },
     h(window.ExploreKit.Levels, { n: inner, back }),
-    h('header', { 'data-mv2': 'dt-top' },
+    h('header', { 'data-mv2': 'dt-top', inert: covering },
       h('button', { type: 'button', 'data-mv2': 'wz-round', 'aria-label': N.close, onClick: () => away(onClose) }, Glyph({ name: 'X', size: 20 })),
-      folded || wide ? h('span', { 'data-mv2': 'dt-name' }, base.name || N.title) : h('div', { 'data-mv2': 'dt-faces', role: 'group', 'aria-label': N.faces.label },
+      wide ? h('span', { 'data-mv2': 'dt-name' }, base.name || N.title) : h('div', { 'data-mv2': 'dt-faces', role: 'group', 'aria-label': N.faces.label },
         h('button', { type: 'button', 'aria-pressed': face === 'listing' ? 'true' : 'false', onClick: () => setFace('listing') }, N.faces.listing),
         h('button', { type: 'button', 'aria-pressed': face === 'explore' ? 'true' : 'false', onClick: () => setFace('explore') }, N.faces.explore(found.parts.length))),
       h('button', { type: 'button', 'data-mv2': 'wz-round', 'aria-label': N.visitor, 'aria-pressed': visitor ? 'true' : 'false', title: N.visitor, onClick: () => setVisitor(!visitor) }, Glyph({ name: 'Eye', size: 20 })),
       h('button', { type: 'button', 'data-mv2': 'wz-round', 'aria-label': dark ? window.MapV2Strings.studio.theme.toLight : window.MapV2Strings.studio.theme.toDark, onClick: () => setDark(!dark) }, Glyph({ name: dark ? 'Sun' : 'Moon', size: 20 }))),
-    folded ? null : h('section', { 'data-mv2': 'dt-stage', 'data-visitor': visitor ? '' : undefined },
+    h('section', { 'data-mv2': 'dt-stage', 'data-visitor': visitor ? '' : undefined, inert: covering },
       wide || face === 'listing' ? h(Stage, { type, item: seen, gaps, open, display: display.value, onLine: (l) => goTo(l, true) }) : null,
       wide || face === 'explore' ? explore : null),
     h('p', { 'data-mv2': 'dt-told', role: 'status' }, told ? h('span', { key: told.n }, Glyph({ name: 'Check', size: 18 }), told.words) : null),
     // while it goes live nothing on it changes: a word typed now would be in neither draft
-    h('section', { 'data-mv2': 'dt-list', inert: busy },
-      h('div', { 'data-mv2': 'dt-hed' },
-        h('div', null, h('h2', { id: 'dt-t', ref: heading, tabIndex: -1 }, pasting ? N.pasteTitle : h(React.Fragment, null, h('span', { className: 'sr-only' }, N.title + ', '), say)),
-          wide ? null : h('button', { type: 'button', 'data-mv2': 'dt-fold', 'aria-expanded': folded ? 'false' : 'true', 'aria-label': folded ? N.unfold : N.fold, onClick: () => setSmall(!small) }, Glyph({ name: folded ? 'ChevronDown' : 'ChevronUp', size: 20 }))),
-        pasting ? null : h('div', { 'data-mv2': 'dt-bars', 'aria-hidden': 'true' }, lines.filter((l) => !L.isSwitch(l)).map((l) => h('i', { key: l, 'data-full': L.filled(l, type, d) && !isOld(l) ? '' : undefined, 'data-old': isOld(l) ? '' : undefined, 'data-skipped': skipped(l) ? '' : undefined })))),
-      pasting ? h('div', { 'data-mv2': 'dt-paste' },
+    h('section', { 'data-mv2': 'dt-list', 'data-small': folded ? '' : undefined, inert: busy, ...pull.seen },
+      h('div', { 'data-mv2': 'dt-hed', ...pull.bar }, pull.handle,
+        h('div', null, h('h2', { id: 'dt-t', ref: heading, tabIndex: -1 }, pasting ? N.pasteTitle : N.all),
+          wide ? null : h('button', { type: 'button', 'data-mv2': 'dt-fold', 'aria-expanded': folded ? 'false' : 'true', 'aria-label': folded ? N.unfold : N.fold, onClick: () => setSmall(!small) }, Glyph({ name: folded ? 'ChevronUp' : 'ChevronDown', size: 20 }))),
+        pasting ? null : h('p', { 'data-mv2': 'dt-count' }, h('span', { role: 'status' }, N.done(done.length, counted.length)), h('span', { 'data-mv2': 'dt-bars', 'aria-hidden': 'true' }, lines.filter((l) => !L.isSwitch(l)).map((l) => h('i', { key: l, 'data-full': L.filled(l, type, d) && !isOld(l) ? '' : undefined, 'data-old': isOld(l) ? '' : undefined, 'data-skipped': skipped(l) ? '' : undefined }))))),
+      // one row, and only while the list is open: what is pressed shows alone, and pressing it again brings the whole list back
+      folded || pasting ? null : h('div', { 'data-mv2': 'dt-nav', role: 'group', 'aria-label': N.filter.label },
+        filters.filter(([id, , n]) => n > 0 || which === id).map(([id, label]) => h('button', { key: id, type: 'button', 'data-mv2': 'wz-chip', 'data-which': id, 'aria-pressed': which === id ? 'true' : 'false', onClick: () => { setWhich(which === id ? '' : id); setOpen(''); if (list.current) list.current.scrollTop = 0; } }, label)),
+        h('button', { type: 'button', 'data-mv2': 'wz-chip', 'data-own': '', 'data-paste': '', onClick: () => { setOpen(''); setPasting(true); if (!wide) setFull(true); } }, Glyph({ name: 'ClipboardPaste', size: 16 }), N.paste)),
+      folded ? null : pasting ? h('div', { 'data-mv2': 'dt-paste' },
         h(C.Area, { rows: 6, value: text, maxLength: PASTE_MAX, 'aria-label': N.pasteTitle, placeholder: N.pasteHint, onChange: (e) => setText(e.target.value) }),
         h('button', { type: 'button', 'data-mv2': 'wz-go', disabled: !text.trim(), onClick: sort }, N.pasteGo))
         : h('div', { ref: list, 'data-mv2': 'dt-scroll' },
           all.length > 1 ? h(K.Choice, { scroll: true, label: N.which, value: type + ':' + item.id, onPick: pick, options: all }) : null,
-          h('div', { 'data-mv2': 'wz-row', role: 'group', 'aria-label': N.filter.label },
-            filters.filter(([id, , n]) => id === 'all' || n > 0 || which === id).map(([id, label]) => h('button', { key: id, type: 'button', 'data-mv2': 'wz-chip', 'aria-pressed': which === id ? 'true' : 'false', onClick: () => { setWhich(id); setOpen(''); } }, label)),
-            h('button', { type: 'button', 'data-mv2': 'wz-chip', 'data-own': '', 'data-paste': '', onClick: () => { setOpen(''); setPasting(true); setSmall(true); } }, Glyph({ name: 'ClipboardPaste', size: 16 }), N.paste)),
           groups.map((g) => h(React.Fragment, { key: g }, h('h3', { 'data-mv2': 'wz-h' }, g === 'yours' ? N.yours(cat ? cat.name : '') : N.groups[g as keyof typeof N.groups]),
             h('ul', { 'data-mv2': 'dt-lines', role: 'list' }, showing.filter((l) => L.groupOf(l) === g).map((l) => h(Line, {
               key: l, line: l, ask: ask(l), open: open === l, isNew: dirty.indexOf(l) !== -1, old: isOld(l), oldFrom: checked[l] ? new Date(checked[l] + 'T12:00:00Z').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : '',
               said: window.DetailsLines.summary(l, { type, d, book, know: choices.know, tags }), name: nameOf(l), gets: getsOf(l), skipped: skipped(l),
               go: () => goTo(l), flip: () => flip(l), right: () => { change({ right: d.right.concat(l) }, ''); setOpen(''); tell(N.checkedToday); },
               skip: () => { change({ skip: skipped(l) ? d.skip.filter((x) => x !== l) : d.skip.concat(l) }, ''); setOpen(''); },
-            }))))))),
-    h('footer', { 'data-mv2': 'dt-foot' },
+            })))))),
+      // in the strip only while there is something to undo or to put live
+      folded && !past.length && !dirty.length ? null : h('footer', { 'data-mv2': 'dt-foot' },
       past.length && !pasting ? h('button', { type: 'button', 'data-mv2': 'wz-round', 'data-undo': '', 'aria-label': N.undo, title: N.undo, disabled: busy, onClick: undo }, Glyph({ name: 'Undo2', size: 20 })) : null,
-      pasting ? h('button', { type: 'button', 'data-mv2': 'cp-action', onClick: () => { setPasting(false); setSmall(false); } }, N.made.back)
-        : h('button', { type: 'button', 'data-mv2': 'wz-go', 'data-live': '', disabled: !dirty.length || busy || waits > 0, onClick: () => putLive() }, busy ? N.saving : dirty.length ? N.live(dirty.length) : N.nothing)),
+      pasting ? h('button', { type: 'button', 'data-mv2': 'cp-action', onClick: () => { setPasting(false); setFull(false); } }, N.made.back)
+        : h('button', { type: 'button', 'data-mv2': 'wz-go', 'data-live': '', disabled: !dirty.length || busy || waits > 0, onClick: () => putLive() }, busy ? N.saving : dirty.length ? N.live(dirty.length) : N.nothing))),
     leaving ? h(K.Pull, { title: window.MapV2Strings.studio.leave.title, over: true, guarded: false, onClose: () => setLeaving(null) }, h('div', { 'data-mv2': 'portal-stack' },
       h('button', { type: 'button', 'data-mv2': 'cp-action', 'data-primary': '', disabled: busy, onClick: () => putLive(leaving) }, busy ? N.saving : window.MapV2Strings.studio.leave.yes),
       h('button', { type: 'button', 'data-mv2': 'cp-action', onClick: () => setLeaving(null) }, window.MapV2Strings.studio.leave.stay),

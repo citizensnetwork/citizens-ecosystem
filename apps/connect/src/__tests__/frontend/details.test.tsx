@@ -140,6 +140,7 @@ const inLine = (id: string) => within(line(id));
 const stage = () => q("[data-mv2='studio-stage']")!;
 const live = () => q<HTMLButtonElement>("[data-mv2='dt-foot'] [data-live]")!;
 const title = () => q("#dt-t")!.textContent;
+const count = () => q("[data-mv2='dt-count'] [role='status']")!.textContent;
 const said = () => q("[data-mv2='dt-told']")!.textContent;
 const saves = () => asked.filter((x) => x.table === "save_listing_lines").map((x) => x.body);
 const putLive = async () => { await press(live()); await act(async () => { await new Promise((r) => setTimeout(r, 20)); }); };
@@ -147,7 +148,8 @@ const putLive = async () => { await press(live()); await act(async () => { await
 describe("the list and the listing answer each other", () => {
   it("says what is empty, and an empty spot on the listing opens its line", async () => {
     await open();
-    expect(title()).toMatch(/2 of \d+ done/);
+    expect(title()).toBe("All your details");
+    expect(count()).toMatch(/^2 of \d+ complete$/);
     expect(q("[data-gap='hours']", stage())!.textContent).toBe("Opening hours");
     expect(live().disabled).toBe(true);
     await press(q("[data-gap='hours']", stage()));
@@ -198,6 +200,51 @@ describe("the list and the listing answer each other", () => {
     await press(church());
     expect(q("[data-line='x-menu']")).toBeNull();
     expect(q("[data-line='x-services']")).not.toBeNull();
+  });
+});
+
+describe("the card", () => {
+  const card = () => q("[data-mv2='dt-list']")!;
+  const lines = () => [...card().querySelectorAll<HTMLElement>("[data-line]")].map((x) => x.dataset.line);
+  const chip = (which: string) => q(`[data-which='${which}']`)!;
+  it("each switch counts what it shows, and pressed again the whole list is back", async () => {
+    await open();
+    const every = lines();
+    const [, done, of] = /^(\d+) of (\d+) complete$/.exec(count()!)!.map(Number);
+    expect(chip("full").textContent).toBe(`Complete ${done}`);
+    expect(chip("empty").textContent).toBe(`Empty ${of - done}`);
+    expect(q("[data-which='old']")).toBeNull();
+    await press(chip("full"));
+    expect(lines()).toHaveLength(done);
+    await press(chip("empty"));
+    expect(lines()).toHaveLength(of - done);
+    expect(chip("full").getAttribute("aria-pressed")).toBe("false");
+    await press(chip("empty"));
+    expect(lines()).toEqual(every);
+  });
+  it("folds to a strip that says how far it is, with its buttons only while there is something to put live", async () => {
+    await open();
+    await press(q("[aria-label='Fold the list away']"));
+    expect(card().hasAttribute("data-small")).toBe(true);
+    expect([lines().length, q("[data-mv2='dt-nav']"), q("[data-mv2='dt-foot']")]).toEqual([0, null, null]);
+    expect(count()).toMatch(/complete$/);
+    // a press on the listing opens the list at that line
+    await press(q("[data-gap='hours']", stage()));
+    expect(card().hasAttribute("data-small")).toBe(false);
+    await press(inLine("hours").getByRole("button", { name: "Mon to Fri" }));
+    await press(q("[aria-label='Fold the list away']"));
+    expect(live().textContent).toBe("Put 1 change live");
+    await press(q("[data-undo]"));
+    expect(q("[data-mv2='dt-foot']")).toBeNull();
+  });
+  it("goes all the way up, where Back brings it down again before it leaves", async () => {
+    await open();
+    await press(q("[aria-label='The list, all the way up']"));
+    expect(card().hasAttribute("data-full")).toBe(true);
+    expect(q("[data-mv2='dt-stage']")!.hasAttribute("inert")).toBe(true);
+    await goBack();
+    expect(card().hasAttribute("data-full")).toBe(false);
+    expect(closed).not.toHaveBeenCalled();
   });
 });
 
@@ -310,7 +357,7 @@ describe("what is asked again, and what is not", () => {
   });
   it("'Not for us' takes a line out of the count", async () => {
     await open({ line: "x-menu" });
-    const of = () => Number(/of (\d+)/.exec(title() || "")![1]);
+    const of = () => Number(/of (\d+)/.exec(count() || "")![1]);
     const before = of();
     await press(inLine("x-menu").getByRole("button", { name: "Not for us" }));
     expect(of()).toBe(before - 1);

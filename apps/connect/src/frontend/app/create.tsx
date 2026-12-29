@@ -396,12 +396,12 @@ function useAreas() {
 
 const PULLED = 6;                 // px before a finger on the bar means to pull it
 const FAR = 56;                   // px of a pull that takes it to the next height
-interface Pulling { small: boolean; setSmall: (on: boolean) => void; full: boolean; setFull: (on: boolean) => void; wide: boolean }
+interface Pulling { small: boolean; setSmall: (on: boolean) => void; full: boolean; setFull: (on: boolean) => void; wide: boolean; words?: { whole: string; half: string } }
 /**
  * The preview goes all the way up (founder, 2026-12-29): pull its bar, or press the handle on it. Three heights: folded, under the question, and the
  * whole screen. `seen` goes on the section, `bar` on its bar and `handle` first in that. Beside the question on a computer it is always whole.
  */
-function usePull({ small, setSmall, full, setFull, wide }: Pulling) {
+function usePull({ small, setSmall, full, setFull, wide, words }: Pulling) {
   const box = useRef<HTMLElement>(null);
   const from = useRef<{ y: number; id: number; tall: number; on: boolean } | null>(null);
   const pulled = useRef(false);
@@ -435,7 +435,7 @@ function usePull({ small, setSmall, full, setFull, wide }: Pulling) {
     const by = f.y - e.clientY;
     if (by > FAR) { if (small) setSmall(false); else up(); } else if (by < -FAR) { if (full) setFull(false); else setSmall(true); }
   };
-  const N = W();
+  const N = words || W();
   return {
     seen: { ref: box, 'data-full': full && !wide ? '' : undefined, 'data-pulling': px ? '' : undefined, style: px ? { height: px } : undefined },
     // a pull that ends on a button is no press on it
