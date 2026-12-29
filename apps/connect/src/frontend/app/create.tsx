@@ -30,6 +30,7 @@ const K = window.PortalKit;
 const L = window.CCStudio;
 const Z = window.CCWizard;
 const S = window.Studio;
+const { Sheet, useRoom, useWide } = window.ToolFrame;
 const T = () => window.MapV2Strings.studio;
 const W = () => window.MapV2Strings.wizard;
 const { Row: Line, Tog, Pull } = K;
@@ -38,8 +39,6 @@ const Glyph = (p: { name: string; size?: number }) => h(window.Icon, { ...p, 'ar
 const COPIES = 6;                 // listings offered to copy: the latest ones
 const DAYS_SHOWN = 21;            // days side by side; any other is a date field away
 const PICS = 5;                   // photos of theirs offered as a cover
-const MIN_ROOM = 0.68;            // less of the screen than this left while a field is in use: the keyboard is up
-const AFTER_PRESS = 300;          // ms from a press to the moment the layout may answer it
 const LOOK_UP_AFTER = 900;        // ms without a letter before an address is looked up
 
 type Item = Parameters<typeof window.ExploreLib.rowFor>[1];
@@ -331,55 +330,19 @@ function Seen({ kind, item, form, view, hold, small, setSmall, full, setFull, pa
   const name = item.title || item.name || '';
   const called = (v: View) => N.views[v === 'page' && kind === 'event' ? 'event' : v];
   const folded = small && !wide;
-  const pull = usePull({ small, setSmall, full, setFull, wide });
   const sub = [item.startsAt ? window.MapV2Time.dateLine(item.startsAt) : '', form.location || form.address].filter(Boolean).join(', ');
-  return h('section', { 'data-mv2': 'wz-seen', 'data-small': folded ? '' : undefined, 'aria-label': N.preview, ...pull.seen },
-    h('div', { 'data-mv2': 'wz-bar', ...pull.bar }, pull.handle,
-      h('button', { type: 'button', 'data-mv2': 'wz-fold', 'aria-expanded': folded ? 'false' : 'true', 'aria-label': folded ? undefined : N.preview + ', ' + called(view), disabled: wide, onClick: () => setSmall(!small) },
-        folded ? h('span', null, h('b', null, name || N.preview), h('small', null, sub || N.unfold)) : h('span', null, called(view)), wide ? null : h(Glyph, { name: folded ? 'ChevronUp' : 'ChevronDown', size: 18 })),
-      folded ? null : h('div', { 'data-mv2': 'wz-views', role: 'group', 'aria-label': T().views.label }, VIEWS.map((v) => h('button', { key: v.id, type: 'button', 'aria-pressed': view === v.id ? 'true' : 'false', 'aria-label': called(v.id), title: called(v.id), onClick: () => hold(v.id) }, h(Glyph, { name: v.icon, size: 18 })))),
+  return h(Sheet, {
+    small, setSmall, full, setFull, wide, label: N.preview, said: folded ? undefined : N.preview + ', ' + called(view),
+    name: folded ? h(React.Fragment, null, h('b', null, name || N.preview), h('small', null, sub || N.unfold)) : called(view),
+    bar: h(React.Fragment, null, folded ? null : h('div', { 'data-mv2': 'wz-views', role: 'group', 'aria-label': T().views.label }, VIEWS.map((v) => h('button', { key: v.id, type: 'button', 'aria-pressed': view === v.id ? 'true' : 'false', 'aria-label': called(v.id), title: called(v.id), onClick: () => hold(v.id) }, h(Glyph, { name: v.icon, size: 18 })))),
       next),
-    folded ? null : h('div', { ref: stage, 'data-mv2': 'wz-stage', 'data-view': view },
+  },
+    h('div', { ref: stage, 'data-mv2': 'wz-stage', 'data-view': view },
       view === 'map' ? h(OnMap, { kind, item, pinned: typeof form.lat === 'number' }) : view === 'find' ? h(InExplore, { row, parts })
         : h(S.Stage, { key: view, type: kind, item, view, display, onPart })));
 }
 
 // ── the wizard ──────────────────────────────────────────────────────
-/** The room there is above the keyboard, and whether it is up: --wz-h on the wizard. */
-function useRoom() {
-  const [room, setRoom] = useState({ px: 0, typing: false });
-  useEffect(() => {
-    const v = window.visualViewport;
-    if (!v) return undefined;
-    const on = () => {
-      const at = document.activeElement;
-      const px = Math.round(v.height);
-      const typing = !!at && at.matches('textarea, input:not([type=checkbox])') && px < window.screen.height * MIN_ROOM && v.width < v.height * 2;
-      setRoom((was) => (was.px === px && was.typing === typing ? was : { px, typing }));
-    };
-    on();
-    v.addEventListener('resize', on);
-    // a press on a button takes the field's focus: nothing may move under the finger before that press has landed
-    let t = 0;
-    const later = () => { window.clearTimeout(t); t = window.setTimeout(on, AFTER_PRESS); };
-    document.addEventListener('focusin', later);
-    return () => { window.clearTimeout(t); v.removeEventListener('resize', on); document.removeEventListener('focusin', later); };
-  }, []);
-  return room;
-}
-/** From 1024 px wide the preview stands beside the question (assets/create.css says the same width as 64rem). */
-function useWide() {
-  const q = '(min-width: 64rem)';
-  const [wide, setWide] = useState(() => !!window.matchMedia && window.matchMedia(q).matches);
-  useEffect(() => {
-    if (!window.matchMedia) return undefined;
-    const m = window.matchMedia(q);
-    const on = () => setWide(m.matches);
-    m.addEventListener('change', on);
-    return () => m.removeEventListener('change', on);
-  }, []);
-  return wide;
-}
 let areaNames: Promise<string[]> | null = null;
 /** The suburbs and towns Connect knows, so "in Hatfield" is understood. */
 function useAreas() {
@@ -392,56 +355,6 @@ function useAreas() {
     return () => { here = false; };
   }, []);     // eslint-disable-line react-hooks/exhaustive-deps
   return list;
-}
-
-const PULLED = 6;                 // px before a finger on the bar means to pull it
-const FAR = 56;                   // px of a pull that takes it to the next height
-interface Pulling { small: boolean; setSmall: (on: boolean) => void; full: boolean; setFull: (on: boolean) => void; wide: boolean }
-/**
- * The preview goes all the way up (founder, 2026-12-29): pull its bar, or press the handle on it. Three heights: folded, under the question, and the
- * whole screen. `seen` goes on the section, `bar` on its bar and `handle` first in that. Beside the question on a computer it is always whole.
- */
-function usePull({ small, setSmall, full, setFull, wide }: Pulling) {
-  const box = useRef<HTMLElement>(null);
-  const from = useRef<{ y: number; id: number; tall: number; on: boolean } | null>(null);
-  const pulled = useRef(false);
-  const [px, setPx] = useState(0);
-  const up = () => { const at = document.activeElement as HTMLElement | null; if (at && at.blur && box.current && !box.current.contains(at)) at.blur(); setSmall(false); setFull(true); };
-  useBackGuard(full && !wide, () => setFull(false));
-  const down = (e: React.PointerEvent<HTMLElement>) => {
-    pulled.current = false;
-    if (wide || !box.current || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    from.current = { y: e.clientY, id: e.pointerId, tall: box.current.offsetHeight, on: false };
-    // what was pressed keeps the finger, so a quick pull is not lost as it leaves the bar, and a press on a button of it stays one
-    const at = e.target as Element;
-    if (at.setPointerCapture) at.setPointerCapture(e.pointerId);
-  };
-  const move = (e: React.PointerEvent<HTMLElement>) => {
-    const f = from.current;
-    if (!f || f.id !== e.pointerId) return;
-    const by = f.y - e.clientY;
-    if (!f.on) {
-      if (Math.abs(by) < PULLED) return;
-      f.on = true;
-      pulled.current = true;
-    }
-    setPx(Math.max(64, Math.min((box.current && box.current.parentElement ? box.current.parentElement.clientHeight : window.innerHeight), f.tall + by)));
-  };
-  const drop = (e: React.PointerEvent<HTMLElement>) => {
-    const f = from.current;
-    from.current = null;
-    setPx(0);
-    if (!f || !f.on || e.type === 'pointercancel') return;
-    const by = f.y - e.clientY;
-    if (by > FAR) { if (small) setSmall(false); else up(); } else if (by < -FAR) { if (full) setFull(false); else setSmall(true); }
-  };
-  const N = W();
-  return {
-    seen: { ref: box, 'data-full': full && !wide ? '' : undefined, 'data-pulling': px ? '' : undefined, style: px ? { height: px } : undefined },
-    // a pull that ends on a button is no press on it
-    bar: { onPointerDown: down, onPointerMove: move, onPointerUp: drop, onPointerCancel: drop, onClickCapture: (e: React.MouseEvent) => { if (pulled.current) { pulled.current = false; e.preventDefault(); e.stopPropagation(); } } },
-    handle: wide ? null : h('button', { type: 'button', 'data-mv2': 'wz-grab', 'aria-label': full ? N.half : N.whole, 'aria-expanded': full ? 'true' : 'false', onClick: () => (full ? setFull(false) : up()) }, h('i')),
-  };
 }
 
 function New({ kind: asked }: { kind: Kind }) {
@@ -702,7 +615,7 @@ function CreateFlow({ kind, editing }: { kind: string; editing: { id: string; na
 }
 
 /** What the page's own editor (page-look.tsx) shares with the wizard. */
-export const WizardKit = { useRoom, useWide, usePull, Area, Chip, Chips, Head };
+export const WizardKit = { useRoom, useWide, Area, Chip, Chips, Head };
 window.WizardKit = WizardKit;
 window.CreateFlow = CreateFlow;
 export { CreateFlow };

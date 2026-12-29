@@ -12,13 +12,16 @@
 //  LOOKS ONLY ("the editor stays design only"): where it is, its hours, its kind and the rest are the page editor's (studio.tsx). A press
 //  on one of those in the preview goes there.
 //
+//  EACH PART HAS A TICK (founder, 2026-12-30): the one on the preview finishes the part that is open, keeps it on this device and goes to the
+//  next. What is kept is there again when they come back. The tick at the top shows all that changed, and from there it goes live.
+//
 //  NOTHING IS LIVE BY ACCIDENT. A photo is uploaded when it is chosen, and nothing else leaves this screen before "Put it live": then the
 //  photos, the page and the choices of buttons and order go up together. Each change can be undone, and put back by itself.
 //
 //  NOTHING IS OFFERED THAT IS NOT THERE: a look only opens with something they have, a button only shows with something behind it, and a
 //  part of the page with nothing in it is not in the list. The colour and the order of the full page wait for migration 235.
 //
-//  Rules: page-look-lib.tsx. The frame and its pieces are the wizard's (create.tsx, WizardKit). Words: MapV2Strings.pageLook. Styles: assets/create.css, "The look of a page". Public surface: window.PageLook.
+//  Rules: page-look-lib.tsx. The frame: tool-frame.tsx. Its pieces are the wizard's (create.tsx, WizardKit). Words: MapV2Strings.pageLook. Styles: assets/create.css, "The look of a page". Public surface: window.PageLook.
 // ════════════════════════════════════════════════════════════════════
 import type { ReactNode, PointerEvent, KeyboardEvent, CSSProperties } from 'react';
 import type { Cover, Focus, PlaceLook } from './look';
@@ -32,6 +35,8 @@ const P = window.PageLookLib;
 const S = window.Studio;
 const { Area, Chip, Chips, Head } = window.WizardKit;
 const { Pull } = K;
+const F = window.ToolFrame;
+const { WhichOne } = window;
 const T = () => window.MapV2Strings.studio;
 const W = () => window.MapV2Strings.pageLook;
 const Glyph = (p: { name: string; size?: number }) => h(window.Icon, { ...p, 'aria-hidden': true });
@@ -39,7 +44,8 @@ const Glyph = (p: { name: string; size?: number }) => h(window.Icon, { ...p, 'ar
 const STUDIED = 44;               // dots across: enough to see what a photo is made of
 const MERGE = 600;                // ms: letters typed in one go are one step back
 const STEP = 0.04;                // one press of an arrow key moves the spot this much
-const SAID = 1600;                // ms that "3 places changed" stays
+const SAID = 1600;                // ms that "3 places changed" or "Kept" stays
+const AGAIN = 3200;               // ms that "Carrying on where you were" stays
 const ABOVE = 96;                 // px left above what comes into view, so its name stays in sight
 const MOST_SOCIAL = 2;            // social rows are only a choice from this many accounts on
 
@@ -149,9 +155,7 @@ function Looks({ a }: { a: Ask }) {
   const other = list.length > 0 && !P.same(more.map((l) => l.draft), list.map((l) => l.draft));
   // a look keeps their own words, links and tags: only what it is made of is swapped
   const wear = (l: Look) => a.set({ covers: l.draft.covers, plain: l.draft.plain, colour: l.draft.colour, order: l.draft.order, off: l.draft.off, first: l.draft.first });
-  const own = (a.app.ownPlaces || []).filter((p) => p.status !== 'cancelled');
   return h(React.Fragment, null,
-    a.org && own.length ? h(Chips, { label: N.whose, row: true }, [a.org].concat(own).map((x, i) => h(Chip, { key: x.id, label: x.name, icon: i ? 'MapPin' : 'House', on: x.id === a.item.id, go: () => { if (x.id !== a.item.id) a.see(i ? 'place' : 'contributor', x); }, hook: { 'data-whose': x.id } }))) : null,
     list.length ? h('div', { 'data-mv2': 'pl-looks', role: 'group', 'aria-label': N.q.look }, list.map((l, i) => {
       const seen = a.preview({ ...l.draft, words: a.d.words, logo: a.d.logo, gallery: a.d.gallery });
       return h('div', { key: round + ':' + i, 'data-mv2': 'pl-look', 'data-look': l.id },
@@ -443,12 +447,11 @@ const SEEN_IN: Record<Part, Mini[]> = { photo: ['page', 'pull', 'card', 'pc', 'l
 const TAB_OF: Record<string, Tab> = { photos: 'photo', words: 'words', buttons: 'buttons', rows: 'order' };
 const SEEN_AS: Partial<Record<Tab, string>> = { words: 'words', buttons: 'buttons', order: 'rows' };
 
-interface SeenProps { s: SeenAt; view: Place; hold: (v: Place) => void; small: boolean; setSmall: (on: boolean) => void; full: boolean; setFull: (on: boolean) => void; wide: boolean; tab: Tab | 'ready'; onPart: (part: string) => void; next: ReactNode; dirty: boolean; peek: (on: boolean) => void; peeking: boolean; dark: boolean; setDark: (on: boolean) => void; lit: Mini[]; told: number; cut: (yes: boolean) => void }
-function Seen({ s, view, hold, small, setSmall, full, setFull, wide, tab, onPart, next, dirty, peek, peeking, dark, setDark, lit, told, cut }: SeenProps) {
+interface SeenProps { s: SeenAt; view: Place; hold: (v: Place) => void; small: boolean; setSmall: (on: boolean) => void; full: boolean; setFull: (on: boolean) => void; wide: boolean; tab: Tab | 'ready'; onPart: (part: string) => void; next: ReactNode; dirty: boolean; peek: (on: boolean) => void; peeking: boolean; dark: boolean; setDark: (on: boolean) => void; lit: Mini[]; told: string; cut: (yes: boolean) => void; inert: boolean }
+function Seen({ s, view, hold, small, setSmall, full, setFull, wide, tab, onPart, next, dirty, peek, peeking, dark, setDark, lit, told, cut, inert }: SeenProps) {
   const N = W();
   const stage = useRef<HTMLDivElement>(null);
   const folded = small && !wide;
-  const pull = window.WizardKit.usePull({ small, setSmall, full, setFull, wide });
   // what is being changed comes into view
   useEffect(() => {
     const box = stage.current;
@@ -464,23 +467,68 @@ function Seen({ s, view, hold, small, setSmall, full, setFull, wide, tab, onPart
     if (el) cut(el.scrollHeight > el.clientHeight + 4);
   });
   const onKey = (on: boolean) => (e: KeyboardEvent<HTMLButtonElement>) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); peek(on); } };
-  return h('section', { 'data-mv2': 'wz-seen', 'data-small': folded ? '' : undefined, 'aria-label': N.preview, ...pull.seen },
-    h('div', { 'data-mv2': 'wz-bar', ...pull.bar }, pull.handle,
-      h('button', { type: 'button', 'data-mv2': 'wz-fold', 'aria-expanded': folded ? 'false' : 'true', 'aria-label': N.preview + ', ' + N.views[view], disabled: wide, onClick: () => setSmall(!small) },
-        h('span', null, N.views[view]), wide ? null : h(Glyph, { name: folded ? 'ChevronUp' : 'ChevronDown', size: 18 })),
-      folded ? null : h('div', { 'data-mv2': 'wz-views', role: 'group', 'aria-label': T().views.label }, PLACES.map((v) => h('button', { key: v.id, type: 'button', 'data-view': v.id, 'aria-pressed': view === v.id ? 'true' : 'false', 'aria-label': N.views[v.id], title: N.views[v.id], onClick: () => hold(v.id) }, h(Glyph, { name: v.icon, size: 18 })))),
+  return h(F.Sheet, {
+    small, setSmall, full, setFull, wide, inert, label: N.preview, name: N.views[view], said: N.preview + ', ' + N.views[view],
+    bar: h(React.Fragment, null, folded ? null : h('div', { 'data-mv2': 'wz-views', role: 'group', 'aria-label': T().views.label }, PLACES.map((v) => h('button', { key: v.id, type: 'button', 'data-view': v.id, 'aria-pressed': view === v.id ? 'true' : 'false', 'aria-label': N.views[v.id], title: N.views[v.id], onClick: () => hold(v.id) }, h(Glyph, { name: v.icon, size: 18 })))),
       next),
-    folded ? null : h('div', { ref: stage, 'data-mv2': 'wz-stage', 'data-view': view },
+  },
+    h('div', { ref: stage, 'data-mv2': 'wz-stage', 'data-view': view },
       view === 'all' ? h(Wall, { s, open: hold, lit })
         : view === 'cards' ? h('div', { 'data-mv2': 'pl-cards' }, (['card', 'event', 'face'] as Mini[]).filter((m) => isThere(m, s)).map((m) => h('figure', { key: m, inert: true }, h(At, { place: m, s }), h('figcaption', null, N.places[m]))))
           : view === 'pc' ? h('div', { 'data-mv2': 'pl-pc' }, h(Small, { w: SIZE.pc[0], tall: SIZE.pc[1], fill: true }, h(At, { place: 'pc', s })))
             : view === 'link' ? h('div', { 'data-mv2': 'pl-chat' }, h(SharedLink, { s }))
               : h(S.Stage, { key: view, type: s.kind, item: s.item, view, display: s.display, onPart }),
-      h('p', { 'data-mv2': 'pl-told', role: 'status', 'data-on': told ? '' : undefined }, told ? N.changed(told) : ''),
+      h('p', { 'data-mv2': 'pl-told', role: 'status', 'data-on': told ? '' : undefined }, told),
       h('div', { 'data-mv2': 'pl-over' },
         dirty ? h('button', { type: 'button', 'aria-label': N.beforeWhy, 'aria-pressed': peeking ? 'true' : 'false', onPointerDown: (e: PointerEvent<HTMLButtonElement>) => { e.preventDefault(); if (e.currentTarget.setPointerCapture) e.currentTarget.setPointerCapture(e.pointerId); peek(true); },
           onPointerUp: () => peek(false), onPointerCancel: () => peek(false), onBlur: () => peek(false), onKeyDown: onKey(true), onKeyUp: onKey(false), onContextMenu: (e: { preventDefault: () => void }) => e.preventDefault() }, h(Glyph, { name: 'Eye', size: 18 }), N.before) : null,
         h('button', { type: 'button', 'aria-label': dark ? T().theme.toLight : T().theme.toDark, title: dark ? T().theme.toLight : T().theme.toDark, onClick: () => setDark(!dark) }, h(Glyph, { name: dark ? 'Sun' : 'Moon', size: 18 })))));
+}
+
+// ── the same look on more places ────────────────────────────────────
+/**
+ * An organisation with many places sets one of them, and gives the others its colour, order and buttons in one go. Their photos, logo and words are
+ * their own and stay. What they looked like before is remembered here, so all of it can be put back.
+ */
+function Spread({ app, d, item, groups, covered }: { app: App; d: Draft; item: Org; groups: Display['groups']; covered: (on: boolean) => void }) {
+  const N = W().spread;
+  const [open, setOpen] = useState(false);
+  const [on, setOn] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [had, setHad] = useState<{ id: string; look: PlaceLook }[]>([]);
+  const others = WhichOne.inOrder(app.ownPlaces || []).filter((p) => p.id !== item.id && P.styled('place', p));
+  if (!others.length) return null;
+  const show = (yes: boolean) => { setOpen(yes); covered(yes); };
+  const all = on.length === others.length;
+  const wear = async () => {
+    setBusy(true);
+    const went: typeof had = [];
+    for (const p of others.filter((x) => on.indexOf(x.id) !== -1)) {
+      const was = P.asPlaceLook(P.begin('place', p, groups), p, groups);
+      if (!(await app.savePlaceLook(p.id, P.likeThis(d, p, groups)))) break;
+      went.push({ id: p.id, look: was });
+    }
+    setBusy(false);
+    setHad(went);
+    if (went.length < on.length) app.toast(N.some, 'red');
+    setOn([]);
+    show(false);
+  };
+  const back = async () => {
+    setBusy(true);
+    let left = had;
+    for (const p of had) { if (!(await app.savePlaceLook(p.id, p.look))) break; left = left.filter((x) => x !== p); }
+    setBusy(false);
+    setHad(left);
+    app.toast(left.length ? N.some : N.undone, left.length ? 'red' : 'gold');
+  };
+  return h(React.Fragment, null,
+    had.length ? h('div', { 'data-mv2': 'pl-spread', role: 'status' }, h('p', null, N.done(had.length)), h('button', { type: 'button', 'data-mv2': 'portal-link', disabled: busy, onClick: back }, N.undo))
+      : h('button', { type: 'button', 'data-mv2': 'cp-action', onClick: () => show(true) }, N.open),
+    open ? h(Pull, { title: N.title, why: N.why, over: true, onClose: () => show(false),
+      foot: h('button', { type: 'button', 'data-mv2': 'cp-action', 'data-primary': '', disabled: !on.length || busy, onClick: wear }, busy ? T().saving : N.go(on.length)) },
+      h('div', { 'data-mv2': 'portal-stack' }, others.length > 1 ? h(Chips, { label: N.title }, h(Chip, { label: all ? N.none : N.all, icon: all ? 'X' : 'Check', go: () => setOn(all ? [] : others.map((p) => p.id)) })) : null,
+      h(WhichOne.List, { places: others, on, several: true, pick: (id) => setOn((l) => (l.indexOf(id) === -1 ? l.concat(id) : l.filter((x) => x !== id))) }))) : null);
 }
 
 // ── the editor ──────────────────────────────────────────────────────
@@ -489,24 +537,20 @@ const TABS: { id: Tab; icon: string }[] = [{ id: 'look', icon: 'Sparkles' }, { i
 const takes = (kind: string, part?: string) => (kind === 'contributor' || (kind === 'place' && !!part)) && (!part || part === LOOK || !!TAB_OF[part]);
 const LOOK = 'look';
 
-/**
- * Until its choices are here. A dialog like the editor it makes room for: on the way from one page to another each takes over the other's step of
- * the browser's history and the place focus goes back to, so one Back still leaves them all.
- */
-function Waiting({ onClose }: { onClose: () => void }) {
-  const { card, heading } = K.useDialog({ onClose, onBack: onClose, guarded: true, covered: false });
-  return ReactDOM.createPortal(h('div', { ref: card, 'data-mv2': 'wz', 'data-look': '', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'pl-w' },
-    h('p', { id: 'pl-w', ref: heading, tabIndex: -1, 'data-mv2': 'pl-wait' }, window.MapV2Strings.later.waiting)), document.body);
-}
-
 interface EditorProps { kind: Kind; item: Org; part?: string; view?: string; onClose: () => void }
-function Editor({ kind, item: asked, part, view: firstView, onClose }: EditorProps) {
+/** Whose look this is: a place that shares its name with another says where it is. */
+function called(kind: Kind, item: Org, app: App) {
+  const org = app.activeContributor;
+  const real = kind === 'place' ? (app.ownPlaces || []).find((p) => p.id === item.id) || item : org && org.id === item.id ? org : item;
+  return kind === 'place' ? WhichOne.tellApart(real, (org ? [org] : []).concat(app.ownPlaces || [])) : real.name;
+}
+function Editor({ kind, item, part, view: firstView, onClose }: EditorProps) {
   const app = window.useApp() as unknown as App;
   const role = app.listingRole || (app.isContributor ? 'owner' : '');
   const display = K.useDisplay(role === 'owner' || role === 'editor' ? app.activeContributorId : '');
-  if (display.status === 'loading') return h(Waiting, { onClose });
+  if (display.status === 'loading') return h(F.Waiting, { title: W().title[kind], about: called(kind, item, app), onClose });
   // an organisation's cover and colour are its owner's; whoever may change a place may change how it looks
-  return h(Open, { app, kind, asked, owns: kind === 'place' || role === 'owner', display, part, firstView, onClose });
+  return h(Open, { app, kind, asked: item, owns: kind === 'place' || role === 'owner', display, part, firstView, onClose });
 }
 
 function Open({ app, kind, asked, owns, display, part, firstView, onClose }: { app: App; kind: Kind; asked: Org; owns: boolean; display: Display; part?: string; firstView?: string; onClose: () => void }) {
@@ -520,8 +564,12 @@ function Open({ app, kind, asked, owns, display, part, firstView, onClose }: { a
     : t.id === 'order' ? !!P.groupOf(display.groups, kind, 'section') && (!place || coloured) : true));
   const wanted: Tab = (part && TAB_OF[part]) || 'look';
   const [live, setLive] = useState<Draft>(() => P.begin(kind, item, display.groups));
-  const [d, setD] = useState<Draft>(live);
-  const [past, setPast] = useState<Draft[]>([]);
+  // what was ticked last time and never went live is here again; Undo goes back to what is live
+  const keepAt = ['look', app.realUser ? app.realUser.id : '', kind, item.id].join(':');
+  const [kept, setKept] = useState<Draft>(() => P.resume(live, window.useKept.device.read(keepAt)));
+  const [d, setD] = useState<Draft>(kept);
+  const [past, setPast] = useState<Draft[]>(() => (P.same(kept, live) ? [] : [live]));
+  const [ticked, setTicked] = useState<Tab[]>([]);
   const last = useRef({ key: '', at: 0 });
   const [tab, setTab] = useState<Tab | 'ready'>(tabs.some((t) => t.id === wanted) ? wanted : tabs[0].id);
   const [held, setHeld] = useState<Place | ''>(firstView === 'pull' || (firstView === 'page' && !!part) ? firstView : '');
@@ -532,11 +580,13 @@ function Open({ app, kind, asked, owns, display, part, firstView, onClose }: { a
   const [busy, setBusy] = useState(false);
   const [leaving, setLeaving] = useState<null | (() => void)>(null);
   const [made, setMade] = useState(false);
+  const [covered, setCovered] = useState(false);   // the list of other places is open over it
+  const [note, setNote] = useState(P.same(kept, live) ? '' : N.again);
   const [cut, setCut] = useState(false);
   const [lit, setLit] = useState<Mini[]>([]);
   const [dark, setDark] = useState(document.documentElement.getAttribute('data-theme') === 'dark');
-  const room = window.WizardKit.useRoom();
-  const wide = window.WizardKit.useWide();
+  const room = F.useRoom();
+  const wide = F.useWide();
 
   const theirs = useTheirs(kind, item, org, d, app);
   const urls = d.covers.map((c) => c.url).concat(live.covers.map((c) => c.url), place ? [] : live.gallery);
@@ -562,6 +612,15 @@ function Open({ app, kind, asked, owns, display, part, firstView, onClose }: { a
   const undo = () => { const was = past[past.length - 1]; if (!was) return; last.current = { key: '', at: 0 }; setPast(past.slice(0, -1)); setD(was); };
   const done = P.changed(d, live);
   const dirty = done.length > 0;
+  const loose = dirty ? P.changed(d, kept) : [];             // changed, and not ticked yet
+  /** On this device until it goes live. False: it could not be kept, and nobody is told that it was. */
+  const keepIt = () => {
+    if (!dirty) window.useKept.device.drop(keepAt);
+    else if (!window.useKept.device.put(keepAt, P.toKeep(d, live))) return false;
+    setKept(d);
+    return true;
+  };
+  useEffect(() => { if (!note) return undefined; const t = window.setTimeout(() => setNote(''), note === N.again ? AGAIN : SAID); return () => window.clearTimeout(t); }, [note]);     // eslint-disable-line react-hooks/exhaustive-deps
 
   // the places a change was seen in light up once
   const before = useRef(d);
@@ -603,7 +662,10 @@ function Open({ app, kind, asked, owns, display, part, firstView, onClose }: { a
     forget();
     setBusy(false);
     if (!ok) { setLive(place ? live : up); app.toast(N.failed, 'red'); return; }
+    window.useKept.device.drop(keepAt);
     setLive(d);
+    setKept(d);
+    setTicked([]);
     setPast([]);
     setLeaving(null);
     if (then) then(); else setMade(true);
@@ -618,15 +680,18 @@ function Open({ app, kind, asked, owns, display, part, firstView, onClose }: { a
     app.toast(T().waiting.photos, 'gold');
     return true;
   };
-  const leave = (to: () => void) => { if (early()) return; if (dirty) setLeaving(() => to); else to(); };
+  /** Only what is not ticked is asked about. What is waits on this device, and nothing is waiting once all of it is as live again. */
+  const out = (to: () => void) => { if (!dirty) window.useKept.device.drop(keepAt); else if (!P.same(kept, live)) app.toast(N.keptAway, 'gold'); return to(); };
+  const leave = (to: () => void) => { if (early()) return; if (loose.length) setLeaving(() => to); else out(to); };
+  const later = () => { if (!leaving) return; if (!keepIt()) { app.toast(N.notKept, 'red'); return; } app.toast(N.keptAway, 'gold'); leaving(); };
   const back = () => {
     if (leaving) { setLeaving(null); return 'stay'; }
     if (made) { setMade(false); setTab(tabs[0].id); return 'stay'; }
     if (early()) return 'stay';
-    if (dirty) { setLeaving(() => onClose); return 'stay'; }
-    return onClose();
+    if (loose.length) { setLeaving(() => onClose); return 'stay'; }
+    return out(onClose);
   };
-  const { card, heading } = K.useDialog({ onClose: () => leave(onClose), onBack: back, guarded: true, covered: !!leaving });
+  const { card, heading } = K.useDialog({ onClose: () => leave(onClose), onBack: back, guarded: true, covered: !!leaving || covered });
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
     return () => document.documentElement.setAttribute('data-theme', window.MapV2.resolvedTheme());
@@ -634,6 +699,15 @@ function Open({ app, kind, asked, owns, display, part, firstView, onClose }: { a
 
   const asks = useRef<HTMLDivElement>(null);
   const go = (t: Tab | 'ready') => { setHeld(''); setFull(false); setSmall(false); setTab(t); last.current = { key: '', at: 0 }; if (asks.current) asks.current.scrollTop = 0; };
+  // the tick of the part that is open: kept, and on to the next one
+  const after = tabs[tabs.findIndex((t) => t.id === tab) + 1];
+  const tick = () => {
+    const news = loose.length > 0;
+    if (keepIt() && news) setNote(N.kept);
+    if (tab !== 'ready') setTicked((l) => P.uniq(l.concat(tab)) as Tab[]);
+    go(after ? after.id : 'ready');
+  };
+  const markOf = (t: Tab): 'changed' | 'done' | undefined => (loose.some((p) => p === t) ? 'changed' : ticked.indexOf(t) !== -1 || done.some((p) => p === t) ? 'done' : undefined);
   const hints = P.hints(d, m, cut).filter((x) => tabs.some((t) => t.id === x.part));
   const tone = window.CCLook.toneOf({ pageColour: d.colour }, place ? org : null);
   const a: Ask = { kind, d, live, set, app, item, org, theirs, m, display, go, owns, tone, wait: (by) => { told.current = false; setWaiting((n) => n + by); }, hints, preview, done, busy, waiting: waiting > 0,
@@ -650,26 +724,29 @@ function Open({ app, kind, asked, owns, display, part, firstView, onClose }: { a
     ref: card, 'data-mv2': 'wz', 'data-look': '', 'data-tab': tab, 'data-typing': typing ? '' : undefined, 'data-small': small && !wide ? '' : undefined, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'pl-t',
     style: { ...(room.px ? { '--wz-h': room.px + 'px' } : {}), ...window.CCLook.colour(tone) } as CSSProperties,
   },
-    h('header', { 'data-mv2': 'pl-top', inert: full && !wide },
-      h('button', { type: 'button', 'data-mv2': 'wz-round', 'aria-label': T().close, onClick: () => leave(onClose) }, h(Glyph, { name: 'X', size: 20 })),
-      h('nav', { 'data-mv2': 'pl-tabs', 'aria-label': T().change }, tabs.map((t) => h('button', { key: t.id, type: 'button', 'data-to': t.id, 'aria-current': tab === t.id ? 'true' : undefined, 'data-changed': done.some((p) => p === t.id) ? '' : undefined, onClick: () => go(t.id) }, h(Glyph, { name: t.icon, size: 20 }), h('span', null, N.tabs[t.id]))))),
-    h('div', { ref: asks, 'data-mv2': 'wz-ask', 'data-question': tab, inert: full && !wide },
-      h('div', { 'data-mv2': 'pl-title' }, h('h2', { id: 'pl-t', ref: heading, tabIndex: -1 }, tab === 'ready' ? (dirty ? N.q.ready : N.q.same) : N.q[tab]),
-        past.length ? h('button', { type: 'button', 'data-mv2': 'wz-round', 'data-undo': '', 'aria-label': T().undo, onClick: undo }, h(Glyph, { name: 'Undo2', size: 20 })) : null),
+    h(F.Top, {
+      id: 'pl-t', heading, title: N.title[kind], about: called(kind, item, app), onClose: () => leave(onClose), undo: past.length ? undo : null, inert: made || (full && !wide),
+      tick: made ? undefined : { label: dirty ? N.goLive : N.allDone, go: () => (dirty ? go('ready') : leave(onClose)), lit: dirty, here: tab === 'ready', off: waiting > 0 || (tab === 'ready' && dirty) },
+      choose: T().change, at: tab, go: (t) => go(t as Tab), tabs: tabs.map((t) => ({ id: t.id, icon: t.icon, label: N.tabs[t.id], mark: markOf(t.id) })),
+    }),
+    h('div', { ref: asks, 'data-mv2': 'wz-ask', 'data-question': tab, inert: made || (full && !wide) },
+      tab === tabs[0].id ? h(WhichOne, { page: org, places: app.ownPlaces || [], on: item.id, pick: (to, id) => { const x = to === 'place' ? app.ownPlaces.find((p) => p.id === id) : org; if (x) a.see(to, x); } }) : null,
+      h('h3', { 'data-mv2': 'pl-q' }, tab === 'ready' ? (dirty ? N.q.ready : N.q.same) : N.q[tab]),
       tab === 'look' ? h(Looks, { a }) : tab === 'photo' ? h(Photo, { a }) : tab === 'colour' ? h(Colour, { a }) : tab === 'words' ? h(Words, { a }) : tab === 'buttons' ? h(Buttons, { a })
         : tab === 'order' ? h(Order, { a }) : h(Ready, { a })),
-    h(Seen, { s, view, hold: setHeld, small, setSmall, full, setFull, wide, tab, dirty, peek: setPeeking, peeking, dark, setDark, lit, told: lit.length, cut: setCut, onPart: press,
-      next: tab === 'ready' ? null : h('button', { type: 'button', 'data-mv2': 'wz-next', 'aria-label': N.q.ready, disabled: !dirty || waiting > 0, onClick: () => go('ready') }, h(Glyph, { name: 'Check', size: 20 })) }),
+    h(Seen, { s, view, hold: setHeld, small, setSmall, full, setFull, wide, tab, dirty, peek: setPeeking, peeking, dark, setDark, lit, told: note || (lit.length ? N.changed(lit.length) : ''), cut: setCut, onPart: press, inert: made,
+      next: tab === 'ready' ? null : h('button', { type: 'button', 'data-mv2': 'wz-next', 'aria-label': after ? N.next(N.tabs[after.id]) : N.nextLast, title: after ? N.next(N.tabs[after.id]) : N.nextLast, disabled: waiting > 0, onClick: tick }, h(Glyph, { name: 'Check', size: 20 })) }),
     made ? h('div', { 'data-mv2': 'pl-made', role: 'status' }, h(Wall, { s, lit: [], still: true }),
       h('div', null, h('h2', null, place ? N.made.place(item.name) : N.made.title), h('p', null, N.made.why),
         h('button', { type: 'button', 'data-mv2': 'wz-go', onClick: () => app.shareLink({ page: place ? 'place' : 'profile', params: { id: item.id } }) }, N.made.share),
+        place && coloured ? h(Spread, { app, d, item, groups: display.groups, covered: setCovered }) : null,
         h('button', { type: 'button', 'data-mv2': 'cp-action', onClick: () => { setMade(false); go(tabs[0].id); } }, N.made.more),
         h('button', { type: 'button', 'data-mv2': 'cp-action', onClick: onClose }, T().done))) : null,
     leaving ? h(Pull, { title: T().leave.title, over: true, guarded: false, onClose: () => setLeaving(null) },
       h('div', { 'data-mv2': 'portal-stack' },
         h('button', { type: 'button', 'data-mv2': 'cp-action', 'data-primary': '', disabled: busy || waiting > 0, onClick: () => { putLive(leaving); } }, busy ? T().saving : T().leave.yes),
-        h('button', { type: 'button', 'data-mv2': 'cp-action', onClick: () => setLeaving(null) }, T().leave.stay),
-        h('button', { type: 'button', 'data-mv2': 'cp-action', 'data-tone': 'stop', onClick: leaving }, T().leave.no))) : null), document.body);
+        h('button', { type: 'button', 'data-mv2': 'cp-action', disabled: busy || waiting > 0, onClick: later }, N.keepIt),
+        h('button', { type: 'button', 'data-mv2': 'cp-action', 'data-tone': 'stop', onClick: () => { if (!P.same(kept, live)) app.toast(N.keptAway, 'gold'); leaving(); } }, T().leave.no))) : null), document.body);
 }
 
 export const PageLook = { Editor, takes };

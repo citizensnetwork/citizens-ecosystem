@@ -78,14 +78,14 @@ beforeAll(() => {
     CohostPanel: () => el("div", { "data-testid": "cohosts" }),
     uploadImage: vi.fn(async () => pic("new")),
     ConnectChrome: { useArea: () => "", useWide: () => false, groupHex: () => "" },
-    ConnectExplore: { MapSnapshot: () => null }, MapV2Pins: { eventIcon: () => "" },
+    ConnectExplore: { MapSnapshot: () => null }, MapV2Pins: { eventIcon: () => "" }, CrownMark: () => null,
   });
   [
     "kept-lib.tsx", "photo-lib.tsx", "routes.tsx", "map-v2-lib.tsx", "look.tsx", "cohost-lib.tsx", "moments-lib.tsx", "serving-areas-lib.tsx", "location-lib.tsx", "data.tsx", "lets-lib.tsx", "event-extras.tsx", "listing-details.tsx", "portal-lib.tsx", "tags-lib.tsx", "studio-lib.tsx", "pop-ups-lib.tsx", "services-lib.tsx", "map-v2-strings.tsx", "map-v2-strings-later.tsx", "map-v2-time.tsx",
     "map-v2-qr.tsx", "map-v2-gallery.tsx", "map-v2-news.tsx", "map-v2-card.tsx", "map-v2-row.tsx", "map-v2-nearby.tsx", "map-v2-sheet.tsx", "map-v2-switch.tsx", "page-hero.tsx", "engagement.tsx", "report.tsx", "moments.tsx", "posts-composer.tsx", "services.tsx", "connected-accounts.tsx", "place-posts.tsx", "event-updates.tsx",
     "pop-ups.tsx", "listing-actions.tsx", "pull-up.tsx", "map-v2-explore.tsx", "me-photo.tsx", "me-identity.tsx", "connect-me.tsx", "contributor-profile.tsx", "contact-connect.tsx", "profiles.tsx", "listing-pages.tsx",
     "services-lib.tsx", "explore-lib.tsx", "explore-kit.tsx", "explore-sheets.tsx", "explore-listing.tsx",
-    "portal-kit.tsx", "dashboard.tsx", "tags.tsx", "studio.tsx", "wizard-lib.tsx", "create.tsx", "page-look-lib.tsx", "arrange.tsx", "page-look.tsx", "automation.tsx", "portal-items.tsx", "portal.tsx",
+    "wheel.tsx", "portal-kit.tsx", "tool-frame.tsx", "dashboard.tsx", "tags.tsx", "studio.tsx", "wizard-lib.tsx", "create.tsx", "which-one.tsx", "page-look-lib.tsx", "arrange.tsx", "page-look.tsx", "automation.tsx", "portal-items.tsx", "portal.tsx",
   ].forEach(load);
   // what the reads of these answer; what is asked of them is what a press is worth
   w.useAutomation = () => auto;
@@ -581,7 +581,7 @@ describe("changing a listing on the page itself", () => {
     app.createPreset = { part: "words", view: "page" };
     await editor({ kind: "contributor", editing: owner });
     fireEvent.change(within(top()).getByRole("textbox", { name: "About Hope Centre" }), { target: { value: "We serve Hatfield and Sunnyside." } });
-    await press(row("Ready to go live?"));
+    await press(row("See what changed and put it live"));
     await press(row("Put it live"));
     expect(app.updateContributorProfile.mock.calls[0][0]).toMatchObject({ bio: "We serve Hatfield and Sunnyside.", website: "hope.example.org", contactEmail: "hi@hope.example.org", gallery: [pic("g1")], socials: { instagram: "hope" } });
   });

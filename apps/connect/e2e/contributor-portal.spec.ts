@@ -61,8 +61,8 @@ test("the page others see is where it is changed: press a part, change it, and p
   await editor.getByRole("textbox", { name: `About ${OWNER.fullName}` }).fill("Coffee from a blue trailer.");
   await expect(stage).toContainText("Coffee from a blue trailer.");
   expect(saves).toHaveLength(0);
-  await editor.getByRole("button", { name: "Ready to go live?" }).click();
-  await editor.getByRole("button", { name: "Put it live" }).click();
+  await editor.getByRole("button", { name: "See what changed and put it live" }).click();
+  await editor.getByRole("button", { name: "Put it live", exact: true }).click();
   await expect.poll(() => saves.length).toBe(1);
   expect(saves[0]).toMatchObject({ bio: "Coffee from a blue trailer." });
   await expect(editor.getByRole("heading", { name: "That’s you, everywhere" })).toBeVisible();
@@ -197,7 +197,7 @@ test("your story: a card shows the section itself, and its one button edits it",
   await expect(card.getByText("The lines under your name, wherever people find you.")).toBeInViewport();
   await expect(card.locator("[data-story]").getByRole("button")).toHaveText(["Edit"]);
   await card.getByRole("button", { name: "Edit" }).click();
-  await expect(dialog(page, "In your words").getByRole("textbox")).toHaveValue("Small-batch coffee from a trailer.");
+  await expect(dialog(page, "Design your page").getByRole("textbox")).toHaveValue("Small-batch coffee from a trailer.");
 });
 
 test("a past event keeps its numbers, can be edited, and takes an update that everyone can read", async ({ page }) => {

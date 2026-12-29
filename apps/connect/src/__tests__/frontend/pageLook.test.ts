@@ -147,6 +147,35 @@ describe("once every button and an event can be put in order", () => {
   });
 });
 
+describe("what is ticked waits on this device", () => {
+  const live = P.begin("contributor", org, groups) as Any;
+  it("keeps only the parts that differ, and puts them in the look as it is live by then", () => {
+    const kept = JSON.parse(JSON.stringify(P.toKeep({ ...live, words: "Ticked.", order: ["events", ...live.order.filter((k: string) => k !== "events")] }, live)));
+    expect(Object.keys(kept.parts)).toEqual(["words", "order"]);
+    const since = { ...live, colour: "#c83a2a" };                     // changed somewhere else in the meantime
+    const back = P.resume(since, kept);
+    expect(back).toMatchObject({ words: "Ticked.", colour: "#c83a2a" });
+    expect(back.order[0]).toBe("events");
+    expect(P.changed(back, since)).toEqual(["words", "order"]);
+  });
+  it("takes nothing in that has not the right shape, and loses no part that came since", () => {
+    for (const wrong of [null, "x", 3, [], {}, { parts: null }, { parts: { words: { words: 5 }, photo: { covers: [{ no: 1 }], plain: "yes", gallery: [2] }, order: { order: "events", names: null, off: [1] } } }]) expect(P.resume(live, wrong)).toEqual(live);
+    const back = P.resume(live, { parts: { order: { order: ["gallery", "gone"], off: ["gone"] } } });
+    expect(back.order).toEqual(["gallery", "places", "events", "about"]);
+    expect(back.off).toEqual([]);
+  });
+});
+
+describe("one look on more places", () => {
+  it("brings the colour, the order and the buttons; the logo, the photos and the words stay", () => {
+    const d = { ...P.begin("place", place, groups), colour: "#c83a2a", order: ["events", "gallery", "posts"], first: ["message", "directions"], logo: pic("mine"), words: "Mine." };
+    const other = { ...place, id: "p2", look: { logo_url: pic("theirs"), colour: null, plain: false, focus: null, sections: null, titles: {}, buttons: null } as Any, logo: pic("theirs") };
+    expect(P.likeThis(d, other, groups)).toMatchObject({ logo_url: pic("theirs"), colour: "#c83a2a", sections: ["events", "gallery", "posts"], buttons: ["message", "directions"], plain: false });
+    // and what it had before is kept in the same shape, to go back to
+    expect(P.asPlaceLook(P.begin("place", other, groups), other, groups)).toMatchObject({ logo_url: pic("theirs"), colour: null, sections: null, buttons: null });
+  });
+});
+
 describe("whole looks", () => {
   const study = { ratio: 1.5, colours: ["#c83a2a"], light: 0.4, at: { x: 0.7, y: 0.3 } };
   const made = (more: Any = {}) => ({ photos: [pic("a"), pic("b")], studies: { [pic("a")]: study }, colours: ["#1f5f66", "#c83a2a"], seen: ["events", "gallery", "about"], can: ["message", "website"], coloured: true, most: 5, logo: pic("logo"), ...more });

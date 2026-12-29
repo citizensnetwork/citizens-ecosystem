@@ -66,6 +66,10 @@ declare global {
     // create.tsx
     CreateFlow: typeof import('./app/create').CreateFlow;
     WizardKit: typeof import('./app/create').WizardKit;
+    // tool-frame.tsx, which-one.tsx, wheel.tsx
+    ToolFrame: typeof import('./app/tool-frame').ToolFrame;
+    WhichOne: typeof import('./app/which-one').WhichOne;
+    CrownWheel: typeof import('./app/wheel').CrownWheel;
     // dashboard.tsx
     PortalTools: typeof import('./app/dashboard').PortalTools;
     // data.tsx

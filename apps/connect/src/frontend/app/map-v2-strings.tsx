@@ -993,7 +993,7 @@ const WORDS = {
 
   // The Contributor portal (portal.tsx): every word of its five sections and their pull-ups
   // the portal and admin screens, while their script is on its way (later.tsx)
-  later: { waiting: 'Opening', failed: 'This did not load. Check your connection.', retry: 'Try again' },
+  later: { waiting: 'Opening', close: 'Close', failed: 'This did not load. Check your connection.', retry: 'Try again' },
 
   // the foot of Me, and of any page that ends the same way (quiet-corner.tsx)
   quietCorner: {

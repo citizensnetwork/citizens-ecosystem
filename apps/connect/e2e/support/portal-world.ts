@@ -41,7 +41,10 @@ export type World = {
   updates: { id: string; body: string; image_url: string | null; image_alt: string | null; comments_open: boolean; created_at: string }[];
   calls: string[];
   events: Record<string, unknown>[];
+  /** Places beside The roastery, for an organisation with many. */
+  more: { name: string; address: string }[];
 };
+export const morePlace = (n: number) => `c0000000-0000-4000-8000-${String(n + 1).padStart(12, "0")}`;
 
 const OPTIONS: Record<string, { most: number | null; keys: string[]; off?: string[] }> = {
   "profile.button": { most: null, keys: ["message", "volunteer", "apply", "share"] },
@@ -94,7 +97,7 @@ export async function openPortalWorld(page: Page, patch: Partial<World> = {}): P
     created_at: at(-40), status, visibility: "public", volunteering_enabled: true, ...extra,
   });
   const world: World = {
-    popUp: null, applied: true, choices: [], details: null, looks: null, orders: false, social: {}, news: [], updates: [], calls: [],
+    popUp: null, applied: true, choices: [], details: null, looks: null, orders: false, social: {}, news: [], updates: [], calls: [], more: [],
     events: [event(EVENTS.soon, "Carols and coffee", 2, "published"), event(EVENTS.past, "Latte art evening", -20, "published"), event(EVENTS.cancelled, "Rained-out brunch", 5, "cancelled")],
     ...patch,
   };
@@ -104,6 +107,7 @@ export async function openPortalWorld(page: Page, patch: Partial<World> = {}): P
     created_at: at(-60), status: "published", categories: null,
   };
   const placeNow = () => (world.looks ? { ...place, place_looks: world.looks[PLACE] ?? null } : place);
+  const placesNow = () => [placeNow(), ...world.more.map((m, i) => ({ ...place, ...m, id: morePlace(i), ...(world.looks ? { place_looks: world.looks[morePlace(i)] ?? null } : {}) }))];
   const profile = {
     id: OWNER.id, full_name: OWNER.fullName, role: "contributor", contributor_kind: "business", category: "food-hospitality", contributor_slug: SLUG,
     bio: "Small-batch coffee from a trailer.", avatar_url: "https://img.example/logo.svg", logo_url: null, website_url: "https://kettle.example/",
@@ -136,7 +140,7 @@ export async function openPortalWorld(page: Page, patch: Partial<World> = {}): P
   });
   await page.route("**/api/contributor/claim", (route: Route) => route.fulfill({ status: 404, json: { error: "nothing_to_claim" } }));
   await page.route("**/api/v1/events**", (route: Route) => route.fulfill({ json: { data: world.events.filter((e) => e.status === "published") } }));
-  await page.route("**/api/v1/places**", (route: Route) => route.fulfill({ json: { data: [placeNow()] } }));
+  await page.route("**/api/v1/places**", (route: Route) => route.fulfill({ json: { data: placesNow() } }));
   await page.route(/\/api\/v1\/contributors(\?|$)/, (route: Route) => route.fulfill({ json: { data: [profile] } }));
   await page.route(new RegExp(`/api/v1/contributors/${SLUG}`), (route: Route) => route.fulfill({
     json: { data: { profile, upcoming_events: [], past_events: [], places: [place], services: ["Coffee cart"], moments: [], posts: [], social: world.social, display: world.applied ? displayFor(world) : null, counts: { followers: 0, events_total: 2, places_total: 1 } } },
@@ -188,7 +192,7 @@ export async function openPortalWorld(page: Page, patch: Partial<World> = {}): P
       Object.assign(place, r.postDataJSON());
       return route.fulfill({ headers: FAKE_PROJECT_CORS, json: { ...place, created_by: PERSON.id, contributor_id: OWNER.id } });
     }
-    return route.fulfill({ headers: FAKE_PROJECT_CORS, json: mine([placeNow()])(url) });
+    return route.fulfill({ headers: FAKE_PROJECT_CORS, json: mine(placesNow())(url) });
   });
   await page.route(`${FAKE_PROJECT}/rest/v1/place_looks**`, (route: Route) => {
     const r = route.request();
