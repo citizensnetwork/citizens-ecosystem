@@ -49,7 +49,7 @@ describe("which lines", () => {
   it("a caf\u00e9 has its own after its kind; another kind of place has others", () => {
     const d = draft("place");
     const lines = L.linesFor("place", d, book, { kind: false });
-    expect(lines[0]).toBe("kind");
+    expect(lines.slice(0, 2)).toEqual(["name", "kind"]);
     expect(lines).toEqual(expect.arrayContaining(["x-menu", "x-seating", "hours", "offers", "helps", "story"]));
     expect(lines).not.toContain("x-services");
     const church = L.linesFor("place", draft("place", { category: "churches-ministries" }), book, { kind: false });

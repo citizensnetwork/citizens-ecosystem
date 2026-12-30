@@ -250,7 +250,7 @@
 [data-mv2='dt-list'][data-full]:not([data-pulling]){border-radius:0;padding-top:env(safe-area-inset-top,0px)}
 [data-mv2='dt']:has(>[data-mv2='dt-list']:is([data-small],[data-full],[data-pulling])) [data-mv2='dt-stage']{flex:1 1 0}
 [data-mv2='dt']:has(>[data-mv2='dt-list'][data-full]) [data-mv2='dt-told']>span{bottom:96px}
-[data-mv2='dt-hed']{flex:none;position:relative;display:grid;gap:0;padding:14px 10px 8px 20px;touch-action:none}
+[data-mv2='dt-hed']{flex:none;position:relative;display:grid;gap:0;padding:14px 10px 8px 20px;touch-action:none;-webkit-user-select:none;user-select:none}
 [data-mv2='dt-hed'] button{touch-action:none}
 [data-mv2='dt-hed']>div{display:flex;align-items:center;gap:8px}
 [data-mv2='dt-hed'] h2{flex:1;margin:0;font:600 var(--cn-fs-20)/27px var(--font-display);letter-spacing:normal;outline:0}

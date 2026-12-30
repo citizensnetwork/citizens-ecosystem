@@ -140,11 +140,11 @@ test("a place: starts as its organisation, gets a look of its own, and its detai
   expect(sent(world, "PATCH places")).toEqual([]);
   expect(sent(world, "POST place_looks")).toEqual([{ place_id: PLACE, logo_url: null, colour: "#c83a2a", plain: false, focus: null, sections: null, titles: {}, buttons: ["message", "contact"] }]);      // in the place that was waiting
   expect(sent(world, "POST contributor_display")).toEqual([]);
-  // the address is a detail, not a look: a press on it goes to the editor for those
+  // the address is a detail, not a look: a press on it goes to its line on Details
   await button(page, "Keep changing it").click();
   await see(page, "page");
   await stage(page).locator("[data-fact='where']").click();
-  await expect(page.locator("[data-studio='place']")).toBeVisible();
+  await expect(page.locator("[data-mv2='dt'] [data-line='where']")).toHaveAttribute("data-open", "", { timeout: 20_000 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 

@@ -36,11 +36,11 @@ export const LaterStrings = {
     groups: { is: 'What it is', there: 'Getting there', reach: 'Getting hold of you', inside: 'Once they\u2019re there', join: 'Joining in', found: 'Being found', story: 'Your story' },
     yours: (kind: string) => 'Just for ' + kind,
     line: {
-      place: { kind: 'Kind of place', where: 'Address', hours: 'Opening hours', contact: 'Phone and WhatsApp', web: 'Website and socials', book: 'A page to book on', know: 'Good to know', offers: 'What you offer', helps: 'Ask for helpers', tags: 'Words people look for', story: 'Your longer story' },
+      place: { name: 'Name', kind: 'Kind of place', where: 'Address', hours: 'Opening hours', contact: 'Phone and WhatsApp', web: 'Website and socials', book: 'A page to book on', know: 'Good to know', offers: 'What you offer', helps: 'Ask for helpers', tags: 'Words people look for', story: 'Your longer story' },
       contributor: { kind: 'Kind of organisation', where: 'Where you are', contact: 'Email and WhatsApp', web: 'Website and socials', offers: 'Services you offer', helps: 'Open to helpers', team: 'Open to new team members', collab: 'Open to working together', tags: 'Words people look for', story: 'Your longer story' },
     } as Record<'place' | 'contributor', Record<string, string>>,
     gets: {
-      place: { kind: 'Decides the rest of this list', where: 'Puts your pin on the map', hours: 'Shows whether you\u2019re open right now', contact: 'Adds a button to call or message', web: 'Adds a button to your website', book: 'Adds a way to book', know: 'Parking, toilets, kids: asked and answered', offers: 'What people can come to you for', helps: 'Adds a button to volunteer', tags: 'Brings you to more of Explore', story: 'For people who want to know more' },
+      place: { name: 'What people look for', kind: 'Decides the rest of this list', where: 'Puts your pin on the map', hours: 'Shows whether you\u2019re open right now', contact: 'Adds a button to call or message', web: 'Adds a button to your website', book: 'Adds a way to book', know: 'Parking, toilets, kids: asked and answered', offers: 'What people can come to you for', helps: 'Adds a button to volunteer', tags: 'Brings you to more of Explore', story: 'For people who want to know more' },
       contributor: { kind: 'Decides the rest of this list', where: 'So people nearby find you', contact: 'Adds a button to email you', web: 'Adds a button to your website', offers: 'Found by anyone looking for a service', helps: 'Shows when a place or event of yours asks', team: 'Adds a button to ask to join', collab: 'Shows you to others who want to team up', tags: 'Brings you to more of Explore', story: 'For people who want to know more' },
     } as Record<'place' | 'contributor', Record<string, string>>,
     on: { helps: 'People can offer. You say yes to each.', team: 'People can ask to join your team', collab: 'Other organisations can see it' } as Record<string, string>,
@@ -84,6 +84,7 @@ export const LaterStrings = {
     saving: 'Saving',
     some: 'Part of it did not save. What is left is still here.',
     pin: 'Check the pin on the map first',
+    nameFirst: 'Give it a name first',
     fixLink: 'One of the links isn\u2019t a web address yet',
     made: { title: 'People can find you, and find out', answered: 'things answered', works: 'buttons working', parts: 'parts of Explore', back: 'Back to the list', close: 'Done' },
     portal: { row: 'Details', why: { contributor: 'Contact, services, tags and your story', place: 'Hours, contact, what\u2019s there and its story' } },

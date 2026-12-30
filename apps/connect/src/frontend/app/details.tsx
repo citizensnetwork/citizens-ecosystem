@@ -48,7 +48,7 @@ type Place = Item & { status?: string };
 interface Props { type: Kind; item: Item; line?: string; onClose: () => void }
 
 /** Where each line is on the page: the parts are studio-lib.tsx's. */
-const PART_OF: Record<string, string> = { kind: 'kind', where: 'where', hours: 'hours', book: 'booking', know: 'know', helps: 'guests', story: 'about', offers: 'services', web: 'reach', contact: 'reach' };
+const PART_OF: Record<string, string> = { name: 'name', kind: 'kind', where: 'where', hours: 'hours', book: 'booking', know: 'know', helps: 'guests', story: 'about', offers: 'services', web: 'reach', contact: 'reach' };
 const OFFERS_AT = "[data-section='offers'], [data-section='services']";
 const CONTACT_AT = "[data-section='contact']";
 
@@ -303,6 +303,7 @@ function List({ type, item, line: asked, onClose, app, book, stored, who, role, 
   // ── putting it live ──
   const putLive = async (then?: () => void) => {
     if (busy || waits > 0) return;
+    if (type === 'place' && !L.filled('name', type, d)) { setLeaving(null); app.toast(N.nameFirst, 'gold'); goTo('name', true); return; }
     if (d.form.needsConfirm) { setLeaving(null); app.toast(N.pin, 'gold'); goTo('where', true); return; }
     const off = L.dayless(d, book, dirty);
     if (off) { setLeaving(null); app.toast(N.dayFirst(off.name), 'gold'); goTo(off.line, true); return; }

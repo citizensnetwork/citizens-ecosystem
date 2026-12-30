@@ -192,9 +192,9 @@ test("one large way in to how it looks and one to its details, for the page and 
   await info.attach("menu-place", { body: await page.screenshot(), contentType: "image/png" });
   // what is not looks, pressed on the preview, is answered on Details
   await dialog(page).locator("[data-look]").click();
-  const studio = page.locator("[data-studio='place']");
-  await studio.getByRole("group", { name: "How it looks" }).getByRole("button", { name: "Full page" }).click();
-  await studio.locator("[data-mv2='studio-stage'] [data-fact='where']").first().click();
+  const editor = page.locator("[data-mv2='wz'][data-look]");
+  await editor.locator("[data-mv2='wz-views'] [data-view='page']").click();
+  await editor.locator("[data-mv2='wz-stage'] [data-fact='where']").first().click();
   await expect(page.locator("[data-mv2='dt'] [data-line='where']")).toHaveAttribute("data-open", "", { timeout: 20_000 });
 });
 
@@ -344,25 +344,24 @@ test("Back goes one step at a time through the portal, and what was typed is sti
   await page.evaluate(() => (window as unknown as { __cc: { go: (p: string) => void } }).__cc.go("dashboard"));
   await expect(hero(page)).toBeVisible();
   await page.getByRole("tab", { name: "Page" }).click();
-  // a menu, the editor over it, a part of the listing over that
+  // a menu, and the editor over it
   await page.locator(`[data-section='places'] [data-manage-card="${PLACE}"]`).click();
   await dialog(page).locator("[data-look]").click();
-  const studio = page.locator("[data-studio='place']");
-  await studio.locator("[data-part='name']").click();
-  await dialog(page).getByRole("textbox", { name: "What is it called?" }).fill("The old roastery");
-  await page.goBack();
-  await expect(studio.locator("[data-mv2='studio-stage']")).toContainText("The old roastery");
+  const editor = page.locator("[data-mv2='wz'][data-look]");
+  await editor.locator("[data-to='words']").click();
+  await editor.getByRole("textbox", { name: "About The roastery" }).fill("Watch the beans come out.");
+  await expect(editor.locator("[data-mv2='wz-stage']")).toContainText("Watch the beans come out.");
   // the question comes, goes, and comes again: the editor never slips away underneath it
   for (let i = 0; i < 2; i++) {
     await page.goBack();
     await expect(page.getByRole("heading", { name: "Your changes are not live yet" })).toBeVisible();
     await page.goBack();
     await expect(page.getByRole("heading", { name: "Your changes are not live yet" })).toHaveCount(0);
-    await expect(studio).toBeVisible();
+    await expect(editor).toBeVisible();
   }
   await page.goBack();
   await dialog(page).getByRole("button", { name: "Leave them out" }).click();
-  await expect(studio).toHaveCount(0);
+  await expect(editor).toHaveCount(0);
   await expect(dialog(page, "The roastery")).toBeVisible();
   await page.goBack();
   await expect(page.getByRole("dialog")).toHaveCount(0);

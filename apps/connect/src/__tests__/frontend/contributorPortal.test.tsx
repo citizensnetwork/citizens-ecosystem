@@ -537,7 +537,7 @@ describe("changing a listing on the page itself", () => {
     expect(app.updateEvent.mock.calls[0][1]).toMatchObject({ description: "Soup and songs.", title: "Open evening" });
   });
   it("asks before leaving with changes, and never keeps them quietly", async () => {
-    await editor({ kind: "place", editing: place });
+    await editor({ kind: "event", editing: app.ownEvents[0] });
     await press(q("[data-part='name']"));
     fireEvent.change(within(top()).getByRole("textbox", { name: "What is it called?" }), { target: { value: "Hope House" } });
     await press(row("Done"));
@@ -545,18 +545,24 @@ describe("changing a listing on the page itself", () => {
     expect(app.closeCreate).not.toHaveBeenCalled();
     await press(row("Leave them out"));
     expect(app.closeCreate).toHaveBeenCalled();
-    expect(app.updatePlace).not.toHaveBeenCalled();
+    expect(app.updateEvent).not.toHaveBeenCalled();
   });
-  it("keeps to a place's name: its looks have an editor of their own, and the rest opens on Details, at its line, after the question about changes", async () => {
+  it("a place has no editor of its own here: its looks have one, and its name and the rest are on Details", async () => {
     await editor({ kind: "place", editing: place });
-    expect([...document.querySelectorAll("[data-mv2='studio-parts'] [data-part]")].map((x) => (x as HTMLElement).dataset.part)).toEqual(["look", "name"]);
-    await press(q("[data-part='name']"));
-    fireEvent.change(within(top()).getByRole("textbox", { name: "What is it called?" }), { target: { value: "Hope House" } });
-    await press(row("Done"));
-    await press(q("[data-mv2='studio-stage'] [data-line='hours'], [data-mv2='studio-stage'] [data-fact='hours'], [data-mv2='studio-stage'] [data-fact='where']"));
-    expect(app.openCreate).not.toHaveBeenCalled();
-    await press(row("Leave them out"));
-    expect(app.openCreate).toHaveBeenLastCalledWith("place", expect.objectContaining({ id: "p1" }), { details: true, line: expect.stringMatching(/^(hours|where)$/) });
+    expect(q("[data-studio]")).toBeNull();
+    expect(q("[data-mv2='wz'][data-look]")).not.toBeNull();
+    cleanup();
+    app.createPreset = { part: "name" };                 // a press on its name in the preview
+    await editor({ kind: "place", editing: place });
+    const name = q("[data-line='name']")!;
+    expect(name.hasAttribute("data-open")).toBe(true);
+    fireEvent.change(within(name).getByRole("textbox", { name: "Name" }), { target: { value: " " } });
+    await press(q("[data-live]"));
+    expect(app.toast).toHaveBeenCalledWith("Give it a name first", "gold");
+    expect(app.updatePlace).not.toHaveBeenCalled();
+    fireEvent.change(within(name).getByRole("textbox", { name: "Name" }), { target: { value: "Hope House" } });
+    await press(q("[data-live]"));
+    expect(app.updatePlace.mock.calls[0]).toEqual(["p1", expect.objectContaining({ name: "Hope House" }), expect.any(Function)]);
   });
   it("a moved pin writes the address of its new spot, and the owner can still change the words (founder, 2026-12-26)", async () => {
     app.createPreset = { part: "where" };                 // whoever still asks for the part lands on its line
@@ -638,44 +644,44 @@ describe("changing a listing on the page itself", () => {
 
 describe("from one page to another in the editor", () => {
   it("offers their own page, their places and what is coming up, and opens the one pressed in the same look", async () => {
-    await editor({ kind: "place", editing: place });
+    await editor({ kind: "event", editing: app.ownEvents[0] });
     const which = within(screen.getByRole("group", { name: "Which page to look at" })).getAllByRole("button");
     expect(which.map((b) => b.textContent)).toEqual(["My page", "Hope Hall", "Open evening"]);
-    expect(which[1].getAttribute("aria-pressed")).toBe("true");
+    expect(which[2].getAttribute("aria-pressed")).toBe("true");
     await press(q("[data-choice='page']")!);
-    await press(which[2]);
-    expect(app.openCreate).toHaveBeenCalledWith("event", app.ownEvents[0], { view: "page" });
+    await press(which[1]);
+    expect(app.openCreate).toHaveBeenCalledWith("place", expect.objectContaining({ id: "p1" }), { view: "page" });
   });
   it("asks first when there are changes that are not live, and then goes where they were going", async () => {
-    await editor({ kind: "place", editing: place });
+    await editor({ kind: "event", editing: app.ownEvents[0] });
     await press(q("[data-part='name']"));
     fireEvent.change(within(top()).getByRole("textbox", { name: "What is it called?" }), { target: { value: "Hope House" } });
     await press(row("Done"));
-    await press(screen.getByRole("button", { name: "Open evening" }));
+    await press(screen.getByRole("button", { name: "Hope Hall" }));
     expect(app.openCreate).not.toHaveBeenCalled();
     await press(row("Leave them out"));
-    expect(app.openCreate).toHaveBeenCalledWith("event", app.ownEvents[0], { view: "pull" });
+    expect(app.openCreate).toHaveBeenCalledWith("place", expect.objectContaining({ id: "p1" }), { view: "pull" });
     expect(app.closeCreate).not.toHaveBeenCalled();
   });
   it("however many are looked at, one Back leaves them all and focus is where it started", async () => {
     const Flow = () => {
       const [at, setAt] = React.useState<Any | null>(null);
       Object.assign(app, { openCreate: (kind: string, editing: Any) => setAt({ kind, editing }), closeCreate: () => setAt(null) });
-      return el("div", null, el("button", { onClick: () => setAt({ kind: "place", editing: place }) }, "See and change"), at ? el(w.CreateFlow, at) : null);
+      return el("div", null, el("button", { onClick: () => setAt({ kind: "event", editing: app.ownEvents[0] }) }, "See and change"), at ? el(w.CreateFlow, at) : null);
     };
     await show(el(Flow));
     const opener = screen.getByRole("button", { name: "See and change" });
     opener.focus();
     await press(opener);
-    for (const name of ["Open evening", "Hope Hall", "Open evening"]) {
-      const chip = within(screen.getByRole("group", { name: "Which page to look at" })).getByRole("button", { name });
-      chip.focus();
-      await press(chip);
-    }
-    expect(q("[data-studio]")!.dataset.studio).toBe("event");
+    const go = async (chip: HTMLElement) => { chip.focus(); await press(chip); };
+    await go(within(screen.getByRole("group", { name: "Which page to look at" })).getByRole("button", { name: "Hope Hall" }));
+    expect(q("[data-studio]")).toBeNull();
+    const whose = () => [...document.querySelectorAll<HTMLElement>("[data-whose]")];
+    for (const at of [0, 1]) await go(whose()[at]);           // their main page, and back to the place
+    expect(whose()[1].getAttribute("aria-pressed")).toBe("true");
     expect(guards).toHaveLength(1);
     await back();
-    expect(q("[data-studio]")).toBeNull();
+    expect(q("[role='dialog']")).toBeNull();
     expect(document.activeElement).toBe(opener);
   });
   it("is not offered while something new is being made", async () => {
@@ -853,7 +859,7 @@ describe("Back, one step at a time (founder, 2026-12-24)", () => {
     expect(guards).toHaveLength(0);
   });
   it("the editor keeps what was typed in a part, and asks before it closes, as often as Back is pressed", async () => {
-    await editor({ kind: "place", editing: place });
+    await editor({ kind: "event", editing: app.ownEvents[0] });
     await press(q("[data-part='name']"));
     fireEvent.change(field("What is it called?"), { target: { value: "Hope House" } });
     await back();

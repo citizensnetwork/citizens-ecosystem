@@ -150,7 +150,7 @@ describe("the list and the listing answer each other", () => {
   it("says what is empty, and an empty spot on the listing opens its line", async () => {
     await open();
     expect(title()).toBe("All your details");
-    expect(count()).toMatch(/^2 of \d+ complete$/);
+    expect(count()).toMatch(/^3 of \d+ complete$/);
     expect(q("[data-gap='hours']", stage())!.textContent).toBe("Opening hours");
     expect(live().disabled).toBe(true);
     await press(q("[data-gap='hours']", stage()));

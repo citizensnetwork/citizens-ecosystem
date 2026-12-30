@@ -612,7 +612,8 @@ function CreateFlow({ kind, editing }: { kind: string; editing: { id: string; na
   const line = preset.line || window.CCDetailsList.lineOf(kind, preset.part);
   if (editing && (preset.details || line)) return h(window.DetailsList.Screen, { key: 'details' + kind + editing.id, type: kind === 'place' ? 'place' : 'contributor', item: editing, line, onClose: app.closeCreate });
   // how an organisation or a place looks has an editor of its own: everywhere it is seen, at once
-  if (editing && window.PageLook.takes(kind, preset.part)) return h(window.PageLook.Editor, { key: kind + editing.id, kind: kind as 'contributor' | 'place', item: editing, part: preset.part, view: preset.view, onClose: app.closeCreate });
+  const part = preset.part || (kind === 'place' ? 'look' : undefined);
+  if (editing && window.PageLook.takes(kind, part)) return h(window.PageLook.Editor, { key: kind + editing.id, kind: kind as 'contributor' | 'place', item: editing, part, view: preset.view, onClose: app.closeCreate });
   if (editing) return h(window.Studio.Editor, { key: kind + editing.id, type: kind, item: editing, part: preset.part, view: preset.view, onClose: app.closeCreate });
   return h(New, { kind: kind === 'place' ? 'place' : 'event' });
 }

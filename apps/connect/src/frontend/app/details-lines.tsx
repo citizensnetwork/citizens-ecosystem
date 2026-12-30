@@ -59,6 +59,7 @@ const form = (a: Ask, patch: Partial<Form>, typed?: string) => a.set({ form: { .
 const social = (a: Ask, key: string, v: string) => form(a, { socials: { ...a.d.form.socials, [key]: v } }, key);
 
 // ── the lines everybody has ─────────────────────────────────────────
+const Name = (a: Ask) => h(Field, { icon: L.iconOf(a.book, a.line), label: W().line[a.type].name, maxLength: 200, value: a.d.form.name || '', change: (name) => form(a, { name }, 'name') });
 const Kinds = (a: Ask) => h(window.Studio.KindEdit, { f: a.d.form, set: (patch: Partial<Form>) => form(a, patch), type: a.type });
 const Where = (a: Ask) => h(window.Studio.WhereEdit, { f: a.d.form, set: (patch: Partial<Form>) => form(a, patch, 'where'), type: a.type, ctx: a.ctx, onWait: a.wait });
 
@@ -235,7 +236,7 @@ function Yours(a: Ask) {
   return h(Field, { icon: L.iconOf(a.book, a.line), label: k.label, hint: k.hint, inputMode: link ? 'url' : undefined, maxLength: link ? 500 : L.LINE_MAX, value: now.words, wrong: link && wrong(now.words), change: (words) => put({ words }, 'words') });
 }
 
-const EDITORS: Record<string, (a: Ask) => ReturnType<typeof h> | null> = { kind: Kinds, where: Where, hours: Hours, contact: Contact, web: Web, book: Booking, know: Know, tags: Tags, story: Story };
+const EDITORS: Record<string, (a: Ask) => ReturnType<typeof h> | null> = { name: Name, kind: Kinds, where: Where, hours: Hours, contact: Contact, web: Web, book: Booking, know: Know, tags: Tags, story: Story };
 const Editor = (a: Ask) => h(L.own(a.line) ? Yours : a.line === 'offers' ? (a.type === 'place' ? PlaceOffers : Services) : EDITORS[a.line], a);
 
 /** What a line says of itself on the list. */
@@ -251,6 +252,7 @@ function summary(line: string, a: Pick<Ask, 'type' | 'd' | 'book' | 'know' | 'ta
   }
   const names = (keys: string[]) => platforms().filter((p) => keys.indexOf(p.key) !== -1).map((p) => p.label);
   switch (line) {
+    case 'name': return f.name || '';
     case 'kind': { const c = window.DATA.getItemCategory({ type, category: f.category }); return c ? c.name : ''; }
     case 'where': return (type === 'place' ? f.address : f.noFixedLocation ? N.online : f.location) || '';
     case 'hours': return [f.openHours, d.closed.length ? N.closedOn(d.closed.length) : ''].filter(Boolean).join(', ');

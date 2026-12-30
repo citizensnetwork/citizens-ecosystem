@@ -79,7 +79,7 @@ async function read(w: Who, book: Book): Promise<Stored> {
 }
 
 // ── saving ──────────────────────────────────────────────────────────
-const FORM_LINES = ['kind', 'where', 'hours', 'contact', 'web', 'book', 'know', 'helps', 'collab', 'tags'];
+const FORM_LINES = ['name', 'kind', 'where', 'hours', 'contact', 'web', 'book', 'know', 'helps', 'collab', 'tags'];
 const must = (r: { error: unknown }) => { if (r.error) throw r.error; };
 
 async function saveStory(w: Who, story: Record<string, string>) {

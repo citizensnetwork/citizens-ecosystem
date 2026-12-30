@@ -29,7 +29,7 @@ export interface Holiday { day: string; name: string }
 export interface Book { live: boolean; kinds: LineKind[]; choices: Choice[]; holidays: Holiday[]; months: Record<string, number> }
 /** The part of studio-lib's form this list changes. The rest of the form goes along untouched. */
 export interface Form {
-  category: string; website: string; socials: Record<string, string>; words: Words | null; openHours?: string; phone?: string; address?: string; location?: string; contactEmail?: string;
+  name?: string; category: string; website: string; socials: Record<string, string>; words: Words | null; openHours?: string; phone?: string; address?: string; location?: string; contactEmail?: string;
   noFixedLocation?: boolean; openToCollaborate?: boolean; volunteeringEnabled?: boolean; lat?: number | null; lng?: number | null; needsConfirm?: boolean;
   details?: { cost: string; costWords: string; booking: string; know: string[] } | null;
 }
@@ -97,18 +97,19 @@ export const dayOf = (now: number) => new Intl.DateTimeFormat('en-CA', { timeZon
 
 // ── the lines ───────────────────────────────────────────────────────
 const BASE: Record<Kind, string[]> = {
-  place: ['kind', 'where', 'hours', 'contact', 'web', 'book', 'know', 'offers', 'helps', 'tags', 'story'],
+  place: ['name', 'kind', 'where', 'hours', 'contact', 'web', 'book', 'know', 'offers', 'helps', 'tags', 'story'],
   contributor: ['kind', 'where', 'contact', 'web', 'offers', 'helps', 'team', 'collab', 'tags', 'story'],
 };
-const GROUP: Record<string, string> = { kind: 'is', where: 'there', hours: 'there', contact: 'reach', web: 'reach', book: 'reach', know: 'inside', offers: 'inside', helps: 'join', team: 'join', collab: 'join', tags: 'found', story: 'story' };
-const ICON: Record<string, string> = { kind: 'LayoutGrid', where: 'MapPin', hours: 'Clock', contact: 'Phone', web: 'Globe', book: 'Ticket', know: 'Info', offers: 'ShoppingBag', helps: 'HandHeart', team: 'UserPlus', collab: 'Handshake', tags: 'Tag', story: 'BookOpen' };
-/** The line that a part of the page belongs to (the parts are studio-lib.tsx's). A part that has none is looks, and stays in the page editor. */
-const LINE_OF: Record<string, string> = { kind: 'kind', where: 'where', hours: 'hours', booking: 'book', know: 'know', guests: 'helps', about: 'story', services: 'offers', reach: 'web', tags: 'tags' };
-const lineOf = (type: string, part?: string): string => (type === 'event' || !part ? '' : LINE_OF[part] || '');
+const GROUP: Record<string, string> = { name: 'is', kind: 'is', where: 'there', hours: 'there', contact: 'reach', web: 'reach', book: 'reach', know: 'inside', offers: 'inside', helps: 'join', team: 'join', collab: 'join', tags: 'found', story: 'story' };
+const ICON: Record<string, string> = { name: 'Type', kind: 'LayoutGrid', where: 'MapPin', hours: 'Clock', contact: 'Phone', web: 'Globe', book: 'Ticket', know: 'Info', offers: 'ShoppingBag', helps: 'HandHeart', team: 'UserPlus', collab: 'Handshake', tags: 'Tag', story: 'BookOpen' };
+/** The line that a part of the page belongs to (the parts are studio-lib.tsx's). A part that has none is looks, and stays in the page editor;
+ *  an organisation's name is not theirs to change here. */
+const LINE_OF: Record<string, string> = { name: 'name', kind: 'kind', where: 'where', hours: 'hours', booking: 'book', know: 'know', guests: 'helps', about: 'story', services: 'offers', reach: 'web', tags: 'tags' };
+const lineOf = (type: string, part?: string): string => (type === 'event' || !part || (type === 'contributor' && part === 'name') ? '' : LINE_OF[part] || '');
 /** Answered with one press, so they never count as empty. */
 const SWITCHES = ['helps', 'team', 'collab'];
 /** Without these there is no listing, so they cannot be set aside. */
-const MUST = ['kind', 'where'];
+const MUST = ['name', 'kind', 'where'];
 const own = (line: string) => (line.indexOf('x-') === 0 ? line.slice(2) : '');
 const kindOf = (book: Book, line: string) => book.kinds.find((k) => k.key === own(line)) || null;
 const kindsFor = (book: Book, type: Kind, category: string) => book.kinds.filter((k) => k.kinds.indexOf(type) !== -1 && k.categories.indexOf(category) !== -1);
@@ -121,7 +122,7 @@ function linesFor(type: Kind, d: Draft, book: Book, role: { kind: boolean }): st
     helps: type === 'place' || !!d.buttons, team: !!d.buttons, tags: !!d.form.words, story: !!d.story,
   };
   const base = BASE[type].filter((l) => has[l] !== false);
-  const at = base[0] === 'kind' ? 1 : 0;
+  const at = base.indexOf('kind') + 1;
   return base.slice(0, at).concat(kindsFor(book, type, d.form.category).map((k) => 'x-' + k.key), base.slice(at));
 }
 const groupOf = (line: string) => (own(line) ? 'yours' : GROUP[line]);
@@ -141,6 +142,7 @@ function filled(line: string, type: Kind, d: Draft): boolean {
   const f = d.form;
   if (own(line)) return answered(d.lines[own(line)]);
   switch (line) {
+    case 'name': return !!text(f.name);
     case 'kind': return !!f.category;
     case 'where': return type === 'place' ? !!text(f.address) : !!f.noFixedLocation || !!text(f.location);
     case 'hours': return !!text(f.openHours);
@@ -162,6 +164,7 @@ function valueOf(line: string, type: Kind, d: Draft): unknown {
   const f = d.form;
   if (own(line)) { const a = d.lines[own(line)]; return answered(a) || (a && a.times.some((x) => !!text(x.n))) ? { w: text(a.words), p: a.picks, t: a.times.filter((x) => !!text(x.n)) } : null; }
   switch (line) {
+    case 'name': return text(f.name);
     case 'kind': return f.category;
     case 'where': return type === 'place' ? [text(f.address), f.lat, f.lng] : [f.noFixedLocation ? '' : text(f.location), !!f.noFixedLocation];
     case 'hours': return [text(f.openHours), d.closed.slice().sort()];
