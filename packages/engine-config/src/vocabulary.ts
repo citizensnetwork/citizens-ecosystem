@@ -417,6 +417,8 @@ export const MESSAGES = {
   // mark before it (a verse number, a footnote sign). Empty by default: a world shows none.
   'screen.signIn.epigraph': { channel: 'screen', renderedBy: 'app', default: '' },
   'screen.signIn.epigraphNumber': { channel: 'screen', renderedBy: 'app', default: '' },
+  // One line on the sign-in screen that says what is here. Empty by default: a world shows none.
+  'screen.signIn.about': { channel: 'screen', renderedBy: 'app', default: '' },
   'screen.offline.body': {
     channel: 'screen',
     renderedBy: 'app',
@@ -783,6 +785,11 @@ export const RESERVED_ADDRESS_WORDS: ReadonlySet<string> = new Set([
   'c',
   'u',
   'upgrade',
+  // the plain pages that need no app
+  'about',
+  'browse',
+  'page',
+  'sitemap',
   // staff tabs
   'applications',
   'overview',

@@ -45,6 +45,9 @@ export declare function ownPagesSource(): string;
 /** Security headers on the front door's own pages only, plus X-Robots-Tag on the coming-soon pages. */
 export declare function hubHeaders(isDev?: boolean): HubHeaderRule[];
 
+/** Apps with a sitemap of their own, whose public API a search engine may ask while it draws a page. */
+export declare const SEARCHABLE_APPS: readonly string[];
+
 /** The text of public/robots.txt. */
 export declare function robotsTxt(): string;
 

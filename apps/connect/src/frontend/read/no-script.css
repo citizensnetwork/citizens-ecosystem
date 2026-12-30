@@ -1,0 +1,8 @@
+/* Only when the app cannot run (linked inside <noscript>): the boot screen steps aside for the words the page came with. */
+.cc-boot { display: none; }
+.cc-read { max-width: 42rem; margin: 0 auto; padding: 2rem 1.25rem; line-height: 1.55; }
+.cc-read h1 { font-size: 1.75rem; margin-bottom: 0.75rem; }
+.cc-read p, .cc-read ul, .cc-read dl { margin: 0 0 1rem; }
+.cc-read a { text-decoration: underline; }
+.cc-read dt { font-weight: 600; }
+.cc-read dd { margin: 0; }

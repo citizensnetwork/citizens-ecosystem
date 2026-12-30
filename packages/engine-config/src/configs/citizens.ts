@@ -97,6 +97,8 @@ export const citizensConfiguration: Configuration = {
       'screen.signIn.epigraph':
         '"Now, therefore, you are no longer strangers and foreigners, but fellow —"',
       'screen.signIn.epigraphNumber': '19',
+      'screen.signIn.about':
+        'Christian businesses, events, media, art, courses, markets and freelancers, all on one map',
       'screen.settings.weeklyDigest': 'A weekly summary of Kingdom activity',
       'email.signOff':
         'Connecting the Kingdom — one citizen, one contributor, one need at a time.\nThe Citizens Connect team',

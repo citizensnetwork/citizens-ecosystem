@@ -156,15 +156,23 @@ function hubHeaders(isDev = false) {
   ];
 }
 
-/** robots.txt: everything may be crawled except the apps' API routes. */
+/**
+ * Apps that write a sitemap of their own (at <app>/sitemap.xml) and draw their public pages from their public API (<app>/api/v1/). A search
+ * engine runs the page to read it, so it must be able to ask that API; the answers themselves carry X-Robots-Tag: noindex.
+ */
+const SEARCHABLE_APPS = Object.freeze(['connect']);
+
+/** robots.txt: everything may be crawled except the apps' API routes, and what a page of a searchable app needs to draw itself. */
 function robotsTxt() {
   return (
     [
       'User-agent: *',
       'Allow: /',
       ...APP_SLUGS.map((slug) => `Disallow: ${PATH_ROOT}/${slug}/api/`),
+      ...SEARCHABLE_APPS.map((slug) => `Allow: ${PATH_ROOT}/${slug}/api/v1/`),
       '',
       `Sitemap: ${SITE_ORIGIN}/sitemap.xml`,
+      ...SEARCHABLE_APPS.map((slug) => `Sitemap: ${SITE_ORIGIN}${PATH_ROOT}/${slug}/sitemap.xml`),
     ].join('\n') + '\n'
   );
 }
@@ -184,6 +192,7 @@ function sitemapXml() {
 module.exports = {
   CONNECT_ROOT_PAGES,
   HUB_PAGES,
+  SEARCHABLE_APPS,
   contentSecurityPolicy,
   hubHeaders,
   hubRedirects,

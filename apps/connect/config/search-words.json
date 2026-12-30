@@ -1,0 +1,345 @@
+{
+  "about": "Every word Google, AI search and shared links read about Connect, in one place. The words lead with what people type; the Kingdom phrases are the voice. {where} becomes \" in <town>\" from the listings themselves, or nothing.",
+  "tagline": "Connecting the Kingdom",
+  "city": "Pretoria",
+  "country": "ZA",
+  "locale": "en-ZA",
+  "timeZone": "Africa/Johannesburg",
+  "openToSearch": {
+    "list": 1,
+    "category": 3,
+    "ownWords": 40
+  },
+  "screens": {
+    "home": {
+      "title": "Christian events, businesses and places on one map",
+      "description": "Christian businesses, events, media, art, courses, markets and freelancers on one map. See where Christians in Pretoria gather, serve and do business.",
+      "heading": "The Christian map of events, places and businesses",
+      "lines": [
+        "Christian businesses, events, socials, media, art, courses, markets and freelancers, all on one map.",
+        "See where Christians in Pretoria gather, serve and do business. Look around as a guest, nothing to sign up for first."
+      ]
+    },
+    "explore": {
+      "title": "Explore Christian events, places and organisations",
+      "description": "What's on this week, new places, organisations to follow and people who can help. Explore the Christian community in Pretoria.",
+      "heading": "Explore the Christian community",
+      "lines": [
+        "What's on this week, new places, and organisations worth following."
+      ]
+    },
+    "do": {
+      "title": "Things to do with other Christians",
+      "description": "Join something this week: sport, meals, prayer, serving and community projects with Christians near you.",
+      "heading": "Things to do with other Christians",
+      "lines": [
+        "Join something this week: sport, meals, prayer and serving."
+      ]
+    },
+    "lets": {
+      "title": "Christian meet-ups this week",
+      "description": "Small weekly meet-ups anyone can join. Say you're in, bring a friend, or start one of your own.",
+      "heading": "Christian meet-ups this week",
+      "lines": [
+        "Small weekly meet-ups anyone can join, or start one of your own."
+      ]
+    },
+    "community": {
+      "title": "Christian community projects",
+      "description": "Ideas for making the city better, from the people who live in it. Vote for a Kingdom Project or suggest your own.",
+      "heading": "Christian community projects",
+      "lines": [
+        "Ideas for making the city better, from the people who live in it."
+      ]
+    }
+  },
+  "aboutPage": {
+    "title": "What is Citizens Connect?",
+    "description": "Citizens Connect puts Christian events, churches, organisations and businesses on one map, so Kingdom citizens can find each other. Free to look around.",
+    "heading": "What is Citizens Connect?",
+    "intro": "Citizens Connect is a map of Christian life, free to look around. It's for Christian businesses, events, socials, freelancers, art, media, courses and markets, starting in Pretoria, South Africa.",
+    "parts": [
+      {
+        "heading": "What you can find",
+        "lines": [
+          "Christian events: worship evenings, socials, markets, courses, sport and breakfasts.",
+          "Christian businesses, media, artists and freelancers, with what they do and how to reach them.",
+          "Places to go, on a map, with directions.",
+          "Community projects, and people to serve with."
+        ]
+      },
+      {
+        "heading": "Why it exists",
+        "lines": [
+          "A whole Christian economy is at work around us, and most Christians only ever see a corner of it. Connect puts it where everyone can see it, so it's easier to join in, work together and meet a need.",
+          "The name comes from Ephesians 2:19: no longer strangers, but fellow citizens. That's the unity we're after, and Kingdom lifestyle is what it looks like on an ordinary Tuesday."
+        ]
+      },
+      {
+        "heading": "Can my organisation be on it?",
+        "lines": [
+          "Yes. Churches, ministries, non-profits, businesses, makers and media can all list what they do. Open Me and choose Add an organisation."
+        ]
+      },
+      {
+        "heading": "Who runs it",
+        "lines": [
+          "Citizens Connect is one of the Citizens Economy apps, run by Kingdom Expression, a registered business in South Africa."
+        ]
+      }
+    ]
+  },
+  "browse": {
+    "title": "Christian events, places and organisations",
+    "description": "Everything on Citizens Connect in plain lists: Christian events, places, organisations and services.",
+    "heading": "What's on Connect",
+    "intro": "Everything on the map, as plain lists."
+  },
+  "kinds": {
+    "events": {
+      "title": "Christian events{where}",
+      "description": "Christian events coming up{where}: dates, times and where to go.",
+      "intro": "What's coming up, soonest first.",
+      "empty": "Nothing on the calendar right now. The map may have something new.",
+      "more": "See the time, the place and who's hosting."
+    },
+    "places": {
+      "title": "Christian places{where}",
+      "description": "Christian places to visit{where}, with addresses, opening hours and directions.",
+      "intro": "Places to visit, each one on the map.",
+      "empty": "No places here yet.",
+      "more": "See the address, the opening hours and what's on there."
+    },
+    "organisations": {
+      "title": "Christian organisations and businesses{where}",
+      "description": "Christian organisations, ministries and businesses{where}: what they do and how to get involved.",
+      "intro": "Who's doing what, and how to join in.",
+      "empty": "No organisations here yet.",
+      "more": "See their events, their places and how to get involved."
+    },
+    "services": {
+      "title": "Services from Christian organisations{where}",
+      "description": "Sound, catering, photography, venues and more from Christian organisations{where}.",
+      "intro": "People you can book for your next event.",
+      "empty": "No services here yet.",
+      "more": ""
+    }
+  },
+  "categories": {
+    "events": {
+      "worship-prayer": {
+        "many": "Christian worship and prayer events",
+        "one": "worship and prayer"
+      },
+      "church-services": {
+        "many": "Church services",
+        "one": "church service"
+      },
+      "outreach-missions": {
+        "many": "Christian outreach and mission events",
+        "one": "Christian outreach"
+      },
+      "markets-expos": {
+        "many": "Christian markets and expos",
+        "one": "Christian market"
+      },
+      "sport-recreation": {
+        "many": "Christian sport and outdoor events",
+        "one": "Christian sport"
+      },
+      "arts-culture": {
+        "many": "Christian music, arts and culture events",
+        "one": "Christian arts"
+      },
+      "social-gatherings": {
+        "many": "Christian social events",
+        "one": "Christian social"
+      },
+      "community-upliftment": {
+        "many": "Christian community service events",
+        "one": "community service"
+      },
+      "education-equipping": {
+        "many": "Christian courses and workshops",
+        "one": "Christian workshop"
+      },
+      "marriage-family": {
+        "many": "Christian marriage and family events",
+        "one": "marriage and family"
+      },
+      "mens-community": {
+        "many": "Christian men's events",
+        "one": "Christian men's event"
+      },
+      "womens-community": {
+        "many": "Christian women's events",
+        "one": "Christian women's event"
+      },
+      "youth-students": {
+        "many": "Christian youth and student events",
+        "one": "Christian youth event"
+      },
+      "kids": {
+        "many": "Christian kids' events",
+        "one": "Christian kids' event"
+      },
+      "care-recovery": {
+        "many": "Christian care and recovery events",
+        "one": "Christian care and support"
+      },
+      "conferences-summits": {
+        "many": "Christian conferences",
+        "one": "Christian conference"
+      }
+    },
+    "places": {
+      "churches-ministries": {
+        "many": "Churches to visit",
+        "one": "Church"
+      },
+      "hospitality-cafes": {
+        "many": "Christian coffee shops and cafés",
+        "one": "Christian café"
+      },
+      "recreation-sport": {
+        "many": "Christian sport and recreation places",
+        "one": "Christian recreation"
+      },
+      "media-broadcasting": {
+        "many": "Christian radio stations and studios",
+        "one": "Christian media"
+      },
+      "retail-shopping": {
+        "many": "Christian shops and bookshops",
+        "one": "Christian shop"
+      },
+      "health-wellness": {
+        "many": "Christian health and wellness",
+        "one": "Christian health and wellness"
+      },
+      "education-training": {
+        "many": "Christian schools and training centres",
+        "one": "Christian training"
+      },
+      "arts-creative": {
+        "many": "Christian art and creative spaces",
+        "one": "Christian creative space"
+      },
+      "christian-businesses": {
+        "many": "Christian businesses to visit",
+        "one": "Christian business"
+      },
+      "safe-spaces": {
+        "many": "Christian counselling and safe spaces",
+        "one": "Safe space"
+      }
+    },
+    "organisations": {
+      "churches-ministries": {
+        "many": "Churches and ministries",
+        "one": "Church"
+      },
+      "outreach-missions": {
+        "many": "Christian outreach and mission organisations",
+        "one": "Christian outreach"
+      },
+      "markets-expos": {
+        "many": "Christian market organisers",
+        "one": "Christian market"
+      },
+      "christian-businesses": {
+        "many": "Christian businesses",
+        "one": "Christian business"
+      },
+      "sport-recreation": {
+        "many": "Christian sport and outdoor groups",
+        "one": "Christian sport and outdoors"
+      },
+      "social-gatherings": {
+        "many": "Christian social groups",
+        "one": "Christian social group"
+      },
+      "arts-culture": {
+        "many": "Christian artists and creatives",
+        "one": "Christian arts"
+      },
+      "media-broadcasting": {
+        "many": "Christian media",
+        "one": "Christian media",
+        "intro": "Where Christian media meets: radio, video, podcasts and print."
+      },
+      "retreat-healing": {
+        "many": "Christian retreats",
+        "one": "Christian retreat"
+      },
+      "clinic": {
+        "many": "Christian clinics",
+        "one": "Christian clinic"
+      },
+      "education-equipping": {
+        "many": "Christian training organisations",
+        "one": "Christian training"
+      },
+      "rehab-development": {
+        "many": "Christian rehab and development centres",
+        "one": "Christian rehab and development"
+      }
+    },
+    "services": {
+      "photography": {
+        "many": "Christian photographers"
+      },
+      "videography": {
+        "many": "Christian videographers"
+      },
+      "graphic-design": {
+        "many": "Christian graphic designers"
+      },
+      "worship-band": {
+        "many": "Worship bands for hire"
+      },
+      "solo-musician": {
+        "many": "Christian musicians for hire"
+      },
+      "speakers": {
+        "many": "Christian speakers"
+      },
+      "catering": {
+        "many": "Christian caterers"
+      },
+      "halls": {
+        "many": "Christian halls and venues for hire"
+      },
+      "pa-hire": {
+        "many": "Sound hire for churches and events"
+      },
+      "sound-engineer": {
+        "many": "Sound engineers for churches and events"
+      },
+      "live-streaming": {
+        "many": "Live streaming for churches and events"
+      }
+    }
+  },
+  "listing": {
+    "organisation": "{name}: {what}{where}",
+    "place": "{name}: {what}{where}",
+    "event": "{name}, {day}{where}",
+    "plain": "{name}{where}",
+    "labels": {
+      "when": "When",
+      "where": "Where",
+      "hours": "Open",
+      "host": "Hosted by",
+      "website": "Website",
+      "events": "Coming up",
+      "places": "Places",
+      "lists": "More on Connect",
+      "map": "Open the map",
+      "about": "About Connect",
+      "open": "Open in Connect",
+      "privacy": "Privacy",
+      "terms": "Terms"
+    }
+  }
+}

@@ -31,6 +31,17 @@ const HOME_NAV = { page: 'home', params: {} };
 const plainNav = (n) => {
   try { return { page: n.page, params: JSON.parse(JSON.stringify(n.params || {})) }; } catch (e) { return HOME_NAV; }
 };
+// The title the page came with, when the build or the server wrote one for this very screen: the page names its own address (canonical).
+// Another screen served the same file (Settings, say) is not the one it names, and says its title itself.
+function servedTitle() {
+  const link = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+  const named = link && ROUTES.routeFromAppLink(link.href);
+  const path = appPath() || '';
+  const here = ROUTES.navFromPath(path, '');
+  return named && here.ok && named.canonical === here.canonical ? { path, title: document.title } : null;
+}
+const SERVED = servedTitle();
+
 // Where the address bar says we are on page load (a deep link, or a refresh), plus
 // the history.state we stamped on this entry if it is a reload of a screen we opened.
 function readBootRoute() {
@@ -3962,6 +3973,7 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
   }, [nav.page, nav.params.id, eventRows, placeRows, feedsSettled]);
   const entityStatus = useCallback((kind, id) => {
     if (kind === 'profile') {
+      if (!id) return 'loading';   // a /c/<name> link whose Contributor is still being looked up (below)
       if (contributors.some((c) => c.id === id)) return 'ready';
       return feedsSettled.contributors || !isRealId(id) ? 'missing' : 'loading';
     }
@@ -3980,7 +3992,8 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
     if (nav.page === 'event') { const e = eventRows.find((x) => x.id === p.id); name = e && e.title; }
     else if (nav.page === 'place') { const x = placeRows.find((y) => y.id === p.id); name = x && x.name; }
     else if (nav.page === 'profile') { const c = contributors.find((y) => y.id === p.id); name = c && c.name; }
-    document.title = ROUTES.titleFor(nav, name);
+    // the page this address was served with has a title of its own (scripts/search-head.js): it stays for as long as the address does
+    document.title = SERVED && appPath() === SERVED.path ? SERVED.title : ROUTES.titleFor(nav, name);
   }, [nav, eventRows, placeRows, contributors]);
 
   useEffect(() => { window.__cc = { go, setRole, openCreate, closeCreate, setNav, submitApplication, reviewApplication, completeOnboarding, createEvent, createPlace, sendBroadcast }; });

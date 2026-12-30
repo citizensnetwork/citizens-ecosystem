@@ -6,6 +6,7 @@
  */
 import { describe, it, expect, beforeAll } from "vitest";
 import nextConfig, { LEGAL_PAGES } from "../../../next.config";
+import words from "../../../config/search-words.json";
 import { loadFrontend } from "./support/loadFrontend";
 
 type Nav = { page: string; params: Record<string, unknown> };
@@ -16,6 +17,9 @@ let R: Routes;
 let rewrites: Rewrite[];
 /** The rewrites to the legal pages (static HTML), kept apart from the app's own. */
 let legal: Rewrite[];
+/** The plain pages that need no script (src/lib/search), apart from the app's own too. */
+let plain: Rewrite[];
+const isPlain = (r: Rewrite) => /^\/api\/(browse|sitemap)(\/|$)/.test(r.destination);
 
 const escapeRegExp = (literal: string) => literal.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
@@ -27,15 +31,36 @@ beforeAll(async () => {
   R = loadFrontend("routes.tsx").CC_ROUTES as Routes;
   const all = (await nextConfig.rewrites!()) as Rewrite[];
   legal = all.filter((r) => r.destination.startsWith("/legal/"));
-  rewrites = all.filter((r) => !r.destination.startsWith("/legal/"));
+  plain = all.filter(isPlain);
+  rewrites = all.filter((r) => !r.destination.startsWith("/legal/") && !isPlain(r));
 });
 
 const ID = "0f8fad5b-d9cb-469f-a165-70867728950e";
 
 describe("next.config.ts rewrites ↔ routes.tsx", () => {
-  it("serves the same index.html for every route, and for nothing else", () => {
+  it("serves the app's page for every route: index.html, a screen's own copy of it, or one with a listing's words in it", () => {
     expect(rewrites.length).toBeGreaterThan(10);
-    for (const r of rewrites) expect(r.destination, r.source).toBe("/index.html");
+    const to = Object.fromEntries(rewrites.map((r) => [r.source, r.destination]));
+    const own = Object.fromEntries(Object.entries(to).filter(([, d]) => d !== "/index.html"));
+    expect(own).toEqual({
+      "/explore": "/screens/explore.html", "/discover": "/screens/explore.html", "/do": "/screens/do.html", "/lets": "/screens/lets.html", "/lets/:slug": "/screens/lets.html", "/community": "/screens/community.html",
+      "/c/:key": "/api/page/c/:key", "/p/:key": "/api/page/p/:key", "/e/:key": "/api/page/e/:key", "/e/:key/updates/:update": "/api/page/e/:key",
+    });
+    // each of those copies is one the build writes: a screen with words of its own (config/search-words.json)
+    for (const d of Object.values(own)) if (d.startsWith("/screens/")) expect(Object.keys(words.screens)).toContain(d.slice(9, -5));
+    expect(Object.keys(words.screens).filter((s) => s !== "home").sort()).toEqual([...new Set(Object.values(own).filter((d) => d.startsWith("/screens/")).map((d) => d.slice(9, -5)))].sort());
+  });
+
+  it("the plain pages for search have addresses no screen uses", () => {
+    expect(plain.map((r) => r.source)).toEqual(["/browse", "/browse/:kind", "/browse/:kind/:category", "/about", "/sitemap.xml"]);
+    for (const r of plain) expect(R.PREFIXES).not.toContain(r.source.split("/")[1]);
+  });
+
+  it("asks search to leave a person's own screens and the API alone, and nothing else", async () => {
+    const quiet = (await nextConfig.headers!()).filter((r) => r.headers.some((x) => x.key === "X-Robots-Tag"));
+    for (const r of quiet) expect(r.headers).toEqual([{ key: "X-Robots-Tag", value: "noindex" }]);
+    const firsts = quiet.map((r) => r.source.split("/")[1]).sort();
+    expect(firsts).toEqual(["admin", "api", "apply", "dashboard", "me", "messages", "notifications", "onboarding", "settings", "u", "upgrade"]);
   });
 
   it("covers every path the route table can produce", () => {

@@ -103,7 +103,8 @@ describe("next.config.ts basePath", () => {
       const rules = await (await load(raw)).headers!();
       // the security rule first; after it only the year-long cache rules for content-hashed files (QA plan PR F2)
       expect(rules[0].source, JSON.stringify(raw)).toBe("/:path*");
-      for (const rule of rules.slice(1)) {
+      // (and the rules that keep a person's own screens and the API out of search results: routeRewrites.test.ts holds that list)
+      for (const rule of rules.slice(1).filter((r) => !r.headers.some((h) => h.key === "X-Robots-Tag"))) {
         expect(rule.source).toMatch(/^\/(?:[a-z]+\/)*:file\(/);
         expect(rule.source).not.toContain("(.*)");
         expect(rule.headers).toEqual([{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }]);
@@ -121,8 +122,8 @@ describe("next.config.ts basePath", () => {
     // Under the prefix the same screens are followed by the one old-address rewrite (/api/*), nothing else.
     expect(prefixed.slice(0, plain.length)).toEqual(plain);
     expect(prefixed).toHaveLength(plain.length + 1);
-    // Every rewrite is to the app's index.html, or to one of the static legal pages (public/legal/).
-    for (const r of plain) expect(r.destination, r.source).toMatch(/^\/(index\.html|legal\/[a-z-]+\.html)$/);
+    // Every rewrite is to the app's index.html, to a copy of it (public/screens/, api/page), or to a page of its own (public/legal/, api/browse).
+    for (const r of plain) expect(r.destination, r.source).toMatch(/^\/(index\.html|(legal|screens)\/[a-z-]+\.html|api\/(page|browse|sitemap)(\/(:?[a-z]+))*)$/);
   });
 });
 
@@ -132,7 +133,7 @@ describe("old addresses (next.config.ts)", () => {
       const config = await load(raw);
       expect("redirects" in config, JSON.stringify(raw)).toBe(false);
       for (const r of await config.rewrites!()) {
-        expect(r.destination, r.source).toMatch(/^\/(index\.html|legal\/[a-z-]+\.html)$/);
+        expect(r.destination, r.source).toMatch(/^\/(index\.html|(legal|screens)\/[a-z-]+\.html|api\/(page|browse|sitemap)(\/(:?[a-z]+))*)$/);
         expect(r, r.source).not.toHaveProperty("basePath");
       }
     }

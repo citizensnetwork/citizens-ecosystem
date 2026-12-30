@@ -36,9 +36,9 @@ describe("index.html: no Play CDN, no Google Fonts, the compiled sheet last in <
     expect(hostsIn(index)).not.toContain("fonts.gstatic.com");
   });
 
-  it("links the compiled stylesheet once, as the last stylesheet of <head>", () => {
+  it("links the compiled stylesheet once, as the last stylesheet of <head> (the one inside <noscript> is for a browser that runs nothing)", () => {
     expect(index.match(/<link href="assets\/tailwind\.css" rel="stylesheet" \/>/g)).toHaveLength(1);
-    const sheets = [...head.matchAll(/<link [^>]*rel="stylesheet"[^>]*>|<style>/g)].map((m) => m[0]);
+    const sheets = [...head.replace(/<noscript>[^]*?<\/noscript>/g, "").matchAll(/<link [^>]*rel="stylesheet"[^>]*>|<style>/g)].map((m) => m[0]);
     expect(sheets.at(-1)).toBe('<link href="assets/tailwind.css" rel="stylesheet" />');
   });
 

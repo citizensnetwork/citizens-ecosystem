@@ -19,7 +19,9 @@
      404. next.config.ts rewrites an explicit list of paths here, never a catch-all. -->
 <base href="/" />
 <script src="viewport.js" async></script>
-<title>Citizens Connect</title>
+<!-- What search engines and shared links read. The build writes the words between these marks for every screen that is the same for
+     everybody, and the server writes them for one listing's page (scripts/search-head.js); the wording is config/search-words.json. -->
+<!--search:head--><title>Citizens Connect</title><!--/search:head-->
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml" />
 <!-- Home-screen app (founder yes 2026-11-12): the manifest and the iPhone icon. Every path here and inside
      manifest.json is relative, so it resolves under the base tag above, which is /citizens/connect/ on 219.co.za.
@@ -53,12 +55,13 @@
      replaced injected its rules here, and the screens were styled against that order (the two sheets the app adds
      itself at runtime still come after it). -->
 <link href="assets/tailwind.css" rel="stylesheet" />
+<noscript><link href="read/no-script.css" rel="stylesheet" /></noscript>
 </head>
 <body>
 <!-- The boot screen paints with the HTML and its CSS, before any script (budget: first paint within 1.5 s on a slow
      phone connection). It is the React LoadingSplash's crown, ring and wash, so the hand-over is still; React's first
-     render replaces it. -->
-<div id="root"><div class="cc-boot" role="status" aria-label="Opening Citizens Connect"><img src="assets/citizens-crown.png?v=20261003a" alt="" width="72" height="39" /><span class="cc-boot-ring" aria-hidden="true"></span><p class="cc-boot-words" aria-hidden="true">Connecting the Kingdom</p></div><noscript><p class="cc-boot-words">Citizens Connect needs JavaScript to run.</p></noscript></div>
+     render replaces it. The words the page came with stand behind it, for whoever cannot run the app. -->
+<div id="root"><div class="cc-boot" role="status" aria-label="Opening Citizens Connect"><img src="assets/citizens-crown.png?v=20261003a" alt="" width="72" height="39" /><span class="cc-boot-ring" aria-hidden="true"></span><p class="cc-boot-words" aria-hidden="true">Connecting the Kingdom</p></div><noscript><p class="cc-boot-words">Citizens Connect needs JavaScript to run.</p></noscript><!--search:read--><!--/search:read--></div>
 
 <!-- The libraries, from our own origin (QA plan PR F2, 2026-11-25), each a placeholder the build points at
      vendor/<name>.<hash>.js (scripts/frontend-vendor.js; @citizens/frontend-build `scripts`). They used to come from
