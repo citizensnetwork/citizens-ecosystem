@@ -139,6 +139,12 @@ describe("the compiled stylesheet", () => {
     );
   });
 
+  it("sets the words behind the boot screen in the phone's own font, so they fetch none before the scripts", () => {
+    const font = /\.cc-read\{font-family:([^}]+)\}/.exec(css)?.[1] ?? "";
+    expect(font).toContain("system-ui");
+    expect(font).not.toMatch(/Jakarta|Manrope/);
+  });
+
   it("styles the boot screen", () => {
     expect(css).toMatch(/\.cc-boot\{/);
     expect(css).toMatch(/\.cc-boot-ring\{/);

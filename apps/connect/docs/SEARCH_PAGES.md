@@ -19,6 +19,7 @@ A shared link (WhatsApp, Facebook, X, Slack) is drawn from the same page: the na
 - Titles use the words people type ("Christian events in Pretoria"). The Kingdom phrases are the tagline and the voice of About.
 - No phone number, e-mail address or person's name is read for these pages. A service offered by a person, not an organisation, is left out.
 - Never repeat or hide words to rank. Google's spam policies name keyword stuffing, lists of towns, doorway pages and hidden text.
+- The words behind the boot screen use the phone's own font. In a web font they fetched 27 KB before the scripts and put the guest button about 140 ms later on slow 4G (`cold-entry.spec.ts` keeps it within 3 s).
 - No `llms.txt`: Google says it does not use one.
 
 ## Still open
