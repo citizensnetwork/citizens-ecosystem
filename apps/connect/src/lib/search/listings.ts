@@ -4,7 +4,7 @@
  * The reads use the public key and nobody's session, ask for the same rows /api/v1 gives everybody (approved and not hidden, published,
  * public), and never a phone number, an e-mail address or a person's name. So an answer can be kept for everyone.
  *
- * `open` decides whether search may list it: never a demo listing (lib/demoOwner), never one with hardly a word of its own, never an event
+ * `open` decides whether search may list it: never a demo listing (lib/demoOwner) or a test organisation's (config), never one with hardly a word of its own, never an event
  * that is over. A listing that is not open still opens for people; it only carries "noindex".
  */
 import { createClient } from "@supabase/supabase-js";
@@ -72,6 +72,8 @@ const social = (v: unknown, base: string) => (/^[\w.-]+$/.test(text(v).replace(/
 /** Photo before logo, and no photo on a page that opens without one (the page editor's choice: contributors.page_plain, place_looks). */
 const pictures = (cover: string, logo: string, plain: boolean) => ({ photo: plain ? "" : cover, logo, image: (!plain && cover) || logo, plain });
 const one = (v: unknown) => (Array.isArray(v) ? v[0] : v) as Row | null | undefined;
+/** Whose listings search may hear of: not the demo owner's, and not an organisation kept for trying things out (config, testOrganisations). */
+const forSearch = (ownerId: string | null) => !!ownerId && !isDemoOwner(ownerId) && !words.testOrganisations.ids.includes(ownerId);
 const enough = (own: string) => own.length >= words.openToSearch.ownWords;
 
 export function orgFrom(r: Row, towns: readonly Town[]): Listing {
@@ -89,7 +91,7 @@ export function orgFrom(r: Row, towns: readonly Town[]): Listing {
       social(r.tiktok_handle, "https://www.tiktok.com/@"), social(r.x_handle, "https://x.com/"), https(r.linkedin_url),
     ].filter(Boolean),
     hours: "", start: "", end: "", ownerId: id, placeId: null, timeZone: text(r.timezone) || words.timeZone,
-    open: !!text(r.full_name) && enough(own) && !isDemoOwner(id),
+    open: !!text(r.full_name) && enough(own) && forSearch(id),
   };
 }
 
@@ -103,7 +105,7 @@ export function placeFrom(r: Row, towns: readonly Town[]): Listing {
   return {
     kind: "places", id: text(r.id), path: `/p/${text(r.id)}`, name: text(r.name), words: own, category: text(one(r.categories)?.slug) || null, address, town: townOf(address, lat, lng, towns), lat, lng,
     ...pictures(https(r.image_url), https(look?.logo_url), look?.plain === true), links: [https(r.website)].filter(Boolean), hours: text(r.open_hours), start: "", end: "", ownerId, placeId: null, timeZone: words.timeZone,
-    open: !!text(r.name) && enough(own) && !!ownerId && !isDemoOwner(ownerId),
+    open: !!text(r.name) && enough(own) && forSearch(ownerId),
   };
 }
 
@@ -123,7 +125,7 @@ export function eventFrom(r: Row, towns: readonly Town[], now: number): Listing 
     timeZone: words.timeZone, open: false,
   };
   // An event with no organisation behind it is somebody's own: it opens from a link and stays out of search. So does a members' evening (no words for it).
-  e.open = !!e.name && enough(own) && !!ownerId && !isDemoOwner(ownerId) && !!categoryWords("events", e.category) && !isOver(e, now);
+  e.open = !!e.name && enough(own) && forSearch(ownerId) && !!categoryWords("events", e.category) && !isOver(e, now);
   return e;
 }
 

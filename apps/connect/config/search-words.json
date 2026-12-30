@@ -10,6 +10,12 @@
     "category": 3,
     "ownWords": 40
   },
+  "testOrganisations": {
+    "about": "Organisations kept for trying Connect out. They work in the app like any other; search is never told about them, their places, events or services.",
+    "ids": [
+      "8b611733-57a4-4025-8478-15c76632c486"
+    ]
+  },
   "screens": {
     "home": {
       "title": "Christian events, businesses and places on one map",
@@ -57,32 +63,100 @@
     "title": "What is Citizens Connect?",
     "description": "Citizens Connect puts Christian events, churches, organisations and businesses on one map, so Kingdom citizens can find each other. Free to look around.",
     "heading": "What is Citizens Connect?",
-    "intro": "Citizens Connect is a map of Christian life, free to look around. It's for Christian businesses, events, socials, freelancers, art, media, courses and markets, starting in Pretoria, South Africa.",
+    "intro": "Citizens Connect is a map of Christian life: events, businesses, media, socials, freelancers, art, courses and markets, all in one place. It's free to look around, and it starts in Pretoria, South Africa.",
     "parts": [
       {
-        "heading": "What you can find",
+        "heading": "What is Citizens about?",
         "lines": [
-          "Christian events: worship evenings, socials, markets, courses, sport and breakfasts.",
-          "Christian businesses, media, artists and freelancers, with what they do and how to reach them.",
-          "Places to go, on a map, with directions.",
-          "Community projects, and people to serve with."
+          "Connecting people to the places where they belong, organisations to the people they're looking for, and needs to the people who can meet them.",
+          "A whole Christian economy is at work around us, and most of it goes unseen. Citizens puts it where everyone can see it, so it's easier to join in, work together and be found, however small you are."
+        ],
+        "links": [
+          {
+            "name": "What we believe",
+            "front": "/philosophy"
+          }
         ]
       },
       {
-        "heading": "Why it exists",
-        "lines": [
-          "A whole Christian economy is at work around us, and most Christians only ever see a corner of it. Connect puts it where everyone can see it, so it's easier to join in, work together and meet a need.",
-          "The name comes from Ephesians 2:19: no longer strangers, but fellow citizens. That's the unity we're after, and Kingdom lifestyle is what it looks like on an ordinary Tuesday."
+        "heading": "What can I do on Connect?",
+        "list": [
+          "Explore a map of Christian events, places and organisations.",
+          "Follow the organisations you like, message them, and say you're going to an event.",
+          "Join a small weekly meet-up, or start your own.",
+          "Suggest a community project and get people behind it."
+        ],
+        "links": [
+          {
+            "name": "Open the map",
+            "path": "/"
+          },
+          {
+            "name": "Meet up this week",
+            "path": "/lets"
+          },
+          {
+            "name": "See community projects",
+            "path": "/community"
+          }
+        ]
+      },
+      {
+        "heading": "Who is it for?",
+        "list": [
+          "Anyone looking for friends, something to do or a way to help.",
+          "Churches and ministries that want to be found and work together.",
+          "Christian businesses, makers, artists and freelancers.",
+          "Christian media: radio, music, film, photography and more.",
+          "Non-profits and community groups who could use more hands.",
+          "Teachers and trainers with something to share."
+        ],
+        "links": [
+          {
+            "name": "Find where you fit",
+            "front": "/get-involved"
+          }
         ]
       },
       {
         "heading": "Can my organisation be on it?",
         "lines": [
           "Yes. Churches, ministries, non-profits, businesses, makers and media can all list what they do. Open Me and choose Add an organisation."
+        ],
+        "links": [
+          {
+            "name": "Add your organisation",
+            "path": "/apply"
+          }
         ]
       },
       {
-        "heading": "Who runs it",
+        "heading": "What do you mean by Kingdom?",
+        "lines": [
+          "The whole Christian community: its people, organisations, ideas and everything they do. Citizens are the people in it. Contributors are the organisations and people who serve it.",
+          "Kingdom lifestyle is what that looks like on an ordinary Tuesday: buying from each other, helping each other and showing up."
+        ]
+      },
+      {
+        "heading": "Where does the name come from?",
+        "lines": [
+          "Ephesians 2:19: no longer strangers, but fellow citizens. That's the unity we're after. We're not replacing the work already being done, we're connecting it."
+        ]
+      },
+      {
+        "heading": "Is Connect the only Citizens app?",
+        "lines": [
+          "No. Citizens Vision helps organisations see the difference they make, and Citizens Wear is for Kingdom-aligned clothing brands. Learn, Play, Move and Impact are planned."
+        ],
+        "links": [
+          {
+            "name": "See all the Citizens apps",
+            "front": "/ecosystem"
+          }
+        ]
+      },
+      {
+        "heading": "Who runs it?",
         "lines": [
           "Citizens Connect is one of the Citizens Economy apps, run by Kingdom Expression, a registered business in South Africa."
         ]
@@ -93,7 +167,28 @@
     "title": "Christian events, places and organisations",
     "description": "Everything on Citizens Connect in plain lists: Christian events, places, organisations and services.",
     "heading": "What's on Connect",
-    "intro": "Everything on the map, as plain lists."
+    "intro": "Christian events, businesses, organisations and places on Connect right now. New ones show up here as they join.",
+    "shown": 6,
+    "all": "See all: {list}",
+    "waysIn": "Ways in",
+    "after": [
+      {
+        "heading": "Add yours",
+        "lines": [
+          "Run something Christian? A church, a business, a ministry, a market or a radio station can all have a page here."
+        ],
+        "links": [
+          {
+            "name": "Add your organisation",
+            "path": "/apply"
+          },
+          {
+            "name": "What is Citizens Connect?",
+            "path": "/about"
+          }
+        ]
+      }
+    ]
   },
   "kinds": {
     "events": {

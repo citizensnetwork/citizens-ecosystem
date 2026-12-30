@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { APP_SLUGS, COMING_SOON } from "@citizens/ecosystem";
 import { CONTRIBUTOR_TYPES, EVENT_CATEGORIES, PLACE_CATEGORIES } from "@/lib/categories";
 import { DEMO_OWNER_ID } from "@/lib/demoOwner";
 import { eventFrom, isOver, type Listing, orgFrom, placeFrom } from "@/lib/search/listings";
@@ -28,6 +29,12 @@ describe("which listings search may have", () => {
     expect(org({ id: DEMO_OWNER_ID }).open).toBe(false);
     expect(event({ contributor_id: DEMO_OWNER_ID }).open).toBe(false);
     expect(place({ contributor_id: DEMO_OWNER_ID }).open).toBe(false);
+  });
+  it("never a test organisation, its places or its events, while a visitor still opens them", () => {
+    for (const id of words.testOrganisations.ids) {
+      expect([org({ id }).open, event({ contributor_id: id }).open, place({ contributor_id: id }).open]).toEqual([false, false, false]);
+      expect(listingPage(found(org({ id }))).heading).toBe("Anchor Radio");
+    }
   });
   it("the demo owner is the one the app itself marks", () => {
     expect(readFileSync(join(process.cwd(), "src/frontend/app/listing-pages.tsx"), "utf8")).toContain(`DEMO_OWNER_ID = '${DEMO_OWNER_ID}'`);
@@ -103,6 +110,17 @@ describe("the lists", () => {
     expect(listOf(many(1), "organisations", null)!.title).toBe("Christian organisations and businesses in Pretoria");
     expect(browsePage(many(3), ["organisations", "media-broadcasting"])!.lines).toEqual([words.categories.organisations["media-broadcasting"].intro]);
   });
+  it("What's on shows the listings themselves, a few of each kind, then the whole list, the screens and how to join", () => {
+    const page = browsePage(many(words.browse.shown + 1), [])!;
+    const [orgs, ways] = page.groups;
+    expect(orgs.links).toHaveLength(words.browse.shown);
+    expect(orgs.more!.map((l) => l.path)).toEqual(["/browse/organisations", "/browse/organisations/media-broadcasting"]);
+    expect(ways.links.map((l) => l.path)).toEqual(["/", "/explore", "/do", "/lets", "/community"]);
+    expect(page.after!.flatMap((x) => x.links ?? []).map((l) => l.path)).toEqual(["/apply", "/about"]);
+    // with nothing real to show it still says where to go, and stays out of search
+    expect(browsePage(open([]), [])!.groups.map((g) => g.heading)).toEqual([words.browse.waysIn]);
+    expect(browsePage(open([]), [])!.head.noindex).toBe(true);
+  });
   it("an address that names no list is no page, and an empty list still opens but stays out of search", () => {
     for (const path of [["jobs"], ["events", "members-only"], ["events", "constructor"], ["events", "kids", "x"], ["toString"]]) expect(browsePage(open([]), path), path.join("/")).toBeNull();
     const empty = browsePage(open([]), ["events"])!;
@@ -117,6 +135,24 @@ describe("the lists", () => {
     expect(paths).toEqual(["", "/explore", "/do", "/lets", "/community", "/about", "/browse", "/browse/events", "/browse/places", "/browse/organisations", event().path, place().path, "/c/anchor-radio"]);
     expect(new Set(paths).size).toBe(paths.length);
     expect(openLists(open([]))).toEqual([]);
+  });
+});
+
+describe("About", () => {
+  const page = aboutPage(open([]));
+  it("names every Citizens app there is, built or planned", () => {
+    const said = JSON.stringify(page.parts);
+    for (const name of [...APP_SLUGS, ...COMING_SOON.map((a) => a.slug)]) expect(said.toLowerCase(), name).toContain(name);
+  });
+  it("leads to screens of this app and to the front door's own pages, nowhere else", () => {
+    const hub = readFileSync(join(process.cwd(), "../hub/config/hub-config.js"), "utf8");
+    const links = page.parts!.flatMap((x) => x.links ?? []).map((l) => l.path);
+    for (const to of links.filter((l) => !l.startsWith("/"))) {
+      expect(to).toMatch(/^https:\/\/219\.co\.za\/citizens\/[a-z-]+$/);
+      expect(hub).toContain(`\${PATH_ROOT}/${to.split("/").pop()}\``);
+    }
+    const html = plainPage(page);
+    for (const to of links) expect(html).toContain(`href="${to}"`);
   });
 });
 

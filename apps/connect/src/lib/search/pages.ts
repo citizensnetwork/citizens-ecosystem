@@ -3,7 +3,7 @@ import type { SearchHead } from "../../../scripts/search-head";
 import { sitePrefix } from "@/lib/siteUrl";
 import type { Found, Listing, Offer } from "./listings";
 import { where } from "./town";
-import { categoryWords, DEFAULT_IMAGE, describe, fill, isKind, type Kind, KINDS, oneLine, PUBLIC_SITE, SITE_NAME, words } from "./words";
+import { categoryWords, COVER_IMAGE, DEFAULT_IMAGE, describe, fill, isKind, type Kind, KINDS, oneLine, type Part, partsOf, PUBLIC_SITE, SITE_NAME, words } from "./words";
 
 export interface Link { name: string; path: string; line?: string; image?: string }
 export interface Fact { label: string; text: string; href?: string }
@@ -12,8 +12,10 @@ export interface ReadPage {
   heading: string;
   lines: string[];
   facts: Fact[];
-  groups: { heading: string; links: Link[] }[];
-  parts?: { heading: string; lines: string[] }[];
+  groups: { heading: string; links: Link[]; more?: Link[] }[];
+  /** Our own words before the lists, and after them. */
+  parts?: Part[];
+  after?: Part[];
 }
 
 const L = words.listing.labels;
@@ -140,7 +142,9 @@ export function listOf(open: Open, kind: Kind, category: string | null): List | 
 export const openLists = (open: Open): List[] => KINDS.flatMap((kind) => [null, ...Object.keys(words.categories[kind])].flatMap((c) => { const l = listOf(open, kind, c); return l?.open ? [l] : []; }));
 
 const listLink = (l: List): Link => ({ name: l.title, path: l.path });
-const staticHead = (title: string, description: string, path: string): SearchHead => ({ title: titled(title), description, url: full(path), image: DEFAULT_IMAGE, wide: false, siteName: SITE_NAME });
+const staticHead = (title: string, description: string, path: string): SearchHead => ({ title: titled(title), description, url: full(path), image: COVER_IMAGE, wide: true, siteName: SITE_NAME });
+/** The screens anyone can open, in their own words. */
+const waysIn = (): Link[] => Object.entries(words.screens).map(([screen, said]) => ({ name: said.heading, path: screen === "home" ? "/" : `/${screen}`, line: said.lines.at(-1) }));
 
 /** /browse, /browse/<kind>, /browse/<kind>/<category>: null for anything else. */
 export function browsePage(open: Open, path: readonly string[]): ReadPage | null {
@@ -150,7 +154,15 @@ export function browsePage(open: Open, path: readonly string[]): ReadPage | null
     const lists = openLists(open);
     return {
       head: { ...staticHead(words.browse.title, words.browse.description, "/browse"), noindex: !lists.length }, heading: words.browse.heading, lines: [words.browse.intro], facts: [],
-      groups: KINDS.flatMap((k) => { const own = lists.filter((l) => l.kind === k); return own.length ? [{ heading: fill(words.kinds[k].title, { where: "" }), links: own.map(listLink) }] : []; }),
+      groups: [
+        // the listings themselves, a few of each kind, then the way to the whole list and to its categories
+        ...KINDS.flatMap((k) => {
+          const [all, ...categories] = lists.filter((l) => l.kind === k);
+          return all ? [{ heading: all.title, links: all.links.slice(0, words.browse.shown), more: [{ name: fill(words.browse.all, { list: all.title }), path: all.path }, ...categories.map(listLink)] }] : [];
+        }),
+        { heading: words.browse.waysIn, links: waysIn() },
+      ],
+      after: partsOf(words.browse.after),
     };
   }
   if (!isKind(kind)) return null;
@@ -179,7 +191,7 @@ export function aboutPage(open: Open): ReadPage {
       ...staticHead(said.title, said.description, "/about"),
       jsonLd: [inContext({ "@type": "AboutPage", name: said.title, url: full("/about"), about: { "@type": "WebApplication", name: SITE_NAME, url: PUBLIC_SITE, slogan: words.tagline, description: said.intro, applicationCategory: "LifestyleApplication", operatingSystem: "Any", areaServed: { "@type": "City", name: words.city } } })],
     },
-    heading: said.heading, lines: [said.intro], facts: [], parts: said.parts,
+    heading: said.heading, lines: [said.intro], facts: [], parts: partsOf(said.parts),
     groups: [{ heading: words.browse.heading, links: [...openLists(open).filter((l) => !l.category).map(listLink), { name: words.browse.heading, path: "/browse" }] }],
   };
 }
