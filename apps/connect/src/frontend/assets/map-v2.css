@@ -377,6 +377,7 @@
   --pt-pic: 44px;                           /* ...its picture */
   --pt-row: 56px;                           /* ...its height */
   --pt-tile: 76px;                          /* a Start tile */
+  --pt-door: 280px;                         /* a large way in, side by side from here */
   --pt-count: 24px;                         /* a waiting count */
   --pt-track-w: 46px;                       /* a switch */
   --pt-track-h: 28px;
@@ -5129,6 +5130,19 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   color: var(--text-1);
   cursor: pointer;
 }
+/* across from Back: share it, and its settings */
+[data-mv2='cp-tools'] {
+  position: absolute;
+  z-index: var(--z-sticky);
+  top: var(--space-3);
+  right: var(--space-3);
+  display: flex;
+  gap: var(--space-2);
+}
+[data-mv2='cp-tools'] > [data-mv2='cp-share'] {
+  border-color: var(--theme-line);
+  background: var(--glass-bg);
+}
 [data-mv2='cp-logo'] {
   display: inline-flex;
   border-radius: var(--radius-lg);
@@ -5708,6 +5722,120 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 [data-lp='fact'][data-fact='cost'] [data-lp='fact-val'] > *,
 [data-lp='fact'][data-fact='booking'] [data-lp='fact-val'] > * {
   display: block;
+}
+/* what only some kinds of listing say (listing-lines.tsx): the link that matters most, then one line, one group of chips or one week each */
+[data-mv2='lines'] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+[data-mv2='line-link'] {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--space-2);
+  min-height: var(--hit);
+  max-width: 100%;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-full);
+  background: var(--surface-1);
+  color: var(--text-1);
+  font-size: var(--fs-2);
+  font-weight: var(--fw-semibold);
+  text-decoration: none;
+}
+[data-mv2='line-link'] > span,
+[data-mv2='line-words'] > span:first-child {
+  flex: none;
+  display: inline-flex;
+  color: var(--accent-ink);
+}
+[data-mv2='line-link'][data-first] {
+  align-self: stretch;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-2);
+  font-size: var(--fs-3);
+}
+[data-mv2='line-link'][data-first] > span {
+  width: var(--hit);
+  height: var(--hit);
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+[data-mv2='line-link']:focus-visible,
+[data-mv2='line-rest'] summary:focus-visible {
+  outline: var(--focus-w) solid var(--focus-ring);
+  outline-offset: var(--focus-offset);
+}
+[data-mv2='line-words'] {
+  display: flex;
+  gap: var(--space-3);
+  min-width: 0;
+  margin: 0;
+}
+[data-mv2='line-words'] > span:first-child {
+  padding-top: var(--space-1);
+}
+[data-mv2='line-words'] :is(b, small),
+[data-mv2='line-times'] :is(b, span) {
+  display: block;
+  overflow-wrap: anywhere;
+}
+[data-mv2='line-words'] b,
+[data-mv2='line-times'] b {
+  font-weight: var(--fw-semibold);
+}
+[data-mv2='line-words'] small,
+[data-mv2='line-times'] span {
+  font-size: var(--fs-1);
+  line-height: var(--lh-1);
+  color: var(--text-2);
+}
+[data-mv2='line-group'] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+[data-mv2='line-group'] h3 {
+  margin: 0;
+  font-size: var(--fs-2);
+  line-height: var(--lh-2);
+  font-weight: var(--fw-semibold);
+  color: var(--text-2);
+}
+[data-mv2='line-times'] {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+[data-mv2='line-times'] li {
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--divider);
+}
+[data-mv2='line-times'] li:last-child {
+  border-bottom: 0;
+}
+[data-mv2='line-rest'] summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--hit);
+  color: var(--accent-ink);
+  font-weight: var(--fw-semibold);
+  list-style: none;
+  cursor: pointer;
+}
+[data-mv2='line-rest'] summary::-webkit-details-marker {
+  display: none;
+}
+[data-mv2='line-rest'][open] summary svg {
+  transform: rotate(180deg);
 }
 [data-lp='open'][data-open='open'] {
   color: var(--ok);
@@ -6802,6 +6930,25 @@ a[data-mv2='pull-fact'] {
   border-radius: var(--radius-card);
   box-shadow: var(--float-shadow);
   overflow: clip; /* hidden still scrolls when something in it is brought into view */
+}
+/* the large ways in: under each other on a phone, side by side where there is room */
+[data-mv2='portal-doors'] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--pt-door)), 1fr));
+  gap: var(--space-3);
+}
+[data-mv2='portal-doors'] [data-mv2='portal-row'] {
+  flex: 1;
+}
+[data-mv2='portal-doors'] [data-mv2='portal-row-text'] small {
+  white-space: normal;
+}
+/* the first lines of their own words: all of them are on the page itself */
+[data-portal] > [data-mv2='cp-head'] [data-mv2='cp-bio'] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
 }
 [data-mv2='portal-splash'] [data-mv2='portal-row'] {
   background: transparent;

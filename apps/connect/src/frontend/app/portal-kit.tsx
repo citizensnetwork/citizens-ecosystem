@@ -1,7 +1,7 @@
 // ════════════════════════════════════════════════════════════════════
 //  Citizens Connect — the pieces the Contributor portal and the page editor are both made of (portal.tsx, studio.tsx, create.tsx).
 //  ------------------------------------------------------------------
-//    · Section, Row, Item, Tog, Choice, Splash, Plate, Field: how a line, a switch, a choice and a field look
+//    · Section, Row, Item, Tog, Choice, Splash, Plate, Field: how a line, a switch, a choice and a field look; Doors: the large ways in
 //    · Pull: the pull-up every deeper thing opens in, with its explanation always in view under its title
 //    · Menu: what can be done with one item, in one order everywhere: the everyday things, then what can be changed, telling
 //      people, the people themselves, how it is going, and last what takes it away, which is always asked once more
@@ -47,6 +47,10 @@ function Splash({ src, cat, children }: { src: any; cat: any; children?: React.R
   return h('div', { 'data-mv2': 'portal-splash' },
     h('div', { 'data-mv2': 'portal-splash-bg', 'aria-hidden': 'true' }, h(window.UI.SmartImage, { src, cat, alt: '', className: 'w-full h-full' })), children);
 }
+/** The large way in to something, in the colours of what it is about: how it looks, and its details. One of each for a page and a place. */
+interface Way { src?: string; cat: unknown; icon: string; title: string; sub: string; onClick: () => void; hook?: Record<string, string> }
+const Doors = ({ ways }: { ways: (Way | null)[] }) => h('div', { 'data-mv2': 'portal-doors' }, ways.filter((w): w is Way => !!w)
+  .map(({ src, cat, ...row }) => h(Splash, { key: row.title, src, cat }, h(Row, row))));
 /** A choice of a few, as pressed buttons (not tabs: they change what is on this card, not the page). `scroll`: more than fit side by side. */
 function Choice({ options, value, onPick, label, scroll }: { options: any; value: number | string; onPick: Fn; label: string; scroll?: boolean }) {
   return h('div', { 'data-mv2': 'portal-choice', 'data-scroll': scroll ? '' : undefined, role: 'group', 'aria-label': label }, options.map((o) => h('button', {
@@ -159,22 +163,24 @@ function Sure({ label, ask, yes, no, onYes }: { label?: string; ask?: string; ye
  * One item's menu. A part with nothing in it is not drawn.
  *   show    the item itself, as visitors see it
  *   two     [{ label, onClick, primary }]              an answer somebody waits for: yes, and not this time
+ *   ways    [Doors' ways]                              where it is changed: how it looks, and its details
  *   tiles   [{ icon, label, onClick, primary }]        the everyday things
- *   groups  [{ title, rows: [Row props] }]             in the order: change, tell people, people, how it is going
+ *   groups  [{ title, rows: [Row props] }]             with no title: a few rows that need none
  *   main    { icon, label, onClick }                   what brings it back, or puts it up
  *   end     { label, ask, yes, no, onYes }             what takes it away
  *   foot    a last word under it all
  */
-function Menu({ show, two, tiles, groups, main, end, foot, hook }: { show?: any; two?: { label: string; onClick: () => void; primary?: boolean }[]; tiles?: any; groups?: any; main?: any; end?: any; foot?: React.ReactNode; hook?: any }) {
+function Menu({ show, two, ways, tiles, groups, main, end, foot, hook }: { show?: any; two?: { label: string; onClick: () => void; primary?: boolean }[]; ways?: (Way | null)[]; tiles?: any; groups?: any; main?: any; end?: any; foot?: React.ReactNode; hook?: any }) {
   const some = (tiles || []).filter(Boolean);
   return h('div', Object.assign({ 'data-mv2': 'portal-stack' }, hook),
     show || null,
     two ? h('div', { 'data-mv2': 'cp-actions' }, two.map((t) => h(window.PageHero.Button, { key: t.label, primary: t.primary, label: t.label, onClick: t.onClick }))) : null,
+    ways && ways.some(Boolean) ? h(Doors, { ways }) : null,
     some.length ? h('div', { 'data-mv2': 'portal-tiles' }, some.map((t) => h('button', {
       key: t.label, type: 'button', 'data-mv2': 'portal-tile', 'data-primary': t.primary ? '' : undefined, onClick: t.onClick,
     }, Glyph({ name: t.icon, size: 22 }), t.label))) : null,
-    (groups || []).map((g) => { const rows = g ? g.rows.filter(Boolean) : []; return rows.length ? h('div', { key: g.title, 'data-mv2': 'portal-group' },
-      h('h3', { 'data-mv2': 'cp-h' }, g.title), h('div', { 'data-mv2': 'portal-list' }, rows.map((r) => h(Row, Object.assign({ key: r.title }, r))))) : null; }),
+    (groups || []).map((g) => { const rows = g ? g.rows.filter(Boolean) : []; return rows.length ? h('div', { key: g.title || 'rows', 'data-mv2': 'portal-group' },
+      g.title ? h('h3', { 'data-mv2': 'cp-h' }, g.title) : null, h('div', { 'data-mv2': 'portal-list' }, rows.map((r) => h(Row, Object.assign({ key: r.title }, r))))) : null; }),
     main ? h(window.PageHero.Button, { primary: true, icon: main.icon, label: main.label, onClick: main.onClick }) : null,
     end ? h(Sure, end) : null, foot || null);
 }
@@ -322,7 +328,7 @@ function useDrafts(slug) {
 const num = (n: number) => (n == null ? '\u2026' : Number(n)).toLocaleString('en-ZA').replace(/\u00a0/g, ' ');
 
 export const PortalKit = {
-  Glyph, Section, LinkButton, Row, Tog, Splash, Choice, Chips, Field, Pull, PullPicture, Plate, Sure, Menu, DisplayGroup, RowTitles, useDialog, useDisplay,
+  Glyph, Section, LinkButton, Row, Tog, Splash, Choice, Chips, Field, Pull, PullPicture, Plate, Sure, Menu, DisplayGroup, RowTitles, useDialog, useDisplay, Doors,
   Drafts: { use: useDrafts, save: saveDraft, remove: removeDraft }, num,
 };
 window.PortalKit = PortalKit;

@@ -850,7 +850,9 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
   // cancel, restore, the live feed) all go through setEvents / setPlaces, so both
   // views move together without a reload.
   const [eventRows, setEvents] = useState(() => window.DATA.events.map((e) => ({ ...e })));
-  const [placeRows, setPlaces] = useState(() => window.DATA.places.map((p) => ({ ...p })));
+  const [placeRecords, setPlaces] = useState(() => window.DATA.places.map((p) => ({ ...p })));
+  const [closedDays, setClosedDays] = useState<Record<string, string[]>>({});      // by place (listing-lines.tsx): the open line minds them
+  const placeRows = useMemo(() => placeRecords.map((p) => (closedDays[p.id] ? { ...p, closedOn: closedDays[p.id] } : p)), [placeRecords, closedDays]);
   const events = useMemo(() => window.DATA.publicRows(eventRows), [eventRows]);
   const places = useMemo(() => window.DATA.publicRows(placeRows), [placeRows]);
   // Which loads have finished (success or not), so a deep-linked page can tell
@@ -858,6 +860,8 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
   const [feedsSettled, setFeedsSettled] = useState({ events: false, places: false, contributors: false });
   const [ownerRowsSettled, setOwnerRowsSettled] = useState(false);
   const [entityLookup, setEntityLookup] = useState({});
+  const readClosedDays = useCallback(() => window.ListingLines.readClosed(Date.now()).then(setClosedDays), []);
+  useEffect(() => { if (feedsSettled.places) readClosedDays(); }, [feedsSettled.places, readClosedDays]);
   const [contributors, setContributors] = useState(() => window.DATA.contributors.map((c) => ({ ...c })));
   const [applications, setApplications] = useState(() => window.DATA.applications.map((a) => ({ ...a })));
   const [conversations, setConversations] = useState(() => window.DATA.conversations.map((c) => ({ ...c, messages: c.messages.slice() })));
@@ -4053,7 +4057,7 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
     isPendingApplicant: role === 'citizen' && contributorStatus === 'pending',
     unreadNotifs, unreadMsgs, toasts, toast,
     pendingListing, clearPendingListing, snoozePendingListing, askAboutListing,
-    createKind, createEditing, createPreset, openCreate, closeCreate, updateAvatar, updateCover, updateProfileVideo, clearProfileVideo,
+    createKind, createEditing, createPreset, openCreate, closeCreate, readClosedDays, updateAvatar, updateCover, updateProfileVideo, clearProfileVideo,
     updateEvent, setEventStatus, updatePlace, savePlaceLook, setPlaceStatus,
     updateContributorProfile, addCoverPhoto, saveCoverPhotos, changeCoverPhoto, deleteCoverPhoto, updateCoverPhotoCaption,
     newsPosts, createNewsPost, updateNewsPost, deleteNewsPost,

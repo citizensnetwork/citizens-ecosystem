@@ -81,11 +81,11 @@ beforeAll(() => {
     ConnectExplore: { MapSnapshot: () => null }, MapV2Pins: { eventIcon: () => "" }, CrownMark: () => null,
   });
   [
-    "kept-lib.tsx", "photo-lib.tsx", "routes.tsx", "map-v2-lib.tsx", "look.tsx", "cohost-lib.tsx", "moments-lib.tsx", "serving-areas-lib.tsx", "location-lib.tsx", "data.tsx", "lets-lib.tsx", "event-extras.tsx", "listing-details.tsx", "portal-lib.tsx", "tags-lib.tsx", "studio-lib.tsx", "pop-ups-lib.tsx", "services-lib.tsx", "map-v2-strings.tsx", "map-v2-strings-later.tsx", "map-v2-time.tsx",
+    "kept-lib.tsx", "photo-lib.tsx", "routes.tsx", "map-v2-lib.tsx", "look.tsx", "cohost-lib.tsx", "moments-lib.tsx", "serving-areas-lib.tsx", "location-lib.tsx", "data.tsx", "lets-lib.tsx", "event-extras.tsx", "listing-details.tsx", "listing-lines.tsx", "portal-lib.tsx", "tags-lib.tsx", "studio-lib.tsx", "pop-ups-lib.tsx", "services-lib.tsx", "map-v2-strings.tsx", "map-v2-strings-later.tsx", "map-v2-time.tsx",
     "map-v2-qr.tsx", "map-v2-gallery.tsx", "map-v2-news.tsx", "map-v2-card.tsx", "map-v2-row.tsx", "map-v2-nearby.tsx", "map-v2-sheet.tsx", "map-v2-switch.tsx", "page-hero.tsx", "engagement.tsx", "report.tsx", "moments.tsx", "posts-composer.tsx", "services.tsx", "connected-accounts.tsx", "place-posts.tsx", "event-updates.tsx",
-    "pop-ups.tsx", "listing-actions.tsx", "pull-up.tsx", "map-v2-explore.tsx", "me-photo.tsx", "me-identity.tsx", "connect-me.tsx", "contributor-profile.tsx", "contact-connect.tsx", "profiles.tsx", "listing-pages.tsx",
+    "pop-ups.tsx", "listing-actions.tsx", "pull-up.tsx", "map-v2-explore.tsx", "me-photo.tsx", "me-identity.tsx", "connect-me.tsx", "about-sections.tsx", "contributor-profile.tsx", "contact-connect.tsx", "profiles.tsx", "listing-pages.tsx",
     "services-lib.tsx", "explore-lib.tsx", "explore-kit.tsx", "explore-sheets.tsx", "explore-listing.tsx",
-    "wheel.tsx", "portal-kit.tsx", "tool-frame.tsx", "dashboard.tsx", "tags.tsx", "studio.tsx", "wizard-lib.tsx", "create.tsx", "which-one.tsx", "page-look-lib.tsx", "arrange.tsx", "page-look.tsx", "automation.tsx", "portal-items.tsx", "portal.tsx",
+    "wheel.tsx", "portal-kit.tsx", "tool-frame.tsx", "dashboard.tsx", "tags.tsx", "studio.tsx", "wizard-lib.tsx", "create.tsx", "which-one.tsx", "details-lib.tsx", "details-read-lib.tsx", "details-data.tsx", "details-lines.tsx", "details.tsx", "page-look-lib.tsx", "arrange.tsx", "page-look.tsx", "automation.tsx", "portal-items.tsx", "portal.tsx",
   ].forEach(load);
   // what the reads of these answer; what is asked of them is what a press is worth
   w.useAutomation = () => auto;
@@ -143,16 +143,18 @@ const row = (name: RegExp | string) => within(top()).getByRole("button", { name 
 const titles = (root: ParentNode = top()) => [...root.querySelectorAll("[data-mv2='portal-row-text'] > b, [data-mv2='portal-tile']")].map((n) => n.textContent);
 const headings = () => [...top().querySelectorAll("h3")].map((n) => n.textContent);
 
+const editor = (props: Any) => show(el(w.CreateFlow, props));
+
 describe("an event's menu", () => {
   it("opens from its row, shows the event as the map does, and puts posting an update first among what tells people", async () => {
     await portal("events");
     await press(q("[data-manage-card='e1']", top()));
     expect(q("[data-mv2='studio-card'][data-preview]", top())!.textContent).toContain("Open evening");
-    expect(titles().slice(0, 4)).toEqual(["Edit", "Share", "Copy it", "Add to my own calendar"]);
-    expect(headings()).toEqual(["Change", "Tell people", "People", "How it is going"]);
-    expect(titles()).toContain("Post an update");
+    expect(titles()).toEqual(["See this event and change it there", "Share", "Copy it", "Add to my own calendar", "Post an update", "Numbers for this event"]);
+    expect(headings()).toEqual([]);
+    await press(row(/^See this event/));
+    expect(app.openCreate).toHaveBeenLastCalledWith("event", app.ownEvents[0], {});
     expect(titles().join()).not.toMatch(/announce/i);   // one kind of update (migration 226)
-    expect(top().textContent).not.toMatch(/see it\b/i);
   });
   it("posts the update to the event itself and lists what was posted", async () => {
     await portal("events");
@@ -169,11 +171,11 @@ describe("an event's menu", () => {
   it("offers a past event thanks and photos, and a cancelled one only its way back", async () => {
     await portal("events");
     await press(q("[data-manage-card='e2']", top()));
-    expect(headings()).toEqual(["After the day", "How it went"]);
-    expect(titles()).toContain("Thank the people who came");
+    expect(titles()).toEqual(["See this event and change it there", "Share", "Copy it", "Add to my own calendar", "Thank the people who came", "Numbers for this event"]);
+    expect(row(/^See this event/).textContent).toContain("Add photos from the day");
     await press(within(top()).getByRole("button", { name: "Close" }));
     await press(q("[data-manage-card='e3']", top()));
-    expect(titles()).toEqual(["Edit", "Copy it", "Numbers for this event"]);
+    expect(titles()).toEqual(["See this event and change it there", "Copy it", "Numbers for this event"]);
     await press(row("Restore this event"));
     expect(app.setEventStatus).toHaveBeenCalledWith("e3", "published");
   });
@@ -188,9 +190,12 @@ describe("an event's menu", () => {
   it("lets an editor post an update (migration 226) but not choose co-hosts (the database would refuse them), and gives a viewer nothing to change", async () => {
     await portal("events", { listingRole: "editor", realUser: { id: C2 } });
     await press(q("[data-manage-card='e1']", top()));
-    expect(titles()).toContain("Edit");
+    expect(titles()).toContain("See this event and change it there");
     expect(titles()).toContain("Post an update");
-    expect(titles()).not.toContain("Co-hosts");
+    cleanup();
+    await editor({ kind: "event", editing: app.ownEvents[0] });
+    expect(q("[data-part='guests']")).not.toBeNull();
+    expect(q("[data-part='cohosts']")).toBeNull();
     cleanup();
     await portal("events", { listingRole: "viewer" });
     await press(q("[data-manage-card='e1']", top()));
@@ -199,13 +204,30 @@ describe("an event's menu", () => {
   });
 });
 
+// founder, 2026-12-30: "some orgs may have only 1 location, but could also have even up to 50"
+describe("fifty places", () => {
+  it("are eight rows and one that finds the rest, by name or area", async () => {
+    const was = app.ownPlaces;
+    app.ownPlaces = Array.from({ length: 50 }, (_, i) => ({ ...place, id: "p" + (i + 1), name: "Branch " + (i + 1), address: i === 41 ? "1 Main Road, Hatfield" : "2 Side Street, Arcadia" }));
+    await portal("page");
+    expect(document.querySelectorAll("[data-section='places'] [data-manage-card]")).toHaveLength(8);
+    await press(screen.getByRole("button", { name: /^All your places/ }));
+    expect(top().querySelectorAll("[data-manage-card]")).toHaveLength(50);
+    fireEvent.change(within(top()).getByRole("textbox", { name: "Find one by name or area" }), { target: { value: "hatfield" } });
+    expect([...top().querySelectorAll("[data-manage-card] b")].map((x) => x.textContent)).toEqual(["Branch 42"]);
+    app.ownPlaces = was;
+  });
+});
+
 describe("the other menus", () => {
-  it("a place: what can be changed, its people, its numbers, and off the map after a question", async () => {
+  it("a place: the same two ways in as the page, its visitors, its numbers, and off the map after a question", async () => {
     await portal("page");
     await press(q("[data-section='places'] [data-manage-card='p1']"));
-    expect(titles()).toEqual(["Edit", "Share", "Event here", "Opening hours", "How to reach you", "How it looks", "Helpers", "Posts from visitors", "Numbers for this place"]);
-    await press(row(/^Opening hours/));
-    expect(app.openCreate).toHaveBeenCalledWith("place", place, { part: "hours" });
+    expect(titles()).toEqual(["See this place and change it there", "Details", "Share", "Event here", "Posts from visitors", "Numbers for this place"]);
+    await press(row(/^See this place/));
+    expect(app.openCreate).toHaveBeenLastCalledWith("place", place, { part: "look" });
+    await press(row(/^Details/));
+    expect(app.openCreate).toHaveBeenCalledWith("place", place, { details: true });
     await press(row("Event here"));
     expect(app.openCreate).toHaveBeenCalledWith("event", null, { placeId: "p1" });
   });
@@ -293,8 +315,6 @@ describe("every smaller item has its own menu (founder, 2026-12-26)", () => {
   const moment = { id: "m1", body: "Soup is on.\nCome in.", image_url: null, created_at: at(0, 1).toISOString(), expires_at: at(1).toISOString(), news_post_id: null };
   const visit = (id: string, more: Any = {}) => ({ id, placeId: "p1", placeName: "Hope Hall", authorId: C2, name: "Sipho Example", photo: "", body: "Lovely welcome.", image: "", alt: "", status: "pending", createdAt: at(-1).toISOString(), ...more });
   const found = { id: "s1", kind: "event", source_url: "https://hope.example.org/diary", status: "pending", payload: { title: "Carol evening", start: at(9).toISOString(), location: "Hope Hall", description: "Bring a candle." } };
-  const service = (more: Any = {}) => ({ id: "v1", nicheId: w.CCServicesLib.CATEGORIES[0].niches[0].id, headline: "Sound for 300 people", details: "With an engineer.", areaId: "", areaName: "Pretoria", status: "live", ...more });
-
   it("a Moment: kept as a post, or taken down after a question", async () => {
     moments.list = [moment];
     w.CCMoments.takeDown = vi.fn(async () => {});
@@ -324,27 +344,7 @@ describe("every smaller item has its own menu (founder, 2026-12-26)", () => {
     await press(q("[data-post='n1']"));
     expect(titles()).not.toContain("Share it as a moment too");
   });
-  it("a service: off for a while, on again, and gone after a question", async () => {
-    services.list = [service()];
-    await portal("page");
-    await press(q("[data-section='services'] [data-service='v1']"));
-    await press(row(/^Stop offering it for now/));
-    expect(services.show).toHaveBeenCalledWith([services.list[0]], false);
-    await press(row("Remove this service"));
-    expect(services.remove).not.toHaveBeenCalled();
-    await press(row("Yes, remove it"));
-    expect(services.remove).toHaveBeenCalledWith(services.list[0]);
-    cleanup();
-    services.list = [service({ status: "paused" })];
-    await portal("page");
-    await press(q("[data-service='v1']"));
-    expect(titles()).toEqual(["Edit"]);
-    await press(row("Offer it again"));
-    expect(services.show).toHaveBeenLastCalledWith([services.list[0]], true);
-    cleanup();
-    await portal("page", { listingRole: "editor", realUser: { id: C2 } });     // a service is a person's, not the listing's
-    expect(q("[data-section='services']")).toBeNull();
-  });
+
   it("a visitor's post waits under Today with its two answers, and can be reported", async () => {
     visits.waiting = [visit("w1")];
     await portal();
@@ -445,27 +445,69 @@ describe("every smaller item has its own menu (founder, 2026-12-26)", () => {
   });
 });
 
-describe("your story", () => {
-  it.each([["photos", "Logo and photos"], ["words", "In your words"], ["where", "Where you are"], ["reach", "How to reach you"]])(
-    "%s: its title and what it is about stay on top, the section itself is on the card, and one button edits it", async (id, title) => {
-      await portal("page");
-      await press(q(`[data-story-row='${id}']`));
-      const bar = q("[data-mv2='portal-pull-bar']", top())!;
-      expect(within(bar).getByRole("heading").textContent).toBe(title);
-      expect(q("p", bar)!.textContent!.length).toBeGreaterThan(10);
-      expect(q("[data-mv2='portal-asis']", top())!.childElementCount).toBeGreaterThan(0);
-      expect([...q("[data-story]", top())!.querySelectorAll("[data-mv2='cp-action'], [data-mv2^='cp-act']")].map((b) => b.textContent)).toEqual(["Edit"]);
-      await press(row("Edit"));
-      expect(app.openCreate).toHaveBeenCalledWith("contributor", owner, { part: id, view: "page" });
-    });
-  it("shows a part with nothing in it as empty, never as an example", async () => {
-    await portal("page", { activeContributor: { ...owner, bio: "" } });
-    await press(q("[data-story-row='words']"));
-    expect(top().textContent).toContain("Nothing added yet");
+describe("the page: one way in to how it looks, one to its details (founder, 2026-12-29)", () => {
+  const ways = () => [...document.querySelectorAll("[data-section='look'] [data-mv2='portal-row']")];
+  it("two large buttons, and no other way to either on any section", async () => {
+    await portal("page");
+    expect(ways().map((b) => b.querySelector("b")!.textContent)).toEqual(["See your page and change it there", "Details"]);
+    await press(ways()[0]);
+    expect(app.openCreate).toHaveBeenLastCalledWith("contributor", owner, { view: "page" });
+    await press(ways()[1]);
+    expect(app.openCreate).toHaveBeenLastCalledWith("contributor", owner, { details: true });
+    for (const tab of ["today", "social", "people", "numbers"]) {
+      cleanup();
+      await portal(tab);
+      expect(q("[data-details], [data-look]")).toBeNull();
+      expect(q("[data-mv2='portal-row'][disabled]:not([data-mv2='portal-list'] *)")).toBeNull();
+    }
+  });
+  it("the top holds their own words and their accounts, with share and settings across from Back", async () => {
+    await portal("page");
+    const head = q("[data-mv2='cp-head']")!;
+    expect(q("[data-mv2='cp-bio']", head)!.textContent).toBe(owner.bio);
+    expect([...head.querySelectorAll("[data-platform]")].map((a) => (a as HTMLElement).dataset.platform)).toEqual(["instagram"]);
+    expect(q("button", head)).toBeNull();
+    expect([...document.querySelectorAll("[data-mv2='cp-tools'] button")].map((b) => b.getAttribute("aria-label"))).toEqual(["Share your page", "Settings"]);
+  });
+  it("an account that was connected stands there too; with no words and no accounts nothing is made up", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => answer({ data: { social: { youtube: { url: "https://www.youtube.com/@hope", handle: "hope" } } } })));
+    w.MapV2Sheet.forgetDetail(owner.slug);
+    await portal("page", { activeContributor: { ...owner, bio: "", socials: {} } });
+    expect([...document.querySelectorAll("[data-mv2='cp-head'] [data-platform]")].map((a) => (a as HTMLElement).dataset.platform)).toEqual(["youtube"]);
+    cleanup();
+    vi.stubGlobal("fetch", vi.fn(async () => answer({ data: { social: null } })));
+    w.MapV2Sheet.forgetDetail(owner.slug);
+    await portal("page", { activeContributor: { ...owner, bio: "", socials: {} } });
+    expect(q("[data-mv2='cp-head'] [data-mv2='cp-bio'], [data-mv2='cp-head'] [data-mv2='cp-socials']")).toBeNull();
+  });
+  it("whoever may only look has the same two, and reads every part in one place", async () => {
+    await portal("page", { listingRole: "viewer" });
+    await press(ways()[0]);
+    expect(app.go).toHaveBeenLastCalledWith("profile", { id: C1 });
+    await press(ways()[1]);
+    expect(app.openCreate).not.toHaveBeenCalled();
+    expect([...top().querySelectorAll("[data-story]")].map((x) => (x as HTMLElement).dataset.story)).toEqual(["photos", "words", "where", "reach", "about"]);
+    expect(top().textContent).toContain("hi@hope.example.org");
+    expect(q("[data-details-read] [data-mv2^='cp-act'], [data-details-read] [data-mv2='cp-action']", top())).toBeNull();
+    cleanup();
+    await portal("page", { listingRole: "viewer", activeContributor: { ...owner, bio: "" } });
+    await press(ways()[1]);
+    expect(q("[data-story='words']", top())!.textContent).toContain("Nothing added yet");
+  });
+  it("a part that has its own address is changed on Details", async () => {
+    await portal("about");
+    await press(row("Edit"));
+    expect(app.openCreate).toHaveBeenCalledWith("contributor", owner, { details: true, line: "story" });
+  });
+  it("all events is offered only when the strips do not hold them all", async () => {
+    await portal("page");
+    expect(q("[data-section='events']")!.textContent).toContain("All events");        // one was cancelled
+    cleanup();
+    await portal("page", { ownEvents: app.ownEvents.slice(0, 2) });
+    expect(q("[data-section='events']")!.textContent).not.toContain("All events");
   });
 });
 
-const editor = (props: Any) => show(el(w.CreateFlow, props));
 describe("changing a listing on the page itself", () => {
   it("draws the real pull-up, page and card from what is being changed, and nothing in them acts or counts", async () => {
     w.CCTaps = { opened: vi.fn(), tapped: vi.fn() };
@@ -495,7 +537,7 @@ describe("changing a listing on the page itself", () => {
     expect(app.updateEvent.mock.calls[0][1]).toMatchObject({ description: "Soup and songs.", title: "Open evening" });
   });
   it("asks before leaving with changes, and never keeps them quietly", async () => {
-    await editor({ kind: "place", editing: place });
+    await editor({ kind: "event", editing: app.ownEvents[0] });
     await press(q("[data-part='name']"));
     fireEvent.change(within(top()).getByRole("textbox", { name: "What is it called?" }), { target: { value: "Hope House" } });
     await press(row("Done"));
@@ -503,18 +545,33 @@ describe("changing a listing on the page itself", () => {
     expect(app.closeCreate).not.toHaveBeenCalled();
     await press(row("Leave them out"));
     expect(app.closeCreate).toHaveBeenCalled();
+    expect(app.updateEvent).not.toHaveBeenCalled();
+  });
+  it("a place has no editor of its own here: its looks have one, and its name and the rest are on Details", async () => {
+    await editor({ kind: "place", editing: place });
+    expect(q("[data-studio]")).toBeNull();
+    expect(q("[data-mv2='wz'][data-look]")).not.toBeNull();
+    cleanup();
+    app.createPreset = { part: "name" };                 // a press on its name in the preview
+    await editor({ kind: "place", editing: place });
+    const name = q("[data-line='name']")!;
+    expect(name.hasAttribute("data-open")).toBe(true);
+    fireEvent.change(within(name).getByRole("textbox", { name: "Name" }), { target: { value: " " } });
+    await press(q("[data-live]"));
+    expect(app.toast).toHaveBeenCalledWith("Give it a name first", "gold");
     expect(app.updatePlace).not.toHaveBeenCalled();
+    fireEvent.change(within(name).getByRole("textbox", { name: "Name" }), { target: { value: "Hope House" } });
+    await press(q("[data-live]"));
+    expect(app.updatePlace.mock.calls[0]).toEqual(["p1", expect.objectContaining({ name: "Hope House" }), expect.any(Function)]);
   });
   it("a moved pin writes the address of its new spot, and the owner can still change the words (founder, 2026-12-26)", async () => {
+    app.createPreset = { part: "where" };                 // whoever still asks for the part lands on its line
     await editor({ kind: "place", editing: place });
-    await press(q("[data-part='where']"));
-    await press(within(top()).getByTestId("pin"));
-    const address = within(top()).getByRole("textbox", { name: "Address" }) as HTMLInputElement;
+    await press(within(q("[data-line='where']")!).getByTestId("pin"));
+    const address = within(q("[data-line='where']")!).getByRole("textbox", { name: "Address" }) as HTMLInputElement;
     expect(address.value).toBe("Somewhere the map guessed");
     fireEvent.change(address, { target: { value: "Unit 4, Somewhere the map guessed" } });
-    await press(row("Done"));
-    await press(screen.getByRole("button", { name: "Put 1 change live" }));
-    expect(app.updatePlace.mock.calls[0][1]).toMatchObject({ address: "Unit 4, Somewhere the map guessed", lat: -25.7, lng: 28.2 });
+    expect((within(q("[data-line='where']")!).getByRole("textbox", { name: "Address" }) as HTMLInputElement).value).toBe("Unit 4, Somewhere the map guessed");
   });
   it("does the same for an event, and leaves its venue's name alone", async () => {
     await editor({ kind: "event", editing: app.ownEvents[0] });
@@ -567,15 +624,13 @@ describe("changing a listing on the page itself", () => {
     });
   });
   it("opening hours are set day by day, and a place's page gets them as the text it always had", async () => {
-    await editor({ kind: "place", editing: place });
-    await press(q("[data-part='hours']"));
-    await press(within(top()).getByRole("switch", { name: /Mon/ }));
-    const times = [...top().querySelectorAll<HTMLInputElement>("input[type='time']")];
-    fireEvent.change(times[0], { target: { value: "08:00" } });
-    fireEvent.change([...top().querySelectorAll<HTMLInputElement>("input[type='time']")][1], { target: { value: "17:00" } });
-    await press(row("Done"));
-    await press(screen.getByRole("button", { name: "Put 1 change live" }));
-    expect(app.updatePlace.mock.calls[0][1].openHours).toMatch(/Mon.*08:00.*17:00/);
+    const set = vi.fn();
+    await show(el(w.Studio.HoursEdit, { f: { openHours: "" }, set }));
+    await press(screen.getByRole("switch", { name: /Mon/ }));
+    const times = () => [...document.querySelectorAll<HTMLInputElement>("input[type='time']")];
+    fireEvent.change(times()[0], { target: { value: "08:00" } });
+    fireEvent.change(times()[1], { target: { value: "17:00" } });
+    expect(set.mock.lastCall![0].openHours).toMatch(/Mon.*08:00.*17:00/);
   });
   it("the Contributor's own page saves every field together, so changing one clears none", async () => {
     app.createPreset = { part: "words", view: "page" };
@@ -589,44 +644,44 @@ describe("changing a listing on the page itself", () => {
 
 describe("from one page to another in the editor", () => {
   it("offers their own page, their places and what is coming up, and opens the one pressed in the same look", async () => {
-    await editor({ kind: "place", editing: place });
+    await editor({ kind: "event", editing: app.ownEvents[0] });
     const which = within(screen.getByRole("group", { name: "Which page to look at" })).getAllByRole("button");
     expect(which.map((b) => b.textContent)).toEqual(["My page", "Hope Hall", "Open evening"]);
-    expect(which[1].getAttribute("aria-pressed")).toBe("true");
+    expect(which[2].getAttribute("aria-pressed")).toBe("true");
     await press(q("[data-choice='page']")!);
-    await press(which[2]);
-    expect(app.openCreate).toHaveBeenCalledWith("event", app.ownEvents[0], { view: "page" });
+    await press(which[1]);
+    expect(app.openCreate).toHaveBeenCalledWith("place", expect.objectContaining({ id: "p1" }), { view: "page" });
   });
   it("asks first when there are changes that are not live, and then goes where they were going", async () => {
-    await editor({ kind: "place", editing: place });
+    await editor({ kind: "event", editing: app.ownEvents[0] });
     await press(q("[data-part='name']"));
     fireEvent.change(within(top()).getByRole("textbox", { name: "What is it called?" }), { target: { value: "Hope House" } });
     await press(row("Done"));
-    await press(screen.getByRole("button", { name: "Open evening" }));
+    await press(screen.getByRole("button", { name: "Hope Hall" }));
     expect(app.openCreate).not.toHaveBeenCalled();
     await press(row("Leave them out"));
-    expect(app.openCreate).toHaveBeenCalledWith("event", app.ownEvents[0], { view: "pull" });
+    expect(app.openCreate).toHaveBeenCalledWith("place", expect.objectContaining({ id: "p1" }), { view: "pull" });
     expect(app.closeCreate).not.toHaveBeenCalled();
   });
   it("however many are looked at, one Back leaves them all and focus is where it started", async () => {
     const Flow = () => {
       const [at, setAt] = React.useState<Any | null>(null);
       Object.assign(app, { openCreate: (kind: string, editing: Any) => setAt({ kind, editing }), closeCreate: () => setAt(null) });
-      return el("div", null, el("button", { onClick: () => setAt({ kind: "place", editing: place }) }, "See and change"), at ? el(w.CreateFlow, at) : null);
+      return el("div", null, el("button", { onClick: () => setAt({ kind: "event", editing: app.ownEvents[0] }) }, "See and change"), at ? el(w.CreateFlow, at) : null);
     };
     await show(el(Flow));
     const opener = screen.getByRole("button", { name: "See and change" });
     opener.focus();
     await press(opener);
-    for (const name of ["Open evening", "Hope Hall", "Open evening"]) {
-      const chip = within(screen.getByRole("group", { name: "Which page to look at" })).getByRole("button", { name });
-      chip.focus();
-      await press(chip);
-    }
-    expect(q("[data-studio]")!.dataset.studio).toBe("event");
+    const go = async (chip: HTMLElement) => { chip.focus(); await press(chip); };
+    await go(within(screen.getByRole("group", { name: "Which page to look at" })).getByRole("button", { name: "Hope Hall" }));
+    expect(q("[data-studio]")).toBeNull();
+    const whose = () => [...document.querySelectorAll<HTMLElement>("[data-whose]")];
+    for (const at of [0, 1]) await go(whose()[at]);           // their main page, and back to the place
+    expect(whose()[1].getAttribute("aria-pressed")).toBe("true");
     expect(guards).toHaveLength(1);
     await back();
-    expect(q("[data-studio]")).toBeNull();
+    expect(q("[role='dialog']")).toBeNull();
     expect(document.activeElement).toBe(opener);
   });
   it("is not offered while something new is being made", async () => {
@@ -782,7 +837,7 @@ describe("Back, one step at a time (founder, 2026-12-24)", () => {
     await press(row(/^Numbers for this place/));
     expect(document.querySelectorAll("[role='dialog']")).toHaveLength(2);
     await back();
-    expect(titles()).toContain("Opening hours");
+    expect(titles()).toContain("Details");
     await back();
     expect(q("[role='dialog']")).toBeNull();
     expect(guards).toHaveLength(0);
@@ -804,7 +859,7 @@ describe("Back, one step at a time (founder, 2026-12-24)", () => {
     expect(guards).toHaveLength(0);
   });
   it("the editor keeps what was typed in a part, and asks before it closes, as often as Back is pressed", async () => {
-    await editor({ kind: "place", editing: place });
+    await editor({ kind: "event", editing: app.ownEvents[0] });
     await press(q("[data-part='name']"));
     fireEvent.change(field("What is it called?"), { target: { value: "Hope House" } });
     await back();

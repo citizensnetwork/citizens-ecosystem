@@ -8,6 +8,7 @@
 //              it changed, or that it is finished
 //    Sheet     the pull-up at the foot, in three heights: a closed strip, part of the screen, and the whole of it. Pull its bar, or press the
 //              handle or its name. From 1024 px wide it stands beside the rest and is always whole
+//    usePull   the heights alone, for a pull-up with a bar of its own (details.tsx)
 //    Waiting   the same Top with the crown's wheel under it, until what the tool needs is here
 //    useRoom   the room above the keyboard;  useWide  whether there is room side by side
 //
@@ -169,5 +170,5 @@ function Waiting({ title, about, onClose, failed, again }: { title: string; abou
       : h(window.CrownWheel, { label: N.waiting })), document.body);
 }
 
-export const ToolFrame = { Top, Sheet, Waiting, useRoom, useWide };
+export const ToolFrame = { Top, Sheet, Waiting, usePull, useRoom, useWide };
 window.ToolFrame = ToolFrame;

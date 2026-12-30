@@ -1,6 +1,6 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
 import { FAKE_PROJECT, FAKE_PROJECT_CORS } from "./support/fake-project";
-import { EVENTS, OWNER, PERSON, PLACE, SLUG, openPortalWorld } from "./support/portal-world";
+import { EVENTS, OWNER, PLACE, SLUG, openPortalWorld } from "./support/portal-world";
 import { onward, sentence, wizard } from "./support/wizard";
 
 // ════════════════════════════════════════════════════════════════════
@@ -50,13 +50,13 @@ test("the page others see is where it is changed: press a part, change it, and p
   const world = await openPortalWorld(page);
   const saves: Record<string, unknown>[] = [];
   await page.route("**/api/contributor/profile", (route) => { saves.push(route.request().postDataJSON() as Record<string, unknown>); return route.fulfill({ json: { ok: true } }); });
-  await open(page);
-  await page.getByRole("button", { name: "See and change your page" }).first().click();
+  await open(page, "/dashboard/page");
+  await page.locator("[data-section='look'] [data-look]").click();
   const editor = page.locator("[data-mv2='wz'][data-look]");
   await editor.locator("[data-mv2='wz-views'] [data-view='page']").click();
   const stage = editor.locator("[data-mv2='studio-stage']");
   await expect(stage.getByRole("heading", { name: OWNER.fullName })).toBeVisible();
-  expect(path(page)).toBe("/dashboard");
+  expect(path(page)).toBe("/dashboard/page");
   await stage.locator("[data-mv2='cp-bio']").first().click();
   await editor.getByRole("textbox", { name: `About ${OWNER.fullName}` }).fill("Coffee from a blue trailer.");
   await expect(stage).toContainText("Coffee from a blue trailer.");
@@ -76,7 +76,7 @@ test("cost, booking, good to know and room for so many: changed on the page, sav
   const world = await openPortalWorld(page, { details: {} });
   await open(page, "/dashboard/events");
   await dialog(page).locator(`[data-manage-card="${EVENTS.soon}"]`).click();
-  await page.locator(`[data-manage-event="${EVENTS.soon}"]`).getByRole("button", { name: "Edit", exact: true }).click();
+  await page.locator(`[data-manage-event="${EVENTS.soon}"] [data-look]`).click();
   const studio = page.locator("[data-studio='event']");
   await studio.locator("[data-part='cost']").click();
   const cost = dialog(page, "Cost and booking");
@@ -111,36 +111,15 @@ test("the one share box is on Social: an event update goes out from it (founder,
   await test.info().attach("portal-share", { body: await page.screenshot(), contentType: "image/png" });
 });
 
-test("every smaller item is a row with a menu: a post, a service, a connected account (founder, 2026-12-26)", async ({ page }, info) => {
+test("every smaller item is a row with a menu: a post, a connected account (founder, 2026-12-26)", async ({ page }, info) => {
   await openPortalWorld(page);
-  const writes: string[] = [];
-  let service: Record<string, unknown> | null = {
-    id: "90000000-0000-4000-8000-000000000001", provider_id: PERSON.id, category_id: "pa-hire", headline: "Coffee cart for 200 people", details: "Two baristas.", status: "live",
-  };
-  const rest = (name: string, rows: () => unknown[], write?: (method: string, body: Record<string, unknown> | null) => void) => page.route(`${FAKE_PROJECT}/rest/v1/${name}**`, (route: Route) => {
-    const r = route.request();
-    if (r.method() === "OPTIONS") return route.fallback();
-    if (r.method() !== "GET") { writes.push(`${r.method()} ${name}`); write?.(r.method(), r.postData() ? r.postDataJSON() as Record<string, unknown> : null); }
-    return route.fulfill({ headers: FAKE_PROJECT_CORS, json: rows() });
-  });
-  await rest("news_posts", () => [{ id: "80000000-0000-4000-8000-000000000001", contributor_id: OWNER.id, title: "A second grinder", body: "The queue moves twice as fast.", image_url: "https://img.example/grinder.svg", post_date: "2026-12-01" }]);
-  await rest("offered_services", () => (service ? [service] : []), (method, body) => { if (method === "PATCH") service = { ...service, ...body }; if (method === "DELETE") service = null; });
+  await page.route(`${FAKE_PROJECT}/rest/v1/news_posts**`, (route: Route) => (route.request().method() === "OPTIONS" ? route.fallback() : route.fulfill({ headers: FAKE_PROJECT_CORS, json: [{ id: "80000000-0000-4000-8000-000000000001", contributor_id: OWNER.id, title: "A second grinder", body: "The queue moves twice as fast.", image_url: "https://img.example/grinder.svg", post_date: "2026-12-01" }] })));
   await page.route(`**/api/contributor/${SLUG}/social-accounts`, (route: Route) => route.fulfill({ json: {
     can_manage: true, configured: true, automation_on: false, meta_configured: true, tiktok_configured: false, facebook: null, instagram: null, tiktok: null,
     youtube: { title: "Copper Kettle", handle: "@copperkettle", url: "https://www.youtube.com/@copperkettle", status: "active", last_status: "2 recent videos", last_synced_at: new Date().toISOString(), livestreams: false, items: [] },
   } }));
 
   await open(page, "/dashboard/page");
-  await page.locator("[data-service]").click();
-  const menu = page.locator("[data-service-menu]");
-  await info.attach("menu-service", { body: await page.screenshot(), contentType: "image/png" });
-  await menu.getByRole("button", { name: /^Stop offering it for now/ }).click();
-  await expect(menu).toHaveAttribute("data-status", "paused");
-  await menu.getByRole("button", { name: "Remove this service" }).click();
-  await menu.getByRole("button", { name: "Yes, remove it" }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);           // what is gone takes its menu with it
-  expect(writes).toEqual(["PATCH offered_services", "DELETE offered_services"]);
-
   await page.getByRole("tab", { name: "Social" }).click();
   await page.locator("[data-account-row='youtube']").click();
   await expect(dialog(page, "YouTube")).toContainText("Copper Kettle");
@@ -162,7 +141,7 @@ test("every smaller item is a row with a menu: a post, a service, a connected ac
 test("How others see you: from their page to a place of theirs and back, asking first about what is not live", async ({ page }, info) => {
   await openPortalWorld(page);
   await open(page, "/dashboard/page");
-  await page.locator("[data-section='look'] [data-mv2='portal-row']").click();
+  await page.locator("[data-section='look'] [data-look]").click();
   const editor = page.locator("[data-mv2='wz'][data-look]");
   const which = editor.locator("[data-whose]");
   await expect(which).toHaveText([OWNER.fullName, "The roastery"]);
@@ -185,19 +164,38 @@ test("How others see you: from their page to a place of theirs and back, asking 
   await page.goBack();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(path(page)).toBe("/dashboard/page");
-  await expect(page.locator("[data-section='look'] [data-mv2='portal-row']")).toBeFocused();
+  await expect(page.locator("[data-section='look'] [data-look]")).toBeFocused();
 });
 
-test("your story: a card shows the section itself, and its one button edits it", async ({ page }) => {
+test("one large way in to how it looks and one to its details, for the page and for a place; the top holds their words and accounts (founder, 2026-12-29)", async ({ page }, info) => {
   await openPortalWorld(page);
   await open(page, "/dashboard/page");
-  await page.locator("[data-story-row='words']").click();
-  const card = dialog(page, "In your words");
-  await expect(card).toContainText("Small-batch coffee from a trailer.");
-  await expect(card.getByText("The lines under your name, wherever people find you.")).toBeInViewport();
-  await expect(card.locator("[data-story]").getByRole("button")).toHaveText(["Edit"]);
-  await card.getByRole("button", { name: "Edit" }).click();
-  await expect(dialog(page, "Design your page").getByRole("textbox")).toHaveValue("Small-batch coffee from a trailer.");
+  await expect(page.locator("[data-look], [data-details]")).toHaveCount(2);
+  const top = page.locator("[data-mv2='cp-head']").first();
+  await expect(top).toContainText("Small-batch coffee from a trailer.");
+  await expect(top.getByRole("button")).toHaveCount(0);
+  for (const width of [320, 390, 1366]) {
+    await page.setViewportSize({ width, height: 844 });
+    const [look, details] = [(await page.locator("[data-look]").boundingBox())!, (await page.locator("[data-details]").boundingBox())!];
+    expect(look.height).toBeGreaterThanOrEqual(44);
+    if (width < 600) expect(details.y).toBeGreaterThan(look.y + look.height); else expect(Math.abs(details.y - look.y)).toBeLessThan(1);
+    // share and settings are across from Back, on the same line, and nothing runs off the side
+    const [back, last] = [(await page.locator("[data-mv2='cp-back']").first().boundingBox())!, (await page.locator("[data-mv2='cp-tools'] button").last().boundingBox())!];
+    expect(Math.abs(back.y - last.y)).toBeLessThan(2);
+    expect(last.x + last.width).toBeLessThanOrEqual(width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await info.attach(`portal-page-${width}`, { body: await page.screenshot(), contentType: "image/png" });
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator(`[data-section='places'] [data-manage-card="${PLACE}"]`).click();
+  await expect(dialog(page).locator("[data-look], [data-details]")).toHaveCount(2);
+  await info.attach("menu-place", { body: await page.screenshot(), contentType: "image/png" });
+  // what is not looks, pressed on the preview, is answered on Details
+  await dialog(page).locator("[data-look]").click();
+  const editor = page.locator("[data-mv2='wz'][data-look]");
+  await editor.locator("[data-mv2='wz-views'] [data-view='page']").click();
+  await editor.locator("[data-mv2='wz-stage'] [data-fact='where']").first().click();
+  await expect(page.locator("[data-mv2='dt'] [data-line='where']")).toHaveAttribute("data-open", "", { timeout: 20_000 });
 });
 
 test("a past event keeps its numbers, can be edited, and takes an update that everyone can read", async ({ page }) => {
@@ -218,7 +216,7 @@ test("a past event keeps its numbers, can be edited, and takes an update that ev
   await page.keyboard.press("Escape");
 
   // the editor opens over it, and closing it comes back to this event
-  await sheet.getByRole("button", { name: "Edit", exact: true }).click();
+  await sheet.locator("[data-look]").click();
   const studio = page.locator("[data-studio='event']");
   await studio.locator("[data-part='name']").click();
   const title = page.locator('input[value="Latte art evening"]');
@@ -346,25 +344,24 @@ test("Back goes one step at a time through the portal, and what was typed is sti
   await page.evaluate(() => (window as unknown as { __cc: { go: (p: string) => void } }).__cc.go("dashboard"));
   await expect(hero(page)).toBeVisible();
   await page.getByRole("tab", { name: "Page" }).click();
-  // a menu, the editor over it, a part of the listing over that
+  // a menu, and the editor over it
   await page.locator(`[data-section='places'] [data-manage-card="${PLACE}"]`).click();
-  await dialog(page).getByRole("button", { name: "Edit", exact: true }).click();
-  const studio = page.locator("[data-studio='place']");
-  await studio.locator("[data-part='name']").click();
-  await dialog(page).getByRole("textbox", { name: "What is it called?" }).fill("The old roastery");
-  await page.goBack();
-  await expect(studio.locator("[data-mv2='studio-stage']")).toContainText("The old roastery");
+  await dialog(page).locator("[data-look]").click();
+  const editor = page.locator("[data-mv2='wz'][data-look]");
+  await editor.locator("[data-to='words']").click();
+  await editor.getByRole("textbox", { name: "About The roastery" }).fill("Watch the beans come out.");
+  await expect(editor.locator("[data-mv2='wz-stage']")).toContainText("Watch the beans come out.");
   // the question comes, goes, and comes again: the editor never slips away underneath it
   for (let i = 0; i < 2; i++) {
     await page.goBack();
     await expect(page.getByRole("heading", { name: "Your changes are not live yet" })).toBeVisible();
     await page.goBack();
     await expect(page.getByRole("heading", { name: "Your changes are not live yet" })).toHaveCount(0);
-    await expect(studio).toBeVisible();
+    await expect(editor).toBeVisible();
   }
   await page.goBack();
   await dialog(page).getByRole("button", { name: "Leave them out" }).click();
-  await expect(studio).toHaveCount(0);
+  await expect(editor).toHaveCount(0);
   await expect(dialog(page, "The roastery")).toBeVisible();
   await page.goBack();
   await expect(page.getByRole("dialog")).toHaveCount(0);

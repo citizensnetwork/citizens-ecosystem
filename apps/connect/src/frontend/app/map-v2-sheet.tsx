@@ -644,7 +644,7 @@ function MapV2Sheet({ id, type, onClose, onOccupy, nearby, onPick }: { id: any; 
   const avatarSrc = isContributor ? item.profilePhoto : org && org.profilePhoto;
   const avatarName = isContributor ? name : org && org.name;
   let state = null;     // { status, text } or null
-  if (type === 'place') { const o = T().openState(item.openHours, now); state = o.status === 'unknown' ? null : o; }
+  if (type === 'place') { const o = T().openState(item.openHours, now, undefined, item.closedOn); state = o.status === 'unknown' ? null : o; }
   if (type === 'event') { const t = T().eventStartsIn(item.startsAt, now, item.endsAt); state = t ? { status: 'info', text: t } : null; }
 
   const dir = directionsUrl(item);
@@ -715,7 +715,7 @@ function MapV2Sheet({ id, type, onClose, onOccupy, nearby, onPick }: { id: any; 
   const actions = [];
   // Connected accounts: a stream that is live right now leads the row (it opens on YouTube; see isLiveNow for how long it is believed).
   const liveNow = videos.find((v) => isLiveNow(v, now));
-  if (liveNow) actions.push(h(Action, { key: 'live', icon: 'Radio', label: Str.videos.liveNow, href: liveNow.url, external: true, primary: true }));
+  if (liveNow) actions.push(h(Action, { key: 'live', icon: 'Play', label: Str.videos.liveNow, href: liveNow.url, external: true, primary: true }));
   if (dir) actions.push(h(Action, { key: 'dir', icon: 'Navigation', label: Str.directions, href: dir, external: true, primary: !liveNow }));
   // P2-04: Follow, for a Contributor that is not you
   const following = isContributor && followedOrgs.has(item.id);
@@ -916,7 +916,7 @@ function MapV2Sheet({ id, type, onClose, onOccupy, nearby, onPick }: { id: any; 
     let openState = null;
     if (m.type === 'place') {
       const pl = places.find((p) => p.id === m.id);
-      const o = pl && T().openState(pl.openHours, now);
+      const o = pl && T().openState(pl.openHours, now, undefined, pl.closedOn);
       if (o && o.status !== 'unknown') openState = { status: o.status, text: o.text };
     }
     return {
@@ -1001,7 +1001,7 @@ function MapV2Sheet({ id, type, onClose, onOccupy, nearby, onPick }: { id: any; 
 }
 
 // The Dashboard drops the cached copy of a Contributor's page after they post or take down a note, so the map shows it at once.
-MapV2Sheet.forgetDetail = (slug) => { DETAIL.delete(slug); };
+MapV2Sheet.forgetDetail = (slug) => { DETAIL.delete(slug); if (window.ContributorProfile) window.ContributorProfile.forget(slug); };
 // The connected channel's pure parts, for the tests (mapV2Videos.test.tsx).
 MapV2Sheet.circleLinks = circleLinks;
 // Shared with the pull-up (pull-up.tsx): one fetch, one list of accounts, one look for a note.

@@ -608,14 +608,18 @@ function Made({ kind, id, form, app, isOwner, dates, onDone }: { kind: Kind; id:
 function CreateFlow({ kind, editing }: { kind: string; editing: { id: string; name: string } | null }) {
   const app: App = window.useApp();
   const preset = app.createPreset || {};
+  // everything about a page or a place that is not looks has one home, whoever asks for it
+  const line = preset.line || window.CCDetailsList.lineOf(kind, preset.part);
+  if (editing && (preset.details || line)) return h(window.DetailsList.Screen, { key: 'details' + kind + editing.id, type: kind === 'place' ? 'place' : 'contributor', item: editing, line, onClose: app.closeCreate });
   // how an organisation or a place looks has an editor of its own: everywhere it is seen, at once
-  if (editing && window.PageLook.takes(kind, preset.part)) return h(window.PageLook.Editor, { key: kind + editing.id, kind: kind as 'contributor' | 'place', item: editing, part: preset.part, view: preset.view, onClose: app.closeCreate });
+  const part = preset.part || (kind === 'place' ? 'look' : undefined);
+  if (editing && window.PageLook.takes(kind, part)) return h(window.PageLook.Editor, { key: kind + editing.id, kind: kind as 'contributor' | 'place', item: editing, part, view: preset.view, onClose: app.closeCreate });
   if (editing) return h(window.Studio.Editor, { key: kind + editing.id, type: kind, item: editing, part: preset.part, view: preset.view, onClose: app.closeCreate });
   return h(New, { kind: kind === 'place' ? 'place' : 'event' });
 }
 
-/** What the page's own editor (page-look.tsx) shares with the wizard. */
-export const WizardKit = { useRoom, useWide, Area, Chip, Chips, Head };
+/** What the page's own editor (page-look.tsx) and the Details list (details.tsx) share with the wizard. */
+export const WizardKit = { InExplore, useRoom, useWide, Area, Chip, Chips, Head };
 window.WizardKit = WizardKit;
 window.CreateFlow = CreateFlow;
 export { CreateFlow };

@@ -146,5 +146,5 @@ async function save(type: string, id, details) {
   return !error;
 }
 
-export const CCDetails = { COST_MAX, EMPTY, clean, isEmpty, bookingUrl, fromRow, choicesOf, useChoices, useStored, useSetOut, useDetails, save, forget: () => { asked = null; kept.clear(); } };
+export const CCDetails = { COST_MAX, EMPTY, clean, isEmpty, bookingUrl, fromRow, choicesOf, useChoices, useStored, useSetOut, read: load, useDetails, save, forget: () => { asked = null; kept.clear(); } };
 window.CCDetails = CCDetails;

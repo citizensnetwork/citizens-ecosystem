@@ -22,7 +22,7 @@ interface Listed { words?: import('./tags-lib').Words | null; moment?: Ring; kin
 export interface EventIn extends Listed { coHostIds?: string[]; title?: string; startsAt?: string; endsAt?: string; location?: string; seriesId?: string; placeId?: string }
 /** How something looks (look.tsx): an organisation's page, or a place's own. */
 interface Looked { pageColour?: string; pagePlain?: boolean; coverFocus?: Focus | null }
-export interface PlaceIn extends Listed, Looked { name?: string; address?: string; openHours?: string; logo?: string }
+export interface PlaceIn extends Listed, Looked { name?: string; address?: string; openHours?: string; closedOn?: string[]; logo?: string }
 export interface PersonIn extends Listed, Looked { name?: string; kind?: string | null; profilePhoto?: string; location?: string; noFixedLocation?: boolean; openToCollaborate?: boolean; slug?: string | null; bio?: string }
 export interface PostIn { id: string; contributorId: string; title?: string; body?: string; image?: string; date?: string; createdAt?: string }
 export interface PopUpIn { contributorId: string; lat: number; lng: number; spot?: string; endsAt: string }
@@ -31,7 +31,7 @@ export interface Sources { events?: EventIn[]; places?: PlaceIn[]; contributors?
 /** One listing, whatever it is. `start` and `end` in ms, 0 when there is none. `out`: a Contributor who is out right now. */
 export interface Row {
   key: string; id: string; type: Kind; title: string; what: string; kindWord: string; cat: string; group: string; where: string; address: string;
-  start: number; end: number; hours: string; photo: string; ownerId: string; ownerName: string; site: string; helps: boolean; born: number;
+  start: number; end: number; hours: string; closed?: string[]; photo: string; ownerId: string; ownerName: string; site: string; helps: boolean; born: number;
   series: string; placeId: string; online: boolean; roams: boolean; collab: boolean; lat: number; lng: number; pinned: boolean; km: number; out: { until: number } | null; blob: string;
   says: string;                  // its name, what it is and its own words about itself: what search reads beside the blob
   pic: string; whole: boolean;   // the profile picture of whoever runs it, and whether all of it is to be seen (a logo)
@@ -134,7 +134,7 @@ export function rowsOf(src: Sources, popUps: PopUpIn[], now: number, from: From 
     const at = e.location || '';
     add('event', e, { title: e.title || '', address: at, start: ms(e.startsAt), end: ms(e.endsAt), series: e.seriesId || '', placeId: e.placeId || '', online: ONLINE.test(at) });
   });
-  (src.places || []).forEach((p) => { if (p.name || any) add('place', p, { title: p.name || '', address: p.address || '', hours: p.openHours || '' }); });
+  (src.places || []).forEach((p) => { if (p.name || any) add('place', p, { title: p.name || '', address: p.address || '', hours: p.openHours || '', closed: p.closedOn }); });
   people.forEach((c) => {
     if (!c.name && !any) return;
     const at = popUps.find((p) => p.contributorId === c.id && ms(p.endsAt) > now) || null;
@@ -193,7 +193,7 @@ export function stat(r: Row, now: number): Stat | null {
     return { text: days === 1 ? S.tomorrow(clock(r.start)) : whenLine(r.start), now: false, tone: 'plain', day };
   }
   if (r.hours) {
-    const o = T().openState(r.hours, now, S);
+    const o = T().openState(r.hours, now, S, r.closed);
     if (o.status !== 'unknown') return { text: o.text, now: o.status === 'open', tone: o.status === 'open' ? 'open' : 'plain' };
     if (r.hours.length <= 40) return { text: r.hours, now: false, tone: 'plain' };
   }

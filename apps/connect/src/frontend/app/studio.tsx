@@ -363,12 +363,10 @@ function DisplayEdit({ f, set, ctx, type, part, view }) {
 const EDITORS = {
   photos: PhotosEdit, name: NameEdit, words: WordsEdit, when: WhenEdit, where: WhereEdit, kind: KindEdit, bring: BringEdit, reach: ReachEdit, guests: GuestsEdit, hours: HoursEdit, cost: CostEdit, booking: CostEdit, know: KnowEdit, tags: TagsEdit,
   cohosts: ({ ctx }) => h(Plate, null, h(window.CohostPanel, { sb: window.CC_SUPABASE, event: ctx.item, contributors: ctx.app.contributors, selfId: ctx.app.activeContributorId, toast: ctx.app.toast })),
-  about: ({ ctx, type }) => h(Plate, null, h(window.AboutSections.Card, { contributorId: ctx.app.activeContributorId, places: type === 'place' ? [ctx.item] : ctx.places, only: type === 'place' ? ctx.item.id : undefined, canEdit: true })),
-  services: ({ ctx }) => h(Plate, null, h(window.CCServices.MyServices, { app: ctx.app })),
   buttons: DisplayEdit, rows: DisplayEdit,
 };
 // These save with a button of their own, or as they are pressed, so there is nothing to carry back to the page.
-const OWN_SAVE = ['cohosts', 'about', 'services', 'buttons', 'rows'];
+const OWN_SAVE = ['cohosts', 'buttons', 'rows'];
 const ICONS = {
   name: 'Type', photos: 'Image', words: 'PenSquare', when: 'Clock', where: 'MapPin', kind: 'LayoutGrid', bring: 'ListChecks', reach: 'Phone', guests: 'Users', cohosts: 'Handshake',
   hours: 'Clock', about: 'BookOpen', services: 'HandHeart', buttons: 'SquareMousePointer', rows: 'Rows3',
@@ -436,7 +434,7 @@ function summary(part, type, form, item, choices) {
 }
 
 /** Another listing of theirs, to see instead of this one: id is its type and its own id. */
-interface Other { id: string; type: 'contributor' | 'place' | 'event'; name: string; item: { id: string }; part?: string }
+interface Other { id: string; type: 'contributor' | 'place' | 'event'; name: string; item: { id: string }; line?: string; part?: string }
 interface Own { id: string; name?: string; title?: string; status?: string; startsAt?: string; endsAt?: string }
 /** Their own page, their places and what is coming up; the one that is open is always among them. */
 function othersOf(app: ReturnType<typeof window.useApp>, type: Other['type'], item: Own): Other[] {
@@ -505,13 +503,12 @@ function Studio({ type, item, form, part: firstPart, view: firstView, fresh, ask
   const slug = app.activeContributor && app.activeContributor.slug;
   const forget = () => { if (slug && window.MapV2Sheet && window.MapV2Sheet.forgetDetail) window.MapV2Sheet.forgetDetail(slug); };
   const ctx = { app, item: now, places: (asMe ? [] : app.ownPlaces || []).filter((p) => p.status !== 'cancelled'), display, manages, isOwner, saved: !fresh, forget, detailsLive: choices.live };
-  // how an organisation or a place looks is changed in an editor of its own (page-look.tsx), once it is up
+  // a page or a place that is up: what is not looks is answered on Details (details.tsx), and how it looks in an editor of its own (page-look.tsx)
+  const asked = (p: string) => (fresh ? '' : window.CCDetailsList.lineOf(type, p));
   const looks = (p: string) => !fresh && window.PageLook.takes(type, p);
   const parts = L.PARTS[type].filter((p) => {
-    if (looks(p)) return false;
+    if (asked(p) || looks(p)) return false;
     if (p === 'cohosts') return isOwner && !fresh && now.status !== 'cancelled';
-    if (p === 'about') return manages && !fresh && !!window.AboutSections;
-    if (p === 'services') return isOwner && !!window.CCServices;
     if (p === 'buttons' || p === 'rows') return manages;
     if (p === 'tags') return book.live && !!f.words;                             // migration 234, and read
     if (p === 'cost' || p === 'booking' || p === 'know') return choices.live && !!f.details;      // migration 227, and read
@@ -531,8 +528,8 @@ function Studio({ type, item, form, part: firstPart, view: firstView, fresh, ask
   };
   // from here to another of their listings, looked at the same way; changes that are not live are asked about first
   const others = useMemo(() => (fresh || !manages ? [] : othersOf(app, type, item)), [fresh, manages, app.ownPlaces, app.ownEvents, app.activeContributor, type, item]);     // eslint-disable-line react-hooks/exhaustive-deps
-  const see = (o: Other) => app.openCreate(o.type, o.item, o.part ? { part: o.part } : { view });
-  const look = (part: string) => { const o = { id: type + ':' + item.id, type, name: '', item, part }; if (dirty) { setNext(o); setLeaving(true); } else see(o); };
+  const see = (o: Other) => app.openCreate(o.type, o.item, o.line ? { details: true, line: o.line } : o.part ? { part: o.part } : { view });
+  const elsewhere = (to: { line?: string; part?: string }) => { const o: Other = { id: type + ':' + item.id, type, name: '', item, ...to }; if (dirty) { setNext(o); setLeaving(true); } else see(o); };
   const pick = (id: string) => {
     const o = others.find((x) => x.id === id);
     if (!o || id === type + ':' + item.id) return;
@@ -573,11 +570,11 @@ function Studio({ type, item, form, part: firstPart, view: firstView, fresh, ask
         others.length > 1 ? h(Choice, { label: W.which, value: type + ':' + item.id, onPick: pick, options: others.map((o) => ({ id: o.id, label: o.name })), scroll: true }) : null,
         h(Choice, { label: W.views.label, value: view, onPick: setView, options: ['pull', 'page', 'card'].map((id) => ({ id, label: W.views[id === 'page' && type === 'event' ? 'event' : id] })) }),
         h('small', null, looking ? W.visitorWhy : W.pressIt),
-        h(Stage, { key: drawn, type, item: seen, view, display: display.value, onPart: looking ? null : (p) => { if (parts.indexOf(p) !== -1) setOpen(p); else if (looks(p)) look(p); } })),
+        h(Stage, { key: drawn, type, item: seen, view, display: display.value, onPart: looking ? null : (p) => { if (parts.indexOf(p) !== -1) setOpen(p); else if (asked(p)) elsewhere({ line: asked(p) }); else if (looks(p)) elsewhere({ part: p }); } })),
       h('div', { 'data-mv2': 'studio-parts' },
         h('div', { 'data-mv2': 'portal-card' }, h(Tog, { label: W.visitor, why: W.visitorWhy, on: looking, onChange: setLooking })),
         h('h3', { 'data-mv2': 'cp-h' }, W.change),
-        h('div', { 'data-mv2': 'portal-list' }, looks('look') ? h(Row, { key: 'look', icon: 'Palette', title: window.MapV2Strings.pageLook.look, sub: window.MapV2Strings.pageLook.lookWhy, hook: { 'data-part': 'look' }, onClick: () => look('look') }) : null, parts.map((p) => {
+        h('div', { 'data-mv2': 'portal-list' }, looks('look') ? h(Row, { key: 'look', icon: 'Palette', title: window.MapV2Strings.pageLook.look, sub: window.MapV2Strings.pageLook.lookWhy, hook: { 'data-part': 'look' }, onClick: () => elsewhere({ part: 'look' }) }) : null, parts.map((p) => {
           const text = summary(p, type, f, now, { ...choices, book });
           return h(Row, { key: p, icon: ICONS[p], title: W.parts[p], sub: text || W.add[p], hook: { 'data-part': p, 'data-empty': text ? undefined : '' }, onClick: () => setOpen(p) });
         })))),

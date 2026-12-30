@@ -80,11 +80,14 @@ function By({ word, name, src, fit, label, onClick, owner, ring }: { word?: any;
  * facts     [{ id, text, part }]     the numbers
  * chips     [{ id, icon, label, part }]
  * words     the description
+ * links     what stands under the words: the icons of their accounts
+ * tools     round buttons at the top right, across from Back
  * actions   what to draw in the button row (PageHero.Button, or a caller's own)
  * tiles     the four equal buttons (ListingActions.Tiles) instead of a button row
  */
 function Hero(props) {
-  const { back, logo, plate, by, ring, live, title, verified, note, words } = props;
+  const { back, logo, plate, by, ring, live, title, verified, note, words, links } = props;
+  const tools = (props.tools || []).filter(Boolean);
   const meta = (props.meta || []).filter((m) => m && m.text);
   const facts = (props.facts || []).filter((f) => f && f.text);
   const chips = (props.chips || []).filter(Boolean);
@@ -96,6 +99,7 @@ function Hero(props) {
   return h(React.Fragment, null,
     back ? h('button', { type: 'button', 'data-mv2': 'cp-back', 'aria-label': back.label, onClick: back.onClick }, Glyph({ name: 'ArrowLeft', size: 18 })) : null,
     h('header', { 'data-mv2': 'cp-hero' },
+      tools.length ? h('div', { 'data-mv2': 'cp-tools' }, ...tools) : null,
       h(Plate, { logo, plate, ring, live, onFace: props.onFace })),
     h('div', { 'data-mv2': 'cp-head' },
       h('div', { 'data-mv2': 'cp-title' }, h('h1', null, title), tick),
@@ -104,7 +108,7 @@ function Hero(props) {
       facts.length ? h('p', { 'data-mv2': 'cp-facts' }, facts.map((f) => h('span', { key: f.id, 'data-mv2': f.part }, f.text))) : null,
       now, who,
       chips.map((c) => h('span', { key: c.id, 'data-mv2': c.part || 'collab-chip' }, Glyph({ name: c.icon, size: 14, 'aria-hidden': true }), c.label)),
-      words ? h('p', { 'data-mv2': 'cp-bio' }, words) : null,
+      words ? h('p', { 'data-mv2': 'cp-bio' }, words) : null, links || null,
       props.tiles || null,
       actions.length ? h('div', { 'data-mv2': 'cp-actions' }, ...actions) : null));
 }
