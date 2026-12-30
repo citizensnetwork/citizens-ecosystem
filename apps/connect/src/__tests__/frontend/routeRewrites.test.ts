@@ -61,6 +61,8 @@ describe("next.config.ts rewrites ↔ routes.tsx", () => {
     for (const r of quiet) expect(r.headers).toEqual([{ key: "X-Robots-Tag", value: "noindex" }]);
     const firsts = quiet.map((r) => r.source.split("/")[1]).sort();
     expect(firsts).toEqual(["admin", "api", "apply", "dashboard", "me", "messages", "notifications", "onboarding", "settings", "u", "upgrade"]);
+    // the pages search is meant to read are answered from under /api as well: a rule for all of /api could keep them out
+    expect(quiet.map((r) => r.source).filter((x) => x.startsWith("/api"))).toEqual(["/api/v1/:path*"]);
   });
 
   it("covers every path the route table can produce", () => {

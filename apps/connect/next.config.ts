@@ -32,9 +32,10 @@ const APP_PAGES = [
 // The screens that read the same for everybody: the build writes each its own copy of the page, with its title, description and heading
 // (scripts/build-frontend.js, writeSearchPages; the words are config/search-words.json). The map is index.html itself.
 const SCREEN_PAGES = ["explore", "do", "lets", "community"];
-// A person's own screens, and what the app's API answers: never in a search result.
+// A person's own screens, and what the public API answers: never in a search result. Only /api/v1: /browse, /about, /sitemap.xml and the
+// listings are answered from under /api too, and must never be told to stay out. (robots.txt closes the rest of /api: apps/hub/config.)
 const NOT_FOR_SEARCH = [
-  "/me", "/messages/:path*", "/notifications", "/settings", "/apply", "/onboarding", "/dashboard/:path*", "/admin/:path*", "/u/:handle", "/upgrade/:path*", "/api/:path*",
+  "/me", "/messages/:path*", "/notifications", "/settings", "/apply", "/onboarding", "/dashboard/:path*", "/admin/:path*", "/u/:handle", "/upgrade/:path*", "/api/v1/:path*",
 ];
 
 // The legal pages, each served from public/legal/<page>.html (see rewrites() below).
