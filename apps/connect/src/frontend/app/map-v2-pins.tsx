@@ -178,7 +178,7 @@ function shapeSvg({ shape, hex, glyph, pinType }: { shape: string; hex: any; gly
 /**
  * Build one pin's inner node.
  * m: { id, type, title, category, kind, profilePhoto, isLive, isBusy, broadcast }
- * deps: { lucideInner(name), icon (glyph name), hex (fill colour), strings (MapV2Strings.pin), onDismissBubble }
+ * deps: { lucideInner(name), icon (glyph name), hex (fill colour), strings (MapV2Strings.pin), onDismissBubble, onReadBubble(m, node): whether it opened }
  * Returns the node; `.mv2-pin` carries data-state hooks the map toggles later.
  */
 /**
@@ -353,6 +353,8 @@ function build(m, deps) {
     txt.setAttribute('data-mv2', 'bubble-text');
     txt.textContent = m.broadcast.message;
     b.appendChild(txt);
+    // a press on the note reads it whole (map-bubble.tsx); a press on the pin opens the listing
+    if (deps.onReadBubble) b.addEventListener('click', (e) => { if (deps.onReadBubble(m, b)) e.stopPropagation(); });
     if (m.broadcast.bubbleId && deps.onDismissBubble) {
       const x = document.createElement('button');
       x.type = 'button';

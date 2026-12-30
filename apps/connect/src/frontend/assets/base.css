@@ -107,6 +107,9 @@ h1,h2,h3,h4 { font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif; font
 @keyframes scaleIn { from{transform:scale(.97)} to{transform:scale(1)} }
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+/* the crown over its wheel (app/wheel.tsx): the same two marks as the boot screen in index.html (.cc-boot) */
+[data-mv2='wheel'] { flex: 1; min-height: 160px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 20px; }
+[data-mv2='wheel-ring'] { display: block; width: 24px; height: 24px; box-sizing: border-box; border-radius: 50%; border: 2.5px solid var(--boot-ring); border-top-color: var(--gold); }
 .cc-roll { display:inline-block; animation: ccRoll .5s cubic-bezier(.32,.72,0,1); }
 @keyframes ccRoll { from { opacity:0; transform: translateY(0.6em); } to { opacity:1; transform: translateY(0); } }
 .dash-flow { stroke-dasharray: 6 6; animation: dashFlow 1s linear infinite; }

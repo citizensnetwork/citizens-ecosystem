@@ -200,11 +200,12 @@ function useDisplay(contributorId) {
     return () => { live = false; };
   }, [contributorId, again]);
   const value: any = useMemo(() => (st.status === 'ok' ? P.displayOf(st.groups) : null), [st]);
-  const save = async (surface, part, keys) => {
+  /** titles: their own words above rows, saved with what shows; left out, the ones there are stay. */
+  const save = async (surface, part, keys, titles?: Record<string, string>) => {
     const was = st;
-    setSt({ status: 'ok', groups: st.groups.map((g) => (g.surface === surface && g.part === part ? Object.assign({}, g, { show: keys, chosen: true }) : g)) });
+    setSt({ status: 'ok', groups: st.groups.map((g) => (g.surface === surface && g.part === part ? Object.assign({}, g, { show: keys, chosen: true }, titles ? { titles } : null) : g)) });
     const { error } = await window.CC_SUPABASE.from('contributor_display')
-      .upsert({ contributor_id: contributorId, surface, part, keys }, { onConflict: 'contributor_id,surface,part' });
+      .upsert(Object.assign({ contributor_id: contributorId, surface, part, keys }, titles ? { titles } : null), { onConflict: 'contributor_id,surface,part' });
     if (error) setSt(was);
     return !error;
   };

@@ -153,14 +153,13 @@ describe.each(["the browser's Back", "the Android button"])("%s", (kind) => {
   it("the page editor asks before it gives changes up, and is still there after the question", async () => {
     const start = depth();
     await press(screen.getByRole("button", { name: "See and change your page" }));
-    await press(top().querySelector("[data-part='words']"));
+    await press(top().querySelector("[data-to='words']"));
     fireEvent.change(within(top()).getAllByRole("textbox")[0], { target: { value: "Coffee and company." } });
-    await back();
     for (let i = 0; i < 3; i += 1) {
       await back();
       expect(heading()).toBe("Your changes are not live yet");
       await back();
-      expect(top().getAttribute("data-studio")).toBe("contributor");
+      expect(top().getAttribute("data-tab")).toBe("words");
       expect(top().textContent).toContain("Coffee and company.");
     }
     await back();

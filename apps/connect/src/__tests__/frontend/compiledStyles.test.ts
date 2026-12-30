@@ -59,18 +59,18 @@ describe("index.html: no Play CDN, no Google Fonts, the compiled sheet last in <
     // a different name from the React splash ("Loading Citizens Connect"), which e2e/loading-splash.spec.ts watches for
     expect(boot?.[1]).toBe("Opening Citizens Connect");
     const auth = readFileSync(join(APP, "src/frontend/app/auth.tsx"), "utf8");
-    // the same crown file (and cache key) and the same size as LoadingSplash's h(CrownMark, { size: 72 })
+    // the same crown file (and cache key) and the same size as LoadingSplash's h(window.CrownWheel.Marks, { size: 72 })
     expect(auth).toContain(`/assets/citizens-crown.png?v=${boot?.[2]}`);
-    expect(auth).toMatch(/function LoadingSplash\(\)[\s\S]{0,600}h\(CrownMark, \{ size: 72 \}\)/);
+    expect(auth).toMatch(/function LoadingSplash\(\)[\s\S]{0,600}h\(window\.CrownWheel\.Marks, \{ size: 72 \}\)/);
   });
 
   it("draws the crown from its own file on every screen, never again by hand (founder, 2026-12-26)", () => {
     const dir = join(APP, "src/frontend/app");
     const redrawn = readdirSync(dir).filter((f) => /0 0 240 130/.test(readFileSync(join(dir, f), "utf8")));
     expect(redrawn).toEqual([]);
-    // only the sign-in screen and the shell draw it: a page that draws its own puts it a little off (Me and Explore did; founder, 2026-12-27)
+    // only the sign-in screen, the shell and the wheel everything waits with draw it: a page that draws its own puts it a little off (Me and Explore did; founder, 2026-12-27)
     const draws = readdirSync(dir).filter((f) => /\bCrownMark, \{/.test(readFileSync(join(dir, f), "utf8")));
-    expect(draws.sort()).toEqual(["auth.tsx", "connect-chrome.tsx", "shell.tsx"]);
+    expect(draws.sort()).toEqual(["auth.tsx", "connect-chrome.tsx", "shell.tsx", "wheel.tsx"]);
   });
 });
 

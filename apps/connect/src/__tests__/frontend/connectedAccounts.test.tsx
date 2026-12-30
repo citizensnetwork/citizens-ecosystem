@@ -42,7 +42,7 @@ beforeAll(() => {
     useApp: () => ({ toast }),
     CC_AUTOMATION_HELPERS: { timeAgo: (iso: string | null) => (iso ? 'Checked 2 hours ago' : 'Never checked') },
   });
-  ['portal-lib.tsx', 'map-v2-strings.tsx', 'page-hero.tsx', 'portal-kit.tsx', 'connected-accounts.tsx'].forEach(load);
+  ['routes.tsx', 'portal-lib.tsx', 'map-v2-strings.tsx', 'page-hero.tsx', 'portal-kit.tsx', 'connected-accounts.tsx'].forEach(load);
 });
 
 const channel = {
@@ -345,7 +345,7 @@ describe('coming back from a sign-in', () => {
     ['tiktok-scopes', 'tiktok', /needs every permission TikTok asked about/],
   ])('%s: taken out of the address bar, opens that account, and is said once', async (how, id, said) => {
     window.history.replaceState(null, '', '/dashboard/profile?social=' + how + '&x=1');
-    load('connected-accounts.tsx');
+    ['portal-lib.tsx', 'connected-accounts.tsx'].forEach(load);
     expect(window.location.search).toBe('?x=1');
     const wanted = () => (w.ConnectedAccounts as Parts).wanted();
     expect(wanted()).toBe(id);

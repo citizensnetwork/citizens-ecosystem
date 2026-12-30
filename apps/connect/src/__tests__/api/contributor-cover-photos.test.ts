@@ -68,7 +68,7 @@ beforeEach(() => {
   resetRateLimitStore();
 });
 
-function mockApprovedContributor(coverPhotos: unknown[] = []) {
+function mockApprovedContributor(coverPhotos: unknown[] = [], gallery: string[] = []) {
   own.owns(ORG_ID);
   mockClient.auth.getUser.mockResolvedValueOnce({
     data: { user: { id: USER_ID } },
@@ -78,6 +78,7 @@ function mockApprovedContributor(coverPhotos: unknown[] = []) {
     data: {
       id: ORG_ID,
       cover_photo_urls: coverPhotos,
+      gallery_urls: gallery,
     },
     error: null,
   });
@@ -200,6 +201,16 @@ describe("PATCH /api/contributor/cover-photos", () => {
     const json = await res.json();
     expect(json.photos[0].url).toBe("https://cdn.example/b.jpg");
     expect(json.photos[0].caption).toBe("B");
+  });
+
+  it("keeps what matters in a photo, and takes one from the page's own gallery (page editor, 2026-12-29)", async () => {
+    mockApprovedContributor([{ url: "https://cdn.example/a.jpg" }], ["https://cdn.example/g.jpg"]);
+    const res = await PATCH(makeJsonReq("PATCH", { photos: [{ url: "https://cdn.example/g.jpg", focus: { x: 0.25, y: 0.75, r: 1.5, more: "x" } }, { url: "https://cdn.example/a.jpg", focus: { x: 9, y: 0, r: 1 } }] }));
+    expect(res.status).toBe(200);
+    const { photos } = await res.json();
+    expect(photos[0]).toMatchObject({ url: "https://cdn.example/g.jpg", focus: { x: 0.25, y: 0.75, r: 1.5 } });
+    expect(photos[0].focus).not.toHaveProperty("more");
+    expect(photos[1]).not.toHaveProperty("focus");
   });
 
   it("400 when payload exceeds the 5-photo cap", async () => {

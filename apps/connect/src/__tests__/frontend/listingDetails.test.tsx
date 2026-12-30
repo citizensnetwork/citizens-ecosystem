@@ -18,7 +18,7 @@ const CHOICES = [
   { kind: "event", part: "know", key: "parking", label: "Parking", sort: 1 }, { kind: "place", part: "know", key: "wifi", label: "Wi-Fi", sort: 1 },
 ];
 
-function database(opts: { live?: boolean; code?: string; row?: Any | null; found?: boolean }) {
+function database(opts: { live?: boolean; code?: string; row?: Any | null; found?: boolean; unordered?: boolean }) {
   const calls: [string, string, unknown?][] = [];
   const from = (table: string) => {
     if (table === "listing_detail_options") {
@@ -26,7 +26,7 @@ function database(opts: { live?: boolean; code?: string; row?: Any | null; found
     }
     return {
       select: () => ({ eq: (col: string, id: string) => ({ maybeSingle: async () => { calls.push([table, "select", [col, id]]); return { data: opts.row ?? null, error: null }; } }) }),
-      update: (row: Any) => ({ eq: (col: string, id: string) => ({ select: async () => { calls.push([table, "update", [row, col, id]]); return { data: opts.found ? [{ id: "x" }] : [], error: null }; } }) }),
+      update: (row: Any) => ({ eq: (col: string, id: string) => ({ select: async () => { calls.push([table, "update", [row, col, id]]); return opts.unordered && "sections" in row ? { data: null, error: { code: "PGRST204" } } : { data: opts.found ? [{ id: "x" }] : [], error: null }; } }) }),
       insert: async (row: Any) => { calls.push([table, "insert", row]); return { error: null }; },
       delete: () => ({ eq: async (col: string, id: string) => { calls.push([table, "delete", [col, id]]); return { error: null }; } }),
     };
@@ -86,11 +86,22 @@ describe("what a listing says", () => {
 describe("saving", () => {
   it("changes the row where there is one, makes one where there is none, and never sends the listing's id as a change", async () => {
     const had = withDb({ found: true });
-    expect(await D.save("event", E1, { cost: "free", costWords: "", booking: "", know: ["parking"] })).toBe(true);
-    expect(had.calls.at(-1)).toEqual(["listing_details", "update", [{ cost: "free", cost_words: "", booking_url: "", know: ["parking"] }, "event_id", E1]]);
+    expect(await D.save("event", E1, { cost: "free", costWords: "", booking: "", know: ["parking"], sections: null, buttons: null, rest: null })).toBe(true);
+    expect(had.calls.at(-1)).toEqual(["listing_details", "update", [{ cost: "free", cost_words: "", booking_url: "", know: ["parking"], sections: null, buttons: null, rest: null }, "event_id", E1]]);
     const none = withDb({ found: false });
     expect(await D.save("place", E1, { cost: "", costWords: "", booking: "", know: ["wifi"] })).toBe(true);
     expect(none.calls.at(-1)).toEqual(["listing_details", "insert", { place_id: E1, cost: "", cost_words: "", booking_url: "", know: ["wifi"] }]);
+  });
+  it("keeps an event's own order with it (migration 237), and before there is room for one still saves the rest", async () => {
+    const says = { cost: "", costWords: "", booking: "", know: [], sections: ["details", "updates", "gallery"], buttons: ["message"], rest: null };
+    const db = withDb({ found: true });
+    expect(await D.save("event", E1, says)).toBe(true);
+    expect(db.calls.at(-1)).toMatchObject(["listing_details", "update", [{ sections: says.sections, buttons: ["message"], rest: null }, "event_id", E1]]);
+    const early = withDb({ found: true, unordered: true });
+    expect(await D.save("event", E1, { ...says, know: ["parking"], sections: null, buttons: null })).toBe(true);
+    expect(early.calls.at(-1)).toEqual(["listing_details", "update", [{ cost: "", cost_words: "", booking_url: "", know: ["parking"] }, "event_id", E1]]);
+    // an order that can't be kept is not said to be
+    expect(await D.save("event", E1, says)).toBe(false);
   });
   it("takes the row away when it says nothing, and leaves it alone when it was never read", async () => {
     const db = withDb({});

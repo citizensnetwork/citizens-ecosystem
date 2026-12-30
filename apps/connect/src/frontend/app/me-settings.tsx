@@ -80,7 +80,7 @@ function Settings({ app, page, onBack }: { app: App; page: boolean; onBack: () =
   const messageFrom = async (from: From) => { if (!(await app.saveMyDetails({ messageFrom: from }))) app.toast(window.MapV2Strings.me.notSaved, 'red'); };
 
   const sw = (title: string, sub: string, value: boolean, onClick: () => void, hook?: string) => h(Item, { key: title, title, sub, hook }, h(Switch, { on: value, label: title, onClick }));
-  const legal = (path: string, title: string, sub: string) => h('a', { className: 'me-line', 'data-setting': 'legal', href: window.ConnectedAccounts ? window.ConnectedAccounts.legalHref(path) : path }, h('span', { className: 'me-line-open' }, h('span', null, h('b', null, title), sub ? h('small', null, sub) : null)));
+  const legal = (path: string, title: string, sub: string) => h('a', { className: 'me-line', 'data-setting': 'legal', href: window.CC_ROUTES.legalHref(path) }, h('span', { className: 'me-line-open' }, h('span', null, h('b', null, title), sub ? h('small', null, sub) : null)));
   if (group) {
     const inside: Record<Exclude<Group, ''>, () => React.ReactNode> = {
       account: () => h(React.Fragment, null,

@@ -66,7 +66,7 @@ test("the buttons of a listing are the size and the shape of the full page's, wi
   const tiles = await shape("[data-mv2='pinpeek'] .ex-tile[data-act]");
   expect(tiles.length).toBeGreaterThan(2);
   for (const t of tiles) { expect(t.across).toBeLessThanOrEqual(0.6); expect(t.down).toBeLessThanOrEqual(0.6); }
-  await page.locator("[data-mv2='pinpeek']").getByRole("button", { name: "Full page" }).click();
+  await page.locator("[data-mv2='pinpeek']").getByRole("button", { name: "Full event" }).click();
   await expect(page.locator("[data-mv2='hero-tile']").first()).toBeVisible();
   const [full] = await shape("[data-mv2='hero-tile']");
   for (const t of tiles) expect([t.tall, t.corner, t.edge, t.text, t.icon]).toEqual([full.tall, full.corner, full.edge, full.text, full.icon]);

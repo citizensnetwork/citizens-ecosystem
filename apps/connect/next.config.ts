@@ -4,6 +4,10 @@ import type { NextConfig } from "next";
 // as ESM when it contains require(), which throws "exports is not defined".
 // This file stays free of runtime imports. __dirname is the CommonJS global
 // the compiler preserves; two levels up from apps/connect is the monorepo root.
+// The apps that draw a link before anybody opens it: LINK_READER_PATTERN of src/lib/contributors/shareCard.ts, copied here for the same
+// reason. src/__tests__/frontend/routeRewrites.test.ts fails if the two ever differ.
+const LINK_READER_PATTERN =
+  ".*(?:WhatsApp|facebookexternalhit|Facebot|meta-externalagent|Twitterbot|LinkedInBot|TelegramBot|Slackbot|Slack-ImgProxy|Discordbot|SkypeUriPreview|Pinterestbot|redditbot|Iframely|vkShare|Viber).*";
 const outputFileTracingRoot = __dirname.replace(/\\/g, "/").split("/").slice(0, -2).join("/");
 
 // The static HTML frontend loads every script, style and font from this origin since QA plan PRs F1 and F2
@@ -192,7 +196,12 @@ const nextConfig: NextConfig = {
   // address bar to the new form on load).
   async rewrites() {
     const toApp = (source: string) => ({ source, destination: "/index.html" });
+    // The apps that draw a link before it is opened cannot run the page, so they get its name, words and picture
+    // (lib/contributors/shareCard). They stand first: a person never matches them.
+    const reader = [{ type: "header" as const, key: "user-agent", value: LINK_READER_PATTERN }];
+    const toCard = (kind: string) => ({ source: `/${kind}/:key`, has: reader, destination: `/api/share/${kind}/:key` });
     return [
+      ...["c", "p", "e"].map(toCard),
       toApp("/"),
       ...APP_PAGES.map((page) => toApp(`/${page}`)),
       toApp("/messages/:id"),

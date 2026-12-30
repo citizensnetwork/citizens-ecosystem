@@ -27,7 +27,7 @@ function collect(node: unknown, path: string, out: { path: string; text: string 
 
 describe("the strings file", () => {
   it("has the pin, sheet and time groups, the serving-areas groups, and no empty string", () => {
-    expect(Object.keys(S).sort()).toEqual(["card", "crown", "desk", "door", "ex", "explore", "later", "lets", "me", "nav", "online", "pin", "popUp", "portal", "quietCorner", "report", "serving", "sheet", "studio", "tags", "time", "wizard"]);
+    expect(Object.keys(S).sort()).toEqual(["arrange", "bubble", "card", "crown", "desk", "door", "ex", "explore", "frame", "later", "lets", "me", "nav", "online", "pageLook", "pin", "popUp", "portal", "quietCorner", "report", "serving", "sheet", "studio", "tags", "time", "which", "wizard"]);
     const all: { path: string; text: string }[] = [];
     collect(S, "", all);
     expect(all.length).toBeGreaterThan(60);

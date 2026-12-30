@@ -357,6 +357,14 @@ function StylizedMap({ markers, filterCategory, selectedId, litId, apiRef, few, 
   onSelectRef.current = onSelect;
   const onDismissBubbleRef = useRef(onDismissBubble);
   onDismissBubbleRef.current = onDismissBubble;
+  // a note over a pin that is being read whole (map-bubble.tsx, in the later script: before that is here, a press opens the listing)
+  const [said, setSaid] = React.useState<import('./map-bubble').Said | null>(null);
+  const readBubble = (m: { id: string; type: string; title?: string; broadcast: { message: string } }, node: HTMLElement) => {
+    if (!window.MapBubble) return false;
+    const box = node.getBoundingClientRect();
+    setSaid({ id: m.id, type: m.type, title: m.title || '', message: m.broadcast.message, at: { x: box.left + box.width / 2, bottom: box.bottom } });
+    return true;
+  };
   const onZoomBandChangeRef = useRef(onZoomBandChange);
   onZoomBandChangeRef.current = onZoomBandChange;
   const bandRef = useRef('all');           // last band reported upward
@@ -684,7 +692,7 @@ function StylizedMap({ markers, filterCategory, selectedId, litId, apiRef, few, 
         m.broadcast ? m.broadcast.message + '|' + m.broadcast.bubbleId : '', catLabel].join('');
       // Category colour, as on main. Ideas stay on the brand gold.
       const fill = m.type === 'idea' ? '#F2BD22' : (cat ? cat.hex : '#F2BD22');
-      const build = () => P.build(m, { lucideInner, icon: pinIcon(m, cat), hex: fill, strings: S.pin, onDismissBubble: onDismissBubbleRef.current });
+      const build = () => P.build(m, { lucideInner, icon: pinIcon(m, cat), hex: fill, strings: S.pin, onDismissBubble: onDismissBubbleRef.current, onReadBubble: readBubble });
       let mk = markerObjs.current.get(m.id);
       if (mk && mk._ccAnchor === anchor) {
         const wrap = mk.getElement();
@@ -969,6 +977,7 @@ function StylizedMap({ markers, filterCategory, selectedId, litId, apiRef, few, 
 
   const reach = window.MapV2Strings && window.MapV2Strings.pin;
   return React.createElement(React.Fragment, null,
+    said ? React.createElement(window.MapBubble, { key: 'said', said, onClose: () => setSaid(null), onOpen: (id, type) => { if (onSelectRef.current) onSelectRef.current(id, type); } }) : null,
     React.createElement('div', {
       ref: containerRef, className: 'absolute inset-0 cc-map',
       style: { background: 'var(--map-bg)' },

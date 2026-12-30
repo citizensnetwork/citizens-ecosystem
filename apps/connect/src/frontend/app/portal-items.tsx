@@ -114,7 +114,7 @@ function PostMenu({ post, ctx }: { post: Post; ctx: Ctx }) {
     hook: { 'data-post-menu': post.id }, show: h('div', { 'data-mv2': 'portal-group' }, shot(post.image), h(Words, null, post.body)),
     tiles: [
       ctx.canEdit ? { icon: 'Pencil', label: S().event.edit, primary: true, onClick: () => ctx.open('post', post.id) } : null,
-      { icon: 'Eye', label: T.seePost, onClick: () => ctx.app.go('profile', { id: ctx.contributorId, part: 'socials' }) },
+      { icon: 'Eye', label: T.seePost, onClick: () => ctx.app.go('profile', { id: ctx.contributorId, part: 'posts' }) },
       { icon: 'Share2', label: S().event.share, onClick: () => myPage(ctx) }],
     groups: ctx.isOwner ? [{ title: S().event.tell, rows: [up ? null : { icon: 'CircleFadingPlus', title: T.postMoment, sub: T.momentWhy, onClick: asMoment }] }] : [],
     end: ctx.canEdit ? { label: T.removePost, ask: T.removeSure, yes: T.removeYes, no: S().event.keep, onYes: () => ctx.app.deleteNewsPost(post.id) } : null,

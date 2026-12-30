@@ -4,10 +4,12 @@
 //  "Bring them to operating and looking the same": Explore's sheet and the pull-up of a pin on the map draw this one body. In order:
 //
 //    1. its cover photo fading into the card, its name and its own words on it (ExploreKit.Hero; founder, 2026-12-28, "Fade")
-//    2. its buttons, side by side: what most people press first, then the two its Contributor chose, then the rest, sideways
-//    3. an event's day; then the photos and the connected accounts, each account with its own icon (ListingPullUp.Rows)
-//    4. how long it is open, a message or its full page, and who runs it
-//    5. what is coming up there, and everything else its owner added (ListingPullUp.More)
+//    2. its buttons, side by side: what most people press first, then the two its Contributor chose, then the rest, sideways, in the order
+//       they were given (migration 237)
+//    3. a Contributor or a place: the photos and the connected accounts, each account with its own icon (ListingPullUp.Rows); how long it is
+//       open, a message or its full page, and who runs it; what is coming up there, and everything else its owner added (ListingPullUp.More)
+//    4. an event: its day, then its parts in the order its organiser gave them (ListingPullUp.EventParts), and its full page at the very end
+//       (founder, 2026-12-29: "socials and full page to come absolute last")
 //    6. "Connecting the Kingdom", and under it what else there is around it: nine lists, in the founder's order. Each one is there only
 //       when something is listed for it
 //
@@ -34,13 +36,23 @@ const NEWS = 4;                       // posts and community projects shown befo
 interface Made { key: string; icon: string; label: string; on?: boolean; href?: string; dialog?: boolean; onClick?: (from: HTMLElement) => void }
 // Explore's own first four, by the name the portal has for them; a message has its own wide button below
 const NAMED: Record<string, string> = { follow: 'connect', connect: 'connect', consider: 'consider', save: 'save', directions: 'directions', map: 'directions', share: 'share' };
-/** The first four as the drawing has them, unless the Contributor chose two in the portal: those stand right after the first. */
-function inOrder(first: Act[], made: { chosen: Made[]; rest: Made[] } | null, chose: boolean): Act[] {
+/** The parts of a listing that can stand first in it. */
+const FIRST_ROWS = ['gallery', 'events', 'socials', 'posts'];
+/** What was chosen for the buttons: the main two, and the ones after them once somebody put those in order (migration 237). */
+interface Chosen { main: string[] | null; rest: string[] | null }
+/**
+ * The first four as the drawing has them, unless the main two were chosen: those stand right after the first. Once the rest have an order of their
+ * own, that is all there is. A message is left out unless it is a main one, because it has a wide button below.
+ */
+function inOrder(first: Act[], made: { chosen: Made[]; rest: Made[] } | null, chose: Chosen): Act[] {
   if (!made) return first;
   const known = new Map(first.map((a) => [NAMED[a.id], a]));
+  const all = made.chosen.concat(made.rest);
   const act = (m: Made): Act => known.get(m.key) || { id: m.key, label: m.label, glyph: m.icon, on: m.on, href: m.href, dialog: m.dialog, go: m.onClick };
-  const main = first.filter((a) => NAMED[a.id] === 'connect');
-  const list = (chose ? main.concat(made.chosen.map(act)) : []).concat(first, made.chosen.concat(made.rest).filter((m) => m.key !== 'message').map(act));
+  const named = (k: string): Act[] => { const m = all.find((x) => x.key === k); const a = m ? act(m) : known.get(k); return a ? [a] : []; };
+  const main = chose.main || chose.rest ? first.filter((a) => NAMED[a.id] === 'connect').concat((chose.main || made.chosen.map((m) => m.key)).flatMap(named)) : [];
+  const rest = chose.rest ? chose.rest.filter((k) => k !== 'message').flatMap(named) : first.concat(all.filter((m) => m.key !== 'message').map(act));
+  const list = main.concat(rest);
   return list.filter((a, i) => list.findIndex((o) => o.id === a.id) === i);
 }
 
@@ -137,29 +149,40 @@ function Body({ x, r, s, onMap, top, onFull, alone }: BodyProps) {
   const own = window.ListingPullUp.useOwn(r.id, r.type);
   const made = window.ListingActions.useActions({ type: r.type, item: own.item, owner: own.owner, display: own.display, waiting: own.waiting, page: !onMap });
   const part = own.display && own.display[r.type] ? own.display[r.type] : {};
-  const chose = !!(part.button && part.button.chosen);
+  const chose: Chosen = { main: part.button && part.button.chosen ? part.button.show.slice(0, part.button.most || undefined) : null, rest: part.rest && part.rest.chosen ? part.rest.show : null };
   const first = about.actsOf(x, r, s.doors);
   const acts: Act[] = own.waiting ? first.map((a, i) => (i === 0 ? a : { ...a, wait: true })) : inOrder(first, made, chose);
   const said = about.factsOf(x, r, s.doors);
   const host = said.filter((f) => f.key === 'host');
   const facts = said.filter((f) => f.key !== 'host');
-  const lines = facts.length ? h(K.Lines, { rows: facts }) : null;
+  const lines = facts.length ? h(K.Lines, { key: 'lines', rows: facts }) : null;
   const pics = window.ListingPullUp.usePhotos(own, r.type);
   const words = (own.item && (r.type === 'contributor' ? own.item.bio : own.item.description)) || '';
   const to = about.runs(x, r);
   const events = r.type === 'event' || !window.CCPortal.shows(own.display, r.type, 'section', 'events') ? [] : about.hostedBy(x, r);
   const full = () => s.doors.page(r);
+  const here = events.length ? h('div', { className: 'ex-here', 'data-row-kind': 'events' }, h(K.Head, { title: (part.section && part.section.titles && part.section.titles.events) || W.here, dates: true }), h(K.Lines, { rows: events.map((e) => about.withHosts(x, r, e, s.line(e))) })) : null;
+  // what is on comes before the photos for whoever put it first
+  const order = window.CCPortal.chosenOrder(own.display, r.type);
+  const early = !!order && order.keys.indexOf('events') !== -1 && order.keys.filter((k) => FIRST_ROWS.indexOf(k) !== -1)[0] === 'events';
+  const brand = r.type !== 'event' && r.tone ? { 'data-brand': '', style: window.CCLook.colour(r.tone) } : {};
   const report = window.CCReport && !own.preview;
+  const fullWords = r.type === 'event' ? W.fullEvent : W.full;
+  // a message has its own wide button, unless they took it off the listing
+  const writes = !!to && (!chose.rest || chose.rest.indexOf('message') !== -1);
+  const page = writes ? h('div', { key: 'page', className: 'ex-pair', ...brand }, h(K.Btn, { words: W.message, go: () => s.write(r) }), h('button', { type: 'button', className: 'ex-pill', onClick: full }, fullWords)) : h(K.Btn, { key: 'page', words: fullWords, go: full });
+  const runs = host.length ? h(K.Lines, { key: 'host', rows: host }) : null;
+  const pick = (id: string, type: string) => s.open('l:' + type + ':' + id);
+  const toPage = (tab?: string) => s.doors.page(r, tab);
+  const parts = r.type === 'event' ? [lines, h(window.ListingPullUp.EventParts, { key: r.key, id: r.id, own, photos: pics.photos, covered: !!r.cover, ways: onMap, host: runs, onPhoto: pics.show, onPick: pick, onPage: toPage, onFull }), page] : [
+    early ? here : null,
+    h(window.ListingPullUp.Block, { key: 'first:' + r.key, own, type: r.type, part: 'first', photos: pics.photos, covered: !!r.cover, onPhoto: pics.show, onPick: pick }),
+    lines, page, runs, early ? null : here,
+    h(window.ListingPullUp.More, { key: r.key, id: r.id, type: r.type, says: ['next'].concat(L.stat(r, x.now) ? 'hours' : []), ways: onMap, onPick: pick, onPage: toPage }),
+  ];
   return h(React.Fragment, null,
     h(K.Hero, { ...top, of: r, words, see: pics.photos.length ? { label: window.MapV2Strings.sheet.gallery.photoOf(1, pics.photos.length), go: (from) => pics.show(0, from) } : undefined }),
-    h(K.Acts, { list: acts }), r.type === 'event' ? lines : null,
-    h(window.ListingPullUp.Block, { key: 'first:' + r.key, own, type: r.type, part: 'first', photos: pics.photos, covered: !!r.cover, onPhoto: pics.show, onPick: (id, type) => s.open('l:' + type + ':' + id) }),
-    r.type === 'event' ? null : lines,
-    to ? h('div', { className: 'ex-pair' }, h(K.Btn, { words: W.message, go: () => s.write(r) }), h('button', { type: 'button', className: 'ex-pill', onClick: full }, W.full)) : h(K.Btn, { words: W.full, go: full }),
-    host.length ? h(K.Lines, { rows: host }) : null,
-    events.length ? h('div', { className: 'ex-here', 'data-row-kind': 'events' }, h(K.Head, { title: (part.section && part.section.titles && part.section.titles.events) || W.here, dates: true }), h(K.Lines, { rows: events.map((e) => about.withHosts(x, r, e, s.line(e))) })) : null,
-    h(window.ListingPullUp.More, { key: r.key, id: r.id, type: r.type, says: ['when', 'next'].concat(L.stat(r, x.now) ? 'hours' : []), ways: onMap, onFull,
-      onPick: (id, type) => s.open('l:' + type + ':' + id), onPage: (tab) => s.doors.page(r, tab) }),
+    h(K.Acts, { list: acts, own: r.type === 'event' ? undefined : r.tone }), h(React.Fragment, null, ...parts),
     report ? h('div', { 'data-mv2': 'report-compact' }, h(window.CCReport.Action, {
       key: r.id, variant: 'sheet', targetType: r.type === 'contributor' ? 'user' : r.type, targetId: r.id, ownerId: r.type === 'contributor' ? r.id : r.ownerId, strings: window.MapV2Strings.report,
     })) : null,
@@ -171,7 +194,7 @@ function Body({ x, r, s, onMap, top, onFull, alone }: BodyProps) {
 function Preview({ type, item }: { type: Kind; item: EventIn & PlaceIn & PersonIn }) {
   const x = window.ExploreSheets.useExplore(null);
   const s = window.ExploreSheets.useSheets(x, { onMap: true });
-  const r = L.rowFor(type, item, x.now, x.app.contributors);
+  const r = L.rowFor(type, item, x.now, x.app.contributors, x.app.places);
   if (!r) return null;
   return h('div', { className: 'ex ex-pin', 'data-listing': r.key }, h('div', { className: 'ex-pin-in' }, h(Body, { x, r, s, onMap: true, alone: true, top: { id: 'preview-name', why: L.about(r, null, ''), still: true } })));
 }

@@ -18,6 +18,7 @@ import { ownContributor } from "@/lib/contributors/own";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { checkRateLimit, RATE_LIMITS } from "@/lib/rate-limit";
 import { normalisePublicUrl, normaliseSocialField } from "@/lib/publicUrl";
+import { cleanColour } from "@/lib/contributors/look";
 
 const ALLOWED_KEYS = [
   "bio",
@@ -37,6 +38,9 @@ const ALLOWED_KEYS = [
   "logo_url",
   "gallery_urls",
   "contributor_contact_email",
+  // migration 235; the app sends them only once it has read them
+  "page_colour",
+  "page_plain",
 ] as const;
 
 type AllowedKey = (typeof ALLOWED_KEYS)[number];
@@ -128,6 +132,17 @@ export async function POST(request: Request) {
       );
     }
     update.gallery_urls = unique;
+  }
+
+  if (update.page_colour !== undefined) {
+    const colour = cleanColour(update.page_colour);
+    if (colour === undefined) {
+      return NextResponse.json({ error: "page_colour must be a colour like #1f5f66" }, { status: 400 });
+    }
+    update.page_colour = colour;
+  }
+  if (update.page_plain !== undefined && typeof update.page_plain !== "boolean") {
+    return NextResponse.json({ error: "page_plain must be a boolean" }, { status: 400 });
   }
 
   // The website really must be a URL — it is rendered as one and labelled as

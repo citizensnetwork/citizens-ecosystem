@@ -24,12 +24,40 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { gateV1 } from "@/lib/v1Gate";
 import { isContributorKind } from "@/types/db";
+import { readWithLook } from "@/lib/contributors/look";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const MAX_LIMIT = 100;
 const DEFAULT_LIMIT = 50;
+/** What a listing in the directory is made of; its look is asked for beside it (lib/contributors/look). */
+const ROW_COLUMNS = [
+  "id",
+  "full_name",
+  "contributor_kind",
+  "category:contributor_category",
+  "contributor_slug",
+  "bio",
+  "avatar_url",
+  "logo_url",
+  "website_url",
+  "instagram_handle",
+  "facebook_url",
+  "tiktok_handle",
+  "youtube_url",
+  "x_handle",
+  "linkedin_url",
+  "whatsapp_number",
+  "physical_address",
+  "physical_latitude",
+  "physical_longitude",
+  "no_fixed_location:contributor_no_fixed_location",
+  "open_to_collaborate",
+  "cover_photo_urls",
+  "contact_email:contributor_contact_email",
+  "created_at",
+];
 
 function clampInt(raw: string | null, def: number, min: number, max: number) {
   if (!raw) return def;
@@ -51,55 +79,29 @@ export async function GET(request: Request) {
 
   const supabase = await createClient();
 
-  let query = supabase
-    .from("contributors")
-    .select(
-      [
-        "id",
-        "full_name",
-        "contributor_kind",
-        "category:contributor_category",
-        "contributor_slug",
-        "bio",
-        "avatar_url",
-        "logo_url",
-        "website_url",
-        "instagram_handle",
-        "facebook_url",
-        "tiktok_handle",
-        "youtube_url",
-        "x_handle",
-        "linkedin_url",
-        "whatsapp_number",
-        "physical_address",
-        "physical_latitude",
-        "physical_longitude",
-        "no_fixed_location:contributor_no_fixed_location",
-        "open_to_collaborate",
-        "cover_photo_urls",
-        "contact_email:contributor_contact_email",
-        "created_at",
-      ].join(","),
-      { count: "exact" },
-    )
-    .eq("contributor_status", "approved")
-    .eq("contributor_hidden", false)
-    .is("deleted_at", null);
+  const { data, error, count } = await readWithLook(ROW_COLUMNS, (columns) => {
+    let query = supabase
+      .from("contributors")
+      .select(columns, { count: "exact" })
+      .eq("contributor_status", "approved")
+      .eq("contributor_hidden", false)
+      .is("deleted_at", null);
 
-  if (kind) query = query.eq("contributor_kind", kind);
-  if (q) {
-    // escape % and , for Postgres ilike + supabase or()
-    // Allowlist: letters, digits, spaces, hyphens, apostrophes. Strips
-    // PostgREST operator metacharacters (`%`, `,`, `(`, `)`, `*`, `?`,
-    // `.`) so `or()` can't be steered into unintended match behaviour.
-    // (Architect audit L6.)
-    const safe = q.replace(/[^a-zA-Z0-9 \-']/g, " ").trim();
-    query = query.or(`full_name.ilike.%${safe}%,bio.ilike.%${safe}%`);
-  }
+    if (kind) query = query.eq("contributor_kind", kind);
+    if (q) {
+      // escape % and , for Postgres ilike + supabase or()
+      // Allowlist: letters, digits, spaces, hyphens, apostrophes. Strips
+      // PostgREST operator metacharacters (`%`, `,`, `(`, `)`, `*`, `?`,
+      // `.`) so `or()` can't be steered into unintended match behaviour.
+      // (Architect audit L6.)
+      const safe = q.replace(/[^a-zA-Z0-9 \-']/g, " ").trim();
+      query = query.or(`full_name.ilike.%${safe}%,bio.ilike.%${safe}%`);
+    }
 
-  const { data, error, count } = await query
-    .order("full_name", { ascending: true })
-    .range(offset, offset + limit - 1);
+    return query
+      .order("full_name", { ascending: true })
+      .range(offset, offset + limit - 1);
+  });
 
   if (error) {
     return NextResponse.json(
