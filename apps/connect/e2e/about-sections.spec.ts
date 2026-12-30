@@ -119,7 +119,8 @@ test.describe("The owner's editor", () => {
     await expect(save).toHaveText("Everything here is live");
 
     // the same list, on to one of their places
-    await list.locator("[data-mv2='dt-scroll'] [data-mv2='portal-choice']").first().getByRole("button", { name: PLACE.name, exact: true }).click();
+    await list.locator("[data-mv2='wo-open']").click();
+    await page.getByRole("dialog", { name: "Which one?" }).locator("[data-which]").filter({ hasText: PLACE.name }).click();
     await expect(story).not.toHaveAttribute("data-open", "");
     await story.locator("[data-mv2='dt-head']").click();
     await expect(story.getByRole("textbox", { name: "History" })).toHaveValue("");
