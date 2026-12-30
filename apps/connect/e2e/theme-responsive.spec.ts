@@ -2,6 +2,8 @@ import { test, expect, type Page } from "@playwright/test";
 import { onward, sentence, wizard } from "./support/wizard";
 import { FAKE_PROJECT, mockAppShell, signInToFakeProject } from "./support/fake-project";
 import { EVENTS, PLACE, openPortalWorld } from "./support/portal-world";
+import { tagWorld } from "./support/tag-world";
+import { lineWorld } from "./support/line-world";
 import { scanTheme, setLook } from "./support/theme-scan";
 
 // ════════════════════════════════════════════════════════════════════
@@ -92,8 +94,8 @@ for (const look of ["dark", "light"] as const) {
     test("a wide screen: how a page looks, every part side by side with where it is seen", async ({ page }) => {
       await page.setViewportSize({ width: 1366, height: 820 });
       await openPortalWorld(page, { looks: {} });
-      await page.goto("/dashboard");
-      await page.locator("[data-mv2='cp-follow']").first().click();
+      await page.goto("/dashboard/page");
+      await page.locator("[data-section='look'] [data-look]").click();
       const editor = page.locator("[data-mv2='wz'][data-look]");
       await expect(editor.locator("[data-mv2='pl-mini'][data-see='page'] [data-mv2='cp']")).toBeVisible();
       for (const part of ["look", "photo", "colour", "words", "buttons", "order"]) {
@@ -104,11 +106,32 @@ for (const look of ["dark", "light"] as const) {
       }
     });
 
+    for (const [size, viewport] of [["phone", { width: 390, height: 844 }], ["wide", { width: 1366, height: 820 }]] as const) {
+      test(`Details, every line open, ${size}`, async ({ page }) => {
+        test.slow();
+        await page.setViewportSize(viewport);
+        await openPortalWorld(page, { details: {} });
+        await tagWorld(page);
+        await lineWorld(page, { list: { skipped: ["book"], checked: { where: "2026-01-10" } } });
+        await page.goto("/dashboard/page");
+        await page.locator(`[data-section='places'] [data-manage-card="${PLACE}"]`).click();
+        await page.locator("[data-details='place']").click();
+        const list = page.locator("[data-mv2='dt-list']");
+        await expect(list.locator("[data-line='contact']")).toBeVisible({ timeout: 20_000 });
+        await follows(page, `Details, ${size}`, "[data-mv2='dt']");
+        for (const id of await list.locator("[data-line]:not(:has(> [role='switch']))").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.line!))) {
+          await list.locator(`[data-line='${id}'] > [data-mv2='dt-head']`).click();
+          await follows(page, `Details, ${id}, ${size}`, "[data-mv2='dt-list']");
+        }
+        await picture(page, `details-${look}-${size}`);
+      });
+    }
+
     test("every item's menu", async ({ page }) => {
       await openPortalWorld(page);
-      for (const [address, item] of [["events", EVENTS.soon], ["events", EVENTS.past], ["events", EVENTS.cancelled], ["events", PLACE]] as const) {
+      for (const [address, item] of [["events", EVENTS.soon], ["events", EVENTS.past], ["events", EVENTS.cancelled], ["page", PLACE]] as const) {
         await page.goto(`/dashboard/${address}`);
-        await page.getByRole("dialog").locator(`[data-manage-card="${item}"]`).click();
+        await page.locator(address === "page" ? "[data-section='places']" : "[role='dialog']").locator(`[data-manage-card="${item}"]`).click();
         await expect(page.locator("[data-manage-event], [data-manage-place]")).toBeVisible();
         await follows(page, `menu ${item}`);
         await picture(page, `menu-${look}-${item.slice(0, 1)}${item.slice(-1)}`);
@@ -123,22 +146,19 @@ for (const look of ["dark", "light"] as const) {
 
     test("the portal's forms", async ({ page }) => {
       await openPortalWorld(page);
-      await page.goto("/dashboard/page");
+      await page.goto("/dashboard/about");
       await expect(hero(page)).toBeVisible({ timeout: 20_000 });
-      for (const name of ["Logo and photos", "In your words", "Where you are", "How to reach you", "Your longer story", "Add a service"]) {
-        await page.locator("[data-mv2='portal-row'], [data-mv2='portal-link']").filter({ hasText: name }).first().click();
-        const pull = page.getByRole("dialog").last();
-        await expect(pull).toBeVisible();
-        // its title and what it is about are in view, with the whole card on the screen (founder, 2026-12-24)
-        // (once it has finished sliding up)
-        const foot = async () => { const bar = (await pull.locator("[data-mv2='portal-pull-bar'] p").boundingBox())!; return bar.y > 0 ? bar.y + bar.height : 844; };
-        await expect.poll(foot).toBeLessThan(844 * 0.6);
-        await expect(pull.getByRole("button", { name: "See it" })).toHaveCount(0);
-        await follows(page, name);
-        await picture(page, `story-${look}-${name.replace(/\W+/g, "-")}`);
-        await pull.getByRole("button", { name: "Close" }).click();
-        await expect(page.getByRole("dialog")).toHaveCount(0);
-      }
+      const pull = page.getByRole("dialog").last();
+      await expect(pull).toBeVisible();
+      // its title and what it is about are in view, with the whole card on the screen (founder, 2026-12-24)
+      // (once it has finished sliding up)
+      const foot = async () => { const bar = (await pull.locator("[data-mv2='portal-pull-bar'] p").boundingBox())!; return bar.y > 0 ? bar.y + bar.height : 844; };
+      await expect.poll(foot).toBeLessThan(844 * 0.6);
+      await expect(pull.getByRole("button", { name: "See it" })).toHaveCount(0);
+      await follows(page, "longer story");
+      await picture(page, `story-${look}-about`);
+      await pull.getByRole("button", { name: "Close" }).click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
       for (const address of ["automatic", "accounts", "messages", "volunteers"]) {
         await page.goto(`/dashboard/${address}`);
         await expect(page.getByRole("dialog")).toBeVisible({ timeout: 20_000 });

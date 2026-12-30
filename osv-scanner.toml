@@ -59,7 +59,7 @@
 # The call above was tried again with 8.1.12.
 # 2026-12-30: one more in tar (GHSA-q375-c72j-q2hj, fixed 8.2.1) and one in
 # minimatch 11.0.10 (GHSA-p9q2-3w37-w9wr, fixed 11.0.25) turned the gate red on
-# main, unrelated to #516 where they were seen: tar -> ~8.2.1 (the call above
+# main, unrelated to #514 and #516 where they were seen: tar -> ^8.2.1 (the call above
 # tried again with 8.2.3) and `minimatch@<11.0.25` -> ^11.0.25.
 #
 # 2026-12-21: two new High advisories turned the gate red on main (first seen on

@@ -153,7 +153,8 @@ function serveFrom(places, events) {
 
 // ── what the store does not carry ─────────────────────────────────
 
-function useDetail(slug) {
+/** again: a number that goes up when it has to be read once more (after forget). */
+function useDetail(slug, again = 0) {
   const [st, setSt] = useState(() => (slug && DETAIL.has(slug) ? { status: 'ok', data: DETAIL.get(slug) } : { status: slug ? 'loading' : 'idle', data: null }));
   useEffect(() => {
     if (!slug) { setSt({ status: 'idle', data: null }); return undefined; }
@@ -177,7 +178,7 @@ function useDetail(slug) {
       })
       .catch(() => { if (live) setSt({ status: 'error', data: null }); });
     return () => { live = false; };
-  }, [slug]);
+  }, [slug, again]);
   return st;
 }
 
@@ -265,7 +266,7 @@ function EventTile({ e, go }: { e: any; go: any }) {
 
 function PlaceRow({ p, go, now }: { p: any; go: any; now: number }) {
   const Icon = window.Icon;
-  const o = T() && p.openHours ? T().openState(p.openHours, now) : { status: 'unknown', text: '' };
+  const o = T() && p.openHours ? T().openState(p.openHours, now, undefined, p.closedOn) : { status: 'unknown', text: '' };
   return h('button', { type: 'button', 'data-mv2': 'cp-place', onClick: () => go('place', { id: p.id }) },
     h(window.UI.Avatar, { src: p.coverPhoto, name: p.name, size: 48, rounded: 'xl' }),
     h('span', { 'data-mv2': 'cp-place-body' },
@@ -273,6 +274,14 @@ function PlaceRow({ p, go, now }: { p: any; go: any; now: number }) {
       p.address ? h('small', null, p.address) : null,
       o.status !== 'unknown' ? h('span', { 'data-mv2': 'cp-open', 'data-open': o.status }, o.text) : null),
     h(Icon, { name: 'ChevronRight', size: 16, 'aria-hidden': true }));
+}
+
+const PLACES_FIRST = 6;           // of theirs, before the rest is folded: an organisation can have fifty
+function PlaceList({ list, go, now }: { list: { id: string }[]; go: Fn; now: number }) {
+  const rows = (some: { id: string }[]) => h('div', { 'data-mv2': 'cp-list' }, some.map((p) => h(PlaceRow, { key: p.id, p, go, now })));
+  if (list.length <= PLACES_FIRST + 1) return rows(list);
+  return h(React.Fragment, null, rows(list.slice(0, PLACES_FIRST)),
+    h('details', { 'data-mv2': 'line-rest' }, h('summary', null, window.MapV2Strings.sheet.lp.lines.more(list.length - PLACES_FIRST), h(window.Icon, { name: 'ChevronDown', size: 18, 'aria-hidden': true })), rows(list.slice(PLACES_FIRST))));
 }
 
 // ── the page ──────────────────────────────────────────────────────
@@ -341,7 +350,11 @@ function Page({ id }: { id: any }) {
   const photos = c ? (Array.isArray(c.gallery) ? c.gallery : []).map((u) => window.UI.safeUrl(u)).filter(Boolean).map((url) => ({ url })) : [];
   const stripItems = useMemo(() => socialGalleryFrom(connected), [connected]);
   const links = useMemo(() => (c ? socialLinks(c.socials, connected) : []), [c, connected]);
-  const services = d.services || [];
+  // what its places offer, and the services its owner shows here (listing-lines.tsx)
+  const X = window.ListingLines;
+  const extras = X.useExtras('contributor', c || null);
+  const services = useMemo(() => servicesFrom(extras.offers.concat(d.services || [])), [extras, d.services]);
+  const gap = X.useGap();          // the empty spots of the Details list
   const moments = useMemo(() => (window.CCMoments ? window.CCMoments.live(d.moments, Date.now()) : []), [d.moments]);
   const serve = useMemo(() => serveFrom(cPlaces, upcoming), [cPlaces, upcoming]);
   // Their own order for the page (migration 235), or null for the usual one. With one, posts and social rows stand where they put them, on the page itself.
@@ -406,15 +419,15 @@ function Page({ id }: { id: any }) {
   const socialStrip = h(SocialStrip, { key: 'strip', items: stripItems, title: said('socials', Str.socialPosts) });
   const parts: Record<string, ReactNode> = {
     places: cPlaces.length ? h(Section, { key: 'places', id: 'places', title: said('places', Str.placesTitle(cPlaces.length)) },
-      h('div', { 'data-mv2': 'cp-list' }, cPlaces.map((p) => h(PlaceRow, { key: p.id, p, go, now })))) : null,
+      h(PlaceList, { list: cPlaces, go, now })) : null,
     events: upcoming.length ? h(Section, { key: 'up', id: 'upcoming', title: said('events', Str.upcomingEvents(upcoming.length)) }, eventGrid(upcoming)) : null,
     past: past.length ? h(Section, { key: 'past', id: 'past', title: said('past', Str.pastEvents(past.length)) }, eventGrid(past)) : null,
     services: services.length ? h(Section, { key: 'svc', id: 'services', title: said('services', Str.services) },
-      h('ul', { 'data-mv2': 'cp-chips', role: 'list' }, services.map((s) => h('li', { key: s }, s)))) : null,
+      h('ul', { 'data-mv2': 'cp-chips', role: 'list' }, services.map((s) => h('li', { key: s }, s)))) : gap('offers'),
     activity: badges.length ? h(Section, { key: 'contrib', id: 'contributions', title: said('activity', Str.activity) },
       h('ul', { 'data-mv2': 'cp-badges', role: 'list' }, badges.map((b) => h('li', { key: b.id, 'data-badge': b.id },
         h(window.Icon, { name: b.icon, size: 16, 'aria-hidden': true }), h('span', null, b.label))))) : null,
-    about: window.AboutSections ? h(window.AboutSections.View, { key: 'about', contributorId: c.id, Wrap: Section }) : null,
+    about: window.AboutSections ? h(window.AboutSections.View, { key: 'about', contributorId: c.id, said: c.about, Wrap: Section }) : null,
     serve: serve.length && !isMe ? h(Section, { key: 'serve', id: 'serve', title: said('serve', Str.serveWhere) },
       h('div', { 'data-mv2': 'cp-serves' }, serve.map((sv) => h(ServeRow, { key: sv.type + sv.id, s: sv, go, onApply: (x) => app.applyToVolunteer(x.type, x.id, c.slug) })))) : null,
     contact: h(Contact, { key: 'contact', c, title: said('contact', Str.contact) }),
@@ -465,9 +478,11 @@ function Page({ id }: { id: any }) {
   ];
   const first: ReactNode[] = [
     popUp && window.PopUps ? h(window.PopUps.SpotCard, { key: 'popup', popUp, contributor: c }) : null,
-    links.length ? h(SocialLogos, { key: 'logos', links }) : null,
+    h(X.First, { key: 'first', x: extras }),
+    links.length ? h(SocialLogos, { key: 'logos', links }) : null, gap('web'), gap('contact'), gap('where'),
+    h(X.Rest, { key: 'lines', x: extras }, gap('lines')),
   ];
-  const profile = first.concat(order ? order.keys.map((k) => parts[k]).concat(together)
+  const profile = first.concat(gap('story'), order ? order.keys.map((k) => parts[k]).concat(together)
     : ['places', 'events', 'past', 'services'].map((k) => parts[k]).concat(together, ['activity', 'about', 'serve', 'contact', 'gallery'].map((k) => parts[k])));
 
   return h('div', { className: 'flex-1 flex flex-col min-h-0', 'data-screen': 'profile', 'data-mv2': 'cp-screen' },
@@ -509,5 +524,5 @@ function Page({ id }: { id: any }) {
         window.CCReport && h('div', { 'data-mv2': 'cp-report' }, h(window.CCReport.Action, { targetType: 'user', targetId: c.id, ownerId: c.id })))));
 }
 
-export const ContributorProfile = { Page, Contact, useDetail, Section, EventTile, SocialLogos, SocialStrip, PostStrip, httpsUrl, socialLinks, socialGalleryFrom, servicesFrom, areaOf, badgesFor, atmospheresFor, serveFrom };
+export const ContributorProfile = { Page, Contact, useDetail, forget: (slug: string) => { DETAIL.delete(slug); }, Section, EventTile, SocialLogos, SocialStrip, PostStrip, httpsUrl, socialLinks, socialGalleryFrom, servicesFrom, areaOf, badgesFor, atmospheresFor, serveFrom };
 window.ContributorProfile = ContributorProfile;

@@ -22,7 +22,7 @@ const timeAgo = (iso) => {
 
 // Real activity_log row → display row. Falls back to a readable generic
 // label for unrecognised actions; never invents data.
-const ACTIVITY_ICON = { event: ['Calendar', 'var(--accent-ink)'], place: ['MapPin', 'var(--info)'], broadcast: ['Radio', 'var(--accent-ink)'], volunteer: ['HandHeart', 'var(--ok)'], team: ['Users', 'var(--plum)'] };
+const ACTIVITY_ICON = { event: ['Calendar', 'var(--accent-ink)'], place: ['MapPin', 'var(--info)'], broadcast: ['Megaphone', 'var(--accent-ink)'], volunteer: ['HandHeart', 'var(--ok)'], team: ['Users', 'var(--plum)'] };
 function activityRow(a) {
   const kind = (a.entity_type || '').toLowerCase();
   const [ic, c] = ACTIVITY_ICON[kind] || ['Activity', 'var(--accent-ink)'];

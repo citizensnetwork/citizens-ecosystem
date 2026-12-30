@@ -57,7 +57,7 @@ beforeAll(() => {
     ProfileParts: { Scroll: ({ children }: { children: React.ReactNode }) => React.createElement("div", null, children), Loading: () => null },
   });
   [
-    "kept-lib.tsx", "routes.tsx", "map-v2-lib.tsx", "look.tsx", "cohost-lib.tsx", "moments-lib.tsx", "location-lib.tsx", "data.tsx", "event-extras.tsx", "listing-details.tsx", "portal-lib.tsx", "studio-lib.tsx", "pop-ups-lib.tsx", "map-v2-strings.tsx", "map-v2-time.tsx",
+    "kept-lib.tsx", "routes.tsx", "map-v2-lib.tsx", "look.tsx", "cohost-lib.tsx", "moments-lib.tsx", "location-lib.tsx", "data.tsx", "event-extras.tsx", "listing-details.tsx", "listing-lines.tsx", "portal-lib.tsx", "studio-lib.tsx", "pop-ups-lib.tsx", "map-v2-strings.tsx", "map-v2-time.tsx",
     "map-v2-qr.tsx", "map-v2-gallery.tsx", "map-v2-news.tsx", "map-v2-card.tsx", "map-v2-row.tsx", "map-v2-nearby.tsx", "map-v2-sheet.tsx", "map-v2-switch.tsx", "page-hero.tsx",
     "pop-ups.tsx", "engagement.tsx", "event-updates.tsx", "listing-actions.tsx", "pull-up.tsx", "map-v2-explore.tsx", "contributor-profile.tsx", "contact-connect.tsx", "me-person.tsx", "profiles.tsx", "listing-pages.tsx",
   ].forEach((f) => load(f));

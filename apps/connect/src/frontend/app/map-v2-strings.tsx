@@ -272,6 +272,11 @@ const WORDS = {
       purposeLabel: 'Purpose',
       bringTitle: 'What to bring',
       knowTitle: 'Good to know',
+      offersTitle: 'What we offer',
+      // the lines only some kinds of listing have (listing-lines.tsx); their own words are rows
+      lines: { days: ['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'], short: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], everyDay: 'Every day',
+        span: (from: string, to: string) => from + ' to ' + to, and: ' and ', more: (n: number) => n + ' more',
+        at: (day: string, time: string) => day + ', ' + time, closed: (day: string) => 'Closed on ' + day },
       cost: 'Cost',
       booking: 'Booking',
       room: 'Guests',

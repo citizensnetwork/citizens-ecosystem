@@ -129,8 +129,9 @@ function parseHours(text) {
 /**
  * { status: 'open' | 'closed' | 'unknown', text } for free-text hours at `now` (epoch ms).
  * 'unknown' (and text '') for anything not fully understood: the UI shows no open state then.
+ * closed: days ("2026-12-25") it is shut although its week says open (place_closed_days, migration 236).
  */
-function openState(hours, now: number, strings?: any) {
+function openState(hours, now: number, strings?: any, closed?: string[]) {
   const T = strings || S();
   const unknown = { status: 'unknown', text: '' };
   const t = toMs(now);
@@ -140,14 +141,16 @@ function openState(hours, now: number, strings?: any) {
   const wall = local(t);
   const dow = wall.getUTCDay();
   const mins = wall.getUTCHours() * 60 + wall.getUTCMinutes();
+  const shut = (by: number) => !!closed && closed.some((d) => Date.parse(d + 'T00:00:00Z') === (dayKey(t) + by) * DAY);
 
   // Open 24 hours on every day: say so plainly.
-  if (days.every((d) => d.length === 1 && d[0][0] === 0 && d[0][1] === 1440)) return { status: 'open', text: T.open24 };
+  if (!shut(0) && days.every((d) => d.length === 1 && d[0][0] === 0 && d[0][1] === 1440)) return { status: 'open', text: T.open24 };
 
   // open now? today's intervals, or yesterday's that run past midnight
-  for (const [a, b] of days[dow]) if (mins >= a && mins < b) return { status: 'open', text: T.closesAt(hhmm(b % 1440 === 0 ? 0 : b % 1440)) };
-  for (const [, b] of days[(dow + 6) % 7]) if (b > 1440 && mins < b - 1440) return { status: 'open', text: T.closesAt(hhmm(b - 1440)) };
+  if (!shut(0)) for (const [a, b] of days[dow]) if (mins >= a && mins < b) return { status: 'open', text: T.closesAt(hhmm(b % 1440 === 0 ? 0 : b % 1440)) };
+  if (!shut(-1)) for (const [, b] of days[(dow + 6) % 7]) if (b > 1440 && mins < b - 1440) return { status: 'open', text: T.closesAt(hhmm(b - 1440)) };
 
+  if (shut(0)) return { status: 'closed', text: T.closedToday };
   // closed now: opens later today?
   const later = days[dow].filter(([a]) => a > mins).sort((x, y) => x[0] - y[0])[0];
   if (later) return { status: 'closed', text: T.opensAt(hhmm(later[0])) };
@@ -156,7 +159,7 @@ function openState(hours, now: number, strings?: any) {
   // had hours today but they are over: the next day with hours
   for (let i = 1; i <= 7; i++) {
     const d = (dow + i) % 7;
-    if (days[d].length) {
+    if (days[d].length && !shut(i)) {
       const first = days[d].slice().sort((x, y) => x[0] - y[0])[0];
       return { status: 'closed', text: i === 1 ? T.opensTomorrow(hhmm(first[0])) : T.opensDay(T.dayShort[d], hhmm(first[0])) };
     }

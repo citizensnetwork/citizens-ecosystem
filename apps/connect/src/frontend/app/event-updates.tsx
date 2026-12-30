@@ -153,7 +153,7 @@ function Strip({ updates, ownerId, open, controls, onPress }: { updates: any; ow
     'aria-expanded': folds ? String(open) : undefined, 'aria-controls': folds && open ? controls : undefined,
     onClick: (e: React.MouseEvent<HTMLButtonElement>) => onPress(!open, e.currentTarget),
   },
-    Glyph({ name: 'Radio', size: 18 }),
+    Glyph({ name: 'Megaphone', size: 18 }),
     h('span', { 'data-mv2': 'pull-fact-text' },
       h('b', null, T.title, first && isFresh(first.createdAt, Date.now()) ? h('i', { 'data-updates': 'new' }, T.fresh) : null),
       h('small', { 'data-updates': 'first' }, first ? T.first(ago(first.createdAt), oneLine(first.body)) : T.nothing)),

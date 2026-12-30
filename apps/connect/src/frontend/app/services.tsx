@@ -257,7 +257,7 @@ function useMine(app: AppNow) {
   };
 }
 type Mine = ReturnType<typeof useMine>;
-const statusWord = (s: Service) => (s.status === 'review' ? STR.review : s.status === 'paused' ? STR.paused : STR.live);
+const statusWord = (s: { status: string }) => (s.status === 'review' ? STR.review : s.status === 'paused' ? STR.paused : STR.live);
 /** What it is and where: 'PA hire, Pretoria'. */
 const lineOf = (s: Service) => [(L().niche(s.nicheId) || { name: '' }).name, s.areaName].filter(Boolean).join(', ');
 const wordsOf = (s: Service): ServiceWords => ({ categoryId: (L().categoryOfNiche(s.nicheId) || { id: '' }).id, nicheId: s.nicheId, headline: s.headline, details: s.details, areaId: s.areaId, byHand: true });

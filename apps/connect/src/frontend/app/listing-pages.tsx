@@ -231,6 +231,9 @@ function PlaceBody({ id, pl, onBack }: { id: any; pl: any; onBack?: any }) {
   // the order this one place was given (place_looks): its rows then stand on the first part, as they do on the map
   const order = pl.look && pl.look.sections ? window.CCPortal.chosenOrder(display, 'place') : null;
   const says = window.CCDetails.useDetails('place', pl);
+  const X = window.ListingLines;
+  const extras = X.useExtras('place', pl);
+  const gap = X.useGap();          // the empty spots of the Details list
   const cat = window.DATA.getCategory(pl.category);
   // A post belongs to its owner, not to one of their places (news_posts has no place_id), so a Place shows its owner's
   // posts only when it is the owner's one place; otherwise they stay on the owner's own page (QA review, 2026-12-22).
@@ -242,8 +245,10 @@ function PlaceBody({ id, pl, onBack }: { id: any; pl: any; onBack?: any }) {
   const here = eventsHere(pl, events, window.DATA.isPastEvent);
   const demo = isDemo(pl);
   const closed = pl.status === 'cancelled';
-  const open = pl.openHours && window.MapV2Time ? window.MapV2Time.openState(pl.openHours, Date.now()) : null;
+  const open = pl.openHours && window.MapV2Time ? window.MapV2Time.openState(pl.openHours, Date.now(), undefined, pl.closedOn) : null;
   const openNow = open && open.status !== 'unknown' ? open : null;
+  // the next day it is shut although its week says open, a month ahead at most
+  const nextClosed = openNow && (pl.closedOn || []).find((d: string) => { const at = Date.parse(d + 'T10:00:00Z'); return at > Date.now() - 12 * 3600000 && at < Date.now() + 31 * 86400000; });
   const followers = window.UI.followerBucket(pl.followerCount);
   const eventCards = (list) => h('div', { 'data-mv2': 'cp-grid' }, list.map((e) => h(CP.EventTile, { key: e.id, e, go })));
 
@@ -258,17 +263,23 @@ function PlaceBody({ id, pl, onBack }: { id: any; pl: any; onBack?: any }) {
     closed ? h(Cancelled, { text: Str.cancelledPlace }) : null,
     demo ? h(DemoNote, { text: Str.demoPlace }) : null,
     pl.description ? h('p', { 'data-lp': 'desc' }, pl.description) : null,
-    h(Circles, { item: pl }),
+    h(X.First, { x: extras }),
+    h(Circles, { item: pl }), gap('web'), gap('contact'),
     (pl.address || pl.openHours || says.booking) ? h('div', { 'data-lp': 'facts' },
       pl.address ? h(Fact, { icon: 'MapPin', part: 'where', label: Str.address }, pl.address) : null,
       pl.openHours ? h(Fact, { icon: 'Clock', part: 'hours', label: Str.hours },
-        pl.openHours, openNow ? h('span', { 'data-lp': 'open', 'data-open': openNow.status }, ' \u00b7 ' + openNow.text) : null) : null,
+        pl.openHours, openNow ? h('span', { 'data-lp': 'open', 'data-open': openNow.status }, ' \u00b7 ' + openNow.text) : null,
+        nextClosed ? h('small', { 'data-lp': 'sub' }, Str.lines.closed(new Date(nextClosed + 'T10:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long' }))) : null) : null,
       h(CostFact, { says, part: 'booking' })) : null,
-    h(Know, { says }),
+    gap('where'), gap('hours'), gap('book'),
+    h(X.Rest, { x: extras }, gap('lines')),
+    h(Know, { says }), gap('know'),
+    extras.offers.length ? h(Block, { id: 'offers', title: Str.offersTitle }, h(X.Offers, { list: extras.offers })) : gap('offers'),
     pl.volunteeringEnabled && !closed ? h('div', { 'data-lp': 'serve' },
       h('p', null, Str.servePlace),
       h(window.PageHero.Button, { icon: 'HandHeart', label: Str.volunteer, onClick: () => app.applyToVolunteer('place', id, org && org.slug) })) : null,
-    window.AboutSections ? h(window.AboutSections.View, { contributorId: pl.organizerId, placeId: id, Wrap: Block }) : null,
+    gap('helps'),
+    window.AboutSections ? h(window.AboutSections.View, { contributorId: pl.organizerId, placeId: id, said: pl.about, Wrap: Block }) : null, gap('story'),
     order ? order.keys.map((k) => rows[k]) : rows.gallery);
   const on = (here.upcoming.length && !order) || here.past.length ? h(React.Fragment, null,
     here.upcoming.length && !order ? rows.events : null,
@@ -335,7 +346,7 @@ function EventBody({ id, ev, onBack, onClose, part, update }: { id: any; ev: any
     h(Know, { says }),
     // the note over the pin that is not an update: Connect's own line when the time or the place changed
     ev.broadcast && updates.state !== 'loading' && !updates.rows.some((u) => u.body.indexOf(ev.broadcast.message) === 0) ? h('div', { 'data-lp': 'broadcast' },
-      h('span', { 'data-lp': 'broadcast-ico', 'aria-hidden': 'true' }, h(window.Icon, { name: 'Radio', size: 14 })),
+      h('span', { 'data-lp': 'broadcast-ico', 'aria-hidden': 'true' }, h(window.Icon, { name: 'Megaphone', size: 14 })),
       h('div', null, h('small', null, Str.latestBroadcast), h('p', null, ev.broadcast.message))) : null,
     hosts.length ? h(Block, { id: 'hosts', title: Str.hostedBy }, h('div', { 'data-lp': 'hosts' }, hosts.map(({ c, word }, i) => h('button', {
       key: c.id, type: 'button', 'data-cohost-row': org && !i ? undefined : c.id, 'data-lp': 'host', onClick: () => go('profile', { id: c.id }),
