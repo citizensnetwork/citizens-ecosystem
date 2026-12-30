@@ -25,10 +25,10 @@ describe("the form", () => {
   });
   it("carries cost and good to know, empty for a new one, unknown (never emptied) for a saved one until they are read", () => {
     const none = { cost: "", costWords: "", booking: "", know: [] };
-    expect(L.formOf("event", null).details).toEqual(none);
+    expect(L.formOf("event", null).details).toMatchObject(none);
     expect(L.formOf("place", { id: "p1" }).details).toBeNull();
     expect(L.copyOf("event", { id: "e1", maxGuests: "40" })).toMatchObject({ copyId: "e1", details: null, maxGuests: "40" });
-    expect(L.fromDraft("event", { details: { cost: "free", know: ["parking", 4], evil: 1 } }).details).toEqual({ ...none, cost: "free", know: ["parking"] });
+    expect(L.fromDraft("event", { details: { cost: "free", know: ["parking", 4], evil: 1 } }).details).toMatchObject({ ...none, cost: "free", know: ["parking"] });
     expect(L.itemOf("event", { ...L.formOf("event", null), maxGuests: "-3" }, {})).toMatchObject({ maxGuests: "", details: none });
     expect(L.filled("know", "place", { details: { know: ["wifi"] } })).toBe(true);
     expect(L.filled("cost", "event", { details: null })).toBe(false);

@@ -39,33 +39,68 @@ function resolve(tab) {
 // ── what a Contributor shows (display_groups, display_options and contributor_display, migration 225) ──
 //  `display` is the database's answer (display_for): { surface: { part: { show: [keys], most, chosen } } }. Which keys exist, their
 //  order, the defaults and the limits all come from there. No answer (the change is not live yet) = everything shows, as before.
-const group = (display, surface, part: string) => {
+export interface Choice { show: string[]; most?: number | null; chosen?: boolean; titles?: Record<string, string> }
+export type Choices = Record<string, Record<string, Choice>>;
+type Asked = Choices | null | undefined;
+const group = (display: Asked, surface: string, part: string) => {
   const g = display && display[surface] && display[surface][part];
   return g && Array.isArray(g.show) ? g : null;
 };
-function shows(display, surface: string, part: string, key) {
+function shows(display: Asked, surface: string, part: string, key: string) {
   const g = group(display, surface, part);
   return !g || g.show.indexOf(key) !== -1;
 }
-const showsButton = (display, button) => shows(display, 'profile', 'button', button);
+/** What a Contributor put in an order of their own, and what they call it: { keys, titles }. null when they never did, so the usual order stands. */
+function chosenOrder(display: Asked, surface: string): { keys: string[]; titles: Record<string, string> } | null {
+  const g = group(display, surface, 'section');
+  return g && g.chosen ? { keys: g.show, titles: g.titles || {} } : null;
+}
+/** How one place (place_looks, migration 235) or one event (listing_details, 237) is set out itself. null in one of them: as its organisation's are. */
+export interface SetOut { sections?: string[] | null; titles?: Record<string, string>; buttons?: string[] | null; rest?: string[] | null }
+/** The choices with a listing's own on top of what its organisation chose for all of its kind. */
+function withOwn(display: Asked, surface: string, own?: SetOut | null) {
+  if (!own || !(own.sections || own.buttons || own.rest)) return display;
+  const was: Record<string, Choice> = (display && display[surface]) || {};
+  return { ...display, [surface]: {
+    ...was,
+    ...(own.sections ? { section: { ...was.section, show: own.sections, chosen: true, titles: own.titles || (was.section && was.section.titles) || {} } } : {}),
+    ...(own.buttons ? { button: { ...was.button, show: own.buttons, chosen: true } } : {}),
+    ...(own.rest ? { rest: { ...was.rest, show: own.rest, chosen: true } } : {}),
+  } };
+}
+/**
+ * What an event says about itself always shows: only where it stands is a choice. An order from before that was one has them on top, so what
+ * people need to know is never under a row of videos (founder, 2026-12-29).
+ */
+const ALWAYS: Record<string, string[]> = { event: ['details', 'updates'] };
+const always = (surface: string) => ALWAYS[surface] || [];
+const withAlways = (surface: string, keys: string[]) => always(surface).filter((k) => keys.indexOf(k) === -1).concat(keys);
+/** Everything an event's pull-up is made of, in order: what was chosen, or all there is with no choice to go by. `waiting`: only what is its own until that is read. */
+const ROWS = ['gallery', 'events', 'posts', 'socials'];
+const eventParts = (display: Asked, waiting?: boolean) => withAlways('event', waiting ? ROWS.slice(0, 1) : (group(display, 'event', 'section') || { show: ROWS }).show);
+const showsButton = (display: Asked, button: string) => shows(display, 'profile', 'button', button);
 /** What to draw of `available` (keys with something behind them): the chosen ones, in the chosen order, up to the limit. */
-function pick(display, surface: string, part: string, available) {
+function pick(display: Asked, surface: string, part: string, available: string[]) {
   const g = group(display, surface, part);
   if (!g) return available;
   const list = g.show.filter((k) => available.indexOf(k) !== -1);
   return g.most ? list.slice(0, g.most) : list;
 }
 /**
- * The buttons of a listing: `first` stand beside Connect, `rest` wait under More. The Contributor's choice decides, up to the
- * database's limit; with no answer to go by (the read failed, or nobody runs the listing) the first UNSET_MOST there are.
+ * The buttons of a listing: `first`, the main ones, stand beside Connect; `rest` follow after them (under More on a full page). The Contributor's
+ * choice decides, up to the database's limit; with no answer to go by (the read failed, or nobody runs the listing) the first UNSET_MOST there are.
+ * Once they put the rest in an order of their own (migration 237), one that is not in it does not show.
  */
 const UNSET_MOST = 2;
-function buttons(display, surface, available) {
-  const first = group(display, surface, 'button') ? pick(display, surface, 'button', available) : available.slice(0, UNSET_MOST);
-  return { first, rest: available.filter((k) => first.indexOf(k) === -1) };
+function buttons(display: Asked, surface: string, available: string[]) {
+  const main = group(display, surface, 'button');
+  const own = group(display, surface, 'rest');
+  const on = own && own.chosen ? own.show.filter((k) => available.indexOf(k) !== -1) : available;
+  const first = main ? pick(display, surface, 'button', main.chosen ? available : available.filter((k) => on.indexOf(k) !== -1)) : on.slice(0, UNSET_MOST);
+  return { first, rest: on.filter((k) => first.indexOf(k) === -1) };
 }
 /** The connected accounts to draw on a surface: { platform: account } with only the picked platforms. */
-function shownSocials(social, display, surface: string) {
+function shownSocials(social, display: Asked, surface: string) {
   if (!social || typeof social !== 'object') return null;
   const out = {};
   pick(display, surface, 'social', Object.keys(social).filter((k) => social[k])).forEach((k) => { out[k] = social[k]; });
@@ -251,8 +286,27 @@ async function readTaps(sb, contributorId, sinceDay: string, entityId) {
 }
 const sinceDay = (period, now: number) => new Date(now - period * 86400000).toISOString().slice(0, 10);
 
+/**
+ * How a sign-in at Facebook or TikTok went (?social=…, lib/social/metaFlow.ts and tiktokFlow.ts): read as the app opens and taken out of the
+ * address bar, so a refresh or a shared link never repeats it. connected-accounts.tsx, which says it, takes it from here once.
+ */
+const SOCIAL_RETURN = /^(pick|none|cancelled|error|tiktok(-(scopes|cancelled|error))?)$/;
+let socialReturn: string | null = null;
+try {
+  const q = new URLSearchParams(window.location.search);
+  const social = q.get('social') || '';
+  if (SOCIAL_RETURN.test(social)) {
+    socialReturn = social;
+    q.delete('social');
+    const rest = q.toString();
+    window.history.replaceState(window.history.state, '', window.location.pathname + (rest ? '?' + rest : '') + window.location.hash);
+  }
+} catch (e) { /* no history API: the note just stays in the address */ }
+function takeSocialReturn(): string | null { const said = socialReturn; socialReturn = null; return said; }
+
 export const CCPortal = {
-  SECTIONS, DESTINATIONS, resolve, shows, showsButton, pick, buttons, shownSocials, toggled, displayGroups, displayOf,
+  takeSocialReturn,
+  SECTIONS, DESTINATIONS, resolve, shows, chosenOrder, withOwn, always, withAlways, eventParts, showsButton, pick, buttons, shownSocials, toggled, displayGroups, displayOf,
   eventState, splitEvents, monthKey, shiftMonth, monthCells, eventsInMonth, backdrops,
   PERIODS, SPLITS, rowsFor, socialRows, bars, readTaps, sinceDay,
 };

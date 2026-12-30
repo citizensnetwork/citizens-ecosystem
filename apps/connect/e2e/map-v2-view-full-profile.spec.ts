@@ -27,7 +27,7 @@ test.describe("Full page", () => {
       await openWith(page, seed);
       const target = (kind === "place" ? seed.places : seed.events)[0] as { id: string };
       await openListing(page, target.id);
-      await page.locator(PIN_LISTING).getByRole("button", { name: "Full page", exact: true }).click();
+      await page.locator(PIN_LISTING).getByRole("button", { name: kind === "event" ? "Full event" : "Full page", exact: true }).click();
       await expect(page).toHaveURL(new RegExp(kind === "place" ? "/p/" : "/e/"));
       const screen = page.locator(`[data-screen='${kind}']`);
       await expect(screen).toBeVisible();

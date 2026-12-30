@@ -17,9 +17,10 @@ const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt
  */
 const jsonLdTag = (data) => `<script type="application/ld+json">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
 
-/** `head`: { title, description, url, image, wide, noindex, siteName, jsonLd }. `url` is the page's one public address. */
+/** `head`: { title, description, shared, url, image, wide, noindex, siteName, jsonLd }. `shared`: what a shared link says, when that is not the title and description. `url` is the page's one public address. */
 function headHtml(head) {
   const meta = (kind, name, content) => (content ? `<meta ${kind}="${name}" content="${escapeHtml(content)}" />` : '');
+  const shared = head.shared || head;
   const lines = [
     `<title>${escapeHtml(head.title)}</title>`,
     meta('name', 'description', head.description),
@@ -27,8 +28,8 @@ function headHtml(head) {
     head.url ? `<link rel="canonical" href="${escapeHtml(head.url)}" />` : '',
     meta('property', 'og:type', 'website'),
     meta('property', 'og:site_name', head.siteName),
-    meta('property', 'og:title', head.title),
-    meta('property', 'og:description', head.description),
+    meta('property', 'og:title', shared.title),
+    meta('property', 'og:description', shared.description),
     meta('property', 'og:url', head.url),
     meta('property', 'og:image', head.image),
     meta('name', 'twitter:card', head.wide ? 'summary_large_image' : 'summary'),

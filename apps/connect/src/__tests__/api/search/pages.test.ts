@@ -72,6 +72,12 @@ describe("one listing", () => {
   it("a place and an event name who is behind them", async () => {
     for (const [kind, key] of [["p", PLACE], ["e", EVENT]]) expect((await visit(kind, key)).html).toContain('<a href="/c/anchor-radio">Anchor Radio</a>');
   });
+  it("a place with no photo of its own is shared with its organisation's, unless it opens without one", async () => {
+    db.tables.contributors = [org({ cover_photo_urls: [{ url: "https://i.example/cover.jpg" }], logo_url: "https://i.example/logo.png" })];
+    expect((await visit("p", PLACE)).html).toContain('og:image" content="https://i.example/cover.jpg"');
+    db.tables.places = [place({ image_url: "https://i.example/own.jpg", place_looks: { logo_url: null, plain: true } })];
+    expect((await visit("p", PLACE)).html).toContain('og:image" content="https://i.example/logo.png"');
+  });
   it("never asks for a phone number, an e-mail address or whose account it is", async () => {
     for (const [kind, key] of [["c", "anchor-radio"], ["p", PLACE], ["e", EVENT]]) await visit(kind, key);
     await browse();

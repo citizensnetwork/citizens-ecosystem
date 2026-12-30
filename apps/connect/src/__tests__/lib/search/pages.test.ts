@@ -63,6 +63,17 @@ describe("the page of one listing", () => {
     expect(JSON.stringify(page.head.jsonLd)).toContain('"startDate":"2026-12-30T07:30:00.000Z"');
     expect(JSON.stringify(listingPage(found(event({ location: "" }))).head.jsonLd)).not.toContain('"@type":"Event"');
   });
+  it("a shared link says the name, the first of their words, and the picture they chose for their page", () => {
+    const cover = [{ url: "https://i.example/cover.jpg" }];
+    const logo_url = "https://i.example/logo.png";
+    const shown = (x: Listing) => { const { head } = listingPage(found(x)); return [head.shared?.title, head.shared?.description, head.image, head.wide]; };
+    expect(shown(org({ cover_photo_urls: cover, logo_url }))).toEqual(["Anchor Radio", LONG, "https://i.example/cover.jpg", true]);
+    expect(shown(org({ cover_photo_urls: cover, logo_url, page_plain: true }))).toEqual(["Anchor Radio", LONG, logo_url, false]);
+    expect(shown(place({ image_url: "https://i.example/p.jpg", place_looks: [{ logo_url, plain: true }] }))).toEqual(["Anchor House", LONG, logo_url, false]);
+    const html = headHtml(listingPage(found(org())).head);
+    expect(html).toContain("<title>Anchor Radio: Christian media in Pretoria · Citizens Connect</title>");
+    expect(html).toContain('<meta property="og:title" content="Anchor Radio" />');
+  });
   it("one that is not open says noindex and carries no data block", () => {
     const { head } = listingPage(found(place({ contributor_id: DEMO_OWNER_ID })));
     expect(head.noindex).toBe(true);

@@ -54,6 +54,13 @@
 # `tar.extract({ file, cwd })`, which tar 8 keeps (checked against 8.0.5); tar 8
 # needs Node >= 22, which .nvmrc pins. Drop the tar override once
 # @capacitor/cli itself depends on tar 8.
+# 2026-12-29: six more in tar 8.0.5 (two High, fixed by 8.1.6) turned the gate
+# red again, seen on #514 and unrelated to it: `@capacitor/cli>tar` -> ~8.1.6.
+# The call above was tried again with 8.1.12.
+# 2026-12-30: one more in tar (GHSA-q375-c72j-q2hj, fixed 8.2.1) and one in
+# minimatch 11.0.10 (GHSA-p9q2-3w37-w9wr, fixed 11.0.25) turned the gate red on
+# main, unrelated to #516 where they were seen: tar -> ~8.2.1 (the call above
+# tried again with 8.2.3) and `minimatch@<11.0.25` -> ^11.0.25.
 #
 # 2026-12-21: two new High advisories turned the gate red on main (first seen on
 # the push of #488; unrelated to that change): parse5 8.0.1 (GHSA-wp8c-jm64-5g84,

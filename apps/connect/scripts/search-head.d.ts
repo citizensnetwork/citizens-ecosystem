@@ -2,6 +2,8 @@
 export interface SearchHead {
   title: string;
   description: string;
+  /** What a shared link says before it is opened, when that is not the title and the description. */
+  shared?: { title: string; description: string };
   /** The page's one public address; "" for a page that has none. */
   url: string;
   /** An https picture, "" for none. `wide`: a photo, so a shared link may draw it large. */

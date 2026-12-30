@@ -1,5 +1,6 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
 import { FAKE_PROJECT, FAKE_PROJECT_CORS, mockAppShell, signInToFakeProject } from "./support/fake-project";
+import { openPortalWorld, OWNER, PLACE } from "./support/portal-world";
 import { smallSeed, mockMapNetwork, mockContributorDetail, openMap, openPinSheet, FIXED_NOW, type MapSeed } from "./support/map-v2";
 
 // Founder, 2026-12-17: the Contributor chooses which connected-account items show in the Explore pull-up. The Contributor's own
@@ -54,6 +55,7 @@ test.describe("The pull-up and the owner's choice of social items", () => {
     await expect(profile.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 15_000 });
     await profile.getByRole("tab", { name: "Socials" }).click();
     const strip = profile.locator("[data-section='social-posts']");
+    await strip.locator("[data-mv2='row-fold']").click();
     for (const n of [1, 2, 3]) await expect(strip).toContainText("Sunday sermon " + n);
   });
 });
@@ -99,5 +101,37 @@ test.describe("The owner's choice, in the portal", () => {
     await expect(box.getByRole("status")).toHaveText("1 of 3 show on the map.");
     expect(patches).toEqual([{ platform: "youtube", item: "vid1", show_in_explore: false }]);
     await expect(box.getByRole("switch", { name: "Sunday sermon 3" })).toHaveAttribute("aria-checked", "false");
+  });
+});
+
+// Founder, 2026-12-29: "make the posts sideways scrollable in their own carousel like the other socials". Folded like them too.
+test.describe("Their own posts", () => {
+  test.use({ bypassCSP: true });
+  for (const where of ["profile", "place"]) test(`are one sideways row that folds, on the ${where}'s page`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const news = [1, 2, 3, 4].map((n) => ({ id: `d0000000-0000-4000-8000-00000000000${n}`, contributor_id: OWNER.id, title: `Post ${n}`, body: "What we baked this week.", image_url: n % 2 ? `https://img.example/n${n}.svg` : null, post_date: `2026-12-0${n}` }));
+    await openPortalWorld(page, { news });
+    await page.goto("/");
+    await expect(page.locator('[data-screen="discover"]')).toBeVisible({ timeout: 15_000 });
+    await page.evaluate(([to, id]) => (window as unknown as { __cc: { go: (p: string, q: object) => void } }).__cc.go(to, { id }), [where, where === "place" ? PLACE : OWNER.id] as const);
+    const screen = page.locator(`[data-screen='${where}']`);
+    await screen.getByRole("tab", { name: "Socials" }).click();
+    const row = screen.locator(where === "place" ? "[data-section='posts']" : "[data-section='blog']");
+    const fold = row.getByRole("button", { name: "Posts" });
+    await expect(fold).toHaveAttribute("aria-expanded", "false");
+    await expect(row.locator("[data-mv2='cp-post-card']")).toHaveCount(0);
+    await fold.click();
+    const cards = row.locator("[data-mv2='cp-post-card']");
+    await expect(cards).toHaveCount(4);
+    // side by side, and the page itself never moves sideways
+    const tops = await cards.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+    expect(new Set(tops).size).toBe(1);
+    expect(await row.locator("[data-layout='row']").evaluate((el) => el.scrollWidth > el.clientWidth + 100)).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await cards.first().click();
+    await expect(page.getByRole("dialog")).toContainText("What we baked this week.");
+    await page.keyboard.press("Escape");
+    await fold.click();
+    await expect(cards).toHaveCount(0);
   });
 });

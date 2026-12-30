@@ -202,7 +202,7 @@ function PlaceMenu({ place, ctx }: { place: any; ctx: any }) {
       canEdit ? { title: E.change, rows: [
         { icon: 'Clock', title: T.hours, sub: place.openHours || T.hoursNone, onClick: () => edit('hours') },
         { icon: 'Phone', title: T.reach, sub: reach || S().page.nothingYet, onClick: () => edit('reach') },
-        { icon: 'Image', title: E.photos, sub: E.photosAdded(window.CCStudio.photosOf(place).length), onClick: () => edit('photos') },
+        { icon: 'Palette', title: window.MapV2Strings.pageLook.look, sub: window.MapV2Strings.pageLook.lookWhy, onClick: () => edit('look') },
         window.AboutSections ? { icon: 'BookOpen', title: T.about, sub: S().page.aboutWhy, onClick: () => edit('about') } : null] } : null,
       { title: E.people, rows: [
         canEdit ? { icon: 'HandHeart', title: T.helpers, sub: place.volunteeringEnabled ? T.helpersOn : T.helpersOff, onClick: () => edit('guests') } : null,
@@ -591,7 +591,7 @@ function PostPull({ ctx, id }: { ctx: any; id: string }) {
 
 function Gear({ ctx }: { ctx: any }) {
   const G = S().gear;
-  const legal = window.ConnectedAccounts && window.ConnectedAccounts.legalHref;
+  const legal = window.CC_ROUTES.legalHref;
   const page = (path: string) => { window.open(legal(path), '_blank', 'noopener,noreferrer'); };
   return h('div', { 'data-mv2': 'portal-list' },
     h(Row, { icon: 'SlidersHorizontal', title: S().look.title, sub: S().look.pullUpWhy, onClick: () => ctx.open('look') }),

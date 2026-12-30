@@ -225,7 +225,10 @@ export function getRoleDisplayLabel(
 export type CoverPhoto = {
   url: string;
   caption?: string | null;
+  /** What matters in the picture, as parts of its width and height (0 to 1), and its shape (width / height): every frame it is cut to keeps this in sight. */
+  focus?: CoverFocus | null;
 };
+export type CoverFocus = { x: number; y: number; r: number };
 
 export const COVER_PHOTOS_MAX = 5;
 export const COVER_PHOTO_CAPTION_MAX = 140;

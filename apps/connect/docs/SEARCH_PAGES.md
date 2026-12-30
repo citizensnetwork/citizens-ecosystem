@@ -10,6 +10,8 @@ Google, Bing and AI search read a page's own HTML. Connect draws its screens in 
 | `/browse`, `/browse/<kind>`, `/browse/<kind>/<category>`, `/about` | `src/app/api/browse`: plain pages, no script needed |
 | `/sitemap.xml` | `src/app/api/sitemap`; named by the front door's `robots.txt` (`apps/hub/config/hub-config.js`) |
 
+A shared link (WhatsApp, Facebook, X, Slack) is drawn from the same page: the name, the first of their words, and the picture of the look chosen in the page editor (`contributors.page_plain`, `place_looks`). There is no separate answer for link readers.
+
 ## The rules
 
 - A demo listing (`src/lib/demoOwner.ts`), an event that is over, a listing with fewer than `ownWords` characters of its own, and one with no organisation behind it open for people and carry `noindex`.

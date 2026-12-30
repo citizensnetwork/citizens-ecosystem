@@ -11,7 +11,7 @@ import { loadFrontend } from "./support/loadFrontend";
 
 type Nav = { page: string; params: Record<string, unknown> };
 type Routes = { pathFor: (nav: Nav) => string | null; PREFIXES: string[] };
-type Rewrite = { source: string; destination: string };
+type Rewrite = { source: string; destination: string; has?: { type: string; key: string; value: string }[] };
 
 let R: Routes;
 let rewrites: Rewrite[];

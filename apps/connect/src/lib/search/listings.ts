@@ -26,7 +26,11 @@ export interface Listing {
   town: string;
   lat: number | null;
   lng: number | null;
+  /** Its cover, "" for none or when its owner chose a page that opens without one; its logo; and the one of the two it is shown with. */
+  photo: string;
+  logo: string;
   image: string;
+  plain: boolean;
   /** Its own pages elsewhere: website first. https only. */
   links: string[];
   hours: string;
@@ -53,8 +57,8 @@ export function guestClient() {
   );
 }
 
-const ORG = "id,full_name,contributor_slug,contributor_category,bio,logo_url,avatar_url,cover_photo_urls,website_url,instagram_handle,facebook_url,tiktok_handle,youtube_url,x_handle,linkedin_url,physical_address,physical_latitude,physical_longitude,contributor_no_fixed_location,timezone";
-const PLACE = "id,name,description,address,latitude,longitude,image_url,website,open_hours,contributor_id,categories(slug)";
+const ORG = "id,full_name,contributor_slug,contributor_category,bio,logo_url,avatar_url,cover_photo_urls,page_plain,website_url,instagram_handle,facebook_url,tiktok_handle,youtube_url,x_handle,linkedin_url,physical_address,physical_latitude,physical_longitude,contributor_no_fixed_location,timezone";
+const PLACE = "id,name,description,address,latitude,longitude,image_url,website,open_hours,contributor_id,categories(slug),place_looks(logo_url,plain)";
 const EVENT = "id,title,description,date,end_time,location,latitude,longitude,category,image_url,website_url,contributor_id,place_id";
 
 const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
@@ -65,6 +69,9 @@ const https = (v: unknown) => {
 };
 /** A handle or an address of theirs as a link. */
 const social = (v: unknown, base: string) => (/^[\w.-]+$/.test(text(v).replace(/^@/, "")) ? base + text(v).replace(/^@/, "") : https(v));
+/** Photo before logo, and no photo on a page that opens without one (the page editor's choice: contributors.page_plain, place_looks). */
+const pictures = (cover: string, logo: string, plain: boolean) => ({ photo: plain ? "" : cover, logo, image: (!plain && cover) || logo, plain });
+const one = (v: unknown) => (Array.isArray(v) ? v[0] : v) as Row | null | undefined;
 const enough = (own: string) => own.length >= words.openToSearch.ownWords;
 
 export function orgFrom(r: Row, towns: readonly Town[]): Listing {
@@ -76,7 +83,7 @@ export function orgFrom(r: Row, towns: readonly Town[]): Listing {
   return {
     kind: "organisations", id, path: `/c/${text(r.contributor_slug) || id}`, name: text(r.full_name), words: own, category: text(r.contributor_category) || null, address,
     town: settled ? townOf(address, num(r.physical_latitude), num(r.physical_longitude), towns) : "",
-    lat: null, lng: null, image: https(covers[0]?.url) || https(r.logo_url) || https(r.avatar_url),
+    lat: null, lng: null, ...pictures(https(covers[0]?.url), https(r.logo_url) || https(r.avatar_url), r.page_plain === true),
     links: [
       https(r.website_url), social(r.facebook_url, "https://www.facebook.com/"), social(r.instagram_handle, "https://www.instagram.com/"), social(r.youtube_url, "https://www.youtube.com/@"),
       social(r.tiktok_handle, "https://www.tiktok.com/@"), social(r.x_handle, "https://x.com/"), https(r.linkedin_url),
@@ -91,11 +98,11 @@ export function placeFrom(r: Row, towns: readonly Town[]): Listing {
   const address = text(r.address);
   const lat = num(r.latitude);
   const lng = num(r.longitude);
-  const category = (Array.isArray(r.categories) ? r.categories[0] : r.categories) as { slug?: unknown } | null | undefined;
+  const look = one(r.place_looks);
   const ownerId = text(r.contributor_id) || null;
   return {
-    kind: "places", id: text(r.id), path: `/p/${text(r.id)}`, name: text(r.name), words: own, category: text(category?.slug) || null, address, town: townOf(address, lat, lng, towns), lat, lng,
-    image: https(r.image_url), links: [https(r.website)].filter(Boolean), hours: text(r.open_hours), start: "", end: "", ownerId, placeId: null, timeZone: words.timeZone,
+    kind: "places", id: text(r.id), path: `/p/${text(r.id)}`, name: text(r.name), words: own, category: text(one(r.categories)?.slug) || null, address, town: townOf(address, lat, lng, towns), lat, lng,
+    ...pictures(https(r.image_url), https(look?.logo_url), look?.plain === true), links: [https(r.website)].filter(Boolean), hours: text(r.open_hours), start: "", end: "", ownerId, placeId: null, timeZone: words.timeZone,
     open: !!text(r.name) && enough(own) && !!ownerId && !isDemoOwner(ownerId),
   };
 }
@@ -112,7 +119,7 @@ export function eventFrom(r: Row, towns: readonly Town[], now: number): Listing 
   const ownerId = text(r.contributor_id) || null;
   const e: Listing = {
     kind: "events", id: text(r.id), path: `/e/${text(r.id)}`, name: text(r.title), words: own, category: text(r.category) || null, address, town: townOf(address, lat, lng, towns), lat, lng,
-    image: https(r.image_url), links: [https(r.website_url)].filter(Boolean), hours: "", start: text(r.date), end: text(r.end_time), ownerId, placeId: text(r.place_id) || null,
+    ...pictures(https(r.image_url), "", false), links: [https(r.website_url)].filter(Boolean), hours: "", start: text(r.date), end: text(r.end_time), ownerId, placeId: text(r.place_id) || null,
     timeZone: words.timeZone, open: false,
   };
   // An event with no organisation behind it is somebody's own: it opens from a link and stays out of search. So does a members' evening (no words for it).
@@ -168,7 +175,7 @@ const AROUND = 12;
 /** One listing by the address of its page, with what stands around it: null when a guest would find nothing there. */
 export async function readListing(kind: string, key: string, now: number, db: Client = guestClient()): Promise<Found | null> {
   const id = isValidUUID(key) ? key.toLowerCase() : null;
-  const one = async (query: PromiseLike<Answer>): Promise<Row | null> => {
+  const readOne = async (query: PromiseLike<Answer>): Promise<Row | null> => {
     const { data, error } = await query;
     if (error) throw new ReadFailed(error.message);
     return (data as Row | null) ?? null;
@@ -177,16 +184,16 @@ export async function readListing(kind: string, key: string, now: number, db: Cl
   if (kind === "c" && !id && !/^[a-z0-9-]{1,120}$/.test(key)) return null;
   const [towns, row] = await Promise.all([
     readTowns(db),
-    kind === "c" ? one(orgs(db).eq(id ? "id" : "contributor_slug", id ?? key).maybeSingle())
-      : kind === "p" ? one(places(db).eq("id", id!).maybeSingle())
-        : kind === "e" ? one(events(db).eq("id", id!).maybeSingle()) : null,
+    kind === "c" ? readOne(orgs(db).eq(id ? "id" : "contributor_slug", id ?? key).maybeSingle())
+      : kind === "p" ? readOne(places(db).eq("id", id!).maybeSingle())
+        : kind === "e" ? readOne(events(db).eq("id", id!).maybeSingle()) : null,
   ]);
   if (!row) return null;
   const listing = kind === "c" ? orgFrom(row, towns) : kind === "p" ? placeFrom(row, towns) : eventFrom(row, towns, now);
   const upcoming = (column: string, value: string) => every((a) => events(db).eq(column, value).gte("date", new Date(now - DAY).toISOString()).order("date").range(a, a + AROUND - 1));
   const [ownerRow, placeRow, eventRows, placeRows] = await Promise.all([
-    kind !== "c" && listing.ownerId ? one(orgs(db).eq("id", listing.ownerId).maybeSingle()) : null,
-    listing.placeId ? one(places(db).eq("id", listing.placeId).maybeSingle()) : null,
+    kind !== "c" && listing.ownerId ? readOne(orgs(db).eq("id", listing.ownerId).maybeSingle()) : null,
+    listing.placeId ? readOne(places(db).eq("id", listing.placeId).maybeSingle()) : null,
     kind === "e" ? [] : upcoming(kind === "c" ? "contributor_id" : "place_id", listing.id),
     kind === "c" ? every((a) => places(db).eq("contributor_id", listing.id).order("name").range(a, a + AROUND - 1)) : [],
   ]);
@@ -194,7 +201,7 @@ export async function readListing(kind: string, key: string, now: number, db: Cl
   // the same rule as the lists: with its organisation hidden or gone, a listing leaves search
   if (kind !== "c" && !owner) listing.open = false;
   return {
-    listing: { ...listing, image: listing.image || owner?.image || "", timeZone: owner?.timeZone ?? listing.timeZone },
+    listing: { ...listing, ...pictures(listing.photo || owner?.photo || "", listing.logo || owner?.logo || "", listing.plain), timeZone: owner?.timeZone ?? listing.timeZone },
     owner,
     place: placeRow ? placeFrom(placeRow, towns) : null,
     events: eventRows.map((r) => eventFrom(r, towns, now)).filter((e) => !isOver(e, now)),

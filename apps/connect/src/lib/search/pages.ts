@@ -18,6 +18,7 @@ export interface ReadPage {
 
 const L = words.listing.labels;
 const titled = (title: string) => `${title} · ${SITE_NAME}`;
+const SHARED_MAX = 200;
 const IMAGE_WIDTH = 1200;
 /** Our own uploads at the size a shared link needs; any other picture as it is. */
 export function shareImage(url: string): string {
@@ -84,7 +85,9 @@ export function listingPage({ listing: x, owner, place, events, places }: Found)
   const website = x.links[0] ?? "";
   return {
     head: {
-      title: titled(title), description: describe(own, words.kinds[x.kind].more), url: full(x.path), image: shareImage(x.image) || DEFAULT_IMAGE, wide: !!x.image, siteName: SITE_NAME, noindex: !x.open,
+      title: titled(title), description: describe(own, words.kinds[x.kind].more), url: full(x.path), image: shareImage(x.image) || DEFAULT_IMAGE, wide: !!x.photo, siteName: SITE_NAME, noindex: !x.open,
+      // a shared link says the name and the first of their words, as the page editor shows it
+      shared: { title: x.name, description: oneLine(own, SHARED_MAX) },
       jsonLd: x.open ? [...(data ? [inContext(data)] : []), crumbs([{ name: words.browse.heading, path: "/browse" }, { name: fill(words.kinds[x.kind].title, { where: "" }), path: listPath(x.kind) }, { name: x.name, path: x.path }])] : [],
     },
     heading: x.name,

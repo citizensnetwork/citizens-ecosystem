@@ -256,23 +256,25 @@ export function fillIn(said: Said, known: Known, mine: Set<string>, before: Befo
 }
 
 // ── what is left to ask ─────────────────────────────────────────────
-export type Step = 'say' | 'when' | 'where' | 'photo' | 'words' | 'find' | 'extras' | 'ready';
+export type Step = 'say' | 'when' | 'where' | 'photo' | 'words' | 'find' | 'extras' | 'arrange' | 'ready';
 /**
  * The questions, in order. When and where are asked only when the sentence did not settle them; one that was asked stays in the
- * list, so Back finds it again. For a place, where it is always has its pin looked at.
+ * list, so Back finds it again. For a place, where it is always has its pin looked at. `orders`: this event can have an order of its own.
  */
-export function stepsFor(kind: Kind, form: { date?: string; time?: string; lat?: unknown; needsConfirm?: boolean; location?: string; address?: string; placeId?: string; openHours?: string }, shown: Step[]): Step[] {
+export function stepsFor(kind: Kind, form: { date?: string; time?: string; lat?: unknown; needsConfirm?: boolean; location?: string; address?: string; placeId?: string; openHours?: string }, shown: Step[], orders?: boolean): Step[] {
   const had = (s: Step) => shown.indexOf(s) !== -1;
   const pinned = typeof form.lat === 'number' && !form.needsConfirm;
   const when = kind === 'event' ? !(form.date && form.time) : !form.openHours;
   const out: Step[] = ['say'];
   if (when || had('when')) out.push('when');
   if (kind === 'place' || !pinned || had('where')) out.push('where');
-  out.push('photo', 'words', 'find', 'extras', 'ready');
+  out.push('photo', 'words', 'find', 'extras');
+  if (orders && kind === 'event') out.push('arrange');
+  out.push('ready');
   return out;
 }
 /** The part of the page a step answers for, and the step a press on a part of the page leads to. */
-export const STEP_OF: Record<string, Step> = { name: 'say', photos: 'photo', words: 'words', when: 'when', where: 'where', kind: 'find', hours: 'when', cost: 'words', booking: 'extras', bring: 'words', know: 'words', reach: 'extras', guests: 'extras' };
+export const STEP_OF: Record<string, Step> = { name: 'say', photos: 'photo', words: 'words', when: 'when', where: 'where', kind: 'find', hours: 'when', cost: 'words', booking: 'extras', bring: 'words', know: 'words', reach: 'extras', guests: 'extras', buttons: 'arrange', rows: 'arrange' };
 
 export const CCWizard = { read, fillIn, later, stepsFor, STEP_OF };
 window.CCWizard = CCWizard;

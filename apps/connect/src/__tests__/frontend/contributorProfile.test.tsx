@@ -47,6 +47,7 @@ beforeAll(() => {
   load("map-v2-card.tsx");
   load("map-v2-sheet.tsx");
   load("map-v2-lib.tsx");
+  load("look.tsx");
   load("moments-lib.tsx");
   load("map-v2-switch.tsx");
   load("portal-lib.tsx");
