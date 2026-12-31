@@ -144,10 +144,18 @@ describe("About", () => {
     const said = JSON.stringify(page.parts);
     for (const name of [...APP_SLUGS, ...COMING_SOON.map((a) => a.slug)]) expect(said.toLowerCase(), name).toContain(name);
   });
-  it("leads to screens of this app and to the front door's own pages, nowhere else", () => {
+  it("says our number once, the same in the words, the chat link and the data block", () => {
+    const { whatsapp } = words.contact;
+    const digits = whatsapp.replace(/\D/g, "");
+    expect(page.parts!.flatMap((x) => x.lines ?? []).filter((l) => l.includes(whatsapp))).toHaveLength(1);
+    expect(page.parts!.flatMap((x) => x.links ?? []).filter((l) => l.path === `https://wa.me/${digits}`)).toHaveLength(1);
+    expect(JSON.stringify(page.head.jsonLd)).toContain(`"telephone":"+${digits}"`);
+    expect(plainPage(page)).not.toContain("{whatsapp}");
+  });
+  it("leads to screens of this app, the front door's own pages and our own chat, nowhere else", () => {
     const hub = readFileSync(join(process.cwd(), "../hub/config/hub-config.js"), "utf8");
     const links = page.parts!.flatMap((x) => x.links ?? []).map((l) => l.path);
-    for (const to of links.filter((l) => !l.startsWith("/"))) {
+    for (const to of links.filter((l) => !l.startsWith("/") && !l.startsWith("https://wa.me/"))) {
       expect(to).toMatch(/^https:\/\/219\.co\.za\/citizens\/[a-z-]+$/);
       expect(hub).toContain(`\${PATH_ROOT}/${to.split("/").pop()}\``);
     }

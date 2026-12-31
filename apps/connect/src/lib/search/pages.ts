@@ -3,7 +3,7 @@ import type { SearchHead } from "../../../scripts/search-head";
 import { sitePrefix } from "@/lib/siteUrl";
 import type { Found, Listing, Offer } from "./listings";
 import { where } from "./town";
-import { categoryWords, COVER_IMAGE, DEFAULT_IMAGE, describe, fill, isKind, type Kind, KINDS, oneLine, type Part, partsOf, PUBLIC_SITE, SITE_NAME, words } from "./words";
+import { categoryWords, COVER_IMAGE, DEFAULT_IMAGE, describe, fill, isKind, type Kind, KINDS, oneLine, OUR_NUMBER, type Part, partsOf, PUBLIC_SITE, SITE_NAME, words } from "./words";
 
 export interface Link { name: string; path: string; line?: string; image?: string }
 export interface Fact { label: string; text: string; href?: string }
@@ -189,7 +189,8 @@ export function aboutPage(open: Open): ReadPage {
   return {
     head: {
       ...staticHead(said.title, said.description, "/about"),
-      jsonLd: [inContext({ "@type": "AboutPage", name: said.title, url: full("/about"), about: { "@type": "WebApplication", name: SITE_NAME, url: PUBLIC_SITE, slogan: words.tagline, description: said.intro, applicationCategory: "LifestyleApplication", operatingSystem: "Any", areaServed: { "@type": "City", name: words.city } } })],
+      jsonLd: [inContext({ "@type": "AboutPage", name: said.title, url: full("/about"), about: { "@type": "WebApplication", name: SITE_NAME, url: PUBLIC_SITE, slogan: words.tagline, description: said.intro, applicationCategory: "LifestyleApplication", operatingSystem: "Any", areaServed: { "@type": "City", name: words.city },
+        provider: { "@type": "Organization", name: words.contact.name, contactPoint: { "@type": "ContactPoint", contactType: "customer service", telephone: OUR_NUMBER } } } })],
     },
     heading: said.heading, lines: [said.intro], facts: [], parts: partsOf(said.parts),
     groups: [{ heading: words.browse.heading, links: [...openLists(open).filter((l) => !l.category).map(listLink), { name: words.browse.heading, path: "/browse" }] }],

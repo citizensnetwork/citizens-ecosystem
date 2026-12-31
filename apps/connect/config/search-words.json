@@ -5,6 +5,11 @@
   "country": "ZA",
   "locale": "en-ZA",
   "timeZone": "Africa/Johannesburg",
+  "contact": {
+    "about": "Our own business number, on About and in its data block. Every link and every way of writing it comes from this one value.",
+    "name": "Kingdom Expression",
+    "whatsapp": "+27 79 505 9783"
+  },
   "openToSearch": {
     "list": 1,
     "category": 3,
@@ -19,9 +24,10 @@
   "screens": {
     "home": {
       "title": "Christian events, businesses and places on one map",
-      "description": "Christian businesses, events, media, art, courses, markets and freelancers on one map. See where Christians in Pretoria gather, serve and do business.",
+      "description": "All Christian activity and resources mapped, represented and contactable in one social platform. Discover and become a part of the Christian Kingdom.",
       "heading": "The Christian map of events, places and businesses",
       "lines": [
+        "Mapping and Connecting the Christian Community.",
         "Christian businesses, events, socials, media, art, courses, markets and freelancers, all on one map.",
         "See where Christians in Pretoria gather, serve and do business. Look around as a guest, nothing to sign up for first."
       ]
@@ -61,7 +67,7 @@
   },
   "aboutPage": {
     "title": "What is Citizens Connect?",
-    "description": "Citizens Connect puts Christian events, churches, organisations and businesses on one map, so Kingdom citizens can find each other. Free to look around.",
+    "description": "Mapping and Connecting the Christian Community: events, churches, organisations and businesses on one map. Free to look around.",
     "heading": "What is Citizens Connect?",
     "intro": "Citizens Connect is a map of Christian life: events, businesses, media, socials, freelancers, art, courses and markets, all in one place. It's free to look around, and it starts in Pretoria, South Africa.",
     "parts": [
@@ -159,6 +165,18 @@
         "heading": "Who runs it?",
         "lines": [
           "Citizens Connect is one of the Citizens Economy apps, run by Kingdom Expression, a registered business in South Africa."
+        ]
+      },
+      {
+        "heading": "How do I reach you?",
+        "lines": [
+          "Send us a WhatsApp on {whatsapp}."
+        ],
+        "links": [
+          {
+            "name": "Chat on WhatsApp",
+            "chat": true
+          }
         ]
       }
     ]
