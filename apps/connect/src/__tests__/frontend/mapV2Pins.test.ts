@@ -200,9 +200,8 @@ describe("a place pin's own icon (founder, 2026-12-31: black and white in its ci
   it("a file holds shapes in the pin's one colour, and every movement waits to be started and plays once", () => {
     for (const f of files) {
       const svg = readFileSync(join(dir, f), "utf8");
-      expect(svg.replace('xmlns="http://www.w3.org/2000/svg"', ""), f).not.toMatch(/<script|<style|<image|<use|<foreignObject|href|url\((?!#)|https?:|\son[a-z]+=/i);
-      // black and white are only what a mask hides and shows
-      expect(svg.replace(/<mask[\s\S]*?<\/mask>/g, ""), f).not.toMatch(/(fill|stroke)="(?!none|currentColor)/);
+      expect(svg.replace('xmlns="http://www.w3.org/2000/svg"', ""), f).not.toMatch(/<script|<style|<image|<use|<foreignObject|href|url\(|https?:|\s(id|on[a-z]+)=/i); // an id would be there once per pin
+      expect(svg, f).not.toMatch(/(fill|stroke)="(?!none|currentColor)/);
       expect(new DOMParser().parseFromString(svg, "image/svg+xml").documentElement.localName, f).toBe("svg"); // a slip in the file would leave the plain glyph
       const moves = svg.match(/<animate[^>]*>/g) ?? [];
       expect(moves.length, f).toBeGreaterThan(0);
@@ -213,15 +212,12 @@ describe("a place pin's own icon (founder, 2026-12-31: black and white in its ci
     }
   });
 
-  it("the pin wears its category's icon once it is here, each pin with ids of its own; without it the pin keeps its glyph", async () => {
+  it("the pin wears its category's icon once it is here; without it the pin keeps its glyph", async () => {
     const svg = readFileSync(join(dir, "churches-ministries.svg"), "utf8");
     vi.stubGlobal("fetch", vi.fn(async (url: string) => (String(url).includes("churches") ? new Response(svg) : new Response("", { status: 404 }))));
     const [a, b, none] = [P.build(place, deps), P.build(place, deps), P.build({ ...place, category: "safe-spaces" }, deps)];
     await vi.waitFor(() => expect(b.querySelector("[data-mv2='place-icon']")).not.toBeNull());
     expect(a.querySelectorAll("[data-mv2='shape-svg'] > g")).toHaveLength(0);
-    const id = (n: HTMLElement) => n.querySelector("mask")!.id;
-    expect(id(a)).not.toBe(id(b));
-    for (const n of [a, b]) expect(n.querySelector("[mask]")!.getAttribute("mask")).toBe(`url(#${id(n)})`);
     expect(none.querySelector("[data-mv2='place-icon']")).toBeNull();
     expect(none.querySelectorAll("[data-mv2='shape-svg'] > g")).toHaveLength(1);
     // in the middle of its circle
@@ -258,11 +254,12 @@ describe("a place pin's own icon (founder, 2026-12-31: black and white in its ci
     expect(at.a).not.toEqual(at.b);
   });
 
-  it("the credits page names the library and links its licence, which is there", () => {
+  it("the credits page names both libraries and links their licences, which are there", () => {
     const page = readFileSync(join(process.cwd(), "src/frontend/legal/credits.html"), "utf8");
-    expect(page).toContain('href="https://generativeicons.com"');
+    for (const href of ["https://animateicons.in", "https://lucide.dev", "https://phosphoricons.com"]) expect(page).toContain(`href="${href}"`);
     expect(page).toContain('href="../assets/place-icons/LICENSE.txt"');
-    expect(readFileSync(join(dir, "LICENSE.txt"), "utf8")).toContain("Copyright (c) 2026 LottieFiles");
+    const licence = readFileSync(join(dir, "LICENSE.txt"), "utf8");
+    for (const who of ["2025 Avijit Dey", "2026 Lucide Icons and Contributors", "2013-present Cole Bemis", "2023 Phosphor Icons"]) expect(licence).toContain(`Copyright (c) ${who}`);
   });
 });
 

@@ -239,10 +239,9 @@ const PLACE_ICONS = [
   'churches-ministries', 'hospitality-cafes', 'recreation-sport', 'media-broadcasting', 'retail-shopping', 'health-wellness',
   'education-training', 'arts-creative', 'christian-businesses', 'safe-spaces',
 ];
-const PLACE_ICONS_V = '20261231a';
+const PLACE_ICONS_V = '20261231c';
 const PLACE_ICON_PX = 24;
 const placeArt = new Map<string, Promise<Element | null>>();
-let placeCopies = 0;
 function placeIcon(m: { type?: string; category?: string } | null) {
   if (!m || m.type !== 'place' || !m.category || PLACE_ICONS.indexOf(m.category) < 0) return null;
   return (window.CC_ROUTES ? window.CC_ROUTES.appUrl : (u: string) => u)('/assets/place-icons/' + m.category + '.svg?v=' + PLACE_ICONS_V);
@@ -264,12 +263,9 @@ function loadPlaceIcon(m: { type?: string; category?: string }) {
 }
 /** Every category's drawing, asked for as the map opens, so the pins find them ready. */
 function loadPlaceIcons() { PLACE_ICONS.forEach((category) => { loadPlaceIcon({ type: 'place', category }); }); }
-/** One pin's own copy, in the middle of its circle. What it cuts out of itself is found by id, and an id is one per page. */
+/** One pin's own copy, in the middle of its circle. */
 function wearIcon(shape: SVGElement, art: Element) {
   const copy = document.importNode(art, true);
-  const mine = 'pi' + (++placeCopies) + '-';
-  copy.querySelectorAll('[id]').forEach((el) => { el.id = mine + el.id; });
-  copy.querySelectorAll('[mask]').forEach((el) => { el.setAttribute('mask', (el.getAttribute('mask') || '').replace('#', '#' + mine)); });
   const at = String((PLACE_PIN + 6 - PLACE_ICON_PX) / 2);
   Object.entries({ x: at, y: at, width: String(PLACE_ICON_PX), height: String(PLACE_ICON_PX), 'data-mv2': 'place-icon' }).forEach(([k, v]) => copy.setAttribute(k, v));
   const glyph = shape.querySelector(':scope > g');
