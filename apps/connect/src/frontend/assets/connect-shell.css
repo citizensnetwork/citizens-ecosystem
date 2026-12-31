@@ -1373,30 +1373,7 @@
 }
 /* ── end of Do ── */
 
-/* Map search and its round button: glossy cream in the light look, the same charcoal in the dark look. */
-[data-mv2='home-search'],
-[data-theme='light'] [data-mv2='home-search'],
-[data-mv2='home-search']:focus-within{
-  background:color-mix(in srgb,var(--cn-cream) 86%,transparent);
-  -webkit-backdrop-filter:blur(18px) saturate(1.2);
-  backdrop-filter:blur(18px) saturate(1.2);
-  border:0;
-  box-shadow:none;
-  color:var(--accent);
-}
-[data-theme='dark'] [data-mv2='home-search'],
-[data-theme='dark'] [data-mv2='home-search']:focus-within{
-  background:color-mix(in srgb,var(--cn-ink-deep) 72%,transparent);
-  -webkit-backdrop-filter:blur(18px) saturate(1.2);
-  backdrop-filter:blur(18px) saturate(1.2);
-  border:0;
-  box-shadow:none;
-  color:var(--accent);
-}
-[data-mv2='home-search'] input{background:transparent;border:0;box-shadow:none;border-radius:0;padding:0;color:var(--cn-ink-deep)}
-[data-mv2='home-search'] input::placeholder{color:color-mix(in srgb,var(--cn-ink-deep) 54.9%,transparent)}
-[data-theme='dark'] [data-mv2='home-search'] input{color:var(--cn-cream)}
-[data-theme='dark'] [data-mv2='home-search'] input::placeholder{color:color-mix(in srgb,var(--cn-cream) 54.9%,transparent)}
+/* The map's round Search button: glossy cream in the light look, the same charcoal in the dark look. */
 [data-mv2='home-find']{
   align-self:center;
   width:var(--hit);
@@ -1436,30 +1413,8 @@
 }
 [data-theme='dark'] .connect-central-view{background:var(--cn-ink-deep);color:var(--cn-cream)}
 [data-theme='dark'] .notice{background:color-mix(in srgb,var(--cn-night-glass) 92%,transparent);border-color:color-mix(in srgb,var(--cn-cream) 10.2%,transparent)}
-/* Edge fades are a transparency mask, only on a narrow map, and only on a side that has scrolled away. */
-[data-mv2='home-filters-wrap']::before,[data-mv2='home-filters-wrap']::after{background:none}
-[data-mv2='home'][data-narrow] [data-mv2='home-filters-wrap'][data-fade-left] [data-mv2='home-filters']{
-  -webkit-mask-image:linear-gradient(90deg,transparent,var(--cn-black) 28px);
-  mask-image:linear-gradient(90deg,transparent,var(--cn-black) 28px);
-}
-[data-mv2='home'][data-narrow] [data-mv2='home-filters-wrap'][data-fade-right] [data-mv2='home-filters']{
-  -webkit-mask-image:linear-gradient(270deg,transparent,var(--cn-black) 28px);
-  mask-image:linear-gradient(270deg,transparent,var(--cn-black) 28px);
-}
-[data-mv2='home'][data-narrow] [data-mv2='home-filters-wrap'][data-fade-left][data-fade-right] [data-mv2='home-filters']{
-  -webkit-mask-image:linear-gradient(90deg,transparent,var(--cn-black) 28px,var(--cn-black) calc(100% - 28px),transparent);
-  mask-image:linear-gradient(90deg,transparent,var(--cn-black) 28px,var(--cn-black) calc(100% - 28px),transparent);
-}
-/* The rail is outside the map, so the old in-map crown inset is gone. Chips sit in the search field's width and centre when they fit. */
+/* The rail is outside the map, so the old in-map crown inset is gone. */
 [data-mv2='home'] [data-mv2='home-bar']{padding-left:var(--space-3)}
-[data-mv2='home'] [data-mv2='home-filters']{
-  justify-content:safe center;
-  padding-left:var(--space-3);
-  padding-right:calc(var(--space-3) + var(--hit) + var(--space-2));
-  scroll-padding-inline:var(--space-3);
-}
-[data-mv2='home'] [data-mv2='home-filters-wrap']::before{left:0}
-[data-mv2='home'] [data-mv2='home-filters-arrow'][data-dir='prev']{left:var(--space-2)}
 /* A phone has no rail (founder, 2026-11-25). The crown floats top-left on every screen (home and reset), with the
    Citizens · Connect words beside it off the map; the floating nav (Me, Explore, Map, Do) stands where the crown stood. */
 .connect-app{--phone-crown-z:45;--phone-dock-clear:calc(var(--xp-dock-h) + var(--nav-lift) + var(--space-4) * 2 + env(safe-area-inset-bottom,0px));--phone-crown-clear:calc(max(var(--space-3),env(safe-area-inset-top,0px)) + var(--hit) + var(--space-3));--phone-crown-reach:142px;--phone-word-ink:var(--cn-ink)}   /* reach: how far in the crown and its words come, and a little air */

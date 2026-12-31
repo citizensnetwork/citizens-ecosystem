@@ -250,7 +250,7 @@ export const WHERE_TO: { id: WhereId; icon: string; fits: (r: Row) => boolean }[
 /** Only the ones with something behind them, each nearest first. */
 export const whereTo = (rows: Row[]) => { const list = nearest(once(rows)); return WHERE_TO.map((w) => ({ id: w.id, rows: list.filter(w.fits) })).filter((w) => w.rows.length); };
 /** Businesses that answer the words somebody typed; all of them while nothing is typed. */
-export const findIn = (rows: Row[], q: string) => { const words = fold(q).split(/\s+/).filter(Boolean); return rows.filter((r) => words.every((w) => r.blob.indexOf(w) !== -1)); };
+export const findIn = (rows: Row[], q: string) => { const words = fold(q).split(/[^a-z0-9]+/).filter(Boolean).map(starts); return rows.filter((r) => words.every((w) => w.test(r.blob))); };
 export const newHere = (rows: Row[], now: number) => rows.filter((r) => r.type !== 'event' && r.born > 0 && now - r.born >= 0 && now - r.born <= WEEK).sort((a, b) => b.born - a.born);
 /** Events that meet again and again: a run of dates somebody made together, said once, with its next date. */
 export function meetsAgain(all: Row[]) {
@@ -414,20 +414,30 @@ export function newsFrom(r: Row, rows: Row[], posts: PostIn[], now: number) {
 }
 
 // ── search ──────────────────────────────────────────────────────────
-const SMALL = ['the', 'for', 'and', 'with', 'near', 'place', 'somewhere', 'something'];
-export const wordsOf = (q: string) => fold(q).split(/[^a-z0-9]+/).filter((w) => w.length > 2 && SMALL.indexOf(w) === -1).map((w) => (w.length > 3 ? w.replace(/s$/, '') : w));
+// Words that say nothing about what is looked for. A name can be two characters ("3C", "DJ"), so the short ones are named too.
+const SMALL = ['the', 'for', 'and', 'with', 'near', 'place', 'somewhere', 'something', 'am', 'an', 'as', 'at', 'be', 'by', 'do', 'go', 'if', 'in', 'is', 'it', 'me', 'my', 'no', 'of', 'on', 'or', 'so', 'to', 'up', 'us', 'we'];
+export const wordsOf = (q: string) => fold(q).split(/[^a-z0-9]+/).filter((w) => w.length > 1 && SMALL.indexOf(w) === -1).map((w) => (w.length > 3 ? w.replace(/s$/, '') : w));
 /** "tutoring", "tutors" and "tutor" are one word to a search, as long as enough of it is left to mean something. */
 const rootOf = (w: string) => { const r = w.replace(/(?:ing|er|or)$/, ''); return r.length >= 5 ? r : w; };
 const LONG = 5;                // a word this long is found at the start of another ("teach" in "teacher"); a shorter one only as itself ("rest", never "restaurant")
 const plain = (w: string) => w.replace(/[^a-z0-9 -]/g, '');
 const finder = (words: string[]) => (words.length ? new RegExp('(?:^|[^a-z0-9])(?:' + words.map((w) => (w.length >= LONG ? plain(w) : plain(w) + '(?:s|es|ing)?(?![a-z0-9])')).join('|') + ')') : null);
+/** A word as far as it is typed: found where a word starts, never inside one ("hall" is not in "challenge"). */
+const starts = (w: string) => new RegExp('(?:^|[^a-z0-9])' + plain(w));
 /** Whether a text says one of the words, in any of its forms. */
-export const hits = (words: string[], text: string) => { const t = fold(text); return words.some((w) => t.indexOf(w) !== -1) || !!finder(words.map(rootOf))?.test(t); };
-/** Listings that say the words, best answer first: more of the words, those in its name or address before those in its description, then nearer. */
+export const hits = (words: string[], text: string) => { const t = fold(text); return words.some((w) => starts(w).test(t)) || !!finder(words.map(rootOf))?.test(t); };
+/**
+ * Listings that say the words, best answer first: those in its name, kind or address before those in its description, then nearer. When
+ * some say every word, only they are answers: "church in Pretoria" is not everything in Pretoria. The map and Explore both ask this.
+ */
 export function searchRows(rows: Row[], q: string) {
-  const words = wordsOf(q).map((w) => ({ w, own: finder([rootOf(w)]) }));
-  const score = (r: Row) => words.reduce((n, { w, own }) => n + (r.blob.indexOf(w) !== -1 || own?.test(r.blob) ? 3 : own?.test(r.says) ? 2 : 0), 0);
-  return nearest(rows).map((r) => ({ r, n: score(r) })).filter((x) => x.n > 0).sort((a, b) => b.n - a.n).map((x) => x.r);
+  const words = wordsOf(q).map((w) => ({ typed: starts(w), own: finder([rootOf(w)]) }));
+  const found = nearest(rows).map((r) => {
+    const said = words.map(({ typed, own }) => (typed.test(r.blob) || own?.test(r.blob) ? 3 : own?.test(r.says) ? 2 : 0)).filter(Boolean);
+    return { r, words: said.length, n: said.reduce((a: number, b) => a + b, 0) };
+  });
+  const most = Math.max(0, ...found.map((x) => x.words));
+  return most ? found.filter((x) => x.words === most).sort((a, b) => b.n - a.n).map((x) => x.r) : [];
 }
 /** Words that belong together (search_words, migration 233): rows an admin keeps, none of them here. */
 export interface Family { id: string; icon: string; words: string[] }

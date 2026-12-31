@@ -204,13 +204,29 @@ function resolveLevel(index, level: string, lat: number, lng: number) {
   });
   return best ? best.id : null;
 }
+/**
+ * The province of a point. The provinces' rectangles overlap widely (Gauteng's reaches Hartbeespoort, Rustenburg and Sasolburg), so
+ * where more than one holds the point it is the province of the nearest city or town (founder, 2026-12-31: the globe stood where
+ * nobody serves).
+ */
+interface Spot { id: string; parentId: string | null; level: string; lat: number | null; lng: number | null; bbox: { s: number; w: number; n: number; e: number } | null }
+function provinceOf(index: { byId: Record<string, Spot> }, lat: number, lng: number): string | null {
+  const all = Object.keys(index.byId).map((id) => index.byId[id]!);
+  const holds = all.filter((a) => a.level === 'province' && a.bbox && lat >= a.bbox.s && lat <= a.bbox.n && lng >= a.bbox.w && lng <= a.bbox.e).map((a) => a.id);
+  if (holds.length < 2) return holds[0] || null;
+  const narrow = Math.cos((lat * Math.PI) / 180);             // a degree east is shorter than a degree north
+  const towns = all.flatMap((a) => (a.level === 'place' && a.lat !== null && a.lng !== null && a.parentId && holds.includes(a.parentId)
+    ? [{ of: a.parentId, away: (a.lat - lat) ** 2 + ((a.lng - lng) * narrow) ** 2 }] : []));
+  if (!towns.length) return resolveLevel(index, 'province', lat, lng);
+  return towns.reduce((best, a) => (a.away < best.away ? a : best)).of;
+}
 /** The area to ask about for this centre and zoom: the most specific level the zoom allows that has an answer. Null = none. */
 function areaInView(index, lat, lng, zoom) {
   if (!index || !index.byId || typeof lat !== 'number' || typeof lng !== 'number' || !Number.isFinite(lat) || !Number.isFinite(lng) || !Number.isFinite(zoom)) return null;
   if (zoom < AREA_ZOOM.province) return null;
   const levels = ['suburb', 'place', 'province'].filter((l) => zoom >= AREA_ZOOM[l]);
   for (let i = 0; i < levels.length; i += 1) {
-    const id = resolveLevel(index, levels[i], lat, lng);
+    const id = levels[i] === 'province' ? provinceOf(index, lat, lng) : resolveLevel(index, levels[i], lat, lng);
     if (id) return id;
   }
   return null;

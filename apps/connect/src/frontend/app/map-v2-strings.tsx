@@ -770,6 +770,8 @@ const WORDS = {
     // Find it in the Kingdom: the search further down, and what people ask for in public (explore-kingdom.tsx; founder, 2026-12-28)
     kingdom: {
       title: 'Find it in the Kingdom', label: 'Find it in the Kingdom', hint: 'A choir, a plumber, a friend', clear: 'Clear', results: 'What we found',
+      // on the map (map-search.tsx): a shorter hint, the first tag, and the tray folded to one line
+      mapHint: 'A choir, a plumber', all: 'All', count: (n: number) => n + ' found', show: 'Show',
       none: (q: string) => (q.split(/\s+/).length > 3 ? 'Not here yet' : 'No ' + q + ' here yet'), noneWhy: 'Somebody out there might have it', close: 'Close to it', notIt: 'Not it?', ask: 'Ask for it', more: (n: number) => 'See ' + n + ' more',
       // Kingdom Needs is what the asks are called anywhere outside that block; inside it their title is "What people are looking for" (founder, 2026-12-28)
       needs: 'Kingdom Needs', askWhy: 'Everyone on Connect can see it', what: 'What are you looking for?', whatHint: 'A maths tutor', say: 'Say a bit more', sayHint: 'Twice a week, afternoons', where: 'Where', anywhere: 'Anywhere',
@@ -838,34 +840,11 @@ const WORDS = {
     title: 'Explore',
     seeAll: 'See all',
     label: 'Nearest listings',
-    search: 'Search events, places, people…',
-    clearSearch: 'Clear search',
-    // search that finds nothing says so (QA review, 2026-12-22), and points to listing what was looked for
-    searchNone: (q: string) => 'Nothing matches \u201c' + q + '\u201d yet.',
-    searchNoneHint: 'Offer this yourself? List your service here.',
-    searchList: 'List a service',
-    searchOffers: 'See who offers it',
     // the round Search button where the account button was (founder, 2026-11-17); on a phone it opens the bar
     searchButton: 'Search',
     closeSearch: 'Close search',
-    // the small chip at the top while a filter is on, in that filter's colour, with its own clear button
-    filterChip: (name) => 'Showing ' + name,
-    clearFilter: (name) => 'Clear ' + name,
     // Event / Place / Contributor labels on preview cards
     kinds: { event: 'Event', place: 'Place', contributor: 'Contributor' },
-    groups: {
-      all: 'All',
-      worship: 'Churches & worship',
-      events: 'Events',
-      business: 'Business',
-      serve: 'Serve & care',
-      culture: 'Culture & fun',
-      learn: 'Learn & grow',
-      audiences: 'Audiences',
-      ideas: 'Ideas',
-    },
-    // the search bar's category chips (founder, 2026-11-18: one small row that swipes sideways)
-    chipsLabel: 'Filter the map by category',
     // the pin carousel (founder, 2026-11-18): a pin's card and its neighbours at the foot of the map
     peek: {
       label: 'Nearby on the map',

@@ -1,8 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 import { mockMapNetwork, openMap, mapSettled, makeSeed, FIXED_NOW, centreOnE2eTown, cardId, PIN_CARD, PIN_CHOSEN, PIN_LISTING, PIN_NAME } from "./support/map-v2";
 
-// The map home's levels (founder, 2026-11-18): 0 the crown alone; 1 the search bar open with ONE row of small category
-// chips; 2 a pin tapped, its card and its neighbours in the pin carousel; 3 the chosen card tapped again, the carousel
+// The map home's levels (founder, 2026-11-18): 0 the crown alone; 1 the search bar open with ONE row of tags
+// (map-search.spec.ts has the rest); 2 a pin tapped, its card and its neighbours in the pin carousel; 3 the chosen card tapped again, the carousel
 // raised with its details. Each level is one history entry: Back steps back one level and puts the map, the pin and the
 // card back. The crown, the carousel's Close and a tap on empty map go straight to level 0 and leave no entry behind.
 // PP_SHOTS=<dir> also saves a screenshot of each level (for the pull request).
@@ -141,44 +141,26 @@ for (const size of [{ name: "phone", width: 390, height: 844 }, { name: "desktop
   test.describe(`map home levels (${size.name})`, () => {
     test.use({ viewport: { width: size.width, height: size.height } });
 
-    test("level 1: the search bar's categories are one row of small chips that scrolls sideways", async ({ page }) => {
+    test("level 1: the search bar with its tags, one row; Back puts it away", async ({ page }) => {
       await open(page);
       await shot(page, `${size.name}-0-rest`);
       if (size.name === "phone") await page.getByRole("button", { name: "Search", exact: true }).click();
-      else await page.getByRole("textbox", { name: "Search events, places, people…" }).click();
-      const row = page.getByRole("radiogroup", { name: "Filter the map by category" });
+      else await page.getByRole("searchbox", { name: "Find it in the Kingdom" }).click();
+      const row = page.locator(".ms-float");
       await expect(row).toBeVisible();
-      const chips = row.getByRole("radio");
-      expect(await chips.count()).toBeGreaterThanOrEqual(6);
-      const boxes = await chips.evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { top: Math.round(r.top), h: r.height }; }));
-      // one row, all the same height, and small (32px to the eye)
+      const tags = row.getByRole("button", { pressed: false });
+      expect(await tags.count()).toBeGreaterThanOrEqual(3);
+      // drawn smaller, but a thumb gets 44px: a tap just above or under a tag still lands on it
+      const boxes = await tags.evaluateAll((els) => els.slice(0, 2).map((e) => {
+        const r = e.getBoundingClientRect(), mid = r.top + r.height / 2;
+        const on = (y: number) => e.contains(document.elementFromPoint(r.left + r.width / 2, y));
+        return { top: Math.round(r.top), thumb: on(mid - 21.5) && on(mid + 21.5) };
+      }));
       expect(new Set(boxes.map((b) => b.top)).size).toBe(1);
-      for (const b of boxes) expect(b.h).toBeLessThanOrEqual(34);
-      // the tap target still reaches 44px: the middle of the strip just above a chip is that chip's
-      const reach = await chips.first().evaluate((e) => {
-        const r = e.getBoundingClientRect();
-        const hit = document.elementFromPoint(r.left + r.width / 2, r.top - 5);
-        return !!hit && (hit === e || e.contains(hit));
-      });
-      expect(reach).toBe(true);
-      expect(await row.evaluate((e) => getComputedStyle(e).touchAction)).toBe("pan-x");
-      if (size.name === "phone") {
-        // sideways: more chips than fit, and the row scrolls (a swipe, or a trackpad's sideways wheel)
-        expect(await row.evaluate((e) => e.scrollWidth > e.clientWidth + 20)).toBe(true);
-        const box = (await row.boundingBox())!;
-        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-        await page.mouse.wheel(240, 0);
-        await expect.poll(() => row.evaluate((e) => e.scrollLeft)).toBeGreaterThan(0);
-      }
+      for (const b of boxes) expect(b.thumb).toBe(true);
       await shot(page, `${size.name}-1-search`);
-      // choosing a chip filters the map; Back closes the search (one level) and the chip says what is on
-      const last = chips.last();
-      await last.scrollIntoViewIfNeeded();
-      await last.click();
-      await expect(last).toHaveAttribute("aria-checked", "true");
       await page.goBack();
       await expect(row).toHaveCount(0);
-      await expect(page.locator("[data-mv2='filter-chip']")).toBeVisible();
     });
 
     test("level 2: a pin opens the carousel at that pin; arrows and swipes choose its neighbours", async ({ page }) => {
@@ -214,6 +196,10 @@ for (const size of [{ name: "phone", width: 390, height: 844 }, { name: "desktop
       // a sideways swipe (a trackpad's sideways wheel here) chooses the card it settles on
       const row = page.locator("[data-row='peek']");
       const box = (await row.boundingBox())!;
+      // once "Previous" has finished gliding there: a swipe into that glide is pulled back to the card it was going to
+      const x = () => row.evaluate((e) => e.scrollLeft);
+      let was = NaN;
+      await expect.poll(async () => { const same = was === (was = await x()); return same; }, { intervals: [150] }).toBe(true);
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
       await page.mouse.wheel(400, 0);
       await expect.poll(async () => (await cardId(chosenCard(page))) !== pins[0], { timeout: 5_000 }).toBe(true);
@@ -332,7 +318,7 @@ for (const size of [{ name: "phone", width: 390, height: 844 }, { name: "desktop
       const pins = await visiblePins(page);
       const reset = async () => {
         await expect(peek(page)).toHaveCount(0);
-        await expect(page.getByRole("radiogroup", { name: "Filter the map by category" })).toHaveCount(0);
+        await expect(page.locator(".ms-float")).toHaveCount(0);
         await expect(page.locator("[data-mv2='explore-host']")).toHaveAttribute("data-mode", size.name === "phone" ? "rest" : "low");
         if (size.name === "phone") await expect(page.locator("[data-mv2='home-search']")).toHaveCount(0);
         await expect(page.locator(".mv2-pin.is-selected")).toHaveCount(0);
@@ -341,8 +327,8 @@ for (const size of [{ name: "phone", width: 390, height: 844 }, { name: "desktop
       };
       const climb = async () => {
         if (size.name === "phone") await page.getByRole("button", { name: "Search", exact: true }).click();
-        else await page.getByRole("textbox", { name: "Search events, places, people…" }).click();
-        await expect(page.getByRole("radiogroup", { name: "Filter the map by category" })).toBeVisible();
+        else await page.getByRole("searchbox", { name: "Find it in the Kingdom" }).click();
+        await expect(page.locator(".ms-float")).toBeVisible();
         await tapPin(page, pins[0]);
         await chosenCard(page).click();
         await expect(peek(page)).toHaveAttribute("data-raised", "");

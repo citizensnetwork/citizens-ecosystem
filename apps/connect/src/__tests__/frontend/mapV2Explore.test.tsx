@@ -325,11 +325,7 @@ describe("the stylesheet and the wiring", () => {
   });
 
   it("keeps every nav, pill and Explore control at least a thumb's size", () => {
-    // every regex character of the selector is escaped (brackets alone is an incomplete escape: CodeQL js/incomplete-sanitization)
-    const escapeRe = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    for (const sel of ["[data-mv2='home-search']"]) {
-      expect(css).toMatch(new RegExp(escapeRe(sel) + " \\{[^}]*min-height: var\\(--hit\\)"));
-    }
+    expect(read("src/frontend/assets/explore.css")).toMatch(/\[data-mv2='home-top'\]\.ex\{--ms-bar:var\(--hit\);/);
     expect(css).toMatch(/\[data-mv2='cat'\] \{[^}]*min-height: var\(--hit\)/);
     expect(read("src/frontend/assets/explore.css")).toMatch(/\.ex-grab\{[^}]*width:100%;height:28px/);
     expect(css).toMatch(/\[data-mv2='nav-toggle'\] \{[^}]*width: var\(--nav-btn\);[^}]*height: var\(--nav-btn\);/);
@@ -353,14 +349,14 @@ describe("the stylesheet and the wiring", () => {
   it("registers both modules after the sheet and before the home screen, in the page and in the build", () => {
     const html = read("src/frontend/index.html");
     const build = read("scripts/build-frontend.js");
-    for (const [f, v] of [["map-v2-explore.tsx", "20261228b"], ["map-v2-nav.tsx", "20261227p"]]) {
+    for (const [f, v] of [["map-v2-explore.tsx", "20261231a"], ["map-v2-nav.tsx", "20261227p"]]) {
       expect(html).toContain(`src="app/${f}?v=${v}"`);
       expect(html.indexOf("app/map-v2-sheet.tsx")).toBeLessThan(html.indexOf("app/" + f));
       expect(html.indexOf("app/" + f)).toBeLessThan(html.indexOf("app/home.tsx"));
       expect(build.indexOf("'map-v2-sheet.tsx'")).toBeLessThan(build.indexOf(`'${f}'`));
       expect(build.indexOf(`'${f}'`)).toBeLessThan(build.indexOf("'home.tsx'"));
     }
-    expect(read("src/frontend/app/map-v2-lib.tsx")).toContain("/assets/map-v2.css?v=20261230b");
+    expect(read("src/frontend/app/map-v2-lib.tsx")).toContain("/assets/map-v2.css?v=20261231b");
     const sheetCss = read("src/frontend/assets/map-v2.css");
     // raised: body scrolls; every child restates pan-y (overflow ends the chain)
     expect(sheetCss).toMatch(
@@ -605,7 +601,7 @@ describe("the map home's levels (founder, 2026-11-18): the pin carousel and the 
     unmount();
   });
 
-  it("wires the levels into the map screen: one history entry per level, the chips row, and the listing", () => {
+  it("wires the levels into the map screen: one history entry per level, the search, and the listing", () => {
     const home = read("src/frontend/app/home.tsx");
     expect(home).toContain("useBackGuard(searchOpen,");
     expect(home).toContain("useBackGuard(!!peek, closePeek)");
@@ -613,12 +609,8 @@ describe("the map home's levels (founder, 2026-11-18): the pin carousel and the 
     expect(home).toContain("React.createElement(window.ExplorePin.Peek, {");
     // a listing opened inside another is one more level, however deep somebody goes (founder, 2026-12-27)
     expect(home).toContain("React.createElement(window.ExploreKit.Levels, { n: within, back: lowerPeek })");
-    expect(home).toContain("'aria-label': XS.chipsLabel");
+    expect(home).toContain("React.createElement(window.MapSearch, {");
     const css = read("src/frontend/assets/map-v2.css");
-    // the chips: one row that scrolls sideways (no column), and the carousel moves by transform only
-    expect(css).toMatch(/\[data-mv2='home-filters-wrap'\]/);
-    const chips = css.slice(css.search(/^\[data-mv2='home-filters'\] \{/m));
-    expect(chips.slice(0, chips.indexOf("}"))).toMatch(/flex-direction: row;[\s\S]*overflow-x: auto;/);
     expect(home).toContain("stripSignal");
     expect(home).toContain("closeSearch");
     expect(css).toMatch(/\[data-mv2='pinpeek'\] \{[^}]*transform: translateY\(calc\(100% - var\(--pp-peek\)\)\);/);

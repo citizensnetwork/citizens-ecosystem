@@ -151,10 +151,10 @@ async function main() {
     // so a visitor's phone never reads or parses them before its first button (e2e/cold-entry.spec.ts holds the budget).
     laterFiles: ['map-v2-strings-later.tsx', 'moments.tsx', 'posts-composer.tsx', 'me-edit.tsx', 'serving-areas.tsx', 'apply.tsx', 'pending-application.tsx', 'intake-upgrade.tsx', 'admin.tsx', 'portal-kit.tsx', 'tool-frame.tsx', 'dashboard.tsx', 'tags.tsx', 'studio.tsx', 'wizard-lib.tsx', 'create.tsx', 'which-one.tsx', 'details-lib.tsx', 'details-read-lib.tsx', 'details-data.tsx', 'details-lines.tsx', 'details.tsx', 'map-bubble.tsx', 'page-look-lib.tsx', 'arrange.tsx', 'page-look.tsx', 'desk-lib.tsx', 'listings-desk.tsx', 'portal-items.tsx', 'portal.tsx', 'automation.tsx', 'connected-accounts.tsx', 'insights.tsx'],
 
-    // Find it in the Kingdom, inside Explore: fetched when Explore opens (group 'find').
+    // Find it in the Kingdom, inside Explore, and the map's search: fetched when either opens (group 'find').
     // Do and the pages it opens: fetched once somebody is past the landing, or when one of them opens (app/later.tsx, group 'do').
     laterGroups: {
-      find: ['explore-kingdom.tsx'],
+      find: ['explore-kingdom.tsx', 'map-search.tsx'],
       do: ['do-kit.tsx', 'lets-room.tsx', 'do.tsx', 'lets.tsx', 'projects.tsx'],
     },
 

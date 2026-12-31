@@ -46,32 +46,6 @@ function groupOf(item) {
   return (item && Object.prototype.hasOwnProperty.call(GROUP_OF, item.category) && GROUP_OF[item.category]) || '';
 }
 
-/**
- * THE category list (founder, 2026-12-17): the formal category groups, one source for every place that offers a category
- * choice. The map's search bar and the pulled-up panel's Filter both draw it with GroupChips, so they always list the same
- * groups, in the same order, with the same words and colours. Each group's categories are GROUP_OF above.
- * Returns [{ id, name, colour }] ; the colour is the --grp-<id> token.
- */
-function categoryChoices() {
-  const names = S().groups || {};
-  return GROUPS.map((id) => ({ id: id, name: names[id] || id, colour: 'var(--grp-' + id + ')' }));
-}
-
-/**
- * The group choices as buttons. props: value (group id or ''), onPick(id) (the same id again clears: the caller decides),
- * hook (the data-mv2 value its stylesheet rule hangs on), radio (the map search's radiogroup semantics, else pressed buttons).
- */
-function GroupChips(props) {
-  return categoryChoices().map((g) => {
-    const on = props.value === g.id;
-    const a = props.radio ? { role: 'radio', 'aria-checked': on ? 'true' : 'false' } : { 'aria-pressed': on ? 'true' : 'false' };
-    return h('button', Object.assign({
-      key: g.id, type: 'button', 'data-mv2': props.hook, 'data-group': g.id, style: { '--chip': g.colour },
-      onClick: () => props.onPick(on ? '' : g.id),
-    }, a), h('span', { 'data-mv2': 'filter-dot', 'aria-hidden': 'true' }), props.hook === 'xfilter-chip' ? h('span', null, g.name) : g.name);
-  });
-}
-
 function useMedia(query: string) {
   const [on, setOn] = useState(() => matches(query));
   useEffect(() => {
@@ -690,7 +664,7 @@ const useDesk = () => useMedia(DESK_MQ);
 const useDeskMouse = () => useMedia(DESK_MOUSE_MQ);
 
 export const MapV2Explore = {
-  GROUPS, GROUP_OF, categoryChoices, GroupChips, TILES, NO_TILE, groupOf, tileMatches, tileFor, useNarrow, useDesk, useDeskMouse,
+  GROUPS, GROUP_OF, TILES, NO_TILE, groupOf, tileMatches, tileFor, useNarrow, useDesk, useDeskMouse,
   peekOrder, nearestIndex, PinCarousel, looksStreet,
   lastView: () => lastView,
   /** The pull-up (explore-near.tsx) says where the map looks each time it settles; Me and Explore measure from it off the map. */

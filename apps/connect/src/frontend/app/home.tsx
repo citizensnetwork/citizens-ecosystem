@@ -27,6 +27,7 @@ function decorateForV2(markers, events, newsPosts, now: number) {
 
 // The crown's reset lands on the person's own place at suburb zoom.
 const HOME_ZOOM = 12.5;
+const SEARCH_MAX = 60;      // characters, as an ask takes (explore-kingdom.tsx)
 const BARE_OPEN_WAIT = 320; // ms: longer than a double tap's gap, so the map's double-tap zoom opens nothing
 
 // ── Home / Discover ──
@@ -40,9 +41,13 @@ function HomePage({ under }: { under?: boolean } = {}) {
   // The sheet reports how much of the map it covers; the map keeps the selected pin clear of it
   const mapApi = useRef(null);
   const [query, setQuery] = useState('');
-  const [finderAt, setFinderAt] = useState<{ start: string; words: string } | null>(null);   // what the services finder is open at
   const [searchOpen, setSearchOpen] = useState(false);
-  const [group, setGroup] = useState('');
+  // What the search shows (map-search.tsx): the tag that is on, the tray folded to one line so the map can be seen, and what the map
+  // holds while there are answers (null: everything).
+  const [tag, setTag] = useState('');
+  const [folded, setFolded] = useState(false);
+  const [found, setFound] = useState<string[] | null>(null);
+  const [finds, setFinds] = useState(!!window.MapSearch);
   const [litId, setLitId] = useState(null);
   // Which entity types the current zoom is showing ('all' | 'places' |
   // 'none' — see map.tsx zoomBandFor). The map owns the
@@ -59,8 +64,8 @@ function HomePage({ under }: { under?: boolean } = {}) {
   const [exploreMode, setExploreMode] = useState('rest');
   const [shown, setShown] = useState<string[] | null>(null);
   const rootRef = useRef(null);
-  // The map home's levels (founder, 2026-11-18). 0: the crown alone. 1: the search bar open, with its row of category
-  // chips (searchOpen). 2: a pin tapped, its card and its neighbours in the pin carousel at the foot (peek). 3: the chosen
+  // The map home's levels (founder, 2026-11-18). 0: the crown alone. 1: the search bar open, with its tags and
+  // answers (searchOpen). 2: a pin tapped, its card and its neighbours in the pin carousel at the foot (peek). 3: the chosen
   // card tapped again, the carousel raised with that card's details below it (peek.raised). Each level is ONE history
   // entry (useBackGuard below), so the phone's Back, the browser's Back, the carousel's Back and a pull down all step
   // back one level, and each level keeps what it was entered with (the camera, the card) so Back puts it all back. The
@@ -87,36 +92,31 @@ function HomePage({ under }: { under?: boolean } = {}) {
   const quietItems = useMemo(() => (window.ConnectPreviews ? window.ConnectPreviews.listingsFrom(app, 'all', '') : []),
     [app.events, app.places, app.contributors]);   // eslint-disable-line react-hooks/exhaustive-deps
   const XS = window.MapV2Strings.explore;
-  /** The category chosen under the search is the pins the map shows. */
-  const pinFilter = useMemo(() => (group ? (m) => X.groupOf(m) === group : null), [group, X]);
+  const XW = window.MapV2Strings.ex.kingdom;
   /** A listing chosen in Explore's pull-up: its pin is the gold one. null: nothing is. */
   const chooseNear = useCallback((id: string | null) => { setSelected(id); setLitId(id); }, []);
-  const q = query.trim().toLowerCase();
-  // A search matches a listing's name, its owner's name, or where it is (a suburb typed finds what is there).
-  const matches = (t) => !q || [t.title || t.name, t.organizerName, t.location, t.address]
-    .some((v) => typeof v === 'string' && v.toLowerCase().includes(q));
+  const foundKeys = useMemo(() => (found ? new Set(found) : null), [found]);
+  const matches = (type: string) => (t: { id: string }) => !foundKeys || foundKeys.has(type + ':' + t.id);
+  /** While there are answers every pin on the map is one, and wears the gold glow of a match. */
+  const pinFilter = useMemo(() => (found ? () => true : null), [found]);
+  const searching = searchOpen && (!!query.trim() || !!tag);
   // Owner display name from the contributors already loaded. No new request. Blank when the owner isn't in that list.
   const ownerName = (id, fallback) => {
     const row = id && contributors.find((c) => c.id === id);
     return (row && row.name) || fallback || '';
   };
-  // the public feeds have answered (or failed): until then nothing says that nothing was found
-  const feedsLoaded = app.feedsSettled ? !!(app.feedsSettled.events && app.feedsSettled.places) : true;
   const now = Date.now();
   const markers = [
     // A finished event is history, not a place to turn up: it leaves the map
     // (it stays on its organiser's profile and dashboard, under "Past events").
-    ...events.filter((e) => !window.DATA.isPastEvent(e, now)).filter(matches).map((e) => ({ id: e.id, type: 'event', title: e.title, category: e.category, lat: e.lat, lng: e.lng, mapX: e.mapX, mapY: e.mapY, isLive: e.isLive, isBusy: e.isBusy, broadcast: e.broadcast, coverPhoto: e.coverPhoto, startsAt: e.startsAt, endsAt: e.endsAt, createdAt: e.createdAt, location: e.location, address: e.address, ownerId: e.organizerId || null, moment: e.moment || '', ownerName: ownerName(e.organizerId, e.organizerName) })),
-    ...places.filter(matches).map((p) => ({ id: p.id, type: 'place', title: p.name, category: p.category, volunteering: !!p.volunteeringEnabled, lat: p.lat, lng: p.lng, mapX: p.mapX, mapY: p.mapY, broadcast: p.broadcast, coverPhoto: p.coverPhoto, openHours: p.openHours, createdAt: p.createdAt, location: p.location, address: p.address, ownerId: p.organizerId || null, moment: p.moment || '', ownerName: ownerName(p.organizerId, p.organizerName) })),
-    ...popUps.map((p) => { const c = contributors.find((x) => x.id === p.contributorId); return c ? window.CCPopUps.marker(c, p) : null; }).filter(Boolean).filter(matches),
+    ...events.filter((e) => !window.DATA.isPastEvent(e, now)).filter(matches('event')).map((e) => ({ id: e.id, type: 'event', title: e.title, category: e.category, lat: e.lat, lng: e.lng, mapX: e.mapX, mapY: e.mapY, isLive: e.isLive, isBusy: e.isBusy, broadcast: e.broadcast, coverPhoto: e.coverPhoto, startsAt: e.startsAt, endsAt: e.endsAt, createdAt: e.createdAt, location: e.location, address: e.address, ownerId: e.organizerId || null, moment: e.moment || '', ownerName: ownerName(e.organizerId, e.organizerName) })),
+    ...places.filter(matches('place')).map((p) => ({ id: p.id, type: 'place', title: p.name, category: p.category, volunteering: !!p.volunteeringEnabled, lat: p.lat, lng: p.lng, mapX: p.mapX, mapY: p.mapY, broadcast: p.broadcast, coverPhoto: p.coverPhoto, openHours: p.openHours, createdAt: p.createdAt, location: p.location, address: p.address, ownerId: p.organizerId || null, moment: p.moment || '', ownerName: ownerName(p.organizerId, p.organizerName) })),
+    ...popUps.map((p) => { const c = contributors.find((x) => x.id === p.contributorId); return c ? window.CCPopUps.marker(c, p) : null; }).filter((m) => !!m && matches('contributor')(m)),
   ];
   // What decides which pin keeps its name label when two collide, and who heads a "+N" group:
   // an upcoming event first (soonest), then the most recent activity, then the name. Never popularity.
   decorateForV2(markers, events, newsPosts || [], now);
 
-  const searchNone = !!q && feedsLoaded && markers.length === 0;
-  // When the words name a service ("sound hire"), or somebody typed them into theirs, the note offers the people who offer it
-  const searchOffers = window.CCServices.useOffers(searchNone ? q : '');
   const byId = new Map(markers.map((m) => [m.id, m]));
   const shownKeys = shown ? new Set(shown) : null;
 
@@ -167,11 +167,11 @@ function HomePage({ under }: { under?: boolean } = {}) {
   };
   // Level 2, or 3 when raised: a pin's card among the cards of every pin around it, or its listing at once.
   // opts: raised; near (over Explore's pull-up); zoom (at least this close).
-  const openPeek = (id, byKey: boolean, opts?: { raised?: boolean; near?: boolean; zoom?: number }) => {
+  const openPeek = (id, byKey: boolean, opts?: { raised?: boolean; near?: boolean; zoom?: number; answer?: boolean }) => {
     const m = byId.get(id);
     if (!m) return;
     const cur = peekRef.current;
-    const { raised = !!(cur && cur.raised), near = false, zoom } = opts || {};       // a pin pressed beside an open listing opens as that one did
+    const { raised = !!(cur && cur.raised), near = false, zoom, answer = false } = opts || {};       // a pin pressed beside an open listing opens as that one did
     setSheet(null); choose(id);
     const at = cur ? cur.ids.indexOf(id) : -1;
     // its card is up already: pressed again, its Moment opens, seen or not (founder, 2026-12-27). With no Moment it does what it did
@@ -182,14 +182,24 @@ function HomePage({ under }: { under?: boolean } = {}) {
       return;
     }
     const api = mapApi.current;
-    const pool = pinFilter ? markers.filter((x) => x.id === id || pinFilter(x)) : markers;
-    const ids = X.peekOrder(m, pool, null, pool.length).map((x) => x.id);
+    const ids = X.peekOrder(m, markers, null, markers.length).map((x) => x.id);
     setPeek({
       ids, index: Math.max(0, ids.indexOf(id)), camera: cur ? cur.camera : camera(), view: (cur && cur.view) || (api && api.view ? api.view() : null),
       // opened straight away there are no cards to go back down to as they were: lowered, its pin is brought back into view
       raised, raisedAt: null, near: cur ? cur.near : near, focusCard: cur ? cur.focusCard + (byKey ? 1 : 0) : byKey ? 1 : 0,
+      answer, tray: cur ? cur.tray : searching && !folded,
     });
+    if (searching) setFolded(true);
     revealChosen(id, zoom);
+  };
+  /** An answer of the search: its pin and its listing, or the listing alone when it has no spot. Closing it brings the answers back. */
+  const openFound = (id: string) => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();      // the keyboard goes, the listing stays
+    if (byId.get(id)) { openPeek(id, false, { raised: true, answer: true }); return; }
+    if (!listingAt(id)) return;
+    const api = mapApi.current;
+    setSheet(null); choose(id); setFolded(true);
+    setPeek({ ids: [id], index: 0, camera: camera(), view: api && api.view ? api.view() : null, raised: true, raisedAt: null, near: false, focusCard: 0, answer: true, tray: true });
   };
   // Explore's location menu and a tile. The map may be unmounted when the
   // person chooses them, so each one is stored and applied once home is back.
@@ -249,6 +259,7 @@ function HomePage({ under }: { under?: boolean } = {}) {
   const lowerPeek = () => {
     const cur = peekRef.current;
     if (!cur || !cur.raised) return;
+    if (cur.answer && !cur.from) { closePeek(); return; }       // an answer of the search goes back to the answers
     if (cur.from) {
       const before = cur.from.ids[cur.from.index];
       setPeek(cur.from);
@@ -265,13 +276,16 @@ function HomePage({ under }: { under?: boolean } = {}) {
   const closePeek = () => {
     const cur = peekRef.current;
     if (!cur) return;
-    // Close goes home: clear the drawer and any search chips under it (Back still steps one level).
-    setPeek(null); setSelected(null); setLitId(null); setSearchOpen(false);
+    // Close goes home, or back to the answers the listing was one of (Back still steps one level).
+    setPeek(null); setSelected(null); setLitId(null);
+    if (searching) setFolded(!cur.tray); else endSearch();
     putCamera(cur.camera);
   };
   const peekBack = () => { const cur = peekRef.current; if (cur && cur.raised) lowerPeek(); else closePeek(); };
-  // Level 0 from anywhere: empty-map tap. Filter chip stays. Crown with a filter on clears via resetHome.
-  const resetLevels = () => { setPeek(null); setSearchOpen(false); setSelected(null); setLitId(null); setSheet(null); };
+  /** The search put away: its words, its tag and its answers with it. */
+  const endSearch = () => { setSearchOpen(false); setQuery(''); setTag(''); setFolded(false); setFound(null); };
+  // Level 0 from anywhere: empty-map tap.
+  const resetLevels = () => { setPeek(null); endSearch(); setSelected(null); setLitId(null); setSheet(null); };
   // Handle / crown tap: step down one level (raised → cards → closed). Founder option B, 2026-11-22.
   const stepLevels = () => {
     if (peekRef.current) { peekBack(); return; }
@@ -280,8 +294,7 @@ function HomePage({ under }: { under?: boolean } = {}) {
   };
   // X / Back from search: close completely and bring back Explore's pull-up, low (founder, 2026-11-22).
   const closeSearch = () => {
-    setSearchOpen(false);
-    setQuery('');
+    endSearch();
     setStripSignal((n) => n + 1);
   };
   useBackGuard(searchOpen, closeSearch);
@@ -292,8 +305,7 @@ function HomePage({ under }: { under?: boolean } = {}) {
   let within = 0;                   // how many listings deep inside the first one
   for (let p = peek && peek.from; p; p = p.from) within += 1;
   const peekItems = peek ? peek.ids.map(listingAt).filter(Boolean) : [];
-  // Words typed into the search can take every card's listing off the map: the carousel then has nothing to show, so it
-  // steps back as Back would.
+  // A listing can be taken off the map while its card is up: the carousel then has nothing to show, so it steps back as Back would.
   const peekEmpty = !!peek && peekItems.length === 0;
   useEffect(() => { if (peekEmpty) closePeek(); }, [peekEmpty]);
   // When the carousel closes with focus inside it, focus goes back to the pin it was opened for (else the Search button).
@@ -313,12 +325,9 @@ function HomePage({ under }: { under?: boolean } = {}) {
     setSheet({ id, type: t }); if (t === 'event') trackImpression(id);
   };
   const closeSheet = () => setSheet(null);
-  // The filter chip: the category that is on, in its colour, and a clear button.
-  const chip = group ? { label: (XS.groups && XS.groups[group]) || group, colour: 'var(--grp-' + group + ')' } : null;
-  const clearFilter = () => { setGroup(''); setLitId(null); };
-  // The crown with a filter on: everything clears, and the map goes back to the person's own place (or the first framing).
+  // The crown: everything clears, and the map goes back to the person's own place (or the first framing).
   const resetHome = () => {
-    setGroup(''); setQuery(''); setSearchOpen(false); setSelected(null); setLitId(null); setSheet(null); setPeek(null);
+    resetLevels();
     const api = mapApi.current;
     if (!api) return;
     const v = api.view ? api.view() : null;
@@ -326,21 +335,12 @@ function HomePage({ under }: { under?: boolean } = {}) {
     else if (api.restore) api.restore();
   };
   const searchRef = useRef(null);
-  const filtersRef = useRef(null);
-  const [filterEdges, setFilterEdges] = useState({ l: false, r: false });
-  const showSearch = !narrow || searchOpen || !!query;
-  const measureFilters = () => {
-    const el = filtersRef.current;
-    if (!el) { setFilterEdges({ l: false, r: false }); return; }
-    const l = el.scrollLeft > 4;
-    const r = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
-    setFilterEdges((p) => (p.l === l && p.r === r ? p : { l: l, r: r }));
-  };
+  const showSearch = !narrow || searchOpen;
   useEffect(() => {
-    const min = () => { setPeek(null); setSheet(null); setSearchOpen(false); setSelected(null); setLitId(null); };
+    const min = () => resetLevels();
     window.addEventListener('cc-rail-map', min);
     return () => window.removeEventListener('cc-rail-map', min);
-  }, []);
+  }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   // Province scale (founder, 2026-11-25): when the person zooms in from the country view to where events are drawn,
   // Explore's pull-up comes up low. Only the person's own zoom counts (not the app flying somewhere).
   // Zooming further in leaves it up; a tap on empty map folds it as ever.
@@ -351,10 +351,10 @@ function HomePage({ under }: { under?: boolean } = {}) {
     setZoomBand(band);
     // 'places' is province scale (map.tsx zoomBandFor): a pinch or a wheel from the country view passes through it
     if (!byPerson || was !== 'none' || band !== 'places') return;
-    if (peekRef.current || searchOpen || group || exploreMode !== 'rest') return;
+    if (peekRef.current || searchOpen || exploreMode !== 'rest') return;
     setStripSignal((n) => n + 1);
   };
-  // The phone's top-left crown (founder, 2026-11-25): home and reset, every filter, search and carousel cleared.
+  // The phone's top-left crown (founder, 2026-11-25): home and reset, every search and carousel cleared.
   const resetHomeRef = useRef(resetHome);
   resetHomeRef.current = resetHome;
   useEffect(() => {
@@ -362,16 +362,16 @@ function HomePage({ under }: { under?: boolean } = {}) {
     window.addEventListener('cc-crown-home', home);
     return () => window.removeEventListener('cc-crown-home', home);
   }, []);
+  // What stands under the bar comes with Find it in the Kingdom's script; Explore's pull-up makes room for it, and ends it when it is asked for.
   useEffect(() => {
-    if (!searchOpen) { setFilterEdges({ l: false, r: false }); return undefined; }
-    measureFilters();
-    const t = setTimeout(measureFilters, 80);
-    return () => clearTimeout(t);
-  }, [searchOpen, group]);
-  const nudgeFilters = (dir: number) => {
-    const el = filtersRef.current;
-    if (el) el.scrollBy({ left: dir * Math.max(120, el.clientWidth * 0.7), behavior: 'smooth' });
-  };
+    if (!searchOpen) return undefined;
+    setRestSignal((n) => n + 1);
+    let on = true;
+    window.CCLater.load('find').then(() => { if (on) setFinds(!!window.MapSearch); }, () => {});
+    return () => { on = false; };
+  }, [searchOpen]);
+  const onExploreMode = useCallback((mode: string) => { setExploreMode(mode); if (mode === 'up') { setSearchOpen(false); setQuery(''); setTag(''); setFolded(false); } }, []);
+  const type = (words: string) => { setQuery(words); setTag(''); setFolded(false); };
   const onFind = () => {
     if (searchOpen) { closeSearch(); return; }
     setSearchOpen(true);
@@ -412,14 +412,16 @@ function HomePage({ under }: { under?: boolean } = {}) {
           bareOpen.current = setTimeout(() => setStripSignal((n) => n + 1), BARE_OPEN_WAIT);
           return;
         }
-        // a listing opened over Explore's pull-up closes back to it
-        if (peekRef.current && peekRef.current.near) { closePeek(); return; }
+        // a listing opened over Explore's pull-up closes back to it, and one of the search's answers back to them
+        if (peekRef.current && (peekRef.current.near || searching)) { closePeek(); return; }
+        // the answers fold away, and their pins stay to be looked at
+        if (searching) { setFolded(true); if (searchRef.current) searchRef.current.blur(); return; }
         resetLevels();
         setRestSignal((n) => n + 1);
       },
     },
       React.createElement(window.StylizedMap, {
-        markers: shownKeys ? markers.filter((m) => shownKeys.has(m.type + ':' + m.id)) : markers, filterCategory: pinFilter, selectedId: selected, litId: litId, apiRef: mapApi, few: !!shownKeys,
+        markers: shownKeys ? markers.filter((m) => shownKeys.has(m.type + ':' + m.id)) : markers, filterCategory: pinFilter, selectedId: selected, litId: litId, apiRef: mapApi, few: !!shownKeys || !!found,
         // A pin opens its cards at the foot (founder, 2026-11-18). While Explore's pull-up is up its pins are its own cards, so there a
         // pin opens that listing at once. The clean map (the nav's Map) opens the half sheet.
         onSelect: (id, t) => {
@@ -432,67 +434,34 @@ function HomePage({ under }: { under?: boolean } = {}) {
         onZoomBandChange: onZoomBand,
       })),
 
-    // top: search bar stays its own width; category chips float below and scroll under/past the Find button
-    // (founder, 2026-11-22). On a phone the bar folds into Find until tapped. X closes search and brings the pull-up, low.
-    React.createElement('div', { 'data-mv2': 'home-top', 'data-search': searchOpen ? '' : undefined },
-      React.createElement('div', { 'data-mv2': 'home-bar', 'data-search': showSearch ? '' : undefined },
-        showSearch && React.createElement('div', { 'data-mv2': 'home-search', onClick: () => setSearchOpen(true) },
-          React.createElement(Icon, { name: 'Search', size: 18 }),
-          React.createElement('input', {
-            ref: searchRef, value: query, onChange: (e: React.ChangeEvent<HTMLInputElement>) => setQuery(e.target.value), onFocus: () => setSearchOpen(true),
-            // no aria-expanded here: a text box may not carry it (axe aria-allowed-attr); the Find button beside it
-            // says whether search is open
-            placeholder: XS.search, 'aria-label': XS.search,
-          }),
-          query && React.createElement('button', { type: 'button', 'data-mv2': 'home-clear', 'aria-label': XS.clearSearch, onClick: (e: React.MouseEvent<HTMLButtonElement>) => { e.stopPropagation(); setQuery(''); } }, React.createElement(Icon, { name: 'X', size: 16 }))),
-        chip && !(narrow && searchOpen) && React.createElement('div', { 'data-mv2': 'filter-chip', role: 'status', style: { '--chip': chip.colour } },
-          React.createElement('span', { 'data-mv2': 'filter-dot', 'aria-hidden': 'true' }),
-          React.createElement('span', { 'data-mv2': 'filter-chip-label', title: XS.filterChip(chip.label) }, chip.label),
-          React.createElement('button', { type: 'button', 'data-mv2': 'filter-chip-x', 'aria-label': XS.clearFilter(chip.label), onClick: clearFilter },
-            React.createElement(Icon, { name: 'X', size: 14 }))),
-        React.createElement('button', {
-          type: 'button', 'data-mv2': 'home-find', onClick: onFind,
-          'aria-label': searchOpen ? XS.closeSearch : XS.searchButton,
-          'aria-expanded': searchOpen ? 'true' : 'false',
-        }, React.createElement(Icon, { name: searchOpen ? 'X' : 'Search', size: 20 }))),
-      searchOpen && React.createElement('div', {
-        'data-mv2': 'home-filters-wrap',
-        'data-fade-left': filterEdges.l ? '' : undefined,
-        'data-fade-right': filterEdges.r ? '' : undefined,
-      },
-        filterEdges.l ? React.createElement('button', {
-          type: 'button', 'data-mv2': 'home-filters-arrow', 'data-dir': 'prev',
-          'aria-label': (XS.panel && XS.panel.scrollLeft) || '',
-          onClick: () => nudgeFilters(-1),
-        }, React.createElement(Icon, { name: 'ChevronLeft', size: 16 })) : null,
-        React.createElement('div', {
-          ref: filtersRef, 'data-mv2': 'home-filters', role: 'radiogroup', 'aria-label': XS.chipsLabel,
-          onScroll: measureFilters,
-        },
-          // the one category list, (MapV2Explore.GroupChips)
-          X.GroupChips({ value: group, onPick: setGroup, hook: 'filter-row', radio: true })),
-        filterEdges.r ? React.createElement('button', {
-          type: 'button', 'data-mv2': 'home-filters-arrow', 'data-dir': 'next',
-          'aria-label': (XS.panel && XS.panel.scrollRight) || '',
-          onClick: () => nudgeFilters(1),
-        }, React.createElement(Icon, { name: 'ChevronRight', size: 16 })) : null),
-      // A search that finds nothing says so, with a way out and a pointer to listing it (QA review, 2026-12-22).
-      searchNone && React.createElement('div', { 'data-mv2': 'search-none', role: 'status', 'aria-live': 'polite' },
-        React.createElement('p', null, XS.searchNone(query.trim())),
-        React.createElement('p', null, XS.searchNoneHint),
-        React.createElement('div', { 'data-mv2': 'search-none-acts' },
-          React.createElement('button', { type: 'button', 'data-mv2': 'search-none-act', onClick: () => setQuery('') }, XS.clearSearch),
-          searchOffers ? React.createElement('button', { type: 'button', 'data-mv2': 'search-none-act', 'data-primary': '', onClick: () => setFinderAt(searchOffers) }, XS.searchOffers) : null,
-          // List a service: "Offer services" lives in Me (migration 222); a guest signs in first
-          React.createElement('button', { type: 'button', 'data-mv2': 'search-none-act', 'data-primary': searchOffers ? undefined : '', onClick: () => app.go('profile') }, XS.searchList)))),
-    finderAt && window.CCServices && React.createElement(window.CCServices.Finder, {
-      start: finderAt.start, words: finderAt.words, onClose: () => setFinderAt(null),
-      near: (() => { const v = mapApi.current && mapApi.current.view ? mapApi.current.view() : null; return v ? (v.user || v.centre) : null; })(),
-    }),
+    // The search, as Find it in the Kingdom (founder, 2026-12-31): on a phone the bar folds into the round button until it is pressed. The
+    // same button is the X inside the open bar, which closes the search and brings the pull-up back, low.
+    React.createElement('div', { className: 'ex', 'data-mv2': 'home-top', 'data-search': searchOpen ? '' : undefined, 'data-behind': peek && peek.raised ? '' : undefined },
+      React.createElement('div', { className: 'kd-find', 'data-open': searching ? '' : undefined },
+        React.createElement('div', { 'data-mv2': 'home-bar', 'data-search': showSearch ? '' : undefined },
+          showSearch && React.createElement('label', { className: 'kd-bar', 'data-mv2': 'home-search' },
+            React.createElement('span', { className: 'kd-go' }, React.createElement(window.ExploreKit.Ico, { n: 'search', s: 18, w: 2.2 })),
+            React.createElement('input', {
+              ref: searchRef, type: 'search', value: query, maxLength: SEARCH_MAX, enterKeyHint: 'search', autoComplete: 'off',
+              onChange: (e: React.ChangeEvent<HTMLInputElement>) => type(e.target.value),
+              onFocus: () => { setSearchOpen(true); setFolded(false); },
+              onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => { if (e.key === 'Enter') e.currentTarget.blur(); },     // the phone's keyboard makes room for the map
+              // no aria-expanded here: a text box may not carry it (axe aria-allowed-attr); the button beside it says whether search is open
+              placeholder: XW.mapHint, 'aria-label': XW.label,
+            })),
+          React.createElement('button', {
+            type: 'button', 'data-mv2': 'home-find', onClick: onFind,
+            'aria-label': searchOpen ? XS.closeSearch : XS.searchButton,
+            'aria-expanded': searchOpen ? 'true' : 'false',
+          }, React.createElement(Icon, { name: searchOpen ? 'X' : 'Search', size: searchOpen ? 18 : 20 }))),
+        searchOpen && finds && !under ? React.createElement(window.MapSearch, {
+          q: query, tag, pick: (id) => { setTag(id); setFolded(false); }, folded, unfold: () => setFolded(false), clear: () => { setQuery(''); setTag(''); },
+          apiRef: mapApi, onFound: setFound, onOpen: openFound,
+        }) : null)),
 
     // zoom-gate hint + the MapTiler logo, kept above the Explore row (MapTiler's Free plan needs the logo bottom-left)
     React.createElement('div', { 'data-mv2': 'home-corner' },
-      zoomBand !== 'all' && !group && React.createElement('div', { 'data-mv2': 'zoom-hint', 'data-zoom-hint': zoomBand },
+      zoomBand !== 'all' && !found && React.createElement('div', { 'data-mv2': 'zoom-hint', 'data-zoom-hint': zoomBand },
         React.createElement(Icon, { name: 'ZoomIn', size: 16 }),
         React.createElement('span', null,
           zoomBand === 'none' ? 'Zoom in to see events and places'
@@ -510,8 +479,8 @@ function HomePage({ under }: { under?: boolean } = {}) {
     // ONE bottom area: Explore's pull-up, or the cards of the pin that was tapped, never both.
     // covered by Explore or Me (under): the pull-up and its nav are not drawn at all, so there is one nav on screen
     !clean && !under && React.createElement(window.ExploreNear.Panel, {
-      hidden: !!sheet, markers: markers, apiRef: mapApi, peek: !!peek, level: searchOpen || peek ? 1 : 0, onLevelReset: stepLevels,
-      restSignal, stripSignal, onOpen: (id, t, zoom) => openPeek(id, false, { raised: true, near: true, zoom }), onMode: setExploreMode, onShown: setShown, onSelect: chooseNear,
+      hidden: !!sheet || (searching && !narrow), markers: markers, apiRef: mapApi, peek: !!peek, level: searchOpen || peek ? 1 : 0, onLevelReset: stepLevels,
+      restSignal, stripSignal, onOpen: (id, t, zoom) => openPeek(id, false, { raised: true, near: true, zoom }), onMode: onExploreMode, onShown: setShown, onSelect: chooseNear,
       onGo: (page, params) => app.go(page, params || {}),
     }),
     // Levels 2 and 3: the cards of a pin, and once raised its listing, drawn as Explore draws them (explore-pin.tsx).

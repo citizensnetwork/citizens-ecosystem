@@ -313,8 +313,8 @@
   --xp-dock-h: 64px;                        /* the sticky nav the crown becomes */
   --nav-lift: 20px;                         /* a phone's nav stands this far above the foot on every screen: the room the map's gold arrow needs */
   /* lowered strip hugs the cards (handle + square); foot dock sits outside the peek, not as empty band under cards */
-  --pp-card-w: 196px;                       /* a pin's card is the card of Explore's pull-up; a little smaller than drawn (founder, 2026-12-27) */
-  --pp-card-h: 188px;
+  --pp-card-w: 184px;                       /* a pin's card is the card of Explore's pull-up; a little smaller than drawn (founder, 2026-12-27, and again 12-31) */
+  --pp-card-h: 176px;
   --pp-ring: 6px;                           /* the room its gold ring needs above and under it */
   --pp-arrow-fade: 48px;                    /* sideways nav: tapered fade width (no bordered pill) */
   /* The cards close to the screen foot (founder mockup, 2026-12-13): handle, card, a tiny pad. */
@@ -449,7 +449,9 @@
   --ex-near-w: 480px;                       /* the pull-up on a wide screen... */
   --ex-near-left: 40px;                     /* ...in from the map's edge */
   --ex-beside-w: clamp(420px, 36vw, 520px); /* on a computer: the panel beside the map, as tall as the screen */
-  --home-find-max: 720px;                   /* ...and the longest the map's search bar gets there */
+  --ex-tag-h: 36px;                         /* a tag in the map's search and in the pull-up... */
+  --ex-tag-room: 4px;                       /* ...and what a thumb gets above and under it: 44px in all */
+  --home-find-max: 560px;                   /* ...and the longest the map's search bar gets there */
   --z-ex-near: 1;                           /* inside the map's Explore host: the pull-up and its fade, under the nav */
   --z-ex-back: 46;                          /* "Back to Explore" over the map */
   --z-ex-sheet: 130;                        /* over the nav */
@@ -725,6 +727,11 @@
 }
 .mv2-pin:not(.is-selected):not(.is-lit) [data-mv2='shape-hair'] {
   stroke: none;
+}
+/* a place's own icon is one colour, the pin's */
+[data-mv2='place-icon'] {
+  overflow: visible;
+  color: var(--pin-glyph);
 }
 /* While Explore's pull-up is up, the chosen card's pin is gold, as its card's ring is (founder's drawing, approved 2026-12-26) */
 [data-mv2='home'][data-near] .mv2-pin.is-selected {
@@ -2719,7 +2726,7 @@ a[data-mv2='card2'],
 /* ── 4h. Online in this area (app/map-v2-online.tsx, issue #259): the globe button and its list ──
    The button lives in a MapLibre control group, so it sits with zoom and locate. It is a bare gold globe, three quarters
    of their tiles, with no tile of its own (founder, 2026-12-27); the whole tile's place still takes the finger: a fine dark edge and a small shadow keep it clear on any map. One
-   200 ms fade on first appearance (the duration token is 0 under reduced motion); nothing loops. */
+   200 ms fade in and out (the duration token is 0 under reduced motion); nothing loops. */
 .maplibregl-ctrl-group[data-mv2='globe-host']:not(:empty) {
   background: none;
   box-shadow: none;
@@ -2734,7 +2741,16 @@ a[data-mv2='card2'],
   justify-content: center;
   background: none;
   border-radius: var(--radius-full);
-  animation: mv2-globe-in var(--dur-base) var(--ease-enter) both;
+  animation: mv2-globe-in var(--dur-base) var(--ease-enter) backwards;
+  transition: opacity var(--dur-base) var(--ease-enter);
+}
+/* nobody online serves the area any more: it fades as it came, and takes no tap on the way (founder, 2026-12-31) */
+.maplibregl-ctrl-group button[data-mv2='globe'][data-away] {
+  opacity: 0;
+}
+[data-mv2='globe-host']:has([data-away]),
+[data-mv2='globe'][data-away] {
+  pointer-events: none;
 }
 /* the finger gets more than the eye sees, without reaching the button below */
 [data-mv2='globe']::after {
@@ -2896,10 +2912,8 @@ a[data-mv2='card2'],
   }
 }
 
-/* ── 4j. The map home's top bar and category pills (app/home.tsx, app/map-v2-explore.tsx, issue #210) ──
-   Round, frosted controls with a gold ring for what is chosen. One sideways row of pills: the selected pill is a
-   gold fill with its near-black label; the rest are the card surface with a thin line. Each group pill carries its
-   colour as a dot; the word carries the meaning. Every control is at least --hit tall. */
+/* ── 4j. Where the map's search stands (app/home.tsx, issue #210) ── The bar, its tags and its tray are Find it in the Kingdom's
+   (explore.css, "kd" and "ms"); here are their place at the top of the map and the round button they fold into. */
 [data-mv2='home-top'] {
   position: absolute;
   top: 0;
@@ -2918,62 +2932,6 @@ a[data-mv2='card2'],
   gap: var(--space-2);
   padding: 0 var(--space-3);
   pointer-events: auto;
-}
-[data-mv2='home-search'] {
-  flex: 1 1 auto;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-  min-height: var(--hit);
-  padding: 0 var(--space-1) 0 var(--space-4);
-  border: 1px solid var(--divider);
-  border-radius: var(--radius-full);
-  background: var(--glass-bg);
-  -webkit-backdrop-filter: blur(var(--glass-blur));
-  backdrop-filter: blur(var(--glass-blur));
-  box-shadow: var(--elev-1);
-  color: var(--accent-ink);
-  font-family: var(--font-body);
-}
-[data-mv2='home-search']:focus-within {
-  border-color: var(--accent-ink);
-  background: var(--surface-0);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-[data-mv2='home-search'] input {
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: var(--hit);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--text-1);
-  font-family: inherit;
-  font-size: var(--fs-2);
-  line-height: var(--lh-2);
-  outline: none;
-}
-[data-mv2='home-search'] input::placeholder {
-  color: var(--text-2);
-}
-[data-mv2='home-clear'] {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--hit);
-  height: var(--hit);
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-full);
-  background: none;
-  color: var(--text-2);
-  cursor: pointer;
-}
-[data-mv2='home-clear']:focus-visible {
-  outline: var(--focus-w) solid var(--focus-ring);
-  outline-offset: var(--focus-offset);
 }
 /* the group colour, read by every dot, tile and card edge that names a group */
 [data-cat='worship'] {
@@ -3269,56 +3227,6 @@ button[data-mv2='quiet-main'] {
     animation: none;
   }
 }
-/* the map search found nothing (QA review, 2026-12-22): say so under the bar, with Clear and List a service */
-[data-mv2='search-none'] {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  margin: 0 var(--space-3);
-  align-self: flex-start;
-  max-width: var(--sheet-panel-w);
-  padding: var(--space-3);
-  border-radius: var(--radius-md);
-  background: var(--glass-bg);
-  -webkit-backdrop-filter: blur(var(--glass-blur));
-  backdrop-filter: blur(var(--glass-blur));
-  box-shadow: var(--elev-1);
-  color: var(--text-1);
-  font-size: var(--fs-2);
-  line-height: var(--lh-1);
-  pointer-events: auto;
-}
-[data-mv2='search-none'] p {
-  margin: 0;
-}
-[data-mv2='search-none'] p + p {
-  color: var(--text-2);
-  font-size: var(--fs-1);
-}
-[data-mv2='search-none-acts'] {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-top: var(--space-2);
-}
-[data-mv2='search-none-act'] {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--ctrl-btn);
-  padding: 0 var(--space-4);
-  border: 1px solid var(--float-line);
-  border-radius: var(--radius-full);
-  background: var(--float-solid);
-  color: var(--text-1);
-  font-size: var(--fs-2);
-  font-weight: var(--fw-semibold);
-  cursor: pointer;
-}
-[data-mv2='search-none-act'][data-primary] {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--accent-contrast);
-}
 [data-mv2='zoom-hint'] {
   display: flex;
   align-items: center;
@@ -3523,8 +3431,7 @@ button[data-mv2='quiet-main'] {
 }
 @media (hover: hover) {
   [data-mv2='nav-item']:not([aria-current='page']):hover,
-[data-mv2='nav-close']:hover,
-[data-mv2='home-clear']:hover {
+[data-mv2='nav-close']:hover {
     background: var(--surface-2);
   }
 }
@@ -3615,10 +3522,6 @@ button[data-mv2='quiet-main'] {
   }
   [data-mv2='home'] [data-mv2='home-bar'] {
     max-width: var(--home-find-max);
-  }
-  /* the categories start under the search field and go on as far as the map does */
-  [data-mv2='home'][data-crown] [data-mv2='home-filters'] {
-    justify-content: flex-start;
   }
   [data-mv2='home']:has([data-mv2='explore-host']:not([hidden])[data-mode='up']) [data-mv2='home-corner'],
   [data-mv2='home']:has([data-mv2='pinpeek'][data-raised]:not([hidden])) [data-mv2='home-corner'] {
@@ -3880,8 +3783,6 @@ button[data-mv2='quiet-main'] {
 }
 [data-mv2='explore-nav']:focus-visible,
 [data-mv2='xarrow']:focus-visible,
-[data-mv2='filter-row']:focus-visible,
-[data-mv2='filter-chip-x']:focus-visible,
 [data-mv2='home-find']:focus-visible {
   outline: var(--focus-w) solid var(--focus-ring);
   outline-offset: var(--focus-offset);
@@ -3923,16 +3824,6 @@ button[data-mv2='quiet-main'] {
   [data-mv2='home'] [data-mv2='home-bar'] {
     padding-left: calc(var(--space-3) + var(--crown) + var(--space-3));
   }
-  /* category chips start under the left edge of the search field (founder, 2026-11-22) */
-  [data-mv2='home'] [data-mv2='home-filters'] {
-    padding-left: calc(var(--space-3) + var(--crown) + var(--space-3));
-  }
-  [data-mv2='home'] [data-mv2='home-filters-wrap']::before {
-    left: calc(var(--space-3) + var(--crown) + var(--space-3));
-  }
-  [data-mv2='home'] [data-mv2='home-filters-arrow'][data-dir='prev'] {
-    left: calc(var(--space-3) + var(--crown) + var(--space-3));
-  }
 }
 /* The top bar's round Search button, where the account button was (founder, 2026-11-17). */
 [data-mv2='home-bar'] {
@@ -3956,58 +3847,6 @@ button[data-mv2='quiet-main'] {
   color: var(--text-1);
   cursor: pointer;
 }
-/* The filter chip (founder, 2026-11-17): small, in the filter's own colour, with its own clear button. */
-[data-mv2='filter-chip'] {
-  flex: 0 1 auto;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-  max-width: 60%;
-  min-height: var(--space-7);
-  padding: 0 0 0 var(--space-3);
-  border: 1px solid var(--chip, var(--accent));
-  border-radius: var(--radius-full);
-  background: color-mix(in srgb, var(--chip, var(--accent)) 14%, var(--surface-0));
-  box-shadow: var(--elev-1);
-  color: var(--text-1);
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  font-weight: var(--fw-semibold);
-}
-[data-mv2='home-bar']:not([data-search]) [data-mv2='filter-chip'] {
-  margin-right: auto;
-}
-[data-mv2='filter-chip-label'] {
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-[data-mv2='filter-chip'] [data-mv2='filter-dot'] {
-  background: var(--chip);
-  box-shadow: 0 0 var(--space-2) var(--chip);
-}
-[data-mv2='filter-chip-x'] {
-  position: relative;
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--space-7);
-  height: var(--space-7);
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-full);
-  background: none;
-  color: var(--text-1);
-  cursor: pointer;
-}
-[data-mv2='filter-chip-x']::before {
-  content: '';
-  position: absolute;
-  inset: calc((var(--hit) - var(--space-7)) / -2);
-}
 /* a pin inside a panel filter glows gold while it is still neutral, in its own colour once chosen (applyMatch,
    app/map-v2-pins.tsx) */
 .mv2-pin[data-match] {
@@ -4017,123 +3856,11 @@ button[data-mv2='quiet-main'] {
 .mv2-pin[data-match].is-lit {
   filter: drop-shadow(0 0 var(--space-2) var(--pin-cat));
 }
-/* Category chips float under the search bar (not inside it): full-bleed scroll past Find, edge fades + arrows
-   (founder, 2026-11-22). */
-[data-mv2='home-filters-wrap'] {
-  position: relative;
-  width: 100%;
-  margin-top: var(--space-1);
-  pointer-events: auto;
-}
-[data-mv2='home-filters'] {
-  display: flex;
-  flex-direction: row;
-  gap: var(--space-2);
-  min-width: 0;
-  max-width: none;
-  margin: 0;
-  padding: calc((var(--hit) - var(--space-7)) / 2) var(--space-3);
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scroll-snap-type: x proximity;
-  scroll-padding-inline: var(--space-3);
-  scrollbar-width: none;
-  touch-action: pan-x;
-  color: var(--text-1);
-}
-[data-mv2='home-filters']::-webkit-scrollbar {
-  display: none;
-}
-/* Soft edge fades where further scrolling is available */
-[data-mv2='home-filters-wrap']::before,
-[data-mv2='home-filters-wrap']::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: var(--space-7);
-  z-index: var(--z-sticky);
-  pointer-events: none;
-}
-[data-mv2='home-filters-wrap']::before {
-  left: 0;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--surface-0) 88%, transparent), transparent);
-}
-[data-mv2='home-filters-wrap']::after {
-  right: 0;
-  background: linear-gradient(270deg, color-mix(in srgb, var(--surface-0) 88%, transparent), transparent);
-}
-[data-mv2='home-filters-arrow'] {
-  position: absolute;
-  top: 50%;
-  z-index: var(--z-xp-layer);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--hit);
-  height: var(--hit);
-  margin: 0;
-  padding: 0;
-  border: 1px solid var(--divider);
-  border-radius: var(--radius-full);
-  background: var(--surface-0);
-  box-shadow: var(--elev-1);
-  color: var(--text-1);
-  transform: translateY(-50%);
-  cursor: pointer;
-}
-[data-mv2='home-filters-arrow'][data-dir='prev'] {
-  left: var(--space-2);
-}
-[data-mv2='home-filters-arrow'][data-dir='next'] {
-  right: var(--space-2);
-}
 /* Hide the folding nav while search categories are open (founder, 2026-11-22). */
 body:has([data-mv2='home-top'][data-search]) [data-mv2='nav'],
 body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   visibility: hidden;
   pointer-events: none;
-}
-[data-mv2='filter-row'] {
-  position: relative;
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  height: var(--space-7);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--divider);
-  border-radius: var(--radius-full);
-  background: var(--surface-0);
-  color: var(--text-1);
-  font-size: var(--fs-1);
-  line-height: var(--lh-1);
-  font-weight: var(--fw-semibold);
-  white-space: nowrap;
-  scroll-snap-align: start;
-  cursor: pointer;
-}
-[data-mv2='filter-row']::after {
-  content: '';
-  position: absolute;
-  inset: calc((var(--hit) - var(--space-7)) / -2) calc(var(--space-1) * -1);
-}
-[data-mv2='filter-row'][aria-checked='true'] {
-  border-color: var(--chip, var(--text-1));
-  background: color-mix(in srgb, var(--chip, var(--text-1)) 16%, var(--surface-0));
-}
-[data-mv2='filter-dot'] {
-  flex: none;
-  width: var(--space-2);
-  height: var(--space-2);
-  border: 1px solid var(--chip, var(--text-2));
-  border-radius: var(--radius-full);
-  background: transparent;
-  box-shadow: 0 0 var(--space-2) transparent;
-}
-[data-mv2='filter-row'][aria-checked='true'] [data-mv2='filter-dot'] {
-  background: var(--chip, var(--text-1));
-  box-shadow: 0 0 var(--space-2) var(--chip, var(--text-1));
 }
 
 /* ── Pack 09. The map home's levels (founder, 2026-11-18; app/home.tsx, app/map-v2-explore.tsx PinCarousel) ──────
@@ -4872,45 +4599,7 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
     grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   }
 }
-/* ── 4n. Explore kind switch (app/map-v2-switch.tsx): All / Events / Places / Contributors, the round Filter button, vertical lists ── */
-[data-mv2='xfilter-chip'] {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: var(--hit);
-  height: var(--hit);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--xp-tile-line);
-  border-radius: var(--radius-full);
-  background: var(--xp-tile);
-  color: var(--xp-tile-ink);
-  font-family: var(--font-body);
-  font-size: var(--fs-2);
-  line-height: var(--lh-2);
-  font-weight: var(--fw-semibold);
-  white-space: nowrap;
-  cursor: pointer;
-}
-[data-mv2='xfilter-chip'][aria-pressed='true'] {
-  background: var(--xp-tile-on);
-  border-color: var(--text-1);
-}
-[data-mv2='xfilter-chip'] svg {
-  width: var(--icon-sm);
-  height: var(--icon-sm);
-}
-[data-mv2='xfilter-chip'][data-group]:not([data-group='all'])[aria-pressed='true'] {
-  border-color: var(--chip, var(--text-1));
-}
-[data-mv2='xfilter-chip'][aria-pressed='true'] [data-mv2='filter-dot'] {
-  background: var(--chip, var(--text-1));
-  box-shadow: 0 0 var(--space-2) var(--chip, var(--text-1));
-}
-[data-mv2='xfilter-chip']:focus-visible {
-  outline: var(--focus-w) solid var(--focus-ring);
-  outline-offset: var(--focus-offset);
-}
+/* ── 4n. The Moment ring's colours ── */
 /* A thin gold ring while a Contributor has an unread live note (D19 superseded 2026-12-17): no countdown, no count, no motion. */
 [data-mv2='moment-ring'] {
   display: inline-flex;

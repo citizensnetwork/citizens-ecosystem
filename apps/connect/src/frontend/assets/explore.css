@@ -313,7 +313,10 @@ body:has(.ex-backto) .cn-phone-crown{visibility:hidden}
 .ex-near-tuck b{font:600 var(--cn-fs-20)/26px var(--font-display)}
 .ex-near-top .ex-link{margin:0}
 .ex-kinds{gap:8px}
-.ex .ex-kinds .ex-pill{min-height:44px;padding:0 16px 0 13px}
+.ex .ex-kinds{padding-block:var(--ex-tag-room)}
+/* a tag is drawn smaller than a thumb needs; the room above and under it still answers to a tap (founder, 2026-12-31) */
+.ex :is(.ex-kinds,.ms-tags) .ex-pill{position:relative;min-height:var(--ex-tag-h);padding:0 14px 0 11px;gap:7px;font-size:var(--ex-fs-15)}
+.ex :is(.ex-kinds,.ms-tags) .ex-pill::after{content:'';position:absolute;inset:calc(-1px - var(--ex-tag-room)) -4px}
 .ex-near-cards{gap:12px;scroll-snap-type:x proximity;scroll-padding:24px}
 .ex .ex-ncard{position:relative;scroll-snap-align:start;width:var(--pp-card-w);height:var(--pp-card-h);border-radius:26px;overflow:hidden;background:var(--who);color:var(--ex-white);box-shadow:0 0 0 3px transparent,0 8px 24px color-mix(in srgb,var(--ex-shade) 14%,transparent)}
 .ex .ex-ncard[aria-pressed='true']{box-shadow:0 0 0 3px var(--ex-gold),0 8px 24px color-mix(in srgb,var(--ex-shade) 14%,transparent)}
@@ -323,9 +326,9 @@ body:has(.ex-backto) .cn-phone-crown{visibility:hidden}
 .ex-ncard[data-brand] .ex-ncard-veil{background:linear-gradient(transparent,color-mix(in srgb,var(--own-deep) 62%,transparent) 46%,var(--own-deep))}
 .ex .ex-acts[data-brand]>.ex-tile:first-child:not([aria-pressed='true']),.ex .ex-acts[data-brand] .ex-tile:first-child:not([aria-pressed='true']){background:var(--own);color:var(--own-on)}
 .ex .ex-pair[data-brand]>.ex-btn{background:var(--own);color:var(--own-on)}
-.ex-ncard-words{position:absolute;left:14px;right:14px;bottom:13px;display:flex;flex-direction:column;gap:3px;font-size:var(--cn-fs-13);line-height:18px}
-.ex-ncard-words b{font:600 var(--cn-fs-16)/20px var(--font-display);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-.ex .ex-ncard-name{display:flex;align-items:center;gap:9px;overflow:visible;white-space:normal}
+.ex-ncard-words{position:absolute;left:12px;right:10px;bottom:12px;display:flex;flex-direction:column;gap:3px;font-size:var(--cn-fs-13);line-height:18px}
+.ex-ncard-words b{font:600 var(--ex-fs-15)/19px var(--font-display);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.ex .ex-ncard-name{display:flex;align-items:center;gap:8px;overflow:visible;white-space:normal}
 .ex-ncard-face{position:relative;flex:none;}
 .ex-ncard-face::after{content:'';position:absolute;inset:-8px}
 .ex-ncard-words>span:not(.ex-ncard-name),.ex-ncard-when>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -333,9 +336,10 @@ body:has(.ex-backto) .cn-phone-crown{visibility:hidden}
 .ex-ncard-when svg{color:var(--ex-gold)}
 .ex-ncard-stat i{flex:none;width:8px;height:8px;border-radius:9px;background:var(--ex-white)}
 .ex-ncard-stat[data-tone='open'] i{background:var(--ex-open)}
-.ex-ncard-stat{position:absolute;left:10px;top:10px;max-width:calc(100% - 56px);display:flex;align-items:center;gap:7px;padding:4px 10px 4px 9px;border-radius:99px;background:color-mix(in srgb,var(--ex-ink) 62%,transparent);font-size:var(--fs-1);line-height:18px;font-weight:600}
+.ex-ncard-stat{position:absolute;left:10px;top:10px;max-width:calc(100% - 20px);display:flex;align-items:center;gap:6px;padding:4px 9px 4px 8px;border-radius:99px;background:color-mix(in srgb,var(--ex-ink) 62%,transparent);font-size:var(--fs-1);line-height:18px;font-weight:600}
 .ex-ncard-stat>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ex-ncard-soon{position:absolute;right:10px;top:10px;width:30px;height:30px;display:flex;align-items:center;justify-content:center;border-radius:99px;background:color-mix(in srgb,var(--ex-ink) 62%,transparent);color:var(--ex-gold)}
+.ex-ncard-stat:has(~.ex-ncard-soon){max-width:calc(100% - 50px)}            /* and the calendar beside it */
+.ex-ncard-soon{position:absolute;right:10px;top:10px;width:26px;height:26px;display:flex;align-items:center;justify-content:center;border-radius:99px;background:color-mix(in srgb,var(--ex-ink) 62%,transparent);color:var(--ex-gold)}
 .ex-ncard-day{position:absolute;left:10px;top:10px;min-width:46px;padding:6px 8px 5px;border-radius:16px;background:var(--ex-gold);color:var(--ex-ink);font-size:var(--fs-1);line-height:14px;font-weight:600;text-align:center}
 .ex-ncard-day b{display:block;font:600 var(--cn-fs-20)/22px var(--font-display)}
 /* the small gold calendar: something is coming up here */
@@ -347,44 +351,45 @@ body:has(.ex-backto) .cn-phone-crown{visibility:hidden}
 .ex-ln-icon[data-gold]{color:var(--ex-gild)}
 [data-mv2='explore-host'] .ex-melt{z-index:var(--z-ex-near)}
 /* ── the parts on the page, a size smaller, so more of it shows as it opens (founder, 2026-12-27: "Zoomed out is great") ──
-   The map's pull-up and listing use the same parts at the size above, which he approved there. */
+   The map's pull-up has them at this size too (founder, 2026-12-31); a listing keeps the size above. */
 .ex-page .ex-hs{gap:10px;margin:0 -20px;padding:3px 20px;scroll-padding:0 20px}
 /* on a phone the city stands on the crown's line (connect-shell.css, .cn-phone-crown) */
 @media(max-width:767px){.ex-page .ex-in{padding-top:max(var(--space-3),env(safe-area-inset-top,0px))}.ex-page .ex-top{height:var(--hit);padding-left:calc(var(--phone-crown-reach) - 20px)}.ex-page .ex-top>.ex-pill{flex:0 1 auto;min-width:0}.ex-page .ex-top>.ex-pill>span{overflow:hidden;text-overflow:ellipsis}}
 .ex-page .ex-pill{min-height:44px;padding:0 15px}
-.ex-page .ex-head:not([data-tight]){margin-top:18px}
-.ex-page .ex-h2{font-size:var(--cn-fs-20);line-height:26px}
-.ex-page .ex-open{gap:12px}
-.ex-page .ex-open[data-days]{padding:6px 0}
-.ex-page .ex-open>.ex-head:first-child,.ex-page .ex-open[data-days]>.ex-head:first-child{margin-top:18px}
-.ex-page .ex-pop{width:218px;height:248px;border-radius:26px}
-.ex-page .ex-pop-why{left:14px;top:14px;max-width:calc(100% - 28px);padding:4px 10px}
-.ex-page .ex-pop-words{left:16px;right:16px;bottom:15px;gap:3px}
-.ex-page .ex-pop-words b{font-size:var(--cn-fs-20);line-height:25px}
-.ex-page .ex-pop-tell{width:160px;height:248px;padding:16px;border-radius:26px}
-.ex-page .ex-row{gap:8px;padding-top:4px}
-.ex-page .ex-row .ex-hs{padding-top:6px}
-.ex-page .ex-bub{width:66px;gap:6px}
-.ex-page .ex-bub>:first-child{width:60px;height:60px}
-.ex-page .ex-day{height:62px;border-radius:18px}
-.ex-page .ex-ln{gap:14px;min-height:64px;padding:8px 0}
-.ex-page .ex-ln-pic{width:50px;height:50px;border-radius:15px}
-.ex-page .ex-cover{height:206px;border-radius:26px}
-.ex-page .ex-date{width:190px;height:136px;padding:14px;border-radius:24px}
-.ex-page .ex-date-day>span{font-size:var(--cn-fs-36);line-height:38px}
-.ex-page .ex-media{width:216px;gap:8px}
-.ex-page .ex-media-pic{height:122px;border-radius:20px}
-.ex-page .ex-site{min-height:96px;padding:14px;border-radius:20px}
-.ex-page .ex-std>div{gap:12px;padding:14px 16px 16px;border-radius:26px}
-.ex-page .ex-std .ex-hs{margin:0 -16px;padding:3px 16px;scroll-padding:16px}
-.ex-page .ex-cols>div{width:236px}
+.ex-near .ex-hs{gap:10px}
+:is(.ex-page,.ex-near) .ex-head:not([data-tight]){margin-top:18px}
+:is(.ex-page,.ex-near) .ex-h2{font-size:var(--cn-fs-20);line-height:26px}
+:is(.ex-page,.ex-near) .ex-open{gap:12px}
+:is(.ex-page,.ex-near) .ex-open[data-days]{padding:6px 0}
+:is(.ex-page,.ex-near) .ex-open>.ex-head:first-child,:is(.ex-page,.ex-near) .ex-open[data-days]>.ex-head:first-child{margin-top:18px}
+:is(.ex-page,.ex-near) .ex-pop{width:218px;height:248px;border-radius:26px}
+:is(.ex-page,.ex-near) .ex-pop-why{left:14px;top:14px;max-width:calc(100% - 28px);padding:4px 10px}
+:is(.ex-page,.ex-near) .ex-pop-words{left:16px;right:16px;bottom:15px;gap:3px}
+:is(.ex-page,.ex-near) .ex-pop-words b{font-size:var(--cn-fs-20);line-height:25px}
+:is(.ex-page,.ex-near) .ex-pop-tell{width:160px;height:248px;padding:16px;border-radius:26px}
+:is(.ex-page,.ex-near) .ex-row{gap:8px;padding-top:4px}
+:is(.ex-page,.ex-near) .ex-row .ex-hs{padding-top:6px}
+:is(.ex-page,.ex-near) .ex-bub{width:66px;gap:6px}
+:is(.ex-page,.ex-near) .ex-bub>:first-child{width:60px;height:60px}
+:is(.ex-page,.ex-near) .ex-day{height:62px;border-radius:18px}
+:is(.ex-page,.ex-near) .ex-ln{gap:14px;min-height:64px;padding:8px 0}
+:is(.ex-page,.ex-near) .ex-ln-pic{width:50px;height:50px;border-radius:15px}
+:is(.ex-page,.ex-near) .ex-cover{height:206px;border-radius:26px}
+:is(.ex-page,.ex-near) .ex-date{width:190px;height:136px;padding:14px;border-radius:24px}
+:is(.ex-page,.ex-near) .ex-date-day>span{font-size:var(--cn-fs-36);line-height:38px}
+:is(.ex-page,.ex-near) .ex-media{width:216px;gap:8px}
+:is(.ex-page,.ex-near) .ex-media-pic{height:122px;border-radius:20px}
+:is(.ex-page,.ex-near) .ex-site{min-height:96px;padding:14px;border-radius:20px}
+:is(.ex-page,.ex-near) .ex-std>div{gap:12px;padding:14px 16px 16px;border-radius:26px}
+:is(.ex-page,.ex-near) .ex-std .ex-hs{margin:0 -16px;padding:3px 16px;scroll-padding:16px}
+:is(.ex-page,.ex-near) .ex-cols>div{width:236px}
 .ex-page .quiet-corner{margin-top:18px}
 /* ── Find it in the Kingdom (explore-kingdom.tsx; founder, 2026-12-28) ── */
 /* the bar, and the tray that grows out from behind it */
 .kd-find{position:relative;isolation:isolate;display:flex;flex-direction:column}
 .ex label.kd-bar{position:relative;z-index:1;display:flex;align-items:center;gap:12px;height:56px;margin:0;padding:0 7px;border:1px solid var(--ex-line);border-radius:99px;background:var(--ex-s1);font-size:var(--cn-fs-16)}
-.ex label.kd-bar:focus-within:has(input:focus-visible){outline:0}                /* its own gold ring says it is the one typed in, as drawn */
-.kd-bar:focus-within,.kd-find[data-open]>.kd-bar{box-shadow:0 0 0 2px var(--ex-gold),0 6px 18px color-mix(in srgb,var(--ex-shade) 14%,transparent)}
+.ex label.kd-bar:focus-within:has(input:focus-visible){outline:0}                /* its own gold line says it is the one typed in */
+.ex label.kd-bar:focus-within,.ex .kd-find[data-open]>label.kd-bar{border-color:var(--accent);box-shadow:0 6px 18px color-mix(in srgb,var(--ex-shade) 14%,transparent)}   /* the crown's own line (connect-shell.css, .cn-phone-crown) */
 .kd-go{flex:none;display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:99px;background:var(--ex-gold);color:var(--ex-ink)}
 .ex .kd-bar input{flex:1;width:100%;min-width:0;margin:0;padding:0;border:0;border-radius:0;outline:0;background:none;color:inherit;font:inherit;-webkit-appearance:none;appearance:none}
 .ex .kd-bar input::-webkit-search-cancel-button{-webkit-appearance:none}
@@ -403,6 +408,29 @@ body:has(.ex-backto) .cn-phone-crown{visibility:hidden}
 .kd-none>.ex-btn{margin-top:10px}
 .ex .kd-more{align-self:flex-start}
 .kd-not{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;color:var(--ex-t2)}
+/* the same bar and tray at the top of the map (map-search.tsx; founder, 2026-12-31). The crown and the bar both stand on the tray's edge */
+[data-mv2='home-top'].ex{--ms-bar:var(--hit);--ms-round:34px}                    /* as tall as the crown beside it */
+[data-mv2='home-top'] [data-mv2='home-bar']{position:relative;z-index:1}
+[data-mv2='home-top'] label.kd-bar{flex:1 1 auto;height:var(--ms-bar)}
+[data-mv2='home-top'] .kd-go{width:var(--ms-round);height:var(--ms-round)}
+.ex .kd-bar input::placeholder{color:var(--ex-t2);opacity:1}
+[data-mv2='home-top'][data-search] label.kd-bar{gap:10px;padding:0 calc(var(--hit) + 4px) 0 4px}
+[data-mv2='home-top'][data-search] [data-mv2='home-find']{position:absolute;z-index:2;right:var(--space-3);width:var(--hit);height:var(--hit);display:flex;align-items:center;justify-content:center;border-radius:99px;background:none;-webkit-backdrop-filter:none;backdrop-filter:none;color:var(--ex-t1);isolation:isolate}   /* no frost of its own: it would blur the bar's line */
+[data-mv2='home-top'][data-search] [data-mv2='home-find']::before{content:'';position:absolute;z-index:-1;inset:calc((var(--hit) - var(--ms-round))/2);border-radius:99px;background:var(--ex-s2)}
+[data-mv2='home-top'] .kd-tray{max-width:calc(var(--home-find-max) - 2*var(--space-3));margin:calc(var(--ms-bar)/-2) var(--space-3) 0;max-height:min(430px,56dvh);overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none;pointer-events:auto}
+[data-mv2='home-top'] .kd-find:not([data-open])>.kd-tray{height:0;min-height:0;margin-top:0;pointer-events:none}
+[data-mv2='home-top'] .kd-tray::-webkit-scrollbar{display:none}
+[data-mv2='home-top'] .kd-in{padding-top:calc(var(--ms-bar)/2 + 14px);padding-bottom:12px}
+[data-mv2='home-top'] .kd-cards{--pp-card-w:162px;--pp-card-h:144px}
+[data-mv2='home-top'][data-behind]{visibility:hidden}                        /* a listing stands over it */
+.ex .ms-tags .ex-pill[aria-pressed='true']{background:var(--ex-gold);border-color:var(--ex-gold);color:var(--ex-ink)}
+.ms-tags i{font-style:normal;opacity:.75}
+.ex .ms-float{pointer-events:auto;margin:10px 0 0;padding:4px var(--space-3) 14px;scroll-padding:var(--space-3);animation:ex-fade var(--dur-slow) ease-out}
+.ex .ms-float .ex-pill{box-shadow:0 4px 14px color-mix(in srgb,var(--ex-shade) 14%,transparent)}
+.ms-fold{display:flex;align-items:center;justify-content:space-between;min-height:32px}
+.ms-fold b{font:600 var(--ex-fs-17)/23px var(--font-display)}
+.ms-need{margin:0 -4px;padding:18px;border-radius:28px;background:var(--grp-serve-deep);color:var(--ex-white)}
+.ms-need :is(button,a):focus-visible{outline-color:var(--ex-white)}
 /* the few words of an ask */
 .kd-ask{display:flex;flex-direction:column;gap:14px}
 .ex label.kd-where{position:relative;align-self:flex-start;max-width:100%;margin:0;cursor:pointer}

@@ -112,6 +112,14 @@ describe("the area in view follows the zoom", () => {
     expect(C.areaInView(null as never, -25.7, 28.2, 11)).toBeNull();
     expect(C.areaInView(C.buildIndex([]), -25.7, 28.2, 11)).toBeNull();
   });
+  it("where two provinces' rectangles hold the point, it is the province of the nearest town (founder, 2026-12-31)", () => {
+    const NW = U(60), RUS = U(61);                       // the seed's own numbers again
+    const i = C.buildIndex([GAUTENG, NATAL, PRETORIA, CENTURION,
+      row(NW, "North West", "province", null, [-26.6, 25.6], [-28.2, 22.5, -24.2, 28.2]), row(RUS, "Rustenburg", "place", NW, [-25.6676, 27.2421], [-25.75, 27.17, -25.58, 27.32])]);
+    expect(C.areaInView(i, -25.6676, 27.2421, 7)).toBe(NW);      // Rustenburg, which Gauteng's rectangle holds too
+    expect(C.areaInView(i, -25.7479, 28.15, 7)).toBe(GP);        // Pretoria's west, which North West's holds too
+    expect(C.areaInView(C.buildIndex([GAUTENG, NATAL]), -26.85, 28.9, 7)).toBe(GP);   // no towns to go by: the smaller one, as before
+  });
   it("never produces an area it does not have", () => {
     for (const [lat, lng, z] of [[-25.86, 28.19, 11], [-26.0, 28.1, 12], [-25.83, 28.159, 13], [-29, 30.9, 8]] as const) {
       const id = view(lat, lng, z);

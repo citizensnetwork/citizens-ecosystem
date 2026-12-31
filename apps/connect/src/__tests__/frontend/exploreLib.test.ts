@@ -17,7 +17,7 @@ type Lib = {
   whereTo: (r: Row[]) => { id: string; rows: Row[] }[]; nearKinds: (r: Row[], now: number, km: number) => { id: string; rows: Row[] }[]; ROOMS: { id: string }[]; reasonOf: (id: string) => { reason: Reason } | null;
   reasonRows: (o: Reason, r: Row[], all: Row[], now: number) => Row[]; meetsAgain: (r: Row[]) => Row[]; newHere: (r: Row[], now: number) => Row[];
   sites: (r: Row[], day: number) => { site: unknown }[]; siteOf: (u: string) => unknown; searchRows: (r: Row[], q: string) => Row[]; closeRows: (r: Row[], q: string, f: Family[]) => Row[]; familiesOf: (f: Family[], q: string) => Family[]; reasonsFor: (q: string, f: Family[]) => { own: { reason: Reason }[]; close: { reason: Reason }[] }; NO_EYE: Record<string, unknown>;
-  lookOuts: (eye: unknown, r: Row[], now: number) => Row[]; readKept: () => Kept; writeKept: (k: unknown) => void;
+  hits: (words: string[], text: string) => boolean; lookOuts: (eye: unknown, r: Row[], now: number) => Row[]; readKept: () => Kept; writeKept: (k: unknown) => void;
 };
 let L: Lib;
 beforeAll(() => { loadExplore(); L = w.ExploreLib as Lib; });
@@ -122,6 +122,18 @@ describe("search and look-outs", () => {
     expect(ids(L.searchRows(rows(), "café in Hatfield"))[0]).toBe("p-cafe");
     expect(L.searchRows(rows(), "the")).toEqual([]);
     expect(L.searchRows(rows(), "submarine")).toEqual([]);
+  });
+
+  it("finds a word where a word starts, never inside one, as far as it is typed (QA review, 2026-12-31)", () => {
+    const at = (id: string, title: string) => ({ ...events[1], id, title, description: "", location: "Hatfield, Pretoria" });
+    const list = L.rowsOf({ events: [at("e-inside", "The big challenge"), at("e-hall", "Dinner in the hall"), at("e-3c", "3C youth")], places: [], contributors }, [], NOW, FROM);
+    expect(ids(L.searchRows(list, "hall"))).toEqual(["e-hall"]);
+    expect(ids(L.searchRows(list, "chall"))).toEqual(["e-inside"]);
+    expect(ids(L.searchRows(list, "3c"))).toEqual(["e-3c"]);
+    expect(L.hits(["hall"], "The big challenge")).toBe(false);
+    expect(L.hits(["hall"], "Town-hall evening")).toBe(true);
+    // the ones that say every word, not everything in Pretoria
+    expect(ids(L.searchRows(list, "hall in Pretoria"))).toEqual(["e-hall"]);
   });
 
   describe("words people really type (founder, 2026-12-28)", () => {

@@ -19,7 +19,7 @@
 //  Pieces: createWatcher (the pure "when do we ask" logic, unit-tested), Globe (the button among the controls and the sheet),
 //  OnlineSheet (the list). Text: MapV2Strings.online. Styles: assets/map-v2.css, [data-mv2='globe'] and [data-mv2='online-sheet'].
 //
-//  Public surface: window.MapV2Online = { SETTLE_MS, FRESH_MS, createWatcher, groupMain, Globe, OnlineSheet }.
+//  Public surface: window.MapV2Online = { SETTLE_MS, FRESH_MS, HOLD_MS, createWatcher, groupMain, Globe, OnlineSheet }.
 // ════════════════════════════════════════════════════════════════════
 const h = React.createElement;
 const { useState, useEffect, useRef, useCallback } = React;
@@ -29,11 +29,14 @@ const Sv = () => window.CCServing;
 
 const SETTLE_MS = 400;     // the map must be still this long before we look
 const FRESH_MS = 60000;    // an answer is reused this long (the edge caches the same read for about a minute)
+const HOLD_MS = 1200;      // how long the globe waits for the next area's answer before it goes: long enough not to blink, no longer
 const WIDE_MQ = '(min-width: 768px) and (pointer: fine)';
 const LEVEL_ORDER = { suburb: 0, place: 1, province: 2 };
 
 /** Is the globe allowed at all: the one constant. */
 const globeOn = () => !!(window.MapV2 && window.MapV2.onlineGlobe);
+
+interface Listed { main: unknown[]; also: unknown[] }
 
 // ── when do we ask? (pure: a test feeds it a stand-in map, clock and fetcher) ──
 /**
@@ -45,6 +48,8 @@ const globeOn = () => !!(window.MapV2 && window.MapV2.onlineGlobe);
  *   onState(state) -> { areaId, status: 'idle' | 'loading' | 'ready' | 'error', data }
  * `settle()` is called on every moveend; it waits for stillness, then asks only if the resolved area changed or the last
  * answer is stale. A late answer for an area that is no longer in view is dropped. `requests` counts what was asked.
+ * `glance()` is called while the map moves and never asks: it only says at once what is already known, so nothing stays
+ * on the screen for an area with nobody in it (founder, 2026-12-31).
  */
 function createWatcher(o) {
   const settleMs = o.settleMs == null ? SETTLE_MS : o.settleMs;
@@ -55,11 +60,23 @@ function createWatcher(o) {
   let timer = null;
   let seq = 0;
   let dead = false;
-  const cache = {};                  // areaId -> { at, data }
+  const cache: Record<string, { at: number; data: Listed }> = {};                  // areaId -> { at, data }
   const state = { areaId: null, status: 'idle', data: null };
-  const api = { requests: 0, state, settle, retry, dispose, peek: () => ({ ...state }) };
+  const api = { requests: 0, state, settle, glance, retry, dispose, peek: () => ({ ...state }) };
   const push = (patch) => { Object.assign(state, patch); if (!dead && o.onState) o.onState({ ...state }); };
 
+  const fresh = (areaId: string) => (cache[areaId] && now() - cache[areaId].at < freshMs ? cache[areaId] : null);
+
+  function glance() {
+    const view = dead ? null : o.getView();
+    if (!view) return;
+    const areaId: string | null = o.resolve(view);
+    if (areaId === state.areaId) return;
+    const hit = areaId && fresh(areaId);
+    if (areaId && !hit) return;                  // not known yet: the settle asks
+    seq += 1;                                    // an answer still on its way is for somewhere else
+    push(hit ? { areaId, status: 'ready', data: hit.data } : { areaId: null, status: 'idle', data: null });
+  }
   async function look() {
     timer = null;
     if (dead) return;
@@ -70,9 +87,9 @@ function createWatcher(o) {
     if (dead || mine !== seq) return;
     const areaId = o.resolve(view);
     if (!areaId) { if (state.areaId !== null || state.status !== 'idle') push({ areaId: null, status: 'idle', data: null }); return; }
-    const hit = cache[areaId];
-    if (areaId === state.areaId && (state.status === 'loading' || (state.status === 'ready' && hit && now() - hit.at < freshMs))) return;
-    if (hit && now() - hit.at < freshMs) { push({ areaId, status: 'ready', data: hit.data }); return; }
+    const hit = fresh(areaId);
+    if (areaId === state.areaId && (state.status === 'loading' || (state.status === 'ready' && hit))) return;
+    if (hit) { push({ areaId, status: 'ready', data: hit.data }); return; }
     push({ areaId, status: 'loading', data: areaId === state.areaId ? state.data : null });
     api.requests += 1;
     const r = await o.load(areaId);
@@ -221,7 +238,7 @@ function useMap() {
 }
 
 /** How many an answer holds: the ones who chose the area, and the ones whose reach covers it. */
-const countOf = (data: { main: unknown[]; also: unknown[] } | null) => (data ? data.main.length + data.also.length : 0);
+const countOf = (data: Listed | null) => (data ? data.main.length + data.also.length : 0);
 
 /** The globe itself: bare gold lines, no tile behind them, with a fine dark edge so they read on the pale map too. The founder's pick of
  *  five (2026-12-27): "globe-bold" of Phosphor Icons, (c) 2023 Phosphor Icons, MIT licence. */
@@ -240,9 +257,12 @@ function Globe({ onOpenProfile }: { onOpenProfile: Fn }) {
   const [open, setOpen] = useState(false);
   const [host, setHost] = useState(null);
   const index = useRef(null);                       // the loaded area index (provinces, cities and towns, suburbs as met)
-  const watcher = useRef(null);
+  const watcher = useRef<ReturnType<typeof createWatcher> | null>(null);
   const askedKids = useRef({});
-  const btn = useRef(null);
+  const btn = useRef<HTMLButtonElement | null>(null);
+  const [up, setUp] = useState(false);              // in the page: from the first answer until it has faded out
+  const last = useRef(0);                           // the number it wears while it fades
+  const reading = useRef<typeof view | null>(null); // the list someone has open, kept if the map moves to where nobody is
 
   // the index, once, then the watcher on the map's settling
   useEffect(() => {
@@ -276,22 +296,44 @@ function Globe({ onOpenProfile }: { onOpenProfile: Fn }) {
     const onSettle = () => w.settle();
     loadIndex().then(() => { if (alive && index.current) w.settle(); });
     map.on('moveend', onSettle);
+    map.on('move', w.glance);
     window.addEventListener('online', onSettle);
-    return () => { alive = false; map.off('moveend', onSettle); window.removeEventListener('online', onSettle); w.dispose(); watcher.current = null; };
+    return () => { alive = false; map.off('moveend', onSettle); map.off('move', w.glance); window.removeEventListener('online', onSettle); w.dispose(); watcher.current = null; };
   }, [on, map]);
 
   const waiting = view.status === 'loading' && !view.data;   // another area: its number is not known yet
   const total = waiting ? view.held : countOf(view.data);
   const visible = on && (total > 0 || open);
+  if (total > 0) last.current = total;
+  const number = total || last.current;
+  if (!open) reading.current = null;
+  else if (countOf(view.data) > 0) reading.current = view;
+
+  // a slow answer: the globe does not stand for the area before for long
+  useEffect(() => {
+    if (!waiting) return undefined;
+    const t = setTimeout(() => setView((was) => (was.status === 'loading' && !was.data ? { ...was, held: 0 } : was)), HOLD_MS);
+    return () => clearTimeout(t);
+  }, [waiting, view.areaId]);
+
+  // it leaves the page once its own fade is over (at once where motion is off)
+  useEffect(() => {
+    if (visible) { setUp(true); return undefined; }
+    let back = false;
+    const gone = () => { if (!back) setUp(false); };
+    const fading: Animation[] = btn.current && btn.current.getAnimations ? btn.current.getAnimations() : [];
+    if (fading.length) Promise.allSettled(fading.map((a) => a.finished)).then(gone); else gone();
+    return () => { back = true; };
+  }, [visible]);
 
   // the button's home among the controls (added only while there is something to show, so no empty gap is ever left)
   useEffect(() => {
-    if (!map || !visible) { setHost(null); return undefined; }
+    if (!map || !up) { setHost(null); return undefined; }
     const ctl = hostControl();
     map.addControl(ctl, 'bottom-right');
     setHost(ctl.el);
     return () => { try { map.removeControl(ctl); } catch { /* the map is gone */ } setHost(null); };
-  }, [map, visible]);
+  }, [map, up]);
 
   const close = useCallback(() => { setOpen(false); setTimeout(() => { if (btn.current) btn.current.focus(); }, 0); }, []);
   const pick = useCallback((person) => { if (onOpenProfile) onOpenProfile(person.id); setOpen(false); }, [onOpenProfile]);   // navigate FIRST, then close
@@ -300,13 +342,13 @@ function Globe({ onOpenProfile }: { onOpenProfile: Fn }) {
   if (!on) return null;
   const Str = S();
   const button = host && h('button', {
-    type: 'button', ref: btn, 'data-mv2': 'globe', 'aria-label': waiting ? Str.buttonWaiting : Str.button(total), 'data-waiting': waiting ? '' : undefined, 'aria-haspopup': 'dialog', 'aria-expanded': open,
+    type: 'button', ref: btn, 'data-mv2': 'globe', 'aria-label': waiting ? Str.buttonWaiting : Str.button(number), 'data-waiting': waiting ? '' : undefined, 'data-away': visible ? undefined : '', inert: !visible, 'aria-haspopup': 'dialog', 'aria-expanded': open,
     onClick: () => setOpen((o) => !o),
-  }, h(Mark), h('span', { 'data-mv2': 'globe-count', 'aria-hidden': 'true' }, total));
+  }, h(Mark), h('span', { 'data-mv2': 'globe-count', 'aria-hidden': 'true' }, number));
   return h(React.Fragment, null,
     host && window.ReactDOM && window.ReactDOM.createPortal(button, host),
-    open && h(OnlineSheet, { state: view, onClose: close, onPick: pick, onRetry: retry }));
+    open && h(OnlineSheet, { state: countOf(view.data) > 0 ? view : reading.current || view, onClose: close, onPick: pick, onRetry: retry }));
 }
 
-export const MapV2Online = { SETTLE_MS, FRESH_MS, createWatcher, groupMain, Globe, OnlineSheet };
+export const MapV2Online = { SETTLE_MS, FRESH_MS, HOLD_MS, createWatcher, groupMain, Globe, OnlineSheet };
 window.MapV2Online = MapV2Online;

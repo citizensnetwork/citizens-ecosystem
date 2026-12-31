@@ -255,12 +255,13 @@ describe('map groups', () => {
     expect(groups.length).toBe(6);
     expect(config.categories.mapGroups.map((group) => group.id).sort()).toEqual(groups.sort());
 
-    const strings = raw(`${APP}/map-v2-strings.tsx`);
+    // Their names: connect-chrome.tsx is the one list left since the map's search became Explore's (2026-12-31).
+    const names = raw(`${APP}/connect-chrome.tsx`);
     const css = raw(`${CONNECT}/src/frontend/assets/map-v2.css`);
     const dark = css.slice(css.indexOf("[data-theme='dark'] {"));
     const light = css.slice(0, css.indexOf("[data-theme='dark'] {"));
     for (const group of config.categories.mapGroups) {
-      expect(strings).toContain(`${group.id}: '${group.label}',`);
+      expect(names).toContain(`{ id: '${group.id}', name: '${group.label}',`);
       expect(light).toContain(`--cat-${group.id}: ${group.color.light};`);
       expect(dark).toContain(`--cat-${group.id}: ${group.color.dark};`);
     }
