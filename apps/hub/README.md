@@ -109,6 +109,9 @@ from `robotsTxt()` / `sitemapXml()`. To regenerate:
 node -e "const c=require('./config/hub-config.js'),fs=require('fs');fs.writeFileSync('public/robots.txt',c.robotsTxt());fs.writeFileSync('public/sitemap.xml',c.sitemapXml())"
 ```
 
+`public/google<id>.html` is Google Search Console's proof that 219.co.za belongs to the founder. Keep it, unchanged:
+Google asks for it again from time to time, and without it the site counts as unproven.
+
 `public/icon.svg` is Connect's mark (a test keeps it byte-identical to `apps/connect/public/icons/icon.svg`).
 `public/favicon.ico` holds 16, 32 and 48 pixel PNGs rendered from that SVG (made once with `sharp`; a test checks the
 file's structure). **There is no `/.well-known/assetlinks.json` here on purpose**: the native-links work may add it, and

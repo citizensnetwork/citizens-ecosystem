@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -325,6 +325,15 @@ describe('robots.txt and sitemap.xml', () => {
       'utf8',
     );
     expect(config).toContain('source: "/sitemap.xml"');
+  });
+
+  it('Google’s proof that the site is the founder’s stays at the root, exactly as Google gave it', () => {
+    const proofs = readdirSync(fileURLToPath(new URL('../public/', import.meta.url))).filter((f) =>
+      /^google[0-9a-f]+\.html$/.test(f),
+    );
+    expect(proofs.length).toBeGreaterThan(0);
+    for (const name of proofs)
+      expect(publicFile(name).trim()).toBe(`google-site-verification: ${name}`);
   });
 
   it('the sitemap lists the hub’s own indexable pages only (no app, no noindex page)', () => {
