@@ -1,6 +1,8 @@
 // ════════════════════════════════════════════════════════════════════
 //  Citizens Connect — the map home: the map, its search, and what opens at its foot
 // ════════════════════════════════════════════════════════════════════
+import type { Sources } from './explore-lib';
+
 const { useState, useRef, useMemo, useCallback, useEffect } = React;
 const Icon = window.Icon;
 const OFF_HAND = { on: false, hand: 'right' };
@@ -91,10 +93,16 @@ function HomePage({ under }: { under?: boolean } = {}) {
   const pinFilter = useMemo(() => (group ? (m) => X.groupOf(m) === group : null), [group, X]);
   /** A listing chosen in Explore's pull-up: its pin is the gold one. null: nothing is. */
   const chooseNear = useCallback((id: string | null) => { setSelected(id); setLitId(id); }, []);
-  const q = query.trim().toLowerCase();
-  // A search matches a listing's name, its owner's name, or where it is (a suburb typed finds what is there).
-  const matches = (t) => !q || [t.title || t.name, t.organizerName, t.location, t.address]
-    .some((v) => typeof v === 'string' && v.toLowerCase().includes(q));
+  const q = query.trim();
+  // The very search Explore uses (explore-lib, searchRows): a listing's name, kind, tags, place, owner and its own words about itself.
+  const words = window.CCTags.useWords();
+  const found = useMemo(() => {
+    const L = window.ExploreLib;
+    if (!L.wordsOf(q).length) return null;
+    // every state of a listing: what its owner alone sees on the map can be found there too
+    return new Set(L.searchRows(L.rowsOf(app as unknown as Sources, popUps, Date.now(), null, true), q).map((r) => r.key));
+  }, [q, events, places, contributors, popUps, words]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const matches = (type: string) => (t: { id: string }) => !found || found.has(type + ':' + t.id);
   // Owner display name from the contributors already loaded. No new request. Blank when the owner isn't in that list.
   const ownerName = (id, fallback) => {
     const row = id && contributors.find((c) => c.id === id);
@@ -106,15 +114,15 @@ function HomePage({ under }: { under?: boolean } = {}) {
   const markers = [
     // A finished event is history, not a place to turn up: it leaves the map
     // (it stays on its organiser's profile and dashboard, under "Past events").
-    ...events.filter((e) => !window.DATA.isPastEvent(e, now)).filter(matches).map((e) => ({ id: e.id, type: 'event', title: e.title, category: e.category, lat: e.lat, lng: e.lng, mapX: e.mapX, mapY: e.mapY, isLive: e.isLive, isBusy: e.isBusy, broadcast: e.broadcast, coverPhoto: e.coverPhoto, startsAt: e.startsAt, endsAt: e.endsAt, createdAt: e.createdAt, location: e.location, address: e.address, ownerId: e.organizerId || null, moment: e.moment || '', ownerName: ownerName(e.organizerId, e.organizerName) })),
-    ...places.filter(matches).map((p) => ({ id: p.id, type: 'place', title: p.name, category: p.category, volunteering: !!p.volunteeringEnabled, lat: p.lat, lng: p.lng, mapX: p.mapX, mapY: p.mapY, broadcast: p.broadcast, coverPhoto: p.coverPhoto, openHours: p.openHours, createdAt: p.createdAt, location: p.location, address: p.address, ownerId: p.organizerId || null, moment: p.moment || '', ownerName: ownerName(p.organizerId, p.organizerName) })),
-    ...popUps.map((p) => { const c = contributors.find((x) => x.id === p.contributorId); return c ? window.CCPopUps.marker(c, p) : null; }).filter(Boolean).filter(matches),
+    ...events.filter((e) => !window.DATA.isPastEvent(e, now)).filter(matches('event')).map((e) => ({ id: e.id, type: 'event', title: e.title, category: e.category, lat: e.lat, lng: e.lng, mapX: e.mapX, mapY: e.mapY, isLive: e.isLive, isBusy: e.isBusy, broadcast: e.broadcast, coverPhoto: e.coverPhoto, startsAt: e.startsAt, endsAt: e.endsAt, createdAt: e.createdAt, location: e.location, address: e.address, ownerId: e.organizerId || null, moment: e.moment || '', ownerName: ownerName(e.organizerId, e.organizerName) })),
+    ...places.filter(matches('place')).map((p) => ({ id: p.id, type: 'place', title: p.name, category: p.category, volunteering: !!p.volunteeringEnabled, lat: p.lat, lng: p.lng, mapX: p.mapX, mapY: p.mapY, broadcast: p.broadcast, coverPhoto: p.coverPhoto, openHours: p.openHours, createdAt: p.createdAt, location: p.location, address: p.address, ownerId: p.organizerId || null, moment: p.moment || '', ownerName: ownerName(p.organizerId, p.organizerName) })),
+    ...popUps.map((p) => { const c = contributors.find((x) => x.id === p.contributorId); return c ? window.CCPopUps.marker(c, p) : null; }).filter((m) => !!m && matches('contributor')(m)),
   ];
   // What decides which pin keeps its name label when two collide, and who heads a "+N" group:
   // an upcoming event first (soonest), then the most recent activity, then the name. Never popularity.
   decorateForV2(markers, events, newsPosts || [], now);
 
-  const searchNone = !!q && feedsLoaded && markers.length === 0;
+  const searchNone = !!found && feedsLoaded && markers.length === 0;
   // When the words name a service ("sound hire"), or somebody typed them into theirs, the note offers the people who offer it
   const searchOffers = window.CCServices.useOffers(searchNone ? q : '');
   const byId = new Map(markers.map((m) => [m.id, m]));
