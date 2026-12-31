@@ -201,8 +201,7 @@ describe("a place pin's own icon (founder, 2026-12-31: black and white in its ci
     for (const f of files) {
       const svg = readFileSync(join(dir, f), "utf8");
       expect(svg.replace('xmlns="http://www.w3.org/2000/svg"', ""), f).not.toMatch(/<script|<style|<image|<use|<foreignObject|href|url\((?!#)|https?:|\son[a-z]+=/i);
-      // black and white are only what a mask hides and shows
-      expect(svg.replace(/<mask[\s\S]*?<\/mask>/g, ""), f).not.toMatch(/(fill|stroke)="(?!none|currentColor)/);
+      expect(svg, f).not.toMatch(/(fill|stroke)="(?!none|currentColor)/);
       expect(new DOMParser().parseFromString(svg, "image/svg+xml").documentElement.localName, f).toBe("svg"); // a slip in the file would leave the plain glyph
       const moves = svg.match(/<animate[^>]*>/g) ?? [];
       expect(moves.length, f).toBeGreaterThan(0);
@@ -228,7 +227,7 @@ describe("a place pin's own icon (founder, 2026-12-31: black and white in its ci
     expect([n(icon, "x") + n(icon, "width") / 2, n(icon, "y") + n(icon, "height") / 2]).toEqual([n(ring, "cx"), n(ring, "cy")]);
   });
 
-  it("each pin's copy has ids of its own, so a mask or a clip never reaches another pin's", async () => {
+  it("each pin's copy has ids of its own, so a clip never reaches another pin's", async () => {
     const cut = files.map((f) => ({ category: f.slice(0, -4), svg: readFileSync(join(dir, f), "utf8") })).filter((f) => / id="/.test(f.svg));
     expect(cut.map((f) => f.category)).toEqual(["hospitality-cafes", "safe-spaces"]);
     vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(cut.find((f) => String(url).includes(f.category))!.svg)));
@@ -238,7 +237,7 @@ describe("a place pin's own icon (founder, 2026-12-31: black and white in its ci
       const ids = pins.map((p) => [...p.querySelectorAll("[data-mv2='place-icon'] [id]")].map((e) => e.id));
       expect(new Set(ids.flat()).size).toBe(ids.flat().length);
       pins.forEach((p, i) => {
-        const used = [...p.querySelectorAll("[mask],[clip-path]")].map((e) => (e.getAttribute("mask") ?? e.getAttribute("clip-path"))!);
+        const used = [...p.querySelectorAll("[clip-path]")].map((e) => e.getAttribute("clip-path"));
         expect(used).toEqual(ids[i].map((id) => `url(#${id})`));
       });
     }

@@ -239,7 +239,7 @@ const PLACE_ICONS = [
   'churches-ministries', 'hospitality-cafes', 'recreation-sport', 'media-broadcasting', 'retail-shopping', 'health-wellness',
   'education-training', 'arts-creative', 'christian-businesses', 'safe-spaces',
 ];
-const PLACE_ICONS_V = '20261231e';
+const PLACE_ICONS_V = '20261231f';
 const PLACE_ICON_PX = 24;
 const placeArt = new Map<string, Promise<Element | null>>();
 let placeCopies = 0;
@@ -264,12 +264,12 @@ function loadPlaceIcon(m: { type?: string; category?: string }) {
 }
 /** Every category's drawing, asked for as the map opens, so the pins find them ready. */
 function loadPlaceIcons() { PLACE_ICONS.forEach((category) => { loadPlaceIcon({ type: 'place', category }); }); }
-/** One pin's own copy, in the middle of its circle. A mask or a clip is found by id, and an id is one per page, so each copy has its own. */
+/** One pin's own copy, in the middle of its circle. A clip is found by id, and an id is one per page, so each copy has its own. */
 function wearIcon(shape: SVGElement, art: Element) {
   const copy = document.importNode(art, true);
   const mine = 'pi' + (++placeCopies) + '-';
   copy.querySelectorAll('[id]').forEach((el) => { el.id = mine + el.id; });
-  ['mask', 'clip-path'].forEach((k) => copy.querySelectorAll('[' + k + ']').forEach((el) => el.setAttribute(k, (el.getAttribute(k) || '').replace('#', '#' + mine))));
+  copy.querySelectorAll('[clip-path]').forEach((el) => { el.setAttribute('clip-path', (el.getAttribute('clip-path') || '').replace('#', '#' + mine)); });
   const at = String((PLACE_PIN + 6 - PLACE_ICON_PX) / 2);
   Object.entries({ x: at, y: at, width: String(PLACE_ICON_PX), height: String(PLACE_ICON_PX), 'data-mv2': 'place-icon' }).forEach(([k, v]) => copy.setAttribute(k, v));
   const glyph = shape.querySelector(':scope > g');

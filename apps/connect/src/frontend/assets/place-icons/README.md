@@ -11,18 +11,18 @@ the pin is tapped. Each file is `<slug>.svg`. Founder, 2026-12-31: "animate icon
 - **Size:** every icon is drawn at one scale, so the lines are all 1.6 px. A 24-unit icon is 19 px across; the church's line is thickened to match.
 - **Centre:** the `viewBox` puts the middle of the shape in the middle of the circle: halfway between the middle of its box and the middle
   of the smallest circle round it. A browser test measures all of them.
-- An icon holds shapes only (no script, link, style or outside file) and one colour, `currentColor`; black and white are only what a mask
-  hides and shows. A mask or clip is found by id, so the pin gives each copy ids of its own. A test checks it.
+- An icon holds shapes only (no script, link, style or outside file) and one colour, `currentColor`. What leaves through the ring is cut off by a
+  clip, found by id, so the pin gives each copy ids of its own. A test checks it.
 
 | Slug | Icon | Movement |
 | --- | --- | --- |
 | `churches-ministries` | Phosphor `church` | sun rays pop out from behind it |
-| `hospitality-cafes` | AnimateIcons `coffee` | it steams, slides out through the ring with the coffee piling up behind, slides back, tips and sloshes, and a drop jumps out and in |
-| `recreation-sport` | AnimateIcons `footprints` | two steps forward: each old print goes back and a new one lands in front |
+| `hospitality-cafes` | AnimateIcons `coffee` | it slides out through the ring with the coffee piling up behind, slides back, tips and sloshes, and a drop jumps out and in |
+| `recreation-sport` | AnimateIcons `footprints` | two steps forward (each old print goes back and a new one lands in front), a twist of the toes and a twirl |
 | `media-broadcasting` | AnimateIcons `radio` | one smooth pulse from the dot to the outer waves, twice |
-| `retail-shopping` | AnimateIcons `shopping-bag` | its handle comes up, it is carried with a swing and put down |
+| `retail-shopping` | AnimateIcons `shopping-bag` | one handle flips up at the front and one comes up from behind, it is carried with a swing and put down |
 | `health-wellness` | AnimateIcons `stethoscope` | a swell of water runs up the tube to the ears and back |
 | `education-training` | AnimateIcons `book-open` | it shuts, opens, three pages go by and it stops on the last |
 | `arts-creative` | AnimateIcons `palette` | four even beats: each dab moves on one place, the last is tossed back to the first |
 | `christian-businesses` | AnimateIcons `store` | it pops open, folds down into a stack and builds back up |
-| `safe-spaces` | AnimateIcons `heart` | two arms hug it, then it swells and beats back to normal |
+| `safe-spaces` | AnimateIcons `heart` | it cracks, two hands come up and hold it, the crack closes, it beats, and they let it go whole |
