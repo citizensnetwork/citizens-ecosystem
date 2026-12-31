@@ -403,6 +403,29 @@ body:has(.ex-backto) .cn-phone-crown{visibility:hidden}
 .kd-none>.ex-btn{margin-top:10px}
 .ex .kd-more{align-self:flex-start}
 .kd-not{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;color:var(--ex-t2)}
+/* the same bar and tray at the top of the map (map-search.tsx; founder, 2026-12-31). The crown and the bar both stand on the tray's edge */
+[data-mv2='home-top'].ex{--ms-bar:50px}
+[data-mv2='home-top'] [data-mv2='home-bar']{position:relative;z-index:1}
+[data-mv2='home-top'] label.kd-bar{flex:1 1 auto;height:var(--ms-bar)}
+[data-mv2='home-top'] .kd-go{width:36px;height:36px}
+.ex .kd-bar input::placeholder{color:var(--ex-t2);opacity:1}
+[data-mv2='home-top'][data-search] label.kd-bar{padding-right:calc(var(--hit) + 9px)}
+[data-mv2='home-top'][data-search] [data-mv2='home-find']{position:absolute;z-index:2;right:calc(var(--space-3) + 3px);width:var(--hit);height:var(--hit);display:flex;align-items:center;justify-content:center;border-radius:99px;background:var(--ex-s2);color:var(--ex-t1)}
+[data-mv2='home-top'] .kd-tray{max-width:calc(var(--home-find-max) - 2*var(--space-3));margin:calc(var(--ms-bar)/-2) var(--space-3) 0;max-height:min(430px,56dvh);overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none;pointer-events:auto}
+[data-mv2='home-top'] .kd-find:not([data-open])>.kd-tray{height:0;min-height:0;margin-top:0;pointer-events:none}
+[data-mv2='home-top'] .kd-tray::-webkit-scrollbar{display:none}
+[data-mv2='home-top'] .kd-in{padding-top:calc(var(--ms-bar)/2 + 14px);padding-bottom:12px}
+[data-mv2='home-top'] .kd-cards{--pp-card-w:172px;--pp-card-h:150px}
+[data-mv2='home-top'][data-behind]{visibility:hidden}                        /* a listing stands over it */
+.ex .ms-tags .ex-pill{min-height:44px;padding:0 15px 0 13px;gap:7px}
+.ex .ms-tags .ex-pill[aria-pressed='true']{background:var(--ex-gold);border-color:var(--ex-gold);color:var(--ex-ink)}
+.ms-tags i{font-style:normal;opacity:.75}
+.ex .ms-float{pointer-events:auto;margin:10px 0 0;padding:4px var(--space-3) 14px;scroll-padding:var(--space-3);animation:ex-fade var(--dur-slow) ease-out}
+.ex .ms-float .ex-pill{box-shadow:0 4px 14px color-mix(in srgb,var(--ex-shade) 14%,transparent)}
+.ms-fold{display:flex;align-items:center;justify-content:space-between;min-height:32px}
+.ms-fold b{font:600 var(--ex-fs-17)/23px var(--font-display)}
+.ms-need{margin:0 -4px;padding:18px;border-radius:28px;background:var(--grp-serve-deep);color:var(--ex-white)}
+.ms-need :is(button,a):focus-visible{outline-color:var(--ex-white)}
 /* the few words of an ask */
 .kd-ask{display:flex;flex-direction:column;gap:14px}
 .ex label.kd-where{position:relative;align-self:flex-start;max-width:100%;margin:0;cursor:pointer}

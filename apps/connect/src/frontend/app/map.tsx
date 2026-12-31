@@ -47,6 +47,7 @@ const BBOX = { west: 28.10, east: 28.36, south: -25.86, north: -25.66 };
 //  shows up here only as a place or an event listing.
 //  This is the ONE place the thresholds live; each type hides when z < gate.
 const ZOOM_GATES = { place: 9.5, event: 7.5 };
+const LEAN = 0.3;            // how much further out the search frames its answers (frame, below)
 const FRAME_ZOOM = 14;       // Explore's pull-up never frames its cards closer than this
 //  What the current zoom is showing — reported upward so the map screen can
 //  say WHY pins vanished instead of leaving it a mystery.
@@ -863,7 +864,9 @@ function StylizedMap({ markers, filterCategory, selectedId, litId, apiRef, few, 
       },
       // Explore's pull-up (explore-near.tsx): every listing on its cards in view, in the part of the map that `foot` px of panel leaves
       // open. Never so close that one pin is a street, never so far that the pins are hidden (ZOOM_GATES).
-      frame(points: { lat: number; lng: number }[], foot: number) {
+      // `cover`: the map's search covers this much of the top, or on a computer of the left. Its answers go as far as they are: their pins
+      // are drawn at any zoom (`few`).
+      frame(points: { lat: number; lng: number }[], foot: number, cover?: { top?: number; left?: number }) {
         const mp = mapRef.current;
         const el = containerRef.current;
         const at = points.filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng));
@@ -871,13 +874,16 @@ function StylizedMap({ markers, filterCategory, selectedId, litId, apiRef, few, 
         userMovedRef.current = true;
         const lats = at.map((p) => p.lat);
         const lngs = at.map((p) => p.lng);
-        const top = el.clientHeight * 0.14;
-        const side = sideCover(el);
+        const top = cover && cover.top ? Math.min(cover.top + 40, el.clientHeight - 200) : el.clientHeight * 0.14;
+        const side = (cover && cover.left) || sideCover(el);
+        const right = cover ? 76 : 48;          // clear of the map's own buttons
         const room = Math.max(0, Math.min(side ? 0 : foot, el.clientHeight - top - 120)) + 32;
-        const cam = mp.cameraForBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], { padding: { top, bottom: room, left: 48 + Math.min(side, Math.max(0, el.clientWidth - 216)), right: 48 }, maxZoom: FRAME_ZOOM });
-        const zoom = Math.max(ZOOM_GATES.place + 0.5, cam && Number.isFinite(cam.zoom) ? cam.zoom : FRAME_ZOOM);
+        const cam = mp.cameraForBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], { padding: { top, bottom: room, left: 48 + Math.min(side, Math.max(0, el.clientWidth - 216)), right }, maxZoom: FRAME_ZOOM });
+        const fits = cam && Number.isFinite(cam.zoom) ? cam.zoom : FRAME_ZOOM;
+        // the map leans back, which brings its near edge closer than the camera counts on: a little further out holds every answer
+        const zoom = cover ? Math.max(0, fits - LEAN) : Math.max(ZOOM_GATES.place + 0.5, fits);
         mp.easeTo({
-          center: [(Math.min(...lngs) + Math.max(...lngs)) / 2, (Math.min(...lats) + Math.max(...lats)) / 2], zoom, offset: [side / 2, (top - room) / 2],
+          center: [(Math.min(...lngs) + Math.max(...lngs)) / 2, (Math.min(...lats) + Math.max(...lats)) / 2], zoom, offset: [(side + 48 - right) / 2, (top - room) / 2],
           duration: window.MapV2.dur('slow'), essential: true,
         }, { originalEvent: {} });
       },

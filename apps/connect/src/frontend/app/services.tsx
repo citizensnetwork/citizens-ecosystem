@@ -6,7 +6,6 @@
 //  window.CCServices.Finder        one finder (a sheet): category, then niche, then the people who offer it, nearest first
 //  window.CCServices.PlanningCard  Explore: "Planning an event?", which opens the finder
 //  window.CCServices.HelpForEvent  event creation: "Need help with this event?", the finder around the event's pin
-//  window.CCServices.useOffers     the map's search: who offers it, when the words name a service or stand in somebody's own
 //  window.CCServices.AdminReview   Admin overview: Kids & care services that wait for a check
 //
 //  A provider stays a citizen: offering a service never makes anyone a Contributor (founder, 2026-12-22). People reach a
@@ -190,25 +189,6 @@ function PlanningCard({ near }: { near: any }) {
 function HelpForEvent({ near }: { near: any }) {
   return h(OpenCard, { title: STR.helpTitle, lead: STR.helpLead, label: STR.helpOpen, near, cc: 'event-help' });
 }
-/**
- * Who offers what somebody searched for: the niche the words name, or else the words themselves when somebody typed them into a
- * service of theirs. Null while there is nobody to show.
- */
-function useOffers(query: string): { start: string; words: string } | null {
-  const start: string = L().matchQuery(query)[0] || '';
-  const [theirs, setTheirs] = useState('');      // words no niche knows, that somebody's own service holds
-  useEffect(() => {
-    let live = true;
-    setTheirs('');
-    if (start || !query.trim()) return undefined;
-    const wait = window.setTimeout(() => {
-      L().findLive(window.CC_SUPABASE, query).then((r) => { if (live && r.list.length) setTheirs(query.trim()); }).catch(() => {});
-    }, 350);
-    return () => { live = false; window.clearTimeout(wait); };
-  }, [query, start]);
-  return start ? { start, words: '' } : theirs ? { start: '', words: theirs } : null;
-}
-
 // ── what I offer ──────────────────────────────────────────────────
 
 export interface Service { id: string; nicheId: string; headline: string; details: string; areaId: string; areaName: string; status: string }
@@ -383,5 +363,5 @@ function AdminReview() {
     })) : h('p', { className: 'text-xs text-muted-foreground' }, STR.nothingToCheck));
 }
 
-export const CCServices = { STR, Finder, PlanningCard, HelpForEvent, useOffers, MyServices, useMine, ServiceForm, lineOf, statusWord, AdminReview };
+export const CCServices = { STR, Finder, PlanningCard, HelpForEvent, MyServices, useMine, ServiceForm, lineOf, statusWord, AdminReview };
 window.CCServices = CCServices;

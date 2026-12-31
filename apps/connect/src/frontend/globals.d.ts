@@ -95,6 +95,9 @@ declare global {
     // explore-kingdom.tsx
     KingdomFind: typeof import('./app/explore-kingdom').KingdomFind;
     KingdomAsk: typeof import('./app/explore-kingdom').KingdomAsk;
+    KingdomParts: typeof import('./app/explore-kingdom').KingdomParts;
+    // map-search.tsx
+    MapSearch: typeof import('./app/map-search').MapSearch;
     // explore-kit.tsx
     ExploreKit: typeof import('./app/explore-kit').ExploreKit;
     // explore-lib.tsx

@@ -8,6 +8,7 @@
 //    KingdomFind   the bar with what comes out of it, and the asks: a bubble, that opens into a round strip, that opens into a
 //                  rounded square with one ask in full (his pick of three, "Bubble, strip, square")
 //    KingdomAsk    the few words an ask is made of. Also the sheet behind "Ask for it" in the search at the top of the page
+//    KingdomParts  the tray and what is in it, for the map's search (map-search.tsx): one set of answers, drawn once
 //
 //  Nothing here is a sample: no asks, no bubble. An ask shows a first name (or the organisation's) and an area, never an address,
 //  and closes by itself. The database is the wall (RLS): names and dates are written there, and only its owner or an admin closes one.
@@ -390,6 +391,33 @@ function Asks({ x, s, asks, fresh, picked }: { x: Explore; s: Sheets; asks: Ask[
   );
 }
 
+// ── what is in the tray ───────────────────────────────────────────
+interface InTray {
+  x: Explore;
+  s: Sheets;
+  a: Answers;
+  said: string;
+  asks: Ask[];
+  asking: boolean;
+  setAsking: (on: boolean) => void;
+  done: () => void; // an ask is up
+  need: (id: string) => void;
+  room: (id: RoomId, reason: string) => void;
+  top?: React.ReactNode; // the map's tags
+}
+/** The answers and a way to ask for what isn't there, or the few words of that ask. */
+function Tray({ x, s, a, said, asks, asking, setAsking, done, need, room, top }: InTray) {
+  if (asking) return h(React.Fragment, null, h(K.Note, null, S.askWhy), h(KingdomAsk, { x, first: said, done }));
+  return h(
+    React.Fragment,
+    null,
+    top,
+    a.none ? h('div', { className: 'kd-none' }, h('h3', null, S.none(said)), h(K.Note, null, S.noneWhy), h(K.Btn, { words: S.ask, go: () => setAsking(true) })) : null,
+    h(Results, { key: said, x, s, a, room, need, needs: a.words.length ? asks.filter((n) => L.hits(a.words, n.what + ' ' + (n.more || ''))) : [] }),
+    a.none ? null : h('div', { className: 'kd-not' }, h('span', null, S.notIt), h('button', { type: 'button', className: 'ex-link', onClick: () => setAsking(true) }, S.ask)),
+  );
+}
+
 // ── the section ───────────────────────────────────────────────────
 let left = ''; // what was typed, still there after a look at a listing
 
@@ -413,26 +441,21 @@ function KingdomFind({ x, s, room }: { x: Explore; s: Sheets; room: (id: RoomId,
     setQ('');
     setAsking(false);
   };
-  const tray = asking
-    ? h(React.Fragment, null, h(K.Note, null, S.askWhy), h(KingdomAsk, { x, first: said, done: clear }))
-    : h(
-        React.Fragment,
-        null,
-        a.none ? h('div', { className: 'kd-none' }, h('h3', null, S.none(said)), h(K.Note, null, S.noneWhy), h(K.Btn, { words: S.ask, go: () => setAsking(true) })) : null,
-        h(Results, {
-          key: said,
-          x,
-          s,
-          a,
-          room,
-          needs: open ? asks.filter((n) => L.hits(a.words, n.what + ' ' + (n.more || ''))) : [],
-          need: (id) => {
-            clear();
-            setPicked({ id, n: picked.n + 1 });
-          },
-        }),
-        a.none ? null : h('div', { className: 'kd-not' }, h('span', null, S.notIt), h('button', { type: 'button', className: 'ex-link', onClick: () => setAsking(true) }, S.ask)),
-      );
+  const tray = h(Tray, {
+    x,
+    s,
+    a,
+    said,
+    asks,
+    asking,
+    setAsking,
+    done: clear,
+    room,
+    need: (id) => {
+      clear();
+      setPicked({ id, n: picked.n + 1 });
+    },
+  });
   return h(
     'section',
     { className: 'ex-card ex-open kd', 'data-card': 'kingdom', 'aria-label': S.title },
@@ -467,5 +490,7 @@ function KingdomFind({ x, s, room }: { x: Explore; s: Sheets; room: (id: RoomId,
 }
 
 window.KingdomFind = KingdomFind;
+const KingdomParts = { Tray, One, useAsks, useHeight, longest: WHAT[1] };
 window.KingdomAsk = KingdomAsk;
-export { KingdomFind, KingdomAsk };
+window.KingdomParts = KingdomParts;
+export { KingdomFind, KingdomAsk, KingdomParts };

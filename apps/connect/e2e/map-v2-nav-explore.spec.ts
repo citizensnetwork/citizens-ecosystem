@@ -76,7 +76,7 @@ test.describe("the map home on a phone", () => {
     expect(b).toBeLessThan(90);
 
     await page.getByRole("button", { name: "Search", exact: true }).click();
-    await expect(page.getByRole("textbox", { name: "Search events, places, people…" })).toBeFocused();
+    await expect(page.getByRole("searchbox", { name: "Find it in the Kingdom" })).toBeFocused();
     await page.getByRole("button", { name: "Close search" }).click();
     await expect(page.locator("[data-mv2='home-search']")).toHaveCount(0);
   });
@@ -373,7 +373,7 @@ test.describe("desktop", () => {
     await page.locator("[data-rail-item='map']").click();
     await expect(page.locator('[data-screen="discover"]')).toBeVisible();
     await page.getByRole("button", { name: "Search", exact: true }).click();
-    await expect(page.getByRole("textbox", { name: "Search events, places, people…" })).toBeFocused();
+    await expect(page.getByRole("searchbox", { name: "Find it in the Kingdom" })).toBeFocused();
 
     await page.locator("[data-rail-item='explore']").click();
     await expect(page).toHaveURL(/\/explore$/);
