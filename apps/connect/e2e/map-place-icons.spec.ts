@@ -69,7 +69,10 @@ test.describe("an icon in its circle", () => {
       expect(Math.abs(still.top - still.bottom)).toBeLessThan(2);
       const inside = CIRCLE / 2 - 1.25 - 0.75; // the inner edge of the line
       expect(still.reach).toBeLessThan(inside - 2);
-      for (const m of moving) expect(m.reach).toBeLessThan(inside);
+      // the cup slides out through the ring, which cuts it off at its own line; every other icon stays clear of it
+      const leaves = file === "hospitality-cafes.svg";
+      for (const m of moving) expect(m.reach).toBeLessThan(leaves ? CIRCLE / 2 : inside);
+      expect(moving.some((m) => m.dark < still.dark * 0.02)).toBe(leaves);
       expect(moving.some((m) => Math.abs(m.dark - still.dark) > still.dark * 0.003 || Math.abs(m.top - still.top) > 0.2 || Math.abs(m.left - still.left) > 0.2)).toBe(true);
       const end = moving.at(-1)!;
       for (const side of ["left", "right", "top", "bottom"] as const) expect(Math.abs(end[side] - still[side])).toBeLessThan(0.2);
