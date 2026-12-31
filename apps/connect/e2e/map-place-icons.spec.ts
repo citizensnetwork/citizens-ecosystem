@@ -69,7 +69,7 @@ test.describe("an icon in its circle", () => {
       expect(Math.abs(still.top - still.bottom)).toBeLessThan(2);
       const inside = CIRCLE / 2 - 1.25 - 0.75; // the inner edge of the line
       expect(still.reach).toBeLessThan(inside - 2);
-      // the cup and the hands pass through the ring, which cuts them off at its own line; every other icon stays clear of it
+      // the cup passes through the ring, which cuts it off at its own line; every other icon stays clear of it
       const passes = svg.includes("clip-path=");
       for (const m of moving) expect(m.reach).toBeLessThan(passes ? CIRCLE / 2 : inside);
       expect(moving.some((m) => m.dark < still.dark * 0.02)).toBe(file === "hospitality-cafes.svg"); // only the cup is gone for a moment

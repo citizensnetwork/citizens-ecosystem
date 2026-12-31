@@ -229,7 +229,7 @@ describe("a place pin's own icon (founder, 2026-12-31: black and white in its ci
 
   it("each pin's copy has ids of its own, so a clip never reaches another pin's", async () => {
     const cut = files.map((f) => ({ category: f.slice(0, -4), svg: readFileSync(join(dir, f), "utf8") })).filter((f) => / id="/.test(f.svg));
-    expect(cut.map((f) => f.category)).toEqual(["hospitality-cafes", "safe-spaces"]);
+    expect(cut.map((f) => f.category)).toEqual(["hospitality-cafes"]);
     vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(cut.find((f) => String(url).includes(f.category))!.svg)));
     for (const { category } of cut) {
       const pins = [P.build({ ...place, category }, deps), P.build({ ...place, category }, deps)];

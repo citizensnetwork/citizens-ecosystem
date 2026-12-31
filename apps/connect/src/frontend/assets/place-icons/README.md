@@ -18,11 +18,11 @@ the pin is tapped. Each file is `<slug>.svg`. Founder, 2026-12-31: "animate icon
 | --- | --- | --- |
 | `churches-ministries` | Phosphor `church` | sun rays pop out from behind it |
 | `hospitality-cafes` | AnimateIcons `coffee` | it slides out through the ring with the coffee piling up behind, slides back, tips and sloshes, and a drop jumps out and in |
-| `recreation-sport` | AnimateIcons `footprints` | two steps forward (each old print goes back and a new one lands in front), a twist of the toes and a twirl |
+| `recreation-sport` | AnimateIcons `footprints` | four quick steps forward: each old print goes back and a new one lands in front |
 | `media-broadcasting` | AnimateIcons `radio` | one smooth pulse from the dot to the outer waves, twice |
-| `retail-shopping` | AnimateIcons `shopping-bag` | one handle flips up at the front and one comes up from behind, it is carried with a swing and put down |
+| `retail-shopping` | AnimateIcons `shopping-bag` | both handles are lifted to one grip, it swings from there and is put down |
 | `health-wellness` | AnimateIcons `stethoscope` | a swell of water runs up the tube to the ears and back |
 | `education-training` | AnimateIcons `book-open` | it shuts, opens, three pages go by and it stops on the last |
 | `arts-creative` | AnimateIcons `palette` | four even beats: each dab moves on one place, the last is tossed back to the first |
 | `christian-businesses` | AnimateIcons `store` | it pops open, folds down into a stack and builds back up |
-| `safe-spaces` | AnimateIcons `heart` | it cracks, two hands come up and hold it, the crack closes, it beats, and they let it go whole |
+| `safe-spaces` | AnimateIcons `heart` | it swells, nine tenths at once and the last tenth slowly, then shrinks right down and bounces back |
