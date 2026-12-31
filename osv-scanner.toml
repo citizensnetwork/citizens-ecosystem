@@ -57,6 +57,14 @@
 # 2026-12-29: six more in tar 8.0.5 (two High, fixed by 8.1.6) turned the gate
 # red again, seen on #514 and unrelated to it: `@capacitor/cli>tar` -> ~8.1.6.
 # The call above was tried again with 8.1.12.
+# 2026-12-30: one more in tar (GHSA-q375-c72j-q2hj, fixed 8.2.1) and one in
+# minimatch 11.0.10 (GHSA-p9q2-3w37-w9wr, fixed 11.0.25) turned the gate red on
+# main, unrelated to #514 and #516 where they were seen: tar -> ^8.2.1 (the call above
+# tried again with 8.2.3) and `minimatch@<11.0.25` -> ^11.0.25.
+# 2026-12-31: three Medium in glob 14.0.7 (one fixed only by 15.0.5) turned the
+# gate red again, unrelated to #516 where it was seen: `glob@>=9.0.0 <15.0.5` ->
+# ^15.0.5. Only rimraf 6 (in @capacitor/cli) uses it, through `glob`/`globSync`;
+# deleting by a pattern was tried with the raised version.
 #
 # 2026-12-21: two new High advisories turned the gate red on main (first seen on
 # the push of #488; unrelated to that change): parse5 8.0.1 (GHSA-wp8c-jm64-5g84,

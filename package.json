@@ -62,7 +62,7 @@
       "baseline-browser-mapping@2.10.41": ">=2.11.0",
       "semver@>=7.0.0 <7.8.6": "^7.8.6",
       "minimatch@<11.0.25": "^11.0.25",
-      "glob@>=9.0.0 <14.0.6": "^14.0.7",
+      "glob@>=9.0.0 <15.0.5": "^15.0.5",
       "braces": "link:./packages/braces-patched",
       "picomatch@<3": "link:./packages/picomatch-2-patched",
       "picomatch@>=3": "link:./packages/picomatch-4-patched",

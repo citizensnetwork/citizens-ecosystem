@@ -12,6 +12,7 @@ import {
   ownPagesSource,
   proxyRewrites,
   robotsTxt,
+  SEARCHABLE_APPS,
   securityHeaders,
   sitemapXml,
 } from '../config/hub-config';
@@ -166,7 +167,9 @@ describe('hubRedirects', () => {
     const appPages = config.match(/const APP_PAGES = \[([\s\S]*?)\]/)?.[1] ?? '';
     const segments = new Set<string>([
       ...[...appPages.matchAll(/"([a-z-]+)"/g)].map((m) => m[1] as string),
-      ...[...config.matchAll(/toApp\("\/([a-z-]+)\/:/g)].map((m) => m[1] as string),
+      ...[...config.matchAll(/to(?:App|Screen|Listing)\("\/([a-z-]+)\/:/g)].map(
+        (m) => m[1] as string,
+      ),
     ]);
     expect(segments.size, 'the route table could not be read').toBeGreaterThan(10);
     expect([...CONNECT_ROOT_PAGES].sort()).toEqual([...segments].sort());
@@ -308,6 +311,20 @@ describe('robots.txt and sitemap.xml', () => {
     expect(lines).toContain('Allow: /');
     for (const slug of APP_SLUGS) expect(lines).toContain(`Disallow: /citizens/${slug}/api/`);
     expect(lines).toContain(`Sitemap: ${SITE_ORIGIN}/sitemap.xml`);
+  });
+
+  it('lets a search engine draw Connect’s pages (its public API only) and names Connect’s own sitemap, which Connect serves', () => {
+    const lines = robotsTxt().split('\n');
+    expect([...SEARCHABLE_APPS]).toEqual(['connect']);
+    expect(lines.filter((l) => l.startsWith('Allow: ') && l !== 'Allow: /')).toEqual([
+      'Allow: /citizens/connect/api/v1/',
+    ]);
+    expect(lines).toContain(`Sitemap: ${SITE_ORIGIN}/citizens/connect/sitemap.xml`);
+    const config = readFileSync(
+      fileURLToPath(new URL('../../connect/next.config.ts', import.meta.url)),
+      'utf8',
+    );
+    expect(config).toContain('source: "/sitemap.xml"');
   });
 
   it('the sitemap lists the hub’s own indexable pages only (no app, no noindex page)', () => {

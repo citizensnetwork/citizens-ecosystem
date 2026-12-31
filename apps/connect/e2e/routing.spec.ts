@@ -286,6 +286,37 @@ test.describe("Every public screen has its own URL and survives a reload", () =>
   });
 });
 
+test.describe("A page opened by its link never says it is not there while it is still being read", () => {
+  for (const [url, name, title] of [
+    [`/c/${SLUG}`, "profile", CONTRIBUTOR.full_name],
+    [`/p/${PLACE_ID}`, "place", PLACE.name],
+    [`/e/${EVENT_ID}`, "event", EVENT.title],
+    [`/e/${FAR_EVENT_ID}`, "event", FAR_EVENT.title],
+  ] as const) {
+    for (const slow of ["the listing itself", "the lists"] as const) {
+      test(`${url}, when ${slow} takes a while`, async ({ page }) => {
+        await openDemo(page);
+        await page.route(slow === "the lists" ? /\/api\/v1\/(events|places|contributors)\?/ : /\/api\/v1\/(events|places|contributors)\/[^/?]+$/, async (route) => {
+          await new Promise((done) => setTimeout(done, 1500));
+          await route.fallback();
+        });
+        // every "not found" that ever stands on the page, however briefly
+        await page.addInitScript(() => {
+          const said: string[] = [];
+          (window as unknown as { __said: string[] }).__said = said;
+          new MutationObserver(() => {
+            const found = /[^\n]*not (be )?found[^\n]*/i.exec(document.body?.innerText ?? "");
+            if (found) said.push(found[0]);
+          }).observe(document, { childList: true, subtree: true, characterData: true });
+        });
+        await page.goto(url);
+        await expect(page.locator(`[data-screen="${name}"]`).getByRole("heading", { name: title }).first()).toBeVisible({ timeout: 20_000 });
+        expect(await page.evaluate(() => (window as unknown as { __said: string[] }).__said)).toEqual([]);
+      });
+    }
+  }
+});
+
 test.describe("Old links and aliases keep working, and are tidied", () => {
   test("/index.html?c=<slug> and /c/<slug> both open the listing, and the bar shows /c/<slug>", async ({ page }) => {
     await openDemo(page);

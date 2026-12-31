@@ -385,7 +385,7 @@ function Desk({ kind, item, display, dark }: { kind: Kind; item: Org; display: u
     body ? ReactDOM.createPortal(h(S.Preview, { type: kind, item, display }, h(S.Shown, { type: kind, item, view: 'page' })), body) : null);
 }
 
-/** What somebody gets who is sent the link: the photo, the name, the first of their words. The same three the link itself carries (api/share). */
+/** What somebody gets who is sent the link: the photo, the name, the first of their words. The same three the link itself carries (src/lib/search/pages.ts, `shared`). */
 function SharedLink({ s: { item, org } }: { s: SeenAt }) {
   const photo = item.pagePlain ? '' : shot(item.coverPhoto || '');
   const logo = shot(item.logo || item.profilePhoto || (org && org.profilePhoto) || '');

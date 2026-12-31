@@ -38,6 +38,8 @@ const FONT_DIR = 'vendor/fonts';
 /**
  * The pre-React boot screen: the same crown, ring and wash as the React LoadingSplash (app/auth.tsx), so the hand-over
  * is still. It is in #root, so React's first render replaces it. "Connecting the Kingdom" sits low, out of the way.
+ * The page's own words stand behind it (.cc-read: scripts/search-head.js). They are set in the phone's own font: in a web font
+ * they would fetch one before the scripts, which put the guest button 140 ms later on a slow connection.
  */
 const BOOT_CSS = `
 .cc-boot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;
@@ -47,6 +49,7 @@ const BOOT_CSS = `
   border-top-color:var(--gold);animation:cc-boot-spin 1s linear infinite}
 .cc-boot-words{position:absolute;left:0;right:0;bottom:max(10dvh,24px);margin:0;text-align:center;
   font:600 13px/1.4 Manrope,ui-sans-serif,system-ui,sans-serif;letter-spacing:.02em;color:var(--boot-ink)}
+.cc-read{font-family:ui-sans-serif,system-ui,sans-serif}
 @keyframes cc-boot-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.cc-boot-ring{animation-duration:3s}}
 `;

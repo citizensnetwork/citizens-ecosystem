@@ -3,5 +3,7 @@ Allow: /
 Disallow: /citizens/connect/api/
 Disallow: /citizens/vision/api/
 Disallow: /citizens/wear/api/
+Allow: /citizens/connect/api/v1/
 
 Sitemap: https://219.co.za/sitemap.xml
+Sitemap: https://219.co.za/citizens/connect/sitemap.xml

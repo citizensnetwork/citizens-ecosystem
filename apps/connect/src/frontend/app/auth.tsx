@@ -287,6 +287,9 @@ function AuthScreen() {
         // slogan carousel — same gap as crown→scripture (equal rhythm either side of the title)
         SLOGAN && h('div', { className: 'mt-7' }, h(SloganCarousel)),
 
+        // what is here, in the words people look for it with
+        W.t('screen.signIn.about') && h('p', { className: 'font-brand text-sm text-center leading-relaxed mt-6', 'data-landing-about': '' }, W.t('screen.signIn.about')),
+
         // circular Google sign-in, then the email-code option, then the guest link
         h('div', { className: 'flex flex-col items-center gap-4 mt-12 w-full' },
           h('button', {
@@ -312,7 +315,7 @@ function AuthScreen() {
         // Privacy and Terms, visible without opening a menu: TikTok's app review looks for them on the site's
         // front door, and anyone should be able to read them before signing in.
         h('p', { className: 'font-brand text-xs text-muted-foreground mt-10', 'data-legal-links': '' },
-          legalLink('/privacy', 'Privacy'), ' · ', legalLink('/terms', 'Terms'))
+          legalLink('/browse', 'What\u2019s on'), ' · ', legalLink('/about', 'About'), ' · ', legalLink('/privacy', 'Privacy'), ' · ', legalLink('/terms', 'Terms'))
 
       )));
 }

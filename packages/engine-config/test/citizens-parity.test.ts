@@ -109,7 +109,7 @@ describe('the home-screen app', () => {
     expect(existsSync(resolve(ROOT, `${CONNECT}/src/frontend/${config.app.logoSrc}`))).toBe(true);
   });
 
-  it('has no legal page and no description tag, as today', () => {
+  it('has no legal page, and its descriptions are written by the build (apps/connect/config/search-words.json)', () => {
     expect(config.legal).toEqual({});
     expect(world.t('meta.description')).toBe('');
     expect(raw(`${CONNECT}/src/frontend/index.html`)).not.toMatch(/<meta[^>]+name="description"/);
@@ -447,6 +447,10 @@ describe('vocabulary', () => {
       text: '"Now, therefore, you are no longer strangers and foreigners, but fellow —"',
     },
     'screen.signIn.epigraphNumber': { files: [`${APP}/auth.tsx`], text: '19' },
+    'screen.signIn.about': {
+      files: [`${APP}/auth.tsx`],
+      text: 'Christian businesses, events, media, art, courses, markets and freelancers, all on one map',
+    },
     'screen.listing.whereDirectory': {
       files: [`${APP}/data.tsx`, email],
       text: 'in Kingdom Discovery',

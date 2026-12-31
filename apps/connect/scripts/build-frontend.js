@@ -38,7 +38,9 @@ const esbuild = require('esbuild');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { buildFrontend } = require('@citizens/frontend-build');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { basePathFromEnv } = require('@citizens/ecosystem');
+const { appPath, basePathFromEnv, SITE_ORIGIN } = require('@citizens/ecosystem');
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { screenPages } = require('./search-head');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const frontendConfig = require('./frontend-config');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -99,6 +101,25 @@ function assertMaplibreVendorInSync(rootDir) {
 }
 assertMaplibreVendorInSync(path.join(__dirname, '..'));
 
+/**
+ * What search reads on the screens that are the same for everybody: the map's words go into index.html, and each other screen gets a copy
+ * of the page with its own title, description and heading as screens/<name>.html (next.config.ts serves it at the screen's address).
+ */
+function writeSearchPages(rootDir, dest) {
+  const words = JSON.parse(fs.readFileSync(path.join(rootDir, 'config', 'search-words.json'), 'utf8'));
+  const manifest = JSON.parse(fs.readFileSync(path.join(rootDir, 'public', 'manifest.json'), 'utf8'));
+  const index = path.join(dest, 'index.html');
+  const mobile = process.argv.includes('--mobile');
+  const site = SITE_ORIGIN + appPath('connect');
+  const pages = screenPages(fs.readFileSync(index, 'utf8'), words, {
+    site, prefix: mobile ? '' : basePathFromEnv('connect'), siteName: manifest.name, image: `${site}/icons/icon-512.png`,
+  });
+  fs.writeFileSync(index, pages.home);
+  if (mobile) return; // the phone app opens index.html for every screen, and nobody searches it
+  fs.mkdirSync(path.join(dest, 'screens'), { recursive: true });
+  for (const [screen, html] of Object.entries(pages)) if (screen !== 'home') fs.writeFileSync(path.join(dest, 'screens', `${screen}.html`), html);
+}
+
 async function main() {
   const rootDir = path.join(__dirname, '..');
   // Tailwind (compiled here at build time, not by a CDN in every visitor's browser), the self-hosted fonts and the
@@ -147,6 +168,7 @@ async function main() {
     stylesheets: [{ href: 'assets/tailwind.css', css: styles.css }],
     scripts: vendor.scripts,
   });
+  writeSearchPages(rootDir, result.dest);
   copyFontFiles(result.dest, styles.fontFiles);
   console.log(`[build-frontend] Copied ${styles.fontFiles.length} font files → ${path.basename(result.dest)}/vendor/fonts/`);
   console.log(`[build-frontend] lucide: ${vendor.iconNames.length} icons named in the source`);

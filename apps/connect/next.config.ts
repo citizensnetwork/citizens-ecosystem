@@ -4,10 +4,6 @@ import type { NextConfig } from "next";
 // as ESM when it contains require(), which throws "exports is not defined".
 // This file stays free of runtime imports. __dirname is the CommonJS global
 // the compiler preserves; two levels up from apps/connect is the monorepo root.
-// The apps that draw a link before anybody opens it: LINK_READER_PATTERN of src/lib/contributors/shareCard.ts, copied here for the same
-// reason. src/__tests__/frontend/routeRewrites.test.ts fails if the two ever differ.
-const LINK_READER_PATTERN =
-  ".*(?:WhatsApp|facebookexternalhit|Facebot|meta-externalagent|Twitterbot|LinkedInBot|TelegramBot|Slackbot|Slack-ImgProxy|Discordbot|SkypeUriPreview|Pinterestbot|redditbot|Iframely|vkShare|Viber).*";
 const outputFileTracingRoot = __dirname.replace(/\\/g, "/").split("/").slice(0, -2).join("/");
 
 // The static HTML frontend loads every script, style and font from this origin since QA plan PRs F1 and F2
@@ -31,6 +27,15 @@ const FRONTEND_IMG_CDN    = "https://images.unsplash.com";
 const APP_PAGES = [
   "map", "discover", "explore", "do", "lets", "community", "me", "messages", "notifications",
   "settings", "apply", "onboarding", "dashboard", "admin",
+];
+
+// The screens that read the same for everybody: the build writes each its own copy of the page, with its title, description and heading
+// (scripts/build-frontend.js, writeSearchPages; the words are config/search-words.json). The map is index.html itself.
+const SCREEN_PAGES = ["explore", "do", "lets", "community"];
+// A person's own screens, and what the public API answers: never in a search result. Only /api/v1: /browse, /about, /sitemap.xml and the
+// listings are answered from under /api too, and must never be told to stay out. (robots.txt closes the rest of /api: apps/hub/config.)
+const NOT_FOR_SEARCH = [
+  "/me", "/messages/:path*", "/notifications", "/settings", "/apply", "/onboarding", "/dashboard/:path*", "/admin/:path*", "/u/:handle", "/upgrade/:path*", "/api/v1/:path*",
 ];
 
 // The legal pages, each served from public/legal/<page>.html (see rewrites() below).
@@ -163,6 +168,8 @@ const nextConfig: NextConfig = {
   // actual cause of prod's blank map/DB (turbo.json env-var work was real but
   // unrelated). Wear's next.config.js already uses this same pattern.
   outputFileTracingRoot,
+  // The pages search reads are the app's own page with words put in, so the file travels with the routes that read it (src/lib/search/shell.ts).
+  outputFileTracingIncludes: { "/api/page/**": ["./public/index.html"], "/api/browse/**": ["./public/index.html"] },
   poweredByHeader: false,
   images: {
     remotePatterns: [
@@ -196,22 +203,22 @@ const nextConfig: NextConfig = {
   // address bar to the new form on load).
   async rewrites() {
     const toApp = (source: string) => ({ source, destination: "/index.html" });
-    // The apps that draw a link before it is opened cannot run the page, so they get its name, words and picture
-    // (lib/contributors/shareCard). They stand first: a person never matches them.
-    const reader = [{ type: "header" as const, key: "user-agent", value: LINK_READER_PATTERN }];
-    const toCard = (kind: string) => ({ source: `/${kind}/:key`, has: reader, destination: `/api/share/${kind}/:key` });
+    const toScreen = (source: string, screen = source.split("/")[1]) => ({ source, destination: `/screens/${screen}.html` });
+    // One listing: the same page with its name, words and links already in it (src/app/api/page).
+    const toListing = (source: string, kind: string) => ({ source, destination: `/api/page/${kind}/:key` });
     return [
-      ...["c", "p", "e"].map(toCard),
       toApp("/"),
-      ...APP_PAGES.map((page) => toApp(`/${page}`)),
+      ...APP_PAGES.filter((page) => !SCREEN_PAGES.includes(page) && page !== "discover").map((page) => toApp(`/${page}`)),
+      ...SCREEN_PAGES.map((page) => toScreen(`/${page}`)),
+      toScreen("/discover", "explore"), // its old address
       toApp("/messages/:id"),
       toApp("/dashboard/:tab"),
       toApp("/admin/:tab"),
-      toApp("/lets/:slug"),
-      toApp("/e/:id"),
-      toApp("/e/:id/updates/:update"),
-      toApp("/p/:id"),
-      toApp("/c/:slug"),
+      toScreen("/lets/:slug"),
+      toListing("/e/:key", "e"),
+      toListing("/e/:key/updates/:update", "e"),
+      toListing("/p/:key", "p"),
+      toListing("/c/:key", "c"),
       toApp("/u/:handle"),
       // Token is required. A bare /upgrade is not a screen and stays a 404.
       toApp("/upgrade/:token"),
@@ -219,6 +226,12 @@ const nextConfig: NextConfig = {
       // The plain legal pages (Connected accounts, Phase 2): static HTML that needs no JavaScript, so Meta's review and
       // any crawler can read them. Built from src/frontend/legal/ into public/legal/.
       ...LEGAL_PAGES.map((page) => ({ source: `/${page}`, destination: `/legal/${page}.html` })),
+      // Plain pages that need no script: the lists of real listings, About, and the addresses search should know (src/lib/search).
+      { source: "/browse", destination: "/api/browse" },
+      { source: "/browse/:kind", destination: "/api/browse/:kind" },
+      { source: "/browse/:kind/:category", destination: "/api/browse/:kind/:category" },
+      { source: "/about", destination: "/api/browse/about" },
+      { source: "/sitemap.xml", destination: "/api/sitemap" },
       // Old address: "/api/*" (empty until NEXT_PUBLIC_BASE_PATH is set).
       ...oldAddress.rewrites,
     ];
@@ -247,6 +260,7 @@ const nextConfig: NextConfig = {
           { key: "Reporting-Endpoints", value: `csp="${CSP_REPORT_PATH}"` },
         ],
       },
+      ...NOT_FOR_SEARCH.map((source) => ({ source, headers: [{ key: "X-Robots-Tag", value: "noindex" }] })),
       // Hashed build outputs: cached for a year (QA plan PR F2). After the security rule, which stays first.
       ...IMMUTABLE_SOURCES.map((source) => ({
         source,
