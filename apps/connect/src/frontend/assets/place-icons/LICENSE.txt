@@ -1,6 +1,6 @@
 The place icons in this folder, and the licences of the projects they come from.
 
-== AnimateIcons (nine icons and their movement) ==
+== AnimateIcons (nine icons) ==
 
 MIT License
 

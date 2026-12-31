@@ -239,7 +239,7 @@ const PLACE_ICONS = [
   'churches-ministries', 'hospitality-cafes', 'recreation-sport', 'media-broadcasting', 'retail-shopping', 'health-wellness',
   'education-training', 'arts-creative', 'christian-businesses', 'safe-spaces',
 ];
-const PLACE_ICONS_V = '20261231c';
+const PLACE_ICONS_V = '20261231d';
 const PLACE_ICON_PX = 24;
 const placeArt = new Map<string, Promise<Element | null>>();
 function placeIcon(m: { type?: string; category?: string } | null) {

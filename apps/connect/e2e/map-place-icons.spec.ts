@@ -61,7 +61,9 @@ test.describe("an icon in its circle", () => {
   for (const file of FILES) {
     test(`${file}: in the middle, clear of the ring while it moves, and it ends as it began`, async ({ page }) => {
       const svg = readFileSync(join(DIR, file), "utf8");
-      const [still, ...moving] = await ink(page, svg, [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.8, 1, 1.2, 1.4, 1.7, 2, 2.39]);
+      const lasts = Math.max(...[...svg.matchAll(/dur="([\d.]+)s"/g)].map((m) => Number(m[1])));
+      expect(lasts).toBeLessThan(4); // well inside the shortest wait before its next turn
+      const [still, ...moving] = await ink(page, svg, [0, ...Array.from({ length: 24 }, (_, i) => ((i + 1) / 24) * lasts - 0.001)]);
       expect(still.dark).toBeGreaterThan(0);
       expect(Math.abs(still.left - still.right)).toBeLessThan(1.25);
       expect(Math.abs(still.top - still.bottom)).toBeLessThan(2);
