@@ -18,12 +18,19 @@ export const COVER_IMAGE = `${PUBLIC_SITE}/${COVER}`;
 /** The pages the front door serves for all of Citizens (apps/hub), not this app. */
 const FRONT_DOOR = SITE_ORIGIN + PATH_ROOT;
 
-/** A door in the config: `path` is a page of this app, `front` one of the front door's. */
-interface Door { name: string; path?: string; front?: string }
+/** Our own number, as data (+27…) and as a chat. */
+export const OUR_NUMBER = words.contact.whatsapp.replace(/[^\d+]/g, "");
+const OUR_CHAT = `https://wa.me/${OUR_NUMBER.slice(1)}`;
+
+/** A door in the config: `path` is a page of this app, `front` one of the front door's, `chat` our own WhatsApp. */
+interface Door { name: string; path?: string; front?: string; chat?: boolean }
 /** A part of a page in our own words: sentences, a list, and where to go next. */
 export interface Part { heading: string; lines?: string[]; list?: string[]; links?: { name: string; path: string }[] }
 export const partsOf = (said: readonly (Omit<Part, "links"> & { links?: Door[] })[]): Part[] =>
-  said.map((x) => ({ ...x, links: (x.links ?? []).map((d) => ({ name: d.name, path: d.path ?? FRONT_DOOR + (d.front ?? "") })) }));
+  said.map((x) => ({
+    ...x, ...(x.lines && { lines: x.lines.map((l) => fill(l, { whatsapp: words.contact.whatsapp })) }),
+    links: (x.links ?? []).map((d) => ({ name: d.name, path: d.chat ? OUR_CHAT : d.path ?? FRONT_DOOR + (d.front ?? "") })),
+  }));
 
 export type Kind = keyof typeof words.kinds;
 export const KINDS = Object.keys(words.kinds) as Kind[];

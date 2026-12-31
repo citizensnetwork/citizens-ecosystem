@@ -19,7 +19,7 @@ A shared link (WhatsApp, Facebook, X, Slack) is drawn from the same page: the na
 - `/browse` shows the real listings themselves (`browse.shown` of each kind) and fills as they join. `/about` says only what works today; what is planned is called planned. Its longer story is on the front door's pages (`apps/hub/src/lib/content.ts`), and it links there instead of repeating them.
 - A category list is offered to search from `openToSearch.category` real listings. Below that it opens, carries `noindex`, and nothing links to it.
 - Titles use the words people type ("Christian events in Pretoria"). The Kingdom phrases are the tagline and the voice of About.
-- No phone number, e-mail address or person's name is read for these pages. A service offered by a person, not an organisation, is left out.
+- No phone number, e-mail address or person's name is read from a listing for these pages. The one number on them is our own business number, `contact.whatsapp` in the config, shown on About. A service offered by a person, not an organisation, is left out.
 - Never repeat or hide words to rank. Google's spam policies name keyword stuffing, lists of towns, doorway pages and hidden text.
 - The words behind the boot screen use the phone's own font. In a web font they fetched 27 KB before the scripts and put the guest button about 140 ms later on slow 4G (`cold-entry.spec.ts` keeps it within 3 s).
 - No `llms.txt`: Google says it does not use one.
