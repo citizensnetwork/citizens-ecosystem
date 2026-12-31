@@ -115,6 +115,8 @@ describe("when we ask", () => {
     h.advance(1000); h.w.settle(); await h.flush();     // the map settles again in the same area
     expect(h.w.requests).toBe(1);
     expect(h.loads).toHaveLength(1);
+    await h.answer(0, OK());                            // and that answer still counts, or the globe never comes
+    expect(h.w.peek()).toMatchObject({ areaId: PTA, status: "ready", data: { ok: true } });
   });
   it("asks again when a different area comes into view, and reuses a fresh answer when it comes back", async () => {
     const h = harness();
