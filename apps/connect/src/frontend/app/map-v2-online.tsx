@@ -58,7 +58,8 @@ function createWatcher(o) {
   const setT = o.setTimer || ((fn, ms) => setTimeout(fn, ms));
   const clearT = o.clearTimer || ((t) => clearTimeout(t));
   let timer = null;
-  let seq = 0;
+  let seq = 0;                                   // the newest look
+  let asked = 0;                                 // the newest question: a later look at the same area must not throw its answer away
   let dead = false;
   const cache: Record<string, { at: number; data: Listed }> = {};                  // areaId -> { at, data }
   const state = { areaId: null, status: 'idle', data: null };
@@ -92,8 +93,9 @@ function createWatcher(o) {
     if (hit) { push({ areaId, status: 'ready', data: hit.data }); return; }
     push({ areaId, status: 'loading', data: areaId === state.areaId ? state.data : null });
     api.requests += 1;
+    const ask = ++asked;
     const r = await o.load(areaId);
-    if (dead || mine !== seq || state.areaId !== areaId) return;   // the map moved on: this answer is for somewhere else
+    if (dead || ask !== asked || state.areaId !== areaId) return;   // the map moved on: this answer is for somewhere else
     if (r && r.ok) { cache[areaId] = { at: now(), data: r }; push({ status: 'ready', data: r }); }
     else push({ status: 'error', data: null });
   }
