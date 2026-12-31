@@ -264,6 +264,37 @@ test.describe("the globe on a phone (real touch)", () => {
     expect(servingRequests(api)).toHaveLength(2);
   });
 
+  // ── it hides where nobody online is, as softly as it came (founder, 2026-12-31) ──
+  test("it starts to fade while the map still moves, takes no tap on the way, and the buttons under it stay where they are", async ({ page }) => {
+    await openAtPretoria(page, { [PTA]: TWO });
+    await expect(globe(page)).toHaveCount(1);
+    await expect(globe(page)).toHaveCSS("opacity", "1");
+    const under = () => page.locator(".maplibregl-ctrl-bottom-right .maplibregl-ctrl-group:not([data-mv2='globe-host'])").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+    const before = await under();
+    const seen = await page.evaluate(([sel, lng, lat]) => new Promise<{ at: number[]; tap: boolean; kept: boolean }>((done) => {
+      const w = window as unknown as { __ccMap: MapHook };
+      const el = document.querySelector<HTMLElement>(sel as string)!;
+      const r = el.getBoundingClientRect();
+      const at: number[] = [];
+      let tap = false;
+      w.__ccMap.jumpTo({ center: [lng, lat], zoom: 4 }, { originalEvent: {} });
+      const frame = () => {
+        if (!el.isConnected || at.length > 120) return done({ at, tap, kept: el.isConnected });
+        if (el.hasAttribute("data-away")) { at.push(Number(getComputedStyle(el).opacity)); tap = tap || el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); }
+        requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+    }), [GLOBE, PRETORIA.lng, PRETORIA.lat] as const);
+    expect(seen.kept).toBe(false);
+    expect(seen.tap).toBe(false);
+    expect([...seen.at].sort((a, b) => b - a)).toEqual(seen.at);          // only ever down
+    expect(seen.at.some((o) => o > 0 && o < 1)).toBe(true);               // a fade, not a jump
+    expect(await under()).toEqual(before);
+    await jump(page, PRETORIA.lng, PRETORIA.lat, 11);
+    await expect(globe(page)).toHaveCSS("opacity", "1");
+    expect(await under()).toEqual(before);
+  });
+
   test("the areas fail to load once: the globe comes at the next settle, not only after a reopen", async ({ page }) => {
     const { extra } = installOnlineApi({ [PTA]: TWO });
     let fail = true;
@@ -320,6 +351,9 @@ test.describe("looks and settings", () => {
     await openAtPretoria(page, { [PTA]: TWO });
     await expect(globe(page)).toHaveCount(1);
     expect(await globe(page).evaluate((e) => getComputedStyle(e).animationDuration)).toMatch(/^0(\.0+)?m?s$/);
+    expect(await globe(page).evaluate((e) => getComputedStyle(e).transitionDuration)).toMatch(/^0(\.0+)?m?s$/);
+    await jump(page, PRETORIA.lng, PRETORIA.lat, 4);
+    await expect(globe(page)).toHaveCount(0);
   });
   test("by default it fades in over one short moment, and nothing loops", async ({ page }) => {
     await openAtPretoria(page, { [PTA]: TWO });

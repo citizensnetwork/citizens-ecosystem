@@ -138,6 +138,7 @@ function glyphSvg(inner, part: string) {
 
 // Place / Event / Idea keep the old silhouettes; the hairline is a wider dark stroke under the
 // white one, and the glyph colour is picked per fill. Geometry mirrors map.tsx pinSvg.
+const PLACE_PIN = 34; // a place's circle, without its shadow line
 function shapeSvg({ shape, hex, glyph, pinType }: { shape: string; hex: any; glyph: any; pinType: string }) {
   // Rest size only. Selection grows the pin with a CSS transform, so the SVG is not rebuilt.
   const selected = false;
@@ -156,7 +157,7 @@ function shapeSvg({ shape, hex, glyph, pinType }: { shape: string; hex: any; gly
     gsize = Math.round(h * 0.58); gx = pad + cx - gsize / 2; gy = pad + h / 2 - gsize / 2;
     w = W; h = H;
   } else {
-    const dd = selected ? 38 : 30, pad = 3, W = dd + pad * 2, c = pad + dd / 2;
+    const dd = shape === 'place' ? PLACE_PIN : 30, pad = 3, W = dd + pad * 2, c = pad + dd / 2;
     body = '<circle data-mv2="shape-hair" cx="' + c + '" cy="' + c + '" r="' + (dd / 2 - 1.25) + '"/>' +
       '<circle data-mv2="shape" cx="' + c + '" cy="' + c + '" r="' + (dd / 2 - 1.25) + '" fill="' + hex + '"/>';
     gsize = Math.round(dd * 0.46); gx = c - gsize / 2; gy = c - gsize / 2;
@@ -229,6 +230,58 @@ function iconBody(root, bodyEl, icon) {
   bodyEl.appendChild(shade);
   bodyEl.appendChild(box);
 }
+/**
+ * A place pin's icon (founder, 2026-12-31): one file per place category in assets/place-icons (its README has the source and licence), black
+ * and white in the pin's circle. It is put in the page as shapes, not as a picture, so it takes the pin's colour and can be moved when it is
+ * its turn (movePlaces). Until its file is here, or when it does not come, the pin keeps its plain glyph.
+ */
+const PLACE_ICONS = [
+  'churches-ministries', 'hospitality-cafes', 'recreation-sport', 'media-broadcasting', 'retail-shopping', 'health-wellness',
+  'education-training', 'arts-creative', 'christian-businesses', 'safe-spaces',
+];
+const PLACE_ICONS_V = '20261231a';
+const PLACE_ICON_PX = 24;
+const placeArt = new Map<string, Promise<Element | null>>();
+let placeCopies = 0;
+function placeIcon(m: { type?: string; category?: string } | null) {
+  if (!m || m.type !== 'place' || !m.category || PLACE_ICONS.indexOf(m.category) < 0) return null;
+  return (window.CC_ROUTES ? window.CC_ROUTES.appUrl : (u: string) => u)('/assets/place-icons/' + m.category + '.svg?v=' + PLACE_ICONS_V);
+}
+function readIcon(text: string) {
+  const root = new DOMParser().parseFromString(text, 'image/svg+xml').documentElement;
+  return root.localName === 'svg' && root.namespaceURI === NS ? root : null;
+}
+/** The drawing of one category, asked for once; one that did not come is asked for again by the next pin that needs it. */
+function loadPlaceIcon(m: { type?: string; category?: string }) {
+  const url = placeIcon(m);
+  if (!url || typeof fetch !== 'function') return Promise.resolve(null);
+  const had = placeArt.get(url);
+  if (had) return had;
+  const art = fetch(url).then((r) => (r.ok ? r.text() : '')).then(readIcon).catch(() => null);
+  placeArt.set(url, art);
+  art.then((a) => { if (!a) placeArt.delete(url); });
+  return art;
+}
+/** Every category's drawing, asked for as the map opens, so the pins find them ready. */
+function loadPlaceIcons() { PLACE_ICONS.forEach((category) => { loadPlaceIcon({ type: 'place', category }); }); }
+/** One pin's own copy, in the middle of its circle. What it cuts out of itself is found by id, and an id is one per page. */
+function wearIcon(shape: SVGElement, art: Element) {
+  const copy = document.importNode(art, true);
+  const mine = 'pi' + (++placeCopies) + '-';
+  copy.querySelectorAll('[id]').forEach((el) => { el.id = mine + el.id; });
+  copy.querySelectorAll('[mask]').forEach((el) => { el.setAttribute('mask', (el.getAttribute('mask') || '').replace('#', '#' + mine)); });
+  const at = String((PLACE_PIN + 6 - PLACE_ICON_PX) / 2);
+  Object.entries({ x: at, y: at, width: String(PLACE_ICON_PX), height: String(PLACE_ICON_PX), 'data-mv2': 'place-icon' }).forEach(([k, v]) => copy.setAttribute(k, v));
+  const glyph = shape.querySelector(':scope > g');
+  if (glyph) glyph.replaceWith(copy); else shape.appendChild(copy);
+}
+/** Starts an icon's movement from its beginning. It plays once and ends as it began. */
+function playIcon(icon: Element) {
+  icon.querySelectorAll('animate, animateTransform').forEach((a) => {
+    const move = a as SVGAnimationElement;
+    if (typeof move.beginElement === 'function') move.beginElement();
+  });
+}
 // Events wear the live disc and tail, or their category's icon (eventIcon). Places wear the live filled circle.
 // Contributors are a pin only while they are out (popUpBody below); otherwise a profile status, shown through places and events.
 function discBody(root, m, hex, glyphInner, pinType: string) {
@@ -291,7 +344,7 @@ function popUpBody(root, m, deps, glyphInner) {
  * The ring of a Moment, gold until it was seen and grey after. It is part of the pin's body, drawn on the same centre as the circle it goes round, so it grows, shrinks
  * and fades with the icon; a dot wears its own ring (map-v2.css). [the box it is drawn on, its radius], in the pin's own pixels.
  */
-const MOMENT_RING = { place: [36, 17], event: [48, 26], popUp: [56, 30] };
+const MOMENT_RING = { place: [PLACE_PIN + 6, PLACE_PIN / 2 + 2], event: [48, 26], popUp: [56, 30] };
 function momentRing(m: { type?: string; popUp?: unknown }) {
   const [box, r] = m.popUp ? MOMENT_RING.popUp : m.type === 'place' ? MOMENT_RING.place : MOMENT_RING.event;
   const svg = document.createElementNS(NS, 'svg');
@@ -323,7 +376,9 @@ function build(m, deps) {
   } else if (m.type === 'place') {
     const bodyEl = document.createElement('span');
     bodyEl.setAttribute('data-mv2', 'body');
-    bodyEl.appendChild(shapeSvg({ shape: 'place', hex, glyph: glyphInner, pinType: 'place' }));
+    const shape = shapeSvg({ shape: 'place', hex, glyph: glyphInner, pinType: 'place' });
+    bodyEl.appendChild(shape);
+    loadPlaceIcon(m).then((art) => { if (art) wearIcon(shape, art); });
     root.appendChild(bodyEl);
   } else {
     const bodyEl = document.createElement('span');
@@ -498,7 +553,7 @@ const PEEK_LATE = 1000;  // overdue by more than this: a new first peek
 const PEEK_TICK = 250;   // how often the map asks who is due
 function peekers({ markers, selectedId, litId }: { markers?: any; selectedId?: any; litId?: any }) {
   if (selectedId || litId) return [];
-  const out = [];
+  const out: { id: string; el: HTMLElement }[] = [];
   markers.forEach((mk) => {
     const el = mk.getElement();
     if (mk._ccType !== 'event' || mk._ccDot || !el || el.style.display === 'none') return;
@@ -510,15 +565,16 @@ function peekers({ markers, selectedId, litId }: { markers?: any; selectedId?: a
 }
 // Who is due now. `times` (id -> when it peeks next) belongs to the caller. An event that is long overdue (the map was
 // moving, the page was hidden) gets a new first peek, so events never all go at once.
-function duePeeks(list, times, now, random: Fn) {
-  const first = () => now + random() * PEEK_FIRST;
+// `every` is the wait to the next one, `within` the longest wait for the first.
+function duePeeks<P extends { id?: string }>(list: P[], times: Map<string | undefined, number>, now: number, random: () => number, every: () => number = () => PEEK_EVERY, within = PEEK_FIRST): P[] {
+  const first = () => now + random() * within;
   const here = new Set(list.map((p) => p.id));
   Array.from(times.keys()).forEach((id) => { if (!here.has(id)) times.delete(id); });
   return list.filter((p) => {
     const at = times.get(p.id);
     if (at === undefined || now - at > PEEK_LATE) { times.set(p.id, first()); return false; }
     if (now < at) return false;
-    times.set(p.id, at + PEEK_EVERY);
+    times.set(p.id, at + every());
     return true;
   });
 }
@@ -528,6 +584,28 @@ function peek(opts) {
     p.el.setAttribute('data-peek', '');
     setTimeout(() => p.el.removeAttribute('data-peek'), PEEK_MS);
   });
+  return due.map((p) => p.id);
+}
+
+/**
+ * A place's icon moves too, less often than an event's: each waits its own 6 to 10 s, drawn again every time, so they never move together
+ * (founder, 2026-12-31). A dot, a faded pin and one hidden at this zoom stay still.
+ */
+const PLACE_GAP: [number, number] = [6000, 10000];
+function placeMovers(markers: Map<string, { getElement(): HTMLElement; _ccType?: string; _ccDot?: boolean; _ccId?: string }>) {
+  const out: { id?: string; icon: Element }[] = [];
+  markers.forEach((mk) => {
+    const el = mk.getElement();
+    if (mk._ccType !== 'place' || mk._ccDot || !el || el.style.display === 'none') return;
+    const icon = el.querySelector(".mv2-pin:not([data-dim]) [data-mv2='place-icon']");
+    if (icon) out.push({ id: mk._ccId, icon });
+  });
+  return out;
+}
+function movePlaces({ markers, times, now, random = Math.random }: { markers: Parameters<typeof placeMovers>[0]; times: Map<string | undefined, number>; now: number; random?: () => number }) {
+  const [least, most] = PLACE_GAP;
+  const due = duePeeks(placeMovers(markers), times, now, random, () => least + random() * (most - least), most);
+  due.forEach((p) => playIcon(p.icon));
   return due.map((p) => p.id);
 }
 
@@ -574,6 +652,7 @@ function layoutOnIdle({ markers, project, selectedId, showLabels }: { markers: a
 
 export const MapV2Pins = {
   photoShown, isPhoto, eventIcon, EVENT_ICONS, glyphColor, ariaLabelFor, comparePriority, overlapGroups, hiddenLabels,
+  placeIcon, PLACE_ICONS, PLACE_PIN, PLACE_ICON_PX, PLACE_GAP, loadPlaceIcons, playIcon, placeMovers, movePlaces,
   build, makeOperable, ensureLogo, PEEK_FIRST, PEEK_EVERY, PEEK_MS, PEEK_TICK, peekers, duePeeks, peek, applyDim, applyMatch, applySelected, applyLit, applyLayer, layerOf, layoutOnIdle, OVERLAP_PX,
   FOCUS_CIRCLE, focusRadius, isDot, applyDot,
   MAX_TAB_STOPS, chooseTabStops, applyTabStop,

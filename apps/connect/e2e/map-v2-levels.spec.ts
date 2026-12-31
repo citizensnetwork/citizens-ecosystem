@@ -150,9 +150,14 @@ for (const size of [{ name: "phone", width: 390, height: 844 }, { name: "desktop
       await expect(row).toBeVisible();
       const tags = row.getByRole("button", { pressed: false });
       expect(await tags.count()).toBeGreaterThanOrEqual(3);
-      const boxes = await tags.evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { top: Math.round(r.top), h: r.height }; }));
+      // drawn smaller, but a thumb gets 44px: a tap just above or under a tag still lands on it
+      const boxes = await tags.evaluateAll((els) => els.slice(0, 2).map((e) => {
+        const r = e.getBoundingClientRect(), mid = r.top + r.height / 2;
+        const on = (y: number) => e.contains(document.elementFromPoint(r.left + r.width / 2, y));
+        return { top: Math.round(r.top), thumb: on(mid - 21.5) && on(mid + 21.5) };
+      }));
       expect(new Set(boxes.map((b) => b.top)).size).toBe(1);
-      for (const b of boxes) expect(b.h).toBeGreaterThanOrEqual(44);
+      for (const b of boxes) expect(b.thumb).toBe(true);
       await shot(page, `${size.name}-1-search`);
       await page.goBack();
       await expect(row).toHaveCount(0);
@@ -191,6 +196,10 @@ for (const size of [{ name: "phone", width: 390, height: 844 }, { name: "desktop
       // a sideways swipe (a trackpad's sideways wheel here) chooses the card it settles on
       const row = page.locator("[data-row='peek']");
       const box = (await row.boundingBox())!;
+      // once "Previous" has finished gliding there: a swipe into that glide is pulled back to the card it was going to
+      const x = () => row.evaluate((e) => e.scrollLeft);
+      let was = NaN;
+      await expect.poll(async () => { const same = was === (was = await x()); return same; }, { intervals: [150] }).toBe(true);
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
       await page.mouse.wheel(400, 0);
       await expect.poll(async () => (await cardId(chosenCard(page))) !== pins[0], { timeout: 5_000 }).toBe(true);

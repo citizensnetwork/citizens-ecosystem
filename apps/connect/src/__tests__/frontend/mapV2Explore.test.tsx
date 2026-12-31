@@ -325,7 +325,7 @@ describe("the stylesheet and the wiring", () => {
   });
 
   it("keeps every nav, pill and Explore control at least a thumb's size", () => {
-    expect(read("src/frontend/assets/explore.css")).toMatch(/\[data-mv2='home-top'\]\.ex\{--ms-bar:50px\}/);
+    expect(read("src/frontend/assets/explore.css")).toMatch(/\[data-mv2='home-top'\]\.ex\{--ms-bar:var\(--hit\);/);
     expect(css).toMatch(/\[data-mv2='cat'\] \{[^}]*min-height: var\(--hit\)/);
     expect(read("src/frontend/assets/explore.css")).toMatch(/\.ex-grab\{[^}]*width:100%;height:28px/);
     expect(css).toMatch(/\[data-mv2='nav-toggle'\] \{[^}]*width: var\(--nav-btn\);[^}]*height: var\(--nav-btn\);/);
@@ -356,7 +356,7 @@ describe("the stylesheet and the wiring", () => {
       expect(build.indexOf("'map-v2-sheet.tsx'")).toBeLessThan(build.indexOf(`'${f}'`));
       expect(build.indexOf(`'${f}'`)).toBeLessThan(build.indexOf("'home.tsx'"));
     }
-    expect(read("src/frontend/app/map-v2-lib.tsx")).toContain("/assets/map-v2.css?v=20261231a");
+    expect(read("src/frontend/app/map-v2-lib.tsx")).toContain("/assets/map-v2.css?v=20261231b");
     const sheetCss = read("src/frontend/assets/map-v2.css");
     // raised: body scrolls; every child restates pan-y (overflow ends the chain)
     expect(sheetCss).toMatch(

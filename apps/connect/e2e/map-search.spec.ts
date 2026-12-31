@@ -51,6 +51,13 @@ for (const look of ["light", "dark"] as const) {
       await expect(tag(page, "learn")).toHaveCount(0);
       await expect(tray(page)).toHaveCount(0);
       await check("open");
+      // the bar's line is the crown's own line, and the bar stands as tall as the crown (founder, 2026-12-31)
+      const line = (sel: string) => page.locator(sel).evaluate((el) => { const s = getComputedStyle(el); return [s.borderTopWidth, s.borderTopColor, s.boxShadow.includes("0px 0px 0px")]; });
+      expect(await line("[data-mv2='home-top'] .kd-bar")).toEqual(["1px", (await line(".cn-phone-crown"))[1], false]);
+      expect(await page.getByRole("button", { name: "Close search" }).evaluate((el) => getComputedStyle(el).backdropFilter)).toBe("none");   // frost there blurs the line away
+      const crown = (await page.locator(".cn-phone-crown").boundingBox())!, bar = (await page.locator("[data-mv2='home-top'] .kd-bar").boundingBox())!;
+      expect(Math.abs(crown.y + crown.height / 2 - (bar.y + bar.height / 2))).toBeLessThanOrEqual(1);
+      expect(Math.abs(crown.height - bar.height)).toBeLessThanOrEqual(2);
 
       // answers: by its kind and by its own words, their pins alone on the map, under the tray and above the nav
       await field(page).fill("church");

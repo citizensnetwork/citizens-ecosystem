@@ -313,8 +313,8 @@
   --xp-dock-h: 64px;                        /* the sticky nav the crown becomes */
   --nav-lift: 20px;                         /* a phone's nav stands this far above the foot on every screen: the room the map's gold arrow needs */
   /* lowered strip hugs the cards (handle + square); foot dock sits outside the peek, not as empty band under cards */
-  --pp-card-w: 196px;                       /* a pin's card is the card of Explore's pull-up; a little smaller than drawn (founder, 2026-12-27) */
-  --pp-card-h: 188px;
+  --pp-card-w: 184px;                       /* a pin's card is the card of Explore's pull-up; a little smaller than drawn (founder, 2026-12-27, and again 12-31) */
+  --pp-card-h: 176px;
   --pp-ring: 6px;                           /* the room its gold ring needs above and under it */
   --pp-arrow-fade: 48px;                    /* sideways nav: tapered fade width (no bordered pill) */
   /* The cards close to the screen foot (founder mockup, 2026-12-13): handle, card, a tiny pad. */
@@ -449,6 +449,8 @@
   --ex-near-w: 480px;                       /* the pull-up on a wide screen... */
   --ex-near-left: 40px;                     /* ...in from the map's edge */
   --ex-beside-w: clamp(420px, 36vw, 520px); /* on a computer: the panel beside the map, as tall as the screen */
+  --ex-tag-h: 36px;                         /* a tag in the map's search and in the pull-up... */
+  --ex-tag-room: 4px;                       /* ...and what a thumb gets above and under it: 44px in all */
   --home-find-max: 560px;                   /* ...and the longest the map's search bar gets there */
   --z-ex-near: 1;                           /* inside the map's Explore host: the pull-up and its fade, under the nav */
   --z-ex-back: 46;                          /* "Back to Explore" over the map */
@@ -725,6 +727,11 @@
 }
 .mv2-pin:not(.is-selected):not(.is-lit) [data-mv2='shape-hair'] {
   stroke: none;
+}
+/* a place's own icon is one colour, the pin's */
+[data-mv2='place-icon'] {
+  overflow: visible;
+  color: var(--pin-glyph);
 }
 /* While Explore's pull-up is up, the chosen card's pin is gold, as its card's ring is (founder's drawing, approved 2026-12-26) */
 [data-mv2='home'][data-near] .mv2-pin.is-selected {
@@ -2719,7 +2726,7 @@ a[data-mv2='card2'],
 /* ── 4h. Online in this area (app/map-v2-online.tsx, issue #259): the globe button and its list ──
    The button lives in a MapLibre control group, so it sits with zoom and locate. It is a bare gold globe, three quarters
    of their tiles, with no tile of its own (founder, 2026-12-27); the whole tile's place still takes the finger: a fine dark edge and a small shadow keep it clear on any map. One
-   200 ms fade on first appearance (the duration token is 0 under reduced motion); nothing loops. */
+   200 ms fade in and out (the duration token is 0 under reduced motion); nothing loops. */
 .maplibregl-ctrl-group[data-mv2='globe-host']:not(:empty) {
   background: none;
   box-shadow: none;
@@ -2734,7 +2741,16 @@ a[data-mv2='card2'],
   justify-content: center;
   background: none;
   border-radius: var(--radius-full);
-  animation: mv2-globe-in var(--dur-base) var(--ease-enter) both;
+  animation: mv2-globe-in var(--dur-base) var(--ease-enter) backwards;
+  transition: opacity var(--dur-base) var(--ease-enter);
+}
+/* nobody online serves the area any more: it fades as it came, and takes no tap on the way (founder, 2026-12-31) */
+.maplibregl-ctrl-group button[data-mv2='globe'][data-away] {
+  opacity: 0;
+}
+[data-mv2='globe-host']:has([data-away]),
+[data-mv2='globe'][data-away] {
+  pointer-events: none;
 }
 /* the finger gets more than the eye sees, without reaching the button below */
 [data-mv2='globe']::after {

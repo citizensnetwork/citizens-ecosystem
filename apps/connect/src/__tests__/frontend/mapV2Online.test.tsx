@@ -30,11 +30,11 @@ const SUBURBS = [row(HAT, "Hatfield", "suburb", PTA, [-25.7487, 28.2389], [-25.7
 const PRETORIA_VIEW = { lat: -25.7479, lng: 28.2293, zoom: 11 };
 
 type Win = Record<string, unknown> & {
-  MapV2Online: { SETTLE_MS: number; FRESH_MS: number; createWatcher: (o: Record<string, unknown>) => Watcher; groupMain: (m: unknown[]) => { level: string; items: { name: string }[] }[]; Globe: React.ComponentType<Record<string, unknown>>; OnlineSheet: React.ComponentType<Record<string, unknown>> };
+  MapV2Online: { SETTLE_MS: number; FRESH_MS: number; HOLD_MS: number; createWatcher: (o: Record<string, unknown>) => Watcher; groupMain: (m: unknown[]) => { level: string; items: { name: string }[] }[]; Globe: React.ComponentType<Record<string, unknown>>; OnlineSheet: React.ComponentType<Record<string, unknown>> };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   MapV2Strings: { online: Record<string, any> };
 };
-type Watcher = { requests: number; settle: () => void; retry: () => void; dispose: () => void; peek: () => { areaId: string | null; status: string; data: unknown } };
+type Watcher = { requests: number; settle: () => void; glance: () => void; retry: () => void; dispose: () => void; peek: () => { areaId: string | null; status: string; data: unknown } };
 let W: Win;
 const backGuards: (() => void)[] = [];
 
@@ -159,6 +159,20 @@ describe("when we ask", () => {
     expect(h.w.requests).toBe(2);
     await h.answer(1, OK());
     expect(h.w.peek().status).toBe("ready");
+  });
+  it("says at once, while the map still moves, what is already known, and never asks for it (founder, 2026-12-31)", async () => {
+    const h = harness();
+    h.w.settle(); await h.flush(); await h.answer(0, OK());
+    h.setArea(CEN); h.w.glance();                       // not known: the globe waits for the settle
+    expect(h.w.peek()).toMatchObject({ areaId: PTA, status: "ready" });
+    h.setArea(null); h.w.glance();                      // no area at all
+    expect(h.w.peek()).toEqual({ areaId: null, status: "idle", data: null });
+    h.setArea(PTA); h.w.glance();                       // back where the answer is still fresh
+    expect(h.w.peek()).toMatchObject({ areaId: PTA, status: "ready" });
+    h.setArea(null); h.w.glance(); h.advance(W.MapV2Online.FRESH_MS + 1); h.setArea(PTA); h.w.glance();
+    expect(h.w.peek().status).toBe("idle");             // too old to say without asking
+    expect(h.w.requests).toBe(1);
+    expect(h.timers).toHaveLength(0);
   });
   it("finishes the optional preparation (a city's suburbs) before resolving, and carries on if it fails", async () => {
     const order: string[] = [];
@@ -387,6 +401,48 @@ describe("the globe between two areas (founder, 2026-12-27)", () => {
     await land();
     expect(globeBtn()).toBeNull();
     expect(map.controls).toHaveLength(0);
+  });
+  it("does not stand for the area before while a slow answer is on its way, and comes back with it (founder, 2026-12-31)", async () => {
+    const { button, land } = await moveOn(one("Centurion"));
+    expect(globeBtn()).toBe(button);
+    await act(async () => { await vi.advanceTimersByTimeAsync(W.MapV2Online.HOLD_MS); });
+    expect(globeBtn()).toBeNull();
+    await land();
+    expect(globeBtn()!.getAttribute("aria-label")).toBe(S().button(1));
+  });
+  it("fades before it leaves: still there, wearing its number, out of reach, and the same button if it is wanted again", async () => {
+    installApi({ [PTA]: one("Pretoria") });
+    const { map } = await mountGlobe();
+    const button = globeBtn()!;
+    let over = () => {};
+    button.getAnimations = () => [{ finished: new Promise<void>((r) => { over = r; }) }] as unknown as Animation[];
+    const move = async (zoom: number) => { map.zoom = zoom; await act(async () => { map.emit("move"); await vi.advanceTimersByTimeAsync(0); }); };
+    await move(3);                                        // while the map still moves: no settle was needed
+    expect(globeBtn()).toBe(button);
+    expect(button.hasAttribute("data-away")).toBe(true);
+    expect(button.hasAttribute("inert")).toBe(true);
+    expect(button.textContent).toBe("1");
+    await move(PRETORIA_VIEW.zoom);                       // and back before the fade is over
+    await act(async () => { over(); await vi.advanceTimersByTimeAsync(0); });
+    expect(globeBtn()).toBe(button);
+    expect(button.hasAttribute("data-away")).toBe(false);
+    await move(3);
+    await act(async () => { over(); await vi.advanceTimersByTimeAsync(0); });
+    expect(globeBtn()).toBeNull();
+    expect(map.controls).toHaveLength(0);
+  });
+  it("keeps the list someone is reading when the map moves to where nobody is, and goes with it", async () => {
+    installApi({ [PTA]: one("Pretoria"), [CEN]: { main: [], also_served_by: [], name: "Centurion" } });
+    const { map } = await mountGlobe();
+    fireEvent.click(globeBtn()!);
+    map.center = CENTURION;
+    await settleMap(map);
+    expect(document.querySelectorAll("[data-online-row]")).toHaveLength(1);
+    expect(globeBtn()!.textContent).toBe("1");
+    fireEvent.click(globeBtn()!);
+    await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+    expect(sheet()).toBeNull();
+    expect(globeBtn()).toBeNull();
   });
   it("goes when the read fails, so no old number is left standing", async () => {
     const { land } = await moveOn("fail");

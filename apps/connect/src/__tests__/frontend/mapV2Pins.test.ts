@@ -5,7 +5,7 @@
  * which zoom shows a logo (D8), which label survives a collision, who heads an
  * overlap group, and that the glyph colour always reads on its fill.
  */
-import { describe, it, expect, beforeAll } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { loadFrontend } from "./support/loadFrontend";
@@ -21,6 +21,10 @@ type Pins = {
   PEEK_MS: number;
   peekers: (o: { markers: Map<string, unknown>; selectedId?: string | null; litId?: string | null }) => { id: string }[];
   duePeeks: (list: { id: string }[], times: Map<string, number>, now: number, random: () => number) => { id: string }[];
+  placeIcon: (m: { type?: string; category?: string } | null) => string | null;
+  PLACE_ICONS: string[];
+  PLACE_GAP: [number, number];
+  movePlaces: (o: { markers: Map<string, unknown>; times: Map<string, number>; now: number; random?: () => number }) => string[];
   ensureLogo: (wrap: HTMLElement, chosen?: boolean) => void;
   glyphColor: (hex: string) => string;
   ariaLabelFor: (m: { title?: string; isLive?: boolean }, category: string, strings: { listing: string; live: string }) => string;
@@ -171,6 +175,94 @@ describe("an event pin's drawn icon (founder, 2026-12-23: EmojiTwo, only a shado
     const page = readFileSync(join(process.cwd(), "src/frontend/legal/credits.html"), "utf8");
     for (const href of ["https://www.ranks.com/", "https://github.com/EmojiTwo/emojitwo", "https://creativecommons.org/licenses/by/4.0/"]) expect(page).toContain(`href="${href}"`);
     expect(page).not.toMatch(/<script|<style|\sstyle=|\son[a-z]+=/i);
+  });
+});
+
+describe("a place pin's own icon (founder, 2026-12-31: black and white in its circle, moving every 6 to 10 s)", () => {
+  const dir = join(process.cwd(), "src/frontend/assets/place-icons");
+  const files = readdirSync(dir).filter((f) => f.endsWith(".svg")).sort();
+  const deps = { lucideInner: () => '<path d="M0 0h1"/>', icon: "Church", hex: "#F2BD22", strings: { listing: "Listing", live: "Live" } };
+  const place = { id: "p", type: "place", title: "Hall", category: "churches-ministries" };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("every place category has an icon, and there is no icon without a category", () => {
+    const data = readFileSync(join(process.cwd(), "src/frontend/app/data.tsx"), "utf8");
+    const from = data.indexOf("const PLACE_CATEGORIES: Category[] = [");
+    const slugs = [...data.slice(from, data.indexOf("];", from)).matchAll(/\{ id: '([a-z-]+)'/g)].map((m) => m[1]);
+    expect(slugs).toHaveLength(10);
+    expect([...P.PLACE_ICONS].sort()).toEqual([...slugs].sort());
+    expect(files).toEqual(slugs.map((s) => `${s}.svg`).sort());
+    expect(P.placeIcon({ type: "event", category: "churches-ministries" })).toBeNull();
+    expect(P.placeIcon({ type: "place", category: "../secrets" })).toBeNull();
+    expect(P.placeIcon(null)).toBeNull();
+  });
+
+  it("a file holds shapes in the pin's one colour, and every movement waits to be started and plays once", () => {
+    for (const f of files) {
+      const svg = readFileSync(join(dir, f), "utf8");
+      expect(svg.replace('xmlns="http://www.w3.org/2000/svg"', ""), f).not.toMatch(/<script|<style|<image|<use|<foreignObject|href|url\((?!#)|https?:|\son[a-z]+=/i);
+      // black and white are only what a mask hides and shows
+      expect(svg.replace(/<mask[\s\S]*?<\/mask>/g, ""), f).not.toMatch(/(fill|stroke)="(?!none|currentColor)/);
+      expect(new DOMParser().parseFromString(svg, "image/svg+xml").documentElement.localName, f).toBe("svg"); // a slip in the file would leave the plain glyph
+      const moves = svg.match(/<animate[^>]*>/g) ?? [];
+      expect(moves.length, f).toBeGreaterThan(0);
+      for (const m of moves) {
+        expect(m, f).toContain('begin="indefinite"');
+        expect(m, f).not.toContain("repeatCount");
+      }
+    }
+  });
+
+  it("the pin wears its category's icon once it is here, each pin with ids of its own; without it the pin keeps its glyph", async () => {
+    const svg = readFileSync(join(dir, "churches-ministries.svg"), "utf8");
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => (String(url).includes("churches") ? new Response(svg) : new Response("", { status: 404 }))));
+    const [a, b, none] = [P.build(place, deps), P.build(place, deps), P.build({ ...place, category: "safe-spaces" }, deps)];
+    await vi.waitFor(() => expect(b.querySelector("[data-mv2='place-icon']")).not.toBeNull());
+    expect(a.querySelectorAll("[data-mv2='shape-svg'] > g")).toHaveLength(0);
+    const id = (n: HTMLElement) => n.querySelector("mask")!.id;
+    expect(id(a)).not.toBe(id(b));
+    for (const n of [a, b]) expect(n.querySelector("[mask]")!.getAttribute("mask")).toBe(`url(#${id(n)})`);
+    expect(none.querySelector("[data-mv2='place-icon']")).toBeNull();
+    expect(none.querySelectorAll("[data-mv2='shape-svg'] > g")).toHaveLength(1);
+    // in the middle of its circle
+    const n = (el: Element, k: string) => Number(el.getAttribute(k));
+    const icon = a.querySelector("[data-mv2='place-icon']")!;
+    const ring = a.querySelector("[data-mv2='shape']")!;
+    expect([n(icon, "x") + n(icon, "width") / 2, n(icon, "y") + n(icon, "height") / 2]).toEqual([n(ring, "cx"), n(ring, "cy")]);
+  });
+
+  it("each place moves in its own time, 6 to 10 s apart; a dot, a faded, a hidden pin and an event never do", () => {
+    const begun: string[] = [];
+    const mk = (id: string, o: { type?: string; dot?: boolean; dim?: boolean; hidden?: boolean } = {}) => {
+      const el = document.createElement("div");
+      if (o.hidden) el.style.display = "none";
+      el.innerHTML = `<div class="mv2-pin"${o.dim ? " data-dim" : ""}><svg data-mv2="place-icon"><animate/></svg></div>`;
+      Object.assign(el.querySelector("animate")!, { beginElement: () => begun.push(id) });
+      return [id, { _ccId: id, _ccType: o.type ?? "place", _ccDot: !!o.dot, getElement: () => el }] as const;
+    };
+    const markers = new Map<string, unknown>([mk("a"), mk("b"), mk("dot", { dot: true }), mk("faded", { dim: true }), mk("gated", { hidden: true }), mk("event", { type: "event" })]);
+    const times = new Map<string, number>();
+    const at: Record<string, number[]> = {};
+    let seed = 7;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let now = 0; now < 600_000; now += 250) for (const id of P.movePlaces({ markers, times, now, random })) (at[id] ??= []).push(now);
+    expect(Object.keys(at).sort()).toEqual(["a", "b"]);
+    expect(begun).toHaveLength(at.a.length + at.b.length);
+    for (const id of ["a", "b"]) {
+      const gaps = at[id].slice(1).map((t, i) => t - at[id][i]);
+      expect(P.PLACE_GAP).toEqual([6000, 10000]);
+      expect(Math.min(...gaps)).toBeGreaterThanOrEqual(5750); // the clock ticks four times a second
+      expect(Math.max(...gaps)).toBeLessThanOrEqual(10250);
+      expect(new Set(gaps).size).toBeGreaterThan(5);
+    }
+    expect(at.a).not.toEqual(at.b);
+  });
+
+  it("the credits page names the library and links its licence, which is there", () => {
+    const page = readFileSync(join(process.cwd(), "src/frontend/legal/credits.html"), "utf8");
+    expect(page).toContain('href="https://generativeicons.com"');
+    expect(page).toContain('href="../assets/place-icons/LICENSE.txt"');
+    expect(readFileSync(join(dir, "LICENSE.txt"), "utf8")).toContain("Copyright (c) 2026 LottieFiles");
   });
 });
 
