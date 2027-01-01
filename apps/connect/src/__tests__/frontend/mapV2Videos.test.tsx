@@ -1,9 +1,9 @@
 /**
  * Connected accounts on the public listing (migrations 209, 210): the rows, the Socials tab, and the "Live now" pill
- * (`src/frontend/app/map-v2-sheet.tsx`, `MapV2Sheet.videos`; the card itself is `map-v2-card.tsx`).
+ * (`src/frontend/app/map-v2-sheet.tsx`, `MapV2Sheet.videos`; the card itself is `social-posts.tsx`).
  *
- * What this pins down: only items with a safe link are shown; a video opens on YouTube in a new tab and never mounts a
- * player; its thumbnail is fetched with NO referrer (the founder allowed YouTube's image host on that condition); and
+ * What this pins down: only items with a safe link are shown; a card links to YouTube and never mounts a
+ * player (opening one is socialPosts.test.tsx); its thumbnail is fetched with NO referrer (the founder allowed YouTube's image host on that condition); and
  * because the channel is read once a day, "live" is believed only for a few hours after the stream started.
  */
 import React from "react";
@@ -39,8 +39,10 @@ beforeAll(() => {
   w.UI = { safeUrl: (u: unknown) => (/^https:\/\//i.test(String(u || "").trim()) ? String(u).trim() : "") };
   load("data.tsx");
   load("map-v2-strings.tsx");
+  load("look.tsx");
   load("map-v2-time.tsx");
   load("map-v2-card.tsx");
+  load("social-posts.tsx");
   load("map-v2-sheet.tsx");
   videos = (window as unknown as { MapV2Sheet: { videos: Videos } }).MapV2Sheet.videos;
 });
@@ -93,7 +95,7 @@ describe("the connected channel on the listing", () => {
 
   it("a video opens on YouTube in a new tab, says when it was posted, and fetches its thumbnail with no referrer", () => {
     const c = mount(v({}));
-    const a = c.querySelector("a[data-mv2='card2']")!;
+    const a = c.querySelector("a.so-card")!;
     expect(a.getAttribute("href")).toBe("https://www.youtube.com/watch?v=aaaaaaaaaaa");
     expect(a.getAttribute("target")).toBe("_blank");
     expect(a.getAttribute("rel")).toBe("noopener noreferrer");
@@ -108,7 +110,7 @@ describe("the connected channel on the listing", () => {
     const c = mount(v({ kind: "live_upcoming", published_at: null, starts_at: "2026-12-20T15:00:00Z" }));
     expect(c.textContent).toContain("Livestream");
     expect(c.textContent).toMatch(/Starts in 6/);
-    expect(c.querySelector("[data-mv2='card-live']")).toBeNull();
+    expect(c.querySelector(".so-live")).toBeNull();
   });
 
   it("is live only for a few hours after the stream started, then reads as a plain livestream", () => {
@@ -118,10 +120,10 @@ describe("the connected channel on the listing", () => {
     expect(videos.isLiveNow(stale, NOW)).toBe(false);
     expect(videos.isLiveNow(v({ kind: "live_now", starts_at: null }), NOW)).toBe(false);
     expect(videos.isLiveNow(v({ kind: "live_now", starts_at: new Date(NOW + 60_000).toISOString() }), NOW)).toBe(false);
-    expect(mount(fresh).querySelector("[data-mv2='card-live']")).not.toBeNull();
+    expect(mount(fresh).querySelector(".so-live")).not.toBeNull();
     cleanup();
     const old = mount(stale);
-    expect(old.querySelector("[data-mv2='card-live']")).toBeNull();
+    expect(old.querySelector(".so-live")).toBeNull();
     expect(old.textContent).toContain("Livestream");
   });
 
@@ -152,20 +154,20 @@ describe("the connected channel on the listing", () => {
 
   it("a post opens on its platform, says when it was posted, and names the platform", () => {
     const c = mount2(v({ id: "1001_2", kind: "post", url: "https://www.facebook.com/1001/posts/2", thumbnail: "https://scontent.xx.fbcdn.net/a.jpg" }), "Facebook");
-    const a = c.querySelector("a[data-mv2='card2']")!;
+    const a = c.querySelector("a.so-card")!;
     expect(a.getAttribute("href")).toBe("https://www.facebook.com/1001/posts/2");
     expect(a.getAttribute("data-video")).toBe("post");
     expect(c.querySelector("img")!.getAttribute("referrerpolicy")).toBe("no-referrer");
     expect(c.textContent).toContain("Yesterday");
     expect(c.textContent).toContain("Facebook");
     expect(c.textContent).not.toContain("YouTube");
-    expect(c.querySelector("[data-mv2='card-play']")).toBeNull();      // only what plays has the play disc
-    expect(mount(v({})).querySelector("[data-mv2='card-play']")).not.toBeNull();
+    expect(c.querySelector(".so-play")).toBeNull();      // only what plays has the play disc
+    expect(mount(v({})).querySelector(".so-play")).not.toBeNull();
   });
 
   it("a TikTok video has no picture (TikTok's picture links expire), so it is a text card that still opens on TikTok", () => {
     const c = mount2(v({ id: "7300000000000000001", kind: "video", url: "https://www.tiktok.com/@probe/video/7300000000000000001", thumbnail: null }), "TikTok");
-    const a = c.querySelector("a[data-mv2='card2']")!;
+    const a = c.querySelector("a.so-card")!;
     expect(a.getAttribute("href")).toBe("https://www.tiktok.com/@probe/video/7300000000000000001");
     expect(c.querySelector("img")).toBeNull();
     expect(c.textContent).toContain("TikTok");

@@ -753,6 +753,15 @@ const WORDS = {
       after: 'The next one',
       step: (n: number, all: number) => n + ' of ' + all,
     },
+    // a post or a video of a connected account, in its row and opened (social-posts.tsx, social-view.tsx)
+    social: {
+      on: { youtube: 'YouTube', instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok' } as Record<string, string>,
+      live: 'Live',
+      of: (name: string, on: string) => 'From ' + name + ' on ' + on,
+      close: 'Close', before: 'The one before', after: 'The next one', step: (n: number, all: number) => n + ' of ' + all, pictures: (n: number) => n + ' pictures',
+      share: 'Share', copied: 'Link copied', copy: (url: string) => 'Copy this link: ' + url, see: (on: string) => 'See on ' + on, more: 'More videos',
+      elsewhere: (on: string) => 'This one only plays on ' + on + '.',
+    },
     title: 'What are you looking for?',
     search: 'Search everything in Connect', searchHint: 'A place to be quiet',
     allSA: 'All of South Africa', cityTitle: 'Where?', now: 'Now',

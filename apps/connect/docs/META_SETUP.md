@@ -123,7 +123,7 @@ To let every listing owner connect, not only app roles:
 
 ## What is stored, and where (for the record)
 
-- `contributor_social_accounts` / `contributor_social_posts` (migration 209): the public name, link and latest public posts. These are public while the listing is public.
+- `contributor_social_accounts` / `contributor_social_posts` (migration 209): the public name, link and latest public posts. Migration 239 adds all the words of a post, its other pictures and the link to a video's own file (Meta's hosts only; the link lasts a few days and the daily refresh replaces it). These are public while the listing is public.
 - `contributor_social_tokens` (migration 210): one **sealed** Page permission per connected account, server-only (no client can read it, under RLS). It is deleted with the account.
 - `contributor_social_pending` (migration 210): for at most 15 minutes after the Facebook login, the person's sealed permission and the list of their Pages, until they pick one.
 - Meta's **deauthorize** and **data-deletion** callbacks delete everything that came from that person's Facebook, immediately.

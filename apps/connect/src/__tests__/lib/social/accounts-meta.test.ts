@@ -19,7 +19,7 @@ const KEY = randomBytes(32);
 const CFG: MetaConfig = { appId: "123456789", appSecret: "abcdef0123456789abcdef", configId: null };
 
 type Op = { table: string; op: string; args: unknown[] };
-type Answer = { data?: unknown; error?: { code: string } | null; count?: number };
+type Answer = { data?: unknown; error?: { code: string; message?: string } | null; count?: number };
 let ops: Op[] = [];
 let answers: Record<string, Answer | ((args: Op[]) => Answer)> = {};
 
@@ -116,6 +116,21 @@ describe("connectMetaPage", () => {
     expect(r).toMatchObject({ ok: true, instagram: null });
     const drop = ops.filter((o) => o.table === "contributor_social_accounts" && (o.op === "delete" || o.op === "eq"));
     expect(drop.map((o) => [o.op, ...o.args])).toEqual([["delete"], ["eq", "contributor_id", ORG], ["eq", "platform", "instagram"]]);
+  });
+
+  it("keeps the words and the video's file, and writes again without them while the database has no place for them (migration 239)", async () => {
+    await connectMetaPage(admin, CFG, KEY, ORG, PAGE, "10200300", { fetcher: graph(), now: NOW });
+    const [fb] = upserts("contributor_social_posts") as Record<string, unknown>[][];
+    expect(fb[0]).toMatchObject({ external_id: "1001_1", kind: "post", title: "Carols", body: "Carols", pictures: null, video_url: null });
+    ops = [];
+    answers["contributor_social_posts.upsert"] = (chain) =>
+      "body" in (chain[0].args[0] as object[])[0] ? { error: { code: "PGRST204", message: "Could not find the 'body' column of 'contributor_social_posts' in the schema cache" } } : { error: null };
+    const r = await connectMetaPage(admin, CFG, KEY, ORG, PAGE, "10200300", { fetcher: graph(), now: NOW });
+    expect(r.ok).toBe(true);
+    const tries = upserts("contributor_social_posts") as Record<string, unknown>[][];
+    expect(tries).toHaveLength(4);      // each account: once with, once without
+    expect(Object.keys(tries[1][0])).not.toEqual(expect.arrayContaining(["body"]));
+    expect(tries[1][0]).toMatchObject({ external_id: "1001_1", title: "Carols" });
   });
 
   it("stores nothing when Meta refuses, and says why", async () => {

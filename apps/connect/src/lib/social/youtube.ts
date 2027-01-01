@@ -212,6 +212,8 @@ const itemsOf = (body: Record<string, unknown>): Record<string, unknown>[] =>
 
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
 
+/** What is left of an emoji cut in two by a length limit: the database refuses it, and with it the whole list. */
+export const HALF_EMOJI = /[\uD800-\uDBFF]$/;
 /** One line of plain text: no control characters, single spaces, at most `max` characters. */
 export function cleanText(v: unknown, max: number = MAX_TITLE): string {
   return String(v ?? "")
@@ -219,6 +221,7 @@ export function cleanText(v: unknown, max: number = MAX_TITLE): string {
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, max)
+    .replace(HALF_EMOJI, "")
     .trim();
 }
 

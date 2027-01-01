@@ -9,6 +9,7 @@
 // ════════════════════════════════════════════════════════════════════
 import type { ReactNode, CSSProperties, RefObject } from 'react';
 import type { Row, Stat, Kind } from './explore-lib';
+import type { Entry } from './social-posts';
 
 const h = React.createElement;
 const { useState, useRef, useEffect, useId } = React;
@@ -220,12 +221,13 @@ function Days({ days, on, pick }: { days: { at: number; day: string; wd: string 
     key: d.at, type: 'button', className: 'ex-day', 'aria-pressed': d.at === on, onClick: () => pick(d.at) },
     h('span', null, d.wd), ' ', h('b', null, d.day), h('i', { 'aria-hidden': 'true' }))));
 }
-/** Something to watch or listen to: it opens where it was posted. Nothing of theirs is copied here or played inside another site's frame. */
-export interface Watch { id: string; title: string; sub: string; pic: string; href: string; owner: string; plays: boolean }
+/** Something to watch or listen to, from a channel somebody connected: it opens over Explore (social-posts.tsx), one after the other. */
+export interface Watch { id: string; title: string; sub: string; owner: string; tone: string; entry: Entry }
 function Media({ list }: { list: Watch[] }) {
-  return h(Side, { className: 'ex-medias' }, list.map((m) => h('a', { key: m.id, className: 'ex-media', href: m.href, target: '_blank', rel: 'noopener noreferrer', 'data-listing': 'contributor:' + m.owner },
-    h('span', { className: 'ex-media-pic' }, h(Pic, { src: m.pic, className: 'ex-fill' }), m.plays ? h('span', { className: 'ex-media-play', 'aria-hidden': 'true' }, h(Ico, { n: 'play', s: 18 })) : null),
-    h('span', { className: 'ex-t' }, h('b', null, m.title), h('small', null, m.sub)))));
+  const now = Date.now();
+  const items = list.map((m) => m.entry);
+  return h(Side, { className: 'ex-medias' }, list.map((m, i) => h('div', { key: m.id, 'data-listing': 'contributor:' + m.owner },
+    h(window.SocialPosts.Card, { item: m.entry, platform: m.entry.platform, now, prefix: 'ex-media-', live: window.MapV2Sheet.videos.isLiveNow(m.entry, now), source: m.sub, tone: m.tone, onOpen: () => window.SocialPosts.open({ items, at: i }) }))));
 }
 function Sites({ list }: { list: { row: Row; site: { href: string; host: string } }[] }) {
   return h('div', { className: 'ex-sites' }, list.map((x) => h('a', { key: x.row.key, className: 'ex-site', href: x.site.href, target: '_blank', rel: 'noopener noreferrer', 'data-listing': x.row.key, style: style({ '--who': colourOf(x.row) }) },

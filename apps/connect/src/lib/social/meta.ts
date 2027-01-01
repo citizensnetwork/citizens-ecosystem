@@ -7,9 +7,11 @@
  *   follower lists are read.
  * - Tokens travel in the Authorization header with an appsecret_proof (Meta's recommended hardening), never in a URL
  *   that could be logged. Only the one-time code exchange sends the app secret, server to server, as Meta requires.
+ * - A Page's own video, and an Instagram video without licensed music, comes with the address of its file (good for a few days; the daily
+ *   read brings the next one), so Connect can play it. Facebook's and Instagram's own players stand in where there is none.
  * - Every field from Meta is checked before it is kept: ids match a safe pattern (so they can be listed unquoted in a
- *   PostgREST filter), links must be on facebook.com or instagram.com, pictures on Meta's image hosts (the same rule as
- *   migration 210 and the CSP), text is one clean line. Anything else is dropped, not repaired.
+ *   PostgREST filter), links must be on facebook.com or instagram.com, pictures and videos on Meta's media hosts (the same rule as
+ *   migrations 210 and 239 and the CSP), text is clean: the first line as the title, all of it as the body. Anything else is dropped, not repaired.
  *
  * Facts checked against Meta's docs on 2026-12-16: Graph API v26.0 is current; Facebook Login for Business takes a
  * configuration id (config_id) instead of a scope list; a data-deletion callback gets a signed_request (HMAC-SHA256
@@ -17,7 +19,7 @@
  */
 
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { cleanText } from "@/lib/social/youtube";
+import { cleanText, HALF_EMOJI } from "@/lib/social/youtube";
 
 type Fetcher = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -29,6 +31,10 @@ export const META_SCOPES = ["pages_show_list", "pages_read_engagement", "instagr
 export const MAX_ITEMS = 10;
 const FETCH_TIMEOUT_MS = 8000;
 const MAX_TITLE = 300;
+/** What migration 239 holds: the words of a post, how many pictures, and how long an address may be. */
+export const MAX_BODY = 3000;
+export const MAX_PICTURES = 10;
+const MAX_MEDIA_URL = 3000;
 const MAX_PAGES = 50;
 
 export const META_ID = /^[A-Za-z0-9_-]{1,128}$/;
@@ -36,7 +42,7 @@ export const META_ID = /^[A-Za-z0-9_-]{1,128}$/;
 export const META_USER_ID = /^\d{1,64}$/;
 const PAGE_ID = /^\d{1,32}$/;
 const IG_USERNAME = /^[A-Za-z0-9._]{1,30}$/;
-/** Same hosts as migration 210 and next.config.ts img-src. */
+/** Same hosts as migrations 210 and 239, and next.config.ts img-src and media-src. */
 export const META_IMAGE = /^https:\/\/([a-z0-9-]+\.)+(cdninstagram\.com|fbcdn\.net)\//;
 const FACEBOOK_LINK = /^https:\/\/(www\.|m\.|web\.)?facebook\.com\//;
 const INSTAGRAM_LINK = /^https:\/\/(www\.)?instagram\.com\//;
@@ -187,7 +193,14 @@ export async function listPages(cfg: MetaConfig, userToken: string, fetcher: Fet
   return data.map((p) => pageFrom(obj(p))).filter((p): p is MetaPage => p !== null).slice(0, MAX_PAGES);
 }
 
-export type MetaItem = { externalId: string; kind: "video" | "post"; title: string; url: string; thumbnailUrl: string | null; publishedAt: string | null };
+export type MetaItem = { externalId: string; kind: "video" | "post"; title: string; url: string; thumbnailUrl: string | null; publishedAt: string | null;
+  /** All of its words, with their line breaks. */
+  body: string | null;
+  /** Every picture of a post that has more than one. */
+  pictures: string[] | null;
+  /** The video's own file. */
+  videoUrl: string | null;
+};
 
 const isoOrNull = (v: unknown): string | null => {
   const t = Date.parse(str(v));
@@ -197,6 +210,19 @@ const picture = (v: unknown): string | null => {
   const u = str(v);
   return u && u.length <= 2000 && META_IMAGE.test(u) ? u : null;
 };
+const video = (v: unknown): string | null => {
+  const u = str(v);
+  return u && u.length <= MAX_MEDIA_URL && META_IMAGE.test(u) && !/\s/.test(u) ? u : null;
+};
+/** The pictures of a post that shows several, each once; null for one or none (thumbnailUrl holds that one). */
+const several = (list: unknown[]): string[] | null => {
+  const all = [...new Set(list.map(picture).filter((u): u is string => u !== null && !/\s/.test(u)))].slice(0, MAX_PICTURES);
+  return all.length > 1 ? all : null;
+};
+const rows = (v: unknown): Record<string, unknown>[] => (Array.isArray(obj(v).data) ? (obj(v).data as unknown[]).map(obj) : []);
+/** All the words, one clean line at a time, with at most one empty line between two. */
+const words = (v: unknown): string | null =>
+  str(v).split(/\r\n|\r|\n/).map((l) => cleanText(l, MAX_BODY)).join("\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, MAX_BODY).replace(HALF_EMOJI, "").trim() || null;
 const firstLine = (v: unknown) => cleanText(str(v).split(/\r?\n/).find((l) => l.trim()) ?? "", MAX_TITLE);
 
 /** A reel's or a video's own address on Facebook. */
@@ -204,8 +230,7 @@ const FACEBOOK_VIDEO = /^https:\/\/(www\.|m\.|web\.)?facebook\.com\/(reel\/|watc
 /** Whether a Page post is a video of the Page's own. A link to a video on another site is a post (Meta types it "..._share_..."). */
 function isPageVideo(p: Record<string, unknown>, url: string): boolean {
   if (FACEBOOK_VIDEO.test(url)) return true;
-  const list = obj(p.attachments).data;
-  const first = obj(Array.isArray(list) ? list[0] : null);
+  const first = obj(rows(p.attachments)[0]);
   return str(first.media_type) === "video" && !/share/.test(str(first.type));
 }
 
@@ -214,13 +239,18 @@ export function itemFromPagePost(p: Record<string, unknown>): MetaItem | null {
   const id = str(p.id);
   const url = str(p.permalink_url);
   if (!META_ID.test(id) || !FACEBOOK_LINK.test(url) || url.length > 500) return null;
+  const plays = isPageVideo(p, url);
+  const attached = obj(rows(p.attachments)[0]);
   return {
     externalId: id,
-    kind: isPageVideo(p, url) ? "video" : "post",
+    kind: plays ? "video" : "post",
     title: firstLine(p.message) || "A post on Facebook",
     url,
     thumbnailUrl: picture(p.full_picture),
     publishedAt: isoOrNull(p.created_time),
+    body: words(p.message),
+    pictures: plays ? null : several(rows(attached.subattachments).map((s) => obj(obj(s.media).image).src)),
+    videoUrl: plays ? video(obj(attached.media).source) : null,
   };
 }
 
@@ -237,33 +267,50 @@ export function itemFromMedia(m: Record<string, unknown>): MetaItem | null {
     url,
     thumbnailUrl: type === "VIDEO" ? picture(m.thumbnail_url) : picture(m.media_url),
     publishedAt: isoOrNull(m.timestamp),
+    body: words(m.caption),
+    pictures: type === "CAROUSEL_ALBUM" ? several(rows(m.children).map((c) => (str(c.media_type) === "VIDEO" ? c.thumbnail_url : c.media_url))) : null,
+    videoUrl: type === "VIDEO" ? video(m.media_url) : null,
   };
 }
 
 const newestFirst = (items: MetaItem[]) =>
   items.sort((a, b) => (Date.parse(b.publishedAt ?? "") || 0) - (Date.parse(a.publishedAt ?? "") || 0)).slice(0, MAX_ITEMS);
 
+/**
+ * A list with the fields Connect needs and `more`, what makes a post look better. If Meta cannot answer all of that (a field it retires, a post it
+ * will not describe), the posts are still read without it.
+ */
+async function latest(path: string, fields: string, more: string, opts: { token: string; cfg: MetaConfig; fetcher: Fetcher }): Promise<unknown[]> {
+  const read = async (wanted: string) => { const { data } = await call(path, { fields: wanted, limit: String(MAX_ITEMS) }, opts); return Array.isArray(data) ? (data as unknown[]) : []; };
+  try {
+    return await read(more);
+  } catch (e) {
+    if (!(e instanceof MetaError) || e.code !== "unavailable") throw e;
+    return read(fields);
+  }
+}
+
 /** The Page's latest published posts. */
 export async function pagePosts(cfg: MetaConfig, pageId: string, pageToken: string, fetcher: Fetcher = fetch): Promise<MetaItem[]> {
   if (!PAGE_ID.test(pageId)) throw new MetaError("not_found");
-  const body = await call(
+  const data = await latest(
     `${pageId}/published_posts`,
-    { fields: "id,message,permalink_url,full_picture,created_time,attachments{media_type,type}", limit: String(MAX_ITEMS) },
+    "id,message,permalink_url,full_picture,created_time,attachments{media_type,type}",
+    "id,message,permalink_url,full_picture,created_time,attachments{media_type,type,media{source},subattachments{media{image{src}}}}",
     { token: pageToken, cfg, fetcher },
   );
-  const data = Array.isArray(body.data) ? body.data : [];
   return newestFirst(data.map((p) => itemFromPagePost(obj(p))).filter((i): i is MetaItem => i !== null));
 }
 
 /** The linked Instagram account's latest posts. */
 export async function instagramMedia(cfg: MetaConfig, igId: string, pageToken: string, fetcher: Fetcher = fetch): Promise<MetaItem[]> {
   if (!META_ID.test(igId)) throw new MetaError("not_found");
-  const body = await call(
+  const data = await latest(
     `${igId}/media`,
-    { fields: "id,caption,media_type,media_url,thumbnail_url,permalink,timestamp", limit: String(MAX_ITEMS) },
+    "id,caption,media_type,media_url,thumbnail_url,permalink,timestamp",
+    "id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,children{media_type,media_url,thumbnail_url}",
     { token: pageToken, cfg, fetcher },
   );
-  const data = Array.isArray(body.data) ? body.data : [];
   return newestFirst(data.map((m) => itemFromMedia(obj(m))).filter((i): i is MetaItem => i !== null));
 }
 
