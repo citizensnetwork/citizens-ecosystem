@@ -187,7 +187,7 @@ export async function listPages(cfg: MetaConfig, userToken: string, fetcher: Fet
   return data.map((p) => pageFrom(obj(p))).filter((p): p is MetaPage => p !== null).slice(0, MAX_PAGES);
 }
 
-export type MetaItem = { externalId: string; title: string; url: string; thumbnailUrl: string | null; publishedAt: string | null };
+export type MetaItem = { externalId: string; kind: "video" | "post"; title: string; url: string; thumbnailUrl: string | null; publishedAt: string | null };
 
 const isoOrNull = (v: unknown): string | null => {
   const t = Date.parse(str(v));
@@ -199,6 +199,16 @@ const picture = (v: unknown): string | null => {
 };
 const firstLine = (v: unknown) => cleanText(str(v).split(/\r?\n/).find((l) => l.trim()) ?? "", MAX_TITLE);
 
+/** A reel's or a video's own address on Facebook. */
+const FACEBOOK_VIDEO = /^https:\/\/(www\.|m\.|web\.)?facebook\.com\/(reel\/|watch\/|[^/?#]+\/videos\/)/;
+/** Whether a Page post is a video of the Page's own. A link to a video on another site is a post (Meta types it "..._share_..."). */
+function isPageVideo(p: Record<string, unknown>, url: string): boolean {
+  if (FACEBOOK_VIDEO.test(url)) return true;
+  const list = obj(p.attachments).data;
+  const first = obj(Array.isArray(list) ? list[0] : null);
+  return str(first.media_type) === "video" && !/share/.test(str(first.type));
+}
+
 /** One Facebook Page post, or null when it has nothing safe to show. */
 export function itemFromPagePost(p: Record<string, unknown>): MetaItem | null {
   const id = str(p.id);
@@ -206,6 +216,7 @@ export function itemFromPagePost(p: Record<string, unknown>): MetaItem | null {
   if (!META_ID.test(id) || !FACEBOOK_LINK.test(url) || url.length > 500) return null;
   return {
     externalId: id,
+    kind: isPageVideo(p, url) ? "video" : "post",
     title: firstLine(p.message) || "A post on Facebook",
     url,
     thumbnailUrl: picture(p.full_picture),
@@ -221,6 +232,7 @@ export function itemFromMedia(m: Record<string, unknown>): MetaItem | null {
   const type = str(m.media_type);
   return {
     externalId: id,
+    kind: type === "VIDEO" ? "video" : "post",
     title: firstLine(m.caption) || "A post on Instagram",
     url,
     thumbnailUrl: type === "VIDEO" ? picture(m.thumbnail_url) : picture(m.media_url),
@@ -236,7 +248,7 @@ export async function pagePosts(cfg: MetaConfig, pageId: string, pageToken: stri
   if (!PAGE_ID.test(pageId)) throw new MetaError("not_found");
   const body = await call(
     `${pageId}/published_posts`,
-    { fields: "id,message,permalink_url,full_picture,created_time", limit: String(MAX_ITEMS) },
+    { fields: "id,message,permalink_url,full_picture,created_time,attachments{media_type,type}", limit: String(MAX_ITEMS) },
     { token: pageToken, cfg, fetcher },
   );
   const data = Array.isArray(body.data) ? body.data : [];

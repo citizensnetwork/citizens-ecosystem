@@ -179,7 +179,7 @@ type AccountRecord = {
 /** An item ready to cache, from any platform. */
 type StoreItem = Pick<YouTubeItem, "externalId" | "title" | "url" | "thumbnailUrl" | "publishedAt" | "startsAt"> & { kind: PostRow["kind"] };
 
-const fromMeta = (i: MetaItem): StoreItem => ({ ...i, kind: "post", startsAt: null });
+const fromMeta = (i: MetaItem): StoreItem => ({ ...i, startsAt: null });
 const fromTikTok = (i: TikTokItem): StoreItem => ({ ...i, kind: "video", startsAt: null });
 
 /** Write the account and replace its cached items. The account row is upserted first, so a refresh never empties a listing. */
@@ -333,9 +333,9 @@ export function publicSocial(accounts: readonly AccountRow[], posts: readonly Po
   return out;
 }
 
-/** Upcoming livestreams first (soonest), then live, then videos (newest). The same order the API produced. */
+/** Live now first, then upcoming livestreams (soonest), then videos and posts together (newest). */
 export function orderPosts(posts: readonly PostRow[]): PostRow[] {
-  const rank: Record<PostRow["kind"], number> = { live_now: 0, live_upcoming: 1, video: 2, post: 3 };
+  const rank: Record<PostRow["kind"], number> = { live_now: 0, live_upcoming: 1, video: 2, post: 2 };
   const t = (p: PostRow) => Date.parse((p.kind === "live_now" || p.kind === "live_upcoming" ? p.starts_at : p.published_at) ?? "") || 0;
   return [...posts].sort((a, b) => rank[a.kind] - rank[b.kind] || (rank[a.kind] <= 1 ? t(a) - t(b) : t(b) - t(a)));
 }

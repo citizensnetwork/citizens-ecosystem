@@ -221,10 +221,10 @@ function Days({ days, on, pick }: { days: { at: number; day: string; wd: string 
     h('span', null, d.wd), ' ', h('b', null, d.day), h('i', { 'aria-hidden': 'true' }))));
 }
 /** Something to watch or listen to: it opens where it was posted. Nothing of theirs is copied here or played inside another site's frame. */
-export interface Watch { id: string; title: string; sub: string; pic: string; href: string; owner: string }
+export interface Watch { id: string; title: string; sub: string; pic: string; href: string; owner: string; plays: boolean }
 function Media({ list }: { list: Watch[] }) {
   return h(Side, { className: 'ex-medias' }, list.map((m) => h('a', { key: m.id, className: 'ex-media', href: m.href, target: '_blank', rel: 'noopener noreferrer', 'data-listing': 'contributor:' + m.owner },
-    h('span', { className: 'ex-media-pic' }, h(Pic, { src: m.pic, className: 'ex-fill' }), h('span', { className: 'ex-media-play', 'aria-hidden': 'true' }, h(Ico, { n: 'play', s: 18 }))),
+    h('span', { className: 'ex-media-pic' }, h(Pic, { src: m.pic, className: 'ex-fill' }), m.plays ? h('span', { className: 'ex-media-play', 'aria-hidden': 'true' }, h(Ico, { n: 'play', s: 18 })) : null),
     h('span', { className: 'ex-t' }, h('b', null, m.title), h('small', null, m.sub)))));
 }
 function Sites({ list }: { list: { row: Row; site: { href: string; host: string } }[] }) {

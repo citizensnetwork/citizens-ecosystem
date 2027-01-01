@@ -159,6 +159,8 @@ describe("the connected channel on the listing", () => {
     expect(c.textContent).toContain("Yesterday");
     expect(c.textContent).toContain("Facebook");
     expect(c.textContent).not.toContain("YouTube");
+    expect(c.querySelector("[data-mv2='card-play']")).toBeNull();      // only what plays has the play disc
+    expect(mount(v({})).querySelector("[data-mv2='card-play']")).not.toBeNull();
   });
 
   it("a TikTok video has no picture (TikTok's picture links expire), so it is a text card that still opens on TikTok", () => {

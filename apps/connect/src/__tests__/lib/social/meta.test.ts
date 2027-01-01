@@ -114,7 +114,7 @@ describe("items", () => {
   it("a Page post: first line of the message, Facebook link, Meta picture only", () => {
     expect(
       itemFromPagePost({ id: "1001_55", message: "\n Sunday service \nmore", permalink_url: "https://www.facebook.com/1001/posts/55", full_picture: "https://scontent.xx.fbcdn.net/v/a.jpg?x=1", created_time: "2026-12-14T08:00:00+0000" }),
-    ).toEqual({ externalId: "1001_55", title: "Sunday service", url: "https://www.facebook.com/1001/posts/55", thumbnailUrl: "https://scontent.xx.fbcdn.net/v/a.jpg?x=1", publishedAt: "2026-12-14T08:00:00.000Z" });
+    ).toEqual({ externalId: "1001_55", kind: "post", title: "Sunday service", url: "https://www.facebook.com/1001/posts/55", thumbnailUrl: "https://scontent.xx.fbcdn.net/v/a.jpg?x=1", publishedAt: "2026-12-14T08:00:00.000Z" });
     expect(itemFromPagePost({ id: "1_2", permalink_url: "https://www.facebook.com/x", full_picture: "https://evil.example/a.jpg" })).toMatchObject({ title: "A post on Facebook", thumbnailUrl: null });
     expect(itemFromPagePost({ id: "1_2", permalink_url: "https://evil.example/facebook.com/" })).toBeNull();
     expect(itemFromPagePost({ id: "1 2", permalink_url: "https://www.facebook.com/x" })).toBeNull();
@@ -125,6 +125,19 @@ describe("items", () => {
     expect(itemFromMedia({ ...base, media_type: "VIDEO", media_url: "https://scontent.cdninstagram.com/v.mp4", thumbnail_url: "https://scontent.cdninstagram.com/t.jpg" })?.thumbnailUrl).toBe("https://scontent.cdninstagram.com/t.jpg");
     expect(itemFromMedia({ ...base, media_type: "IMAGE", media_url: "https://scontent-jnb1-1.cdninstagram.com/i.jpg", caption: "Hello" })).toMatchObject({ title: "Hello", thumbnailUrl: "https://scontent-jnb1-1.cdninstagram.com/i.jpg" });
     expect(itemFromMedia({ ...base, permalink: "https://instagram.com.evil.example/p/abc/" })).toBeNull();
+  });
+
+  it("tells videos from posts: a reel, a Page's own video and an Instagram video play; a photo, an album and a shared link do not", () => {
+    const fb = (permalink_url: string, attachment?: Record<string, string>) =>
+      itemFromPagePost({ id: "1_2", permalink_url, ...(attachment ? { attachments: { data: [attachment] } } : {}) })?.kind;
+    expect(fb("https://www.facebook.com/reel/1860825801730069/")).toBe("video");
+    expect(fb("https://www.facebook.com/impact/videos/55/")).toBe("video");
+    expect(fb("https://www.facebook.com/1001/posts/55", { media_type: "video", type: "video_inline" })).toBe("video");
+    expect(fb("https://www.facebook.com/1001/posts/55", { media_type: "video", type: "video_share_youtube" })).toBe("post");
+    expect(fb("https://www.facebook.com/1001/posts/55", { media_type: "photo", type: "photo" })).toBe("post");
+    expect(fb("https://www.facebook.com/1001/posts/55")).toBe("post");
+    const ig = (media_type: string) => itemFromMedia({ id: "18", permalink: "https://www.instagram.com/p/abc/", media_type })?.kind;
+    expect([ig("VIDEO"), ig("IMAGE"), ig("CAROUSEL_ALBUM")]).toEqual(["video", "post", "post"]);
   });
 
   it("the picture rule is the database's: Meta image hosts only, lookalikes refused", () => {

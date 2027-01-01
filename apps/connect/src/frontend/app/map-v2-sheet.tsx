@@ -129,7 +129,7 @@ function isLiveNow(v, now: number) {
 }
 
 /**
- * One video, livestream or post as a card: it opens on its platform, in a new tab. The picture is fetched with no
+ * One video, livestream or post as a card (only what plays has the play disc): it opens on its platform, in a new tab. The picture is fetched with no
  * referrer. `source` names the platform under the card (YouTube when left out).
  */
 function videoCard(v, now: number, prefix: string, source) {
@@ -145,7 +145,7 @@ function videoCard(v, now: number, prefix: string, source) {
   }
   meta.push(source || Str.source);
   return h(window.MapV2Card, {
-    variant: 'video', title: v.title, href: v.url, live: isLiveNow(v, now), meta: meta,
+    variant: v.kind !== 'post' ? 'video' : v.thumbnail ? 'image' : 'text', external: true, title: v.title, href: v.url, live: isLiveNow(v, now), meta: meta,
     media: v.thumbnail ? { src: v.thumbnail, noReferrer: true } : null,
     idPrefix: prefix + v.id, 'data-video': v.kind,
   });

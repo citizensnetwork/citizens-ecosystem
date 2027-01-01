@@ -125,7 +125,7 @@ function useExplore(at?: From | null, spot?: Point | null): Explore {
     const site = L.siteOf(p.url);
     const pic = p.thumbnail_url ? window.UI.safeUrl(p.thumbnail_url) : '';
     const from1 = one(p.account);
-    return owner && site && pic ? { id: p.id, title: p.title, sub: [owner.title, from1 ? PLATFORM[from1.platform] || '' : ''].filter(Boolean).join(', '), pic, href: site.href, owner: owner.id } : null;
+    return owner && site && pic ? { id: p.id, title: p.title, sub: [owner.title, from1 ? PLATFORM[from1.platform] || '' : ''].filter(Boolean).join(', '), pic, href: site.href, owner: owner.id, plays: p.kind !== 'post' } : null;
   }).filter((x): x is Watch => !!x), [more.posts, rows]);
   const services = useMemo<Group[]>(() => {
     const S = window.CCServicesLib;
