@@ -62,7 +62,7 @@ test.describe("an icon in its circle", () => {
     test(`${file}: in the middle, clear of the ring while it moves, and it ends as it began`, async ({ page }) => {
       const svg = readFileSync(join(DIR, file), "utf8");
       const lasts = Math.max(...[...svg.matchAll(/dur="([\d.]+)s"/g)].map((m) => Number(m[1])));
-      expect(lasts).toBeLessThan(7);
+      expect(lasts).toBeLessThanOrEqual(5); // with a pause after it, every one of them keeps the 6 s
       const [still, ...moving] = await ink(page, svg, [0, ...Array.from({ length: 24 }, (_, i) => ((i + 1) / 24) * lasts - 0.001)]);
       expect(still.dark).toBeGreaterThan(0);
       expect(Math.abs(still.left - still.right)).toBeLessThan(1.25);
