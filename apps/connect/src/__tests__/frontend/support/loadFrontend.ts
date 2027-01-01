@@ -3,6 +3,8 @@ import { join } from "node:path";
 import { createWorld } from "@engine/config/world";
 import { citizensConfiguration, citizensEntitlements } from "@engine/config/citizens";
 import { APP_SLUGS, COMING_SOON, PATH_ROOT, SITE_ORIGIN } from "@citizens/ecosystem";
+import { copyrightLine } from "../../../../scripts/copyright";
+import words from "../../../../config/search-words.json";
 import { browserJs } from "./browserJs";
 
 /**
@@ -21,7 +23,7 @@ export const citizensWorld = createWorld(citizensConfiguration, citizensEntitlem
 
 /** The Citizens apps, as the same file sets them (`window.CITIZENS`). */
 const app = (slug: string, soon: boolean) => ({ slug, href: `${SITE_ORIGIN}${PATH_ROOT}/${slug}`, soon });
-export const citizensApps = { here: "connect", apps: [...APP_SLUGS.map((s) => app(s, false)), ...COMING_SOON.map((a) => app(a.slug, true))] };
+export const citizensApps = { here: "connect", copyright: copyrightLine(words), apps: [...APP_SLUGS.map((s) => app(s, false)), ...COMING_SOON.map((a) => app(a.slug, true))] };
 
 /** Evaluate one frontend IIFE against a stub `window` and return that window. */
 export function loadFrontend(file: string, win: Record<string, unknown> = {}, doc?: Document) {

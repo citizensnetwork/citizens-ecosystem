@@ -1844,6 +1844,7 @@ section.me-share .me-share-self{align-self:center}
 .connect-placed .connect-frame .me-follow{font-size:var(--cn-fs-13);line-height:18px;color:var(--text-2);text-decoration:underline;text-underline-offset:3px}
 .connect-placed .connect-frame .me-list select{flex:none;width:auto;height:46px;padding:0 14px;border:1px solid var(--divider);border-radius:var(--radius-full);background:var(--surface-1);font-size:var(--cn-fs-15)}
 .me-list .me-part{margin-top:18px}
+.connect-placed .connect-frame .me-copyright{font-size:var(--cn-fs-13);line-height:18px;text-align:center}
 .me-options{display:grid}
 .me-options button{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:76px;padding:12px 0;border:0;border-bottom:1px solid var(--divider);background:none;text-align:left}
 .me-options button>span{display:grid;gap:2px}

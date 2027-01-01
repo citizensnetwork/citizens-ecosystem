@@ -2,6 +2,7 @@
   "name": "citizens",
   "version": "0.1.0",
   "private": true,
+  "license": "UNLICENSED",
   "description": "Citizens ecosystem monorepo - Connect (discovery), Vision (impact intelligence), Wear (Kingdom fashion social) on one shared Supabase data plane",
   "packageManager": "pnpm@9.12.0",
   "engines": {

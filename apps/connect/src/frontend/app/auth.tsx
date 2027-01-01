@@ -315,7 +315,8 @@ function AuthScreen() {
         // Privacy and Terms, visible without opening a menu: TikTok's app review looks for them on the site's
         // front door, and anyone should be able to read them before signing in.
         h('p', { className: 'font-brand text-xs text-muted-foreground mt-10', 'data-legal-links': '' },
-          legalLink('/browse', 'What\u2019s on'), ' · ', legalLink('/about', 'About'), ' · ', legalLink('/privacy', 'Privacy'), ' · ', legalLink('/terms', 'Terms'))
+          legalLink('/browse', 'What\u2019s on'), ' · ', legalLink('/about', 'About'), ' · ', legalLink('/privacy', 'Privacy'), ' · ', legalLink('/terms', 'Terms')),
+        h('p', { className: 'font-brand text-xs text-muted-foreground mt-2', 'data-copyright': '' }, window.CITIZENS.copyright)
 
       )));
 }

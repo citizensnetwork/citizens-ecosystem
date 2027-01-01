@@ -182,6 +182,7 @@ describe("Me", () => {
     // Me is still behind the sheet, and out of reach until it is closed
     const sheet = document.querySelector<HTMLElement>("[role='dialog']")!;
     expect(sheet.querySelectorAll("[data-door]").length).toBe(0);
+    expect(sheet.querySelector("[data-copyright]")!.textContent).toBe(w.CITIZENS.copyright);
     expect(within(sheet).queryByText(/^(Apply|Add an|Become)/)).toBeNull();
     expect(document.querySelector("[data-screen='profile']")!.hasAttribute("inert")).toBe(true);
   });

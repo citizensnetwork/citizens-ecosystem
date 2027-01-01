@@ -91,6 +91,11 @@ migration). A production deploy of real code is never skipped by mistake.
 Deploy-gate env values per app are listed in
 [`apps/connect/RESUME_HERE.md`](apps/connect/RESUME_HERE.md) (§2 env snapshot + §4A founder actions).
 
+## Copyright
+
+© Kingdom Expression. All rights reserved: the code is here to read, not to reuse. What that covers, and
+which parts belong to others under their own licences, is in [`LICENSE`](LICENSE).
+
 ## History
 
 This repo grew out of `citizens-wear` (the Turborepo seed) in ecosystem Step 5

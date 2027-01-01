@@ -1,0 +1,31 @@
+Copyright © 2026 onwards Kingdom Expression. All rights reserved.
+
+This repository holds the Citizens apps (Citizens Connect, Citizens Vision,
+Citizens Wear and their front door): the code, the design, the words and the
+artwork, including the crown.
+
+You may read it here. GitHub's own terms also let you view and fork it on
+GitHub. Anything else needs written permission from Kingdom Expression, unless
+the law already allows it: copying, changing, publishing, selling, running it
+as your own service, or using the names or the crown.
+
+To ask for permission, write to citizensecosystem@gmail.com.
+
+Parts made by others
+--------------------
+Some parts are not ours and keep their own licences. This notice takes nothing
+away from those licences and claims none of that work. They include:
+
+- every package named in pnpm-lock.yaml, and the copies kept in
+  packages/braces-patched, packages/picomatch-2-patched,
+  packages/picomatch-4-patched and the vendor/ folders
+- the map icons in apps/connect/src/frontend/assets/event-icons (EmojiTwo,
+  CC BY 4.0) and apps/connect/src/frontend/assets/place-icons (see the
+  LICENSE.txt there); both are credited in
+  apps/connect/src/frontend/legal/credits.html
+- the agent skills in apps/connect/.agents/skills and
+  apps/connect/.github/skills, where a skill names a licence of its own
+- anything else that carries its own licence or copyright notice
+
+What Contributors add to the apps (their photos, logos, videos and words)
+belongs to them, as the apps' terms of use say.
