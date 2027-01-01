@@ -1,6 +1,6 @@
 /**
- * The icons of places (founder, 2026-12-31): black and white in the pin's circle, "centered properly", each moving in its own time, every 6 to
- * 10 s. Measured on what is drawn, still and moving, not on numbers in the files.
+ * The icons of places: black and white in the pin's circle, "centered properly" (founder, 2026-12-31), still until the pin is chosen, then
+ * moving on the tap and every 6 s (2027-01-01). Measured on what is drawn, still and moving, not on numbers in the files.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -62,14 +62,14 @@ test.describe("an icon in its circle", () => {
     test(`${file}: in the middle, clear of the ring while it moves, and it ends as it began`, async ({ page }) => {
       const svg = readFileSync(join(DIR, file), "utf8");
       const lasts = Math.max(...[...svg.matchAll(/dur="([\d.]+)s"/g)].map((m) => Number(m[1])));
-      expect(lasts).toBeLessThan(4); // well inside the shortest wait before its next turn
+      expect(lasts).toBeLessThan(7);
       const [still, ...moving] = await ink(page, svg, [0, ...Array.from({ length: 24 }, (_, i) => ((i + 1) / 24) * lasts - 0.001)]);
       expect(still.dark).toBeGreaterThan(0);
       expect(Math.abs(still.left - still.right)).toBeLessThan(1.25);
       expect(Math.abs(still.top - still.bottom)).toBeLessThan(2);
       const inside = CIRCLE / 2 - 1.25 - 0.75; // the inner edge of the line
       expect(still.reach).toBeLessThan(inside - 2);
-      // the cup passes through the ring, which cuts it off at its own line; every other icon stays clear of it
+      // the cup and the heart's drops pass through the ring, which cuts them off at its own line; every other icon stays clear of it
       const passes = svg.includes("clip-path=");
       for (const m of moving) expect(m.reach).toBeLessThan(passes ? CIRCLE / 2 : inside);
       expect(moving.some((m) => m.dark < still.dark * 0.02)).toBe(file === "hospitality-cafes.svg"); // only the cup is gone for a moment
@@ -98,7 +98,7 @@ test.describe("on the map", () => {
   });
   const moves = (page: Page) => page.evaluate(() => (window as unknown as { __moves: Record<string, number[]> }).__moves);
 
-  test("a place's icon sits on its circle's centre in the pin's colour, and moves by itself every 6 to 10 s; tapped, it takes the category's", async ({ page }) => {
+  test("a place's icon sits on its circle's centre in the pin's colour, is still until it is tapped, then moves at once and every 6 s in the category's", async ({ page }) => {
     test.setTimeout(90_000);
     await watch(page);
     const seed = seedOf();
@@ -125,21 +125,26 @@ test.describe("on the map", () => {
     const colour = () => icon.evaluate((e) => getComputedStyle(e).color);
     const rest = await colour();
 
-    await expect.poll(async () => (await moves(page))[place.id]?.length ?? 0, { timeout: 40_000 }).toBeGreaterThan(2);
-    const at = (await moves(page))[place.id];
-    for (const gap of at.slice(1).map((t, i) => t - at[i])) {
-      expect(gap).toBeGreaterThan(5_600);
-      expect(gap).toBeLessThan(11_500); // a busy test machine ticks late
-    }
+    await page.waitForTimeout(10_500); // longer than any of them used to wait
+    expect(await moves(page)).toEqual({});
 
     await pin.focus();
+    const tapped = await page.evaluate(() => performance.now());
     await page.keyboard.press("Enter");
     await expect(pin.locator(".mv2-pin")).toHaveClass(/is-selected/);
+    await expect.poll(async () => (await moves(page))[place.id]?.length ?? 0, { timeout: 25_000 }).toBeGreaterThan(2);
+    const at = (await moves(page))[place.id];
+    expect(at[0] - tapped).toBeLessThan(1_000);
+    for (const gap of at.slice(1).map((t, i) => t - at[i])) {
+      expect(gap).toBeGreaterThan(5_900);
+      expect(gap).toBeLessThan(7_500); // a busy test machine is late
+    }
+    expect(Object.keys(await moves(page))).toEqual([place.id]); // nobody else
     await expect.poll(colour).not.toBe(rest === "rgb(36, 38, 36)" ? rest : "");
     expect(await pin.locator("[data-mv2='shape']").evaluate((e) => getComputedStyle(e).fill)).not.toBe("rgb(247, 246, 241)");
   });
 
-  test("someone who asked for less motion sees them still", async ({ page }) => {
+  test("someone who asked for less motion sees them still, tapped or not", async ({ page }) => {
     await watch(page);
     await page.emulateMedia({ reducedMotion: "reduce" });
     const seed = seedOf();
@@ -148,7 +153,10 @@ test.describe("on the map", () => {
     await jump(page, seed.places[0].longitude, seed.places[0].latitude, 15.5);
     await idle(page);
     await expect(page.locator(`.maplibregl-marker[data-cc-id="${seed.places[0].id}"] [data-mv2='place-icon']`)).toBeVisible();
-    await page.waitForTimeout(11_000);
+    await page.locator(`.maplibregl-marker[data-cc-id="${seed.places[0].id}"]`).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator(`.maplibregl-marker[data-cc-id="${seed.places[0].id}"] .mv2-pin`)).toHaveClass(/is-selected/);
+    await page.waitForTimeout(6_500);
     expect(await moves(page)).toEqual({});
   });
 });

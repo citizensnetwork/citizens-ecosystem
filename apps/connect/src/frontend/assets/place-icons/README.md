@@ -7,7 +7,8 @@ the pin is tapped. Each file is `<slug>.svg`. Founder, 2026-12-31: "animate icon
   Icons' (https://phosphoricons.com, npm `@phosphor-icons/core` 2.1.1, regular), MIT. All notices are in `LICENSE.txt`.
 - **Credit:** `legal/credits.html`, which the map's credit line links to. Keep both when you add art.
 - **Movement:** ours (founder: "a little more movement/ character"), written as `<animate>` so no library loads. Every `<animate>` waits
-  (`begin="indefinite"`); `MapV2Pins.playIcon` starts them all together, once. It lasts under 4 s and the icon ends exactly as it began.
+  (`begin="indefinite"`); `MapV2Pins.playIcon` starts them all together, once: when the pin is tapped, then every 6 s while it is chosen (`MapV2Pins.moveChosen`; a longer movement
+  finishes first). It lasts under 7 s and the icon ends exactly as it began.
 - **Size:** every icon is drawn at one scale, so the lines are all 1.6 px. A 24-unit icon is 19 px across; the church's line is thickened to match.
 - **Centre:** the `viewBox` puts the middle of the shape in the middle of the circle: halfway between the middle of its box and the middle
   of the smallest circle round it. A browser test measures all of them.
@@ -25,4 +26,4 @@ the pin is tapped. Each file is `<slug>.svg`. Founder, 2026-12-31: "animate icon
 | `education-training` | AnimateIcons `book-open` | it shuts, opens, three pages go by and it stops on the last |
 | `arts-creative` | AnimateIcons `palette` | four even beats: each dab moves on one place, the last is tossed back to the first |
 | `christian-businesses` | AnimateIcons `store` | it pops open, folds down into a stack and builds back up |
-| `safe-spaces` | AnimateIcons `heart` | it swells, nine tenths at once and the last tenth slowly, then shrinks right down and bounces back |
+| `safe-spaces` | AnimateIcons `heart` | water rises in it for 5 s, rocking; at the top of a heartbeat it all splashes out at once and the empty heart bounces to rest |
