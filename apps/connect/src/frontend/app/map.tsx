@@ -476,20 +476,20 @@ function StylizedMap({ markers, filterCategory, selectedId, litId, apiRef, few, 
     };
   }, [mapReady, scheduleDots]);
 
-  // Events inside the focus circle peek past the pins around them, each in its own time (founder, 2026-12-23; MapV2Pins.peek). Skipped
-  // while the page is hidden, the map moves or a pin is chosen, and never run for someone who asked for less motion. The icons of places move
-  // on the same clock, each in its own longer time (MapV2Pins.movePlaces).
+  // Pins that move by themselves (MapV2Pins.MOVES_ALONE; none since 2027-01-01): events inside the focus circle peek past the pins around them,
+  // places move their icon, each in its own time. Skipped while the page is hidden, the map moves or, for events, a pin is chosen, and never
+  // run for someone who asked for less motion.
   useEffect(() => {
     const P = window.MapV2Pins;
-    if (!mapReady || !P || !P.peek) return undefined;
+    if (!mapReady || !P || !P.peek || !(P.MOVES_ALONE.event || P.MOVES_ALONE.place)) return undefined;
     const times = new Map();
     const placeTimes = new Map<string | undefined, number>();
     const id = setInterval(() => {
       const mp = mapRef.current;
       if (!mp || document.hidden || mp.isMoving() || !(dotBox.current.r > 0)) return;
       if (window.MapV2 && window.MapV2.dur && window.MapV2.dur('base') === 0) return;
-      P.peek({ markers: markerObjs.current, selectedId: selectedRef.current, litId: litRef.current, times, now: performance.now() });
-      P.movePlaces({ markers: markerObjs.current, times: placeTimes, now: performance.now() });
+      if (P.MOVES_ALONE.event) P.peek({ markers: markerObjs.current, selectedId: selectedRef.current, litId: litRef.current, times, now: performance.now() });
+      if (P.MOVES_ALONE.place) P.movePlaces({ markers: markerObjs.current, times: placeTimes, now: performance.now() });
     }, P.PEEK_TICK);
     return () => clearInterval(id);
   }, [mapReady]);
@@ -764,6 +764,20 @@ function StylizedMap({ markers, filterCategory, selectedId, litId, apiRef, few, 
     layoutV2();
     scheduleDots();
   }, [markers, filterCategory, selectedId, litId, few, applyZoomGates, layoutV2, scheduleDots, mapReady]);
+
+  // The chosen pin moves on the tap, then again every 6 s until another is chosen or none is (founder, 2027-01-01; MapV2Pins.moveChosen).
+  // Nothing moves while the page is hidden or for someone who asked for less motion.
+  useEffect(() => {
+    const P = window.MapV2Pins;
+    if (!mapReady || !selectedId || !P || !P.moveChosen) return undefined;
+    let timer: ReturnType<typeof setTimeout>;
+    const turn = () => {
+      const still = document.hidden || (window.MapV2 && window.MapV2.dur && window.MapV2.dur('base') === 0);
+      timer = setTimeout(turn, still ? P.MOVE_EVERY : P.moveChosen(markerObjs.current.get(selectedId)));
+    };
+    turn();
+    return () => { clearTimeout(timer); P.restChosen(markerObjs.current.get(selectedId)); };
+  }, [selectedId, mapReady]);
 
   // Keep the Tab stops and the spoken count in step with what is on the screen (see syncTabStops above).
   useEffect(() => {

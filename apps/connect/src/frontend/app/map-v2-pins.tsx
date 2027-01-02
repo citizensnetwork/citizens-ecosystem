@@ -233,13 +233,13 @@ function iconBody(root, bodyEl, icon) {
 /**
  * A place pin's icon (founder, 2026-12-31): one file per place category in assets/place-icons (its README has the source and licence), black
  * and white in the pin's circle. It is put in the page as shapes, not as a picture, so it takes the pin's colour and can be moved when it is
- * its turn (movePlaces). Until its file is here, or when it does not come, the pin keeps its plain glyph.
+ * its turn (moveChosen). Until its file is here, or when it does not come, the pin keeps its plain glyph.
  */
 const PLACE_ICONS = [
   'churches-ministries', 'hospitality-cafes', 'recreation-sport', 'media-broadcasting', 'retail-shopping', 'health-wellness',
   'education-training', 'arts-creative', 'christian-businesses', 'safe-spaces',
 ];
-const PLACE_ICONS_V = '20261231g';
+const PLACE_ICONS_V = '20270101b';
 const PLACE_ICON_PX = 24;
 const placeArt = new Map<string, Promise<Element | null>>();
 let placeCopies = 0;
@@ -275,12 +275,47 @@ function wearIcon(shape: SVGElement, art: Element) {
   const glyph = shape.querySelector(':scope > g');
   if (glyph) glyph.replaceWith(copy); else shape.appendChild(copy);
 }
-/** Starts an icon's movement from its beginning. It plays once and ends as it began. */
+const movesOf = (icon: Element) => Array.from(icon.querySelectorAll<SVGAnimationElement>('animate, animateTransform'));
+/** Starts an icon's movement from its beginning. It plays once and ends as it began. Returns how long it lasts, in ms. */
 function playIcon(icon: Element) {
-  icon.querySelectorAll('animate, animateTransform').forEach((a) => {
-    const move = a as SVGAnimationElement;
-    if (typeof move.beginElement === 'function') move.beginElement();
-  });
+  const moves = movesOf(icon);
+  moves.forEach((a) => { if (typeof a.beginElement === 'function') a.beginElement(); });
+  return Math.max(0, ...moves.map((a) => parseFloat(a.getAttribute('dur') || '0') * 1000));
+}
+/** Stops it where it is: the icon is at rest again at once. */
+function restIcon(icon: Element) { movesOf(icon).forEach((a) => { if (typeof a.endElement === 'function') a.endElement(); }); }
+
+/**
+ * A pin stays still until it is chosen (founder, 2027-01-01: "only move when selected ... perform their movement on tap, then every 6s after").
+ * It moves at once, then again every MOVE_EVERY ms for as long as it is chosen; a movement longer than that is let finish, with MOVE_PAUSE
+ * after it. Before, each event and each place moved in its own time: MOVES_ALONE brings that back for either, on its own.
+ */
+const MOVES_ALONE: Record<'event' | 'place', boolean> = { event: false, place: false };
+const MOVE_EVERY = 6000;
+const MOVE_PAUSE = 1000;
+const MOVE_RETRY = 250;   // the pin or its drawing is not here yet: look again
+const HOP_MS = 1300;      // --dur-base and --dur-hop: an event's icon hops once its pin has grown
+type Moving = { getElement(): HTMLElement; _ccType?: string } | null | undefined;
+/** Moves one pin once, and says how long until its next turn. */
+function moveChosen(mk: Moving): number {
+  const el = mk && mk.getElement();
+  if (!mk || !el || el.style.display === 'none') return MOVE_RETRY;
+  if (mk._ccType === 'place') {
+    const icon = el.querySelector("[data-mv2='place-icon']");
+    return icon ? Math.max(MOVE_EVERY, playIcon(icon) + MOVE_PAUSE) : MOVE_RETRY;
+  }
+  if (mk._ccType === 'event') {
+    el.setAttribute('data-move', '');
+    setTimeout(() => el.removeAttribute('data-move'), HOP_MS);
+  }
+  return MOVE_EVERY;
+}
+function restChosen(mk: Moving) {
+  const el = mk && mk.getElement();
+  if (!el) return;
+  el.removeAttribute('data-move');
+  const icon = el.querySelector("[data-mv2='place-icon']");
+  if (icon) restIcon(icon);
 }
 // Events wear the live disc and tail, or their category's icon (eventIcon). Places wear the live filled circle.
 // Contributors are a pin only while they are out (popUpBody below); otherwise a profile status, shown through places and events.
@@ -545,7 +580,7 @@ const layerOf = (selected, lit: boolean, kept: boolean) => (selected ? 'chosen' 
 // keeps its own time: its first peek comes 0 to 3 s after it is in the circle, at random, then one every PEEK_EVERY ms. It
 // rises over the pins around it, leans both ways and settles back. Nobody peeks while a pin is chosen or lit, and a dot, a
 // faded pin or one hidden at this zoom never does; whoever stops peeking starts again with a first peek. `data-peek` goes
-// on the marker's element for one pass (the lift is in map-v2.css).
+// on the marker's element for one pass (the lift is in map-v2.css). Off since 2027-01-01 (MOVES_ALONE.event).
 const PEEK_FIRST = 3000; // at most
 const PEEK_EVERY = 5000;
 const PEEK_MS = 1600;    // --dur-peek
@@ -589,7 +624,7 @@ function peek(opts) {
 
 /**
  * A place's icon moves too, less often than an event's: each waits its own 6 to 10 s, drawn again every time, so they never move together
- * (founder, 2026-12-31). A dot, a faded pin and one hidden at this zoom stay still.
+ * (founder, 2026-12-31). A dot, a faded pin and one hidden at this zoom stay still. Off since 2027-01-01 (MOVES_ALONE.place).
  */
 const PLACE_GAP: [number, number] = [6000, 10000];
 function placeMovers(markers: Map<string, { getElement(): HTMLElement; _ccType?: string; _ccDot?: boolean; _ccId?: string }>) {
@@ -652,7 +687,7 @@ function layoutOnIdle({ markers, project, selectedId, showLabels }: { markers: a
 
 export const MapV2Pins = {
   photoShown, isPhoto, eventIcon, EVENT_ICONS, glyphColor, ariaLabelFor, comparePriority, overlapGroups, hiddenLabels,
-  placeIcon, PLACE_ICONS, PLACE_PIN, PLACE_ICON_PX, PLACE_GAP, loadPlaceIcons, playIcon, placeMovers, movePlaces,
+  placeIcon, PLACE_ICONS, PLACE_PIN, PLACE_ICON_PX, PLACE_GAP, loadPlaceIcons, playIcon, MOVES_ALONE, MOVE_EVERY, MOVE_PAUSE, MOVE_RETRY, HOP_MS, moveChosen, restChosen, placeMovers, movePlaces,
   build, makeOperable, ensureLogo, PEEK_FIRST, PEEK_EVERY, PEEK_MS, PEEK_TICK, peekers, duePeeks, peek, applyDim, applyMatch, applySelected, applyLit, applyLayer, layerOf, layoutOnIdle, OVERLAP_PX,
   FOCUS_CIRCLE, focusRadius, isDot, applyDot,
   MAX_TAB_STOPS, chooseTabStops, applyTabStop,
