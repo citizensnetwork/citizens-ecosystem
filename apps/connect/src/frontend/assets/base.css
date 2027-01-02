@@ -76,7 +76,7 @@ h1,h2,h3,h4 { font-family: 'Manrope', ui-sans-serif, system-ui, sans-serif; font
    as Tailwind's `.absolute`, so which one wins is decided purely by
    stylesheet order. The compiled Tailwind sheet is linked last in <head>
    (where the Play CDN used to inject its rules), so `absolute` wins there;
-   this rule, after the maplibre <link>, settles it whatever the order. */
+   this rule, after the sheet maplibre-loader.js puts first, settles it whatever the order. */
 .cc-map { position: absolute; inset: 0; }
 
 /* MapLibre overrides â€” keep our glass overlays above the canvas, mute default chrome */

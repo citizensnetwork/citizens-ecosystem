@@ -1,4 +1,4 @@
--- POST-APPLY probe for 241_social_sync_timer. RAISE EXCEPTION so nothing persists.
+-- POST-APPLY probe for 242_social_sync_timer. RAISE EXCEPTION so nothing persists.
 -- Rights are checked with has_*_privilege (never by calling anything as a switched role).
 -- The timer is tried whole inside this block: switched on with a made-up address, ticked once, its ticket taken, switched off.
 -- The call it would make waits in pg_net's queue until this block commits, and it never does: nothing leaves the database.
@@ -70,6 +70,6 @@ begin
   perform public.social_sync_off();
   res := array_append(res, 'PASS switching off twice does no harm');
 
-  raise exception E'PROBE 241 (nothing was kept)\n%', array_to_string(res, E'\n');
+  raise exception E'PROBE 242 (nothing was kept)\n%', array_to_string(res, E'\n');
 end
 $probe$;

@@ -44,8 +44,7 @@
      Re-sync from node_modules/maplibre-gl/dist/ on every version bump.
      DEFERRED (QA plan PR F1, founder yes 2026-11-25): maplibre-loader.js imports the 294 KB module only when the map
      first asks for it (whenMaplibreReady in app/map.tsx) or once the page has loaded, whichever comes first, so it no
-     longer competes with the sign-in landing on a slow phone connection. -->
-<link href="vendor/maplibre-gl/maplibre-gl.css" rel="stylesheet" />
+     longer competes with the sign-in landing on a slow phone connection. Its stylesheet comes with it, before ours. -->
 <script type="module" src="maplibre-loader.js"></script>
 <!-- The page's one stylesheet after MapLibre's, built by scripts/frontend-styles.js as assets/tailwind.<hash>.css:
      assets/base.css (the tokens, glass, the map container; inline here until QA plan PR F3), assets/report.css (the

@@ -123,7 +123,7 @@ To let every listing owner connect, not only app roles:
 
 ## How often they are read
 
-Every 15 minutes, by a timer in the database (migration 241). It calls `/api/cron/social-sync` with a ticket that works once, so there is no password to set up or to keep. Each account waits at least 12 minutes between two reads; one that needs its owner to connect again is tried once a day. YouTube channels wait longer when there are many, because Google gives us 10,000 units a day: up to about 27 channels every 15 minutes, 100 about once an hour.
+Every 15 minutes, by a timer in the database (migration 242). It calls `/api/cron/social-sync` with a ticket that works once, so there is no password to set up or to keep. Each account waits at least 12 minutes between two reads; one that needs its owner to connect again is tried once a day. YouTube channels wait longer when there are many, because Google gives us 10,000 units a day: up to about 27 channels every 15 minutes, 100 about once an hour.
 
 The timer is off until it is switched on in Supabase's SQL editor, with the address Connect lives at:
 

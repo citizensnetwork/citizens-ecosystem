@@ -1,8 +1,8 @@
 /**
- * GET /api/cron/social-sync — the refresh of connected accounts (migrations 209, 210, 241).
+ * GET /api/cron/social-sync — the refresh of connected accounts (migrations 209, 210, 242).
  *
  * Who calls it (lib/cronAuth.ts; 401 for anyone else, 503 with no CRON_SECRET set):
- *   the database's timer, every 15 minutes, with a ticket that works once (migration 241)
+ *   the database's timer, every 15 minutes, with a ticket that works once (migration 242)
  *   a Vercel Cron (apps/connect/vercel.json) at 03:41 UTC with CRON_SECRET, before the Reader's run at 04:23 UTC. It is what is
  *   left when the timer is off: Vercel's free plan runs a cron once a day at most
  *

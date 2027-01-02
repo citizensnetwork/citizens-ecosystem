@@ -1,5 +1,5 @@
 -- ======================================================================
---  241_social_sync_timer — connected accounts are read every 15 minutes, called by the database's own timer
+--  242_social_sync_timer — connected accounts are read every 15 minutes, called by the database's own timer
 --  ------------------------------------------------------------------
 --  Founder, 2027-01-02: "Add the 15min check". Vercel's free plan runs a cron at most once a day, and this database
 --  already runs small jobs by the clock (pg_cron) and can call an address (pg_net). So it calls Connect's own read
@@ -18,7 +18,7 @@
 --  is SECURITY DEFINER: each acts with the rights of whoever calls it.
 --
 --  The daily Vercel run stays. With the timer off, or if it ever stops, that one still reads everything.
---  Probe after applying: docs/audit/probes/241_social_sync_timer.probe.sql, then the security advisor.
+--  Probe after applying: docs/audit/probes/242_social_sync_timer.probe.sql, then the security advisor.
 -- ======================================================================
 
 begin;
@@ -34,7 +34,7 @@ create table if not exists public.social_sync_timer (
 );
 
 comment on table public.social_sync_timer is
-  'One row while the 15 minute read of connected accounts is on (mig 241): the address it calls and the hash of the ticket it sent last. SERVER ONLY: no anon/authenticated privilege, deny-all policy.';
+  'One row while the 15 minute read of connected accounts is on (mig 242): the address it calls and the hash of the ticket it sent last. SERVER ONLY: no anon/authenticated privilege, deny-all policy.';
 
 alter table public.social_sync_timer enable row level security;
 revoke all on table public.social_sync_timer from public, anon, authenticated, service_role;
@@ -118,8 +118,8 @@ revoke all on function public.social_sync_off() from public, anon, authenticated
 revoke all on function public.take_social_sync_ticket(text) from public, anon, authenticated;
 grant execute on function public.take_social_sync_ticket(text) to service_role;
 
-comment on function public.social_sync_on(text) is 'Switches the 15 minute read of connected accounts on, calling this address (mig 241). Only the database''s owner.';
-comment on function public.social_sync_off() is 'Switches it off; the daily Vercel run stays (mig 241). Only the database''s owner.';
+comment on function public.social_sync_on(text) is 'Switches the 15 minute read of connected accounts on, calling this address (mig 242). Only the database''s owner.';
+comment on function public.social_sync_off() is 'Switches it off; the daily Vercel run stays (mig 242). Only the database''s owner.';
 
 notify pgrst, 'reload schema';
 
