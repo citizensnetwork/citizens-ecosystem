@@ -190,7 +190,7 @@ export function aboutPage(open: Open): ReadPage {
     head: {
       ...staticHead(said.title, said.description, "/about"),
       jsonLd: [inContext({ "@type": "AboutPage", name: said.title, url: full("/about"), about: { "@type": "WebApplication", name: SITE_NAME, url: PUBLIC_SITE, slogan: words.tagline, description: said.intro, applicationCategory: "LifestyleApplication", operatingSystem: "Any", areaServed: { "@type": "City", name: words.city },
-        provider: { "@type": "Organization", name: words.contact.name, contactPoint: { "@type": "ContactPoint", contactType: "customer service", telephone: OUR_NUMBER } } } })],
+        provider: { "@type": "Organization", name: words.owner, contactPoint: { "@type": "ContactPoint", contactType: "customer service", telephone: OUR_NUMBER } } } })],
     },
     heading: said.heading, lines: [said.intro], facts: [], parts: partsOf(said.parts),
     groups: [{ heading: words.browse.heading, links: [...openLists(open).filter((l) => !l.category).map(listLink), { name: words.browse.heading, path: "/browse" }] }],

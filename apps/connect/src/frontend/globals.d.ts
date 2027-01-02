@@ -317,7 +317,7 @@ declare global {
     // the scripts that load before the screens
     WORLD: ReturnType<typeof createWorld>;
     /** The Citizens apps, and which one this is (engine-world.js). */
-    CITIZENS: { readonly here: string; readonly apps: readonly { readonly slug: string; readonly href: string; readonly soon: boolean }[] };
+    CITIZENS: { readonly here: string; readonly copyright: string; readonly apps: readonly { readonly slug: string; readonly href: string; readonly soon: boolean }[] };
     CC_AUTH: any;
     CC_AUTH_HELPERS: any;
     CC_SUPABASE: SupabaseClient<any, any, any>;

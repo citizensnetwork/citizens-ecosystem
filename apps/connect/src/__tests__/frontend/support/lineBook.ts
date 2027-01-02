@@ -33,6 +33,6 @@ export const LINES = {
   listing_line_choices: rowsOf("listing_line_choices").map((c): Record<string, Value> => ({ ...c, category: c.category || "" })),
   listing_rechecks: rowsOf("listing_rechecks"),
 };
-/** The next New Year's Day, whatever day the tests run: a holiday that has passed is not offered any more. */
-export const NEW_YEAR = `${new Date().getFullYear() + 1}-01-01`;
-export const HOLIDAYS = [{ day: NEW_YEAR, name: "New Year's Day" }, { day: `${NEW_YEAR.slice(0, 4)}-03-26`, name: "Good Friday" }];
+/** Next year's: a holiday that has passed is not offered, so a date typed in here would fail the day after it. */
+const ahead = new Date().getUTCFullYear() + 1;
+export const HOLIDAYS = [{ day: `${ahead}-01-01`, name: "New Year's Day" }, { day: `${ahead}-03-26`, name: "Good Friday" }];
