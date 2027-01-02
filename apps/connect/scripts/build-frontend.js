@@ -42,6 +42,8 @@ const { appPath, basePathFromEnv, SITE_ORIGIN } = require('@citizens/ecosystem')
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { screenPages } = require('./search-head');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
+const { withCopyright } = require('./copyright');
+// eslint-disable-next-line @typescript-eslint/no-require-imports
 const frontendConfig = require('./frontend-config');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { compileFrontendStyles, copyFontFiles } = require('./frontend-styles');
@@ -120,6 +122,16 @@ function writeSearchPages(rootDir, dest) {
   for (const [screen, html] of Object.entries(pages)) if (screen !== 'home') fs.writeFileSync(path.join(dest, 'screens', `${screen}.html`), html);
 }
 
+/** The copyright line at the foot of every legal page (./copyright.js). */
+function writeCopyright(rootDir, dest) {
+  const words = JSON.parse(fs.readFileSync(path.join(rootDir, 'config', 'search-words.json'), 'utf8'));
+  const dir = path.join(dest, 'legal');
+  for (const name of fs.readdirSync(dir).filter((file) => file.endsWith('.html'))) {
+    const page = path.join(dir, name);
+    fs.writeFileSync(page, withCopyright(fs.readFileSync(page, 'utf8'), words));
+  }
+}
+
 async function main() {
   const rootDir = path.join(__dirname, '..');
   // Tailwind (compiled here at build time, not by a CDN in every visitor's browser), the self-hosted fonts and the
@@ -173,6 +185,7 @@ async function main() {
     scripts: vendor.scripts,
   });
   writeSearchPages(rootDir, result.dest);
+  writeCopyright(rootDir, result.dest);
   copyFontFiles(result.dest, styles.fontFiles);
   console.log(`[build-frontend] Copied ${styles.fontFiles.length} font files → ${path.basename(result.dest)}/vendor/fonts/`);
   console.log(`[build-frontend] lucide: ${vendor.iconNames.length} icons named in the source`);
