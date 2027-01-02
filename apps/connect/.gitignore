@@ -53,6 +53,9 @@ yarn-error.log*
 /public/maplibre-loader.js
 # viewport.js: copied from src/frontend (QA plan PR F3; the pinch-zoom script, no longer inline).
 /public/viewport.js
+# fresh.js: copied from src/frontend; version.json: written by scripts/page-version.js.
+/public/fresh.js
+/public/version.json
 /public/app/
 /public/legal/
 /public/read/

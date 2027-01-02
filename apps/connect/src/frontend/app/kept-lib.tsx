@@ -37,5 +37,12 @@ useKept.clear = () => {
   try { const s = shelf(); if (s) Object.keys(s).filter((k) => k.indexOf(ON_DEVICE) === 0).forEach((k) => s.removeItem(k)); } catch { /* private mode: there was nothing */ }
 };
 
+/** Is one of these (what somebody typed), or a photo they chose, still kept for them? Then the page may not load again (fresh.js). */
+useKept.holds = (typed: string[]): boolean => {
+  let photo = false;
+  const all = JSON.stringify(Array.from(kept.values()), (_key, v) => { if (v instanceof Blob || (typeof v === 'string' && v.startsWith('blob:'))) photo = true; return v; });
+  return photo || typed.some((words) => all.includes(JSON.stringify(words)));
+};
+
 window.useKept = useKept;
 export { useKept };
