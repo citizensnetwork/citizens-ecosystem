@@ -293,6 +293,8 @@ declare global {
     // studio-lib.tsx
     CCStudio: typeof import('./app/studio-lib').CCStudio;
     // page-look-lib.tsx, page-look.tsx
+    PaletteLib: typeof import('./app/palette-lib').PaletteLib;
+    Palette: typeof import('./app/palette').Palette;
     PageLookLib: typeof import('./app/page-look-lib').PageLookLib;
     PageLook: typeof import('./app/page-look').PageLook;
     // arrange.tsx, map-bubble.tsx

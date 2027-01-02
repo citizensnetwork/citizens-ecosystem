@@ -175,7 +175,11 @@ function Photos({ list, onChange, most, scope, first, place, onWait }: { list: s
 }
 
 function PhotosEdit({ f, set, type, ctx, onWait }) {
-  if (type !== 'contributor') return h(Photos, { first: true, most: L.PHOTOS_MAX + 1, scope: type + '-cover', list: L.photosOf(f), onChange: (list) => set(L.withPhotos(list)), onWait });
+  const photos = type !== 'contributor' ? h(Photos, { first: true, most: L.PHOTOS_MAX + 1, scope: type + '-cover', list: L.photosOf(f), onChange: (list) => set(L.withPhotos(list)), onWait }) : null;
+  const org = type === 'event' && ctx.manages ? ctx.app.activeContributor : null;
+  if (org && org.id === ctx.item.organizerId && window.Palette.forEvent(org, f.details)) return h('div', { 'data-mv2': 'portal-stack' }, photos,
+    h(window.Palette.OfEvent, { details: f.details, org, photos: L.photosOf(f), placeId: f.placeId, set: (details) => set({ details }) }));
+  if (photos) return photos;
   const W = F();
   return h('div', { 'data-mv2': 'portal-stack' },
     h('div', { 'data-mv2': 'portal-group' }, h('h3', { 'data-mv2': 'cp-h' }, W.logo),

@@ -1,19 +1,25 @@
 import type { CoverFocus } from "@/types/db";
 
 /**
- * How an organisation's page looks (migration 235): its own colour, and whether it opens without a photo.
+ * How an organisation's page looks: its own colour and whether it opens without a photo (migration 235), and the two colours that go with
+ * that one (migration 241).
  *
- * Until that migration is applied the two columns are not there, and asking for them fails the whole read. `readWithLook` asks for
- * them, and once the database says they do not exist asks again without: a page without a look is a page, no page is a fault.
+ * Until a migration is applied its columns are not there, and asking for them fails the whole read. `readWithLook` asks for all of them,
+ * and each time the database says that one does not exist asks again without the newest: a page without a look is a page, no page is a fault.
  */
-export const LOOK_COLUMNS = ["page_colour", "page_plain"] as const;
+export const LOOK_COLUMNS = ["page_colour", "page_plain", "page_accent", "page_ground"] as const;
+const SINCE_235 = LOOK_COLUMNS.slice(0, 2);
 const UNDEFINED_COLUMN = "42703";
 
 type Answer = { error: { code?: string } | null };
 
 export async function readWithLook<A extends Answer>(columns: readonly string[], ask: (columns: string) => PromiseLike<A>): Promise<A> {
-  const answer = await ask([...columns, ...LOOK_COLUMNS].join(","));
-  return answer.error?.code === UNDEFINED_COLUMN ? ask(columns.join(",")) : answer;
+  let answer = await ask([...columns, ...LOOK_COLUMNS].join(","));
+  for (const look of [SINCE_235, []]) {
+    if (answer.error?.code !== UNDEFINED_COLUMN) break;
+    answer = await ask([...columns, ...look].join(","));
+  }
+  return answer;
 }
 
 /** The same for places, whose looks are a table of their own (place_looks): PostgREST answers that it knows no such relation until it is there. */

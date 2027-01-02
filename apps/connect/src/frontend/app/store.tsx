@@ -504,6 +504,8 @@ function adaptContributor(r) {
     ...coverOf(Array.isArray(r.cover_photo_urls) ? r.cover_photo_urls : [], r.page_plain === true),
     // Its own colour (migration 235). undefined: the database does not have one to give yet, so the editor does not offer it.
     pageColour: r.page_colour === undefined ? undefined : r.page_colour || '',
+    // the two that go with it (migration 241), known the same way
+    pageAccent: r.page_accent === undefined ? undefined : r.page_accent || '', pageGround: r.page_ground === undefined ? undefined : r.page_ground || '',
     bio: r.bio || '',
     website: r.website_url || '',
     // Public-facing contact email a contributor chooses to display —
@@ -572,15 +574,16 @@ const CONTRIBUTOR_SELECT = 'id, full_name, contributor_slug, contributor_kind, b
   'no_fixed_location:contributor_no_fixed_location, open_to_collaborate, instagram_handle, facebook_url, tiktok_handle, youtube_url, ' +
   'x_handle, linkedin_url, whatsapp_number, ' +
   'gallery_urls, cover_photo_urls, contact_email:contributor_contact_email';
-// How a page looks (migration 235). Until that is applied, asking for it fails the read, so it is then left out, once and for all.
-const LOOK_SELECT = ', page_colour, page_plain';
+// How a page looks (migrations 241 and 235). Until one is applied, asking for it fails the read, so it is then left out, once and for all.
+const LOOK_SELECTS = [', page_colour, page_plain, page_accent, page_ground', ', page_colour, page_plain', ''];
 const UNDEFINED_COLUMN = '42703';
-let lookThere = true;
+let lookAt = 0;
 async function readOrganisations<A extends { error: { code?: string } | null }>(ask: (columns: string) => PromiseLike<A>): Promise<A> {
-  const answer = await ask(CONTRIBUTOR_SELECT + (lookThere ? LOOK_SELECT : ''));
-  if (!lookThere || !answer.error || answer.error.code !== UNDEFINED_COLUMN) return answer;
-  lookThere = false;
-  return ask(CONTRIBUTOR_SELECT);
+  const at = lookAt;
+  const answer = await ask(CONTRIBUTOR_SELECT + LOOK_SELECTS[at]);
+  if (!answer.error || answer.error.code !== UNDEFINED_COLUMN || at === LOOK_SELECTS.length - 1) return answer;
+  lookAt = Math.max(lookAt, at + 1);      // two of these run side by side when somebody signs in
+  return readOrganisations(ask);
 }
 
 // The same for places: their look is a table of its own, read along with them. Without that table PostgREST knows no such relation.
@@ -2055,6 +2058,7 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
     };
     // the owner's alone, and only once the database has them (migration 235)
     if (listingRole !== 'editor' && fields.pageColour !== undefined) Object.assign(payload, { page_colour: fields.pageColour || null, page_plain: !!fields.pagePlain });
+    if (listingRole !== 'editor' && fields.pageAccent !== undefined && fields.pageGround !== undefined) Object.assign(payload, { page_accent: fields.pageAccent || null, page_ground: fields.pageGround || null });
     if (listingRole === 'editor' && fields.category !== undefined) payload.contributor_category = fields.category || null;
     if (!realUser) {
       setMyContributor((prev) => prev ? { ...prev, bio: fields.bio, website: fields.website, contactEmail: fields.contactEmail !== undefined ? fields.contactEmail : prev.contactEmail, location: fields.noFixedLocation ? '' : fields.location, noFixedLocation: !!fields.noFixedLocation, openToCollaborate: fields.openToCollaborate !== undefined ? !!fields.openToCollaborate : !!prev.openToCollaborate, profilePhoto: fields.profilePhoto || prev.profilePhoto, socials: fields.socials || prev.socials, gallery: fields.gallery || prev.gallery } : prev);

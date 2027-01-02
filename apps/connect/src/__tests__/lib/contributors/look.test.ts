@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanColour, cleanFocus, ownUpload, readWithLook, readWithPlaceLook } from "@/lib/contributors/look";
 
-describe("reading a look (migration 235)", () => {
+describe("reading a look (migrations 235 and 241)", () => {
   const answer = (code?: string) => ({ data: code ? null : [1], error: code ? { code } : null });
   it("asks once when the database has it", async () => {
     const ask = vi.fn(async (columns: string) => (columns ? answer() : answer("42601")));
     expect((await readWithLook(["id"], ask)).data).toEqual([1]);
-    expect(ask.mock.calls).toEqual([["id,page_colour,page_plain"]]);
+    expect(ask.mock.calls).toEqual([["id,page_colour,page_plain,page_accent,page_ground"]]);
   });
   it("asks again without it before the migration, so a page is never lost over its look", async () => {
     const org = vi.fn(async (columns: string) => answer(columns.includes("page_colour") ? "42703" : undefined));
@@ -15,6 +15,11 @@ describe("reading a look (migration 235)", () => {
     const place = vi.fn(async (columns: string) => answer(columns.includes("place_looks") ? "PGRST200" : undefined));
     expect((await readWithPlaceLook(["id"], place)).data).toEqual([1]);
     expect(place).toHaveBeenLastCalledWith("id");
+  });
+  it("keeps the one colour while there is no room for the two that go with it", async () => {
+    const ask = vi.fn(async (columns: string) => answer(columns.includes("page_accent") ? "42703" : undefined));
+    expect((await readWithLook(["id"], ask)).data).toEqual([1]);
+    expect(ask).toHaveBeenLastCalledWith("id,page_colour,page_plain");
   });
   it("hides no other fault", async () => {
     const ask = vi.fn(async () => answer("57014"));

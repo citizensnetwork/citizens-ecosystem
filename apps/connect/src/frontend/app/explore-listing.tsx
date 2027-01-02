@@ -165,12 +165,14 @@ function Body({ x, r, s, onMap, top, onFull, alone }: BodyProps) {
   // what is on comes before the photos for whoever put it first
   const order = window.CCPortal.chosenOrder(own.display, r.type);
   const early = !!order && order.keys.indexOf('events') !== -1 && order.keys.filter((k) => FIRST_ROWS.indexOf(k) !== -1)[0] === 'events';
-  const brand = r.type !== 'event' && r.tone ? { 'data-brand': '', style: window.CCLook.colour(r.tone) } : {};
+  // an event wears its own colours, or those around it once somebody chose one for behind the page; else its buttons are Connect's
+  const tones = r.type !== 'event' || own.chose || own.tones.ground ? own.tones : window.CCLook.PLAIN;
+  const brand = window.CCLook.wear(tones);
   const report = window.CCReport && !own.preview;
   const fullWords = r.type === 'event' ? W.fullEvent : W.full;
   // a message has its own wide button, unless they took it off the listing
   const writes = !!to && (!chose.rest || chose.rest.indexOf('message') !== -1);
-  const page = writes ? h('div', { key: 'page', className: 'ex-pair', ...brand }, h(K.Btn, { words: W.message, go: () => s.write(r) }), h('button', { type: 'button', className: 'ex-pill', onClick: full }, fullWords)) : h(K.Btn, { key: 'page', words: fullWords, go: full });
+  const page = writes ? h('div', { key: 'page', className: 'ex-pair', ...brand }, h(K.Btn, { words: W.message, go: () => s.write(r) }), h('button', { type: 'button', className: 'ex-pill', onClick: full }, fullWords)) : tones.ground ? h('div', { key: 'page', className: 'ex-pair', ...brand }, h(K.Btn, { words: fullWords, go: full })) : h(K.Btn, { key: 'page', words: fullWords, go: full });
   const runs = host.length ? h(K.Lines, { key: 'host', rows: host }) : null;
   const pick = (id: string, type: string) => s.open('l:' + type + ':' + id);
   const toPage = (tab?: string) => s.doors.page(r, tab);
@@ -181,8 +183,8 @@ function Body({ x, r, s, onMap, top, onFull, alone }: BodyProps) {
     h(window.ListingPullUp.More, { key: r.key, id: r.id, type: r.type, says: ['next'].concat(L.stat(r, x.now) ? 'hours' : []), ways: onMap, onPick: pick, onPage: toPage }),
   ];
   return h(React.Fragment, null,
-    h(K.Hero, { ...top, of: r, words, see: pics.photos.length ? { label: window.MapV2Strings.sheet.gallery.photoOf(1, pics.photos.length), go: (from) => pics.show(0, from) } : undefined }),
-    h(K.Acts, { list: acts, own: r.type === 'event' ? undefined : r.tone }), h(React.Fragment, null, ...parts),
+    h(K.Hero, { ...top, of: r, words, tones, see: pics.photos.length ? { label: window.MapV2Strings.sheet.gallery.photoOf(1, pics.photos.length), go: (from) => pics.show(0, from) } : undefined }),
+    h(K.Acts, { list: acts, own: tones }), h(React.Fragment, null, ...parts),
     report ? h('div', { 'data-mv2': 'report-compact' }, h(window.CCReport.Action, {
       key: r.id, variant: 'sheet', targetType: r.type === 'contributor' ? 'user' : r.type, targetId: r.id, ownerId: r.type === 'contributor' ? r.id : r.ownerId, strings: window.MapV2Strings.report,
     })) : null,

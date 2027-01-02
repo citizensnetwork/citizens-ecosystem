@@ -323,6 +323,11 @@ body:has(.ex-backto) .cn-phone-crown{visibility:hidden}
 .ex-ncard[data-brand] .ex-ncard-veil{background:linear-gradient(transparent,color-mix(in srgb,var(--own-deep) 62%,transparent) 46%,var(--own-deep))}
 .ex .ex-acts[data-brand]>.ex-tile:first-child:not([aria-pressed='true']),.ex .ex-acts[data-brand] .ex-tile:first-child:not([aria-pressed='true']){background:var(--own);color:var(--own-on)}
 .ex .ex-pair[data-brand]>.ex-btn{background:var(--own);color:var(--own-on)}
+.ex .ex-acts[data-air]>.ex-tile:first-child:not([aria-pressed='true']),.ex .ex-acts[data-air] .ex-tile:first-child:not([aria-pressed='true']),.ex .ex-pair[data-air]>.ex-btn{box-shadow:inset 0 0 0 1px var(--own-edge)}
+/* a listing whose people chose a colour for behind their page (look.tsx): its top leans to it, and lets go under the buttons */
+.ex-hero[data-air],.so-open[data-air]{--ex-s0:color-mix(in srgb,var(--air) var(--air-top),var(--sheet-base))}
+.ex-hero[data-air]::before{content:'';position:absolute;inset:0 0 -170px;background:linear-gradient(var(--ex-s0) calc(100% - 190px),transparent);pointer-events:none}
+.ex-hero[data-air]>.ex-hero-pic{-webkit-mask-image:linear-gradient(var(--ex-ink) 64%,transparent);mask-image:linear-gradient(var(--ex-ink) 64%,transparent)}
 .ex-ncard-words{position:absolute;left:12px;right:10px;bottom:12px;display:flex;flex-direction:column;gap:3px;font-size:var(--cn-fs-13);line-height:18px}
 .ex-ncard-words b{font:600 var(--ex-fs-15)/19px var(--font-display);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 .ex .ex-ncard-name{display:flex;align-items:center;gap:8px;overflow:visible;white-space:normal}
@@ -648,6 +653,7 @@ body:has(.ex-backto) .cn-phone-crown{visibility:hidden}
 .so-acts{display:flex;gap:8px}
 .ex .so-acts>*{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 20px;border-radius:99px;font-weight:600;white-space:nowrap}
 .ex .so-acts>.so-share{background:var(--ex-gold);color:var(--ex-ink)}
+.so-open[data-duo] .so-acts>.so-share{background:var(--own-2);color:var(--own-2-on);box-shadow:inset 0 0 0 1px var(--own-2-edge)}
 .ex .so-acts>a{flex:1;background:var(--ex-s1);color:var(--ex-t1);box-shadow:inset 0 0 0 1px var(--ex-line)}
 .so-player{position:relative;align-self:center;width:min(100%,calc(var(--so-tall) * var(--so-r)));aspect-ratio:var(--so-r);--so-tall:60dvh;border-radius:var(--radius-lg);overflow:hidden;background:var(--ex-ink);color:var(--ex-white)}
 .so-player>:is(video,iframe){display:block;width:100%;height:100%;border:0;object-fit:contain}
@@ -676,6 +682,7 @@ body:has(.ex-backto) .cn-phone-crown{visibility:hidden}
 .so-behind{position:absolute;inset:-40px;width:calc(100% + 80px);height:calc(100% + 80px);object-fit:cover;filter:blur(34px) brightness(.36)}
 .so[data-look='tall']{background:var(--ex-ink);overflow:hidden}
 .so[data-look='tall'] .so-open{background:none;color:var(--ex-white)}
+.so[data-look='tall'] .so-open[data-air]{background:linear-gradient(transparent 40%,color-mix(in srgb,var(--own-deep) 55%,transparent))}
 .so[data-look='tall'] .so-text{font-size:var(--cn-fs-15);line-height:22px}
 @media (min-width:768px){
   .so{align-items:center;padding:28px;background:none}
@@ -685,7 +692,7 @@ body:has(.ex-backto) .cn-phone-crown{visibility:hidden}
   .so[data-look='wide'] .so-open{width:min(100%,860px)}
   .so-shots>img{max-height:50dvh}
   .so-player{--so-tall:52dvh}
-  .so[data-look='tall'] .so-open{background:var(--ex-ink)}
+  .so[data-look='tall'] .so-open{background-color:var(--ex-ink)}
   .so[data-look='words'] .so-open{min-height:min(620px,100%)}
 }
 @media (prefers-reduced-motion:reduce){.so-open,.so-main{animation:none}}

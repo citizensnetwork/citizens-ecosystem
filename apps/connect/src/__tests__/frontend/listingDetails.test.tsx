@@ -18,7 +18,7 @@ const CHOICES = [
   { kind: "event", part: "know", key: "parking", label: "Parking", sort: 1 }, { kind: "place", part: "know", key: "wifi", label: "Wi-Fi", sort: 1 },
 ];
 
-function database(opts: { live?: boolean; code?: string; row?: Any | null; found?: boolean; unordered?: boolean }) {
+function database(opts: { live?: boolean; code?: string; row?: Any | null; found?: boolean; unordered?: boolean; plain?: boolean }) {
   const calls: [string, string, unknown?][] = [];
   const from = (table: string) => {
     if (table === "listing_detail_options") {
@@ -26,7 +26,7 @@ function database(opts: { live?: boolean; code?: string; row?: Any | null; found
     }
     return {
       select: () => ({ eq: (col: string, id: string) => ({ maybeSingle: async () => { calls.push([table, "select", [col, id]]); return { data: opts.row ?? null, error: null }; } }) }),
-      update: (row: Any) => ({ eq: (col: string, id: string) => ({ select: async () => { calls.push([table, "update", [row, col, id]]); return opts.unordered && "sections" in row ? { data: null, error: { code: "PGRST204" } } : { data: opts.found ? [{ id: "x" }] : [], error: null }; } }) }),
+      update: (row: Any) => ({ eq: (col: string, id: string) => ({ select: async () => { calls.push([table, "update", [row, col, id]]); return (opts.unordered && "sections" in row) || (opts.plain && "colour" in row) ? { data: null, error: { code: "PGRST204" } } : { data: opts.found ? [{ id: "x" }] : [], error: null }; } }) }),
       insert: async (row: Any) => { calls.push([table, "insert", row]); return { error: null }; },
       delete: () => ({ eq: async (col: string, id: string) => { calls.push([table, "delete", [col, id]]); return { error: null }; } }),
     };
@@ -35,7 +35,8 @@ function database(opts: { live?: boolean; code?: string; row?: Any | null; found
 }
 const src = readFileSync(join(process.cwd(), "src/frontend/app/listing-details.tsx"), "utf8");
 let D: Any;
-const start = (win: Any) => { new Function("window", "React", browserJs(src))(win, React); D = win.CCDetails; };
+const CCLook = loadFrontend("look.tsx").CCLook as Any;
+const start = (win: Any) => { win.CCLook = CCLook; new Function("window", "React", browserJs(src))(win, React); D = win.CCDetails; };
 beforeEach(() => start({}));
 afterEach(cleanup);
 function withDb(opts: Parameters<typeof database>[0]) {
@@ -87,7 +88,7 @@ describe("saving", () => {
   it("changes the row where there is one, makes one where there is none, and never sends the listing's id as a change", async () => {
     const had = withDb({ found: true });
     expect(await D.save("event", E1, { cost: "free", costWords: "", booking: "", know: ["parking"], sections: null, buttons: null, rest: null })).toBe(true);
-    expect(had.calls.at(-1)).toEqual(["listing_details", "update", [{ cost: "free", cost_words: "", booking_url: "", know: ["parking"], sections: null, buttons: null, rest: null }, "event_id", E1]]);
+    expect(had.calls.at(-1)).toEqual(["listing_details", "update", [{ cost: "free", cost_words: "", booking_url: "", know: ["parking"], sections: null, buttons: null, rest: null, colour: null, accent: null, ground: null }, "event_id", E1]]);
     const none = withDb({ found: false });
     expect(await D.save("place", E1, { cost: "", costWords: "", booking: "", know: ["wifi"] })).toBe(true);
     expect(none.calls.at(-1)).toEqual(["listing_details", "insert", { place_id: E1, cost: "", cost_words: "", booking_url: "", know: ["wifi"] }]);
@@ -102,6 +103,21 @@ describe("saving", () => {
     expect(early.calls.at(-1)).toEqual(["listing_details", "update", [{ cost: "", cost_words: "", booking_url: "", know: ["parking"] }, "event_id", E1]]);
     // an order that can't be kept is not said to be
     expect(await D.save("event", E1, says)).toBe(false);
+  });
+  it("keeps an event's own colours with it (migration 241), never half a set or anything that is no colour, and says so when there is no room yet", async () => {
+    const blue = { ...D.EMPTY, colour: "#1F5F66", accent: "#f2a33a", ground: "#1f5f66" };
+    const db = withDb({ found: true });
+    expect(await D.save("event", E1, blue)).toBe(true);
+    expect(db.calls.at(-1)).toMatchObject(["listing_details", "update", [{ colour: "#1f5f66", accent: "#f2a33a", ground: "#1f5f66" }, "event_id", E1]]);
+    expect(D.clean({ colour: "red;}", accent: "#f2a33a" })).toMatchObject({ colour: "", accent: "", ground: "" });
+    expect(D.isEmpty(blue)).toBe(false);
+    // a place keeps its colours in its look
+    await D.save("place", E1, { ...blue, know: ["wifi"] });
+    expect((db.calls.at(-1) as Any)[2][0]).not.toHaveProperty("colour");
+    const early = withDb({ found: true, plain: true });
+    expect(await D.save("event", E1, { ...D.EMPTY, sections: ["gallery"] })).toBe(true);
+    expect(early.calls.at(-1)).toMatchObject(["listing_details", "update", [{ sections: ["gallery"] }, "event_id", E1]]);
+    expect(await D.save("event", E1, blue)).toBe(false);
   });
   it("takes the row away when it says nothing, and leaves it alone when it was never read", async () => {
     const db = withDb({});

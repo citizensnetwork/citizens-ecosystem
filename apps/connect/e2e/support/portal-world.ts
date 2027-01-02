@@ -32,6 +32,8 @@ export type World = {
   details: Record<string, Record<string, unknown>> | null;   // what each listing says (migration 227), or null before it is live
   /** Does the database hold how a page looks (migration 235)? The row of each place that has a look of its own, or null before it is live. */
   looks: Record<string, Record<string, unknown>> | null;
+  /** Is there room for the two colours that go with a page's own (migration 241), and what the organisation wears. null before it is live. */
+  colours: { page_colour: string | null; page_accent: string | null; page_ground: string | null } | null;
   /** Can every button be put in order, and an event have an order of its own (migration 237)? */
   orders: boolean;
   /** The accounts they connected, as the public page answers them. */
@@ -97,7 +99,7 @@ export async function openPortalWorld(page: Page, patch: Partial<World> = {}): P
     created_at: at(-40), status, visibility: "public", volunteering_enabled: true, ...extra,
   });
   const world: World = {
-    popUp: null, applied: true, choices: [], details: null, looks: null, orders: false, social: {}, news: [], updates: [], calls: [], more: [],
+    popUp: null, applied: true, choices: [], details: null, looks: null, colours: null, orders: false, social: {}, news: [], updates: [], calls: [], more: [],
     events: [event(EVENTS.soon, "Carols and coffee", 2, "published"), event(EVENTS.past, "Latte art evening", -20, "published"), event(EVENTS.cancelled, "Rained-out brunch", 5, "cancelled")],
     ...patch,
   };
@@ -114,7 +116,7 @@ export async function openPortalWorld(page: Page, patch: Partial<World> = {}): P
     physical_address: "Hatfield, Pretoria", physical_latitude: -25.75, physical_longitude: 28.23, no_fixed_location: false, open_to_collaborate: true,
     gallery_urls: ["https://img.example/g1.svg", "https://img.example/g2.svg"], cover_photo_urls: [{ url: "https://img.example/cover.svg" }],
     contact_email: "hello@kettle.example", created_at: at(-90), contributor_status: "approved",
-    ...(world.looks ? { page_colour: null, page_plain: false } : {}),
+    ...(world.looks ? { page_colour: null, page_plain: false } : {}), ...world.colours,
   };
 
   await mockAppShell(page, { supabaseUrl: FAKE_PROJECT, anonKey: "e2e-anon-key" });

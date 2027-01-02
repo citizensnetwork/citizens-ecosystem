@@ -488,7 +488,7 @@ function Page({ id }: { id: any }) {
 
   return h('div', { className: 'flex-1 flex flex-col min-h-0', 'data-screen': 'profile', 'data-mv2': 'cp-screen' },
     h(app.preview ? 'div' : Parts.Scroll, null,
-      h('article', { 'data-mv2': 'cp', 'data-atmosphere': active, 'data-listing': 'contributor:' + c.id, 'data-brand': c.pageColour ? '' : undefined, style: window.CCLook.colour(c.pageColour) },
+      h('article', { 'data-mv2': 'cp', 'data-atmosphere': active, 'data-listing': 'contributor:' + c.id, ...window.CCLook.wear(window.CCLook.tonesOf(c)) },
         h(window.PageHero.Backdrop, { layers: [{ src: c.coverPhoto, cat, of: c, focus: c.coverFocus, own: { colour: c.pageColour, logo: window.UI.safeUrl(c.profilePhoto), whole: window.UI.logoFit(c.kind) === 'contain' } }] }),
         h(window.PageHero.Hero, {
           back: { label: Str.back, onClick: app.goBack },

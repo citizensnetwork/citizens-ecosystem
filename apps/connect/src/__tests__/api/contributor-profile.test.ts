@@ -62,6 +62,13 @@ describe("POST /api/contributor/profile", () => {
     expect(mockClient._chain.update).toHaveBeenCalledWith(expect.objectContaining({ page_colour: "#1f5f66", page_plain: true }));
   });
 
+  it("keeps the two colours that go with it, each on its own, and takes them away again (migration 241)", async () => {
+    for (const bad of [{ page_accent: "gold" }, { page_ground: "#12345" }]) { mockApprovedContributor(); expect((await POST(req(bad))).status).toBe(400); }
+    mockApprovedContributor();
+    expect((await POST(req({ page_colour: "#b80000", page_accent: "#0A0908", page_ground: "" }))).status).toBe(200);
+    expect(mockClient._chain.update).toHaveBeenCalledWith(expect.objectContaining({ page_colour: "#b80000", page_accent: "#0a0908", page_ground: null }));
+  });
+
   it("400 when contributor_contact_email is not a valid email", async () => {
     mockApprovedContributor();
     const res = await POST(req({ contributor_contact_email: "not-an-email" }));

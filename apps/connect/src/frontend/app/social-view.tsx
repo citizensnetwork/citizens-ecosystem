@@ -46,7 +46,7 @@ function Pictures({ list }: { list: string[] }) {
     many ? h('div', { className: 'so-dots', 'aria-hidden': 'true' }, here.map((src, i) => h('i', { key: src, 'data-on': i === at ? '' : undefined }))) : null);
 }
 
-interface Who { id: string; name?: string; profilePhoto?: string; kind?: string; pageColour?: string }
+interface Who { id: string; name?: string; profilePhoto?: string; kind?: string; pageColour?: string; pageAccent?: string; pageGround?: string }
 interface Props extends Shown { go: (at: number) => void; close: () => void }
 function SocialView({ items, at, go, close }: Props) {
   const app = window.useApp() as unknown as { contributors: Who[]; toast: (words: string, tone?: string) => void };
@@ -127,7 +127,7 @@ function SocialView({ items, at, go, close }: Props) {
   return ReactDOM.createPortal(h('div', { className: 'ex so', ref: box, 'data-overlay': '', 'data-look': look },
     h('button', { type: 'button', className: 'so-dim', 'aria-label': T.close, tabIndex: -1, onClick: close }),
     look === 'tall' && pics[0] ? h('img', { className: 'so-behind', src: pics[0], alt: '', 'aria-hidden': 'true', referrerPolicy: 'no-referrer' }) : null,
-    h('div', { className: 'so-open', role: 'dialog', 'aria-modal': 'true', 'aria-label': T.of(name, T.on[platform]), style: window.CCLook.colour(who ? who.pageColour : ''), onPointerDown: down, onPointerUp: up, onPointerCancel: () => { from.current = null; } },
+    h('div', { className: 'so-open', role: 'dialog', 'aria-modal': 'true', 'aria-label': T.of(name, T.on[platform]), ...window.CCLook.wear(window.CCLook.tonesOf(who)), onPointerDown: down, onPointerUp: up, onPointerCancel: () => { from.current = null; } },
       h('div', { className: 'so-top' },
         h('span', { className: 'so-face', 'data-whole': who && window.UI.logoFit(who.kind) === 'contain' ? '' : undefined }, h(window.ExploreKit.Face, { name, photo: window.UI.safeUrl((who && who.profilePhoto) || '') || undefined, size: 44, font: '--ex-fs-15' })),
         h('div', null, h('b', null, name), h('small', null, Glyph(window.MapV2Sheet.SOCIAL_ICONS[platform], 13), [T.on[platform], S.whenOf(v, Date.now())].filter(Boolean).join(', '))),
