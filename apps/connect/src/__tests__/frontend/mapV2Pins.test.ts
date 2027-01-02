@@ -24,6 +24,12 @@ type Pins = {
   placeIcon: (m: { type?: string; category?: string } | null) => string | null;
   PLACE_ICONS: string[];
   PLACE_GAP: [number, number];
+  MOVES_ALONE: Record<"event" | "place", boolean>;
+  MOVE_EVERY: number;
+  MOVE_RETRY: number;
+  HOP_MS: number;
+  moveChosen: (mk: unknown) => number;
+  restChosen: (mk: unknown) => void;
   movePlaces: (o: { markers: Map<string, unknown>; times: Map<string, number>; now: number; random?: () => number }) => string[];
   ensureLogo: (wrap: HTMLElement, chosen?: boolean) => void;
   glyphColor: (hex: string) => string;
@@ -97,7 +103,7 @@ describe("an event pin's drawn icon (founder, 2026-12-23: EmojiTwo, only a shado
     expect(P.eventIcon({ ...event, coverPhoto: "https://img.test/braai.jpg" })).not.toBeNull();
     // the photo turns in only on a chosen pin whose photo has loaded; a broken one keeps the icon
     const chosen = "\\.mv2-pin--icon\\.is-selected\\.is-loaded:not\\(\\.is-broken\\):not\\(\\.is-noicon\\)";
-    expect(css).toMatch(new RegExp(`${chosen} \\[data-mv2='disc'\\] \\{[^}]*visibility: visible;[^}]*animation: mv2-turn-in [^;]+ 1 both;`));
+    expect(css).toMatch(new RegExp(`${chosen} \\[data-mv2='disc'\\] \\{[^}]*visibility: visible;[^}]*animation: mv2-turn-in [^;]+ 1 backwards;`));
     expect(css).toMatch(/\.mv2-pin--icon:not\(\.is-noicon\) :is\(\[data-mv2='disc'\], \[data-mv2='tail'\], \[data-mv2='badge'\]\) \{\s*visibility: hidden;/);
   });
 
@@ -115,11 +121,11 @@ describe("an event pin's drawn icon (founder, 2026-12-23: EmojiTwo, only a shado
     expect([src(plain), src(seen), src(chosen)]).toEqual(["https://img.test/a.jpg", null, "https://img.test/a.jpg"]);
   });
 
-  it("the icon moves once when its pin is chosen, never in a loop, and not at all under reduced motion", () => {
-    const rules = [...css.matchAll(/^\s*(?:animation: )?mv2-(?:icon-hop|icon-shade|turn-out) ([^;,]+)[;,]$|^\s*animation: mv2-turn-in ([^;]+);$/gm)].map((m) => m[1] || m[2]);
-    expect(rules).toHaveLength(5);
+  it("the icon moves once on each of its pin's turns, never in a loop, and not at all under reduced motion", () => {
+    const rules = [...css.matchAll(/^\s*(?:animation: )?mv2-(?:icon-hop|icon-shade|turn-out|turn-in) (.+)[;,]$/gm)].map((m) => m[1]);
+    expect(rules).toHaveLength(8);
     for (const r of rules) {
-      expect(r).toMatch(/^var\(--dur-(hop|base)\) .* 1( forwards| both)?$/);
+      expect(r).toMatch(/^var\(--dur-(hop|base)\) .* 1( forwards| backwards)?$/);
       expect(r).not.toMatch(/infinite|\d(ms|s)\b/); // tokens only, so reduced motion takes them all to 0
     }
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*:root \{[^}]*--dur-hop: 0ms;/);
@@ -180,7 +186,7 @@ describe("an event pin's drawn icon (founder, 2026-12-23: EmojiTwo, only a shado
   });
 });
 
-describe("a place pin's own icon (founder, 2026-12-31: black and white in its circle, moving every 6 to 10 s)", () => {
+describe("a place pin's own icon (founder, 2026-12-31: black and white in its circle)", () => {
   const dir = join(process.cwd(), "src/frontend/assets/place-icons");
   const files = readdirSync(dir).filter((f) => f.endsWith(".svg")).sort();
   const deps = { lucideInner: () => '<path d="M0 0h1"/>', icon: "Church", hex: "#F2BD22", strings: { listing: "Listing", live: "Live" } };
@@ -231,7 +237,7 @@ describe("a place pin's own icon (founder, 2026-12-31: black and white in its ci
 
   it("each pin's copy has ids of its own, so a clip never reaches another pin's", async () => {
     const cut = files.map((f) => ({ category: f.slice(0, -4), svg: readFileSync(join(dir, f), "utf8") })).filter((f) => / id="/.test(f.svg));
-    expect(cut.map((f) => f.category)).toEqual(["hospitality-cafes"]);
+    expect(cut.map((f) => f.category)).toEqual(["hospitality-cafes", "safe-spaces"]);
     vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(cut.find((f) => String(url).includes(f.category))!.svg)));
     for (const { category } of cut) {
       const pins = [P.build({ ...place, category }, deps), P.build({ ...place, category }, deps)];
@@ -270,6 +276,35 @@ describe("a place pin's own icon (founder, 2026-12-31: black and white in its ci
       expect(new Set(gaps).size).toBeGreaterThan(5);
     }
     expect(at.a).not.toEqual(at.b);
+  });
+
+  it("a pin moves only while it is chosen: at once, then every 6 s, or a pause after a longer movement; let go, it rests (founder, 2027-01-01)", () => {
+    const css = readFileSync(join(process.cwd(), "src/frontend/assets/map-v2.css"), "utf8");
+    vi.useFakeTimers();
+    const did: string[] = [];
+    const mk = (type: string, inner = "") => {
+      const el = document.createElement("div");
+      el.innerHTML = `<div class="mv2-pin">${inner}</div>`;
+      el.querySelectorAll("animate").forEach((a) => Object.assign(a, { beginElement: () => did.push("begin"), endElement: () => did.push("end") }));
+      return { _ccType: type, getElement: () => el };
+    };
+    const icon = (dur: number) => `<svg data-mv2="place-icon"><animate dur="${dur}s"/></svg>`;
+    expect(P.MOVES_ALONE).toEqual({ event: false, place: false });
+    expect(P.MOVE_EVERY).toBe(6000);
+    expect(P.moveChosen(mk("place", icon(1.9)))).toBe(6000);
+    expect(P.moveChosen(mk("place", icon(6.7)))).toBe(7700);
+    expect(did).toEqual(["begin", "begin"]);
+    expect(P.moveChosen(mk("place"))).toBe(P.MOVE_RETRY); // its drawing is still on the way
+    expect(P.moveChosen(undefined)).toBe(P.MOVE_RETRY);
+    const event = mk("event");
+    expect(P.moveChosen(event)).toBe(6000);
+    expect(event.getElement().hasAttribute("data-move")).toBe(true);
+    vi.advanceTimersByTime(P.HOP_MS);
+    expect(event.getElement().hasAttribute("data-move")).toBe(false);
+    expect(P.HOP_MS).toBe(["base", "hop"].reduce((n, k) => n + Number(css.match(new RegExp(`--dur-${k}: (\\d+)ms;`))![1]), 0));
+    P.restChosen(mk("place", icon(1.9)));
+    expect(did.at(-1)).toBe("end");
+    vi.useRealTimers();
   });
 
   it("the credits page names both libraries and links their licences, which are there", () => {

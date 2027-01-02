@@ -33,4 +33,6 @@ export const LINES = {
   listing_line_choices: rowsOf("listing_line_choices").map((c): Record<string, Value> => ({ ...c, category: c.category || "" })),
   listing_rechecks: rowsOf("listing_rechecks"),
 };
-export const HOLIDAYS = [{ day: "2027-01-01", name: "New Year's Day" }, { day: "2027-03-26", name: "Good Friday" }];
+/** Next year's: a holiday that has passed is not offered, so a date typed in here would fail the day after it. */
+const ahead = new Date().getUTCFullYear() + 1;
+export const HOLIDAYS = [{ day: `${ahead}-01-01`, name: "New Year's Day" }, { day: `${ahead}-03-26`, name: "Good Friday" }];
