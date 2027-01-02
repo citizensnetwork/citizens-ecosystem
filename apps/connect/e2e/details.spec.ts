@@ -3,6 +3,7 @@ import { morePlace, openPortalWorld, OWNER, PLACE, type World } from "./support/
 import { tagWorld } from "./support/tag-world";
 import { lineWorld, type Lined } from "./support/line-world";
 import { NEW_YEAR } from "../src/__tests__/frontend/support/lineBook";
+import { drawnAt, tooSmall } from "./support/room";
 
 // ════════════════════════════════════════════════════════════════════
 //  Details (founder, 2026-12-29): everything people ask about a place or an organisation on one list, with the real page answering back.
@@ -108,6 +109,27 @@ test.describe("on a phone", () => {
     await expect(card.locator("[data-line]")).toHaveCount(said);
     await empty.click();
     expect(await card.locator("[data-line]").count()).toBeGreaterThan(said);
+  });
+
+  // founder, 2027-01-01: "more zoomed out to fit more details on one page and not feel overwhelmed"
+  for (const [width, height, least] of [[390, 844, 5], [360, 740, 4], [320, 640, 3]] as const) test(`opens with room at ${width}: ${least} answers in view, their page made small, and everything as easy to press`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width, height });
+    await open(page, "place");
+    const inView = await list(page).locator("[data-mv2='dt-scroll']").evaluate((room) => { const r = room.getBoundingClientRect(); return [...room.querySelectorAll("[data-line]")].filter((l) => { const b = l.getBoundingClientRect(); return b.top >= r.top && b.bottom <= r.bottom + 0.5; }).length; });
+    expect(inView).toBeGreaterThanOrEqual(least);
+    expect(await drawnAt(stage(page))).toBe(0.75);
+    expect(await tooSmall(list(page))).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    // what is being answered is in sight on the small page, and still is once the page is as large as people get it
+    await line(page, "contact").locator("[data-mv2='dt-head']").click();
+    const sight = () => stage(page).evaluate((room) => { const r = room.getBoundingClientRect(); const at = room.querySelector("[data-at]")!.getBoundingClientRect(); return at.top >= r.top - 1 && at.top < r.bottom; });
+    await expect.poll(sight).toBe(true);
+    await shot(page, `room-${width}`);
+    await list(page).getByRole("button", { name: "Fold the list away" }).click();
+    expect(await drawnAt(stage(page))).toBe(1);
+    await expect.poll(sight).toBe(true);
+    await shot(page, `room-${width}-real-size`);
   });
 
   // founder, 2026-12-30: "some orgs may have only 1 location, but could also have even up to 50"

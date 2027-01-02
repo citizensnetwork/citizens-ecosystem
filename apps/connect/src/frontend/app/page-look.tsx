@@ -46,7 +46,7 @@ const MERGE = 600;                // ms: letters typed in one go are one step ba
 const STEP = 0.04;                // one press of an arrow key moves the spot this much
 const SAID = 1600;                // ms that "3 places changed" or "Kept" stays
 const AGAIN = 3200;               // ms that "Carrying on where you were" stays
-const ABOVE = 96;                 // px left above what comes into view, so its name stays in sight
+const ABOVE = 72;                 // px left above what comes into view, so its name stays in sight
 const MOST_SOCIAL = 2;            // social rows are only a choice from this many accounts on
 
 type Tab = 'look' | Part;
@@ -422,7 +422,7 @@ function Wall({ s, open, lit, still }: { s: SeenAt; open?: (v: Place) => void; l
   useEffect(() => {
     const el = box.current;
     if (!el) return undefined;
-    const fit = () => setK(Math.min((el.clientWidth - 20) / WALL.w, (el.clientHeight - (still ? 24 : 72)) / WALL.tall, 1.7));
+    const fit = () => setK(Math.min((el.clientWidth - 20) / WALL.w, (el.clientHeight - (still ? 24 : 60)) / WALL.tall, 1.7));
     fit();
     if (!window.ResizeObserver) return undefined;
     const o = new ResizeObserver(fit);
@@ -452,6 +452,7 @@ function Seen({ s, view, hold, small, setSmall, full, setFull, wide, tab, onPart
   const N = W();
   const stage = useRef<HTMLDivElement>(null);
   const folded = small && !wide;
+  S.useSameSpot(stage, full && !wide);
   // what is being changed comes into view
   useEffect(() => {
     const box = stage.current;
@@ -459,7 +460,7 @@ function Seen({ s, view, hold, small, setSmall, full, setFull, wide, tab, onPart
     const room = box && box.querySelector<HTMLElement>("[data-mv2='studio-stage']");
     const el = room && part ? (part === 'rows' ? room.querySelector<HTMLElement>("[data-section], [data-row-kind]") : room.querySelector<HTMLElement>(L.seenAs(part))) : null;
     if (!room || !el || !room.scrollTo) return;
-    room.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top - room.getBoundingClientRect().top + room.scrollTop - ABOVE), behavior: window.MapV2.prefersReducedMotion() ? 'auto' : 'smooth' });
+    room.scrollTo({ top: Math.max(0, S.seatOf(el, room).top - ABOVE), behavior: window.MapV2.prefersReducedMotion() ? 'auto' : 'smooth' });
   }, [tab, view]);
   // words that do not fit on the map are worth a hint: read off the real listing
   useEffect(() => {

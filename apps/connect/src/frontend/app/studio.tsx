@@ -68,6 +68,44 @@ function Stage({ type, item, view, display, onPart }: { type: any; item: any; vi
     h(Preview, { type, item, display }, h(Shown, { key: view, type, item, view })));
 }
 
+const ROOM = "[data-mv2='studio-stage']";
+/**
+ * How far down the room something on the page in it stands, and how tall it is there, in the room's own px. The page can be drawn smaller than it is
+ * (create.css, --seen-at), and browsers do not agree whether the measures of what is zoomed are given before or after that. Its share of the page is
+ * the same either way.
+ */
+function seatOf(el: Element, room: HTMLElement): { top: number; tall: number } {
+  let page = el;
+  while (page.parentElement && page.parentElement !== room) page = page.parentElement;
+  const whole = page.getBoundingClientRect();
+  if (!whole.height) return { top: 0, tall: 0 };
+  const at = el.getBoundingClientRect();
+  const pad = getComputedStyle(room);
+  const above = parseFloat(pad.paddingTop) || 0;
+  const k = (room.scrollHeight - above - (parseFloat(pad.paddingBottom) || 0)) / whole.height;
+  return { top: above + (at.top - whole.top) * k, tall: at.height * k };
+}
+/** `real`: the page is as large as people get it, and no longer made small. What stood at the top of its room still does once that changes. */
+function useSameSpot(box: { current: HTMLElement | null }, real: boolean) {
+  const last = useRef<{ room: Element | null; top: number; at: number }>({ room: null, top: 0, at: 0 });
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return undefined;
+    const on = (e: Event) => { const room = e.target as HTMLElement; if (room.matches(ROOM)) Object.assign(last.current, { room, top: room.scrollTop }); };
+    el.addEventListener('scroll', on, { capture: true, passive: true });
+    return () => el.removeEventListener('scroll', on, { capture: true });
+  }, [box]);
+  React.useLayoutEffect(() => {
+    const el = box.current;
+    const room = el && (el.matches(ROOM) ? el : el.querySelector<HTMLElement>(ROOM));
+    if (!room || !room.firstElementChild) return;
+    const at = parseFloat(getComputedStyle(room.firstElementChild).getPropertyValue('zoom')) || 1;
+    const was = last.current;
+    if (was.at && was.at !== at && was.room === room) room.scrollTop = was.top * (at / was.at);
+    was.at = at;
+  }, [box, real]);
+}
+
 // ── editors, one for each part ────────────────────────────────────
 //  Each gets { f, set(patch), type, ctx } and changes only its own fields of `f`.
 
@@ -590,5 +628,5 @@ function Studio({ type, item, form, part: firstPart, view: firstView, fresh, ask
         h('button', { type: 'button', 'data-mv2': 'cp-action', 'data-tone': 'stop', onClick: go }, W.leave.no))) : null), document.body);
 }
 
-export const StudioApi = { Editor: Studio, NameEdit, WhereEdit, KindEdit, WhenEdit, HoursEdit, CostEdit, Photos, MyPlaces, OwnKnow, Part, Stage, Preview, Shown, ICONS, lacksFor, summary };
+export const StudioApi = { Editor: Studio, NameEdit, WhereEdit, KindEdit, WhenEdit, HoursEdit, CostEdit, Photos, MyPlaces, OwnKnow, Part, Stage, Preview, Shown, ICONS, lacksFor, summary, seatOf, useSameSpot };
 window.Studio = StudioApi;
