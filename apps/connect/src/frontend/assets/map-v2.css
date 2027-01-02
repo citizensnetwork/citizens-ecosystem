@@ -180,8 +180,8 @@
   --dur-morph: 480ms;          /* the crown opening into the sticky nav */
   --dur-base: 200ms;
   --dur-slow: 320ms;
-  --dur-hop: 1100ms;           /* a chosen event's icon hops and sways once, then rests */
-  --dur-peek: 1600ms;          /* an event in the focus circle peeks past its neighbours (every 5 s, MapV2Pins.PEEK_EVERY) */
+  --dur-hop: 1100ms;           /* a chosen event's icon hops and sways, on the tap and on each of its turns */
+  --dur-peek: 1600ms;          /* an event in the focus circle peeks past its neighbours (MapV2Pins.peek) */
   --ease-enter: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
   --shimmer-dur: 1200ms;
@@ -865,23 +865,27 @@
   margin-left: calc(var(--pin-icon-shade-w) / -2);
   background: radial-gradient(closest-side, var(--pin-icon-shade), transparent);
 }
-/* every 5 s an event in the focus circle rises over the pins around it, looks both ways and settles (MapV2Pins.peek sets
-   data-peek for one pass) */
+/* an event in the focus circle rises over the pins around it, looks both ways and settles (MapV2Pins.peek sets data-peek for
+   one pass; off while MapV2Pins.MOVES_ALONE.event is) */
 .maplibregl-marker[data-peek] [data-mv2='icon'] {
   animation: mv2-icon-peek var(--dur-peek) var(--ease-enter) 1;
 }
 .maplibregl-marker[data-peek] [data-mv2='icon-shade'] {
   animation: mv2-icon-peek-shade var(--dur-peek) var(--ease-enter) 1;
 }
-/* chosen: one hop and a sway once the pin has grown, then still. With a photo that has loaded, the icon then turns edge-on
-   and the photo turns in, in a plain white ring. Reduced motion takes every duration and delay to 0: the photo just shows. */
-.mv2-pin--icon.is-selected [data-mv2='icon'] {
+/* chosen: one hop and a sway once the pin has grown, and again on each of its turns (MapV2Pins.moveChosen sets data-move for
+   one pass). With a photo that has loaded, the icon turns edge-on after the first and the photo turns in, in a plain white
+   ring, and it is the photo that hops from then on. Reduced motion takes every duration and delay to 0: the photo just shows. */
+.maplibregl-marker[data-move] .mv2-pin--icon.is-selected [data-mv2='icon'] {
   animation: mv2-icon-hop var(--dur-hop) var(--ease-enter) var(--dur-base) 1;
 }
-.mv2-pin--icon.is-selected [data-mv2='icon-shade'] {
+.maplibregl-marker[data-move] .mv2-pin--icon.is-selected [data-mv2='icon-shade'] {
   animation: mv2-icon-shade var(--dur-hop) var(--ease-enter) var(--dur-base) 1;
 }
 .mv2-pin--icon.is-selected.is-loaded:not(.is-broken):not(.is-noicon) [data-mv2='icon'] {
+  animation: mv2-turn-out var(--dur-base) var(--ease-exit) calc(var(--dur-base) + var(--dur-hop)) 1 forwards;
+}
+.maplibregl-marker[data-move] .mv2-pin--icon.is-selected.is-loaded:not(.is-broken):not(.is-noicon) [data-mv2='icon'] {
   animation:
     mv2-icon-hop var(--dur-hop) var(--ease-enter) var(--dur-base) 1,
     mv2-turn-out var(--dur-base) var(--ease-exit) calc(var(--dur-base) + var(--dur-hop)) 1 forwards;
@@ -892,7 +896,13 @@
   bottom: var(--pin-icon-lift);
   background: var(--pin-border);
   box-shadow: 0 0 0 1px var(--pin-hairline);
-  animation: mv2-turn-in var(--dur-base) var(--ease-enter) calc(var(--dur-base) + var(--dur-hop) + var(--dur-base)) 1 both;
+  animation: mv2-turn-in var(--dur-base) var(--ease-enter) calc(var(--dur-base) + var(--dur-hop) + var(--dur-base)) 1 backwards;
+}
+.maplibregl-marker[data-move] .mv2-pin--icon.is-selected.is-loaded:not(.is-broken):not(.is-noicon) [data-mv2='disc'] {
+  transform-origin: 50% 100%;
+  animation:
+    mv2-icon-hop var(--dur-hop) var(--ease-enter) var(--dur-base) 1,
+    mv2-turn-in var(--dur-base) var(--ease-enter) calc(var(--dur-base) + var(--dur-hop) + var(--dur-base)) 1 backwards;
 }
 @keyframes mv2-turn-out {
   to {

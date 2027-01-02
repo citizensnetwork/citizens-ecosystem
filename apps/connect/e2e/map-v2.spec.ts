@@ -106,30 +106,36 @@ test.describe("P1-04 the pin", () => {
     await expect.poll(() => pin.locator("[data-mv2='icon']").evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).a)).toBeCloseTo(0, 2);
   });
 
-  test("an Event in the focus circle peeks over the place on top of it, settles, and peeks again 5 s later; not while a pin is chosen", async ({ page }) => {
+  test("an Event is still until it is tapped; then it moves at once and every 6 s, and rests when it is let go (founder, 2027-01-01)", async ({ page }) => {
     const seed = smallSeed(FIXED_NOW) as Seed;
+    (seed.events[0] as { image_url: string }).image_url = "data:image/svg+xml," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64'><rect width='64' height='64' fill='#7040b5'/></svg>");
     const ev = seed.events[0] as { longitude: number; latitude: number; id: string };
-    const place = seed.places[0] as { longitude: number; latitude: number; id: string };
-    Object.assign(place, { longitude: ev.longitude, latitude: ev.latitude });
     await mockMapNetwork(page, seed);
     await openMap(page, "/", 5);
     await jump(page, ev.longitude, ev.latitude, 15.5);
     await idle(page);
     const wrap = page.locator(`.maplibregl-marker[data-cc-id="${ev.id}"]`);
-    const over = page.locator(`.maplibregl-marker[data-cc-id="${place.id}"]`);
-    const z = (l: typeof wrap) => l.evaluate((e) => Number(getComputedStyle(e).zIndex) || 0);
     await expect(wrap.locator(".mv2-pin")).not.toHaveAttribute("data-dot", /.*/);
-    await expect(wrap).toHaveAttribute("data-peek", "", { timeout: 15_000 });
-    expect(await z(wrap)).toBeGreaterThan(await z(over));
-    await expect(wrap).not.toHaveAttribute("data-peek", /.*/, { timeout: 5_000 });
-    await expect(wrap).toHaveAttribute("data-peek", "", { timeout: 10_000 });
+    await wrap.evaluate((el) => {
+      const w = window as unknown as { __turns: number[] };
+      w.__turns = [];
+      new MutationObserver(() => { if (el.hasAttribute("data-peek") || el.hasAttribute("data-move")) w.__turns.push(performance.now()); }).observe(el, { attributeFilter: ["data-peek", "data-move"] });
+    });
+    const turns = () => page.evaluate(() => (window as unknown as { __turns: number[] }).__turns);
+    await page.waitForTimeout(6_500); // longer than it used to wait between two
+    expect(await turns()).toEqual([]);
 
     await wrap.focus();
     await page.keyboard.press("Enter");
-    await expect(wrap.locator(".mv2-pin")).toHaveClass(/is-selected/);
-    await expect(wrap).not.toHaveAttribute("data-peek", /.*/, { timeout: 5_000 }); // the peek under way ends
-    await page.waitForTimeout(6_000); // longer than the wait between two peeks
-    await expect(wrap).not.toHaveAttribute("data-peek", /.*/);
+    await expect.poll(async () => (await turns()).length).toBe(1);
+    const disc = wrap.locator("[data-mv2='disc']");
+    const shape = () => disc.evaluate((e) => { const m = new DOMMatrix(getComputedStyle(e).transform); return { wide: Math.hypot(m.a, m.b), high: m.f }; });
+    await expect.poll(async () => (await shape()).wide, { timeout: 8_000 }).toBeCloseTo(1, 2); // the photo is here
+    await expect.poll(async () => (await turns()).length, { timeout: 8_000 }).toBe(2);
+    expect((await turns())[1] - (await turns())[0]).toBeGreaterThan(5_900);
+    await expect.poll(async () => (await shape()).high).toBeLessThan(-3); // on its second turn it is the photo that hops
+    await expect(wrap).not.toHaveAttribute("data-move", /.*/, { timeout: 5_000 });
+    for (let k = 0; k < 8; k++) expect((await shape()).wide).toBeCloseTo(1, 1); // and it does not turn over again
   });
 
   test("an Event with no photo keeps its icon when chosen", async ({ page }) => {
