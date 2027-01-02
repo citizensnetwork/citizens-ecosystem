@@ -16,3 +16,14 @@
     if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t);
   } catch (e) { /* private mode: the phone's setting */ }
 })();
+// fresh.js: a page the browser kept finds the newest Connect. Fetched once the page has loaded, so it takes nothing from the first button
+// (e2e/cold-entry.spec.ts), and from here, not from the app: an old page whose own scripts are gone from the server needs it most.
+(function () {
+  try {
+    window.addEventListener('load', function () {
+      var s = document.createElement('script');
+      s.src = 'fresh.js';
+      document.head.appendChild(s);
+    }, { once: true });
+  } catch (e) { /* the page stays as it is */ }
+})();

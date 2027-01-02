@@ -44,6 +44,8 @@ const { screenPages } = require('./search-head');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { withCopyright } = require('./copyright');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
+const { writeVersion } = require('./page-version');
+// eslint-disable-next-line @typescript-eslint/no-require-imports
 const frontendConfig = require('./frontend-config');
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { compileFrontendStyles, copyFontFiles } = require('./frontend-styles');
@@ -185,6 +187,8 @@ async function main() {
   copyFontFiles(result.dest, styles.fontFiles);
   console.log(`[build-frontend] Copied ${styles.fontFiles.length} font files → ${path.basename(result.dest)}/vendor/fonts/`);
   console.log(`[build-frontend] lucide: ${vendor.iconNames.length} icons named in the source`);
+  // Last, once every file is there. The phone app carries its own files, so its page has no version and never asks (src/frontend/fresh.js).
+  if (!process.argv.includes('--mobile')) console.log(`[build-frontend] version ${writeVersion(result.dest)} → ${path.basename(result.dest)}/version.json`);
 }
 
 main().catch((error) => {

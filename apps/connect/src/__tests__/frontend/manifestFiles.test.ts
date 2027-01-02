@@ -15,6 +15,7 @@
 import { describe, it, expect } from "vitest";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { appPath } from "@citizens/ecosystem";
 
 const APP = process.cwd();
 const PUBLIC = join(APP, "public");
@@ -27,7 +28,7 @@ interface ManifestIcon {
   type: string;
   purpose?: string;
 }
-const manifest = JSON.parse(read("public/manifest.json")) as { start_url: string; icons: ManifestIcon[] };
+const manifest = JSON.parse(read("public/manifest.json")) as { start_url: string; scope: string; icons: ManifestIcon[] };
 const index = read("src/frontend/index.html");
 
 /** A path resolved against the page's <base> or the manifest's own folder: no scheme, no leading slash. */
@@ -82,6 +83,16 @@ describe("the home-screen app's files", () => {
 
   it("the manifest's start address is relative, so it opens Connect under its prefix", () => {
     expect(isRelative(manifest.start_url), manifest.start_url).toBe(true);
+  });
+
+  // Android shows a bar with an X over an installed app that leaves its scope. Without one the scope is the start address's folder,
+  // /citizens/connect/, and the map's own address has no slash at its end (the server takes it off), so the app opened outside itself (2027-01-02).
+  it("the installed app covers the map's own address and every screen under it, and nothing of the other apps", () => {
+    const home = `https://219.co.za${appPath("connect")}`;
+    const at = (path: string) => new URL(path, `${home}/manifest.json`).href;
+    expect(isRelative(manifest.scope), manifest.scope).toBe(true);
+    for (const url of [home, `${home}/explore`, at(manifest.start_url)]) expect(url.startsWith(at(manifest.scope)), url).toBe(true);
+    for (const app of ["wear", "vision"] as const) expect(`https://219.co.za${appPath(app)}`.startsWith(at(manifest.scope)), app).toBe(false);
   });
 
   it("the page links the manifest and the iPhone icon, by relative paths to files that exist", () => {

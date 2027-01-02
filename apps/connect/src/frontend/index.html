@@ -19,6 +19,9 @@
      404. next.config.ts rewrites an explicit list of paths here, never a catch-all. -->
 <base href="/" />
 <script src="viewport.js" async></script>
+<!-- Which build this page is: scripts/page-version.js fills it in, and fresh.js (fetched by viewport.js once the page has loaded) loads a newer one
+     when a browser shows a page it kept. -->
+<meta name="cc-version" content="" />
 <!-- What search engines and shared links read. The build writes the words between these marks for every screen that is the same for
      everybody, and the server writes them for one listing's page (scripts/search-head.js); the wording is config/search-words.json. -->
 <!--search:head--><title>Citizens Connect</title><!--/search:head-->
@@ -111,7 +114,7 @@
 <script type="text/babel" src="app/tags-lib.tsx?v=20261230a"></script>
 <script type="text/babel" src="app/studio-lib.tsx?v=20261229a"></script>
 <script type="text/babel" src="app/pop-ups-lib.tsx?v=20261227i"></script>
-<script type="text/babel" src="app/kept-lib.tsx?v=20261230a"></script>
+<script type="text/babel" src="app/kept-lib.tsx?v=20270102a"></script>
 <script type="text/babel" src="app/photo-lib.tsx?v=20261226q"></script>
 <script type="text/babel" src="app/look.tsx?v=20261229f"></script>
 <script type="text/babel" src="app/store.tsx?v=20261230a"></script>

@@ -210,6 +210,22 @@ async function realShell(page: Page) {
 
 // ── the tests ─────────────────────────────────────────────────────────
 
+// The bar with an X over the installed app (founder, 2027-01-02): Android shows it on any address outside the app's scope, and the map's own
+// address, /citizens/connect with no slash at its end, was outside it.
+test("the home-screen app opens inside itself, as the browser reads its manifest", async ({ page }) => {
+  await openDemo(page);
+  await page.goto(`${BASE}/`);                       // where the installed app starts
+  await expect(page.locator('[data-screen="discover"]')).toBeVisible({ timeout: 15_000 });
+  const cdp = await page.context().newCDPSession(page);
+  const read = await cdp.send("Page.getAppManifest");
+  expect(read.errors).toEqual([]);
+  const app = (read as unknown as { manifest: { id: string; startUrl: string; scope: string } }).manifest;
+  expect(page.url().startsWith(app.scope), `${page.url()} is inside ${app.scope}`).toBe(true);
+  // the start address and the id stay as they were, so a phone that has the app keeps the same one
+  expect(new URL(app.startUrl).pathname).toBe(`${BASE}/`);
+  expect(new URL(app.id).pathname).toBe(`${BASE}/`);
+});
+
 test.describe("Every kind of screen opens directly and survives a reload, under the prefix", () => {
   const routes: [string, string, string][] = [
     ["", "discover", "the front door, the map"],
