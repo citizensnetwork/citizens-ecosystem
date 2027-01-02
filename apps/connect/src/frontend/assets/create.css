@@ -230,7 +230,8 @@
 [data-mv2='dt-faces']{flex:1;min-width:0;display:flex;justify-content:center}
 [data-mv2='dt-faces'] button{min-height:44px;padding:0 clamp(4px,2vw,10px);border:4px solid transparent;border-radius:99px;background:none;background-clip:padding-box;color:var(--text-2);font:600 var(--ex-fs-15)/20px var(--font-body);white-space:nowrap;cursor:pointer}
 [data-mv2='dt-faces'] [aria-pressed='true']{background-color:var(--ex-s2);color:var(--text-1)}
-[data-mv2='dt-stage']{flex:0 0 36%;min-height:0;position:relative;overflow:hidden;transition:flex-basis var(--dur-base)}
+[data-mv2='dt-stage']{flex:0 0 32%;min-height:0;position:relative;overflow:hidden;transition:flex-basis var(--dur-base)}
+@media (max-height:44rem){[data-mv2='dt-stage']{flex-basis:30%}}
 [data-mv2='dt'][data-typing] [data-mv2='dt-stage']{flex-basis:26%}
 [data-mv2='dt-stage'] [data-mv2='studio-stage']{height:100%;border:0;border-radius:0;box-shadow:none;scrollbar-width:none;padding-bottom:26px}
 [data-mv2='dt-stage'] [data-mv2='studio-stage'][data-change] :not(:focus-visible):not([data-at]){outline:0}
@@ -251,7 +252,7 @@
 [data-mv2='dt-list'][data-full]:not([data-pulling]){border-radius:0;padding-top:env(safe-area-inset-top,0px)}
 [data-mv2='dt']:has(>[data-mv2='dt-list']:is([data-small],[data-full],[data-pulling])) [data-mv2='dt-stage']{flex:1 1 0}
 [data-mv2='dt']:has(>[data-mv2='dt-list'][data-full]) [data-mv2='dt-told']>span{bottom:96px}
-[data-mv2='dt-hed']{flex:none;position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:12px 8px 2px 18px;touch-action:none;-webkit-user-select:none;user-select:none}
+[data-mv2='dt-hed']{flex:none;position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:10px 8px 0 18px;touch-action:none;-webkit-user-select:none;user-select:none}
 [data-mv2='dt-hed'] button{touch-action:none}
 [data-mv2='dt-hed']>div{display:contents}
 [data-mv2='dt-hed'] h2{grid-area:1/1;margin:0;font:600 var(--ex-fs-17)/23px var(--font-display);letter-spacing:normal;outline:0}
@@ -262,7 +263,7 @@
 [data-mv2='dt-list'][data-small]:not(:has([data-mv2='dt-foot'])) [data-mv2='dt-hed']{padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
 [data-mv2='dt-count']{grid-area:2/1;display:flex;align-items:center;gap:10px;margin:0;padding-right:8px;color:var(--text-2);font:600 var(--cn-fs-13)/18px var(--font-body)}
 [data-mv2='dt-count']>span:first-child{flex:none}
-[data-mv2='dt-nav']{flex:none;display:flex;gap:0;padding:0 14px 2px;overflow:auto hidden;scrollbar-width:none;border-bottom:1px solid var(--ex-line)}
+[data-mv2='dt-nav']{flex:none;display:flex;gap:0;padding:0 14px;overflow:auto hidden;scrollbar-width:none;border-bottom:1px solid var(--ex-line)}
 [data-mv2='dt-nav']>*{flex:none}
 [data-mv2='dt-nav']::-webkit-scrollbar{display:none}
 [data-mv2='dt-bars']{flex:1;min-width:0;display:flex;gap:4px}
@@ -270,20 +271,21 @@
 [data-mv2='dt-bars'] [data-full]{background:var(--ex-gold)}
 [data-mv2='dt-bars'] [data-old]{background:color-mix(in srgb,var(--ex-gold) 45%,var(--ex-s2))}
 [data-mv2='dt-bars'] [data-skipped]{flex:0 0 5px}
-[data-mv2='dt-scroll']{flex:1;min-height:0;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none;padding:8px 18px 16px;display:flex;flex-direction:column;gap:4px}
+[data-mv2='dt-scroll']{flex:1;min-height:0;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none;padding:4px 18px 16px;display:flex;flex-direction:column;gap:2px}
 [data-mv2='dt-scroll']>*{flex:none}
 [data-mv2='dt-scroll']::-webkit-scrollbar{display:none}
-[data-mv2='dt-scroll']>[data-mv2='wz-h']{margin:8px 0 0}
+[data-mv2='dt-scroll']>[data-mv2='wz-h']{margin:6px 0 0}
+[data-mv2='dt-scroll']>[data-mv2='wo']+[data-mv2='wz-h']{margin-top:4px}
 [data-mv2='dt-lines']{margin:0 -10px;padding:0;list-style:none}
 [data-mv2='dt-line']{border:1px solid transparent;border-radius:20px}
 [data-mv2='dt-line'][data-open]{margin:4px 0;border-color:var(--ex-line);background:var(--ex-s1);box-shadow:0 8px 24px color-mix(in srgb,var(--ex-shade) 12%,transparent)}
-[data-mv2='dt-head']{width:100%;min-height:48px;display:flex;align-items:center;gap:11px;padding:4px 9px;border:0;border-radius:18px;background:none;color:inherit;text-align:left;cursor:pointer}
+[data-mv2='dt-head']{width:100%;min-height:44px;display:flex;align-items:center;gap:11px;padding:3px 9px;border:0;border-radius:18px;background:none;color:inherit;text-align:left;cursor:pointer}
 [data-mv2='dt-words']{flex:1;min-width:0}
 [data-mv2='dt-words']>*{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 [data-mv2='dt-words'] b{font:600 var(--ex-fs-15)/20px var(--font-display)}
 [data-mv2='dt-line'][data-old] small{color:var(--accent-ink);font-weight:600}
 [data-mv2='dt-line'][data-skipped] [data-mv2='dt-ico']{opacity:.55}
-[data-mv2='dt-ico']{flex:none;position:relative;width:36px;height:36px;border:1.5px dashed color-mix(in srgb,var(--text-2) 60%,transparent);border-radius:99px;color:var(--text-2);display:grid;place-items:center}
+[data-mv2='dt-ico']{flex:none;position:relative;width:34px;height:34px;border:1.5px dashed color-mix(in srgb,var(--text-2) 60%,transparent);border-radius:99px;color:var(--text-2);display:grid;place-items:center}
 [data-mv2='dt-line'][data-full] [data-mv2='dt-ico']{border:0;background:var(--ex-gold);color:var(--ex-ink)}
 [data-mv2='dt-line'][data-old] [data-mv2='dt-ico']{border:1.5px solid var(--ex-gold);background:color-mix(in srgb,var(--ex-gold) 20%,var(--ex-s0));color:var(--accent-ink)}
 [data-mv2='dt-ico']>svg{width:18px;height:18px}
@@ -473,7 +475,7 @@
 [data-mv2='pk-code']{display:flex;align-items:center;gap:9px}
 [data-mv2='pk-code']>i{flex:none;width:48px;height:48px;border-radius:16px;background:var(--ex-s2);box-shadow:inset 0 0 0 1px var(--ex-line)}
 /* the order */
-[data-mv2='pl-order']{display:grid;gap:7px;margin:0;padding:0;list-style:none}
+[data-mv2='pl-order']{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;margin:0;padding:0;list-style:none}
 [data-mv2='pl-order'] li{position:relative;height:50px;display:flex;align-items:center;gap:4px;padding:0 10px 0 2px;border:1px solid var(--ex-line);border-radius:18px;background:var(--ex-s1)}
 [data-mv2='pl-order'] [data-off] :is(input,b){color:var(--text-2);font-weight:500}
 [data-mv2='pl-order'] [data-held]{z-index:1;border-color:var(--ex-gold);box-shadow:0 10px 24px color-mix(in srgb,var(--ex-shade) 18%,transparent)}
