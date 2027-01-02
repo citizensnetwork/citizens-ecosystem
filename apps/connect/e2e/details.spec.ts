@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { morePlace, openPortalWorld, OWNER, PLACE, type World } from "./support/portal-world";
 import { tagWorld } from "./support/tag-world";
+import { HOLIDAYS } from "../src/__tests__/frontend/support/lineBook";
 import { lineWorld, type Lined } from "./support/line-world";
 
 // ════════════════════════════════════════════════════════════════════
@@ -64,7 +65,7 @@ test.describe("on a phone", () => {
     await expect(list(page)).toBeVisible();
     await go(page).click();
     await expect.poll(() => world.saved.length).toBe(1);
-    expect(world.saved[0]).toMatchObject({ _closed: ["2027-01-01"], _checked: ["hours"] });
+    expect(world.saved[0]).toMatchObject({ _closed: [HOLIDAYS[0].day], _checked: ["hours"] });
     await expect(go(page)).toHaveText("Everything here is live");
     await page.goBack();
     await expect(list(page)).toHaveCount(0);

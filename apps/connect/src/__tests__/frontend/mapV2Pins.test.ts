@@ -180,7 +180,9 @@ describe("an event pin's drawn icon (founder, 2026-12-23: EmojiTwo, only a shado
     expect(map).toContain("customAttribution: MAP_CREDITS");
     const page = readFileSync(join(process.cwd(), "src/frontend/legal/credits.html"), "utf8");
     for (const href of ["https://www.ranks.com/", "https://github.com/EmojiTwo/emojitwo", "https://creativecommons.org/licenses/by/4.0/"]) expect(page).toContain(`href="${href}"`);
-    expect(page).not.toMatch(/<script|<style|\sstyle=|\son[a-z]+=/i);
+    // one script, a file of our own beside it (the year at the foot); nothing inline
+    expect(page.match(/<script[^>]*>/gi)).toEqual(['<script src="legal.js">']);
+    expect(page).not.toMatch(/<style|\sstyle=|\son[a-z]+=/i);
   });
 });
 
