@@ -164,9 +164,12 @@ describe("a playlist", () => {
     await open([part(1), part(2), part(3)], { kind: "playlist" });
     await waitFor(() => expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Part 2"));
     expect(document.querySelectorAll("iframe")).toHaveLength(0);
+    expect(screen.queryByText("Playing now")).toBeNull();      // nothing plays until it is pressed
+    fireEvent.click(screen.getByRole("button", { name: "Play Part 2" }));
+    expect(screen.getByText("Playing now")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Part 3/ }));
     expect(go).toHaveBeenLastCalledWith("series", { slug: "open-your-table-0000", item: id(3) }, expect.objectContaining({ replace: true }));
-    await waitFor(() => expect(marks().map((m) => m.item_id)).toEqual([id(3)]));
+    await waitFor(() => expect(marks().map((m) => m.item_id)).toEqual([id(2), id(3)]));
   });
 });
 

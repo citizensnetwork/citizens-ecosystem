@@ -164,10 +164,11 @@ function under(p: Part, whole: Whole) {
   const long = S.span(p.seconds);
   return p.kind === 'text' ? T().read : p.kind === 'file' ? T().file : long;
 }
-function Row({ s, p, here, go, wide }: { s: Seen; p: Part; here?: boolean; go: () => void; wide?: boolean }) {
+/** `on`: it has been pressed, so its player is open. */
+function Row({ s, p, here, on, go, wide }: { s: Seen; p: Part; here?: boolean; on?: boolean; go: () => void; wide?: boolean }) {
   const done = !!(s.marks[p.id] && s.marks[p.id].done);
   const title = S.titleOf(p, s.whole.events);
-  const sub = here && wide ? T().playing : under(p, s.whole);
+  const sub = on ? T().playing : under(p, s.whole);
   return h('button', { type: 'button', className: 'sr-part', 'data-part': p.id, 'aria-current': here ? 'true' : undefined, 'aria-label': done ? T().isDone(title) : undefined, onClick: go },
     wide ? h('span', { className: 'sr-thumb' }, h(K.Pic, { src: p.yt_gone ? '' : S.videoPic(p.youtube_id) })) : h('span', { className: 'sr-ic', 'data-done': done ? '' : undefined }, h(Glyph, { name: done ? 'Check' : S.PART_ICON[p.kind], size: 18 })),
     h('span', { className: 'ex-t' }, h('b', null, title), sub ? h('small', null, sub) : null));
@@ -188,7 +189,7 @@ function Playlist({ s }: { s: Seen }) {
       h(By, { s }, h(KeepIt, { s })),
       h('p', { className: 'sr-sub' }, whole.title + ', ' + T().of(list.indexOf(at) + 1, list.length)), whole.about ? h('p', { className: 'sr-note' }, whole.about) : null,
       at.body ? h('p', { className: 'sr-note' }, at.body) : null,
-      list.length > 1 ? h(React.Fragment, null, h('div', { className: 'sr-sec' }, h('h2', null, T().upNext)), list.map((p) => h(Row, { key: p.id, s, p, wide: true, here: p.id === at.id, go: () => pick(p) }))) : null,
+      list.length > 1 ? h(React.Fragment, null, h('div', { className: 'sr-sec' }, h('h2', null, T().upNext)), list.map((p) => h(Row, { key: p.id, s, p, wide: true, here: p.id === at.id, on: p.id === at.id && pressed === at.id, go: () => pick(p) }))) : null,
       whole.talk ? h(React.Fragment, null, h('div', { className: 'sr-sec' }, h('h2', null, T().talk)), h(Talk, { s })) : null, report(s)));
 }
 
