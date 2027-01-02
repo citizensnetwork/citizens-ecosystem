@@ -1,9 +1,8 @@
 -- ════════════════════════════════════════════════════════════════════
 --  239_social_post_words_and_video
 --
---  NOT APPLIED. Needs the founder's yes in chat first (database change). After applying, run
---  docs/audit/probes/239_social_post_words_and_video.probe.sql and the security advisor (0 ERROR, 0 new findings: no new
---  function, table or policy).
+--  APPLIED 2027-01-02 on the founder's yes in chat ("Add it"). docs/audit/probes/239_social_post_words_and_video.probe.sql
+--  passed, and the security advisor shows 0 ERROR and 0 new findings (no new function, table or policy).
 --
 --  Founder, 2027-01-01: videos play inside Connect, and a Facebook post is shown in Connect's own form, "especially when
 --  tapped". Until now only the first line of a post was kept, and one picture.
