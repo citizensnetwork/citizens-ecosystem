@@ -51,7 +51,7 @@ const readPick = () => { try { return window.sessionStorage.getItem(PICK) || '';
 
 // ── channels and services: read once for whoever shows them ─────────
 interface Extra { posts: SocialRow[]; services: Service[]; families: Family[]; at: number }
-interface SocialRow { id: string; contributor_id: string; kind: string; title: string; url: string; thumbnail_url: string | null; published_at: string | null; account: { platform: string } | { platform: string }[] | null }
+interface SocialRow { id: string; contributor_id: string; kind: string; title: string; url: string; thumbnail_url: string | null; published_at: string | null; starts_at?: string | null; body?: string | null; pictures?: string[] | null; video_url?: string | null; account: { platform: string } | { platform: string }[] | null }
 let extra: Extra = { posts: [], services: [], families: [], at: 0 };
 let reading: Promise<Extra> | null = null;
 async function readExtra(): Promise<Extra> {
@@ -59,9 +59,11 @@ async function readExtra(): Promise<Extra> {
   if (!sb) return extra;
   const S = window.CCServicesLib;
   const niches = S.CATEGORIES.flatMap((c) => c.niches.map((n) => n.id));
+  // what plays, from every connected channel; asked again without what an older database doesn't have yet (migration 239)
+  const channels = (more: string) => Promise.resolve(sb.from('contributor_social_posts').select('id, contributor_id, kind, title, url, thumbnail_url, published_at, starts_at' + more + ', account:contributor_social_accounts!contributor_social_posts_account_fk(platform)')
+    .eq('show_in_explore', true).neq('kind', 'post').order('published_at', { ascending: false }).limit(60));
   const [posts, services, families] = await Promise.all([
-    Promise.resolve(sb.from('contributor_social_posts').select('id, contributor_id, kind, title, url, thumbnail_url, published_at, account:contributor_social_accounts!contributor_social_posts_account_fk(platform)')
-      .eq('show_in_explore', true).order('published_at', { ascending: false }).limit(60)).then((r) => (r.error ? extra.posts : (r.data as unknown as SocialRow[]) || [])).catch(() => extra.posts),
+    channels(', body, pictures, video_url').then((r) => (r.error ? channels('') : r)).then((r) => (r.error ? extra.posts : (r.data as unknown as SocialRow[]) || [])).catch(() => extra.posts),
     S.listLive(sb, niches).then((r) => r.list as Service[]).catch(() => extra.services),
     Promise.resolve(sb.from('search_words').select('id, icon, words').order('sort')).then((r) => (r.error ? extra.families : (r.data as unknown as Family[]) || [])).catch(() => extra.families),
   ]);
@@ -122,10 +124,10 @@ function useExplore(at?: From | null, spot?: Point | null): Explore {
 
   const watch = useMemo<Watch[]>(() => more.posts.map((p): Watch | null => {
     const owner = rows.find((r) => r.type === 'contributor' && r.id === p.contributor_id);
-    const site = L.siteOf(p.url);
-    const pic = p.thumbnail_url ? window.UI.safeUrl(p.thumbnail_url) : '';
-    const from1 = one(p.account);
-    return owner && site && pic ? { id: p.id, title: p.title, sub: [owner.title, from1 ? PLATFORM[from1.platform] || '' : ''].filter(Boolean).join(', '), pic, href: site.href, owner: owner.id } : null;
+    const url = window.UI.safeUrl(p.url);
+    const on = (one(p.account) || { platform: '' }).platform;
+    return owner && url && PLATFORM[on] && p.kind !== 'post' ? { id: p.id, title: p.title, sub: [owner.title, PLATFORM[on]].join(', '), owner: owner.id, tone: owner.tone || '',
+      entry: { id: p.id, kind: p.kind, title: p.title, url, thumbnail: p.thumbnail_url, published_at: p.published_at, starts_at: p.starts_at, text: p.body || undefined, pictures: p.pictures || undefined, video: p.video_url || undefined, owner: owner.id, platform: on } } : null;
   }).filter((x): x is Watch => !!x), [more.posts, rows]);
   const services = useMemo<Group[]>(() => {
     const S = window.CCServicesLib;
@@ -261,9 +263,9 @@ function withHosts(x: Explore, r: Row, e: Row, line: Line): Line {
   return names ? { ...line, sub: [line.sub, window.MapV2Strings.sheet.withHosts(names)].filter(Boolean).join(', ') } : line;
 }
 /** What an organisation posted, as a line. */
-function postLine(x: Explore, p: PostIn, go: () => void): Line {
+function postLine(x: Explore, p: PostIn): Line {
   const by = x.find('contributor:' + p.contributorId);
-  return { key: p.id, pic: window.UI.safeUrl(p.image) || undefined, face: by ? { name: by.title, photo: by.photo, colour: K.colourOf(by) } : undefined, title: p.title || '', sub: W.postBy(by ? by.title : '', postDay(p)), go };
+  return { key: p.id, pic: window.UI.safeUrl(p.image) || undefined, face: by ? { name: by.title, photo: by.photo, colour: K.colourOf(by) } : undefined, title: p.title || '', sub: W.postBy(by ? by.title : '', postDay(p)), go: () => window.CitizensPosts.open(p) };
 }
 
 // ── the stack ───────────────────────────────────────────────────────
@@ -338,16 +340,8 @@ function useSheets(x: Explore, page: PageDoors) {
     if (k === 'suggest') return { title: Q.suggest, body: h(window.QuietCorner.Suggest, { app, onDone: close }) };
     if (k === 'artists') {
       return { title: W.topics.artists, why: W.artistsWhy, body: h(K.Lines, { rows: L.artistItems(x.rows, app.newsPosts, x.now).map(({ row, post }) => (post
-        ? postLine(x, post, () => open('post:' + post.id))
+        ? postLine(x, post)
         : line(row))) }) };
-    }
-    if (k === 'post') {
-      const p = app.newsPosts.find((n) => n.id === a);
-      const by = p ? x.find('contributor:' + p.contributorId) : null;
-      if (!p) return null;
-      const pic = window.UI.safeUrl(p.image);
-      return { title: p.title || '', why: by ? W.postBy(by.title, postDay(p)) : '', body: h(React.Fragment, null, pic ? h(K.Pic, { src: pic, className: 'ex-post-pic' }) : null, h('p', { className: 'ex-quote ex-post' }, p.body || ''),
-        by ? h(K.Lines, { rows: [{ key: 'by', face: { name: by.title, photo: by.photo, colour: K.colourOf(by) }, title: by.title, sub: by.what, go: () => open('l:' + by.key) }] }) : null) };
     }
     if (k === 'mine') {
       const pics = L.roomPics(x.rows, x.all, x.now);

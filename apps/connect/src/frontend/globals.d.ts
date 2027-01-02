@@ -169,8 +169,9 @@ declare global {
     MapV2NavLib: typeof import('./app/map-v2-nav').MapV2NavLib;
     // map-v2-nearby.tsx
     MapV2Nearby: typeof import('./app/map-v2-nearby').MapV2Nearby;
-    // map-v2-news.tsx
-    MapV2News: typeof import('./app/map-v2-news').MapV2News;
+    // citizens-posts.tsx, posts-view.tsx
+    CitizensPosts: typeof import('./app/citizens-posts').CitizensPosts;
+    PostsView: typeof import('./app/posts-view').PostsView;
     // map-v2-online.tsx
     MapV2Online: typeof import('./app/map-v2-online').MapV2Online;
     // map-v2-pins.tsx
@@ -196,6 +197,9 @@ declare global {
     // me-settings.tsx
     MeSettings: typeof import('./app/me-settings').MeSettings;
     MePhoto: typeof import('./app/me-photo').MePhoto;
+    // social-posts.tsx, social-view.tsx
+    SocialPosts: typeof import('./app/social-posts').SocialPosts;
+    SocialView: typeof import('./app/social-view').SocialView;
     // moment-view.tsx
     MomentView: typeof import('./app/moment-view').MomentView;
     MeEdit: typeof import('./app/me-edit').MeEdit;

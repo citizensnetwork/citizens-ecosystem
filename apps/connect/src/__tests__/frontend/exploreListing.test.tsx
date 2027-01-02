@@ -282,9 +282,9 @@ describe("under a listing", () => {
     expect($("[data-card='lets']")!.textContent).toContain("12 votes");
     fireEvent.click(list("lets").getByRole("button", { name: /Community garden/ }));
     expect(app.go).toHaveBeenLastCalledWith("community");
+    const opened = vi.spyOn(w.CitizensPosts as { open: () => void }, "open");
     fireEvent.click(list("news").getByRole("button", { name: /New roof/ }));
-    expect(within($("[data-sheet]")!).getByText("Up at last")).toBeTruthy();
-    fireEvent.click(within($("[data-sheet]")!).getAllByRole("button", { name: "Close" })[0]);
+    expect(opened).toHaveBeenCalledWith(expect.objectContaining({ id: "n1", body: "Up at last" }));      // where every post of theirs opens (citizensPosts.test.tsx)
     fireEvent.click(screen.getByRole("button", { name: "All of Explore" }));
     expect(app.go).toHaveBeenLastCalledWith("explore");
   });

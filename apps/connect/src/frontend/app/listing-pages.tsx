@@ -140,14 +140,6 @@ function Photos({ images, title }: { images: any; title: string }) {
   return images.length ? h(Block, { id: 'gallery', title }, h(window.MapV2Gallery.Album, { images })) : null;
 }
 
-function Reader({ reading, posts, name, onClose }: { reading: any; posts: any; name: any; onClose: Fn }) {
-  if (!reading || !window.MapV2News || !posts.some((p) => p.id === reading.id)) return null;
-  return ReactDOM.createPortal(h(window.MapV2News.Reader, {
-    post: posts.find((p) => p.id === reading.id), sourceName: name,
-    strings: window.MapV2Strings.sheet.news, returnFocus: reading.from, onClose,
-  }), document.body);
-}
-
 // ── the Place ─────────────────────────────────────────────────────
 
 const page = () => window.MapV2Strings.sheet.lp.parts;
@@ -226,7 +218,6 @@ function PlaceBody({ id, pl, onBack }: { id: any; pl: any; onBack?: any }) {
   const { events, places, newsPosts, go } = app;
   const Str = L();
   const CP = window.ContributorProfile;
-  const [reading, setReading] = useState(null);
   const { org, detail, actions, display } = useHost('place', pl);
   // the order this one place was given (place_looks): its rows then stand on the first part, as they do on the map
   const order = pl.look && pl.look.sections ? window.CCPortal.chosenOrder(display, 'place') : null;
@@ -238,7 +229,7 @@ function PlaceBody({ id, pl, onBack }: { id: any; pl: any; onBack?: any }) {
   // A post belongs to its owner, not to one of their places (news_posts has no place_id), so a Place shows its owner's
   // posts only when it is the owner's one place; otherwise they stay on the owner's own page (QA review, 2026-12-22).
   const posts = useMemo(() => (org && ownersOnlyPlace(pl, places)
-    ? (newsPosts || []).filter((n) => n && n.contributorId === org.id).sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))).slice(0, 12)
+    ? window.CitizensPosts.listOf(newsPosts, org.id).slice(0, 12)
     : []), [newsPosts, org, pl, places]);
   const accounts = useMemo(() => CP.socialGalleryFrom(detail.social), [detail]);
   const photos = window.MapV2Gallery.photosOf(pl);
@@ -256,8 +247,8 @@ function PlaceBody({ id, pl, onBack }: { id: any; pl: any; onBack?: any }) {
   const rows: Record<string, ReactNode> = {
     gallery: h(Photos, { key: 'gallery', images: photos, title: said('gallery', Str.gallery) }),
     events: here.upcoming.length ? h(Block, { key: 'events', id: 'events-here', title: said('events', Str.upcoming) }, eventCards(here.upcoming)) : null,
-    socials: accounts.length ? h(CP.SocialStrip, { key: 'socials', items: accounts, title: order ? order.titles.socials : undefined }) : null,
-    posts: posts.length ? h(Block, { key: 'posts', id: 'posts', title: '', label: said('posts', Str.posts) }, h(CP.PostStrip, { posts, title: said('posts', Str.posts), id: 'lp-posts', onRead: (pid: string, from: Element) => setReading({ id: pid, from }) })) : null,
+    socials: accounts.length ? h(CP.SocialStrip, { key: 'socials', items: accounts, owner: org ? org.id : undefined, tone: window.CCLook.toneOf(org), title: order ? order.titles.socials : undefined }) : null,
+    posts: posts.length ? h(Block, { key: 'posts', id: 'posts', title: '', label: said('posts', Str.posts) }, h(window.CitizensPosts.Row, { posts, owner: org, title: said('posts', Str.posts), id: 'lp-posts' })) : null,
   };
   const visit = h(React.Fragment, null,
     closed ? h(Cancelled, { text: Str.cancelledPlace }) : null,
@@ -296,8 +287,7 @@ function PlaceBody({ id, pl, onBack }: { id: any; pl: any; onBack?: any }) {
       live: openNow && openNow.status === 'open' ? { text: openNow.text } : null,
       parts: [{ id: 'visit', label: page().visit, body: visit }, on && { id: 'on', label: page().on, body: on },
         socials && { id: 'socials', label: page().socials, body: socials }].filter(Boolean),
-    }),
-    h(Reader, { reading, posts, name: org ? org.name : pl.name, onClose: () => setReading(null) }));
+    }));
 }
 
 // ── the Event ─────────────────────────────────────────────────────
@@ -370,7 +360,7 @@ function EventBody({ id, ev, onBack, onClose, part, update }: { id: any; ev: any
   const links = Object.keys(ev.socials || {}).some((k) => ev.socials[k]);
   const socials = updates.state !== 'loading' && ((posts && updates.state !== 'off') || accounts.length || links) ? h(React.Fragment, null,
     posts ? h(Block, { id: 'updates', title: window.MapV2Strings.sheet.updates.heading }, h(window.EventUpdates.Feed, { eventId: id, ownerId: ev.organizerId, updates, focusId: update })) : null,
-    accounts.length ? h(CP.SocialStrip, { items: accounts }) : null,
+    accounts.length ? h(CP.SocialStrip, { items: accounts, owner: org ? org.id : undefined, tone: window.CCLook.toneOf(org) }) : null,
     h(window.UI.SocialLinks, { socials: ev.socials, label: Str.followEvent })) : null;
   const known = window.DATA.eventCounts(ev);
   const people = h(React.Fragment, null,

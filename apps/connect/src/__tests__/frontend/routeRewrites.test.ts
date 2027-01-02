@@ -44,7 +44,7 @@ describe("next.config.ts rewrites ↔ routes.tsx", () => {
     const own = Object.fromEntries(Object.entries(to).filter(([, d]) => d !== "/index.html"));
     expect(own).toEqual({
       "/explore": "/screens/explore.html", "/discover": "/screens/explore.html", "/do": "/screens/do.html", "/lets": "/screens/lets.html", "/lets/:slug": "/screens/lets.html", "/community": "/screens/community.html",
-      "/c/:key": "/api/page/c/:key", "/p/:key": "/api/page/p/:key", "/e/:key": "/api/page/e/:key", "/e/:key/updates/:update": "/api/page/e/:key",
+      "/c/:key": "/api/page/c/:key", "/c/:key/posts/:post": "/api/page/c/:key", "/p/:key": "/api/page/p/:key", "/e/:key": "/api/page/e/:key", "/e/:key/updates/:update": "/api/page/e/:key",
     });
     // each of those copies is one the build writes: a screen with words of its own (config/search-words.json)
     for (const d of Object.values(own)) if (d.startsWith("/screens/")) expect(Object.keys(words.screens)).toContain(d.slice(9, -5));

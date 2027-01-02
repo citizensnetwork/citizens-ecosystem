@@ -20,6 +20,7 @@ import {
   listPages,
   metaConfig,
   metaErrorCode,
+  MAX_BODY,
   pagePosts,
   parseSignedRequest,
   type MetaConfig,
@@ -114,7 +115,7 @@ describe("items", () => {
   it("a Page post: first line of the message, Facebook link, Meta picture only", () => {
     expect(
       itemFromPagePost({ id: "1001_55", message: "\n Sunday service \nmore", permalink_url: "https://www.facebook.com/1001/posts/55", full_picture: "https://scontent.xx.fbcdn.net/v/a.jpg?x=1", created_time: "2026-12-14T08:00:00+0000" }),
-    ).toEqual({ externalId: "1001_55", title: "Sunday service", url: "https://www.facebook.com/1001/posts/55", thumbnailUrl: "https://scontent.xx.fbcdn.net/v/a.jpg?x=1", publishedAt: "2026-12-14T08:00:00.000Z" });
+    ).toEqual({ externalId: "1001_55", kind: "post", title: "Sunday service", url: "https://www.facebook.com/1001/posts/55", thumbnailUrl: "https://scontent.xx.fbcdn.net/v/a.jpg?x=1", publishedAt: "2026-12-14T08:00:00.000Z", body: "Sunday service\nmore", pictures: null, videoUrl: null });
     expect(itemFromPagePost({ id: "1_2", permalink_url: "https://www.facebook.com/x", full_picture: "https://evil.example/a.jpg" })).toMatchObject({ title: "A post on Facebook", thumbnailUrl: null });
     expect(itemFromPagePost({ id: "1_2", permalink_url: "https://evil.example/facebook.com/" })).toBeNull();
     expect(itemFromPagePost({ id: "1 2", permalink_url: "https://www.facebook.com/x" })).toBeNull();
@@ -125,6 +126,39 @@ describe("items", () => {
     expect(itemFromMedia({ ...base, media_type: "VIDEO", media_url: "https://scontent.cdninstagram.com/v.mp4", thumbnail_url: "https://scontent.cdninstagram.com/t.jpg" })?.thumbnailUrl).toBe("https://scontent.cdninstagram.com/t.jpg");
     expect(itemFromMedia({ ...base, media_type: "IMAGE", media_url: "https://scontent-jnb1-1.cdninstagram.com/i.jpg", caption: "Hello" })).toMatchObject({ title: "Hello", thumbnailUrl: "https://scontent-jnb1-1.cdninstagram.com/i.jpg" });
     expect(itemFromMedia({ ...base, permalink: "https://instagram.com.evil.example/p/abc/" })).toBeNull();
+  });
+
+  it("tells videos from posts: a reel, a Page's own video and an Instagram video play; a photo, an album and a shared link do not", () => {
+    const fb = (permalink_url: string, attachment?: Record<string, string>) =>
+      itemFromPagePost({ id: "1_2", permalink_url, ...(attachment ? { attachments: { data: [attachment] } } : {}) })?.kind;
+    expect(fb("https://www.facebook.com/reel/1860825801730069/")).toBe("video");
+    expect(fb("https://www.facebook.com/impact/videos/55/")).toBe("video");
+    expect(fb("https://www.facebook.com/1001/posts/55", { media_type: "video", type: "video_inline" })).toBe("video");
+    expect(fb("https://www.facebook.com/1001/posts/55", { media_type: "video", type: "video_share_youtube" })).toBe("post");
+    expect(fb("https://www.facebook.com/1001/posts/55", { media_type: "photo", type: "photo" })).toBe("post");
+    expect(fb("https://www.facebook.com/1001/posts/55")).toBe("post");
+    const ig = (media_type: string) => itemFromMedia({ id: "18", permalink: "https://www.instagram.com/p/abc/", media_type })?.kind;
+    expect([ig("VIDEO"), ig("IMAGE"), ig("CAROUSEL_ALBUM")]).toEqual(["video", "post", "post"]);
+  });
+
+  it("keeps all the words with their lines, cleaned, and at most 3,000 characters", () => {
+    const body = (message: string) => itemFromPagePost({ id: "1_2", permalink_url: "https://www.facebook.com/x", message })?.body;
+    expect(body("Daily Thought\r\n\r\n\r\n\r\nRejoice\u202E  always. \n Pray. ")).toBe("Daily Thought\n\nRejoice always.\nPray.");
+    expect(body("x".repeat(5000))).toHaveLength(MAX_BODY);
+    expect(body(" \n ")).toBeNull();
+  });
+
+  it("keeps every picture of an album, and the file of a video that is theirs; only from Meta's media hosts", () => {
+    const at = (n: number | string) => ({ media: { image: { src: `https://scontent.xx.fbcdn.net/${n}.jpg` } } });
+    const post = (attachment: object) => itemFromPagePost({ id: "1_2", permalink_url: "https://www.facebook.com/1001/posts/55", attachments: { data: [attachment] } })!;
+    expect(post({ media_type: "album", subattachments: { data: [at(1), at(2), at(2), { media: { image: { src: "https://evil.example/3.jpg" } } }] } }).pictures).toEqual(["https://scontent.xx.fbcdn.net/1.jpg", "https://scontent.xx.fbcdn.net/2.jpg"]);
+    expect(post({ media_type: "album", subattachments: { data: [at(1)] } }).pictures).toBeNull();
+    expect(post({ media_type: "video", type: "video_inline", media: { source: "https://video.xx.fbcdn.net/v.mp4?x=1" } }).videoUrl).toBe("https://video.xx.fbcdn.net/v.mp4?x=1");
+    expect(post({ media_type: "video", type: "video_inline", media: { source: "https://evil.example/v.mp4" } })).toMatchObject({ kind: "video", videoUrl: null });
+    const ig = (m: object) => itemFromMedia({ id: "18", permalink: "https://www.instagram.com/p/abc/", ...m })!;
+    expect(ig({ media_type: "VIDEO", media_url: "https://scontent.cdninstagram.com/v.mp4" }).videoUrl).toBe("https://scontent.cdninstagram.com/v.mp4");
+    expect(ig({ media_type: "VIDEO", thumbnail_url: "https://scontent.cdninstagram.com/t.jpg" }).videoUrl).toBeNull();      // licensed music: Meta leaves the file out
+    expect(ig({ media_type: "CAROUSEL_ALBUM", children: { data: [{ media_type: "IMAGE", media_url: "https://scontent.cdninstagram.com/1.jpg" }, { media_type: "VIDEO", media_url: "https://scontent.cdninstagram.com/2.mp4", thumbnail_url: "https://scontent.cdninstagram.com/2.jpg" }] } }).pictures).toEqual(["https://scontent.cdninstagram.com/1.jpg", "https://scontent.cdninstagram.com/2.jpg"]);
   });
 
   it("the picture rule is the database's: Meta image hosts only, lookalikes refused", () => {
@@ -182,4 +216,22 @@ describe("parseSignedRequest", () => {
 
 it("talks only to graph.facebook.com", () => {
   expect(GRAPH_BASE).toBe("https://graph.facebook.com/v26.0");
+});
+
+it("never keeps half an emoji where a long post is cut (the database refuses it, and every other post with it)", async () => {
+  const { fetcher } = fake([{ body: { data: [{ id: "1_2", message: "a".repeat(MAX_BODY - 1) + "🙏 more", permalink_url: "https://www.facebook.com/1/posts/2", created_time: "2026-12-20T08:00:00+0000" }] } }]);
+  const [got] = await pagePosts(CFG, "1", "PAGE", fetcher);
+  expect(got.body).toBe("a".repeat(MAX_BODY - 1));
+  expect(got.title).toMatch(/^a+$/);
+});
+
+it("still reads the posts when Meta cannot answer for their pictures and videos, and asks only once more", async () => {
+  const one = { id: "1_2", message: "Good morning", permalink_url: "https://www.facebook.com/1/posts/2", created_time: "2026-12-20T08:00:00+0000" };
+  const { fetcher, calls } = fake([{ status: 400, body: { error: { code: 100 } } }, { body: { data: [one] } }]);
+  expect((await pagePosts(CFG, "1", "PAGE", fetcher)).map((i) => i.title)).toEqual(["Good morning"]);
+  expect(calls[0].url.searchParams.get("fields")).toContain("subattachments");
+  expect(calls[1].url.searchParams.get("fields")).not.toContain("subattachments");
+  const ended = fake([{ status: 400, body: { error: { code: 190 } } }]);
+  await expect(pagePosts(CFG, "1", "PAGE", ended.fetcher)).rejects.toMatchObject({ code: "token_invalid" });
+  expect(ended.calls).toHaveLength(1);
 });

@@ -69,8 +69,9 @@ describe("index.html: no Play CDN, no Google Fonts, the compiled sheet last in <
     const redrawn = readdirSync(dir).filter((f) => /0 0 240 130/.test(readFileSync(join(dir, f), "utf8")));
     expect(redrawn).toEqual([]);
     // only the sign-in screen, the shell and the wheel everything waits with draw it: a page that draws its own puts it a little off (Me and Explore did; founder, 2026-12-27)
+    // and Citizens Posts, whose cards and bar wear it where a platform's logo would be (founder, 2027-01-02)
     const draws = readdirSync(dir).filter((f) => /\bCrownMark, \{/.test(readFileSync(join(dir, f), "utf8")));
-    expect(draws.sort()).toEqual(["auth.tsx", "connect-chrome.tsx", "shell.tsx", "wheel.tsx"]);
+    expect(draws.sort()).toEqual(["auth.tsx", "connect-chrome.tsx", "posts-view.tsx", "shell.tsx", "social-posts.tsx", "wheel.tsx"]);
   });
 });
 

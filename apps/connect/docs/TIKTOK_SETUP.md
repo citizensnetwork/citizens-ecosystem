@@ -2,7 +2,7 @@
 
 Until these steps are done, TikTok stays **"Coming soon"** on every listing's Connected accounts card. Nothing breaks while it waits.
 
-What it does once it is on: a listing's **owner** presses **Connect with TikTok**, logs in at TikTok (never on our pages) and allows Citizens to read their profile and public videos. The account is marked **Verified**, and its latest public videos appear on the listing (the **Socials** tab), refreshed once a day. Citizens only **reads**. It never posts, and it never reads messages or private videos.
+What it does once it is on: a listing's **owner** presses **Connect with TikTok**, logs in at TikTok (never on our pages) and allows Citizens to read their profile and public videos. The account is marked **Verified**, and its latest public videos appear on the listing (the **Socials** tab), refreshed every 15 minutes (docs/META_SETUP.md, "How often they are read"). Citizens only **reads**. It never posts, and it never reads messages or private videos.
 
 There is **no database step** for TikTok: the tables from migrations 209 and 210 already hold it.
 
@@ -97,7 +97,7 @@ Connect from the production site. Connecting from a preview deployment ends on p
 ## 7. Submit for review
 
 1. **Submit for review** in the developer portal.
-2. **How the scopes are used:** "Citizens Connect is a directory of churches and ministries. A listing's owner logs in with TikTok to connect their account. We read the account's display name, @username and latest public videos once a day and show them on the listing, linking each to TikTok. We never post, never read messages or private videos, and the owner can disconnect at any time. When TikTok tells us a user removed our app, we delete their data at once."
+2. **How the scopes are used:** "Citizens Connect is a directory of churches and ministries. A listing's owner logs in with TikTok to connect their account. We read the account's display name, @username and latest public videos every 15 minutes at most and show them on the listing, linking each to TikTok. We never post, never read messages or private videos, and the owner can disconnect at any time. When TikTok tells us a user removed our app, we delete their data at once."
 3. **Demo video:** record steps 6.2 to 6.6.
 4. When the review is approved, put the production Client key and secret in Vercel (if you used the sandbox ones) and redeploy.
 
@@ -112,7 +112,7 @@ Connect from the production site. Connecting from a preview deployment ends on p
 
 ## Why there are no pictures
 
-TikTok's cover-image links stop working about six hours after TikTok hands them out, and Citizens reads each account once a day. Showing them would mean broken pictures most of the day, so a TikTok video shows as a card with its title, its date and a link to TikTok. (It also means no TikTok image server needs to be allowed in Connect's security settings.)
+TikTok's cover-image links stop working about six hours after TikTok hands them out, and the 15 minute read can be off, which leaves one read a day. Showing them would then mean broken pictures most of the day, so a TikTok video shows as a card with its title, its date and a link to TikTok. (It also means no TikTok image server needs to be allowed in Connect's security settings.)
 
 ## What is stored, and where (for the record)
 

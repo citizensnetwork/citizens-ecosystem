@@ -60,11 +60,13 @@ const basePath = rawBasePath === "" || rawBasePath === "/" ? "" : BASE_PATH;
 // Where images, media, connections and workers may come from, and what may frame or post the page.
 // i.ytimg.com: thumbnails of a listing's connected YouTube channel (migration 209; founder, 2026-12-16).
 // *.cdninstagram.com, *.fbcdn.net: pictures of its connected Instagram account and Facebook Page (migration 210; founder,
-// 2026-12-16). Images only, never scripts or connections, and the <img> sends no referrer.
+// 2026-12-16), and its videos, which play here (founder, 2027-01-01). Never scripts or connections, and the <img> sends no referrer.
 const CSP_SOURCES = [
   `img-src 'self' data: blob: ${FRONTEND_IMG_CDN} https://xyiajtrvhlxaeplsiajj.supabase.co https://tile.openstreetmap.org https://*.tile.openstreetmap.org https://api.maptiler.com https://basemaps.cartocdn.com https://i.ytimg.com https://*.cdninstagram.com https://*.fbcdn.net`,
   "font-src 'self'",
-  "media-src 'self' blob: https://xyiajtrvhlxaeplsiajj.supabase.co",
+  "media-src 'self' blob: https://xyiajtrvhlxaeplsiajj.supabase.co https://*.cdninstagram.com https://*.fbcdn.net",
+  // the players of a connected account's videos, made only when somebody taps one (src/frontend/app/social-view.tsx)
+  "frame-src https://www.youtube-nocookie.com https://www.facebook.com https://www.instagram.com https://www.tiktok.com",
   "connect-src 'self' https://xyiajtrvhlxaeplsiajj.supabase.co wss://xyiajtrvhlxaeplsiajj.supabase.co https://nominatim.openstreetmap.org https://api.maptiler.com https://tile.openstreetmap.org https://basemaps.cartocdn.com",
   "worker-src 'self' blob:",
   "frame-ancestors 'none'",
@@ -219,6 +221,7 @@ const nextConfig: NextConfig = {
       toListing("/e/:key/updates/:update", "e"),
       toListing("/p/:key", "p"),
       toListing("/c/:key", "c"),
+      toListing("/c/:key/posts/:post", "c"),
       toApp("/u/:handle"),
       // Token is required. A bare /upgrade is not a screen and stays a 404.
       toApp("/upgrade/:token"),

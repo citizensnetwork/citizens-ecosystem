@@ -136,7 +136,7 @@ function Row({ kind, title, icon, count, items, render, extra, fold }: { kind: s
 type Part = 'first' | 'last' | 'all';
 const LAST = ['events', 'posts'];
 /** The rows, in the order the Contributor chose. shows(part): whether they chose it; order: their choice as a list, or null for the usual one; titles: their own words above a row; part: which of them. */
-function Rows({ part, covered, type, item, own, photos, socials, shows, order, titles, onPick, onPhoto, onPost, now }: { part: Part; covered: boolean; type: any; item: any; own: any; photos: any; socials: any; shows: Fn; order: any; titles: any; onPick: any; onPhoto: Fn; onPost: Fn; now: number }) {
+function Rows({ part, covered, type, item, who, own, photos, socials, shows, order, titles, onPick, onPhoto, now }: { part: Part; covered: boolean; type: any; item: any; who: { id: string; pageColour?: string } | null; own: any; photos: any; socials: any; shows: Fn; order: any; titles: any; onPick: any; onPhoto: Fn; now: number }) {
   const Str = S();
   const V = window.MapV2Sheet.videos;
   const Card = window.MapV2Card;
@@ -163,15 +163,8 @@ function Rows({ part, covered, type, item, own, photos, socials, shows, order, t
   }
   if (shows('posts') && own.posts.length) {
     out.push(h(Row, {
-      key: 'posts', kind: 'posts', title: titles.posts || Str.tabs.posts, icon: 'Newspaper', items: own.posts, fold: true,
-      render: (p) => {
-        const img = window.UI.safeUrl(p.image || p.image_url);
-        const ago = T().postedAgo(p.createdAt || p.date, now);
-        return h(Card, {
-          variant: img ? 'image' : 'text', title: p.title || '', excerpt: p.body || '', meta: ago ? [ago] : [], media: img ? { src: img } : null, tile: !!img,
-          moreLabel: Str.news.readMore, idPrefix: 'pull-post-' + p.id, 'data-news': '', 'aria-haspopup': 'dialog', onClick: (e) => onPost(p.id, e.currentTarget),
-        });
-      },
+      key: 'posts', kind: 'posts', title: titles.posts || Str.tabs.posts, icon: 'Crown', items: own.posts, extra: { 'data-social': 'citizens' }, fold: true,
+      render: (p) => window.CitizensPosts.card(p, who, now, 'pull-post-'),
     }));
   }
   // One row for each chosen account that has something to show; the owner also chooses which items do (migration 213).
@@ -179,7 +172,7 @@ function Rows({ part, covered, type, item, own, photos, socials, shows, order, t
     const words = Str.socials[acc.platform];
     out.push(h(Row, {
       key: acc.platform, kind: acc.platform, title: words.row, icon: window.MapV2Sheet.SOCIAL_ICONS[acc.platform], items: V.exploreItems(acc), extra: { 'data-videos': '', 'data-social': acc.platform }, fold: true,
-      render: (v) => V.card(v, now, 'pull-' + acc.platform + '-', words.source),
+      render: (v) => V.card(v, now, 'pull-' + acc.platform + '-', words.source, acc.platform, who ? { owner: who.id, items: V.exploreItems(acc), tone: window.CCLook.toneOf(who) } : undefined),
     }));
   });
   // an account's row stands where "socials" does in the choice
@@ -259,24 +252,18 @@ function Block({ own: o, type, part, only, photos, covered, onPhoto, onPick }: {
   const { app, item, who, data, display, waiting } = o;
   const { events, places, newsPosts } = app;
   const Sheet = window.MapV2Sheet;
-  const [reading, setReading] = useState<{ id: string; from: Element } | null>(null);
   const now = Date.now();
   const own = useMemo(() => ownRows(item, type, who ? who.id : item && item.organizerId, events, newsPosts, places, now), [item, type, who, events, newsPosts, places]);
   const socials = useMemo(() => (data ? Sheet.socialsFor(data.socials.filter((a: Account) => Sheet.videos.exploreItems(a).length), display, 'pull_up') : []), [data, display]);
   if (!item) return null;
-  const post = reading && (newsPosts || []).find((p) => p.id === reading.id);
   const chose = display && display[type] && display[type].section;
   return h('div', { className: 'ex-own', 'data-rows': part },
     h(Rows, {
-      part, covered, type, item, own: type === 'event' ? own : { events: [], posts: own.posts }, photos, socials, now, onPick,
+      part, covered, type, item, who, own: type === 'event' ? own : { events: [], posts: own.posts }, photos, socials, now, onPick,
       shows: (row: string) => (!only || only.indexOf(row) !== -1) && (waiting ? row === 'gallery' : window.CCPortal.shows(display, type, 'section', row)),
       order: only || (chose && chose.chosen ? chose.show : null), titles: (chose && chose.titles) || {},
-      onPhoto: onPhoto || (() => {}), onPost: (pid: string, from: Element) => setReading({ id: pid, from }),
-    }),
-    // a post taken down in the portal while it is open here simply closes
-    post ? ReactDOM.createPortal(h(window.MapV2News.Reader, {
-      post, sourceName: who ? who.name : item.title || item.name, strings: S().news, returnFocus: reading ? reading.from : undefined, onClose: () => setReading(null),
-    }), document.body) : null);
+      onPhoto: onPhoto || (() => {}),
+    }));
 }
 
 /** Counts that this listing was opened: once, and never from a preview. */

@@ -46,6 +46,8 @@
 //  GET /api/v1/contributors/<slug> (cached for the session) behind a skeleton.
 //  Styles: assets/map-v2.css (tokens only). Text: MapV2Strings.sheet.
 // ════════════════════════════════════════════════════════════════════
+import type { Item as SocialItem } from './social-posts';
+
 const h = React.createElement;
 const { useState, useEffect, useRef, useMemo, useCallback } = React;
 const useBackGuard = window.useBackGuard || function () {};
@@ -120,7 +122,7 @@ const youTubeOf = (social) => accountOf(social, 'youtube');
 /** Every connected account of a listing, YouTube first, as the Socials tab lists them. */
 const socialsOf = (social) => SOCIAL_PLATFORMS.map((p) => accountOf(social, p)).filter(Boolean);
 
-// The channel is read once a day, so "live" is believed only for a few hours after the stream started: a stream that has
+// The channel may be read only once a day (the timer of migration 241 can be off), so "live" is believed only for a few hours after the stream started: a stream that has
 // ended since then is shown as a plain livestream, never as live.
 const LIVE_FRESH_MS = 6 * 3600 * 1000;
 function isLiveNow(v, now: number) {
@@ -128,27 +130,12 @@ function isLiveNow(v, now: number) {
   return !!v && v.kind === 'live_now' && Number.isFinite(t) && now - t >= 0 && now - t < LIVE_FRESH_MS;
 }
 
-/**
- * One video, livestream or post as a card: it opens on its platform, in a new tab. The picture is fetched with no
- * referrer. `source` names the platform under the card (YouTube when left out).
- */
-function videoCard(v, now: number, prefix: string, source) {
-  const Str = S().videos;
-  const meta = [];
-  if (v.kind === 'live_upcoming' || (v.kind === 'live_now' && !isLiveNow(v, now))) {
-    meta.push(Str.livestream);
-    const when = T().eventStartsIn(v.starts_at, now);
-    if (when) meta.push(when);
-  } else if (v.kind === 'video' || v.kind === 'post') {
-    const ago = T().postedAgo(v.published_at, now);
-    if (ago) meta.push(ago);
-  }
-  meta.push(source || Str.source);
-  return h(window.MapV2Card, {
-    variant: 'video', title: v.title, href: v.url, live: isLiveNow(v, now), meta: meta,
-    media: v.thumbnail ? { src: v.thumbnail, noReferrer: true } : null,
-    idPrefix: prefix + v.id, 'data-video': v.kind,
-  });
+/** Whose row it stands in: with it, a press opens the card in Connect (social-posts.tsx). `items`: the row it can go on through. */
+interface From { owner: string; items: SocialItem[]; tone?: string }
+/** One video, livestream or post as a card in Connect's own form. `source` names the platform under it (YouTube when left out). */
+function videoCard(v: SocialItem & { platform?: string }, now: number, prefix: string, source?: string, platform = v.platform || 'youtube', from?: From) {
+  const open = from && from.owner ? () => window.SocialPosts.open({ items: from.items.map((i) => ({ ...i, owner: from.owner, platform })), at: from.items.indexOf(v) }) : undefined;
+  return h(window.SocialPosts.Card, { item: v, platform, now, prefix, live: isLiveNow(v, now), source: source || S().videos.source, tone: from && from.tone, onOpen: open });
 }
 
 // The Contributor's own photos beyond what the directory list carries.
@@ -371,7 +358,6 @@ function MapV2Sheet({ id, type, onClose, onOccupy, nearby, onPick }: { id: any; 
   const [viewer, setViewer] = useState(null);     // { index, from }
   const [evSort, setEvSort] = useState(null);     // 'upcoming' | 'recent' | null (null = Upcoming when there is any, else Recent)
   const [qr, setQr] = useState(null);             // { from }: the QR code dialog (partner listings only)
-  const [reading, setReading] = useState(null);   // { id, from }: the news reader (one post, one dialog)
   const [announce, setAnnounce] = useState(Str.snapMessage[opensAt]);
   const dragState = useRef(null);
   const swipeState = useRef(null);
@@ -417,19 +403,7 @@ function MapV2Sheet({ id, type, onClose, onOccupy, nearby, onPick }: { id: any; 
     });
     return [...byId.values()].filter((e) => Number.isFinite(Date.parse(e.when))).sort((a, b) => Date.parse(b.when) - Date.parse(a.when)).slice(0, RECENT_MAX);
   }, [events, item, isContributor, detail.data, contributors]);
-  const posts = useMemo(() => (isContributor && item
-    ? newsPosts.filter((n) => n && String(n.contributorId || n.contributor_id || '') === String(item.id))
-      .sort((a, b) => String(b.date || b.createdAt || '').localeCompare(String(a.date || a.createdAt || '')))
-    : []), [newsPosts, item, isContributor]);
-  // Close the reader if the post disappeared (Dashboard deletes straight into newsPosts).
-  // Check the full feed — place/event peeks open posts via ProfileCarousels while `posts` is
-  // contributor-scoped only, so an empty `posts` must not wipe a place owner's article (founder, 2026-11-22).
-  useEffect(() => {
-    if (!reading) return;
-    const still = (Array.isArray(newsPosts) ? newsPosts : []).some((p) => p && p.id === reading.id)
-      || posts.some((p) => p && p.id === reading.id);
-    if (!still) setReading(null);
-  }, [reading, posts, newsPosts]);
+  const posts = useMemo(() => (isContributor && item ? window.CitizensPosts.listOf(newsPosts, item.id) : []), [newsPosts, item, isContributor]);
   // P2-01 Nearby: the closest listings the map is drawing, nearest first. What is already on this sheet is left out:
   // the listing itself, a Contributor's own upcoming events (its Events tab), and an Event's organiser (its header).
   const near = useMemo(() => {
@@ -457,7 +431,7 @@ function MapV2Sheet({ id, type, onClose, onOccupy, nearby, onPick }: { id: any; 
   useEffect(() => {
     if (lastId.current === id) return;
     lastId.current = id;
-    setSnap(opensAt); setTab(null); setEnter(null); setViewer(null); setEvSort(null); setQr(null); setReading(null);
+    setSnap(opensAt); setTab(null); setEnter(null); setViewer(null); setEvSort(null); setQr(null);
     if (scroller.current) scroller.current.scrollTop = 0;
   }, [id]);
 
@@ -842,19 +816,18 @@ function MapV2Sheet({ id, type, onClose, onOccupy, nearby, onPick }: { id: any; 
         strings: Str.news.row,
         keyOf: (p) => p.id,
         render: (p) => {
-          const ago = T().postedAgo(p.createdAt || p.date, now);
-          const img = (p.image || p.image_url) && window.UI && window.UI.safeUrl
-            ? window.UI.safeUrl(p.image || p.image_url) : '';
+          const ago = T().postedAgo(window.CitizensPosts.postedAt(p), now);
+          const pics = window.CitizensPosts.picturesOf(p);
           return h(window.MapV2Card, {
-            variant: img ? 'image' : 'text',
+            variant: pics.length ? 'image' : 'text',
             title: p.title || '',
             excerpt: p.body || '',
             meta: ago ? [ago] : [],
-            media: img ? { src: img } : null,
-            tile: !!img,
+            media: pics.length ? { src: pics[0].url } : null,
+            tile: !!pics.length,
             moreLabel: Str.news.readMore,
             idPrefix: 'mv2-post-' + p.id,
-            onClick: (e) => setReading({ id: p.id, from: e.currentTarget }),
+            onClick: () => window.CitizensPosts.open(p),
             'data-news': '',
             'aria-haspopup': 'dialog',
           });
@@ -874,7 +847,7 @@ function MapV2Sheet({ id, type, onClose, onOccupy, nearby, onPick }: { id: any; 
             acc.verified && h('span', { 'data-mv2': 'social-verified', title: Str.socials.verifiedWhy }, Str.socials.verified)),
           chosenItems(acc).length > 0 && h(window.MapV2Row.Row, {
             key: 'row', items: chosenItems(acc), idPrefix: 'mv2-s' + acc.platform.charAt(0), strings: Object.assign({}, Str.videos.row, { label: sStr.row }), keyOf: (v) => v.id,
-            render: (v) => videoCard(v, now, 'mv2-s' + acc.platform.charAt(0) + '-', sStr.source),
+            render: (v) => videoCard(v, now, 'mv2-s' + acc.platform.charAt(0) + '-', sStr.source, acc.platform, { owner: item.id, items: chosenItems(acc), tone: item.pageColour }),
           }),
           acc.url && h('a', { href: acc.url, target: '_blank', rel: 'noopener noreferrer', 'data-mv2': 'action', 'data-channel': acc.platform },
             window.Icon ? h(window.Icon, { name: SOCIAL_ICONS[acc.platform], size: 16 }) : null, h('span', null, sStr.open)));
@@ -991,12 +964,6 @@ function MapV2Sheet({ id, type, onClose, onOccupy, nearby, onPick }: { id: any; 
     viewer && images[viewer.index] && ReactDOM.createPortal(h(window.MapV2Gallery.Viewer, {
       images, index: viewer.index, strings: Str.gallery, returnFocus: viewer.from,
       onClose: () => setViewer(null), onIndex: (i) => setViewer((v) => ({ index: i, from: v && v.from })),
-    }), document.body),
-    // the open news post: soft blurred overlay with Back (place/event posts + contributor news)
-    reading && window.MapV2News && (newsPosts || posts || []).some((p) => p.id === reading.id) && ReactDOM.createPortal(h(window.MapV2News.Reader, {
-      post: (newsPosts || posts || []).find((p) => p.id === reading.id),
-      sourceName: (org && org.name) || name, strings: Str.news,
-      returnFocus: reading.from, onClose: () => setReading(null),
     }), document.body));
 }
 

@@ -297,7 +297,7 @@ describe("wiring", () => {
     expect(cardAt).toBeLessThan(nearAt);
     expect(nearAt).toBeLessThan(sheetAt);
     const order = build.indexOf("'map-v2-card.tsx'");
-    expect(order).toBeGreaterThan(build.indexOf("'map-v2-news.tsx'"));
+    expect(order).toBeGreaterThan(build.indexOf("'citizens-posts.tsx'"));
     expect(order).toBeLessThan(build.indexOf("'map-v2-nearby.tsx'"));
     expect(css).toContain("/* ── 4h. Cards");
     const reduced = css.slice(css.indexOf("/* ── 4h. Cards"));

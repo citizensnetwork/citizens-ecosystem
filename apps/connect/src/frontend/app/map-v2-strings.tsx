@@ -51,8 +51,8 @@ const WORDS = {
     viewFull: 'View Full Profile',
     retry: 'Try again',
     tabsLabel: 'More about this listing',
-    tabs: { events: 'Events', news: 'News', posts: 'Posts', today: 'Today', gallery: 'Gallery', socials: 'Socials' },
-    // Connected accounts (migration 209): the listing's YouTube channel, read once a day by Connect's server. A video opens on YouTube.
+    tabs: { events: 'Events', news: 'News', posts: 'Citizens Posts', today: 'Today', gallery: 'Gallery', socials: 'Socials' },
+    // Connected accounts (migration 209): the listing's YouTube channel, read through the day by Connect's server. A video opens on YouTube.
     videos: {
       source: 'YouTube',
       livestream: 'Livestream',
@@ -147,7 +147,7 @@ const WORDS = {
       placesTitle: (n) => 'Places (' + n + ')',
       activity: 'Activity in the community',
       photos: 'Photos',
-      posts: 'Posts shared here',
+      posts: 'Citizens Posts',
       notes: 'Notes from today',
       earlier: 'Earlier notes',
       earlierHint: 'Only you can see these. They clear a week after ending.',
@@ -253,7 +253,7 @@ const WORDS = {
       counts: (connected, considering) => connected + ' connected · ' + considering + ' considering',
       accountsHide: 'Hide social accounts',
       accountsShow: 'Show social accounts',
-      posts: 'Posts and updates',
+      posts: 'Citizens Posts',
       upcoming: 'Current and upcoming',
       past: 'Past events',
       gallery: 'Gallery',
@@ -315,7 +315,6 @@ const WORDS = {
       title: (name) => name + ' has not shared events, news or photos yet.',
       hint: 'Everything they have shared is on their full profile.',
     },
-    // Issue #216: the centred reader a news card opens. The post itself is data.
     // Reactions and comments on a news post and on an event's bring list (migration 214).
     engage: {
       reactions: 'Reactions',
@@ -402,8 +401,6 @@ const WORDS = {
     },
     news: {
       readMore: 'Read more',
-      close: 'Close news post',
-      back: 'Back',
       // The row of the newest posts. "See all" turns it into the full list in place; "Show fewer" puts it back.
       row: {
         label: 'Latest news',
@@ -752,6 +749,23 @@ const WORDS = {
       before: 'The one before',
       after: 'The next one',
       step: (n: number, all: number) => n + ' of ' + all,
+    },
+    // a post or a video of a connected account, in its row and opened (social-posts.tsx, social-view.tsx)
+    social: {
+      on: { youtube: 'YouTube', instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok' } as Record<string, string>,
+      live: 'Live',
+      of: (name: string, on: string) => 'From ' + name + ' on ' + on,
+      close: 'Close', before: 'The one before', after: 'The next one', step: (n: number, all: number) => n + ' of ' + all, pictures: (n: number) => n + ' pictures',
+      share: 'Share', copied: 'Link copied', copy: (url: string) => 'Copy this link: ' + url, see: (on: string) => 'See on ' + on, more: 'More videos',
+      elsewhere: (on: string) => 'This one only plays on ' + on + '.',
+    },
+    // what an organisation posts on Connect itself, in its row and opened (citizens-posts.tsx, posts-view.tsx; founder, 2027-01-02)
+    posts: {
+      on: 'Citizens',
+      of: (name: string) => 'Posts from ' + name, page: (name: string) => 'Open the page of ' + name,
+      close: 'Close', before: 'The one before', after: 'The next one',
+      talk: 'Comment', talked: (n: number) => (n === 1 ? '1 comment' : n + ' comments'), closeTalk: 'Close the comments', share: 'Share',
+      end: (name: string) => 'That\u2019s everything from ' + name, near: (city: string) => 'Coming up near ' + city,
     },
     title: 'What are you looking for?',
     search: 'Search everything in Connect', searchHint: 'A place to be quiet',

@@ -1,7 +1,7 @@
 /**
  * Connected accounts (migrations 209 and 210): storing what was read, for the owner's route
  * (/api/contributor/[handle]/social-accounts), the Meta and TikTok login callbacks (/api/social/meta/*,
- * /api/social/tiktok/*) and the daily refresh (/api/cron/social-sync).
+ * /api/social/tiktok/*) and the refresh (/api/cron/social-sync).
  *
  * The tables are written ONLY here, with the service-role client, and only after the caller has been
  * checked (the listing's owner, the cron secret, or Meta's or TikTok's signed callback). Nothing a client
@@ -63,6 +63,19 @@ export const ACCOUNT_COLUMNS =
 export const POST_COLUMNS = "account_id, external_id, kind, title, url, thumbnail_url, published_at, starts_at";
 /** Migration 213 adds the owner's choice of which items show in the Explore pull-up. */
 export const POST_COLUMNS_EXPLORE = `${POST_COLUMNS}, show_in_explore`;
+/** Migration 239 adds all the words of a post, its other pictures, and the file of a video that Connect may play itself. */
+export const POST_COLUMNS_ALL = `${POST_COLUMNS_EXPLORE}, body, pictures, video_url`;
+
+/** A row as a database without migration 239 takes it. */
+function withoutWords(row: object): object {
+  return Object.fromEntries(Object.entries(row).filter(([column]) => !["body", "pictures", "video_url"].includes(column)));
+}
+
+/** True when a read or a write failed only because the database has no `body`, `pictures` or `video_url` yet (migration 239 not applied). */
+export function missingWordsColumn(error: { code?: string; message?: string } | null | undefined): boolean {
+  if (!error || !/\b(body|pictures|video_url)\b/i.test(error.message || "")) return false;
+  return error.code === "42703" || error.code === "PGRST204" || /does not exist|schema cache/i.test(error.message || "");
+}
 
 /** True when a read failed only because the database does not have `show_in_explore` yet (migration 213 not applied). */
 export function missingExploreColumn(error: { code?: string; message?: string } | null | undefined): boolean {
@@ -73,8 +86,8 @@ export function missingExploreColumn(error: { code?: string; message?: string } 
 }
 
 /**
- * A Contributor's cached items, with the Explore choice when the database has it. Before migration 213 is applied the read
- * asks again without the column, so connected accounts keep working; every item then shows in Explore (the default).
+ * A Contributor's cached items, with their words and the Explore choice when the database has them. Before migration 239 or 213 is
+ * applied the read asks again without those columns, so connected accounts keep working; every item then shows in Explore (the default).
  */
 export async function readPosts(
   client: Pick<SupabaseClient, "from">,
@@ -82,7 +95,8 @@ export async function readPosts(
   limit: number,
 ): Promise<{ data: PostRow[] | null; error: { code?: string; message?: string } | null }> {
   const read = (columns: string) => client.from("contributor_social_posts").select(columns).eq("contributor_id", contributorId).limit(limit);
-  const first = await read(POST_COLUMNS_EXPLORE);
+  const all = await read(POST_COLUMNS_ALL);
+  const first = missingWordsColumn(all.error) ? await read(POST_COLUMNS_EXPLORE) : all;
   const res = missingExploreColumn(first.error) ? await read(POST_COLUMNS) : first;
   return { data: res.data as unknown as PostRow[] | null, error: res.error };
 }
@@ -117,6 +131,10 @@ export type PostRow = {
   starts_at: string | null;
   /** Migration 213. Absent before it is applied; absent or true means the item shows in Explore. */
   show_in_explore?: boolean;
+  /** Migration 239. Absent before it is applied. */
+  body?: string | null;
+  pictures?: string[] | null;
+  video_url?: string | null;
 };
 
 export type SyncFailure = YouTubeErrorCode | MetaErrorCode | TikTokErrorCode | "store_failed" | "token_missing";
@@ -161,6 +179,9 @@ function postRowsFor(accountId: string, contributorId: string, items: readonly S
     thumbnail_url: i.thumbnailUrl,
     published_at: i.publishedAt,
     starts_at: i.startsAt,
+    body: i.body ?? null,
+    pictures: i.pictures ?? null,
+    video_url: i.videoUrl ?? null,
     fetched_at: fetchedAt,
   }));
 }
@@ -177,9 +198,9 @@ type AccountRecord = {
 };
 
 /** An item ready to cache, from any platform. */
-type StoreItem = Pick<YouTubeItem, "externalId" | "title" | "url" | "thumbnailUrl" | "publishedAt" | "startsAt"> & { kind: PostRow["kind"] };
+type StoreItem = Pick<YouTubeItem, "externalId" | "title" | "url" | "thumbnailUrl" | "publishedAt" | "startsAt"> & { kind: PostRow["kind"]; body?: string | null; pictures?: string[] | null; videoUrl?: string | null };
 
-const fromMeta = (i: MetaItem): StoreItem => ({ ...i, kind: "post", startsAt: null });
+const fromMeta = (i: MetaItem): StoreItem => ({ ...i, startsAt: null });
 const fromTikTok = (i: TikTokItem): StoreItem => ({ ...i, kind: "video", startsAt: null });
 
 /** Write the account and replace its cached items. The account row is upserted first, so a refresh never empties a listing. */
@@ -214,9 +235,10 @@ async function store(
   const row = account as AccountRow;
 
   if (items.length) {
-    const { error } = await admin
-      .from("contributor_social_posts")
-      .upsert(postRowsFor(row.id, contributorId, items, at), { onConflict: "account_id,external_id" });
+    const rows = postRowsFor(row.id, contributorId, items, at);
+    const write = (list: object[]) => admin.from("contributor_social_posts").upsert(list as typeof rows, { onConflict: "account_id,external_id" });
+    let { error } = await write(rows);
+    if (missingWordsColumn(error)) ({ error } = await write(rows.map(withoutWords)));
     if (error) {
       console.error("[social] posts upsert", error.code);
       return { ok: false, code: "store_failed" };
@@ -240,6 +262,9 @@ const toPostRow = (r: ReturnType<typeof postRowsFor>[number]): PostRow => ({
   thumbnail_url: r.thumbnail_url,
   published_at: r.published_at,
   starts_at: r.starts_at,
+  body: r.body,
+  pictures: r.pictures,
+  video_url: r.video_url,
 });
 
 /** The owner pasted a link: find the channel, read it, store it. Replaces any earlier YouTube channel. */
@@ -272,7 +297,7 @@ export async function connectYouTube(
 }
 
 /**
- * The daily refresh of one stored channel (3 units: the channel again, so a renamed channel or a
+ * The refresh of one stored channel (3 units: the channel again, so a renamed channel or a
  * new handle shows, then its uploads). On a failure the card says why; a channel that no
  * longer exists is marked "needs attention" (it stays, with its last items, until the owner acts).
  * A failure does not move last_synced_at, so the next run tries it first.
@@ -315,6 +340,9 @@ export function publicAccount(account: AccountRow | null | undefined, posts: rea
       thumbnail: p.thumbnail_url,
       published_at: p.published_at,
       starts_at: p.starts_at,
+      ...(p.body ? { text: p.body } : {}),
+      ...(p.pictures && p.pictures.length ? { pictures: p.pictures } : {}),
+      ...(p.video_url ? { video: p.video_url } : {}),
       ...(typeof p.show_in_explore === "boolean" ? { in_explore: p.show_in_explore } : {}),
     })),
   };
@@ -333,9 +361,9 @@ export function publicSocial(accounts: readonly AccountRow[], posts: readonly Po
   return out;
 }
 
-/** Upcoming livestreams first (soonest), then live, then videos (newest). The same order the API produced. */
+/** Live now first, then upcoming livestreams (soonest), then videos and posts together (newest). */
 export function orderPosts(posts: readonly PostRow[]): PostRow[] {
-  const rank: Record<PostRow["kind"], number> = { live_now: 0, live_upcoming: 1, video: 2, post: 3 };
+  const rank: Record<PostRow["kind"], number> = { live_now: 0, live_upcoming: 1, video: 2, post: 2 };
   const t = (p: PostRow) => Date.parse((p.kind === "live_now" || p.kind === "live_upcoming" ? p.starts_at : p.published_at) ?? "") || 0;
   return [...posts].sort((a, b) => rank[a.kind] - rank[b.kind] || (rank[a.kind] <= 1 ? t(a) - t(b) : t(b) - t(a)));
 }
@@ -456,7 +484,7 @@ export async function connectMetaPage(
 }
 
 /**
- * The daily refresh of one Facebook or Instagram account with its sealed Page token. A failure leaves the last items and
+ * The refresh of one Facebook or Instagram account with its sealed Page token. A failure leaves the last items and
  * says why on the owner's card; a token Meta no longer accepts (or one that will not open) marks the account "needs
  * attention" so the card offers Connect again. last_synced_at only moves on success.
  */
@@ -622,7 +650,7 @@ export async function readTikTokTokens(admin: Admin, key: Buffer, account: Pick<
 }
 
 /**
- * The daily refresh of one TikTok account. The access token lasts about a day, so it is renewed first when it is
+ * The refresh of one TikTok account. The access token lasts about a day, so it is renewed first when it is
  * close to expiry (TikTok may hand back a new refresh token too: both are sealed again at once, before anything else
  * can fail). A failure leaves the last items and says why on the owner's card; a token TikTok no longer accepts marks
  * the account "needs attention" so the card offers Connect again. last_synced_at only moves on success.

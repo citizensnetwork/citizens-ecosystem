@@ -171,7 +171,7 @@ test.describe("a phone, 375 px, real touch", () => {
     expect(await offStep()).toBeLessThan(0.02);
     expect(await snapOf(page)).toBe("full");
     expect(await scroller(page).evaluate((e) => e.scrollTop)).toBe(top);
-    await expect(page.locator("[data-mv2='news-card']")).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: /^Posts from / })).toHaveCount(0);
     // control: the browser took that swipe for scrolling (a swipe that went nowhere would pass the lines above)
     expect((await pointerCounts(page)).pointercancel ?? 0).toBeGreaterThanOrEqual(1);
     // and back
@@ -253,10 +253,10 @@ test.describe("a phone, 375 px, real touch", () => {
     const card = region.locator("[data-mv2='card2'][data-news]").nth(12);
     await card.scrollIntoViewIfNeeded();
     await card.tap();
-    await expect(page.locator("[data-mv2='news-card']")).toBeVisible();
-    await expect(page.locator("[data-mv2='news-title']")).toHaveText("Update number 13");
+    await expect(page.getByRole("dialog", { name: /^Posts from / })).toBeVisible();
+    await expect(page.locator(".cz-post[data-on] h2")).toHaveText("Update number 13");
     await page.keyboard.press("Escape");
-    await expect(page.locator("[data-mv2='news-card']")).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: /^Posts from / })).toHaveCount(0);
     await expect(card).toBeFocused();
     await fewer.scrollIntoViewIfNeeded();
     await fewer.tap();
@@ -429,7 +429,7 @@ test.describe("a laptop, a mouse and the keyboard", () => {
     await page.mouse.wheel(300, 0);
     await expect.poll(() => scrollLeftOf(page, region), { timeout: 3000 }).toBeGreaterThan(100);
     await region.locator("[data-mv2='card2'][data-news]").nth(2).click();
-    await expect(page.locator("[data-mv2='news-card']")).toBeVisible();
+    await expect(page.getByRole("dialog", { name: /^Posts from / })).toBeVisible();
   });
 
   test("one post: no arrows and a full-width card; three posts: arrows, and nothing to see all", async ({ page, baseURL }) => {

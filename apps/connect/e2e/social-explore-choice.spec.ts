@@ -117,11 +117,11 @@ test.describe("Their own posts", () => {
     const screen = page.locator(`[data-screen='${where}']`);
     await screen.getByRole("tab", { name: "Socials" }).click();
     const row = screen.locator(where === "place" ? "[data-section='posts']" : "[data-section='blog']");
-    const fold = row.getByRole("button", { name: "Posts" });
+    const fold = row.getByRole("button", { name: "Citizens Posts" });
     await expect(fold).toHaveAttribute("aria-expanded", "false");
-    await expect(row.locator("[data-mv2='cp-post-card']")).toHaveCount(0);
+    await expect(row.locator(".so-card")).toHaveCount(0);
     await fold.click();
-    const cards = row.locator("[data-mv2='cp-post-card']");
+    const cards = row.locator(".so-card");
     await expect(cards).toHaveCount(4);
     // side by side, and the page itself never moves sideways
     const tops = await cards.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));

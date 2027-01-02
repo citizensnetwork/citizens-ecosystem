@@ -1,5 +1,6 @@
 /**
- * Who may call a /api/cron/* route: Vercel Cron, which sends `Authorization: Bearer <CRON_SECRET>`.
+ * Who may call a /api/cron/* route: Vercel Cron, which sends `Authorization: Bearer <CRON_SECRET>`. The social sync
+ * may also be called by the database's own timer, with a ticket that works once (timerMayEnter, migration 242).
  *
  * Fails closed: without a CRON_SECRET of at least 32 characters every call is refused with 503,
  * and any other caller gets a bare 401. The comparison is constant-time.
@@ -27,4 +28,18 @@ export function denyUnlessCron(request: Request, route: string): NextResponse | 
     return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   }
   return null;
+}
+
+/** What the database's timer sends: 32 random bytes as hex. CRON_SECRET may look the same, so the secret is tried first. */
+const TICKET = /^Bearer ([0-9a-f]{64})$/;
+
+/**
+ * Whether this call carries the ticket the database's timer just made (migration 242). The database keeps only the ticket's hash,
+ * answers yes to it once, and only for two minutes, so no lasting secret is shared with it and a copied request is worth nothing.
+ */
+export async function timerMayEnter(request: Request, admin: { rpc: (fn: string, args: { p_ticket: string }) => PromiseLike<{ data: unknown; error: unknown }> }): Promise<boolean> {
+  const ticket = TICKET.exec(request.headers.get("authorization") ?? "")?.[1];
+  if (!ticket) return false;
+  const { data, error } = await admin.rpc("take_social_sync_ticket", { p_ticket: ticket });
+  return !error && data === true;
 }

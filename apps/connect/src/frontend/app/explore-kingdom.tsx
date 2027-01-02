@@ -239,7 +239,7 @@ function Results({ x, s, a, needs, need, room }: { x: Explore; s: Sheets; a: Ans
   const close = split(a.close.rows);
   const lines = found.rest.map(s.line).concat(
     a.services.map((g): Line => ({ key: g.id, icon: g.icon, title: g.name, sub: W.servicesWhy, go: () => s.open('svc:' + g.id) })),
-    a.posts.map((p): Line => ({ key: p.id, icon: 'horn', title: p.title || '', sub: (x.find('contributor:' + p.contributorId) || { title: '' }).title, go: () => s.open('post:' + p.id) })),
+    a.posts.map((p): Line => ({ key: p.id, icon: 'horn', title: p.title || '', sub: (x.find('contributor:' + p.contributorId) || { title: '' }).title, go: () => window.CitizensPosts.open(p) })),
     rooms(a.starts),
   );
   const nearby = close.rest.map(s.line).concat(rooms(a.close.starts));

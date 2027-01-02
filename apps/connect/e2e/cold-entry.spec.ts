@@ -16,8 +16,8 @@ import { FAKE_PROJECT, mockAppShell } from "./support/fake-project";
 //  guest button since PR F2 (the libraries served from our own origin and lucide trimmed: about 2.65 s here, was 3.9 s).
 //  What is left is mostly CPU, not network: a warm load is about as slow, parsing the app bundle on a 4x slower CPU.
 //
-//  It also guards what F1 took off the critical path: no Tailwind Play CDN, no Google Fonts, and no MapLibre module
-//  before the guest button (maplibre-loader.js fetches it on demand or after the page has loaded).
+//  It also guards what F1 took off the critical path: no Tailwind Play CDN, no Google Fonts, and no MapLibre module or
+//  stylesheet before the guest button (maplibre-loader.js fetches it on demand or after the page has loaded).
 // ════════════════════════════════════════════════════════════════════
 
 const SLOW_4G = {
@@ -136,7 +136,7 @@ test.describe("Cold entry: the guest button on a throttled 4G phone", () => {
     expect(requests.filter((u) => /\/app\/later[.-]/.test(u))).toEqual([]);
     expect(requests.filter((u) => gone.has(new URL(u).hostname))).toEqual([]);
     expect(
-      beforeGuest.filter((u) => u.includes("maplibre-gl.mjs")),
+      beforeGuest.filter((u) => /maplibre-gl\.(mjs|css)/.test(u)),
       "MapLibre fetched before the guest button",
     ).toEqual([]);
   });

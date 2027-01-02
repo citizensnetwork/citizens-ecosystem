@@ -8,7 +8,7 @@
  * - Every field from TikTok is checked before it is kept: ids match a safe pattern (so they can be listed unquoted in
  *   a PostgREST filter), links are rebuilt on www.tiktok.com from the checked username and video id, text is one
  *   clean line. Anything else is dropped, not repaired.
- * - No pictures: TikTok's cover links expire after about six hours, so a daily refresh would show broken pictures
+ * - No pictures: TikTok's cover links expire after about six hours, so a day without the timer (migration 242) would show broken pictures
  *   most of the day. A TikTok card shows its title and date only, and no TikTok image host is allowed anywhere.
  *
  * Facts from TikTok's developer documentation (read through search excerpts on 2026-12-17; the docs site itself was

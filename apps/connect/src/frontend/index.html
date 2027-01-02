@@ -44,8 +44,7 @@
      Re-sync from node_modules/maplibre-gl/dist/ on every version bump.
      DEFERRED (QA plan PR F1, founder yes 2026-11-25): maplibre-loader.js imports the 294 KB module only when the map
      first asks for it (whenMaplibreReady in app/map.tsx) or once the page has loaded, whichever comes first, so it no
-     longer competes with the sign-in landing on a slow phone connection. -->
-<link href="vendor/maplibre-gl/maplibre-gl.css" rel="stylesheet" />
+     longer competes with the sign-in landing on a slow phone connection. Its stylesheet comes with it, before ours. -->
 <script type="module" src="maplibre-loader.js"></script>
 <!-- The page's one stylesheet after MapLibre's, built by scripts/frontend-styles.js as assets/tailwind.<hash>.css:
      assets/base.css (the tokens, glass, the map container; inline here until QA plan PR F3), assets/report.css (the
@@ -92,7 +91,7 @@
 
 <script type="text/babel" src="app/icons.tsx?v=20261122m"></script>
 <script type="text/babel" src="app/routes.tsx?v=20261229e"></script>
-<script type="text/babel" src="app/map-v2-lib.tsx?v=20270102a"></script>
+<script type="text/babel" src="app/map-v2-lib.tsx?v=20270102b"></script>
 <script type="text/babel" src="app/saved-lib.tsx?v=20261017a"></script>
 <script type="text/babel" src="app/cohost-lib.tsx?v=20261017a"></script>
 <script type="text/babel" src="app/moments-lib.tsx?v=20261229c"></script>
@@ -118,7 +117,7 @@
 <script type="text/babel" src="app/ui.tsx?v=20261229d"></script>
 <script type="text/babel" src="app/dialog.tsx?v=20261227q"></script>
 <script type="text/babel" src="app/wheel.tsx?v=20261230a"></script>
-<script type="text/babel" src="app/later.tsx?v=20261230a"></script>
+<script type="text/babel" src="app/later.tsx?v=20270101a"></script>
 <script type="text/babel" src="app/report.tsx?v=20261228a"></script>
 <script type="text/babel" src="app/engagement.tsx?v=20261227p"></script>
 <script type="text/babel" src="app/listing-claim.tsx?v=20261021a"></script>
@@ -128,7 +127,7 @@
 <script type="text/babel" src="app/posts-composer.tsx?v=20261229c"></script>
 <script type="text/babel" src="app/convince.tsx?v=20261224b"></script>
 <script type="text/babel" src="app/people-attending.tsx?v=20261224e"></script>
-<script type="text/babel" src="app/map-v2-strings.tsx?v=20261231a"></script>
+<script type="text/babel" src="app/map-v2-strings.tsx?v=20270101a"></script>
 <script type="text/babel" src="app/map-v2-strings-later.tsx?v=20261230a"></script>
 <script type="text/babel" src="app/me-edit.tsx?v=20261227e"></script>
 <script type="text/babel" src="app/serving-areas.tsx?v=20261224b"></script>
@@ -138,24 +137,25 @@
 <script type="text/babel" src="app/map.tsx?v=20270101a"></script>
 <script type="text/babel" src="app/entity-card.tsx?v=20261227i"></script>
 <script type="text/babel" src="app/map-v2-gallery.tsx?v=20261224c"></script>
-<script type="text/babel" src="app/map-v2-news.tsx?v=20261217h"></script>
+<script type="text/babel" src="app/citizens-posts.tsx?v=20270102a"></script>
 <script type="text/babel" src="app/map-v2-card.tsx?v=20261228a"></script>
-<script type="text/babel" src="app/map-v2-row.tsx?v=20261229f"></script>
+<script type="text/babel" src="app/map-v2-row.tsx?v=20270101a"></script>
+<script type="text/babel" src="app/social-posts.tsx?v=20270101a"></script>
 <script type="text/babel" src="app/map-v2-nearby.tsx?v=20261222a"></script>
 <script type="text/babel" src="app/map-v2-online.tsx?v=20261231b"></script>
-<script type="text/babel" src="app/map-v2-sheet.tsx?v=20261230a"></script>
+<script type="text/babel" src="app/map-v2-sheet.tsx?v=20270101a"></script>
 <script type="text/babel" src="app/map-v2-switch.tsx?v=20261227i"></script>
 <script type="text/babel" src="app/page-hero.tsx?v=20261230a"></script>
 <script type="text/babel" src="app/event-updates.tsx?v=20261230a"></script>
 <script type="text/babel" src="app/pop-ups.tsx?v=20261226p"></script>
 <script type="text/babel" src="app/listing-actions.tsx?v=20261228a"></script>
-<script type="text/babel" src="app/pull-up.tsx?v=20261230a"></script>
+<script type="text/babel" src="app/pull-up.tsx?v=20270101a"></script>
 <script type="text/babel" src="app/map-v2-explore.tsx?v=20261231a"></script>
 <script type="text/babel" src="app/connect-chrome.tsx?v=20261227e"></script>
 <script type="text/babel" src="app/connect-previews.tsx?v=20261224d"></script>
 <script type="text/babel" src="app/explore-lib.tsx?v=20261231a"></script>
-<script type="text/babel" src="app/explore-kit.tsx?v=20261229d"></script>
-<script type="text/babel" src="app/explore-sheets.tsx?v=20261229a"></script>
+<script type="text/babel" src="app/explore-kit.tsx?v=20270101a"></script>
+<script type="text/babel" src="app/explore-sheets.tsx?v=20270101a"></script>
 <script type="text/babel" src="app/explore-moments.tsx?v=20261229a"></script>
 <script type="text/babel" src="app/connect-explore.tsx?v=20261229c"></script>
 <script type="text/babel" src="app/explore-listing.tsx?v=20261229f"></script>
@@ -204,14 +204,16 @@
 <script type="text/babel" src="app/insights.tsx?v=20261230a"></script>
 <script type="text/babel" src="app/messages.tsx?v=20261224b"></script>
 <script type="text/babel" src="app/messages-panel.tsx?v=20261224b"></script>
-<script type="text/babel" src="app/contributor-profile.tsx?v=20261230a"></script>
+<script type="text/babel" src="app/contributor-profile.tsx?v=20270101a"></script>
 <script type="text/babel" src="app/profiles.tsx?v=20261226z"></script>
 <script type="text/babel" src="app/contact-connect.tsx?v=20261217e"></script>
 <script type="text/babel" src="app/apply-team.tsx?v=20261217i"></script>
-<script type="text/babel" src="app/listing-pages.tsx?v=20261230a"></script>
+<script type="text/babel" src="app/listing-pages.tsx?v=20270101a"></script>
 <script type="text/babel" src="app/pages.tsx?v=20261230a"></script>
 <script type="text/babel" src="app/explore-kingdom.tsx?v=20261231a"></script>
 <script type="text/babel" src="app/map-search.tsx?v=20261231a"></script>
+<script type="text/babel" src="app/social-view.tsx?v=20270102a"></script>
+<script type="text/babel" src="app/posts-view.tsx?v=20270102a"></script>
 <script type="text/babel" src="app/do-kit.tsx?v=20261227q"></script>
 <script type="text/babel" src="app/crown-block.tsx?v=20261227q"></script>
 <script type="text/babel" src="app/lets-room.tsx?v=20261227q"></script>
@@ -219,7 +221,7 @@
 <script type="text/babel" src="app/lets.tsx?v=20261227p"></script>
 <script type="text/babel" src="app/projects.tsx?v=20261227p"></script>
 <script type="text/babel" src="app/intake-upgrade.tsx?v=20261025a"></script>
-<script type="text/babel" src="app/shell.tsx?v=20261230a"></script>
+<script type="text/babel" src="app/shell.tsx?v=20270101a"></script>
 <script type="text/babel" src="app/app.tsx?v=20260615b"></script>
 </body>
 </html>

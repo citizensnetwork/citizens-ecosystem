@@ -415,6 +415,8 @@ function Shell() {
     window.MessagesPanelHost && React.createElement(window.MessagesPanelHost),
     window.CCListingClaim && React.createElement(window.CCListingClaim.Host),
     React.createElement(window.MomentView.Host),
+    React.createElement(window.SocialPosts.Host),
+    React.createElement(window.CitizensPosts.Host),
     React.createElement(window.CrownBlock.Host),
     React.createElement(Toasts));
 }

@@ -10,7 +10,7 @@
 //  and paints. Comments are plain text, React escapes them, and an author
 //  shows by first name only.
 //
-//  Public surface: window.CCEngagement = { Engagement, Comments, EMOJI, isTarget, applyReaction, saveReaction, canDelete, BODY_MAX }.
+//  Public surface: window.CCEngagement = { Engagement, Reactions, Comments, EMOJI, isTarget, applyReaction, saveReaction, canDelete, BODY_MAX }.
 //  Text: MapV2Strings.sheet.engage. Styles: assets/map-v2.css (tokens only).
 // ════════════════════════════════════════════════════════════════════
 const h = React.createElement;
@@ -208,5 +208,5 @@ function Engagement({ type, id, ownerId }: { type: string; id: any; ownerId: any
     h(Comments, { type, id, ownerId, app }));
 }
 
-export const CCEngagement = { Engagement, Comments, EMOJI, isTarget, applyReaction, saveReaction, canDelete, BODY_MAX };
+export const CCEngagement = { Engagement, Reactions, Comments, EMOJI, isTarget, applyReaction, saveReaction, canDelete, BODY_MAX };
 window.CCEngagement = CCEngagement;

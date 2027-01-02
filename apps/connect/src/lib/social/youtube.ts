@@ -6,7 +6,7 @@
  * disallows its feeds), so this is the sanctioned way in.
  *
  * Quota (10,000 units a day by default): channels.list, playlistItems.list and videos.list cost
- * 1 unit each, so a connect is 3 units (4 from a video link) and a daily refresh is 3. search.list
+ * 1 unit each, so a connect is 3 units (4 from a video link) and a refresh is 3. search.list
  * (100 units) is never used: upcoming livestreams and premieres already appear in the channel's
  * uploads playlist, and videos.list says which ones they are.
  *
@@ -212,6 +212,8 @@ const itemsOf = (body: Record<string, unknown>): Record<string, unknown>[] =>
 
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
 
+/** What is left of an emoji cut in two by a length limit: the database refuses it, and with it the whole list. */
+export const HALF_EMOJI = /[\uD800-\uDBFF]$/;
 /** One line of plain text: no control characters, single spaces, at most `max` characters. */
 export function cleanText(v: unknown, max: number = MAX_TITLE): string {
   return String(v ?? "")
@@ -219,6 +221,7 @@ export function cleanText(v: unknown, max: number = MAX_TITLE): string {
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, max)
+    .replace(HALF_EMOJI, "")
     .trim();
 }
 
