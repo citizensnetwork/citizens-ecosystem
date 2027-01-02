@@ -46,6 +46,8 @@
 //  GET /api/v1/contributors/<slug> (cached for the session) behind a skeleton.
 //  Styles: assets/map-v2.css (tokens only). Text: MapV2Strings.sheet.
 // ════════════════════════════════════════════════════════════════════
+import type { Item as SocialItem } from './social-posts';
+
 const h = React.createElement;
 const { useState, useEffect, useRef, useMemo, useCallback } = React;
 const useBackGuard = window.useBackGuard || function () {};
@@ -128,27 +130,12 @@ function isLiveNow(v, now: number) {
   return !!v && v.kind === 'live_now' && Number.isFinite(t) && now - t >= 0 && now - t < LIVE_FRESH_MS;
 }
 
-/**
- * One video, livestream or post as a card: it opens on its platform, in a new tab. The picture is fetched with no
- * referrer. `source` names the platform under the card (YouTube when left out).
- */
-function videoCard(v, now: number, prefix: string, source) {
-  const Str = S().videos;
-  const meta = [];
-  if (v.kind === 'live_upcoming' || (v.kind === 'live_now' && !isLiveNow(v, now))) {
-    meta.push(Str.livestream);
-    const when = T().eventStartsIn(v.starts_at, now);
-    if (when) meta.push(when);
-  } else if (v.kind === 'video' || v.kind === 'post') {
-    const ago = T().postedAgo(v.published_at, now);
-    if (ago) meta.push(ago);
-  }
-  meta.push(source || Str.source);
-  return h(window.MapV2Card, {
-    variant: 'video', title: v.title, href: v.url, live: isLiveNow(v, now), meta: meta,
-    media: v.thumbnail ? { src: v.thumbnail, noReferrer: true } : null,
-    idPrefix: prefix + v.id, 'data-video': v.kind,
-  });
+/** Whose row it stands in: with it, a press opens the card in Connect (social-posts.tsx). `items`: the row it can go on through. */
+interface From { owner: string; items: SocialItem[]; tone?: string }
+/** One video, livestream or post as a card in Connect's own form. `source` names the platform under it (YouTube when left out). */
+function videoCard(v: SocialItem & { platform?: string }, now: number, prefix: string, source?: string, platform = v.platform || 'youtube', from?: From) {
+  const open = from && from.owner ? () => window.SocialPosts.open({ items: from.items.map((i) => ({ ...i, owner: from.owner, platform })), at: from.items.indexOf(v) }) : undefined;
+  return h(window.SocialPosts.Card, { item: v, platform, now, prefix, live: isLiveNow(v, now), source: source || S().videos.source, tone: from && from.tone, onOpen: open });
 }
 
 // The Contributor's own photos beyond what the directory list carries.
@@ -874,7 +861,7 @@ function MapV2Sheet({ id, type, onClose, onOccupy, nearby, onPick }: { id: any; 
             acc.verified && h('span', { 'data-mv2': 'social-verified', title: Str.socials.verifiedWhy }, Str.socials.verified)),
           chosenItems(acc).length > 0 && h(window.MapV2Row.Row, {
             key: 'row', items: chosenItems(acc), idPrefix: 'mv2-s' + acc.platform.charAt(0), strings: Object.assign({}, Str.videos.row, { label: sStr.row }), keyOf: (v) => v.id,
-            render: (v) => videoCard(v, now, 'mv2-s' + acc.platform.charAt(0) + '-', sStr.source),
+            render: (v) => videoCard(v, now, 'mv2-s' + acc.platform.charAt(0) + '-', sStr.source, acc.platform, { owner: item.id, items: chosenItems(acc), tone: item.pageColour }),
           }),
           acc.url && h('a', { href: acc.url, target: '_blank', rel: 'noopener noreferrer', 'data-mv2': 'action', 'data-channel': acc.platform },
             window.Icon ? h(window.Icon, { name: SOCIAL_ICONS[acc.platform], size: 16 }) : null, h('span', null, sStr.open)));

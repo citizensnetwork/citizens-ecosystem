@@ -41,6 +41,9 @@ const ALLOWED_KEYS = [
   // migration 235; the app sends them only once it has read them
   "page_colour",
   "page_plain",
+  // migration 241
+  "page_accent",
+  "page_ground",
 ] as const;
 
 type AllowedKey = (typeof ALLOWED_KEYS)[number];
@@ -134,12 +137,13 @@ export async function POST(request: Request) {
     update.gallery_urls = unique;
   }
 
-  if (update.page_colour !== undefined) {
-    const colour = cleanColour(update.page_colour);
+  for (const key of ["page_colour", "page_accent", "page_ground"] as const) {
+    if (update[key] === undefined) continue;
+    const colour = cleanColour(update[key]);
     if (colour === undefined) {
-      return NextResponse.json({ error: "page_colour must be a colour like #1f5f66" }, { status: 400 });
+      return NextResponse.json({ error: `${key} must be a colour like #1f5f66` }, { status: 400 });
     }
-    update.page_colour = colour;
+    update[key] = colour;
   }
   if (update.page_plain !== undefined && typeof update.page_plain !== "boolean") {
     return NextResponse.json({ error: "page_plain must be a boolean" }, { status: 400 });

@@ -24,7 +24,7 @@ const db: { tables: Record<string, Any[]>; writes: [string, string, unknown][]; 
 const table = (name: string) => {
   let wrote = false;
   const chain: Record<string, unknown> = {};
-  for (const step of ["eq", "gt", "in", "order", "limit", "or", "is", "not", "range"]) chain[step] = () => chain;
+  for (const step of ["eq", "neq", "gt", "in", "order", "limit", "or", "is", "not", "range"]) chain[step] = () => chain;
   chain.select = (cols: string) => { if (!wrote) db.selects.push([name, cols]); return chain; };
   for (const write of ["insert", "update"]) chain[write] = (row: unknown) => { wrote = true; db.writes.push([name, write, row]); return chain; };
   chain.single = () => chain;

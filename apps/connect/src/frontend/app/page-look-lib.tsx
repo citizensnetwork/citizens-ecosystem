@@ -1,7 +1,6 @@
 // ════════════════════════════════════════════════════════════════════
 //  Citizens Connect — the rules of making a page look great, an organisation's or one of its places', with no React and no words (page-look.tsx draws them).
 //  ------------------------------------------------------------------
-//    study       what a picture is made of: its strongest colours, how light it is, and where the eye goes
 //    begin       the look as it stands, and `asItem` / `asDisplay`: the listing and the choices every page of Connect reads, with a
 //                draft's changes in them, so the preview is the real thing
 //    looks       whole looks from their own photos, logo and what they have to show. Never a look for something they do not have
@@ -9,97 +8,26 @@
 //    arranged    the order of the parts and of the buttons of any kind of listing, an event too (arrange.tsx), and `asSetOut`: what of it is its own
 //    changed     which parts differ from what is live, and `putBack` for one of them
 //    toKeep      the parts that differ, to wait on this device, and `resume`: the look as it is live now with those parts in it again
-//    likeThis    another place with this one's colour, order and buttons, and its own photos and words
+//    likeThis    another place with this one's colours, order and buttons, and its own photos and words
 //    hints       things worth fixing, each one read off their own page
 //
 //  Public surface: window.PageLookLib. Unit-tested in pageLookLib.test.ts.
 // ════════════════════════════════════════════════════════════════════
-import type { Cover, Focus, PlaceLook, Rgb } from './look';
+import type { Cover, Focus, PlaceLook, Tones } from './look';
+import type { Study } from './palette-lib';
 import type { SetOut } from './portal-lib';
 
-const C = window.CCLook;
 const COVERS_MAX = 5;            // of an organisation: the server's own limit (types/db.ts COVER_PHOTOS_MAX)
 const FIRST_TWO = 2;             // buttons beside Connect
-const OF_LOGO = 3;               // colours offered from the logo, and from the photo
 const DARK = 0.17;               // a photo darker than this says little on a card
 const LIGHT = 0.3;
 
-// ── a picture ─────────────────────────────────────────────────────
-export interface Study { ratio: number; colours: string[]; light: number; at: { x: number; y: number } }
-
-const hueOf = ([r0, g0, b0]: Rgb) => {
-  const [r, g, b] = [r0 / 255, g0 / 255, b0 / 255];
-  const most = Math.max(r, g, b);
-  const least = Math.min(r, g, b);
-  const l = (most + least) / 2;
-  const d = most - least;
-  if (!d) return { h: 0, s: 0, l };
-  const h = most === r ? ((g - b) / d + 6) % 6 : most === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  return { h: h * 60, s: d / (1 - Math.abs(2 * l - 1)), l };
-};
-const apart = (a: number, b: number) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
 const within = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
-
-/**
- * `px`: the picture drawn small, four numbers a dot (canvas), w across and h down; `ratio`: its true width by its height. `logo`: its colours are taken as they
- * are; a photo's dark ones are lifted, because a colour out of a shadow looks like mud on a button.
- */
-function study(px: ArrayLike<number>, w: number, h: number, ratio: number, logo?: boolean): Study {
-  const bins = new Map<number, { n: number; c: Rgb; h: number }>();
-  const light: number[] = [];
-  const strong: number[] = [];
-  let sum = 0;
-  for (let i = 0; i < w * h; i++) {
-    const c: Rgb = [px[i * 4], px[i * 4 + 1], px[i * 4 + 2]];
-    const seen = px[i * 4 + 3];
-    const at = hueOf(c);
-    light[i] = (c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11) / 255;
-    strong[i] = seen > 99 ? at.s * (1 - Math.abs(2 * at.l - 1)) : 0;
-    sum += light[i];
-    if (seen < 121 || at.s < 0.32 || at.l < 0.13 || at.l > 0.86) continue;
-    const key = Math.round(at.h / 20) % 18;
-    const bin = bins.get(key) || { n: 0, c: [0, 0, 0] as Rgb, h: 0 };
-    const weight = at.s * (1 - Math.abs(at.l - 0.48));
-    bin.n += weight;
-    bin.h += at.h * weight;
-    c.forEach((v, j) => { bin.c[j] += v * weight; });
-    bins.set(key, bin);
-  }
-  const found: { h: number; c: Rgb }[] = [];
-  Array.from(bins.values()).sort((a, b) => b.n - a.n).forEach((b) => {
-    const hue = b.h / b.n;
-    if (b.n > w * h * 0.006 && found.length < OF_LOGO + 1 && !found.some((x) => apart(x.h, hue) < 24)) found.push({ h: hue, c: b.c.map((v) => v / b.n) as Rgb });
-  });
-  const colours = found.map(({ c }) => {
-    const most = Math.max(...c);
-    return C.hexOf(!logo && most < 150 ? (c.map((v) => (v * 150) / most) as Rgb) : c);
-  });
-  // the eye goes to what stands out from what is around it, to colour, and rather to the middle than to an edge
-  const pull = light.map((l, i) => {
-    const x = i % w;
-    const y = Math.floor(i / w);
-    let m = 0;
-    let n = 0;
-    for (let dy = -3; dy <= 3; dy += 3) for (let dx = -3; dx <= 3; dx += 3) {
-      if (x + dx < 0 || x + dx >= w || y + dy < 0 || y + dy >= h) continue;
-      m += Math.abs(light[(y + dy) * w + x + dx] - l);
-      n += 1;
-    }
-    return (m / n + strong[i] * 0.25) * (1 - 0.45 * Math.hypot(x / w - 0.5, y / h - 0.5));
-  });
-  const cut = pull.slice().sort((a, b) => b - a)[Math.floor(pull.length * 0.14)];
-  let tx = 0;
-  let ty = 0;
-  let t = 0;
-  pull.forEach((v, i) => { if (v < cut || !v) return; tx += (i % w) * v; ty += Math.floor(i / w) * v; t += v; });
-  const at = t ? { x: within((tx / t + 0.5) / w, 0.12, 0.88), y: within((ty / t + 0.5) / h, 0.15, 0.85) } : { x: 0.5, y: 0.5 };
-  return { ratio, colours, light: sum / (w * h), at };
-}
 
 // ── a look ────────────────────────────────────────────────────────
 export type Kind = 'contributor' | 'place';
 export interface Draft {
-  words: string; logo: string; gallery: string[]; covers: Cover[]; colour: string; plain: boolean;
+  words: string; logo: string; gallery: string[]; covers: Cover[]; colour: string; accent: string; ground: string; plain: boolean;
   /** Every part of the page, in order; `off`: the ones put away; `names`: their own words above one. */
   order: string[]; off: string[]; names: Record<string, string>;
   /** first: the main two, beside Connect. rest: every button in order, the main ones too; `away`: the ones put away. page: the ones on an
@@ -114,7 +42,7 @@ export interface Groups { surface: string; part: string; options: string[]; show
 /** An organisation or a place, as the app holds it (store.tsx adaptContributor, adaptPlace). */
 export interface Listing {
   id: string; name: string; bio?: string; description?: string; profilePhoto?: string; logo?: string; gallery?: string[]; coverPhoto?: string; coverPhotos?: Cover[]; coverFocus?: Focus | null;
-  pageColour?: string; pagePlain?: boolean; look?: PlaceLook | null;
+  pageColour?: string; pageAccent?: string; pageGround?: string; pagePlain?: boolean; look?: PlaceLook | null;
 }
 
 const groupOf = (groups: Groups[], surface: string, part: string) => groups.find((g) => g.surface === surface && g.part === part) || null;
@@ -123,6 +51,8 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 /** How many photos can open it: an organisation's own list of covers, or a place's photo and its gallery. */
 const mostPhotos = (kind: Kind) => (kind === 'place' ? window.CCStudio.PHOTOS_MAX + 1 : COVERS_MAX);
+/** And for the two that go with it (migration 241)? An organisation's row says so for its places and events too: it is one database. */
+const paired = (org?: { pageAccent?: string } | null) => !!org && org.pageAccent !== undefined;
 /** Is there room in the database for its colour, and for the order and buttons of a place (migration 235)? What there is no room for is not offered. */
 const styled = (kind: Kind, item: Listing) => (kind === 'place' ? item.look !== undefined : item.pageColour !== undefined);
 
@@ -168,7 +98,7 @@ function begin(kind: Kind, item: Listing, groups: Groups[]): Draft {
   const gone = all && after && !after.chosen ? all.options.filter((k) => all.show.indexOf(k) === -1 && set.first.indexOf(k) === -1) : [];
   const covers: Cover[] = place ? window.CCStudio.photosOf(item).map((url: string, i: number) => ({ url, ...(!i && item.coverFocus ? { focus: item.coverFocus } : {}) })) : (item.coverPhotos || []).slice();
   return {
-    words: (place ? item.description : item.bio) || '', logo: (place ? item.logo : item.profilePhoto) || '', gallery: place ? [] : (item.gallery || []).slice(), covers, colour: item.pageColour || '', plain: !!item.pagePlain,
+    words: (place ? item.description : item.bio) || '', logo: (place ? item.logo : item.profilePhoto) || '', gallery: place ? [] : (item.gallery || []).slice(), covers, colour: item.pageColour || '', accent: item.pageAccent || '', ground: item.pageGround || '', plain: !!item.pagePlain,
     ...set, ...(place ? {} : parts(from.show, from.options)), away: uniq(set.away.concat(gone)), names: { ...(own && own.sections ? own.titles : from.titles) }, page: all ? all.show.slice() : [], social: social ? social.show.slice() : [],
   };
 }
@@ -181,7 +111,7 @@ function asPlaceLook(d: Draft, item: Listing, groups: Groups[]): PlaceLook {
   const usual = !set.sections && same(names, theirs.names);
   const cover = d.covers[0];
   return {
-    logo_url: d.logo || null, colour: d.colour || null, plain: d.plain, focus: cover && cover.focus ? { url: cover.url, x: cover.focus.x, y: cover.focus.y, r: cover.focus.r } : null,
+    logo_url: d.logo || null, colour: d.colour || null, ...(d.accent || d.ground || (item.look && 'accent' in item.look) ? { accent: d.accent || null, ground: d.ground || null } : {}), plain: d.plain, focus: cover && cover.focus ? { url: cover.url, x: cover.focus.x, y: cover.focus.y, r: cover.focus.r } : null,
     sections: usual ? null : onOf(d.order, d.off), titles: usual ? {} : names, buttons: set.buttons, ...(ordersAll(groups, 'place') ? { rest: set.rest } : {}),
   };
 }
@@ -193,7 +123,7 @@ function asItem<T extends Listing>(kind: Kind, d: Draft, was: T, groups: Groups[
     return { ...was, description: d.words, coverPhoto: urls[0] || '', gallery: urls.slice(1), ...(was.look === undefined ? {} : window.CCLook.ofPlace(asPlaceLook(d, was, groups), urls[0] || '')) };
   }
   const cover = d.plain ? null : d.covers[0] || null;
-  return { ...was, bio: d.words, profilePhoto: d.logo, gallery: d.gallery, coverPhotos: d.covers, coverPhoto: cover ? cover.url : '', coverFocus: (cover && cover.focus) || null, pageColour: was.pageColour === undefined ? undefined : d.colour, pagePlain: d.plain };
+  return { ...was, bio: d.words, profilePhoto: d.logo, gallery: d.gallery, coverPhotos: d.covers, coverPhoto: cover ? cover.url : '', coverFocus: (cover && cover.focus) || null, pageColour: was.pageColour === undefined ? undefined : d.colour, pageAccent: was.pageAccent === undefined ? undefined : d.accent, pageGround: was.pageGround === undefined ? undefined : d.ground, pagePlain: d.plain };
 }
 
 /** What a draft makes of each choice an organisation has: [{ surface, part, keys, titles }], one for each group the database has. */
@@ -244,7 +174,7 @@ function asDisplay(kind: Kind, value: Shown | null, d: Draft, live: Draft, group
 
 // ── what changed ──────────────────────────────────────────────────
 const FIELDS: { id: Part; keys: (keyof Draft)[] }[] = [
-  { id: 'photo', keys: ['covers', 'plain', 'logo', 'gallery'] }, { id: 'colour', keys: ['colour'] }, { id: 'words', keys: ['words'] },
+  { id: 'photo', keys: ['covers', 'plain', 'logo', 'gallery'] }, { id: 'colour', keys: ['colour', 'accent', 'ground'] }, { id: 'words', keys: ['words'] },
   { id: 'buttons', keys: ['first', 'rest', 'away', 'page'] }, { id: 'order', keys: ['order', 'off', 'names', 'social'] },
 ];
 const SETS = ['page', 'off', 'away'];           // the order these were pressed in says nothing
@@ -276,7 +206,7 @@ function resume(live: Draft, kept: unknown): Draft {
   return next as unknown as Draft;
 }
 function likeThis(d: Draft, other: Listing, groups: Groups[]): PlaceLook {
-  return asPlaceLook({ ...begin('place', other, groups), colour: d.colour, order: d.order, off: d.off, names: d.names, first: d.first, rest: d.rest, away: d.away }, other, groups);
+  return asPlaceLook({ ...begin('place', other, groups), colour: d.colour, accent: d.accent, ground: d.ground, order: d.order, off: d.off, names: d.names, first: d.first, rest: d.rest, away: d.away }, other, groups);
 }
 
 // ── the photo ─────────────────────────────────────────────────────
@@ -318,8 +248,8 @@ const LEADS: { id: string; then: string[]; buttons: string[] }[] = [
   { id: 'places', then: ['events', 'gallery', 'about', 'posts', 'socials'], buttons: ['message', 'website', 'volunteer'] },
   { id: 'posts', then: ['events', 'gallery', 'about', 'places', 'socials'], buttons: ['message', 'website', 'volunteer'] },
 ];
-/** What they have to make one of: photos and colours, best first; `seen`: the parts of the page with something in them; `can`: the buttons with something behind them. */
-export interface Material { photos: string[]; studies: Record<string, Study>; colours: string[]; seen: string[]; can: string[]; coloured: boolean; most: number; logo: string }
+/** What they have to make one of: photos and colours, best first, each with the two that go with it where there is room for them (migration 241); `seen`: the parts of the page with something in them; `can`: the buttons with something behind them. */
+export interface Material { photos: string[]; studies: Record<string, Study>; colours: Tones[]; seen: string[]; can: string[]; coloured: boolean; most: number; logo: string }
 export interface Look { id: string; draft: Draft }
 /** Three at a time, `round` after round, each different in photo, colour and what comes first. */
 function looks(d: Draft, m: Material, round: number, count = 3): Look[] {
@@ -334,7 +264,7 @@ function looks(d: Draft, m: Material, round: number, count = 3): Look[] {
     const photo = m.photos.length ? m.photos[(n + Math.floor(n / m.photos.length)) % m.photos.length] : '';
     const next: Draft = { ...d };
     if (photo && (d.covers.some((c) => c.url === photo) || d.covers.length < m.most)) Object.assign(next, { covers: coverFirst(d.covers, photo, m.studies[photo]), plain: false });
-    if (m.coloured && m.colours.length) next.colour = m.colours[n % m.colours.length];
+    if (m.coloured && m.colours.length) Object.assign(next, { colour: '', accent: '', ground: '' }, m.colours[n % m.colours.length]);
     if (lead) {
       next.order = uniq([lead.id].concat(lead.then, d.order)).filter((k) => d.order.indexOf(k) !== -1);
       next.off = d.off.filter((k) => k !== lead.id);
@@ -349,21 +279,22 @@ function looks(d: Draft, m: Material, round: number, count = 3): Look[] {
   }
   return out;
 }
-const lookOf = (d: Draft) => [d.covers[0] && d.covers[0].url, d.plain, d.colour, d.order, d.off, d.first];
+const lookOf = (d: Draft) => [d.covers[0] && d.covers[0].url, d.plain, d.colour, d.accent, d.ground, d.order, d.off, d.first];
 const wears = (d: Draft, look: Look) => same(lookOf(d), lookOf(look.draft));
 
 /** Things worth fixing: [part, which]. Only what their own page shows. */
-function hints(d: Draft, m: Material, cutOff: boolean): { part: Part; id: 'words' | 'cut' | 'photo' | 'dark' }[] {
-  const out: { part: Part; id: 'words' | 'cut' | 'photo' | 'dark' }[] = [];
+function hints(d: Draft, m: Material, cutOff: boolean): { part: Part; id: 'words' | 'cut' | 'photo' | 'dark' | 'colours' }[] {
+  const out: ReturnType<typeof hints> = [];
   if (!d.words.trim()) out.push({ part: 'words', id: 'words' });
   else if (cutOff) out.push({ part: 'words', id: 'cut' });
   if (!d.covers.length) out.push({ part: 'photo', id: 'photo' });
   const s = !d.plain && d.covers[0] ? m.studies[d.covers[0].url] : null;
   if (s && s.light < DARK && m.photos.some((p) => m.studies[p] && m.studies[p].light > LIGHT)) out.push({ part: 'photo', id: 'dark' });
+  if (!d.colour && m.coloured && m.colours.length) out.push({ part: 'colour', id: 'colours' });
   return out;
 }
 
 export const PageLookLib = {
-  FIRST_TWO, OF_LOGO, mostPhotos, styled, ordersAll, arranged, asSetOut, study, begin, asPlaceLook, asItem, asDisplay, choices, toSave, groupOf, changed, putBack, toKeep, resume, likeThis, coverFirst, focusAt, framed, moveTo, looks, wears, hints, uniq, same,
+  FIRST_TWO, mostPhotos, styled, paired, ordersAll, arranged, asSetOut, begin, asPlaceLook, asItem, asDisplay, choices, toSave, groupOf, changed, putBack, toKeep, resume, likeThis, coverFirst, focusAt, framed, moveTo, looks, wears, hints, uniq, same,
 };
 window.PageLookLib = PageLookLib;

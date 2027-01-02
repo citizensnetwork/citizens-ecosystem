@@ -9,6 +9,8 @@
 // ════════════════════════════════════════════════════════════════════
 import type { ReactNode, CSSProperties, RefObject } from 'react';
 import type { Row, Stat, Kind } from './explore-lib';
+import type { Entry } from './social-posts';
+import type { Tones } from './look';
 
 const h = React.createElement;
 const { useState, useRef, useEffect, useId } = React;
@@ -220,12 +222,13 @@ function Days({ days, on, pick }: { days: { at: number; day: string; wd: string 
     key: d.at, type: 'button', className: 'ex-day', 'aria-pressed': d.at === on, onClick: () => pick(d.at) },
     h('span', null, d.wd), ' ', h('b', null, d.day), h('i', { 'aria-hidden': 'true' }))));
 }
-/** Something to watch or listen to: it opens where it was posted. Nothing of theirs is copied here or played inside another site's frame. */
-export interface Watch { id: string; title: string; sub: string; pic: string; href: string; owner: string }
+/** Something to watch or listen to, from a channel somebody connected: it opens over Explore (social-posts.tsx), one after the other. */
+export interface Watch { id: string; title: string; sub: string; owner: string; tone: string; entry: Entry }
 function Media({ list }: { list: Watch[] }) {
-  return h(Side, { className: 'ex-medias' }, list.map((m) => h('a', { key: m.id, className: 'ex-media', href: m.href, target: '_blank', rel: 'noopener noreferrer', 'data-listing': 'contributor:' + m.owner },
-    h('span', { className: 'ex-media-pic' }, h(Pic, { src: m.pic, className: 'ex-fill' }), h('span', { className: 'ex-media-play', 'aria-hidden': 'true' }, h(Ico, { n: 'play', s: 18 }))),
-    h('span', { className: 'ex-t' }, h('b', null, m.title), h('small', null, m.sub)))));
+  const now = Date.now();
+  const items = list.map((m) => m.entry);
+  return h(Side, { className: 'ex-medias' }, list.map((m, i) => h('div', { key: m.id, 'data-listing': 'contributor:' + m.owner },
+    h(window.SocialPosts.Card, { item: m.entry, platform: m.entry.platform, now, prefix: 'ex-media-', live: window.MapV2Sheet.videos.isLiveNow(m.entry, now), source: m.sub, tone: m.tone, onOpen: () => window.SocialPosts.open({ items, at: i }) }))));
 }
 function Sites({ list }: { list: { row: Row; site: { href: string; host: string } }[] }) {
   return h('div', { className: 'ex-sites' }, list.map((x) => h('a', { key: x.row.key, className: 'ex-site', href: x.site.href, target: '_blank', rel: 'noopener noreferrer', 'data-listing': x.row.key, style: style({ '--who': colourOf(x.row) }) },
@@ -244,7 +247,7 @@ function Cols({ rows, sub, open }: { rows: Row[]; sub: (r: Row) => string; open:
 export interface Act { id: string; label: string; icon?: IconName; glyph?: string; on?: boolean; go?: (from: HTMLElement) => void; href?: string; dialog?: boolean; wait?: boolean }
 /** Four stand side by side; with more, the row goes on sideways and the fifth shows its edge. */
 /** `own`: the organisation's own colour, which its first button then has. */
-function Acts({ list, own }: { list: Act[]; own?: string }) {
+function Acts({ list, own }: { list: Act[]; own?: Tones }) {
   const tiles = list.map((a) => {
     const inner = [a.icon ? h(Ico, { key: 'i', n: a.icon }) : h(window.Icon, { key: 'i', name: a.glyph, size: 20 }), h('span', { key: 'w' }, a.label)];
     // which buttons its Contributor chose is still on its way: its place is held, so nothing moves under a finger
@@ -252,7 +255,7 @@ function Acts({ list, own }: { list: Act[]; own?: string }) {
     return a.href ? h('a', { key: a.id, className: 'ex-tile', 'data-act': a.id, href: a.href, target: '_blank', rel: 'noopener noreferrer' }, inner)
       : h('button', { key: a.id, type: 'button', className: 'ex-tile', 'data-act': a.id, 'aria-pressed': a.on, 'aria-haspopup': a.dialog ? 'dialog' : undefined, onClick: (e: { currentTarget: HTMLElement }) => { if (a.go) a.go(e.currentTarget); } }, inner);
   });
-  const look = { style: window.CCLook.colour(own), 'data-brand': own ? '' : undefined };
+  const look = own ? window.CCLook.wear(own) : {};
   return list.length > 4 ? h(Side, { className: 'ex-acts', 'data-many': '', ...look }, tiles) : h('div', { className: 'ex-acts', ...look }, tiles);
 }
 function Find({ label, hint, value, type, big }: { label: string; hint: string; value: string; type: (v: string) => void; big?: boolean }) {
@@ -366,12 +369,14 @@ const Out = ({ stacked, onBack, own, over }: { stacked: boolean; onBack: () => v
  * `see`: pressing the photo shows all of it.
  */
 export interface HeroTop { id: string; why: string; still?: boolean; head?: RefObject<HTMLHeadingElement>; own?: Record<string, string> }
-function Hero({ id, why, still, head, own, of, words, see }: HeroTop & { of: Row; words: string; see?: { label: string; go: (from: HTMLElement) => void } }) {
+function Hero({ id, why, still, head, own, of, words, see, tones }: HeroTop & { of: Row; words: string; tones?: Tones; see?: { label: string; go: (from: HTMLElement) => void } }) {
   const [bad, setBad] = useState('');
   const cover = of.cover && of.cover !== bad ? of.cover : '';
   const ground = !cover && !!of.tone && of.type !== 'event';
   const spot = window.CCLook.focus(of.focus);
-  return h('div', { className: 'ex-hero', 'data-cover': cover || ground ? '' : undefined, ...own },
+  // only a listing whose people chose a colour for behind it wears one here: its first button has theirs already
+  const air = tones && tones.ground ? window.CCLook.wear(tones) : {};
+  return h('div', { className: 'ex-hero', 'data-cover': cover || ground ? '' : undefined, ...air, ...own },
     cover ? h('div', { className: 'ex-hero-pic', 'aria-hidden': 'true', 'data-spot': spot ? '' : undefined, style: { ...style({ backgroundColor: colourOf(of) }), ...spot } }, h('img', { src: cover, alt: '', decoding: 'async', onError: () => setBad(cover) }))
       : ground ? h('div', { className: 'ex-hero-pic', 'aria-hidden': 'true' }, h(window.CCLook.Ground, { colour: of.tone, logo: of.pic, whole: of.whole })) : h(Splash, { photo: of.photo }),
     cover && see ? h('button', { type: 'button', className: 'ex-hero-see', 'aria-label': see.label, onClick: (e: { currentTarget: HTMLElement }) => see.go(e.currentTarget) }) : null,

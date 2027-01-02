@@ -196,6 +196,9 @@ declare global {
     // me-settings.tsx
     MeSettings: typeof import('./app/me-settings').MeSettings;
     MePhoto: typeof import('./app/me-photo').MePhoto;
+    // social-posts.tsx, social-view.tsx
+    SocialPosts: typeof import('./app/social-posts').SocialPosts;
+    SocialView: typeof import('./app/social-view').SocialView;
     // moment-view.tsx
     MomentView: typeof import('./app/moment-view').MomentView;
     MeEdit: typeof import('./app/me-edit').MeEdit;
@@ -290,6 +293,8 @@ declare global {
     // studio-lib.tsx
     CCStudio: typeof import('./app/studio-lib').CCStudio;
     // page-look-lib.tsx, page-look.tsx
+    PaletteLib: typeof import('./app/palette-lib').PaletteLib;
+    Palette: typeof import('./app/palette').Palette;
     PageLookLib: typeof import('./app/page-look-lib').PageLookLib;
     PageLook: typeof import('./app/page-look').PageLook;
     // arrange.tsx, map-bubble.tsx

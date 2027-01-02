@@ -16,7 +16,7 @@ describe("the later script", () => {
   it("every file the page lists is in exactly one of the scripts", () => {
     const html = readFileSync(join(process.cwd(), "src/frontend/index.html"), "utf8");
     const page = [...html.matchAll(/src="app\/([\w-]+\.tsx)\?v=/g)].map((m) => m[1]);
-    const built = [...list("appFileOrder"), ...list("laterFiles"), ...list("do"), ...list("find")];
+    const built = [...list("appFileOrder"), ...list("laterFiles"), ...list("do"), ...list("find"), ...list("social")];
     expect(new Set(built).size).toBe(built.length);
     expect([...built].sort()).toEqual([...page].sort());
   });

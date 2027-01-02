@@ -178,7 +178,8 @@ describe("one look on more places", () => {
 
 describe("whole looks", () => {
   const study = { ratio: 1.5, colours: ["#c83a2a"], light: 0.4, at: { x: 0.7, y: 0.3 } };
-  const made = (more: Any = {}) => ({ photos: [pic("a"), pic("b")], studies: { [pic("a")]: study }, colours: ["#1f5f66", "#c83a2a"], seen: ["events", "gallery", "about"], can: ["message", "website"], coloured: true, most: 5, logo: pic("logo"), ...more });
+  const one = (colour: string) => ({ colour, accent: "", ground: "" });
+  const made = (more: Any = {}) => ({ photos: [pic("a"), pic("b")], studies: { [pic("a")]: study }, colours: [one("#1f5f66"), one("#c83a2a")], seen: ["events", "gallery", "about"], can: ["message", "website"], coloured: true, most: 5, logo: pic("logo"), ...more });
   const live = P.begin("contributor", org, groups);
   it("open only with something that is there, with buttons that lead somewhere", () => {
     for (let round = 0; round < 4; round += 1) for (const l of P.looks(live, made(), round)) {

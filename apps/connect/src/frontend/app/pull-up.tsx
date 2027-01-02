@@ -136,7 +136,7 @@ function Row({ kind, title, icon, count, items, render, extra, fold }: { kind: s
 type Part = 'first' | 'last' | 'all';
 const LAST = ['events', 'posts'];
 /** The rows, in the order the Contributor chose. shows(part): whether they chose it; order: their choice as a list, or null for the usual one; titles: their own words above a row; part: which of them. */
-function Rows({ part, covered, type, item, own, photos, socials, shows, order, titles, onPick, onPhoto, onPost, now }: { part: Part; covered: boolean; type: any; item: any; own: any; photos: any; socials: any; shows: Fn; order: any; titles: any; onPick: any; onPhoto: Fn; onPost: Fn; now: number }) {
+function Rows({ part, covered, type, item, who, own, photos, socials, shows, order, titles, onPick, onPhoto, onPost, now }: { part: Part; covered: boolean; type: any; item: any; who: { id: string; pageColour?: string } | null; own: any; photos: any; socials: any; shows: Fn; order: any; titles: any; onPick: any; onPhoto: Fn; onPost: Fn; now: number }) {
   const Str = S();
   const V = window.MapV2Sheet.videos;
   const Card = window.MapV2Card;
@@ -179,7 +179,7 @@ function Rows({ part, covered, type, item, own, photos, socials, shows, order, t
     const words = Str.socials[acc.platform];
     out.push(h(Row, {
       key: acc.platform, kind: acc.platform, title: words.row, icon: window.MapV2Sheet.SOCIAL_ICONS[acc.platform], items: V.exploreItems(acc), extra: { 'data-videos': '', 'data-social': acc.platform }, fold: true,
-      render: (v) => V.card(v, now, 'pull-' + acc.platform + '-', words.source),
+      render: (v) => V.card(v, now, 'pull-' + acc.platform + '-', words.source, acc.platform, who ? { owner: who.id, items: V.exploreItems(acc), tone: window.CCLook.toneOf(who) } : undefined),
     }));
   });
   // an account's row stands where "socials" does in the choice
@@ -215,7 +215,7 @@ function Updates({ ev, onFull, onPage }: { ev: any; onFull: any; onPage: Fn }) {
 
 // ── what the owner added ──────────────────────────────────────────
 
-interface Listed { look?: import('./look').PlaceLook | null; details?: unknown; id: string; name?: string; title?: string; slug?: string; bio?: string; description?: string; organizerId?: string; openToCollaborate?: boolean }
+interface Listed { pageColour?: string; pageAccent?: string; pageGround?: string; placeId?: string; look?: import('./look').PlaceLook | null; details?: unknown; id: string; name?: string; title?: string; slug?: string; bio?: string; description?: string; organizerId?: string; openToCollaborate?: boolean }
 interface Post { id: string }
 interface Fact1 { key: string }
 interface Account { platform: string; items: unknown[] }
@@ -235,7 +235,10 @@ function useOwn(id: string, type: string) {
   const data = detail.data || null;
   const event = window.CCDetails.useSetOut(type, stored);
   const own = type === 'place' && stored ? stored.look : event.own;
-  return { app, item, stored, popUp, owner, who, data, display: window.CCPortal.withOwn(app.previewDisplay || (data ? data.display : null), type, own), waiting: event.waiting || (!app.preview && detail.status === 'loading'), preview: !!app.preview };
+  // whose colours it wears: an event's own, else those of the place it is at when the same people run both, else theirs (look.tsx)
+  const spot = type === 'place' ? stored : type === 'event' && stored ? (app.places as Listed[]).find((p) => p.id === stored.placeId && p.organizerId === stored.organizerId) : null;
+  const tones = window.CCLook.tonesOf(type === 'event' ? window.CCLook.ofEvent(event.own) : null, spot, who);
+  return { app, item, stored, popUp, owner, who, data, display: window.CCPortal.withOwn(app.previewDisplay || (data ? data.display : null), type, own), waiting: event.waiting || (!app.preview && detail.status === 'loading'), preview: !!app.preview, tones, chose: type === 'event' && !!event.own && !!event.own.colour };
 }
 
 type Own = ReturnType<typeof useOwn>;
@@ -266,9 +269,9 @@ function Block({ own: o, type, part, only, photos, covered, onPhoto, onPick }: {
   if (!item) return null;
   const post = reading && (newsPosts || []).find((p) => p.id === reading.id);
   const chose = display && display[type] && display[type].section;
-  return h('div', { className: 'ex-own', 'data-rows': part },
+  return h('div', { className: 'ex-own', 'data-rows': part, ...window.CCLook.wear(o.tones) },
     h(Rows, {
-      part, covered, type, item, own: type === 'event' ? own : { events: [], posts: own.posts }, photos, socials, now, onPick,
+      part, covered, type, item, who, own: type === 'event' ? own : { events: [], posts: own.posts }, photos, socials, now, onPick,
       shows: (row: string) => (!only || only.indexOf(row) !== -1) && (waiting ? row === 'gallery' : window.CCPortal.shows(display, type, 'section', row)),
       order: only || (chose && chose.chosen ? chose.show : null), titles: (chose && chose.titles) || {},
       onPhoto: onPhoto || (() => {}), onPost: (pid: string, from: Element) => setReading({ id: pid, from }),
@@ -341,7 +344,7 @@ function More({ id, type, says: said, ways, onPick, onPage }: { id: string; type
   const live = tube ? tube.items.find((v) => Sheet.videos.isLiveNow(v, now)) as { url: string } | undefined : undefined;
   const facts: Fact1[] = (live ? [{ key: 'live', icon: 'Play', title: Str.videos.liveNow, href: live.url }] : [])
     .concat(factsFor({ type, item, own, places, now, way: ways ? wayTo(item) : '', says, onPick, onPage: () => onPage() }).filter((f: Fact1) => said.indexOf(f.key) === -1));
-  return h('div', { className: 'ex-own', 'data-own': type },
+  return h('div', { className: 'ex-own', 'data-own': type, ...window.CCLook.wear(mine.tones) },
     popUp ? h(window.PopUps.SpotCard, { popUp, contributor: stored, compact: true }) : null,
     contributor && item.openToCollaborate ? h('span', { 'data-mv2': 'collab-chip' }, Glyph({ name: 'Handshake', size: 14, 'aria-hidden': true }), Str.collaborate) : null,
     facts.length ? h('div', { 'data-mv2': 'pull-facts' }, facts.map((f) => h(Fact, { key: f.key, f }))) : null,

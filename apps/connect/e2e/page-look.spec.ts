@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { A11Y_TAGS } from "./support/a11y";
+import { drawnAt, tooSmall } from "./support/room";
 import { morePlace, openPortalWorld, OWNER, PLACE, type World } from "./support/portal-world";
 
 // Founder, 2026-12-29: how an organisation and each of its places look, changed in one editor that shows every place people see them, from "Your page on
@@ -11,6 +12,8 @@ const editor = (page: Page) => page.locator("[data-mv2='wz'][data-look]");
 const tab = (page: Page, name: string) => editor(page).locator(`[data-to='${name}']`).click();
 const stage = (page: Page) => editor(page).locator("[data-mv2='wz-stage']");
 const button = (page: Page, name: string) => editor(page).getByRole("button", { name, exact: true });
+/** Their colour by its code. */
+const hex = async (page: Page, code: string) => { await editor(page).getByRole("button", { name: "Hex" }).click(); await editor(page).getByRole("textbox", { name: "Main colour, hex code" }).fill(code); };
 const LIVE = "See what changed and put it live";
 const see = (page: Page, view: string) => editor(page).locator(`[data-mv2='wz-views'] [data-view='${view}']`).click();
 /** What was sent to a table, newest last. */
@@ -90,7 +93,7 @@ test("an organisation: every place at once, and one button puts all of it live",
   await editor(page).getByRole("button", { name: /^What matters in the photo/ }).focus();
   await page.keyboard.press("ArrowRight");
   await tab(page, "colour");
-  await editor(page).locator("input[type='color']").fill("#1f5f66");
+  await hex(page, "#1f5f66");
   await expect(editor(page)).toHaveAttribute("style", /--own:\s*#1f5f66/);
   await tab(page, "words");
   await editor(page).getByRole("textbox", { name: `About ${OWNER.fullName}` }).fill("Come for coffee.");
@@ -127,7 +130,7 @@ test("a place: starts as its organisation, gets a look of its own, and its detai
   await expect(editor(page).getByRole("heading", { name: "Design this place" })).toBeVisible();
   await tab(page, "colour");
   await expect(editor(page).getByRole("button", { name: `Like ${OWNER.fullName}` })).toHaveAttribute("aria-pressed", "true");
-  await editor(page).locator("input[type='color']").fill("#c83a2a");
+  await hex(page, "#c83a2a");
   await see(page, "cards");
   await expect(stage(page).locator(".ex-ncard[data-brand]").first()).toHaveAttribute("style", /#c83a2a/);
   await tab(page, "photo");
@@ -256,7 +259,7 @@ test("fifty places: one line opens a list to search, and one look goes to the ot
   await list.locator("[data-which]").first().click();
   await expect(line).toContainText("Kettle 48");
   await tab(page, "colour");
-  await editor(page).locator("input[type='color']").fill("#1f5f66");
+  await hex(page, "#1f5f66");
   await live(page);
   await editor(page).getByRole("button", { name: "Use this look on other places" }).click();
   const which = page.getByRole("dialog", { name: "Which places?" });
@@ -285,6 +288,31 @@ test("the crown's wheel stands under the heading until the choices are here", as
   await expect(waiting).not.toContainText("Opening");
   letGo();
   await expect(editor(page).getByRole("heading", { name: "Pick a look" })).toBeVisible();
+});
+
+// Founder, 2027-01-01: "more zoomed out to fit more details on one page and not feel overwhelmed or claustrophobically close when they enter".
+for (const [width, height, least] of [[390, 844, 65], [360, 740, 45], [320, 640, 20]] as const) test(`opens with room at ${width}: every place they are seen is large enough to look at, and everything as easy to press`, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width, height });
+  await open(page, "contributor", { orders: true });
+  // their page and their places stand beside each other
+  const [mine, places] = [(await editor(page).getByRole("heading", { name: "Your main page" }).boundingBox())!, (await editor(page).getByRole("heading", { name: "Places", exact: true }).boundingBox())!];
+  expect(Math.abs(mine.y - places.y)).toBeLessThan(2);
+  expect(places.x).toBeGreaterThan(mine.x + mine.width);
+  const small = editor(page).locator("[data-mv2='pl-mini'][data-see='page'] [data-mv2='pl-small']");
+  await expect.poll(async () => (await small.boundingBox())!.width).toBeGreaterThan(least);
+  const wrong: string[] = [];
+  for (const t of ["look", "photo", "colour", "words", "buttons", "order"]) {
+    await tab(page, t);
+    wrong.push(...(await tooSmall(editor(page))).map((x) => `${t}: ${x}`));
+    const wide = await editor(page).locator("[data-mv2='wz-ask']").evaluate((el) => el.scrollWidth - el.clientWidth);
+    if (wide > 1) wrong.push(`${t}: ${wide} px too wide`);
+    await test.info().attach(`room-${width}-${t}`, { body: await page.screenshot(), contentType: "image/png" });
+  }
+  expect(wrong).toEqual([]);
+  expect(await drawnAt(stage(page).locator("[data-mv2='studio-stage']"))).toBe(0.75);
+  await editor(page).locator("[data-mv2='wz-grab']").click();
+  expect(await drawnAt(stage(page).locator("[data-mv2='studio-stage']"))).toBe(1);
 });
 
 for (const theme of ["light", "dark"] as const) test(`can be read and used by everybody, ${theme}`, async ({ page }) => {

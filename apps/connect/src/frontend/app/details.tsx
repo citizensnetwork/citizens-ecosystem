@@ -70,9 +70,10 @@ function seenAt(line: string): string {
 
 // ── the listing ─────────────────────────────────────────────────────
 /** The real page with the draft in it. gaps: the lines to show an empty spot for. */
-function Stage({ type, item, gaps, open, display, onLine }: { type: Kind; item: Item; gaps: { line: string; label: string; icon: string }[]; open: string; display: unknown; onLine: (line: string) => void }) {
+function Stage({ type, item, gaps, open, display, real, onLine }: { type: Kind; item: Item; gaps: { line: string; label: string; icon: string }[]; open: string; display: unknown; real: boolean; onLine: (line: string) => void }) {
   const app = window.useApp();
   const box = useRef<HTMLDivElement>(null);
+  S.useSameSpot(box, real);
   const mine = useMemo(() => {
     const one = (g: { line: string; label: string; icon: string }) => h('button', { key: g.line, type: 'button', 'data-mv2': 'dt-gap', 'data-gap': g.line }, Glyph({ name: g.icon, size: 18 }), g.label);
     return Object.assign({}, app, { gap: (at: string): React.ReactNode => { const list = gaps.filter((g) => (at === 'lines' ? L.own(g.line) !== '' : g.line === at)); return list.length ? h(React.Fragment, { key: 'gap-' + at }, list.map(one)) : null; } });
@@ -84,7 +85,8 @@ function Stage({ type, item, gaps, open, display, onLine }: { type: Kind; item: 
     const el = Array.from(room.querySelectorAll<HTMLElement>(seenAt(open))).pop();
     if (!el) return undefined;
     el.setAttribute('data-at', '');
-    const y = el.getBoundingClientRect().top - room.getBoundingClientRect().top + room.scrollTop - Math.max(16, (room.clientHeight - el.clientHeight) / 2.4);
+    const seat = S.seatOf(el, room);
+    const y = seat.top - Math.max(16, (room.clientHeight - seat.tall) / 2.4);
     if (room.scrollTo) room.scrollTo({ top: Math.max(0, y), behavior: window.MapV2.prefersReducedMotion() ? 'auto' : 'smooth' });
     return () => el.removeAttribute('data-at');
   }, [open, item]);
@@ -385,7 +387,7 @@ function List({ type, item, line: asked, onClose, app, book, stored, who, role, 
       h('button', { type: 'button', 'data-mv2': 'wz-round', 'aria-label': N.visitor, 'aria-pressed': visitor ? 'true' : 'false', title: N.visitor, onClick: () => setVisitor(!visitor) }, Glyph({ name: 'Eye', size: 20 })),
       h('button', { type: 'button', 'data-mv2': 'wz-round', 'aria-label': dark ? window.MapV2Strings.studio.theme.toLight : window.MapV2Strings.studio.theme.toDark, onClick: () => setDark(!dark) }, Glyph({ name: dark ? 'Sun' : 'Moon', size: 20 }))),
     h('section', { 'data-mv2': 'dt-stage', 'data-visitor': visitor ? '' : undefined, inert: covering },
-      wide || face === 'listing' ? h(Stage, { type, item: seen, gaps, open, display: display.value, onLine: (l) => goTo(l, true) }) : null,
+      wide || face === 'listing' ? h(Stage, { type, item: seen, gaps, open, display: display.value, real: folded, onLine: (l) => goTo(l, true) }) : null,
       wide || face === 'explore' ? explore : null),
     h('p', { 'data-mv2': 'dt-told', role: 'status' }, told ? h('span', { key: told.n }, Glyph({ name: 'Check', size: 18 }), told.words) : null),
     // while it goes live nothing on it changes: a word typed now would be in neither draft

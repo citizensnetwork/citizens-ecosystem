@@ -19,13 +19,13 @@
 //  photos, the page and the choices of buttons and order go up together. Each change can be undone, and put back by itself.
 //
 //  NOTHING IS OFFERED THAT IS NOT THERE: a look only opens with something they have, a button only shows with something behind it, and a
-//  part of the page with nothing in it is not in the list. The colour and the order of the full page wait for migration 235.
+//  part of the page with nothing in it is not in the list. The colour and the order of the full page wait for migration 235, the two that go with the colour for 241.
 //
 //  Rules: page-look-lib.tsx. The frame: tool-frame.tsx. Its pieces are the wizard's (create.tsx, WizardKit). Words: MapV2Strings.pageLook. Styles: assets/create.css, "The look of a page". Public surface: window.PageLook.
 // ════════════════════════════════════════════════════════════════════
 import type { ReactNode, PointerEvent, KeyboardEvent, CSSProperties } from 'react';
 import type { Cover, Focus, PlaceLook } from './look';
-import type { Draft, Kind, Listing, Look, Material, Part, Study } from './page-look-lib';
+import type { Draft, Kind, Listing, Look, Material, Part } from './page-look-lib';
 
 const h = React.createElement;
 const { useState, useRef, useEffect, useMemo, useCallback } = React;
@@ -41,12 +41,11 @@ const T = () => window.MapV2Strings.studio;
 const W = () => window.MapV2Strings.pageLook;
 const Glyph = (p: { name: string; size?: number }) => h(window.Icon, { ...p, 'aria-hidden': true });
 
-const STUDIED = 44;               // dots across: enough to see what a photo is made of
 const MERGE = 600;                // ms: letters typed in one go are one step back
 const STEP = 0.04;                // one press of an arrow key moves the spot this much
 const SAID = 1600;                // ms that "3 places changed" or "Kept" stays
 const AGAIN = 3200;               // ms that "Carrying on where you were" stays
-const ABOVE = 96;                 // px left above what comes into view, so its name stays in sight
+const ABOVE = 72;                 // px left above what comes into view, so its name stays in sight
 const MOST_SOCIAL = 2;            // social rows are only a choice from this many accounts on
 
 type Tab = 'look' | Part;
@@ -70,35 +69,6 @@ interface App {
 type Display = ReturnType<typeof K.useDisplay>;
 
 // ── what they have ──────────────────────────────────────────────────
-
-/** What each picture is made of, worked out on this device. One that will not be read simply has nothing to say. */
-function useStudies(urls: string[], logo: string): Record<string, Study> {
-  const [all, setAll] = useState<Record<string, Study>>({});
-  const asked = useRef(new Set<string>());
-  useEffect(() => {
-    urls.forEach((url) => {
-      if (!url || asked.current.has(url)) return;
-      asked.current.add(url);
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      img.onload = () => {
-        const down = Math.max(8, Math.round((STUDIED * img.naturalHeight) / (img.naturalWidth || 1)));
-        const small = document.createElement('canvas');
-        small.width = STUDIED;
-        small.height = down;
-        try {
-          const g = small.getContext('2d', { willReadFrequently: true });
-          if (!g) return;
-          g.drawImage(img, 0, 0, STUDIED, down);
-          const s = P.study(g.getImageData(0, 0, STUDIED, down).data, STUDIED, down, img.naturalWidth / img.naturalHeight, url === logo);
-          setAll((was) => ({ ...was, [url]: s }));
-        } catch (e) { /* a picture from a site that does not let it be read: no colours from it */ }
-      };
-      img.src = url;
-    });
-  }, [urls, logo]);
-  return all;
-}
 
 /** Which parts of their page have something in them, and what there is to say about them. */
 function useTheirs(kind: Kind, item: Org, org: Org | null, d: Draft, app: App) {
@@ -154,7 +124,7 @@ function Looks({ a }: { a: Ask }) {
   const more = P.looks(a.live, a.m, round + 1);
   const other = list.length > 0 && !P.same(more.map((l) => l.draft), list.map((l) => l.draft));
   // a look keeps their own words, links and tags: only what it is made of is swapped
-  const wear = (l: Look) => a.set({ covers: l.draft.covers, plain: l.draft.plain, colour: l.draft.colour, order: l.draft.order, off: l.draft.off, first: l.draft.first });
+  const wear = (l: Look) => a.set({ covers: l.draft.covers, plain: l.draft.plain, colour: l.draft.colour, accent: l.draft.accent, ground: l.draft.ground, order: l.draft.order, off: l.draft.off, first: l.draft.first });
   return h(React.Fragment, null,
     list.length ? h('div', { 'data-mv2': 'pl-looks', role: 'group', 'aria-label': N.q.look }, list.map((l, i) => {
       const seen = a.preview({ ...l.draft, words: a.d.words, logo: a.d.logo, gallery: a.d.gallery });
@@ -274,18 +244,18 @@ function Photo({ a }: { a: Ask }) {
       h(S.Photos, { most: window.PortalTools.GALLERY_MAX, scope: SCOPE[kind], list: d.gallery, onWait: a.wait, onChange: (gallery: string[]) => set({ gallery }) })));
 }
 
+/** Their colours: from their own logo and the photo that opens the page, or picked by themselves (palette.tsx). */
 function Colour({ a }: { a: Ask }) {
   const N = W();
-  const { d, set, m } = a;
-  const of = (url?: string) => (url && m.studies[url] ? m.studies[url].colours.slice(0, P.OF_LOGO) : []);
-  const logo = of(logoOf(a.kind, d, a.org));
-  const photo = of(d.covers[0] && d.covers[0].url).filter((c) => logo.indexOf(c) === -1);
-  const row = (title: string, list: string[]) => (list.length ? h(React.Fragment, null, h(Head, null, title), h('div', { 'data-mv2': 'pl-colours', role: 'group', 'aria-label': title },
-    list.map((c) => h('button', { key: c, type: 'button', 'aria-label': N.colour(c), 'aria-pressed': d.colour === c ? 'true' : 'false', style: window.CCLook.colour(c), onClick: () => set({ colour: c }) }, d.colour === c ? h(Glyph, { name: 'Check', size: 22 }) : null)))) : null);
-  return h(React.Fragment, null, row(N.fromLogo, logo), row(N.fromPhoto, photo),
-    h(Chips, { label: N.q.colour }, h(Chip, { label: a.kind === 'place' && a.org ? N.likes(a.org.name) : N.gold, on: !d.colour, go: () => set(a.kind === 'place' && a.org && a.org.pageColour ? { colour: '' } : { colour: '', plain: false }) }),
-      h('label', { 'data-mv2': 'wz-chip', 'data-any': '' }, h(Glyph, { name: 'Droplet', size: 16 }), N.any,
-        h('input', { type: 'color', value: a.tone || logo[0] || photo[0] || window.CCLook.hexOf([242, 189, 34]), onChange: (e: { target: { value: string } }) => set({ colour: e.target.value.toLowerCase() }, 'colour') }))),
+  const { d, set, m, org } = a;
+  const place = a.kind === 'place';
+  const [logo, photo] = [logoOf(a.kind, d, org), d.covers[0] ? d.covers[0].url : ''];
+  const pictures = useMemo(() => [{ url: logo, what: 'logo' as const }, { url: photo, what: 'photo' as const }].concat(m.photos.filter((u) => u !== photo).map((url) => ({ url, what: 'photo' as const }))).filter((p) => !!p.url), [logo, photo, m.photos]);
+  // a page that opens without a photo stands on its colour, so it cannot be without one
+  const bare = (colour: string) => !colour && !(place && org && org.pageColour);
+  return h(React.Fragment, null,
+    h(window.Palette.Pick, { value: { colour: d.colour, accent: d.accent, ground: d.ground }, follows: window.CCLook.tonesOf(place ? org : null), pictures, studies: m.studies, usual: place && org ? N.likes(org.name) : N.gold, pair: P.paired(org),
+      set: (t, merge) => set({ ...t, ...(bare(t.colour) ? { plain: false } : {}) }, merge && 'colour-' + merge) }),
     h('p', { 'data-mv2': 'wz-fine' }, N.colourWhy));
 }
 
@@ -422,7 +392,7 @@ function Wall({ s, open, lit, still }: { s: SeenAt; open?: (v: Place) => void; l
   useEffect(() => {
     const el = box.current;
     if (!el) return undefined;
-    const fit = () => setK(Math.min((el.clientWidth - 20) / WALL.w, (el.clientHeight - (still ? 24 : 72)) / WALL.tall, 1.7));
+    const fit = () => setK(Math.min((el.clientWidth - 20) / WALL.w, (el.clientHeight - (still ? 24 : 60)) / WALL.tall, 1.7));
     fit();
     if (!window.ResizeObserver) return undefined;
     const o = new ResizeObserver(fit);
@@ -452,6 +422,7 @@ function Seen({ s, view, hold, small, setSmall, full, setFull, wide, tab, onPart
   const N = W();
   const stage = useRef<HTMLDivElement>(null);
   const folded = small && !wide;
+  S.useSameSpot(stage, full && !wide);
   // what is being changed comes into view
   useEffect(() => {
     const box = stage.current;
@@ -459,7 +430,7 @@ function Seen({ s, view, hold, small, setSmall, full, setFull, wide, tab, onPart
     const room = box && box.querySelector<HTMLElement>("[data-mv2='studio-stage']");
     const el = room && part ? (part === 'rows' ? room.querySelector<HTMLElement>("[data-section], [data-row-kind]") : room.querySelector<HTMLElement>(L.seenAs(part))) : null;
     if (!room || !el || !room.scrollTo) return;
-    room.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top - room.getBoundingClientRect().top + room.scrollTop - ABOVE), behavior: window.MapV2.prefersReducedMotion() ? 'auto' : 'smooth' });
+    room.scrollTo({ top: Math.max(0, S.seatOf(el, room).top - ABOVE), behavior: window.MapV2.prefersReducedMotion() ? 'auto' : 'smooth' });
   }, [tab, view]);
   // words that do not fit on the map are worth a hint: read off the real listing
   useEffect(() => {
@@ -595,13 +566,15 @@ function Open({ app, kind, asked, owns, display, part, firstView, onClose }: { a
   const usable: string[] = useMemo(() => JSON.parse(usableKey), [usableKey]);
   const logo = logoOf(kind, d, org);
   const read = useMemo(() => [logo].concat(usable).filter((u) => !!u), [logo, usable]);
-  const studies = useStudies(read, logo);
+  const studies = window.Palette.useStudies(read, logo);
+  const pair = P.paired(org);
   const lacks = S.lacksFor(kind, P.asItem(kind, d, item, display.groups), app);
   const can = Object.keys(window.Arrange.FACE).filter((k) => !lacks(k) || (k === 'contact' && place && !!org && !!org.contactEmail)).join();
   const m: Material = useMemo(() => ({
     photos: usable, studies, coloured, logo, seen: theirs.seen, can: can.split(','), most: P.mostPhotos(kind),
-    colours: P.uniq((studies[logo] ? studies[logo].colours.slice(0, 2) : []).concat(usable.slice(0, 2).flatMap((u) => (studies[u] ? studies[u].colours.slice(0, 2) : [])))),
-  }), [kind, usable, studies, coloured, theirs.seen, can, logo]);
+    colours: pair ? window.PaletteLib.sets(studies[logo], studies[usable[0]]).map((s) => ({ colour: s.colour, accent: s.accent, ground: s.ground }))
+      : P.uniq((studies[logo] ? studies[logo].colours.slice(0, 2) : []).concat(usable.slice(0, 2).flatMap((u) => (studies[u] ? studies[u].colours.slice(0, 2) : [])))).map((colour) => ({ ...window.CCLook.PLAIN, colour })),
+  }), [kind, usable, studies, coloured, pair, theirs.seen, can, logo]);
 
   const set: SetDraft = useCallback((patch, merge) => {
     const now = Date.now();
@@ -643,10 +616,10 @@ function Open({ app, kind, asked, owns, display, part, firstView, onClose }: { a
   const keep = (keys: (keyof Draft)[], from: Draft): Draft => ({ ...from, ...Object.fromEntries(keys.map((k) => [k, d[k]])) });
   const steps: { keys: (keyof Draft)[]; save: () => Promise<boolean> }[] = place ? [
     { keys: ['covers', 'words'], save: () => new Promise((go) => { app.updatePlace(item.id, { ...L.formOf('place', item), description: d.words, ...L.withPhotos(d.covers.map((c) => c.url)), quiet: true }, go); }) },
-    { keys: ['covers', 'logo', 'colour', 'plain', 'order', 'off', 'names', 'first', 'rest', 'away'], save: async () => !coloured || app.savePlaceLook(item.id, P.asPlaceLook(d, item, display.groups)) },
+    { keys: ['covers', 'logo', 'colour', 'accent', 'ground', 'plain', 'order', 'off', 'names', 'first', 'rest', 'away'], save: async () => !coloured || app.savePlaceLook(item.id, P.asPlaceLook(d, item, display.groups)) },
   ] : [
     { keys: ['covers'], save: () => app.saveCoverPhotos(d.covers) },
-    { keys: ['words', 'logo', 'gallery', 'colour', 'plain'], save: () => new Promise((go) => { app.updateContributorProfile({ ...L.formOf('contributor', item), bio: d.words, profilePhoto: d.logo, gallery: d.gallery, ...(coloured && owns ? { pageColour: d.colour, pagePlain: d.plain } : {}), quiet: true }, go); }) },
+    { keys: ['words', 'logo', 'gallery', 'colour', 'accent', 'ground', 'plain'], save: () => new Promise((go) => { app.updateContributorProfile({ ...L.formOf('contributor', item), bio: d.words, profilePhoto: d.logo, gallery: d.gallery, ...(coloured && owns ? { pageColour: d.colour, pagePlain: d.plain, ...(pair ? { pageAccent: d.accent, pageGround: d.ground } : {}) } : {}), quiet: true }, go); }) },
     { keys: ['order', 'off', 'names', 'first', 'rest', 'away', 'page', 'social'], save: async () => { const went: boolean[] = []; for (const c of P.toSave(d, live, display.groups)) went.push(await display.save(c.surface, c.part, c.keys, c.titles)); return went.every(Boolean); } },
   ];
   const putLive = async (then?: () => void) => {
@@ -708,8 +681,8 @@ function Open({ app, kind, asked, owns, display, part, firstView, onClose }: { a
     go(after ? after.id : 'ready');
   };
   const markOf = (t: Tab): 'changed' | 'done' | undefined => (loose.some((p) => p === t) ? 'changed' : ticked.indexOf(t) !== -1 || done.some((p) => p === t) ? 'done' : undefined);
-  const hints = P.hints(d, m, cut).filter((x) => tabs.some((t) => t.id === x.part));
   const tone = window.CCLook.toneOf({ pageColour: d.colour }, place ? org : null);
+  const hints = P.hints(d, m, cut).filter((x) => tabs.some((t) => t.id === x.part) && (x.id !== 'colours' || !tone));
   const a: Ask = { kind, d, live, set, app, item, org, theirs, m, display, go, owns, tone, wait: (by) => { told.current = false; setWaiting((n) => n + by); }, hints, preview, done, busy, waiting: waiting > 0,
     putBack: (p) => set(P.putBack(p, live)), putLive: () => { putLive(); }, see: (type, x) => leave(() => app.openCreate(type, x, { part: LOOK })) };
   const view: Place = held || VIEW_OF[tab];

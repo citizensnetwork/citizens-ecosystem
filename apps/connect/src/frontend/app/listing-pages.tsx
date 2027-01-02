@@ -163,7 +163,7 @@ function hostOf(item, contributors) {
  * The one page both kinds use: backdrop, hero, switch, panel. `parts`: [{ id, label, body }], already without the empty ones;
  * `plate`, `live`, `note`: see PageHero.Hero. `start`: the part it opens at; `onPart`: a ref that is given the way to open one. A page in the pop-up closes (onClose), any other goes back (onBack).
  */
-function Shell({ type, id, item, plate, meta, live, chips, actions, parts, photos, onBack, onClose, start, onPart }: { type: string; id: any; item: any; plate: any; meta: any; live: any; chips?: any; actions: any; parts: any; photos: any; onBack: any; onClose?: any; start?: any; onPart?: any }) {
+function Shell({ type, id, item, plate, meta, live, chips, actions, parts, photos, onBack, onClose, start, onPart, toned }: { type: string; id: any; item: any; plate: any; meta: any; live: any; chips?: any; actions: any; parts: any; photos: any; onBack: any; onClose?: any; start?: any; onPart?: any; toned?: import('./look').Toned | null }) {
   const { go, contributors, places, preview } = window.useApp();
   const [at, setAt] = useState(start || '');
   useEffect(() => { if (start) setAt(start); }, [start]);
@@ -178,16 +178,17 @@ function Shell({ type, id, item, plate, meta, live, chips, actions, parts, photo
   // Each part has a picture of its own while there are enough; the cover stands behind the rest.
   // With no photo of its own, its Contributor's cover stands there, as in the pull-up.
   const src = (i: number) => (photos[i] || photos[0] || {}).url || (org && org.coverPhoto) || '';
-  // its own colour, or that of the place an event is at when the same people run both, or of whoever runs it (look.tsx)
+  // its own colours (`toned`: an event's, which come with its details), or those of the place an event is at when the same people run both, or of whoever runs it (look.tsx)
   const stands = type === 'event' ? placeOfEvent(item, places) : item;
-  const tone = window.CCLook.toneOf(stands && (type === 'place' || stands.organizerId === item.organizerId) ? stands : null, org);
+  const tones = window.CCLook.tonesOf(toned, stands && (type === 'place' || stands.organizerId === item.organizerId) ? stands : null, org);
+  const tone = tones.colour;
   const own = { colour: tone, logo: window.UI.safeUrl(item.logo || (org && org.profilePhoto)), whole: !!item.logo || (!!org && window.UI.logoFit(org.kind) === 'contain') };
   const covered = (photos[0] || {}).url ? item : org;
   // somebody chose what matters in the cover: then the cover is what stands there, on every part
   const spot = covered && covered.coverFocus;
   const layers = item.pagePlain && type === 'place' ? [{ src: '', cat, own }]
     : photos.length > 1 && !spot ? parts.map((p, i) => ({ id: p.id, src: src(i), cat })) : [{ src: src(0), cat, focus: spot, own: type === 'place' ? own : undefined }];
-  return h('article', { 'data-mv2': 'cp', 'data-lp': 'page', 'data-listing': type + ':' + id, 'data-brand': tone ? '' : undefined, style: window.CCLook.colour(tone), 'data-cat': groupOf(item) || undefined, 'data-atmosphere': active },
+  return h('article', { 'data-mv2': 'cp', 'data-lp': 'page', 'data-listing': type + ':' + id, ...window.CCLook.wear(tones), 'data-cat': groupOf(item) || undefined, 'data-atmosphere': active },
     h(Hero.Backdrop, { layers, active }),
     onClose ? h('button', { type: 'button', 'data-lp': 'close', 'aria-label': Str.close, onClick: onClose }, h(window.Icon, { name: 'X', size: 18 })) : null,
     h(Hero.Hero, {
@@ -218,7 +219,7 @@ function useHost(type: string, item) {
   const event = window.CCDetails.useSetOut(type, item);
   const display = window.CCPortal.withOwn(app.previewDisplay || (detail.data ? detail.data.display : null), type, type === 'place' ? item && item.look : event.own);
   const actions = window.ListingActions.useActions({ type, item, owner: org, display, waiting: event.waiting || (!app.preview && detail.status === 'loading'), page: true });
-  return { org, detail: detail.data || {}, actions, display };
+  return { org, detail: detail.data || {}, actions, display, toned: window.CCLook.ofEvent(event.own) };
 }
 
 function PlaceBody({ id, pl, onBack }: { id: any; pl: any; onBack?: any }) {
@@ -256,7 +257,7 @@ function PlaceBody({ id, pl, onBack }: { id: any; pl: any; onBack?: any }) {
   const rows: Record<string, ReactNode> = {
     gallery: h(Photos, { key: 'gallery', images: photos, title: said('gallery', Str.gallery) }),
     events: here.upcoming.length ? h(Block, { key: 'events', id: 'events-here', title: said('events', Str.upcoming) }, eventCards(here.upcoming)) : null,
-    socials: accounts.length ? h(CP.SocialStrip, { key: 'socials', items: accounts, title: order ? order.titles.socials : undefined }) : null,
+    socials: accounts.length ? h(CP.SocialStrip, { key: 'socials', items: accounts, owner: org ? org.id : undefined, tone: window.CCLook.toneOf(org), title: order ? order.titles.socials : undefined }) : null,
     posts: posts.length ? h(Block, { key: 'posts', id: 'posts', title: '', label: said('posts', Str.posts) }, h(CP.PostStrip, { posts, title: said('posts', Str.posts), id: 'lp-posts', onRead: (pid: string, from: Element) => setReading({ id: pid, from }) })) : null,
   };
   const visit = h(React.Fragment, null,
@@ -307,7 +308,7 @@ function EventBody({ id, ev, onBack, onClose, part, update }: { id: any; ev: any
   const app = window.useApp();
   const { contributors, places, startConversationWith, realUser, myProfileMeta, user, toast, go } = app;
   const Str = L();
-  const { org, detail, actions } = useHost('event', ev);
+  const { org, detail, actions, toned } = useHost('event', ev);
   const says = window.CCDetails.useDetails('event', ev);
   const CP = window.ContributorProfile;
   const accounts = useMemo(() => CP.socialGalleryFrom(detail.social), [detail]);
@@ -370,7 +371,7 @@ function EventBody({ id, ev, onBack, onClose, part, update }: { id: any; ev: any
   const links = Object.keys(ev.socials || {}).some((k) => ev.socials[k]);
   const socials = updates.state !== 'loading' && ((posts && updates.state !== 'off') || accounts.length || links) ? h(React.Fragment, null,
     posts ? h(Block, { id: 'updates', title: window.MapV2Strings.sheet.updates.heading }, h(window.EventUpdates.Feed, { eventId: id, ownerId: ev.organizerId, updates, focusId: update })) : null,
-    accounts.length ? h(CP.SocialStrip, { items: accounts }) : null,
+    accounts.length ? h(CP.SocialStrip, { items: accounts, owner: org ? org.id : undefined, tone: window.CCLook.toneOf(org) }) : null,
     h(window.UI.SocialLinks, { socials: ev.socials, label: Str.followEvent })) : null;
   const known = window.DATA.eventCounts(ev);
   const people = h(React.Fragment, null,
@@ -380,7 +381,7 @@ function EventBody({ id, ev, onBack, onClose, part, update }: { id: any; ev: any
     real && window.PeopleAttending ? h(window.PeopleAttending, { sb: window.CC_SUPABASE, eventId: id, go, startConversationWith, empty: Str.peopleNone }) : null);
 
   return h(Shell, {
-    type: 'event', id, item: ev, actions, photos, onBack, onClose,
+    type: 'event', id, item: ev, actions, photos, toned, onBack, onClose,
     plate: window.MapV2Time.dateParts(ev.startsAt || ev.date) || { icon: (cat && cat.icon) || 'Calendar' },
     meta: [{ id: 'kind', text: Str.eventLabel }, { id: 'cat', text: cat ? cat.name : '' }],
     live: ev.isLive ? { text: Str.live } : null,

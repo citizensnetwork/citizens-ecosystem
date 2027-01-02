@@ -194,7 +194,8 @@ function Photo({ a }: { a: Ask }) {
     h(S.Photos, { first: true, most: L.PHOTOS_MAX + 1, scope: a.kind + '-cover', list: L.photosOf(f), onChange: (list: string[]) => set(L.withPhotos(list)), onWait: a.wait }),
     free.length ? h(React.Fragment, null, h(Head, null, W().before), h('div', { 'data-mv2': 'wz-pics', role: 'group', 'aria-label': W().before }, free.map((u, i) => h('button', {
       key: u, type: 'button', 'aria-label': W().use(i + 1), onClick: () => set(L.withPhotos([u].concat(a.guess.indexOf('coverPhoto') !== -1 ? [] : L.photosOf(f)))),
-    }, h('img', { src: window.UI.safeUrl(u), alt: '', loading: 'lazy' }))))) : null);
+    }, h('img', { src: window.UI.safeUrl(u), alt: '', loading: 'lazy' }))))) : null,
+    a.kind === 'event' && a.manages && !a.asMe && app.activeContributor && window.Palette.forEvent(app.activeContributor, f.details) ? h(window.Palette.OfEvent, { details: f.details, org: app.activeContributor, photos: L.photosOf(f), placeId: f.placeId, set: (details) => set({ details }) }) : null);
 }
 
 /** What they say about it, what it costs and what is good to know, with words of their own beside each. */

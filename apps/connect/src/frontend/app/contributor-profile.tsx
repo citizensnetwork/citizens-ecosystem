@@ -227,9 +227,9 @@ function PostStrip({ posts, title, id, open, onRead }: { posts: Post[]; title: s
 
 /**
  * The photos and videos of the connected accounts: one sideways row of the sheet's own video cards for each platform, folded until it is
- * opened, under one heading (each card links out, never embeds). `items` is socialGalleryFrom's list.
+ * opened, under one heading. `items` is socialGalleryFrom's list; `owner` is whose they are and `tone` their colour: a press then opens one here.
  */
-function SocialStrip({ items, title }: { items: any; title?: string }) {
+function SocialStrip({ items, title, owner, tone }: { items: any; title?: string; owner?: string; tone?: string }) {
   const Str = S();
   const V = window.MapV2Sheet && window.MapV2Sheet.videos;
   if (!items.length || !V || !window.MapV2Row) return null;
@@ -239,11 +239,12 @@ function SocialStrip({ items, title }: { items: any; title?: string }) {
   return h(Section, { id: 'social-posts', title: title || Str.socialPosts },
     platforms.map((p) => {
       const label = Words().socials[p].source;
-      return h('div', { key: p, 'data-mv2': 'cp-strip', 'data-platform': p },
+      const row = items.filter((v) => v.platform === p);
+      return h('div', { key: p, 'data-mv2': 'cp-strip', 'data-social': p, 'data-platform': p },
         h(window.MapV2Row.Fold, { icon: window.MapV2Sheet.SOCIAL_ICONS[p], title: label, children: () => h(window.MapV2Row.Row, {
-          items: items.filter((v) => v.platform === p), idPrefix: 'cp-social-' + p, nav: 'float', keyOf: (v) => v.id,
+          items: row, idPrefix: 'cp-social-' + p, nav: 'float', keyOf: (v) => v.id,
           strings: { label: Str.accountsLabel(label), scrollLeft: XP.scrollLeft || '', scrollRight: XP.scrollRight || '' },
-          render: (v) => V.card(v, now, 'cp-social-' + v.platform.charAt(0) + '-', label),
+          render: (v) => V.card(v, now, 'cp-social-' + v.platform.charAt(0) + '-', label, p, owner ? { owner, items: row, tone } : undefined),
         }) }));
     }));
 }
@@ -416,7 +417,7 @@ function Page({ id }: { id: any }) {
     const at = (i: number) => { const k = placed.indexOf(['', 'message', 'volunteer', 'apply', 'share'][i]); return !i ? -1 : k === -1 ? placed.length + i : k; };
     return list.map((x, i) => ({ x, at: at(i) })).sort((a, b) => a.at - b.at).map((o) => o.x);
   };
-  const socialStrip = h(SocialStrip, { key: 'strip', items: stripItems, title: said('socials', Str.socialPosts) });
+  const socialStrip = h(SocialStrip, { key: 'strip', items: stripItems, owner: c ? c.id : undefined, tone: c ? c.pageColour : undefined, title: said('socials', Str.socialPosts) });
   const parts: Record<string, ReactNode> = {
     places: cPlaces.length ? h(Section, { key: 'places', id: 'places', title: said('places', Str.placesTitle(cPlaces.length)) },
       h(PlaceList, { list: cPlaces, go, now })) : null,
@@ -487,7 +488,7 @@ function Page({ id }: { id: any }) {
 
   return h('div', { className: 'flex-1 flex flex-col min-h-0', 'data-screen': 'profile', 'data-mv2': 'cp-screen' },
     h(app.preview ? 'div' : Parts.Scroll, null,
-      h('article', { 'data-mv2': 'cp', 'data-atmosphere': active, 'data-listing': 'contributor:' + c.id, 'data-brand': c.pageColour ? '' : undefined, style: window.CCLook.colour(c.pageColour) },
+      h('article', { 'data-mv2': 'cp', 'data-atmosphere': active, 'data-listing': 'contributor:' + c.id, ...window.CCLook.wear(window.CCLook.tonesOf(c)) },
         h(window.PageHero.Backdrop, { layers: [{ src: c.coverPhoto, cat, of: c, focus: c.coverFocus, own: { colour: c.pageColour, logo: window.UI.safeUrl(c.profilePhoto), whole: window.UI.logoFit(c.kind) === 'contain' } }] }),
         h(window.PageHero.Hero, {
           back: { label: Str.back, onClick: app.goBack },

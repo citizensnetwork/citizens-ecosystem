@@ -417,6 +417,12 @@
 
   /* ── Explore and its pull-up (founder's drawing, approved 2026-12-26; assets/explore.css) ── */
   --ex-s0: #fbf9f5;                         /* the page */
+  /* how much of an organisation's own colour its page has (look.tsx; founder, 2027-01-02: "even softer"): at the top, and further down in every other part */
+  --page-base: var(--surface-0);
+  --sheet-base: var(--ex-s0);
+  --air-top: 6.5%;
+  --air-odd: 1.2%;
+  --air-even: 3.2%;
   --ex-s1: #ffffff;                         /* a card */
   --ex-s2: #efeae0;                         /* a quiet round button, every second date */
   --ex-pill: #ffffff;                       /* a pill inside a card */
@@ -545,6 +551,11 @@
   --veil-rgb: 12 11 10;
   --pt-track: #4a443b;
   --ex-s0: #0d0c0b;
+  --page-base: var(--surface-0);
+  --sheet-base: var(--ex-s0);
+  --air-top: 15%;
+  --air-odd: 3%;
+  --air-even: 7.5%;
   --ex-s1: #1c1916;
   --ex-s2: #2b2620;
   --ex-pill: #1c1916;
@@ -4664,9 +4675,51 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 /* ── 4o-1. How an organisation looks (app/look.tsx): its own colour, and the part of its cover that stays in sight ── */
 [data-brand] {
   --own-ink: var(--own-l);
+  --own-edge: var(--own-edge-l, var(--own));
+  --own-2-edge: var(--own-2-edge-l);
+  --air: var(--air-l);
 }
 [data-theme='dark'] [data-brand] {
   --own-ink: var(--own-d);
+  --own-edge: var(--own-edge-d, var(--own));
+  --own-2-edge: var(--own-2-edge-d);
+  --air: var(--air-d);
+}
+/* Their second colour, on the small things: what they are open to, the link that matters most, play, the part that is open. */
+[data-duo] [data-mv2='collab-chip'],
+[data-duo] [data-mv2='line-link'][data-first] > span,
+[data-duo] .so-pic:not([data-words]) > .so-play {
+  background: var(--own-2);
+  color: var(--own-2-on);
+  box-shadow: inset 0 0 0 1px var(--own-2-edge);
+}
+[data-duo] [data-mv2='cp-tabs'] button[aria-selected='true'] {
+  background: color-mix(in srgb, var(--own-2-edge) 18%, var(--surface-1));
+}
+/* what is gold ink on any other page is their own here; dates, Moments, the tick and the navigation stay gold */
+[data-mv2='cp'][data-air] :is([data-mv2='cp-badges'] svg, [data-mv2='cp-row-val'] a, [data-lp='circle'], [data-lp='fact-ico'], [data-mv2='line-words'] > span:first-child, [data-mv2='line-rest'] summary) {
+  color: var(--own-ink);
+}
+/* Their air: the page leans to their colour at the top and lets go of it as it goes on; after that every other part has a breath of it. A
+   picture of the border reaches from edge to edge of the window without making the page any wider. */
+[data-mv2='cp'][data-air] {
+  --air-1: color-mix(in srgb, var(--air) var(--air-top), var(--page-base));
+  --air-2: color-mix(in srgb, var(--air) var(--air-odd), var(--page-base));
+  --air-3: color-mix(in srgb, var(--air) var(--air-even), var(--page-base));
+  --surface-0: var(--air-1);
+  min-height: 100%;
+  background: var(--air-1);
+}
+[data-mv2='cp'][data-air] > [data-mv2='cp-panel'] {
+  --surface-0: var(--air-2);
+  /* the photo may still be fading behind its first lines */
+  border-image: linear-gradient(transparent, var(--air-2) calc(2 * var(--space-8))) fill 0 / 0 / 0 100vmax 100vmax;
+}
+[data-mv2='cp'][data-air] > [data-mv2='cp-panel'] > :nth-child(even) {
+  --surface-0: var(--air-3);
+  --band: color-mix(in srgb, var(--air) calc(var(--air-even) - var(--air-odd)), transparent);      /* see-through: near the top the photo is still fading behind it */
+  padding-block: var(--space-5);
+  border-image: linear-gradient(var(--band), var(--band)) fill 0 / 0 / 0 100vmax;
 }
 /* Somebody chose what matters in this photo (--fx, --fy: where it is, 0 to 1; --fr: the photo's width by its height). The frame shows
    the photo from edge to edge, moved so that spot stands in the middle across and --sight of the way down, above the words. */
@@ -4778,6 +4831,20 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
   }
   [data-mv2='cp']:not([data-lp='popup'] *, [data-preview] *) > [data-mv2='cp-panel'] {
     padding-inline: 0;
+  }
+  /* beside each other, so their air goes down with the page and a part that has some is a block of its own */
+  [data-mv2='cp'][data-air]:not([data-lp='popup'] *, [data-preview] *) {
+    background: linear-gradient(var(--air-1) var(--cp-band-h), var(--air-2) calc(2 * var(--cp-band-h)));
+  }
+  [data-mv2='cp'][data-air]:not([data-lp='popup'] *, [data-preview] *) > [data-mv2='cp-panel'],
+  [data-mv2='cp'][data-air]:not([data-lp='popup'] *, [data-preview] *) > [data-mv2='cp-panel'] > :nth-child(even) {
+    border-image: none;
+  }
+  [data-mv2='cp'][data-air]:not([data-lp='popup'] *, [data-preview] *) > [data-mv2='cp-panel'] > :nth-child(even) {
+    margin-inline: calc(-1 * var(--space-5));
+    padding-inline: var(--space-5);
+    border-radius: var(--radius-lg);
+    background: var(--band);
   }
   [data-mv2='cp']:not([data-lp='popup'] *, [data-preview] *) > [data-mv2='cp-bg'] {
     height: calc(var(--cp-band-h) + var(--space-7));
@@ -4946,12 +5013,12 @@ body:has([data-mv2='home-top'][data-search]) [data-mv2='nav-dim'] {
 }
 [data-mv2='cp'][data-brand] [data-mv2='cp-follow'][data-primary] {
   background: var(--own);
-  border-color: var(--own);
+  border-color: var(--own-edge);
   color: var(--own-on);
 }
 [data-mv2='cp'][data-lp='page'][data-brand] [data-mv2='hero-tile'][data-primary] {
   background: var(--own);
-  border-color: var(--own);
+  border-color: var(--own-edge);
   color: var(--own-on);
 }
 [data-mv2='cp'][data-brand] [data-mv2='cp-row-ico'] {
