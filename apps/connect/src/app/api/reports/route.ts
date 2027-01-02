@@ -17,8 +17,9 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 // "moment" is a short daily note (migration 188 added it to the table's check); "place_post" is a visitor's post on a Place (223);
-// "event_update" is an organiser's update on an event (226); "ask" is what somebody looks for in public, on Explore (233).
-const TARGET_TYPES = ["event", "user", "place", "comment", "conversation", "moment", "place_post", "event_update", "lets_activity", "lets_poll", "ask"] as const;
+// "event_update" is an organiser's update on an event (226); "ask" is what somebody looks for in public, on Explore (233);
+// "series" is an organisation's playlist, course or recording (240).
+const TARGET_TYPES = ["event", "user", "place", "comment", "conversation", "moment", "place_post", "event_update", "lets_activity", "lets_poll", "ask", "series"] as const;
 const REASONS = [
   "spam",
   "harassment",

@@ -227,9 +227,9 @@ function PostStrip({ posts, title, id, open, onRead }: { posts: Post[]; title: s
 
 /**
  * The photos and videos of the connected accounts: one sideways row of the sheet's own video cards for each platform, folded until it is
- * opened, under one heading (each card links out, never embeds). `items` is socialGalleryFrom's list.
+ * opened, under one heading. `items` is socialGalleryFrom's list; `owner` is whose they are and `tone` their colour: a press then opens one here.
  */
-function SocialStrip({ items, title }: { items: any; title?: string }) {
+function SocialStrip({ items, title, owner, tone }: { items: any; title?: string; owner?: string; tone?: string }) {
   const Str = S();
   const V = window.MapV2Sheet && window.MapV2Sheet.videos;
   if (!items.length || !V || !window.MapV2Row) return null;
@@ -239,11 +239,12 @@ function SocialStrip({ items, title }: { items: any; title?: string }) {
   return h(Section, { id: 'social-posts', title: title || Str.socialPosts },
     platforms.map((p) => {
       const label = Words().socials[p].source;
-      return h('div', { key: p, 'data-mv2': 'cp-strip', 'data-platform': p },
+      const row = items.filter((v) => v.platform === p);
+      return h('div', { key: p, 'data-mv2': 'cp-strip', 'data-social': p, 'data-platform': p },
         h(window.MapV2Row.Fold, { icon: window.MapV2Sheet.SOCIAL_ICONS[p], title: label, children: () => h(window.MapV2Row.Row, {
-          items: items.filter((v) => v.platform === p), idPrefix: 'cp-social-' + p, nav: 'float', keyOf: (v) => v.id,
+          items: row, idPrefix: 'cp-social-' + p, nav: 'float', keyOf: (v) => v.id,
           strings: { label: Str.accountsLabel(label), scrollLeft: XP.scrollLeft || '', scrollRight: XP.scrollRight || '' },
-          render: (v) => V.card(v, now, 'cp-social-' + v.platform.charAt(0) + '-', label),
+          render: (v) => V.card(v, now, 'cp-social-' + v.platform.charAt(0) + '-', label, p, owner ? { owner, items: row, tone } : undefined),
         }) }));
     }));
 }
@@ -376,6 +377,7 @@ function Page({ id }: { id: any }) {
   };
   useEffect(() => { if (active === 'socials') read(); }, [active, moments.length, c && c.id, app.realUser && app.realUser.id]);   // eslint-disable-line react-hooks/exhaustive-deps
 
+  const shelf = window.CCSeries.useShelf(c ? c.id : null);
   if (!c) return app.entityStatus('profile', id) === 'loading' ? h(Parts.Loading) : h(window.UI.Empty, { icon: 'UserX', title: window.WORLD.term('partner', 'One') + ' not found' });
 
   const W = window.MapV2Strings.sheet;
@@ -416,7 +418,7 @@ function Page({ id }: { id: any }) {
     const at = (i: number) => { const k = placed.indexOf(['', 'message', 'volunteer', 'apply', 'share'][i]); return !i ? -1 : k === -1 ? placed.length + i : k; };
     return list.map((x, i) => ({ x, at: at(i) })).sort((a, b) => a.at - b.at).map((o) => o.x);
   };
-  const socialStrip = h(SocialStrip, { key: 'strip', items: stripItems, title: said('socials', Str.socialPosts) });
+  const socialStrip = h(SocialStrip, { key: 'strip', items: stripItems, owner: c ? c.id : undefined, tone: c ? c.pageColour : undefined, title: said('socials', Str.socialPosts) });
   const parts: Record<string, ReactNode> = {
     places: cPlaces.length ? h(Section, { key: 'places', id: 'places', title: said('places', Str.placesTitle(cPlaces.length)) },
       h(PlaceList, { list: cPlaces, go, now })) : null,
@@ -478,6 +480,8 @@ function Page({ id }: { id: any }) {
   ];
   const first: ReactNode[] = [
     popUp && window.PopUps ? h(window.PopUps.SpotCard, { key: 'popup', popUp, contributor: c }) : null,
+    // their courses, playlists and recordings (migration 240): first, as the founder's drawing has them
+    h(window.CCSeries.Spot<object>, { key: 'series', name: 'SeriesShelf', when: shelf.cards.length > 0, props: { name: c.name, cards: shelf.cards, kinds: shelf.kinds } }),
     h(X.First, { key: 'first', x: extras }),
     links.length ? h(SocialLogos, { key: 'logos', links }) : null, gap('web'), gap('contact'), gap('where'),
     h(X.Rest, { key: 'lines', x: extras }, gap('lines')),

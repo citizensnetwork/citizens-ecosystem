@@ -52,6 +52,7 @@ const STR = {
     lets_activity: 'Let\u2019s',
     lets_poll: 'poll',
     ask: 'ask',
+    series: 'page',
   },
   details: 'Tell us more (optional, 1000 max)',
   counter: (n) => n + '/1000',

@@ -12,7 +12,7 @@ const NEED = { id: "a1", what: "A keyboard player", more: "Sundays", contributor
 const tables: Record<string, Any[]> = { asks: [NEED], search_words: [{ id: "church", icon: "church", words: ["fellowship", "church"] }] };
 const table = (name: string) => {
   const chain: Record<string, unknown> = {};
-  for (const step of ["select", "eq", "gt", "in", "order", "limit", "or", "is", "not", "range"]) chain[step] = () => chain;
+  for (const step of ["select", "eq", "neq", "gt", "in", "order", "limit", "or", "is", "not", "range"]) chain[step] = () => chain;
   chain.then = (done: (v: unknown) => unknown) => Promise.resolve({ data: tables[name] || [], error: null }).then(done);
   return chain;
 };

@@ -136,7 +136,7 @@ function Row({ kind, title, icon, count, items, render, extra, fold }: { kind: s
 type Part = 'first' | 'last' | 'all';
 const LAST = ['events', 'posts'];
 /** The rows, in the order the Contributor chose. shows(part): whether they chose it; order: their choice as a list, or null for the usual one; titles: their own words above a row; part: which of them. */
-function Rows({ part, covered, type, item, own, photos, socials, shows, order, titles, onPick, onPhoto, onPost, now }: { part: Part; covered: boolean; type: any; item: any; own: any; photos: any; socials: any; shows: Fn; order: any; titles: any; onPick: any; onPhoto: Fn; onPost: Fn; now: number }) {
+function Rows({ part, covered, type, item, who, own, photos, socials, shows, order, titles, onPick, onPhoto, onPost, now }: { part: Part; covered: boolean; type: any; item: any; who: { id: string; pageColour?: string } | null; own: any; photos: any; socials: any; shows: Fn; order: any; titles: any; onPick: any; onPhoto: Fn; onPost: Fn; now: number }) {
   const Str = S();
   const V = window.MapV2Sheet.videos;
   const Card = window.MapV2Card;
@@ -179,7 +179,7 @@ function Rows({ part, covered, type, item, own, photos, socials, shows, order, t
     const words = Str.socials[acc.platform];
     out.push(h(Row, {
       key: acc.platform, kind: acc.platform, title: words.row, icon: window.MapV2Sheet.SOCIAL_ICONS[acc.platform], items: V.exploreItems(acc), extra: { 'data-videos': '', 'data-social': acc.platform }, fold: true,
-      render: (v) => V.card(v, now, 'pull-' + acc.platform + '-', words.source),
+      render: (v) => V.card(v, now, 'pull-' + acc.platform + '-', words.source, acc.platform, who ? { owner: who.id, items: V.exploreItems(acc), tone: window.CCLook.toneOf(who) } : undefined),
     }));
   });
   // an account's row stands where "socials" does in the choice
@@ -268,7 +268,7 @@ function Block({ own: o, type, part, only, photos, covered, onPhoto, onPick }: {
   const chose = display && display[type] && display[type].section;
   return h('div', { className: 'ex-own', 'data-rows': part },
     h(Rows, {
-      part, covered, type, item, own: type === 'event' ? own : { events: [], posts: own.posts }, photos, socials, now, onPick,
+      part, covered, type, item, who, own: type === 'event' ? own : { events: [], posts: own.posts }, photos, socials, now, onPick,
       shows: (row: string) => (!only || only.indexOf(row) !== -1) && (waiting ? row === 'gallery' : window.CCPortal.shows(display, type, 'section', row)),
       order: only || (chose && chose.chosen ? chose.show : null), titles: (chose && chose.titles) || {},
       onPhoto: onPhoto || (() => {}), onPost: (pid: string, from: Element) => setReading({ id: pid, from }),

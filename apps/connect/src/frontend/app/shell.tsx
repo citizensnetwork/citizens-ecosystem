@@ -225,6 +225,7 @@ function CurrentPage() {
     case 'intake-upgrade': return React.createElement(window.CCLater.Page, { key: 'intake-upgrade', name: 'IntakeUpgradePage' });
     case 'apply': return React.createElement(window.CCLater.Page, { key: 'apply', name: 'ApplyPage' });
     case 'onboarding': return React.createElement(window.CCLater.Page, { key: 'onboarding', name: 'OnboardingPage' });
+    case 'series': return React.createElement(window.CCLater.Page, { key: 'series', name: 'SeriesPage', group: 'series' });
     // An Event is a block pop-up over the blurred map on a wide window, and a screen of its own on a phone (founder spec, 2026-12-17).
     case 'event': {
       const eventAt = { part: nav.params.part, update: nav.params.update };   // opened at a part of the page, or at one update
@@ -415,6 +416,8 @@ function Shell() {
     window.MessagesPanelHost && React.createElement(window.MessagesPanelHost),
     window.CCListingClaim && React.createElement(window.CCListingClaim.Host),
     React.createElement(window.MomentView.Host),
+    React.createElement(window.SocialPosts.Host),
+    React.createElement(window.CCSeries.Host),
     React.createElement(window.CrownBlock.Host),
     React.createElement(Toasts));
 }

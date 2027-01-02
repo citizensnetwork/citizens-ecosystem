@@ -212,6 +212,8 @@ const itemsOf = (body: Record<string, unknown>): Record<string, unknown>[] =>
 
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" ? (v as Record<string, unknown>) : {});
 
+/** What is left of an emoji cut in two by a length limit: the database refuses it, and with it the whole list. */
+export const HALF_EMOJI = /[\uD800-\uDBFF]$/;
 /** One line of plain text: no control characters, single spaces, at most `max` characters. */
 export function cleanText(v: unknown, max: number = MAX_TITLE): string {
   return String(v ?? "")
@@ -219,6 +221,7 @@ export function cleanText(v: unknown, max: number = MAX_TITLE): string {
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, max)
+    .replace(HALF_EMOJI, "")
     .trim();
 }
 
@@ -346,4 +349,88 @@ export async function latestItems(
   if (!ids.length) return [];
   const videos = itemsOf(await call("videos", { part: "snippet,liveStreamingDetails", id: ids.join(","), maxResults: String(ids.length) }, key, fetcher));
   return orderItems(videos.map((v) => itemFromVideo(v, nowMs)).filter((i): i is YouTubeItem => i !== null));
+}
+
+// ── a playlist or a single video, for a series (migration 240) ────────
+
+/** A playlist somebody made or a channel's own. Not the endless mixes (RD…), watch later (WL) or likes (LL): the API doesn't give those. */
+const PLAYLIST_ID = /^(?:PL|UU|FL|OL)[A-Za-z0-9_-]{10,62}$/;
+/** As many videos as one series holds (series_items, migration 240). */
+export const MAX_LIST = 200;
+const PAGE = 50;
+
+export type YouTubeListRef = { by: "playlist" | "video"; value: string };
+/** seconds is null for a stream. plays = YouTube lets it play on other sites; false also for one that is gone or private. */
+export type YouTubeVideo = { id: string; title: string; channel: string; seconds: number | null; plays: boolean };
+
+/** The playlist or video a pasted link names. A video opened inside a playlist means the playlist. */
+export function parseYouTubeList(input: unknown): YouTubeListRef | null {
+  if (typeof input !== "string") return null;
+  const raw = input.trim();
+  if (!raw || raw.length > MAX_INPUT) return null;
+  if (PLAYLIST_ID.test(raw)) return { by: "playlist", value: raw };
+  let url: URL | null = null;
+  try {
+    url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `https://${raw}`);
+  } catch {
+    return null;
+  }
+  const host = url.hostname.toLowerCase();
+  if (host !== "youtu.be" && !YOUTUBE_HOSTS.has(host)) return null;
+  const list = url.searchParams.get("list") ?? "";
+  if (PLAYLIST_ID.test(list)) return { by: "playlist", value: list };
+  const ref = parseYouTubeInput(raw);
+  return ref && ref.by === "video" ? { by: "video", value: ref.value } : null;
+}
+
+/** "PT1H2M3S" in seconds; null for a stream ("P0D") or anything else. */
+export function secondsOf(duration: unknown): number | null {
+  const m = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(String(duration ?? ""));
+  if (!m) return null;
+  const n = Number(m[1] ?? 0) * 86_400 + Number(m[2] ?? 0) * 3_600 + Number(m[3] ?? 0) * 60 + Number(m[4] ?? 0);
+  return n > 0 && n <= 86_400 ? n : null;
+}
+
+/** What YouTube says of these videos now, by id. One it doesn't answer about is gone or private, and is not in the answer. 1 unit for every 50. */
+export async function readVideos(ids: readonly string[], key: string, fetcher: Fetcher = fetch): Promise<Map<string, YouTubeVideo>> {
+  const asked = [...new Set(ids)].filter((id) => VIDEO_ID.test(id));
+  const found = new Map<string, YouTubeVideo>();
+  for (let at = 0; at < asked.length; at += PAGE) {
+    const some = asked.slice(at, at + PAGE);
+    const body = await call("videos", { part: "snippet,contentDetails,status", id: some.join(","), maxResults: String(some.length) }, key, fetcher);
+    for (const v of itemsOf(body)) {
+      const id = String(v.id ?? "");
+      const snippet = obj(v.snippet);
+      const title = cleanText(snippet.title);
+      if (!VIDEO_ID.test(id) || !title) continue;
+      const status = obj(v.status);
+      found.set(id, { id, title, channel: cleanText(snippet.channelTitle, 200), seconds: secondsOf(obj(v.contentDetails).duration), plays: status.embeddable !== false && status.privacyStatus !== "private" });
+    }
+  }
+  return found;
+}
+
+/** The videos a pasted link stands for, in the playlist's own order. Throws not_found when there is no such playlist or video. */
+export async function videosOf(ref: YouTubeListRef, key: string, fetcher: Fetcher = fetch): Promise<{ title: string; videos: YouTubeVideo[]; more: boolean }> {
+  if (ref.by === "video") {
+    const one = (await readVideos([ref.value], key, fetcher)).get(ref.value);
+    if (!one) throw new YouTubeError("not_found");
+    return { title: "", videos: [one], more: false };
+  }
+  const head = itemsOf(await call("playlists", { part: "snippet", id: ref.value, maxResults: "1" }, key, fetcher))[0];
+  if (!head) throw new YouTubeError("not_found");
+  const ids: string[] = [];
+  let page = "";
+  do {
+    const body = await call("playlistItems", { part: "contentDetails", playlistId: ref.value, maxResults: String(PAGE), ...(page ? { pageToken: page } : {}) }, key, fetcher);
+    for (const i of itemsOf(body)) {
+      const id = String(obj(i.contentDetails).videoId ?? "");
+      if (VIDEO_ID.test(id) && !ids.includes(id)) ids.push(id);
+    }
+    page = typeof body.nextPageToken === "string" && /^[A-Za-z0-9_-]{1,200}$/.test(body.nextPageToken) ? body.nextPageToken : "";
+  } while (page && ids.length < MAX_LIST);
+  const more = ids.length > MAX_LIST || !!page;
+  const kept = ids.slice(0, MAX_LIST);
+  const read = await readVideos(kept, key, fetcher);
+  return { title: cleanText(obj(head.snippet).title, 80), videos: kept.map((id) => read.get(id)).filter((v): v is YouTubeVideo => !!v), more };
 }

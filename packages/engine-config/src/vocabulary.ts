@@ -783,6 +783,7 @@ export const RESERVED_ADDRESS_WORDS: ReadonlySet<string> = new Set([
   'e',
   'p',
   'c',
+  's',
   'u',
   'upgrade',
   // the plain pages that need no app

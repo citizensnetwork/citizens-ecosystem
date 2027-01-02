@@ -16,6 +16,8 @@
  * Also clears Facebook logins nobody finished (contributor_social_pending past its 15 minutes), so a
  * sealed permission never outlives the choice it was kept for by more than a day.
  *
+ * The YouTube videos inside playlists and courses (migration 240) are asked about again too, once a week each (lib/series/refresh.ts).
+ *
  * Nothing about a listing is logged; the answer is counts only.
  */
 
@@ -25,6 +27,7 @@ import { denyUnlessCron } from "@/lib/cronAuth";
 import { refreshMeta, refreshTikTok, refreshYouTube, youtubeApiKey, type AccountRow, type SyncResult } from "@/lib/social/accounts";
 import { metaReady } from "@/lib/social/metaFlow";
 import { tiktokReady } from "@/lib/social/tiktokFlow";
+import { refreshSeriesVideos } from "@/lib/series/refresh";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -108,12 +111,13 @@ export async function GET(request: Request) {
   }
 
   // The platforms share the time budget, not their quotas: they run side by side.
-  const [youtube, metaTally, tiktokTally] = await Promise.all([
+  const [youtube, metaTally, tiktokTally, series] = await Promise.all([
     key ? drain(strip(ytRes?.data), (a) => refreshYouTube(admin, a, key), ["quota", "key_rejected"], started) : Promise.resolve(null),
     meta ? drain(strip(metaRes?.data), (a) => refreshMeta(admin, meta.cfg, meta.key, a), ["rate_limited"], started) : Promise.resolve(null),
     tiktok ? drain(strip(ttRes?.data), (a) => refreshTikTok(admin, tiktok.cfg, tiktok.key, a), ["rate_limited"], started) : Promise.resolve(null),
+    key ? refreshSeriesVideos(admin, key, started + TIME_BUDGET_MS) : Promise.resolve(null),
   ]);
-  const tally = { youtube: youtube ?? "not_configured", meta: metaTally ?? "not_configured", tiktok: tiktokTally ?? "not_configured" };
+  const tally = { youtube: youtube ?? "not_configured", meta: metaTally ?? "not_configured", tiktok: tiktokTally ?? "not_configured", series: series ?? "not_configured" };
   console.info("[/api/cron/social-sync]", tally);
   return NextResponse.json(tally);
 }

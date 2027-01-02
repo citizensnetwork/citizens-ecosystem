@@ -32,6 +32,8 @@ vi.mock("@/lib/social/accounts", async () => {
   const actual = await vi.importActual<typeof import("@/lib/social/accounts")>("@/lib/social/accounts");
   return { ...actual, refreshYouTube: (...a: unknown[]) => refreshYouTube(...a), refreshMeta: (...a: unknown[]) => refreshMeta(...a), refreshTikTok: (...a: unknown[]) => refreshTikTok(...a) };
 });
+const refreshSeriesVideos = vi.fn();
+vi.mock("@/lib/series/refresh", () => ({ refreshSeriesVideos: (...a: unknown[]) => refreshSeriesVideos(...a) }));
 
 const { GET } = await import("@/app/api/cron/social-sync/route");
 const req = (auth?: string) => new Request("http://localhost/api/cron/social-sync", { headers: auth ? { Authorization: auth } : {} });
@@ -59,6 +61,8 @@ beforeEach(() => {
   tiktokRows = [];
   readError = null;
   calls.length = 0;
+  refreshSeriesVideos.mockReset();
+  refreshSeriesVideos.mockResolvedValue({ due: 0, refreshed: 0, gone: 0, stopped: null });
   refreshYouTube.mockReset();
   refreshYouTube.mockResolvedValue({ ok: true });
   refreshMeta.mockReset();
@@ -87,7 +91,8 @@ describe("GET /api/cron/social-sync", () => {
 
   it("reads only stale YouTube channels of public listings, oldest first, and refreshes each by id (never passing the join)", async () => {
     const body = await (await GET(req(`Bearer ${SECRET}`))).json();
-    expect(body).toEqual({ youtube: { due: 3, refreshed: 3, failed: 0, not_found: 0, left: 0, stopped: null }, meta: "not_configured", tiktok: "not_configured" });
+    expect(body).toEqual({ youtube: { due: 3, refreshed: 3, failed: 0, not_found: 0, left: 0, stopped: null }, meta: "not_configured", tiktok: "not_configured", series: { due: 0, refreshed: 0, gone: 0, stopped: null } });
+    expect(refreshSeriesVideos).toHaveBeenCalledWith(expect.anything(), KEY, expect.any(Number));
     const q = calls.map((c) => c.slice(1));
     expect(q).toContainEqual(["in", "platform", ["youtube"]]);
     expect(q).toContainEqual(["eq", "contributors.contributor_status", "approved"]);

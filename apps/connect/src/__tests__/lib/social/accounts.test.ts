@@ -174,5 +174,7 @@ describe("helpers", () => {
     });
     const out = orderPosts([p("old", "video", "2026-12-01"), p("later", "live_upcoming", "2026-12-20"), p("new", "video", "2026-12-15"), p("soon", "live_upcoming", "2026-12-17"), p("now", "live_now", "2026-12-16")]);
     expect(out.map((x) => x.external_id)).toEqual(["now", "soon", "later", "new", "old"]);
+    const post = (id: string, kind: PostRow["kind"], published_at: string) => ({ ...p(id, kind, ""), published_at, starts_at: null });
+    expect(orderPosts([post("reel", "video", "2026-12-30"), post("photo", "post", "2026-12-31"), post("words", "post", "2026-12-29")]).map((x) => x.external_id)).toEqual(["photo", "reel", "words"]);
   });
 });

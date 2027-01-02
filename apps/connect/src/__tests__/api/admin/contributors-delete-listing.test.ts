@@ -248,6 +248,24 @@ describe("/api/admin/contributors/delete-listing", () => {
       expect(json.warnings[0]).toMatch(/images/);
     });
 
+    it("a deleted listing's recordings go too, every one of them; a listing that is only removed keeps its own", async () => {
+      rpcReturns({ success: true, outcome: "deleted", events: 0, places: 0, moved_placeholder: false });
+      const many = Array.from({ length: 1000 }, (_, n) => ({ id: `f${n}`, name: `${n}.mp3` }));
+      storageApi.list
+        .mockResolvedValueOnce({ data: [], error: null })
+        .mockResolvedValueOnce({ data: many, error: null })
+        .mockResolvedValueOnce({ data: [{ id: "last", name: "last.pdf" }], error: null });
+      expect((await (await POST(postReq({ id: TARGET_ID, confirmName: "x" }))).json()).warnings).toEqual([]);
+      expect(adminClient.storage.from).toHaveBeenLastCalledWith("series-media");
+      expect(storageApi.remove).toHaveBeenCalledTimes(2);
+      expect(storageApi.remove).toHaveBeenLastCalledWith([`${TARGET_ID}/last.pdf`]);
+
+      adminClient.storage.from.mockClear();
+      rpcReturns({ success: true, outcome: "removed", events: 0, places: 0, moved_placeholder: false });
+      await POST(postReq({ id: TARGET_ID, confirmName: "x" }));
+      expect(adminClient.storage.from).not.toHaveBeenCalledWith("series-media");
+    });
+
     it("a failed file removal is also only a warning", async () => {
       rpcReturns({ success: true, outcome: "deleted", events: 0, places: 0, moved_placeholder: false });
       storageApi.list.mockResolvedValueOnce({ data: [{ id: "f1", name: "logo.png" }], error: null });

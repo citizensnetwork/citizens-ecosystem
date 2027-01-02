@@ -256,7 +256,7 @@ function PlaceBody({ id, pl, onBack }: { id: any; pl: any; onBack?: any }) {
   const rows: Record<string, ReactNode> = {
     gallery: h(Photos, { key: 'gallery', images: photos, title: said('gallery', Str.gallery) }),
     events: here.upcoming.length ? h(Block, { key: 'events', id: 'events-here', title: said('events', Str.upcoming) }, eventCards(here.upcoming)) : null,
-    socials: accounts.length ? h(CP.SocialStrip, { key: 'socials', items: accounts, title: order ? order.titles.socials : undefined }) : null,
+    socials: accounts.length ? h(CP.SocialStrip, { key: 'socials', items: accounts, owner: org ? org.id : undefined, tone: window.CCLook.toneOf(org), title: order ? order.titles.socials : undefined }) : null,
     posts: posts.length ? h(Block, { key: 'posts', id: 'posts', title: '', label: said('posts', Str.posts) }, h(CP.PostStrip, { posts, title: said('posts', Str.posts), id: 'lp-posts', onRead: (pid: string, from: Element) => setReading({ id: pid, from }) })) : null,
   };
   const visit = h(React.Fragment, null,
@@ -370,7 +370,7 @@ function EventBody({ id, ev, onBack, onClose, part, update }: { id: any; ev: any
   const links = Object.keys(ev.socials || {}).some((k) => ev.socials[k]);
   const socials = updates.state !== 'loading' && ((posts && updates.state !== 'off') || accounts.length || links) ? h(React.Fragment, null,
     posts ? h(Block, { id: 'updates', title: window.MapV2Strings.sheet.updates.heading }, h(window.EventUpdates.Feed, { eventId: id, ownerId: ev.organizerId, updates, focusId: update })) : null,
-    accounts.length ? h(CP.SocialStrip, { items: accounts }) : null,
+    accounts.length ? h(CP.SocialStrip, { items: accounts, owner: org ? org.id : undefined, tone: window.CCLook.toneOf(org) }) : null,
     h(window.UI.SocialLinks, { socials: ev.socials, label: Str.followEvent })) : null;
   const known = window.DATA.eventCounts(ev);
   const people = h(React.Fragment, null,

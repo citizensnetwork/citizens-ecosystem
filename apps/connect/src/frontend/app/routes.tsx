@@ -12,6 +12,7 @@
 //    /do                    Do: the sentence, and everything there is to do
 //    /lets[/<activity>]     this week's Let's (opens from Do) [one of them: its room]
 //    /community             Kingdom Projects (opens from Do)
+//    /s/<slug>[/<uuid>]     a course, playlist or recording of an organisation [one part of it]
 //    /e/<uuid>              event              /p/<uuid>   place
 //    /e/<uuid>/updates/<uuid>  the event, opened at one of its updates
 //    /c/<slug>              Contributor        /me         my own profile
@@ -74,10 +75,10 @@ Object.keys(STATIC_PATHS).forEach((page) => {
 
 // Every first path segment this table owns. next.config.ts rewrites exactly these
 // to index.html (never a catch-all, which would shadow /api, /auth and static files).
-const PREFIXES = [...Object.keys(PAGE_BY_SEGMENT), 'map', 'discover', 'me', 'e', 'p', 'c', 'u', 'upgrade'];
+const PREFIXES = [...Object.keys(PAGE_BY_SEGMENT), 'map', 'discover', 'me', 'e', 'p', 'c', 's', 'u', 'upgrade'];
 
 // Every screen name the app can show (history.state.nav is trusted only for these).
-const PAGES = Object.keys(STATIC_PATHS).concat(['event', 'place', 'profile', 'intake-upgrade']);
+const PAGES = Object.keys(STATIC_PATHS).concat(['event', 'place', 'profile', 'series', 'intake-upgrade']);
 
 const HOME = () => ({ page: 'home', params: {} });
 const fallback = () => ({ ok: false, nav: HOME(), canonical: '/', legacy: true });
@@ -176,6 +177,15 @@ function navFromPath(pathname: string, search: string) {
     if (SLUG_RE.test(seg[1])) return resolved({ page: 'profile', params: { slug: seg[1] } }, '/c/' + seg[1], trimmed);
   }
 
+  // A course, playlist or recording by its slug (series.slug), and one part of it by its id.
+  if (head === 's' && (seg.length === 2 || (seg.length === 3 && isUuid(seg[2])))) {
+    const slug = seg[1].toLowerCase();
+    const item = seg.length === 3 ? seg[2].toLowerCase() : '';
+    if (!SLUG_RE.test(slug)) return fallback();
+    const canonical = '/s/' + slug + (item ? '/' + item : '');
+    return resolved({ page: 'series', params: item ? { slug, item } : { slug } }, canonical, trimmed || canonical !== path);
+  }
+
   // Citizen public profile: /u/<handle> (display as @handle; @ is not in the path).
   if (head === 'u' && seg.length === 2) {
     const handle = seg[1].toLowerCase();
@@ -210,6 +220,7 @@ function pathFor(nav, ctx) {
     case 'admin': return tabbed('admin', '/admin', ADMIN_TABS, p.tab).canonical;
     case 'messages': return isUuid(p.convId) ? '/messages/' + p.convId.toLowerCase() : '/messages';
     case 'lets': return isSlug(p.slug) ? '/lets/' + p.slug : '/lets';
+    case 'series': return isSlug(p.slug) ? '/s/' + p.slug + (isUuid(p.item) ? '/' + p.item.toLowerCase() : '') : null;
     case 'event': return isUuid(p.id) ? '/e/' + p.id.toLowerCase() + (isUuid(p.update) ? '/updates/' + p.update.toLowerCase() : '') : null;
     case 'place': return isUuid(p.id) ? '/p/' + p.id.toLowerCase() : null;
     case 'intake-upgrade': {
@@ -234,7 +245,7 @@ function accessFor(nav) {
   const page = nav && nav.page;
   const p = (nav && nav.params) || {};
   switch (page) {
-    case 'home': case 'explore': case 'do': case 'lets': case 'community': case 'event': case 'place': return 'public';
+    case 'home': case 'explore': case 'do': case 'lets': case 'community': case 'event': case 'place': case 'series': return 'public';
     case 'profile': return p.id || p.slug || p.handle ? 'public' : 'auth';
     case 'dashboard': return 'contributor';
     case 'admin': return 'admin';
@@ -247,7 +258,7 @@ function accessFor(nav) {
 function isEntityRoute(nav) {
   const page = nav && nav.page;
   const p = (nav && nav.params) || {};
-  return page === 'event' || page === 'place' || (page === 'profile' && !!(p.id || p.slug || p.handle));
+  return page === 'event' || page === 'place' || page === 'series' || (page === 'profile' && !!(p.id || p.slug || p.handle));
 }
 
 /**
@@ -377,7 +388,7 @@ function titleFor(nav, name) {
   if (page === 'home' || !page) return BASE_TITLE;
   let label = TITLES[page];
   if (!label) {
-    const fallbackWord = page === 'event' ? 'Event' : page === 'place' ? 'Place' : 'Profile';
+    const fallbackWord = page === 'event' ? 'Event' : page === 'place' ? 'Place' : page === 'series' ? 'Watch, hear, learn' : 'Profile';
     const clean = typeof name === 'string' ? name.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) : '';
     label = clean || fallbackWord;
   }

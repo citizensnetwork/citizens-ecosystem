@@ -16,7 +16,7 @@ describe("the later script", () => {
   it("every file the page lists is in exactly one of the scripts", () => {
     const html = readFileSync(join(process.cwd(), "src/frontend/index.html"), "utf8");
     const page = [...html.matchAll(/src="app\/([\w-]+\.tsx)\?v=/g)].map((m) => m[1]);
-    const built = [...list("appFileOrder"), ...list("laterFiles"), ...list("do"), ...list("find")];
+    const built = [...list("appFileOrder"), ...list("laterFiles"), ...list("do"), ...list("find"), ...list("social"), ...list("series")];
     expect(new Set(built).size).toBe(built.length);
     expect([...built].sort()).toEqual([...page].sort());
   });
@@ -52,6 +52,18 @@ describe("the later script", () => {
     const got = L.load("find");
     const scripts = [...document.head.querySelectorAll<HTMLScriptElement>("script[src]")];
     expect(scripts.map((s) => s.getAttribute("src"))).toEqual(["app/later-find.0123456789.js"]);
+    scripts[0].dispatchEvent(new Event("load"));
+    await expect(got).resolves.toBeUndefined();
+  });
+  it("fetches the courses, playlists and recordings with the sheet they are drawn with", async () => {
+    const L = loadFrontend("later.tsx", {}, document).CCLater as Later;
+    document.head.innerHTML = '<script type="text/plain" data-later="app/later.0123456789.js" data-later-series="app/later-series.0123456789.js"></script>';
+    const got = L.load("series");
+    const sheet = document.head.querySelector<HTMLLinkElement>('link[data-later-sheet="series"]')!;
+    expect(sheet.getAttribute("href")).toMatch(/^\/?assets\/series\.css\?v=\d{8}[a-z]$/);
+    const scripts = [...document.head.querySelectorAll<HTMLScriptElement>("script[src]")];
+    expect(scripts.map((s) => s.getAttribute("src"))).toEqual(["app/later-series.0123456789.js"]);
+    sheet.dispatchEvent(new Event("load"));
     scripts[0].dispatchEvent(new Event("load"));
     await expect(got).resolves.toBeUndefined();
   });

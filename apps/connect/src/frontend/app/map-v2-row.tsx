@@ -182,12 +182,15 @@ function Row(props) {
       onClick: () => setExpanded((v) => !v),
     }, stack ? str.showFewer : str.seeAll(total)));
 
-  // Edge tap scrolls the row (does not open the card) — same band language as Explore XRow.
+  // A tap on the edge scrolls the row (does not open the card), the same band as Explore's rows, unless the card there is wholly in view.
   const onEdgeTap = (e) => {
-    if (!floatNav || !arrows) return;
+    if (!floatNav || !arrows || !e.detail) return;      // Enter on a card has no place of its own: it opens the card
     const el = list.current;
     if (!el) return;
     const box = el.getBoundingClientRect();
+    const on = e.target instanceof Element ? e.target.closest('[data-mv2=\'hrow-item\']') : null;
+    const r = on && on.getBoundingClientRect();
+    if (r && r.width && r.left >= box.left - 1 && r.right <= box.right + 1) return;
     const x = e.clientX - box.left;
     const band = Math.max(48, box.width * 0.18);
     if (!edges.start && x < band) { e.preventDefault(); e.stopPropagation(); move(-1); }

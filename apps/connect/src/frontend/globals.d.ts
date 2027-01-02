@@ -196,6 +196,20 @@ declare global {
     // me-settings.tsx
     MeSettings: typeof import('./app/me-settings').MeSettings;
     MePhoto: typeof import('./app/me-photo').MePhoto;
+    // social-posts.tsx, social-view.tsx
+    SocialPosts: typeof import('./app/social-posts').SocialPosts;
+    SocialView: typeof import('./app/social-view').SocialView;
+    // series-lib.tsx, series-cards.tsx, series-sound.tsx, series-pages.tsx, series-edit.tsx
+    CCSeries: typeof import('./app/series-lib').CCSeries;
+    SeriesCard: typeof import('./app/series-cards').SeriesCard;
+    SeriesCover: typeof import('./app/series-cards').SeriesCover;
+    SeriesShelf: typeof import('./app/series-cards').SeriesShelf;
+    SeriesLearn: typeof import('./app/series-cards').SeriesLearn;
+    SeriesGoing: typeof import('./app/series-cards').SeriesGoing;
+    SeriesSound: typeof import('./app/series-sound').SeriesSound;
+    SeriesBar: typeof import('./app/series-sound').SeriesBar;
+    SeriesPage: typeof import('./app/series-pages').SeriesPage;
+    SeriesEdit: typeof import('./app/series-edit').SeriesEdit;
     // moment-view.tsx
     MomentView: typeof import('./app/moment-view').MomentView;
     MeEdit: typeof import('./app/me-edit').MeEdit;
