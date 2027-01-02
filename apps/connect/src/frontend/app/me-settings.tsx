@@ -123,7 +123,8 @@ function Settings({ app, page, onBack }: { app: App; page: boolean; onBack: () =
       row('connect', 'CalendarCheck', ons([connect.ask, connect.notify, connect.calendar])),
       row('map', 'Map', ons([quiet.weekly, quiet.soon, oneHand.on])),
       h(Look),
-      row('account', 'User', app.authed ? S.accountWhy : S.accountGuest)));
+      row('account', 'User', app.authed ? S.accountWhy : S.accountGuest)),
+    h('p', { className: 'me-copyright', 'data-copyright': '' }, window.CITIZENS.copyright));
 }
 
 export const MeSettings = { Settings };

@@ -5,9 +5,13 @@
   "country": "ZA",
   "locale": "en-ZA",
   "timeZone": "Africa/Johannesburg",
+  "owner": "Kingdom Expression",
+  "copyright": {
+    "about": "The line on every page with a foot, the sign-in screen and Settings (scripts/copyright.js). {year} is today's, {owner} the name above.",
+    "line": "© {year} {owner}"
+  },
   "contact": {
     "about": "Our own business number, on About and in its data block. Every link and every way of writing it comes from this one value.",
-    "name": "Kingdom Expression",
     "whatsapp": "+27 79 505 9783"
   },
   "openToSearch": {

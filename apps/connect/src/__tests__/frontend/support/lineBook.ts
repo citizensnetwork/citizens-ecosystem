@@ -33,6 +33,6 @@ export const LINES = {
   listing_line_choices: rowsOf("listing_line_choices").map((c): Record<string, Value> => ({ ...c, category: c.category || "" })),
   listing_rechecks: rowsOf("listing_rechecks"),
 };
-/** Always ahead: a day that has passed is no longer offered, and every run after 2027-01-01 failed on that. */
-const ahead = new Date().getFullYear() + 1;
+/** Next year's: a holiday that has passed is not offered, so a date typed in here would fail the day after it. */
+const ahead = new Date().getUTCFullYear() + 1;
 export const HOLIDAYS = [{ day: `${ahead}-01-01`, name: "New Year's Day" }, { day: `${ahead}-03-26`, name: "Good Friday" }];

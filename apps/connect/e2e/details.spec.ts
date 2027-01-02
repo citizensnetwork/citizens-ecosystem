@@ -1,8 +1,8 @@
 import { test, expect, type Page } from "@playwright/test";
 import { morePlace, openPortalWorld, OWNER, PLACE, type World } from "./support/portal-world";
 import { tagWorld } from "./support/tag-world";
-import { lineWorld, type Lined } from "./support/line-world";
 import { HOLIDAYS } from "../src/__tests__/frontend/support/lineBook";
+import { lineWorld, type Lined } from "./support/line-world";
 import { drawnAt, tooSmall } from "./support/room";
 
 // ════════════════════════════════════════════════════════════════════
