@@ -350,6 +350,10 @@
     "238_show_ends.sql": {
       "verdict": "citizens-only",
       "reason": "Connect: weekly shows and service times can say when they end (founder 2026-12-30). It changes the check and one list of 236, which the engine line does not have."
+    },
+    "239_social_post_words_and_video.sql": {
+      "verdict": "citizens-only",
+      "reason": "Connect: all the words of a connected account's post, its other pictures and its video's own file, so posts and videos open in Connect (founder 2027-01-01). It adds columns to contributor_social_posts (209), which the engine line does not have."
     }
   }
 }
