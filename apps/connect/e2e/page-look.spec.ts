@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { A11Y_TAGS } from "./support/a11y";
+import { drawnAt, tooSmall } from "./support/room";
 import { morePlace, openPortalWorld, OWNER, PLACE, type World } from "./support/portal-world";
 
 // Founder, 2026-12-29: how an organisation and each of its places look, changed in one editor that shows every place people see them, from "Your page on
@@ -285,6 +286,31 @@ test("the crown's wheel stands under the heading until the choices are here", as
   await expect(waiting).not.toContainText("Opening");
   letGo();
   await expect(editor(page).getByRole("heading", { name: "Pick a look" })).toBeVisible();
+});
+
+// Founder, 2027-01-01: "more zoomed out to fit more details on one page and not feel overwhelmed or claustrophobically close when they enter".
+for (const [width, height, least] of [[390, 844, 65], [360, 740, 45], [320, 640, 20]] as const) test(`opens with room at ${width}: every place they are seen is large enough to look at, and everything as easy to press`, async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width, height });
+  await open(page, "contributor", { orders: true });
+  // their page and their places stand beside each other
+  const [mine, places] = [(await editor(page).getByRole("heading", { name: "Your main page" }).boundingBox())!, (await editor(page).getByRole("heading", { name: "Places", exact: true }).boundingBox())!];
+  expect(Math.abs(mine.y - places.y)).toBeLessThan(2);
+  expect(places.x).toBeGreaterThan(mine.x + mine.width);
+  const small = editor(page).locator("[data-mv2='pl-mini'][data-see='page'] [data-mv2='pl-small']");
+  await expect.poll(async () => (await small.boundingBox())!.width).toBeGreaterThan(least);
+  const wrong: string[] = [];
+  for (const t of ["look", "photo", "colour", "words", "buttons", "order"]) {
+    await tab(page, t);
+    wrong.push(...(await tooSmall(editor(page))).map((x) => `${t}: ${x}`));
+    const wide = await editor(page).locator("[data-mv2='wz-ask']").evaluate((el) => el.scrollWidth - el.clientWidth);
+    if (wide > 1) wrong.push(`${t}: ${wide} px too wide`);
+    await test.info().attach(`room-${width}-${t}`, { body: await page.screenshot(), contentType: "image/png" });
+  }
+  expect(wrong).toEqual([]);
+  expect(await drawnAt(stage(page).locator("[data-mv2='studio-stage']"))).toBe(0.75);
+  await editor(page).locator("[data-mv2='wz-grab']").click();
+  expect(await drawnAt(stage(page).locator("[data-mv2='studio-stage']"))).toBe(1);
 });
 
 for (const theme of ["light", "dark"] as const) test(`can be read and used by everybody, ${theme}`, async ({ page }) => {
