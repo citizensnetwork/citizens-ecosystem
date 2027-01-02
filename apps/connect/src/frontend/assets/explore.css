@@ -694,6 +694,8 @@ body:has(.ex-backto) .cn-phone-crown{visibility:hidden}
 .so-crown{position:absolute;left:12px;top:12px;display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:99px;background:var(--ex-ink);box-shadow:0 0 0 1px color-mix(in srgb,var(--ex-gold) 60%,transparent)}
 .so-crown+.so-live{left:50px;top:15px}
 .so-pic[data-words]:has(.so-crown){padding-top:52px;align-items:flex-start}
+.so-words:has(~.so-crown){-webkit-line-clamp:6}      /* as many whole lines as stand under the crown */
+.so-words[data-long]:has(~.so-crown){-webkit-line-clamp:7}
 [data-social='citizens'] [data-mv2='row-brand']>svg{color:var(--accent-ink)}
 
 .cz .so-open{background:var(--ex-s0)}
