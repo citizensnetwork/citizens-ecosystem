@@ -26,8 +26,10 @@ interface SorterProps {
   /** What is in the list, and everything it stands among: what has nothing in it keeps its place (PageLookLib.moveTo). */
   rows: string[]; all: string[]; label: (k: string) => string; put: (all: string[], merge?: string) => void;
   off: string[]; flip: (k: string) => void; stays?: (k: string) => boolean; middle: (k: string) => ReactNode;
+  /** In place of the switch: what the line ends with. */
+  end?: (k: string) => ReactNode;
 }
-function Sorter({ rows, all, label, put, off, flip, stays, middle }: SorterProps) {
+function Sorter({ rows, all, label, put, off, flip, stays, middle, end }: SorterProps) {
   const list = useRef<HTMLUListElement>(null);
   const [drag, setDrag] = useState<{ k: string; dy: number } | null>(null);
   const start = useRef({ y: 0, step: 1, turn: 0 });
@@ -64,7 +66,7 @@ function Sorter({ rows, all, label, put, off, flip, stays, middle }: SorterProps
     return h('li', { key: k, 'data-row': k, 'data-off': away ? '' : undefined, 'data-held': held ? '' : undefined, style: held && drag ? { transform: 'translateY(' + drag.dy + 'px)' } : undefined },
       h('button', { type: 'button', 'data-mv2': 'pl-grip', 'aria-label': W().move(label(k)), onPointerDown: down(k), onPointerMove: move, onPointerUp: drop, onPointerCancel: drop, onKeyDown: key(k) }, h(Glyph, { name: 'GripVertical', size: 20 })),
       middle(k),
-      stays && stays(k) ? h('small', null, W().always) : h('button', { type: 'button', role: 'switch', 'aria-checked': away ? 'false' : 'true', 'aria-label': W().show(label(k)), 'data-mv2': 'pl-switch', onClick: () => flip(k) }, h('i')));
+      end ? end(k) : stays && stays(k) ? h('small', null, W().always) : h('button', { type: 'button', role: 'switch', 'aria-checked': away ? 'false' : 'true', 'aria-label': W().show(label(k)), 'data-mv2': 'pl-switch', onClick: () => flip(k) }, h('i')));
   }));
 }
 

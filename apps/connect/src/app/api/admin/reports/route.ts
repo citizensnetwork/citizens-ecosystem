@@ -46,9 +46,9 @@ export async function GET(request: NextRequest) {
   // profiles / contributors). Conversations and unknown types keep a generic label.
   const idsBy = (t: string) =>
     [...new Set(rows.filter((r) => r.target_type === t).map((r) => r.target_id))];
-  const [eventIds, placeIds, userIds, momentIds, commentIds, placePostIds, updateIds, letsIds, pollIds, askIds] = [idsBy("event"), idsBy("place"), idsBy("user"), idsBy("moment"), idsBy("comment"), idsBy("place_post"), idsBy("event_update"), idsBy("lets_activity"), idsBy("lets_poll"), idsBy("ask")];
+  const [eventIds, placeIds, userIds, momentIds, commentIds, placePostIds, updateIds, letsIds, pollIds, askIds, seriesIds] = [idsBy("event"), idsBy("place"), idsBy("user"), idsBy("moment"), idsBy("comment"), idsBy("place_post"), idsBy("event_update"), idsBy("lets_activity"), idsBy("lets_poll"), idsBy("ask"), idsBy("series")];
 
-  const [eventsRes, placesRes, usersRes, orgsRes, momentsRes, commentsRes, placePostsRes, updatesRes, letsRes, pollsRes, asksRes] = await Promise.all([
+  const [eventsRes, placesRes, usersRes, orgsRes, momentsRes, commentsRes, placePostsRes, updatesRes, letsRes, pollsRes, asksRes, seriesRes] = await Promise.all([
     eventIds.length
       ? supabase.from("events").select("id, title").in("id", eventIds)
       : Promise.resolve({ data: [] as { id: string; title: string }[] }),
@@ -89,6 +89,10 @@ export async function GET(request: NextRequest) {
     askIds.length
       ? supabase.from("asks").select("id, what, more, author_name").in("id", askIds)
       : Promise.resolve({ data: [] as { id: string; what: string; more: string | null; author_name: string }[] }),
+    // A playlist, course or recording on an organisation's page (migration 240). An admin can read one that is taken off too.
+    seriesIds.length
+      ? supabase.from("series").select("id, title, about").in("id", seriesIds)
+      : Promise.resolve({ data: [] as { id: string; title: string; about: string }[] }),
   ]);
 
   const nameMap = new Map<string, string>();
@@ -119,6 +123,10 @@ export async function GET(request: NextRequest) {
 
   for (const a of asksRes.data ?? []) {
     nameMap.set(`ask:${a.id}`, `Kingdom Needs, ${a.author_name} is looking for: ${[a.what, a.more].filter(Boolean).join(". ")}`);
+  }
+
+  for (const s of seriesRes.data ?? []) {
+    nameMap.set(`series:${s.id}`, [s.title, String(s.about ?? "").slice(0, 120)].filter(Boolean).join(": "));
   }
 
   const reports = rows.map((r) => {

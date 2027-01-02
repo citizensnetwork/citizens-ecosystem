@@ -118,7 +118,7 @@ describe("POST /api/reports", () => {
     expect(res.status).toBe(201);
   });
 
-  it.each(["lets_activity", "lets_poll", "ask"])("accepts a report about a %s (migrations 231 and 233)", async (target_type) => {
+  it.each(["lets_activity", "lets_poll", "ask", "series"])("accepts a report about a %s (migrations 231, 233 and 240)", async (target_type) => {
     mockClient.auth.getUser.mockResolvedValueOnce({ data: { user: { id: USER_ID } }, error: null });
     mockClient._chain._result.data = { id: NEW_REPORT_ID };
     const res = await POST(makeReq({ target_type, target_id: VALID_TARGET, reason: "spam" }));

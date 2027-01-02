@@ -55,6 +55,7 @@ beforeAll(() => {
   load("page-hero.tsx");
   load("pop-ups.tsx");
   load("listing-lines.tsx");
+  load("series-lib.tsx");
   load("contributor-profile.tsx");
   P = w.ContributorProfile as Api;
 });

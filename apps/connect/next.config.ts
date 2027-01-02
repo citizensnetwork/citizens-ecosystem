@@ -221,6 +221,9 @@ const nextConfig: NextConfig = {
       toListing("/e/:key/updates/:update", "e"),
       toListing("/p/:key", "p"),
       toListing("/c/:key", "c"),
+      // A course, playlist or recording of an organisation, and one part of it (migration 240).
+      toApp("/s/:slug"),
+      toApp("/s/:slug/:item"),
       toApp("/u/:handle"),
       // Token is required. A bare /upgrade is not a screen and stays a 404.
       toApp("/upgrade/:token"),

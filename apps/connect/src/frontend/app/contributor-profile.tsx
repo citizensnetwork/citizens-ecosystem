@@ -377,6 +377,7 @@ function Page({ id }: { id: any }) {
   };
   useEffect(() => { if (active === 'socials') read(); }, [active, moments.length, c && c.id, app.realUser && app.realUser.id]);   // eslint-disable-line react-hooks/exhaustive-deps
 
+  const shelf = window.CCSeries.useShelf(c ? c.id : null);
   if (!c) return app.entityStatus('profile', id) === 'loading' ? h(Parts.Loading) : h(window.UI.Empty, { icon: 'UserX', title: window.WORLD.term('partner', 'One') + ' not found' });
 
   const W = window.MapV2Strings.sheet;
@@ -479,6 +480,8 @@ function Page({ id }: { id: any }) {
   ];
   const first: ReactNode[] = [
     popUp && window.PopUps ? h(window.PopUps.SpotCard, { key: 'popup', popUp, contributor: c }) : null,
+    // their courses, playlists and recordings (migration 240): first, as the founder's drawing has them
+    h(window.CCSeries.Spot<object>, { key: 'series', name: 'SeriesShelf', when: shelf.cards.length > 0, props: { name: c.name, cards: shelf.cards, kinds: shelf.kinds } }),
     h(X.First, { key: 'first', x: extras }),
     links.length ? h(SocialLogos, { key: 'logos', links }) : null, gap('web'), gap('contact'), gap('where'),
     h(X.Rest, { key: 'lines', x: extras }, gap('lines')),

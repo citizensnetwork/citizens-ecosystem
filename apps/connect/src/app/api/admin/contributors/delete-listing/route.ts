@@ -42,6 +42,11 @@ export const dynamic = "force-dynamic";
 const RPC = "admin_remove_contributor_listing";
 /** Form-intake logos/covers live under `<user-id>/intake/` (see /api/intake/google-form). */
 const IMAGE_BUCKET = "event-images";
+/** The recordings, files and covers of its courses live under `<listing-id>/` (migration 240). */
+const SERIES_BUCKET = "series-media";
+/** How many files Storage lists at once, and how many times that one clean-up goes round. */
+const PAGE = 1000;
+const ROUNDS = 10;
 const MAX_CONFIRM_NAME = 200;
 
 type RpcResult = {
@@ -99,22 +104,24 @@ function refusal(result: RpcResult) {
 }
 
 /**
- * Best-effort: the intake logo/cover files of a listing that no longer exists.
+ * Best-effort: the files directly in one folder of a listing that no longer exists.
  * A failure must never fail the request (the database change already
  * committed) — it only becomes a warning. Returns whether it all worked.
  */
-async function removeIntakeImages(userId: string): Promise<boolean> {
+async function emptyFolder(bucket: string, folder: string): Promise<boolean> {
   try {
-    const folder = `${userId}/intake`;
-    const storage = createAdminClient().storage.from(IMAGE_BUCKET);
-    const { data, error } = await storage.list(folder, { limit: 1000 });
-    if (error) throw error;
-    // Sub-folders come back with a null id; only files are removed.
-    const paths = (data ?? []).filter((f) => f.id).map((f) => `${folder}/${f.name}`);
-    if (paths.length === 0) return true;
-    const { error: removeError } = await storage.remove(paths);
-    if (removeError) throw removeError;
-    return true;
+    const storage = createAdminClient().storage.from(bucket);
+    for (let round = 0; round < ROUNDS; round++) {
+      const { data, error } = await storage.list(folder, { limit: PAGE });
+      if (error) throw error;
+      // Sub-folders come back with a null id; only files are removed.
+      const paths = (data ?? []).filter((f) => f.id).map((f) => `${folder}/${f.name}`);
+      if (paths.length === 0) return true;
+      const { error: removeError } = await storage.remove(paths);
+      if (removeError) throw removeError;
+      if ((data ?? []).length < PAGE) return true;
+    }
+    return false;
   } catch (err) {
     console.warn("[/api/admin/contributors/delete-listing] storage cleanup failed", err);
     return false;
@@ -199,8 +206,12 @@ export async function POST(request: NextRequest) {
   const warnings: string[] = [];
   // A placeholder whose listing was claimed from another account: its logo and
   // cover were copied onto the claimant by URL, so the files are theirs now.
-  if (!result.moved_placeholder && !(await removeIntakeImages(id))) {
+  if (!result.moved_placeholder && !(await emptyFolder(IMAGE_BUCKET, `${id}/intake`))) {
     warnings.push("Its uploaded images couldn't be cleaned up. They're no longer linked to anything.");
+  }
+  // Its courses went with a deleted listing; a removed one keeps its row, hidden, and can come back, so its files stay with it.
+  if (!result.moved_placeholder && result.outcome === "deleted" && !(await emptyFolder(SERIES_BUCKET, id))) {
+    warnings.push("Its recordings couldn't be cleaned up. They're no longer linked to anything.");
   }
 
   return NextResponse.json({

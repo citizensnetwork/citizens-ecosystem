@@ -365,6 +365,7 @@ function PageSection({ ctx }) {
       looksWay(seen, canEdit ? T : { lookTitle: S().seeOnly, lookWhy: T.lookWhy }, ctx.seePage),
       // somebody who may only look reads them
       detailsWay(seen, 'contributor', () => (canEdit ? app.openCreate('contributor', c, { details: true }) : open('details')))] })),
+    h(window.SeriesEdit.List, { key: 'series', ctx }),      // courses, playlists and recordings (series-edit.tsx)
     h(Section, { key: 'ev', id: 'events', title: T.events, link: canEdit ? h(LinkButton, { label: T.newEvent, onClick: () => app.openCreate('event') }) : null },
       h(EventHeaps, { ctx }),
       more ? h(Row, { icon: 'CalendarDays', title: T.allEvents, count: events.length, onClick: () => open('events') }) : null),

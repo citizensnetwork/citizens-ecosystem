@@ -67,6 +67,8 @@ describe("pathFor ↔ navFromPath: every row of the route table", () => {
     [nav("event", { id: ID }), `/e/${ID}`],
     [nav("place", { id: ID }), `/p/${ID}`],
     [nav("profile", { slug: "impact-radio" }), "/c/impact-radio"],
+    [nav("series", { slug: "open-your-table-1a2b" }), "/s/open-your-table-1a2b"],
+    [nav("series", { slug: "open-your-table-1a2b", item: ID }), `/s/open-your-table-1a2b/${ID}`],
     [nav("profile", { id: ID }), `/c/${ID}`],
     [nav("profile", { handle: "grace_walker" }), "/u/grace_walker"],
     [nav("profile"), "/me"],
@@ -203,6 +205,9 @@ describe("malformed or unknown paths fall back to the map (ok=false, so the app 
     "/p/xyz",
     "/p/",
     "/c/Has_Caps",
+    "/s",
+    "/s/Has_Caps",
+    "/s/open-your-table-1a2b/not-a-lesson",
     "/c/has space",
     `/c/${"a".repeat(121)}`,
     "/messages/xyz",
@@ -388,7 +393,7 @@ describe("intake upgrade confirm link", () => {
 describe("PREFIXES: the server rewrites exactly these top-level paths, no more", () => {
   it("lists every first path segment the table owns", () => {
     expect([...R.PREFIXES].sort()).toEqual(
-      ["admin", "apply", "c", "community", "dashboard", "discover", "do", "e", "explore", "lets", "map", "me", "messages", "notifications", "onboarding", "p", "settings", "u", "upgrade"].sort(),
+      ["admin", "apply", "c", "community", "dashboard", "discover", "do", "e", "explore", "lets", "map", "me", "messages", "notifications", "onboarding", "p", "s", "settings", "u", "upgrade"].sort(),
     );
   });
   it("never claims a path the server owns", () => {
@@ -407,7 +412,7 @@ describe("stripBase / withBase: the prefix crossing", () => {
   const APP_PATHS = [
     "/", "/discover", "/explore", "/lets", "/community", "/messages", `/messages/${ID}`, "/notifications", "/settings", "/apply",
     "/onboarding", "/dashboard", "/dashboard/events", "/admin", "/admin/contributors", `/e/${ID}`, `/p/${ID}`,
-    "/c/harvest-hall", `/c/${ID}`, "/u/grace_walker", "/me", `/upgrade/${TOKEN}`, `/upgrade/${TOKEN}/decline`,
+    "/c/harvest-hall", `/c/${ID}`, "/s/open-your-table-1a2b", `/s/open-your-table-1a2b/${ID}`, "/u/grace_walker", "/me", `/upgrade/${TOKEN}`, `/upgrade/${TOKEN}/decline`,
   ];
 
   describe("with an empty base (the site root) nothing changes", () => {

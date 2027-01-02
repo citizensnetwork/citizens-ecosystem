@@ -38,7 +38,7 @@ function fairTurn(id, day: number) {
  * The page on a computer: two sections beside each other, and the ones that are one long row across the whole page. When an odd number
  * stand between two of those, the first of them takes the whole width too, so nothing stands beside a hole.
  */
-const ACROSS = ['top', 'watch'];
+const ACROSS = ['top', 'watch', 'series'];
 interface Cell { key: string; wide: boolean; card: ReactElement }
 function cellsOf(cards: ReactElement[]): Cell[] {
   const cells = cards.map((card) => ({ key: String(card.key), wide: ACROSS.indexOf(String(card.key)) !== -1, card }));
@@ -124,18 +124,23 @@ function Found({ x, s, q, room }: { x: Explore; s: Sheets; q: string; room: (id:
   const K = window.ExploreKit;
   const W = window.ExploreLib.W;
   const a = window.ExploreSheets.answersTo(x, q);
+  const shelf = window.CCSeries.useShelf('');
   if (!a.words.length) return null;
+  // courses, playlists and recordings that say it, or whose organisation or kind does
+  const learns = shelf.cards.filter((c) => window.ExploreLib.hits(a.words, [c.title, c.about, c.who, c.by, (shelf.kinds.find((k) => k.key === c.kind) || { plural: '' }).plural].join(' ')));
+  const none = a.none && !learns.length;
   const said = q.trim().slice(0, 60);
   const rooms = (list: typeof a.starts) => h(K.Pills, { label: W.startRooms, wrap: true, list: list.map((r): Chip => ({ id: r.reason.id, label: r.reason.title, go: () => room(r.room.id, r.reason.id) })) });
   return h(React.Fragment, null,
-    a.none ? h(React.Fragment, null, h(K.Head, { title: W.none }), h(K.Note, null, W.kingdom.noneWhy), h(K.Btn, { words: W.kingdom.ask, go: () => s.open('ask:' + said) }), h(K.Btn, { words: W.noneGo, quiet: true, go: () => s.open('eye:' + said) })) : null,
+    none ? h(React.Fragment, null, h(K.Head, { title: W.none }), h(K.Note, null, W.kingdom.noneWhy), h(K.Btn, { words: W.kingdom.ask, go: () => s.open('ask:' + said) }), h(K.Btn, { words: W.noneGo, quiet: true, go: () => s.open('eye:' + said) })) : null,
     a.starts.length ? h(React.Fragment, null, h(K.Head, { title: W.start }), rooms(a.starts)) : null,
     a.rows.length ? h(React.Fragment, null, h(K.Head, { title: W.found }), h(K.Lines, { rows: a.rows.map(s.line) })) : null,
+    learns.length ? h(React.Fragment, null, h(K.Head, { title: W.learn }), h(window.CCSeries.Spot<object>, { name: 'SeriesLearn', when: true, props: { cards: learns, kinds: shelf.kinds } })) : null,
     a.watch.length ? h(React.Fragment, null, h(K.Head, { title: W.watch }), h(K.Media, { list: a.watch })) : null,
     a.posts.length ? h(React.Fragment, null, h(K.Head, { title: W.updates }), h(K.Lines, { rows: a.posts.map((p): Line => ({ key: p.id, icon: 'horn', title: p.title || '', sub: (x.find('contributor:' + p.contributorId) || { title: '' }).title, go: () => s.open('post:' + p.id) })) })) : null,
     a.services.length ? h(React.Fragment, null, h(K.Head, { title: W.services }), h(K.Lines, { rows: a.services.map((g): Line => ({ key: g.id, icon: g.icon, title: g.name, sub: W.servicesWhy, go: () => s.open('svc:' + g.id) })) })) : null,
     a.close.rows.length || a.close.starts.length ? h(React.Fragment, null, h(K.Head, { title: W.kingdom.close }), a.close.starts.length ? rooms(a.close.starts) : null, a.close.rows.length ? h(K.Lines, { rows: a.close.rows.map(s.line) }) : null) : null,
-    a.none ? null : h(K.Head, { title: W.kingdom.notIt, link: W.kingdom.ask, go: () => s.open('ask:' + said) }));
+    none ? null : h(K.Head, { title: W.kingdom.notIt, link: W.kingdom.ask, go: () => s.open('ask:' + said) }));
 }
 
 /** "Find it in the Kingdom": its script is fetched when Explore opens (later.tsx, group 'find'), and nothing stands there until it is here. */
@@ -225,6 +230,7 @@ function Page() {
   const chosen = days.find((d) => d.at === at.day) || days[0];
   const joins = L.meetsAgain(rows);
   const learn = L.learning(L.once(rows));
+  const shelf = window.CCSeries.useShelf('');
   const visit = L.sites(L.once(rows), day);
   const glow = (pops[0] && pops[0].row.photo) || (rows.find((r) => !!r.photo) || { photo: '' }).photo;
   const lines = (list: Row[]) => h(K.Lines, { rows: list.slice(0, FEW).map(s.line) });
@@ -238,13 +244,16 @@ function Page() {
   const desk = window.MapV2Explore.useDesk();
   const bubbles = more.length || kept.off.length ? h(K.Bubbles, { key: 'more', id: 'more', title: W.more, list: more, choose: () => s.open('mine') }) : null;
   const added = at.up.filter(live).map(topic);
+  // courses, playlists and recordings (migration 240), and under them who teaches in person. Without any, the lines alone, further down
+  const series = shelf.cards.length ? h(K.Open, { key: 'series', id: 'learn' }, h(K.Head, { title: W.learn }), h(window.CCSeries.Spot<object>, { name: 'SeriesLearn', when: true, props: { cards: shelf.cards, kinds: shelf.kinds } }), learn.length ? lines(learn) : null) : null;
   const lists = [
     joins.length ? h(K.Open, { key: 'join', id: 'join' }, h(K.Head, { title: W.join, sub: W.joinWhy }), lines(joins)) : null,
-    learn.length ? h(K.Open, { key: 'learn', id: 'learn' }, h(K.Head, { title: W.learn }), lines(learn)) : null,
+    learn.length && !series ? h(K.Open, { key: 'learn', id: 'learn' }, h(K.Head, { title: W.learn }), lines(learn)) : null,
   ];
   const sites = visit.length ? h(K.Open, { key: 'sites', id: 'sites' }, h(K.Head, { title: W.visit, sub: W.visitWhy }), h(K.Sites, { list: visit })) : null;
   const cards = !rows.length ? [
     x.loaded ? h(K.Open, { key: 'empty', id: 'empty' }, h(K.Spot, { title: x.city ? W.empty(x.city) : W.emptyAll, text: W.emptyWhy, words: W.emptyGo, quiet: true, go: () => app.go('do') })) : null,
+    series,
     x.loaded ? kingdom : null,
     family,
     quiet,
@@ -255,6 +264,7 @@ function Page() {
     at.rooms.map((id) => rooms.find((r) => r.id === id)).map((r) => (r ? h(RoomCard, { key: r.id, x, s, room: r, pic: pics[r.id] || '', why: at.why[r.id] || '', pick: (id) => set({ why: { ...at.why, [r.id]: id } }), shrink: () => set({ rooms: at.rooms.filter((o) => o !== r.id) }) }) : null)),
     chosen ? h(K.Open, { key: 'days', id: 'days', days: true }, h(K.Head, { title: W.on, dates: true, link: W.allDates, go: () => s.open('cal') }), h(K.Days, { days, on: chosen.at, pick: (d) => set({ day: d }) }),
       h(K.Lines, { rows: chosen.rows.map((r) => ({ ...K.lineOf(r, L.under(r, now, true), () => open(r)), time: window.MapV2Time.clockTime(r.start) || '' })) })) : null,
+    series,
     home('artists'),
     // on a computer a row across the page follows the two that stand beside each other, and the short ones stand together, as the lists do
     ...(desk ? [home('biz'), watch] : [watch, home('biz')]),

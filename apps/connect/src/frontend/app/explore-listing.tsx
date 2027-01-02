@@ -166,6 +166,7 @@ function Body({ x, r, s, onMap, top, onFull, alone }: BodyProps) {
   const order = window.CCPortal.chosenOrder(own.display, r.type);
   const early = !!order && order.keys.indexOf('events') !== -1 && order.keys.filter((k) => FIRST_ROWS.indexOf(k) !== -1)[0] === 'events';
   const brand = r.type !== 'event' && r.tone ? { 'data-brand': '', style: window.CCLook.colour(r.tone) } : {};
+  const shelf = window.CCSeries.useShelf(r.type === 'contributor' && !own.preview ? r.id : null);
   const report = window.CCReport && !own.preview;
   const fullWords = r.type === 'event' ? W.fullEvent : W.full;
   // a message has its own wide button, unless they took it off the listing
@@ -182,7 +183,7 @@ function Body({ x, r, s, onMap, top, onFull, alone }: BodyProps) {
   ];
   return h(React.Fragment, null,
     h(K.Hero, { ...top, of: r, words, see: pics.photos.length ? { label: window.MapV2Strings.sheet.gallery.photoOf(1, pics.photos.length), go: (from) => pics.show(0, from) } : undefined }),
-    h(K.Acts, { list: acts, own: r.type === 'event' ? undefined : r.tone }), h(React.Fragment, null, ...parts),
+    h(K.Acts, { list: acts, own: r.type === 'event' ? undefined : r.tone }), h(window.CCSeries.Spot<object>, { key: 'series:' + r.key, name: 'SeriesShelf', when: shelf.cards.length > 0, props: { name: r.title, cards: shelf.cards, kinds: shelf.kinds } }), h(React.Fragment, null, ...parts),
     report ? h('div', { 'data-mv2': 'report-compact' }, h(window.CCReport.Action, {
       key: r.id, variant: 'sheet', targetType: r.type === 'contributor' ? 'user' : r.type, targetId: r.id, ownerId: r.type === 'contributor' ? r.id : r.ownerId, strings: window.MapV2Strings.report,
     })) : null,

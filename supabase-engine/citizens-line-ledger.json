@@ -354,6 +354,10 @@
     "239_social_post_words_and_video.sql": {
       "verdict": "citizens-only",
       "reason": "Connect: all the words of a connected account's post, its other pictures and its video's own file, so posts and videos open in Connect (founder 2027-01-01). It adds columns to contributor_social_posts (209), which the engine line does not have."
+    },
+    "240_series.sql": {
+      "verdict": "citizens-only",
+      "reason": "Connect: courses, playlists and recordings on an organisation's page (founder 2027-01-01). It leans on contributors (229), may_edit_listing_tags (234), content_comments (214, 231) and events, and holds Connect's own kinds and sources."
     }
   }
 }

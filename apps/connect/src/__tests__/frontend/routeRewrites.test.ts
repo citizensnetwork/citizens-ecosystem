@@ -72,6 +72,8 @@ describe("next.config.ts rewrites ↔ routes.tsx", () => {
       { page: "do", params: {} },
       { page: "lets", params: {} },
       { page: "community", params: {} },
+      { page: "series", params: { slug: "open-your-table-1a2b" } },
+      { page: "series", params: { slug: "open-your-table-1a2b", item: ID } },
       { page: "messages", params: {} },
       { page: "messages", params: { convId: ID } },
       { page: "notifications", params: {} },

@@ -4043,6 +4043,7 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
     if (nav.page === 'event') { const e = eventRows.find((x) => x.id === p.id); name = e && e.title; }
     else if (nav.page === 'place') { const x = placeRows.find((y) => y.id === p.id); name = x && x.name; }
     else if (nav.page === 'profile') { const c = contributors.find((y) => y.id === p.id); name = c && c.name; }
+    else if (nav.page === 'series') name = window.CCSeries.nameOf(p.slug);
     // the page this address was served with has a title of its own (scripts/search-head.js): it stays for as long as the address does
     document.title = SERVED && appPath() === SERVED.path ? SERVED.title : ROUTES.titleFor(nav, name);
   }, [nav, eventRows, placeRows, contributors]);

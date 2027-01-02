@@ -78,6 +78,7 @@ function SocialView({ items, at, go, close }: Props) {
   const ratio = shape || S.shapeOf(v, platform);
   const look = !video ? (pics.length ? 'post' : 'words') : ratio < 1 ? 'tall' : 'wide';
   const step = (d: number) => { const next = at + d; if (items[next]) go(next); };
+  useEffect(() => { if (video && window.SeriesSound) window.SeriesSound.pause(); }, [v.id, video]);      // one thing plays at a time
   const keys = useRef(step);
   keys.current = step;
 

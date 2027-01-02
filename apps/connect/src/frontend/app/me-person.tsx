@@ -15,6 +15,8 @@
 const h = React.createElement;
 const { useState, useMemo, useEffect, useRef } = React;
 
+type Learning = import('./series-lib').Mine;
+
 interface EventRow { id: string; title?: string; startsAt?: string; date?: string; endsAt?: string; status?: string; location?: string; category?: string; coverPhoto?: string; organizerId?: string; lat?: number; lng?: number }
 interface PlaceRow { id: string; name?: string; address?: string; category?: string; status?: string; coverPhoto?: string; lat?: number; lng?: number }
 interface Contributor { id: string; name?: string; profilePhoto?: string; location?: string; category?: string }
@@ -255,6 +257,7 @@ function Person({ app, mine, listing, onSpace }: { app: App; mine: EventRow[]; l
   const T = W();
   const { Row, Part } = window.MeIdentity;
   const to = (s: Space) => () => onSpace(s);
+  const busy = window.CCSeries.useMine(app.realUser ? app.realUser.id : '');      // what they are learning, hearing, and kept for later
   const quiet = h(window.QuietCorner.Corner, { onSettings: to('Settings'), onSaved: to('Saved'), onSuggest: to('Suggest') },
     app.isAdmin ? h(Row, { icon: 'ShieldCheck', title: T.admin, sub: T.adminWhy, onClick: () => app.go('admin'), hook: { 'data-door': 'admin' } }) : null,
     listing);
@@ -264,7 +267,7 @@ function Person({ app, mine, listing, onSpace }: { app: App; mine: EventRow[]; l
       h(YourPeople, { app, onAll: to('People') }), quiet));
   }
   return h('div', { className: 'me-person' },
-    h('div', null, h(Waiting, { app }), h(ComingUp, { app, mine, onCalendar: to('Calendar') }), h(YourPeople, { app, onAll: to('People') })),
+    h('div', null, h(Waiting, { app }), h(window.CCSeries.Spot<Learning>, { name: 'SeriesGoing', when: busy.going.length + busy.kept.length > 0, props: busy }), h(ComingUp, { app, mine, onCalendar: to('Calendar') }), h(YourPeople, { app, onAll: to('People') })),
     h('div', null, h(CanHelp, { app, onOpen: to('Services') }), app.myDetails.ready ? h(LookingFor, { app, mine, onChoose: to('Looking') }) : null, quiet));
 }
 
