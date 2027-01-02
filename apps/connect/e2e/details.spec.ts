@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { morePlace, openPortalWorld, OWNER, PLACE, type World } from "./support/portal-world";
 import { tagWorld } from "./support/tag-world";
 import { lineWorld, type Lined } from "./support/line-world";
+import { HOLIDAYS } from "../src/__tests__/frontend/support/lineBook";
 import { drawnAt, tooSmall } from "./support/room";
 
 // ════════════════════════════════════════════════════════════════════
@@ -65,7 +66,7 @@ test.describe("on a phone", () => {
     await expect(list(page)).toBeVisible();
     await go(page).click();
     await expect.poll(() => world.saved.length).toBe(1);
-    expect(world.saved[0]).toMatchObject({ _closed: ["2027-01-01"], _checked: ["hours"] });
+    expect(world.saved[0]).toMatchObject({ _closed: [HOLIDAYS[0].day], _checked: ["hours"] });
     await expect(go(page)).toHaveText("Everything here is live");
     await page.goBack();
     await expect(list(page)).toHaveCount(0);
@@ -115,13 +116,17 @@ test.describe("on a phone", () => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.setViewportSize({ width, height });
     await open(page, "place");
-    const inView = await list(page).locator("[data-mv2='dt-scroll']").evaluate((room) => { const r = room.getBoundingClientRect(); return [...room.querySelectorAll("[data-line]")].filter((l) => { const b = l.getBoundingClientRect(); return b.top >= r.top && b.bottom <= r.bottom + 0.5; }).length; });
-    expect(inView).toBeGreaterThanOrEqual(least);
+    const seen = await list(page).locator("[data-mv2='dt-scroll']").evaluate((room) => {
+      const r = room.getBoundingClientRect();
+      const ends = [...room.querySelectorAll("[data-line]")].map((l) => Math.round(l.getBoundingClientRect().bottom - r.top));
+      return { room: Math.round(r.height), ends: ends.slice(0, 8), inView: ends.filter((end) => end <= r.height + 0.5).length };
+    });
+    expect(seen.inView, `the list is ${seen.room} px tall and its answers end at ${seen.ends.join(", ")}`).toBeGreaterThanOrEqual(least);
     expect(await drawnAt(stage(page))).toBe(0.75);
     expect(await tooSmall(list(page))).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     // what is being answered is in sight on the small page, and still is once the page is as large as people get it
-    await line(page, "contact").locator("[data-mv2='dt-head']").click();
+    await line(page, "hours").locator("[data-mv2='dt-head']").click();
     const sight = () => stage(page).evaluate((room) => { const r = room.getBoundingClientRect(); const at = room.querySelector("[data-at]")!.getBoundingClientRect(); return at.top >= r.top - 1 && at.top < r.bottom; });
     await expect.poll(sight).toBe(true);
     await shot(page, `room-${width}`);
