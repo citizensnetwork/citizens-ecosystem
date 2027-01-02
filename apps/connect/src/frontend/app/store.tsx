@@ -640,8 +640,10 @@ function adaptPlace(r) {
 // bubble tied to one event/place). post_date is contributor-editable and is
 // what the feed sorts by, separate from created_at.
 function adaptNewsPost(r) {
-  const media = Array.isArray(r.media)
-    ? r.media.map((m) => ({ url: m.url || m, alt: (m && m.alt) || '' })).filter((m) => m.url)
+  // a post just made carries its photos as `media`; one that is read, as the rows of news_post_media
+  const stored = Array.isArray(r.media) ? r.media : Array.isArray(r.news_post_media) ? [...r.news_post_media].sort((a, b) => a.sort_order - b.sort_order) : null;
+  const media = stored
+    ? stored.map((m) => ({ url: m.url || m, alt: (m && m.alt) || '' })).filter((m) => m.url)
     : [];
   const image = r.image_url || r.image || (media[0] && media[0].url) || '';
   return {
@@ -3586,7 +3588,7 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
       try {
         const sb = window.CC_SUPABASE;
         if (!sb) return;
-        const { data, error } = await sb.from('news_posts').select('*').order('post_date', { ascending: false }).limit(200);
+        const { data, error } = await sb.from('news_posts').select('*, news_post_media(url, alt, sort_order)').order('post_date', { ascending: false }).limit(200);
         if (error) throw error;
         if (active && Array.isArray(data)) setNewsPosts(data.map(adaptNewsPost));
       } catch (e) { /* table may not exist yet until migration 167 is applied — feed stays empty */ }
@@ -3985,7 +3987,7 @@ function AppProvider({ children }: { children?: React.ReactNode }) {
       }
       setContributors((prev) => [...prev.filter((c) => c.id !== listing.id), listing]);
       contributorsRef.current = [...contributorsRef.current.filter((c) => c.id !== listing.id), listing];
-      commitNav({ page: 'profile', params: { id: listing.id } }, true, true);
+      commitNav({ page: 'profile', params: { id: listing.id, ...(nav.params.post ? { post: nav.params.post } : null) } }, true, true);
     })();
     return () => { active = false; };
   }, [nav.page, nav.params.slug, nav.params.id]);

@@ -229,8 +229,6 @@
 .ex-cover-words{position:absolute;left:18px;right:14px;bottom:18px;display:flex;flex-direction:column;gap:4px;font-size:var(--cn-fs-13);line-height:18px}
 .ex-cover-words b{font:600 var(--fs-3)/23px var(--font-display);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden}
 .ex .ex-cover>.ex-minus{position:absolute;right:11px;top:11px;background:color-mix(in srgb,var(--ex-ink) 50%,transparent)}
-.ex-post-pic{display:block;width:100%;height:200px;border-radius:28px;object-fit:cover}
-.ex-post{white-space:pre-line}
 .ex-melt{position:absolute;left:0;right:0;bottom:0;z-index:3;height:132px;pointer-events:none;background:linear-gradient(transparent,color-mix(in srgb,var(--ex-s0) 86%,transparent) 62%)}
 @media (prefers-reduced-motion:no-preference){
 .ex-card{animation:ex-in .32s ease-out}
@@ -689,3 +687,65 @@ body:has(.ex-backto) .cn-phone-crown{visibility:hidden}
   .so[data-look='words'] .so-open{min-height:min(620px,100%)}
 }
 @media (prefers-reduced-motion:reduce){.so-open,.so-main{animation:none}}
+
+/* ── Citizens Posts (citizens-posts.tsx, posts-view.tsx; founder, 2027-01-02) ──
+   The socials' own cards and frame, with the crown. Opened, a page's posts stand under each other, one to a screen: swipe up. */
+.so-card:is(button){padding:0;border:0;background:none;cursor:pointer}
+.so-crown{position:absolute;left:12px;top:12px;display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:99px;background:var(--ex-ink);box-shadow:0 0 0 1px color-mix(in srgb,var(--ex-gold) 60%,transparent)}
+.so-crown+.so-live{left:50px;top:15px}
+.so-pic[data-words]:has(.so-crown){padding-top:52px;align-items:flex-start}
+[data-social='citizens'] [data-mv2='row-brand']>svg{color:var(--accent-ink)}
+
+.cz .so-open{background:var(--ex-s0)}
+.cz .so-top{border-bottom:1px solid var(--ex-line)}
+.ex .cz-face{flex:none;border-radius:99px}
+.cz-face .ex-portrait{--p:44px;--p-r:99px}
+.ex .cz-who{flex:1;display:flex;flex-direction:column;align-items:flex-start;min-height:44px;justify-content:center;text-align:left}
+.cz-who>*{max-width:100%}
+.ex .cz-who>small{display:flex;align-items:center;gap:6px}
+.cz-mark{display:flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:99px;background:var(--ex-ink)}
+.cz-steps{display:none;gap:8px}
+.cz-roll{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;gap:12px;overflow:hidden auto;overscroll-behavior:contain;scroll-snap-type:y mandatory;padding:0 12px;scrollbar-width:none}
+.cz-roll::-webkit-scrollbar{display:none}
+/* the next one shows its edge under each, so there is something to swipe to */
+.cz-post,.cz-end{flex:none;display:flex;flex-direction:column;min-height:calc(100% - 34px);scroll-snap-align:start;scroll-snap-stop:always;border-radius:var(--radius-3xl);overflow:clip}
+.cz-post:first-child{margin-top:12px}
+.cz-post:last-child,.cz-end{min-height:calc(100% - 12px);margin-bottom:12px}
+.cz-post{background:var(--ex-s1);color:var(--ex-t1)}
+.cz-post[data-look='words']{background:var(--own,var(--ex-dark));color:var(--own-on,var(--ex-white))}
+.cz-in{flex:1;display:flex;flex-direction:column;--so-pad:18px;padding:18px var(--so-pad) 10px}
+.cz-post[data-look='words']>.cz-in{justify-content:center;padding:26px 22px 14px}
+.cz-in .so-shots>img{max-height:52dvh}
+.ex .cz-in>h2{margin-top:16px;font:600 var(--cn-fs-20)/27px var(--font-display);overflow-wrap:anywhere}
+.ex .cz-post[data-look='words'] h2{margin-top:0;font-size:var(--cn-fs-24);line-height:31px;text-wrap:balance}
+.ex .cz-in>.so-text{margin-top:8px}
+.ex .cz-post[data-look='words'] .so-text{margin-top:12px;font:500 var(--cn-fs-20)/30px var(--font-body);text-wrap:pretty}
+.ex .cz-post[data-look='words'] .so-text[data-size='mid']{font-size:var(--ex-fs-17);line-height:27px}
+.ex .cz-post[data-look='words'] .so-text[data-size='small']{font:400 var(--cn-fs-16)/25px var(--font-body)}
+.cz-in .so-text a{color:inherit;text-decoration:underline;text-underline-offset:3px}
+/* what people do with it stays in reach while a long one is read */
+.cz-post[data-on]>.cz-acts{position:sticky;bottom:0}
+.cz-acts{display:flex;flex-direction:column;gap:10px;padding:10px 14px 14px;background:inherit}
+.cz-react{min-height:44px}
+.cz-react [data-engage='chips']{flex-wrap:nowrap;justify-content:space-between;gap:6px}
+.cz-react [data-engage='react']{flex:1;justify-content:center;min-height:44px;border-color:transparent;background:color-mix(in srgb,currentColor 9%,transparent);color:inherit}
+.cz-post[data-look='words'] [data-engage='react']{background:color-mix(in srgb,var(--ex-white) 88%,transparent);color:var(--ex-ink)}
+.cz-react [data-engage='react'][aria-pressed='true'],.cz-post[data-look='words'] [data-engage='react'][aria-pressed='true']{background:var(--ex-gold);color:var(--ex-ink)}
+.cz-react [data-engage='note']{margin-top:8px;color:inherit}
+.cz-acts>div:last-child{display:flex;gap:8px}
+.ex .cz-acts [data-act]{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 16px;border-radius:99px;background:color-mix(in srgb,currentColor 12%,transparent);color:inherit;font-weight:600;white-space:nowrap}
+.ex .cz-acts [data-act='share']{background:var(--ex-gold);color:var(--ex-ink)}
+.cz-end{justify-content:center;gap:8px;padding:26px 18px;background:var(--ex-s1);text-align:center;align-items:center}
+.ex .cz-end>b{font-weight:500;color:var(--ex-t2)}
+.ex .cz-end>h2{font:600 var(--cn-fs-22)/29px var(--font-display)}
+.cz-end .ex-lines{align-self:stretch;margin-top:10px;text-align:left}
+.cz-talk{position:absolute;inset:0;z-index:1;display:flex;align-items:flex-end}
+.cz-talk>div{position:relative;width:100%;max-height:82%;overflow:hidden auto;overscroll-behavior:contain;padding:20px 18px calc(20px + env(safe-area-inset-bottom));border-radius:var(--radius-3xl) var(--radius-3xl) 0 0;background:var(--ex-s0);color:var(--ex-t1);animation:ex-fade var(--dur-base) ease-out}
+.ex.so .cz-talk .ex-rd{position:absolute;right:14px;top:12px}
+.cz-talk [data-engage='comments-title']{min-height:30px;padding-right:56px}
+.cz-post :is(button,a):focus-visible{outline:2px solid currentColor;outline-offset:-4px}
+@media (min-width:768px){
+  .cz .so-open{height:min(860px,100%)}
+}
+@media (hover:hover) and (pointer:fine){.cz-steps{display:flex}}
+@media (prefers-reduced-motion:reduce){.cz-talk>div{animation:none}}

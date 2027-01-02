@@ -7,7 +7,7 @@
  *   follower lists are read.
  * - Tokens travel in the Authorization header with an appsecret_proof (Meta's recommended hardening), never in a URL
  *   that could be logged. Only the one-time code exchange sends the app secret, server to server, as Meta requires.
- * - A Page's own video, and an Instagram video without licensed music, comes with the address of its file (good for a few days; the daily
+ * - A Page's own video, and an Instagram video without licensed music, comes with the address of its file (good for a few days; the next
  *   read brings the next one), so Connect can play it. Facebook's and Instagram's own players stand in where there is none.
  * - Every field from Meta is checked before it is kept: ids match a safe pattern (so they can be listed unquoted in a
  *   PostgREST filter), links must be on facebook.com or instagram.com, pictures and videos on Meta's media hosts (the same rule as
@@ -314,7 +314,7 @@ export async function instagramMedia(cfg: MetaConfig, igId: string, pageToken: s
   return newestFirst(data.map((m) => itemFromMedia(obj(m))).filter((i): i is MetaItem => i !== null));
 }
 
-/** A Page's current name and link (the daily refresh keeps the card in step with a rename). */
+/** A Page's current name and link (the refresh keeps the card in step with a rename). */
 export async function pageProfile(cfg: MetaConfig, pageId: string, pageToken: string, fetcher: Fetcher = fetch) {
   if (!PAGE_ID.test(pageId)) throw new MetaError("not_found");
   const p = await call(pageId, { fields: "id,name,link" }, { token: pageToken, cfg, fetcher });

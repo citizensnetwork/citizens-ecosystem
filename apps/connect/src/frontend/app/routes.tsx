@@ -15,6 +15,7 @@
 //    /e/<uuid>              event              /p/<uuid>   place
 //    /e/<uuid>/updates/<uuid>  the event, opened at one of its updates
 //    /c/<slug>              Contributor        /me         my own profile
+//    /c/<slug>/posts/<uuid>  the Contributor, opened at one of their posts
 //    /u/<handle>            citizen public profile (@handle; no @ in the path)
 //    /messages[/<uuid>]     inbox [+ thread]   /notifications  /settings
 //    /apply  /onboarding    Contributor wizards
@@ -168,12 +169,16 @@ function navFromPath(pathname: string, search: string) {
     return resolved({ page: 'event', params: { id, update } }, '/e/' + id + '/updates/' + update, trimmed || id !== seg[1] || update !== seg[3]);
   }
 
-  if (head === 'c' && seg.length === 2) {
+  if (head === 'c' && (seg.length === 2 || (seg.length === 4 && seg[2] === 'posts' && isUuid(seg[3])))) {
+    const post = seg.length === 4 ? seg[3].toLowerCase() : '';
+    const named = post ? { post } : {};
+    const tail = post ? '/posts/' + post : '';
+    const old = trimmed || post !== (seg[3] || '');
     if (isUuid(seg[1])) {
       const id = seg[1].toLowerCase();
-      return resolved({ page: 'profile', params: { id } }, '/c/' + id, trimmed || id !== seg[1]);
+      return resolved({ page: 'profile', params: { id, ...named } }, '/c/' + id + tail, old || id !== seg[1]);
     }
-    if (SLUG_RE.test(seg[1])) return resolved({ page: 'profile', params: { slug: seg[1] } }, '/c/' + seg[1], trimmed);
+    if (SLUG_RE.test(seg[1])) return resolved({ page: 'profile', params: { slug: seg[1], ...named } }, '/c/' + seg[1] + tail, old);
   }
 
   // Citizen public profile: /u/<handle> (display as @handle; @ is not in the path).
@@ -219,11 +224,12 @@ function pathFor(nav, ctx) {
     }
     case 'profile': {
       if (typeof p.handle === 'string' && HANDLE_RE.test(p.handle)) return '/u/' + p.handle.toLowerCase();
-      if (typeof p.slug === 'string' && SLUG_RE.test(p.slug)) return '/c/' + p.slug;
+      const tail = isUuid(p.post) ? '/posts/' + p.post.toLowerCase() : '';
+      if (typeof p.slug === 'string' && SLUG_RE.test(p.slug)) return '/c/' + p.slug + tail;
       if (p.id === undefined || p.id === null || p.id === '') return '/me';
       const slug = ctx && ctx.slugFor ? ctx.slugFor(p.id) : null;
-      if (typeof slug === 'string' && SLUG_RE.test(slug)) return '/c/' + slug;
-      return isUuid(p.id) ? '/c/' + p.id.toLowerCase() : null;
+      if (typeof slug === 'string' && SLUG_RE.test(slug)) return '/c/' + slug + tail;
+      return isUuid(p.id) ? '/c/' + p.id.toLowerCase() + tail : null;
     }
     default: return STATIC_PATHS[nav.page] || null;
   }

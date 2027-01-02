@@ -263,9 +263,9 @@ function withHosts(x: Explore, r: Row, e: Row, line: Line): Line {
   return names ? { ...line, sub: [line.sub, window.MapV2Strings.sheet.withHosts(names)].filter(Boolean).join(', ') } : line;
 }
 /** What an organisation posted, as a line. */
-function postLine(x: Explore, p: PostIn, go: () => void): Line {
+function postLine(x: Explore, p: PostIn): Line {
   const by = x.find('contributor:' + p.contributorId);
-  return { key: p.id, pic: window.UI.safeUrl(p.image) || undefined, face: by ? { name: by.title, photo: by.photo, colour: K.colourOf(by) } : undefined, title: p.title || '', sub: W.postBy(by ? by.title : '', postDay(p)), go };
+  return { key: p.id, pic: window.UI.safeUrl(p.image) || undefined, face: by ? { name: by.title, photo: by.photo, colour: K.colourOf(by) } : undefined, title: p.title || '', sub: W.postBy(by ? by.title : '', postDay(p)), go: () => window.CitizensPosts.open(p) };
 }
 
 // ── the stack ───────────────────────────────────────────────────────
@@ -340,16 +340,8 @@ function useSheets(x: Explore, page: PageDoors) {
     if (k === 'suggest') return { title: Q.suggest, body: h(window.QuietCorner.Suggest, { app, onDone: close }) };
     if (k === 'artists') {
       return { title: W.topics.artists, why: W.artistsWhy, body: h(K.Lines, { rows: L.artistItems(x.rows, app.newsPosts, x.now).map(({ row, post }) => (post
-        ? postLine(x, post, () => open('post:' + post.id))
+        ? postLine(x, post)
         : line(row))) }) };
-    }
-    if (k === 'post') {
-      const p = app.newsPosts.find((n) => n.id === a);
-      const by = p ? x.find('contributor:' + p.contributorId) : null;
-      if (!p) return null;
-      const pic = window.UI.safeUrl(p.image);
-      return { title: p.title || '', why: by ? W.postBy(by.title, postDay(p)) : '', body: h(React.Fragment, null, pic ? h(K.Pic, { src: pic, className: 'ex-post-pic' }) : null, h('p', { className: 'ex-quote ex-post' }, p.body || ''),
-        by ? h(K.Lines, { rows: [{ key: 'by', face: { name: by.title, photo: by.photo, colour: K.colourOf(by) }, title: by.title, sub: by.what, go: () => open('l:' + by.key) }] }) : null) };
     }
     if (k === 'mine') {
       const pics = L.roomPics(x.rows, x.all, x.now);

@@ -1,7 +1,7 @@
 /**
  * Connected accounts (migrations 209 and 210): storing what was read, for the owner's route
  * (/api/contributor/[handle]/social-accounts), the Meta and TikTok login callbacks (/api/social/meta/*,
- * /api/social/tiktok/*) and the daily refresh (/api/cron/social-sync).
+ * /api/social/tiktok/*) and the refresh (/api/cron/social-sync).
  *
  * The tables are written ONLY here, with the service-role client, and only after the caller has been
  * checked (the listing's owner, the cron secret, or Meta's or TikTok's signed callback). Nothing a client
@@ -297,7 +297,7 @@ export async function connectYouTube(
 }
 
 /**
- * The daily refresh of one stored channel (3 units: the channel again, so a renamed channel or a
+ * The refresh of one stored channel (3 units: the channel again, so a renamed channel or a
  * new handle shows, then its uploads). On a failure the card says why; a channel that no
  * longer exists is marked "needs attention" (it stays, with its last items, until the owner acts).
  * A failure does not move last_synced_at, so the next run tries it first.
@@ -484,7 +484,7 @@ export async function connectMetaPage(
 }
 
 /**
- * The daily refresh of one Facebook or Instagram account with its sealed Page token. A failure leaves the last items and
+ * The refresh of one Facebook or Instagram account with its sealed Page token. A failure leaves the last items and
  * says why on the owner's card; a token Meta no longer accepts (or one that will not open) marks the account "needs
  * attention" so the card offers Connect again. last_synced_at only moves on success.
  */
@@ -650,7 +650,7 @@ export async function readTikTokTokens(admin: Admin, key: Buffer, account: Pick<
 }
 
 /**
- * The daily refresh of one TikTok account. The access token lasts about a day, so it is renewed first when it is
+ * The refresh of one TikTok account. The access token lasts about a day, so it is renewed first when it is
  * close to expiry (TikTok may hand back a new refresh token too: both are sealed again at once, before anything else
  * can fail). A failure leaves the last items and says why on the owner's card; a token TikTok no longer accepts marks
  * the account "needs attention" so the card offers Connect again. last_synced_at only moves on success.

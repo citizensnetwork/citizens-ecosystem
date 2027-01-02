@@ -135,7 +135,8 @@ test("every smaller item is a row with a menu: a post, a connected account (foun
   await dialog(page).getByRole("button", { name: "See it", exact: true }).click();
   const profile = page.locator('[data-screen="profile"]');
   await expect(profile.getByRole("tab", { name: "Socials" })).toHaveAttribute("aria-selected", "true");
-  await expect(profile).toContainText("The queue moves twice as fast.");
+  await profile.locator("[data-social='citizens'] .so-card", { hasText: "A second grinder" }).click();      // a card with a photo shows its title; the words are in the post
+  await expect(page.getByRole("dialog", { name: /^Posts from / })).toContainText("The queue moves twice as fast.");
 });
 
 test("How others see you: from their page to a place of theirs and back, asking first about what is not live", async ({ page }, info) => {

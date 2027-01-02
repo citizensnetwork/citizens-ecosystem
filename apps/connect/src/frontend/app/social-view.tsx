@@ -33,7 +33,7 @@ function Play({ v, platform, poster }: { v: Item; platform: string; poster: stri
 }
 
 /** All the pictures of a post: one stands still, several go sideways. */
-function Pictures({ list }: { list: string[] }) {
+function Pictures({ list, alts }: { list: string[]; alts?: string[] }) {
   const [at, setAt] = useState(0);
   const [gone, setGone] = useState<string[]>([]);
   const here = list.filter((u) => gone.indexOf(u) === -1);
@@ -42,7 +42,7 @@ function Pictures({ list }: { list: string[] }) {
   return h(React.Fragment, null,
     h('div', { className: 'so-shots', 'data-many': many ? '' : undefined, tabIndex: many ? 0 : undefined, role: many ? 'group' : undefined, 'aria-label': many ? W().pictures(here.length) : undefined,
       onScroll: many ? (e: React.UIEvent<HTMLDivElement>) => { const el = e.currentTarget; setAt(Math.round(Math.abs(el.scrollLeft) / Math.max(1, el.clientWidth))); } : undefined },
-      here.map((src) => h('img', { key: src, src, alt: '', decoding: 'async', draggable: false, referrerPolicy: 'no-referrer', onError: () => setGone((was) => was.concat(src)) }))),
+      here.map((src) => h('img', { key: src, src, alt: (alts && alts[list.indexOf(src)]) || '', decoding: 'async', draggable: false, referrerPolicy: 'no-referrer', onError: () => setGone((was) => was.concat(src)) }))),
     many ? h('div', { className: 'so-dots', 'aria-hidden': 'true' }, here.map((src, i) => h('i', { key: src, 'data-on': i === at ? '' : undefined }))) : null);
 }
 
@@ -144,5 +144,6 @@ function SocialView({ items, at, go, close }: Props) {
       look === 'wide' ? null : h('div', { className: 'so-foot' }, steps, acts))), document.body);
 }
 
+SocialView.Pictures = Pictures;
 export { SocialView };
 window.SocialView = SocialView;

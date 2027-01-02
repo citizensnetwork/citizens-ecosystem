@@ -129,7 +129,7 @@ function Below({ x, r, s, all }: { x: Explore; r: Row; s: Sheets; all?: () => vo
     opened ? h(X.RoomCard, { key: opened.id, x, s, room: opened, pic: needs.pics[opened.id] || '', why, pick: setWhy, shrink: () => setRoom('') }) : null,
     out.rows.length ? h(X.Outings, { key: 'biz', x, s }) : null,
     fresh.length ? h(K.Open, { key: 'fresh', id: 'fresh' }, h(K.Head, { title: W.newWeek }), h(K.Faces, { rows: fresh, open })) : null,
-    news.length ? h(K.Open, { key: 'news', id: 'news' }, h(K.Head, { title: W.below.news }), h(K.Lines, { rows: news.map((p) => about.postLine(x, p, () => s.open('post:' + p.id))) })) : null,
+    news.length ? h(K.Open, { key: 'news', id: 'news' }, h(K.Head, { title: W.below.news }), h(K.Lines, { rows: news.map((p) => about.postLine(x, p)) })) : null,
     online.length ? h(K.Open, { key: 'online', id: 'online' }, h(K.Head, { title: W.below.online }), h(K.Lines, { rows: online.slice(0, NEWS).map(person) })) : null,
     lets.length || ideas.length ? h(K.Open, { key: 'lets', id: 'lets' }, h(K.Head, { title: W.below.lets }), h(K.Lines, { rows: lets.map(s.line).concat(ideas.map(idea)) })) : null,
     watch.length ? h(K.Open, { key: 'watch', id: 'watch' }, h(K.Head, { title: W.watch }), h(K.Media, { list: watch })) : null,

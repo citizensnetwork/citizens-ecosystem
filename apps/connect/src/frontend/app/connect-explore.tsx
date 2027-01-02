@@ -132,7 +132,7 @@ function Found({ x, s, q, room }: { x: Explore; s: Sheets; q: string; room: (id:
     a.starts.length ? h(React.Fragment, null, h(K.Head, { title: W.start }), rooms(a.starts)) : null,
     a.rows.length ? h(React.Fragment, null, h(K.Head, { title: W.found }), h(K.Lines, { rows: a.rows.map(s.line) })) : null,
     a.watch.length ? h(React.Fragment, null, h(K.Head, { title: W.watch }), h(K.Media, { list: a.watch })) : null,
-    a.posts.length ? h(React.Fragment, null, h(K.Head, { title: W.updates }), h(K.Lines, { rows: a.posts.map((p): Line => ({ key: p.id, icon: 'horn', title: p.title || '', sub: (x.find('contributor:' + p.contributorId) || { title: '' }).title, go: () => s.open('post:' + p.id) })) })) : null,
+    a.posts.length ? h(React.Fragment, null, h(K.Head, { title: W.updates }), h(K.Lines, { rows: a.posts.map((p): Line => ({ key: p.id, icon: 'horn', title: p.title || '', sub: (x.find('contributor:' + p.contributorId) || { title: '' }).title, go: () => window.CitizensPosts.open(p) })) })) : null,
     a.services.length ? h(React.Fragment, null, h(K.Head, { title: W.services }), h(K.Lines, { rows: a.services.map((g): Line => ({ key: g.id, icon: g.icon, title: g.name, sub: W.servicesWhy, go: () => s.open('svc:' + g.id) })) })) : null,
     a.close.rows.length || a.close.starts.length ? h(React.Fragment, null, h(K.Head, { title: W.kingdom.close }), a.close.starts.length ? rooms(a.close.starts) : null, a.close.rows.length ? h(K.Lines, { rows: a.close.rows.map(s.line) }) : null) : null,
     a.none ? null : h(K.Head, { title: W.kingdom.notIt, link: W.kingdom.ask, go: () => s.open('ask:' + said) }));

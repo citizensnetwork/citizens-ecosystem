@@ -2,7 +2,7 @@
 //  Citizens Connect — Connected accounts (portal › Social): YouTube (Phase 1), Facebook + Instagram (Phase 2), TikTok (Phase 3).
 //  ------------------------------------------------------------------
 //  The owner pastes their channel's link, their @handle, or a link to any of their videos. Connect's server finds
-//  the channel with ONE server key (the organiser never sees or makes a key) and reads its public videos once a day,
+//  the channel with ONE server key (the organiser never sees or makes a key) and reads its public videos through the day,
 //  so the public listing can show "Latest videos" and a "Live" chip. With Automatic updates on, the owner can also
 //  have upcoming livestreams suggested as events (they wait under Today, like every other suggestion).
 //

@@ -354,6 +354,10 @@
     "239_social_post_words_and_video.sql": {
       "verdict": "citizens-only",
       "reason": "Connect: all the words of a connected account's post, its other pictures and its video's own file, so posts and videos open in Connect (founder 2027-01-01). It adds columns to contributor_social_posts (209), which the engine line does not have."
+    },
+    "241_social_sync_timer.sql": {
+      "verdict": "citizens-only",
+      "reason": "Connect: the database's own timer calls the read of connected accounts every 15 minutes (founder 2027-01-02). It is about contributor_social_accounts (209), which the engine line does not have."
     }
   }
 }

@@ -6,7 +6,7 @@
  * disallows its feeds), so this is the sanctioned way in.
  *
  * Quota (10,000 units a day by default): channels.list, playlistItems.list and videos.list cost
- * 1 unit each, so a connect is 3 units (4 from a video link) and a daily refresh is 3. search.list
+ * 1 unit each, so a connect is 3 units (4 from a video link) and a refresh is 3. search.list
  * (100 units) is never used: upcoming livestreams and premieres already appear in the channel's
  * uploads playlist, and videos.list says which ones they are.
  *

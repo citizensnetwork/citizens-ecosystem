@@ -62,7 +62,9 @@ async function installNews(page: Page, posts: Post[]) {
 }
 
 const sheet = (page: Page) => page.locator("[data-mv2='sheet']");
-const reader = (page: Page) => page.locator("[data-mv2='news-card']");
+// where every post of an organisation opens (citizens-posts.tsx, posts-view.tsx; founder, 2027-01-02)
+const reader = (page: Page) => page.getByRole("dialog", { name: /^Posts from / });
+const current = (page: Page) => reader(page).locator(".cz-post[data-on]");
 const card = (page: Page) => sheet(page).locator("[data-mv2='card2'][data-news]").first();
 
 async function openSheetNews(page: Page, seed: Seed, posts: Post[]) {
@@ -167,7 +169,7 @@ async function sheetUnchanged(page: Page, snap: string | null, scroll: number, u
   expect(await page.evaluate(() => document.getElementById("root")?.hasAttribute("inert"))).toBe(false);
 }
 
-test("tapping a news card opens the reader, and every close leaves the sheet where it was", async ({ page }) => {
+test("tapping a news card opens that post, and every close leaves the sheet where it was", async ({ page }) => {
   const seed = smallSeed(FIXED_NOW) as Seed;
   const c = seed.contributors[2];
   await openSheetNews(page, seed, postsFor(c.id, rich().concat(filler())));
@@ -175,113 +177,139 @@ test("tapping a news card opens the reader, and every close leaves the sheet whe
 
   const opened = await openReader(page);
   const dialog = reader(page);
-  await expect(dialog).toHaveAttribute("role", "dialog");
   await expect(dialog).toHaveAttribute("aria-modal", "true");
-  await expect(dialog).toHaveAttribute("aria-labelledby", "mv2-news-title");
-  await expect(page.locator("#mv2-news-title")).toBeFocused();
-  await expect(page.locator("[data-mv2='news-from']")).toHaveText(c.full_name);
-  const body = await page.locator("[data-mv2='news-body']").innerText();
+  await expect(dialog.getByRole("button", { name: "Close", exact: true })).toBeFocused();
+  await expect(dialog.locator(".cz-who b")).toHaveText(c.full_name);
+  await expect(current(page).locator("h2")).toHaveText("Fresh update");
+  const body = await current(page).locator(".so-text").innerText();
   expect(body).toContain("\n\n");
   expect(body).toContain("• Item, 06:00–09:00");
-  const link = page.locator("[data-mv2='news-link']");
+  const link = current(page).locator(".so-text a");
+  await expect(link).toHaveCount(1);
   await expect(link).toHaveAttribute("href", "https://example.org/line-up");
   await expect(link).toHaveAttribute("target", "_blank");
-  await expect(link).toHaveAttribute("rel", /noopener/);
-  await expect(link).toHaveAttribute("rel", /noreferrer/);
-  expect(body).toContain("http://insecure.example/stay stays plain.");
-  expect(body).toContain("javascript:alert(1) stays plain.");
-  expect(body).toContain("**not markdown**");
-  await expect(page.locator("[data-mv2='news-body'] a")).toHaveCount(1);
+  await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  for (const plain of ["http://insecure.example/stay stays plain.", "javascript:alert(1) stays plain.", "**not markdown**"]) expect(body).toContain(plain);
   expect(await page.evaluate(() => document.documentElement.style.overflow)).toBe("hidden");
   expect(await page.evaluate(() => document.getElementById("root")?.inert)).toBe(true);
 
-  // Tab starts at the title, then Back, Close, then the link; trap wraps link → Back.
-  const newsBack = page.locator("[data-mv2='news-back']");
+  // the focus never leaves it: round from the last control to the first and back
   await page.keyboard.press("Tab");
-  await expect(newsBack).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("button", { name: "Close news post" })).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(link).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(newsBack).toBeFocused();
-  await page.keyboard.press("Shift+Tab");
-  await expect(link).toBeFocused();
+  expect(await dialog.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+  for (let i = 0; i < 40; i++) await page.keyboard.press("Tab");
+  expect(await dialog.evaluate((el) => el.contains(document.activeElement))).toBe(true);
 
-  // A drag that starts on the scrim must not move the sheet.
-  const scrim = page.locator("[data-mv2='news']");
-  const box = await scrim.boundingBox();
-  if (!box) throw new Error("no scrim");
-  await page.mouse.move(box.x + 6, box.y + 6);
-  await page.mouse.down();
-  await page.mouse.move(box.x + 6, box.y + 160, { steps: 6 });
-  await page.mouse.up();
-  await expect(sheet(page)).toHaveAttribute("data-snap", opened.snap || "");
-  await expect(dialog).toBeVisible();
-
-  await page.getByRole("button", { name: "Close news post" }).click();
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await sheetUnchanged(page, opened.snap, opened.scroll, opened.url, opened.idx);
 
   const again = await openReader(page);
-  await page.locator("[data-mv2='news']").click({ position: { x: 4, y: 4 } });
+  await page.keyboard.press("Escape");
   await sheetUnchanged(page, again.snap, again.scroll, again.url, again.idx);
 
   const third = await openReader(page);
-  await page.keyboard.press("Escape");
-  await sheetUnchanged(page, third.snap, third.scroll, third.url, third.idx);
-
-  const fourth = await openReader(page);
   await page.goBack();
-  await sheetUnchanged(page, fourth.snap, fourth.scroll, fourth.url, fourth.idx);
+  await sheetUnchanged(page, third.snap, third.scroll, third.url, third.idx);
 });
 
-test.describe("the same reader on the profile page", () => {
-  test("opens from a profile news card, which keeps its line breaks in the card", async ({ page }) => {
+const top = (page: Page) => reader(page).locator(".cz-roll").evaluate((el) => {
+  const on = el.querySelector<HTMLElement>(".cz-post[data-on]")!;
+  return Math.round(on.getBoundingClientRect().top - el.getBoundingClientRect().top);
+});
+
+test.describe("on a Contributor's page", () => {
+  const P = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+  const four = (): Partial<Post>[] => [1, 2, 3, 4].map((n) => ({ id: P(n), title: `Post ${n}`, body: n === 2 ? "A long line of it. ".repeat(120) : `Words of post ${n}.`, image_url: n === 3 ? fixtureImageUrl(1) : null, post_date: `2026-10-0${9 - n}`, created_at: new Date(FIXED_NOW - n * 86_400_000).toISOString() }));
+  async function openPage(page: Page, path = "") {
     const seed = smallSeed(FIXED_NOW) as Seed;
     const c = seed.contributors[2];
-    await installNews(page, postsFor(c.id, rich()));
+    await installNews(page, postsFor(c.id, four()));
     await mockMapNetwork(page, seed);
     await mockContributorDetail(page, seed, { gallery: 0 });
-    await page.goto(`/c/${c.contributor_slug}?map=v2`);
+    await page.goto(`/c/${c.contributor_slug}${path}?map=v2`);
     const profile = page.locator("[data-screen='profile']");
-    await expect(profile.getByRole("heading", { level: 1, name: c.full_name })).toBeVisible({ timeout: 15_000 });
+    await expect(profile.getByRole("heading", { level: 1, name: c.full_name, includeHidden: true })).toBeVisible({ timeout: 15_000 });
+    return { c, profile };
+  }
+
+  test("the row is called Citizens Posts, its cards wear the crown, and the one pressed opens with the rest of them under it", async ({ page }) => {
+    const { c, profile } = await openPage(page);
     await profile.getByRole("tab", { name: "Socials" }).click();
-    await profile.locator("[data-section='blog'] [data-mv2='row-fold']").click();
-    const button = profile.getByRole("button", { name: /Fresh update/ });
-    await expect(button).toBeVisible();
-    await expect(button.locator("p").last()).toHaveClass(/line-clamp-3/);
-    await expect(button.locator("p").last()).toHaveClass(/whitespace-pre-line/);
-    await button.click();
-    await expect(reader(page)).toBeVisible();
-    await expect(page.locator("#mv2-news-title")).toBeFocused();
-    const body = await page.locator("[data-mv2='news-body']").innerText();
-    expect(body).toContain("\n\n");
-    await expect(page.locator("[data-mv2='news-link']")).toHaveAttribute("href", "https://example.org/line-up");
-    expect(await page.evaluate(() => document.documentElement.style.overflow)).toBe("hidden");
+    await profile.getByRole("button", { name: "Citizens Posts" }).click();
+    const cards = profile.locator("[data-social='citizens'] .so-card");
+    await expect(cards).toHaveCount(4);
+    await expect(cards.locator(".so-crown")).toHaveCount(4);
+    await expect(cards.nth(1)).toHaveAttribute("href", `/c/${c.contributor_slug}/posts/${P(2)}`);
+    await cards.nth(1).click();
+    await expect(current(page).locator("h2")).toHaveText("Post 2");
+    await expect.poll(() => top(page)).toBe(0);
+    await expect(reader(page).locator(".cz-post")).toHaveCount(4);
+
+    // a long one: what people do with it stays in reach, and an arrow reads on before it goes to the next
+    await expect(current(page).getByRole("button", { name: "Share" })).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press("ArrowDown");
+    await expect(current(page).locator("h2")).toHaveText("Post 2");
+    await expect.poll(() => top(page)).toBeLessThan(-50);
+    for (let i = 0; i < 12 && (await current(page).locator("h2").textContent()) === "Post 2"; i++) { await page.keyboard.press("ArrowDown"); await page.waitForTimeout(350); }
+    await expect(current(page).locator("h2")).toHaveText("Post 3");
+    await expect.poll(() => top(page)).toBe(0);
+    await page.keyboard.press("ArrowDown");
+    await expect(current(page).locator("h2")).toHaveText("Post 4");
+
+    // on their own page already: the name only closes it
+    await reader(page).locator(".cz-who").click();
+    await expect(reader(page)).toHaveCount(0);
+    await expect(cards.nth(1)).toBeFocused();
+    expect(new URL(page.url()).pathname).toBe(`/c/${c.contributor_slug}`);
+  });
+
+  test("a shared link opens that post over the page, and closing it leaves the page", async ({ page }) => {
+    await openPage(page, "/posts/" + P(3));
+    await expect(current(page).locator("h2")).toHaveText("Post 3");
+    await expect.poll(() => top(page)).toBe(0);
     await page.keyboard.press("Escape");
     await expect(reader(page)).toHaveCount(0);
-    await expect(button).toBeFocused();
-    expect(page.url()).toContain(`/c/${c.contributor_slug}`);
+    await expect(page.locator("[data-screen='profile'] h1")).toBeVisible();
+  });
+
+  test.describe("with a finger", () => {
+    test.use({ hasTouch: true, isMobile: true, viewport: { width: 360, height: 640 } });
+    test("a swipe up goes to the next post and stops there; its edge shows before that", async ({ page }) => {
+      await openPage(page, "/posts/" + P(1));
+      await expect(current(page).locator("h2")).toHaveText("Post 1");
+      const next = reader(page).locator(".cz-post").nth(1);
+      await expect(next).toBeInViewport();
+      const cdp = await page.context().newCDPSession(page);
+      const touch = (type: "touchStart" | "touchMove" | "touchEnd", y?: number) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: y === undefined ? [] : [{ x: 180, y }] });
+      await touch("touchStart", 540);
+      for (let y = 510; y > 180; y -= 30) { await touch("touchMove", y); await page.waitForTimeout(12); }
+      await touch("touchEnd");
+      await expect(current(page).locator("h2")).toHaveText("Post 2");
+      await expect.poll(() => top(page)).toBe(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+    });
   });
 });
 
 test.describe("a wide screen with a fine pointer", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test("the same centred card opens over the side panel", async ({ page }) => {
+  test("it stands in the middle, with a button for the one before and the next", async ({ page }) => {
     const seed = smallSeed(FIXED_NOW) as Seed;
     const c = seed.contributors[2];
     await openSheetNews(page, seed, postsFor(c.id, rich()));
     await expect(sheet(page)).toHaveAttribute("data-wide", "1");
     await card(page).click();
-    await expect(reader(page)).toBeVisible();
-    const geom = await page.locator("[data-mv2='news-card']").evaluate((el) => {
+    const geom = await reader(page).evaluate((el) => {
       const r = el.getBoundingClientRect();
-      return { left: r.left, right: window.innerWidth - r.right, width: r.width };
+      return { left: r.left, right: window.innerWidth - r.right, width: r.width, bottom: window.innerHeight - r.bottom };
     });
     expect(Math.abs(geom.left - geom.right)).toBeLessThan(2);
-    expect(geom.width).toBeLessThanOrEqual(560);
-    await page.keyboard.press("Escape");
+    expect(geom.width).toBeLessThanOrEqual(520);
+    expect(geom.bottom).toBeGreaterThanOrEqual(0);
+    await expect(reader(page).getByRole("button", { name: "The one before" })).toBeDisabled();
+    await reader(page).getByRole("button", { name: "The next one" }).click();
+    await expect(current(page).locator("h2")).toHaveText("Older update");
+    await page.mouse.click(6, 400);
     await expect(reader(page)).toHaveCount(0);
     await expect(sheet(page)).toHaveAttribute("data-wide", "1");
     await expect(card(page)).toBeFocused();
@@ -291,7 +319,7 @@ test.describe("a wide screen with a fine pointer", () => {
 test.describe("awkward posts at a phone width", () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
-  test("no image, a broken image, an empty body and a 5,000-character body stay inside the card", async ({ page }) => {
+  test("no image, a broken image, an empty body and a 5,000-character body stay inside the screen", async ({ page }) => {
     const seed = smallSeed(FIXED_NOW) as Seed;
     const c = seed.contributors[2];
     const long = ("Line of the weekly note. ".repeat(250)).slice(0, 5000);
@@ -299,49 +327,34 @@ test.describe("awkward posts at a phone width", () => {
     await openSheetNews(page, seed, postsFor(c.id, [
       { id: "empty", title: "Empty body", body: "", image_url: null },
       { id: "plain", title: "No picture", body: "Just the words.", image_url: null },
-      { id: "broken", title: "Broken picture", body: "The picture failed.", image_url: "http://localhost:3100/broken-news.png" },
+      { id: "broken", title: "Broken picture", body: "The picture failed.", image_url: "https://broken.example/broken-news.png" },
       { id: "long", title: "A very long note", body: long, image_url: null },
     ]));
 
     const openNamed = async (title: string) => {
       await sheet(page).locator("[data-mv2='card2'][data-news]", { hasText: title }).click();
-      await expect(reader(page)).toBeVisible();
+      await expect(current(page).locator("h2")).toHaveText(title);
     };
 
     await openNamed("Empty body");
-    await expect(page.locator("[data-mv2='news-body']")).toHaveCount(0);
-    await expect(page.locator("[data-mv2='news-img']")).toHaveCount(0);
+    await expect(current(page).locator(".so-text, img")).toHaveCount(0);
     await page.keyboard.press("Escape");
 
     await openNamed("No picture");
-    await expect(page.locator("[data-mv2='news-img']")).toHaveCount(0);
-    await expect(page.locator("[data-mv2='news-body']")).toHaveText("Just the words.");
+    await expect(current(page).locator("img")).toHaveCount(0);
+    await expect(current(page).locator(".so-text")).toHaveText("Just the words.");
     await page.keyboard.press("Escape");
 
     await openNamed("Broken picture");
-    await expect(page.locator("[data-mv2='news-img']")).toHaveCount(0);
-    await expect(page.locator("#mv2-news-title")).toBeVisible();
+    await expect(current(page).locator("img")).toHaveCount(0);
+    await expect(current(page).locator("h2")).toBeVisible();
     await page.keyboard.press("Escape");
 
     await openNamed("A very long note");
-    const fit = await page.evaluate(() => {
-      const card = document.querySelector("[data-mv2='news-card']") as HTMLElement;
-      const scroll = document.querySelector("[data-mv2='news-scroll']") as HTMLElement;
-      const head = document.querySelector("[data-mv2='news-head']") as HTMLElement;
-      const cr = card.getBoundingClientRect();
-      return {
-        cardBottom: cr.bottom,
-        view: window.innerHeight,
-        scrolls: scroll.scrollHeight > scroll.clientHeight + 1,
-        headTop: head.getBoundingClientRect().top,
-        scrollTop: scroll.getBoundingClientRect().top,
-        body: (document.querySelector("[data-mv2='news-body']") as HTMLElement).textContent || "",
-      };
-    });
-    expect(fit.cardBottom).toBeLessThanOrEqual(fit.view + 1);
-    expect(fit.scrolls).toBe(true);
-    expect(fit.headTop).toBeLessThan(fit.scrollTop);
-    expect(fit.body).toHaveLength(5000);
+    const fit = await reader(page).evaluate((el) => ({ bottom: el.getBoundingClientRect().bottom, view: window.innerHeight, wide: el.scrollWidth <= el.clientWidth, body: el.querySelector(".cz-post[data-on] .so-text")!.textContent!.length }));
+    expect(fit.bottom).toBeLessThanOrEqual(fit.view + 1);
+    expect(fit.wide).toBe(true);
+    expect(fit.body).toBe(5000 - 1);      // the space at its end is not words
     await page.keyboard.press("Escape");
     await expect(sheet(page)).toBeVisible();
   });

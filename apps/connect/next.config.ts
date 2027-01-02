@@ -221,6 +221,7 @@ const nextConfig: NextConfig = {
       toListing("/e/:key/updates/:update", "e"),
       toListing("/p/:key", "p"),
       toListing("/c/:key", "c"),
+      toListing("/c/:key/posts/:post", "c"),
       toApp("/u/:handle"),
       // Token is required. A bare /upgrade is not a screen and stays a 404.
       toApp("/upgrade/:token"),

@@ -8,6 +8,11 @@ let rows: Row[] = [];
 let metaRows: Row[] = [];
 let tiktokRows: Row[] = [];
 let readError: { code: string } | null = null;
+/** How many YouTube channels there are, and what the database says to a ticket. */
+let channels = 3;
+let ticketOk: unknown = true;
+let ticketError: { code: string } | null = null;
+const rpc = vi.fn(async () => ({ data: ticketOk, error: ticketError }));
 const calls: unknown[][] = [];
 /** Answers the YouTube read with `rows`, the Facebook/Instagram read with `metaRows` and the TikTok read with `tiktokRows`. */
 function from(table: string) {
@@ -21,10 +26,10 @@ function from(table: string) {
     };
   }
   chain.then = (res: (v: unknown) => unknown) =>
-    Promise.resolve({ data: readError ? null : platforms.includes("youtube") ? rows : platforms.includes("tiktok") ? tiktokRows : metaRows, error: readError }).then(res);
+    Promise.resolve({ data: readError ? null : platforms.includes("youtube") ? rows : platforms.includes("tiktok") ? tiktokRows : metaRows, count: channels, error: readError }).then(res);
   return chain;
 }
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => ({ from })) }));
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => ({ from, rpc })) }));
 const refreshYouTube = vi.fn();
 const refreshMeta = vi.fn();
 const refreshTikTok = vi.fn();
@@ -33,7 +38,7 @@ vi.mock("@/lib/social/accounts", async () => {
   return { ...actual, refreshYouTube: (...a: unknown[]) => refreshYouTube(...a), refreshMeta: (...a: unknown[]) => refreshMeta(...a), refreshTikTok: (...a: unknown[]) => refreshTikTok(...a) };
 });
 
-const { GET } = await import("@/app/api/cron/social-sync/route");
+const { GET, youtubeMinutes } = await import("@/app/api/cron/social-sync/route");
 const req = (auth?: string) => new Request("http://localhost/api/cron/social-sync", { headers: auth ? { Authorization: auth } : {} });
 const row = (i: number): Row => ({
   id: `acc-${i}`, contributor_id: `org-${i}`, platform: "youtube", external_id: `UC${String(i).padStart(22, "0")}`,
@@ -58,6 +63,10 @@ beforeEach(() => {
   metaRows = [];
   tiktokRows = [];
   readError = null;
+  channels = 3;
+  ticketOk = true;
+  ticketError = null;
+  rpc.mockClear();
   calls.length = 0;
   refreshYouTube.mockReset();
   refreshYouTube.mockResolvedValue({ ok: true });
@@ -93,10 +102,56 @@ describe("GET /api/cron/social-sync", () => {
     expect(q).toContainEqual(["eq", "contributors.contributor_status", "approved"]);
     expect(q).toContainEqual(["eq", "contributors.contributor_hidden", false]);
     expect(q).toContainEqual(["is", "contributors.deleted_at", null]);
-    expect(q.find((c) => c[0] === "or")![1]).toMatch(/^last_synced_at\.is\.null,last_synced_at\.lt\.\d{4}-/);
-    expect(q).toContainEqual(["order", "last_synced_at", { ascending: true, nullsFirst: true }]);
+    expect(q).toContainEqual(["order", "updated_at", { ascending: true }]);
     expect(refreshYouTube).toHaveBeenCalledWith(expect.anything(), stripped(row(1)), KEY);
     expect(refreshMeta).not.toHaveBeenCalled();
+  });
+
+  /** Minutes ago, in the two halves of what is due: an account that works, and one that needs its owner. */
+  const waits = () => calls.filter((c) => c[1] === "or").map((c) => {
+    const m = /^and\(status\.eq\.active,updated_at\.lt\.([^)]+)\),and\(status\.eq\.needs_attention,updated_at\.lt\.([^)]+)\)$/.exec(c[2] as string)!;
+    return [m[1], m[2]].map((t) => Math.round((Date.now() - Date.parse(t)) / 60_000));
+  });
+
+  it("leaves alone what was looked at in the last 12 minutes, and asks for one that needs its owner once a day", async () => {
+    await GET(req(`Bearer ${SECRET}`));
+    expect(waits()).toEqual([[12, 1200]]);
+  });
+
+  it("makes YouTube channels wait longer when there are many, so a day stays within Google's 10,000 units", async () => {
+    channels = 200;
+    await GET(req(`Bearer ${SECRET}`));
+    expect(waits()).toEqual([[108, 1200]]);
+    for (const n of [0, 1, 22, 23, 100, 500, 2_600]) expect((n * 3 * 1440) / youtubeMinutes(n)).toBeLessThanOrEqual(8_000);
+    expect(youtubeMinutes(5)).toBe(12);
+  });
+
+  describe("called by the database's timer", () => {
+    const ticket = "a1".repeat(32);
+
+    it("runs on a ticket the database says yes to", async () => {
+      expect(await (await GET(req(`Bearer ${ticket}`))).json()).toMatchObject({ youtube: { refreshed: 3 } });
+      expect(rpc).toHaveBeenCalledWith("take_social_sync_ticket", { p_ticket: ticket });
+    });
+
+    it("reads nothing on a used or made-up ticket, when the database can't say, or when the timer isn't there", async () => {
+      ticketOk = false;
+      expect((await GET(req(`Bearer ${ticket}`))).status).toBe(401);
+      ticketOk = null;
+      ticketError = { code: "PGRST202" };
+      expect((await GET(req(`Bearer ${ticket}`))).status).toBe(401);
+      expect(calls).toEqual([]);
+    });
+
+    it("never asks the database about anything that isn't shaped like a ticket", async () => {
+      for (const bad of ["Bearer nope", `Bearer ${ticket}0`, `Bearer ${ticket.toUpperCase()}`, `bearer ${ticket}`, ticket, ""]) expect((await GET(req(bad))).status).toBe(401);
+      expect(rpc).not.toHaveBeenCalled();
+    });
+
+    it("isn't asked when Vercel's own secret is right", async () => {
+      await GET(req(`Bearer ${SECRET}`));
+      expect(rpc).not.toHaveBeenCalled();
+    });
   });
 
   it("with Meta set up, refreshes Facebook and Instagram accounts too, each with Meta's settings and the token key", async () => {
@@ -139,7 +194,7 @@ describe("GET /api/cron/social-sync", () => {
     expect(busy.youtube).toMatchObject({ stopped: null });
   });
 
-  it("a quota refusal stops the run; the rest is left for tomorrow", async () => {
+  it("a quota refusal stops the run; the rest is left for the next one", async () => {
     rows = Array.from({ length: 20 }, (_, i) => row(i));
     refreshYouTube.mockResolvedValue({ ok: false, code: "quota" });
     const body = (await (await GET(req(`Bearer ${SECRET}`))).json()).youtube;

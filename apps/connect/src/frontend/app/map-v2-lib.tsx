@@ -21,8 +21,7 @@
 //  Also: countBucket(n), the rounded-down public follower label ("1.1k", "12k", "1.2M") that is never shown below 1,000
 //  (tracker P2-08: a small ministry is not shown with a low number).
 //
-//  Also: trapFocus(root) and lockBehind(), shared by the QR dialog and the photo
-//  viewer (issue #223). The news reader keeps its own copy until it moves over.
+//  Also: trapFocus(root) and lockBehind(), shared by everything that opens over the page (issue #223).
 //
 //  Public surface: window.MapV2.
 // ════════════════════════════════════════════════════════════════════
@@ -34,7 +33,7 @@ const LEGACY_THEME_KEY = 'cc_map_theme';
 // Bump the ?v= whenever assets/map-v2.css changes: the service worker is
 // cache-first for same-origin static files. Root-absolute, plus the path prefix when the app is served under one
 // (/citizens/connect, C39): routes.tsx loads first and owns it.
-const CSS_HREF = (window.CC_ROUTES ? window.CC_ROUTES.appUrl : (p) => p)('/assets/map-v2.css?v=20270101a');
+const CSS_HREF = (window.CC_ROUTES ? window.CC_ROUTES.appUrl : (p) => p)('/assets/map-v2.css?v=20270102a');
 const SHELL_CSS_HREF = (window.CC_ROUTES ? window.CC_ROUTES.appUrl : (p) => p)('/assets/connect-shell.css?v=20270101a');
 const EXPLORE_CSS_HREF = (window.CC_ROUTES ? window.CC_ROUTES.appUrl : (p) => p)('/assets/explore.css?v=20270102a');
 

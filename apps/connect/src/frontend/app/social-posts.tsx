@@ -17,6 +17,8 @@ export interface Item {
   id: string; kind: string; title: string; url: string; thumbnail?: string | null; published_at?: string | null; starts_at?: string | null;
   /** all of its words, its other pictures, and the file of a video that may play here (migration 239); each only where there is one */
   text?: string; pictures?: string[]; video?: string;
+  /** a title of its own, where there is one (a Citizens Post has: citizens-posts.tsx) */
+  head?: string;
 }
 /** One of a list that opens: what it is, whose, and where it was posted. */
 export interface Entry extends Item { owner: string; platform: string }
@@ -34,6 +36,7 @@ const clamp = (r: number) => Math.min(WIDE, Math.max(TALL, r));
 /** What it says: a short first line with more under it is its heading, and the rest its words. */
 function wordsOf(v: Item): { head: string; words: string } {
   const all = (v.text || '').trim() || v.title;
+  if (v.head) return { head: v.head, words: all };
   const cut = all.indexOf('\n');
   const first = (cut === -1 ? all : all.slice(0, cut)).trim();
   return cut !== -1 && first.length <= LABEL_MAX ? { head: first, words: all.slice(cut).trim() } : { head: '', words: all };
@@ -69,8 +72,8 @@ function whenOf(v: Item, now: number): string {
 let show: ((s: Shown) => void) | null = null;
 function open(s: Shown) { if (show && s.items[s.at]) show(s); }
 
-interface CardProps { item: Item; platform: string; now: number; prefix: string; live?: boolean; source?: string; tone?: string; onOpen?: () => void }
-function Card({ item: v, platform, now, prefix, live, source, tone, onOpen }: CardProps) {
+interface CardProps { item: Item; platform: string; now: number; prefix: string; live?: boolean; flag?: string; source?: string; tone?: string; onOpen?: () => void }
+function Card({ item: v, platform, now, prefix, live, flag, source, tone, onOpen }: CardProps) {
   const [shape, setShape] = useState(0);
   const [bad, setBad] = useState('');
   const pic = v.thumbnail && v.thumbnail !== bad ? window.UI.safeUrl(v.thumbnail) : '';
@@ -81,8 +84,8 @@ function Card({ item: v, platform, now, prefix, live, source, tone, onOpen }: Ca
   const meta = [whenOf(v, now), source].filter(Boolean).join(' \u00b7 ');
   // a new tab, a middle click: the original, as the link says. A plain press: here
   const press = (e: React.MouseEvent) => { if (!onOpen || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); onOpen(); };
-  return h('a', {
-    className: 'so-card', href: v.url, target: '_blank', rel: 'noopener noreferrer', 'data-video': v.kind, 'data-tap': onOpen ? '' : undefined, 'aria-haspopup': onOpen ? 'dialog' : undefined,
+  return h(v.url ? 'a' : 'button', {
+    className: 'so-card', ...(v.url ? { href: v.url, target: '_blank', rel: 'noopener noreferrer' } : { type: 'button' }), 'data-video': v.kind, 'data-tap': onOpen ? '' : undefined, 'aria-haspopup': onOpen ? 'dialog' : undefined,
     'aria-labelledby': [title ? id + '-t' : id + '-w', id + '-m'].join(' '), onClick: press,
     onPointerDown: onOpen ? () => { window.CCLater.load('social').catch(() => {}); } : undefined,      // on its way while the finger is still down
     style: { ...window.CCLook.colour(tone), '--so-r': String(pic ? shape || shapeOf(v, platform) : POST) },
@@ -92,7 +95,8 @@ function Card({ item: v, platform, now, prefix, live, source, tone, onOpen }: Ca
         onLoad: (e: React.SyntheticEvent<HTMLImageElement>) => { const i = e.currentTarget; if (i.naturalWidth && i.naturalHeight) setShape(clamp(i.naturalWidth / i.naturalHeight)); } })
         : h('span', { id: id + '-w', className: 'so-words', 'data-long': words.length > 180 ? 'very' : words.length > 80 ? 'yes' : undefined }, words),
       plays(v) && v.kind !== 'live_upcoming' ? h('span', { className: 'so-play', 'aria-hidden': 'true' }, h(window.Icon, { name: 'Play', size: 20, fill: 'currentColor' })) : null,
-      live ? h('span', { className: 'so-live' }, W().live) : null),
+      platform === 'citizens' ? h('span', { className: 'so-crown', 'aria-hidden': 'true' }, h(window.CrownMark, { size: 17 })) : null,
+      live || flag ? h('span', { className: 'so-live' }, flag || W().live) : null),
     title ? h('b', { id: id + '-t' }, title) : null, title ? ' ' : null,
     h('small', { id: id + '-m' }, meta));
 }
