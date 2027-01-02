@@ -71,6 +71,7 @@ const CONNECT_ROOT_PAGES = Object.freeze([
   'e',
   'p',
   'c',
+  's',
   'u',
   'upgrade',
 ]);
