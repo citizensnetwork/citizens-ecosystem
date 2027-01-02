@@ -24,7 +24,7 @@ const { Chip, Chips, Head } = window.WizardKit;
 const W = () => window.MapV2Strings.palette;
 const safe = (url: string) => window.UI.safeUrl(url) || '';
 
-const STUDIED = 72;               // dots across: enough to see what a picture is made of
+const STUDIED = 96;               // dots across: enough to see what a picture is made of
 const GLASS = 112;                // px: the glass, and...
 const DOTS = 11;                  // ...how many dots of the picture it shows across
 const TALL = 210;                 // px: the picture under it at most
@@ -72,13 +72,25 @@ function Lens({ url, name, take }: { url: string; name: string; take: (hex: stri
   const [img, setImg] = useState<HTMLImageElement | null>(null);
   const [size, setSize] = useState({ w: 0, h: 0 });
   const [at, setAt] = useState<Spot>({ x: 0.5, y: 0.5 });
+  const spot = useRef<Spot>(at);      // where it is this instant: a quick hand lets go before the screen has caught up
   const [under, setUnder] = useState('');
   const [held, setHeld] = useState(false);
+  const go = (to: Spot) => { spot.current = to; setAt(to); };
+  const read = (p: Spot) => {
+    const from = paper.current;
+    const g = from && from.getContext('2d', { willReadFrequently: true });
+    if (!from || !g || !from.width || !from.height) return null;
+    const x = Math.min(from.width - 1, Math.floor(p.x * from.width));
+    const y = Math.min(from.height - 1, Math.floor(p.y * from.height));
+    const d = g.getImageData(x, y, 1, 1).data;
+    return { from, x, y, hex: C.hexOf([d[0], d[1], d[2]]) };
+  };
+  const pick = () => { const r = img && size.w ? read(spot.current) : null; if (r) take(r.hex); };
   useEffect(() => {
     let on = true;
     const next = new Image();
     next.crossOrigin = 'anonymous';
-    next.onload = () => { if (on) { setImg(next); setAt({ x: 0.5, y: 0.5 }); } };
+    next.onload = () => { if (on) { setImg(next); go({ x: 0.5, y: 0.5 }); } };
     next.src = url;
     return () => { on = false; };
   }, [url]);
@@ -106,29 +118,26 @@ function Lens({ url, name, take }: { url: string; name: string; take: (hex: stri
     g.drawImage(img, 0, 0, g.canvas.width, g.canvas.height);
   }, [img, size.w, size.h]);
   useEffect(() => {
-    const from = paper.current;
-    const g = from && from.getContext('2d', { willReadFrequently: true });
     const z = glass.current && glass.current.getContext('2d');
-    if (!from || !g || !z || !size.w || !img) return;
-    const x = Math.min(from.width - 1, Math.floor(at.x * from.width));
-    const y = Math.min(from.height - 1, Math.floor(at.y * from.height));
-    const d = g.getImageData(x, y, 1, 1).data;
-    setUnder(C.hexOf([d[0], d[1], d[2]]));
+    const r = z && size.w && img ? read(at) : null;
+    if (!z || !r) return;
+    const { from, x, y } = r;
+    setUnder(r.hex);
     const half = (DOTS - 1) / 2;
     z.imageSmoothingEnabled = false;
     z.clearRect(0, 0, z.canvas.width, z.canvas.height);
     z.drawImage(from, x - half, y - half, DOTS, DOTS, 0, 0, z.canvas.width, z.canvas.height);
   }, [at, img, size.w, size.h]);
   const within = (v: number) => Math.min(1, Math.max(0, v));
-  const move = (e: PointerEvent<HTMLDivElement>) => { const b = paper.current?.getBoundingClientRect(); if (b && b.width) setAt({ x: within((e.clientX - b.left) / b.width), y: within((e.clientY - b.top) / b.height) }); };
+  const move = (e: PointerEvent<HTMLDivElement>) => { const b = paper.current?.getBoundingClientRect(); if (b && b.width) go({ x: within((e.clientX - b.left) / b.width), y: within((e.clientY - b.top) / b.height) }); };
   const key = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (under) take(under); return; }
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); return; }
     const by = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
     if (!by || !size.w) return;
     e.preventDefault();
     const far = e.shiftKey ? 20 : 2;
     setHeld(true);
-    setAt({ x: within(at.x + (by[0] * far) / size.w), y: within(at.y + (by[1] * far) / size.h) });
+    go({ x: within(spot.current.x + (by[0] * far) / size.w), y: within(spot.current.y + (by[1] * far) / size.h) });
   };
   // the glass stands beside the finger, never under it, and inside the picture's box
   const wide = box.current ? box.current.clientWidth : size.w;
@@ -139,7 +148,7 @@ function Lens({ url, name, take }: { url: string; name: string; take: (hex: stri
     ref: box, 'data-mv2': 'pk-lens', 'data-held': held ? '' : undefined, tabIndex: 0, role: 'application', 'aria-label': N.lens(name), onKeyDown: key,
     onPointerDown: (e: PointerEvent<HTMLDivElement>) => { if (e.currentTarget.setPointerCapture) e.currentTarget.setPointerCapture(e.pointerId); setHeld(true); move(e); },
     onPointerMove: (e: PointerEvent<HTMLDivElement>) => { if (e.buttons) move(e); },
-    onPointerUp: () => { if (held && under) take(under); }, onPointerCancel: () => setHeld(false),
+    onPointerUp: () => { if (held) pick(); }, onPointerCancel: () => setHeld(false),
   },
   h('canvas', { ref: paper, width: size.w * 2, height: size.h * 2, style: { width: size.w, height: size.h } }),
   size.w ? h('i', { 'aria-hidden': true, style: { left, top, background: under } }) : null,

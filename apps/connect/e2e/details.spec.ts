@@ -3,7 +3,6 @@ import { morePlace, openPortalWorld, OWNER, PLACE, type World } from "./support/
 import { tagWorld } from "./support/tag-world";
 import { HOLIDAYS } from "../src/__tests__/frontend/support/lineBook";
 import { lineWorld, type Lined } from "./support/line-world";
-import { HOLIDAYS } from "../src/__tests__/frontend/support/lineBook";
 import { drawnAt, tooSmall } from "./support/room";
 
 // ════════════════════════════════════════════════════════════════════

@@ -33,6 +33,7 @@ async function design(page: Page, kind: "contributor" | "place") {
 const live = async (page: Page) => { await editor(page).getByRole("button", { name: "See what changed and put it live" }).click(); await editor(page).getByRole("button", { name: "Put it live", exact: true }).click(); };
 
 test("their logo's colours in one tap, one of them changed from a picture under a glass, and all three go live", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });      // what opens comes into sight at once, so the picture stands still under the mouse
   await page.setViewportSize({ width: 390, height: 844 });
   await start(page);
   const saved = await design(page, "contributor");
@@ -49,17 +50,17 @@ test("their logo's colours in one tap, one of them changed from a picture under 
   await editor(page).locator("[data-well='ground']").click();
   const lens = editor(page).getByRole("application", { name: /^Your background colour/ });
   await expect(lens).toBeInViewport();
-  const box = (await lens.locator("canvas").first().boundingBox())!;
-  const a11y = await new AxeBuilder({ page }).include("[data-mv2='pk']").withTags(A11Y_TAGS).analyze();
+  const a11y = await new AxeBuilder({ page }).include("[data-mv2='pk']").withTags([...A11Y_TAGS]).analyze();
   expect(a11y.violations.map((v) => v.id + ": " + v.nodes.map((n) => n.target.join(" ")).join(", "))).toEqual([]);
+  const box = (await lens.locator("canvas").first().boundingBox())!;
   const before = await editor(page).locator("[data-well='ground']").getAttribute("style");
   await page.mouse.move(box.x + box.width * 0.3, box.y + box.height * 0.3);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width * 0.7, box.y + box.height * 0.33, { steps: 4 });
   const glass = lens.locator("[data-mv2='pk-glass']");
   await expect(glass).toBeVisible();
+  await expect(glass).toHaveText(/^#[0-9a-f]{6}$/);
   const seen = (await glass.innerText()).trim();
-  expect(seen).toMatch(/^#[0-9a-f]{6}$/);
   expect(await editor(page).locator("[data-well='ground']").getAttribute("style")).toBe(before);      // nothing is picked while it moves
   await page.mouse.up();
   await expect(editor(page).locator("[data-well='ground']")).toHaveAttribute("style", new RegExp(seen));
