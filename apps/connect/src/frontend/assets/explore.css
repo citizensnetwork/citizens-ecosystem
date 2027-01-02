@@ -598,7 +598,7 @@ body:has(.ex-backto) .cn-phone-crown{visibility:hidden}
    In a row every picture has the same height and its own width, so nothing is cut; where the row is too narrow for a wide one, that one is lower. */
 .so-card{display:flex;flex-direction:column;gap:3px;width:min(calc(var(--so-h,216px) * var(--so-r)),calc(100cqi - var(--hrow-peek)));color:var(--text-1);font:400 var(--cn-fs-15)/20px var(--font-body);text-align:left;text-decoration:none;-webkit-tap-highlight-color:transparent}
 [data-social='youtube'],.ex-medias{--so-h:152px}
-[data-social] [data-mv2='xarrow']{top:calc(var(--so-h,216px) / 2)}      /* beside the picture, not its words */
+[data-social] [data-mv2='hrow'][data-nav='float']>[data-mv2='xarrow']{top:calc(var(--so-h,216px) / 2)}      /* beside the picture, not its words */
 .so-card *{box-sizing:border-box;min-width:0}
 .so-card:focus-visible{outline:0}
 .so-card:focus-visible>.so-pic{outline:2px solid var(--accent-ink);outline-offset:3px}

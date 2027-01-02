@@ -6,9 +6,11 @@
  * with relative links (so the base path works) or to that address, and the data-deletion page shows a confirmation code
  * only as text, only when it has the expected shape.
  */
-import { describe, it, expect, beforeEach } from "vitest";
-import { readFileSync } from "node:fs";
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { copyrightLine, withCopyright } from "../../../scripts/copyright";
+import words from "../../../config/search-words.json";
 
 const dir = join(process.cwd(), "src/frontend/legal");
 const read = (f: string) => readFileSync(join(dir, f), "utf8");
@@ -29,7 +31,7 @@ describe("the legal pages", () => {
     expect(html).not.toMatch(/<script(?![^>]*\ssrc="legal\/legal\.js")/);
     expect(html).not.toMatch(/\sstyle=|<style|\son[a-z]+=/i);
     for (const [email] of html.matchAll(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,}/g)) expect(email).toBe(CONTACT);
-    for (const [, href] of html.matchAll(/href="([^"]+)"/g)) expect(href === `mailto:${CONTACT}` || /^(\.\/|privacy|terms|data-deletion|legal\/legal\.css|icons\/icon-192\.png)$/.test(href), href).toBe(true);
+    for (const [, href] of html.matchAll(/href="([^"]+)"/g)) expect(href === `mailto:${CONTACT}` || /^(\.\/|privacy|terms|data-deletion|legal\/legal\.css|legal\/credits\.html|icons\/icon-192\.png)$/.test(href), href).toBe(true);
   });
 
   it("the privacy policy says what is read from connected accounts, that it is encrypted, and how to delete it", () => {
@@ -54,12 +56,54 @@ describe("the legal pages", () => {
     expect(auth).toContain("legalLink('/terms', 'Terms')");
   });
 
+  it("the app opens them at their own address: under /legal/ their styles and links point nowhere", () => {
+    const app = join(process.cwd(), "src/frontend/app");
+    for (const file of readdirSync(app)) expect(readFileSync(join(app, file), "utf8"), file).not.toMatch(/\/legal\/(privacy|terms|data-deletion)\.html/);
+  });
+
   it("TikTok is covered too: the privacy policy, the deletion page (with TikTok's own way to remove us) and the terms", () => {
     expect(read("privacy.html")).toMatch(/<strong>TikTok:<\/strong> you log in at TikTok/);
     expect(read("privacy.html")).toMatch(/We do not keep pictures from TikTok/);
     expect(read("data-deletion.html")).toContain("<h2>TikTok</h2>");
     expect(read("data-deletion.html")).toMatch(/Apps and services permissions/);
     expect(read("terms.html")).toMatch(/Instagram and TikTok have their own terms/);
+  });
+});
+
+describe("the copyright line", () => {
+  const at = (iso: string) => new Date(iso);
+
+  it("names the owner and today's year, where the business is: South Africa turns the year two hours before UTC", () => {
+    expect(copyrightLine(words, at("2026-12-31T21:59:00Z"))).toBe(`\u00a9 2026 ${words.owner}`);
+    expect(copyrightLine(words, at("2026-12-31T22:00:00Z"))).toBe(`\u00a9 2027 ${words.owner}`);
+    expect(words.copyright.line).not.toMatch(/\d/); // the year is never typed in
+  });
+
+  it.each([...PAGES, "credits.html"])("%s gets it at the foot, and the page that outlives its year moves on by itself", (file) => {
+    const built = withCopyright(read(file), words, at("2001-06-01T00:00:00Z"));
+    document.body.innerHTML = built.replace(/^[\s\S]*<body>|<\/body>[\s\S]*$/g, "");
+    const line = document.querySelector("main > .copyright:last-child")!;
+    expect(line.textContent).toBe(copyrightLine(words, at("2001-06-01T00:00:00Z")));
+    expect(read(file)).toMatch(/<script src="(legal\/)?legal\.js"><\/script>/);
+    vi.useFakeTimers({ now: at("2031-06-01T00:00:00Z") });
+    new Function(read("legal.js"))();
+    vi.useRealTimers();
+    expect(line.textContent).toBe(`\u00a9 2031 ${words.owner}`);
+  });
+
+  it("a year ahead of the visitor's clock stays, and a page that lost its foot fails the build", () => {
+    document.body.innerHTML = "<span data-year>9999</span>";
+    new Function(read("legal.js"))();
+    expect(document.body.textContent).toBe("9999");
+    expect(() => withCopyright("<main></main>", words)).toThrow(/must hold/);
+  });
+
+  it("the terms say what stays a Contributor's, what is ours, and how to report copied work", () => {
+    const html = read("terms.html");
+    expect(html).toContain("<h2>Who owns what</h2>");
+    expect(html).toMatch(/What you add stays yours/);
+    expect(html).toContain(`belong to ${words.owner}`);
+    expect(html).toContain("<h2>If someone copied your work</h2>");
   });
 });
 

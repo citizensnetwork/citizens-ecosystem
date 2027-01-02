@@ -586,8 +586,8 @@ function Gear({ ctx }: { ctx: any }) {
     h(Row, { icon: 'SlidersHorizontal', title: S().look.title, sub: S().look.pullUpWhy, onClick: () => ctx.open('look') }),
     h(Row, { icon: 'Settings', title: G.account, sub: G.accountWhy, onClick: () => ctx.app.go('settings') }),
     ctx.canEdit && window.AutomaticUpdatesCard ? h(Row, { icon: 'RefreshCw', title: G.automatic, sub: G.automaticWhy, onClick: () => ctx.open('automatic') }) : null,
-    legal ? h(Row, { icon: 'ShieldCheck', title: G.privacy, sub: G.privacyWhy, onClick: () => page('/legal/privacy.html') }) : null,
-    legal ? h(Row, { icon: 'FileText', title: G.terms, sub: G.termsWhy, onClick: () => page('/legal/terms.html') }) : null);
+    legal ? h(Row, { icon: 'ShieldCheck', title: G.privacy, sub: G.privacyWhy, onClick: () => page('/privacy') }) : null,
+    legal ? h(Row, { icon: 'FileText', title: G.terms, sub: G.termsWhy, onClick: () => page('/terms') }) : null);
 }
 
 /** id → { title, body }: every pull-up in one place. */

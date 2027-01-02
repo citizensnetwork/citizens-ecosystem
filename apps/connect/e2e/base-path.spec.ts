@@ -1,4 +1,6 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
+import { copyrightLine } from "../scripts/copyright";
+import words from "../config/search-words.json";
 import { openListing, PIN_LISTING } from "./support/map-v2";
 import {
   FAKE_PROJECT,
@@ -648,6 +650,7 @@ test.describe("The legal pages (Connected accounts, Phase 2) are served under th
       // legal.css applied: the footer nav has its top border (the pages are final, so there is no draft banner)
       await expect(page.locator("p.draft")).toHaveCount(0);
       expect(await page.locator("nav.legal").evaluate((el) => getComputedStyle(el).borderTopStyle)).toBe("solid");
+      await expect(page.locator("main > .copyright")).toHaveText(copyrightLine(words)); // the build wrote it in
       for (const href of await page.locator("a[href]").evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).href))) {
         if (href.startsWith("mailto:")) continue; // the contact address
         expect(new URL(href).pathname.startsWith(`${BASE}/`), href).toBe(true);

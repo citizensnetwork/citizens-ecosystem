@@ -1,5 +1,6 @@
 /** The HTML of a page that search reads: the listing's words inside the app's own page, or a plain page of its own (the lists, About). */
 import { escapeHtml as esc, headHtml, withHead, withReading } from "../../../scripts/search-head";
+import { copyrightLine } from "../../../scripts/copyright";
 import { sitePrefix } from "@/lib/siteUrl";
 import { type Fact, type Link, onSite, type ReadPage } from "./pages";
 import { COVER, type Part, SITE_NAME, words } from "./words";
@@ -41,7 +42,7 @@ export function plainPage(page: ReadPage): string {
     headHtml(page.head), '<link rel="icon" href="icons/icon.svg" type="image/svg+xml">', '<link rel="stylesheet" href="read/read.css">', "</head>", "<body>",
     `<header><a href="${esc(onSite("/") || "/")}"><img src="assets/citizens-crown.png" alt="" width="40" height="22"><span>${esc(SITE_NAME)}</span></a></header>`,
     `<main><img class="cover" src="${COVER}" alt="" width="1280" height="720"><h1>${esc(page.heading)}</h1>${page.lines.map(p).join("")}${parts}${groups}${after}</main>`,
-    `<footer><p class="tag">${esc(words.tagline)}</p><nav>${[["/", L.map], ["/browse", words.browse.heading], ["/about", L.about], ["/privacy", L.privacy], ["/terms", L.terms]].map(([to, name]) => anchor(to, esc(name))).join("")}</nav></footer>`,
+    `<footer><p class="tag">${esc(words.tagline)}</p><nav>${[["/", L.map], ["/browse", words.browse.heading], ["/about", L.about], ["/privacy", L.privacy], ["/terms", L.terms]].map(([to, name]) => anchor(to, esc(name))).join("")}</nav><p class="copyright">${esc(copyrightLine(words))}</p></footer>`,
     "</body>", "</html>",
   ].join("\n");
 }

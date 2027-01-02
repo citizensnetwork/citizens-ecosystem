@@ -28,4 +28,5 @@ a:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-ra
 footer { border-top: 1px solid var(--line); margin-top: 2rem; }
 footer .tag { font-weight: 600; margin: 0 0 0.5rem; }
 footer nav { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; }
+footer .copyright { color: var(--soft); font-size: 0.875rem; margin: 0.5rem 0 0; }
 footer nav a { color: var(--soft); min-height: 44px; display: inline-flex; align-items: center; }

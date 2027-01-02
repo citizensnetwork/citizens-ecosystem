@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { FAKE_PROJECT, mockAppShell } from "./support/fake-project";
+import { copyrightLine } from "../scripts/copyright";
 import words from "../config/search-words.json";
 
 // What a search engine, and a person whose browser runs no script, gets from Connect (src/lib/search, scripts/search-head.js).
@@ -40,6 +41,7 @@ test.describe("the front door", () => {
     await expect(page.getByRole("button", { name: "Browse as Guest" })).toBeVisible({ timeout: 30_000 });
     await expect(page.locator("[data-landing-about]")).toContainText("Christian businesses, events, media");
     await expect(page.locator("[data-legal-links] a")).toHaveText(["What’s on", "About", "Privacy", "Terms"]);
+    await expect(page.locator("[data-copyright]")).toHaveText(copyrightLine(words));
     await expect(page).toHaveTitle(`${words.screens.home.title} · Citizens Connect`);
     await expect(page.locator(".cc-read")).toHaveCount(0); // the screen took the words' place
     await page.getByRole("button", { name: "Browse as Guest" }).click();
